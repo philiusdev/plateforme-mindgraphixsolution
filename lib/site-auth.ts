@@ -27,6 +27,19 @@ export async function authenticateSite(request: Request) {
     return { error: "Non autorisé", status: 401 } as const;
   }
 
+  const { data: site, error: siteError } = await supabase
+    .from("sites")
+    .select("tenant_id")
+    .eq("id", credential.site_id)
+    .maybeSingle();
+  if (siteError) {
+    console.error("[mgs-api] Impossible de résoudre le tenant du site.", siteError);
+    return { error: "Service momentanément indisponible", status: 503 } as const;
+  }
+  if (!site?.tenant_id) {
+    return { error: "Boutique non rattachée au backend commun", status: 409 } as const;
+  }
+
   const endpoint = requestUrl.pathname;
   const since = new Date(Date.now() - 60_000).toISOString();
   const { count, error: rateError } = await supabase
@@ -52,5 +65,5 @@ export async function authenticateSite(request: Request) {
     return { error: "Service momentanément indisponible", status: 503 } as const;
   }
 
-  return { siteId: credential.site_id, supabase } as const;
+  return { siteId: credential.site_id, tenantId: site.tenant_id, supabase } as const;
 }
