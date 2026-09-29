@@ -53,17 +53,18 @@ export async function GET() {
   // `information_schema` reste lisible meme quand une table manque : c'est la
   // seule maniere de diagnostiquer une migration partielle.
   const { data: tables } = await supabase.rpc("table_manquante", { p_tables: TABLE_SANTE.join(",") });
-  const manquantes = (tables as { manquantes: string[] } | null)?.manquantes ?? [];
+  const manquantes = ((tables as { manquantes: string | null } | null)?.manquantes ?? "").trim();
+  const nbManquantes = manquantes ? manquantes.split(",").length : 0;
   verifications.push({
     nom: "tables",
-    ok: manquantes.length === 0,
-    detail: manquantes.length ? `${manquantes.length} manquante(s)` : undefined,
+    ok: nbManquantes === 0,
+    detail: nbManquantes ? `${nbManquantes} manquante(s) : ${manquantes}` : undefined,
   });
 
   // 3. La base est-elle a jour des migrations ?
   const { data: version, error: erreurMigration } = await supabase.rpc("derniere_migration");
   const derniere = (version as { version: string | null } | null)?.version ?? null;
-  const aJour = Boolean(dernieure && derniere >= DERNIERE_MIGRATION_ATTENDUE);
+  const aJour = Boolean(derniere && derniere >= DERNIERE_MIGRATION_ATTENDUE);
   verifications.push({
     nom: "migrations",
     ok: aJour,
