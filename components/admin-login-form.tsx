@@ -1,41 +1,52 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-
-import { getBrowserSupabaseClient } from "@/lib/supabase/client";
 
 export function AdminLoginForm() {
-  const router = useRouter();
-  const supabase = getBrowserSupabaseClient();
   const [email, setEmail] = useState("");
-  const [motDePasse, setMotDePasse] = useState("");
-  const [erreur, setErreur] = useState<string | null>(
-    supabase ? null : "La connexion administrateur n’est pas configurée sur ce déploiement.",
-  );
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [envoye, setEnvoye] = useState(false);
   const [occupé, setOccupé] = useState(false);
 
   async function soumettre(evenement: React.FormEvent) {
     evenement.preventDefault();
-    if (!supabase) return;
+    if (occupé) return;
     setOccupé(true);
     setErreur(null);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password: motDePasse,
-    });
+    try {
+      const reponse = await fetch("/api/admin/connexion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const resultat = await reponse.json().catch(() => null) as { error?: string } | null;
 
-    if (error) {
-      // Message volontairement identique quelle que soit la cause : ne pas
-      // révéler si l’adresse existe ou si c’est le mot de passe qui est faux.
-      setErreur("Identifiants incorrects.");
+      if (!reponse.ok) {
+        setErreur(resultat?.error ?? "Le lien n’a pas pu être envoyé.");
+        return;
+      }
+      setEnvoye(true);
+    } catch {
+      setErreur("Connexion impossible. Vérifiez votre internet et réessayez.");
+    } finally {
       setOccupé(false);
-      return;
     }
+  }
 
-    router.replace("/");
-    router.refresh();
+  if (envoye) {
+    return (
+      <div className="notice">
+        <p style={{ margin: 0 }}>
+          Si cette adresse est celle d’un administrateur MGS, un lien de connexion vient d’être envoyé.
+          Ouvrez-le dans ce navigateur pour accéder au tableau de bord.
+        </p>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Le lien est à usage unique et expire rapidement. Rien ne s’est affiché si l’adresse n’est pas
+          enregistrée : c’est volontairement identique, pour ne pas révéler quels administrateurs existent.
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -47,25 +58,18 @@ export function AdminLoginForm() {
           name="email"
           autoComplete="username"
           required
+          autoFocus
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
       </label>
-      <label>
-        Mot de passe
-        <input
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-          value={motDePasse}
-          onChange={(event) => setMotDePasse(event.target.value)}
-        />
-      </label>
       {erreur && <p className="notice" role="alert">{erreur}</p>}
-      <button type="submit" disabled={occupé || !supabase}>
-        {occupé ? "Connexion…" : "Se connecter"}
+      <button type="submit" disabled={occupé}>
+        {occupé ? "Envoi…" : "Recevoir mon lien de connexion"}
       </button>
+      <p className="muted" style={{ marginBottom: 0 }}>
+        Aucun mot de passe à retenir : vous recevez un lien à usage unique qui expire en quelques minutes.
+      </p>
     </form>
   );
 }

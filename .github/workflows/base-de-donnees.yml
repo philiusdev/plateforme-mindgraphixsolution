@@ -112,6 +112,18 @@ jobs:
       - name: Verifier le resultat
         run: |
           set -euo pipefail
+
+          # Le runner peut resoudre l'hote en IPv6 alors qu'il n'a aucune
+          # route IPv6. psql tente alors l'adresse v6, echoue, et ne retente
+          # pas la v4 — le job meurt sur "Network is unreachable" alors que
+          # supabase db push, dans l'etape d'avant, s'est connecte sans
+          # souci. On epingle donc l'adresse v4 resolue, si elle existe.
+          v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
+          if [ -n "$v4" ]; then
+            export PGHOSTADDR="$v4"
+            echo "IPv4 utilisee : $v4" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
           psql -v ON_ERROR_STOP=1 -q <<'SQL' > "$RUNNER_TEMP/verif.txt"
           \pset pager off
           select 'profil : ' || count(*) from public.mgs_profiles;
