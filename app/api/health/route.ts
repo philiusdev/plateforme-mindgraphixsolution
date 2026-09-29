@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase-admin";
-import { siteEstEnLigne } from "@/lib/site-presence";
+import { siteEstActif, DUREE_VALIDITE_PROBE_MS } from "@/lib/site-availability";
 
 // Une sonde de sante qui repond toujours « ok » ne sert a rien : elle rassure
 // au moment precis ou la panne est en cours. Celle-ci teste reellement la base,
@@ -103,40 +103,64 @@ export async function GET() {
         : `base en ${derniere || "aucune version"}, ${DERNIERE_MIGRATION_ATTENDUE} attendue`,
   });
 
-  // 4. Les sites appellent-ils reellement l'API ?
-  // `last_seen_at` est rafraichi par `authenticateSite` a chaque requete site
-  // reussie : c'est la preuve de vie, pas un battement de coeur facultatif.
+  // 4. Les boutiques repondent-elles reellement ?
+  //
+  // La sonde ne lance pas de test : un test peut mettre 8 secondes par boutique,
+  // et une page d'etat qui met 16 secondes a repondre ne sert a rien pendant un
+  // incident. Elle lit le resultat du dernier test enregistre par la console
+  // (migration 202609290013), et se contente de dire quand il est trop vieux.
+  //
+  // Elle ne confond plus activite et disponibilite : `joignable` vient du test de
+  // l'adresse publique, `inactif` d'un absence d'appel recent. Une boutique sans
+  // visite n'est pas une panne, et n'est plus signalee comme telle.
   const { data: sites, error: erreurSites } = await supabase
     .from("sites")
-    .select("id,last_seen_at")
+    .select("id,url,probed_at,reachable,last_seen_at")
     .limit(200);
   const liste = sites ?? [];
   const maintenant = Date.now();
-  const horsLigne = liste.filter((site) => !siteEstEnLigne(site.last_seen_at, maintenant)).length;
-  const sitesHorsLigne = erreurSites ? null : horsLigne;
+  const injoignables = liste.filter((site) => site.reachable === false).length;
+  const inconnus = liste.filter((site) => site.reachable === null).length;
+  const sansVisite = liste.filter((site) => site.reachable === true && !siteEstActif(site.last_seen_at, maintenant)).length;
+  const testPerime = liste.some(
+    (site) => site.url && (!site.probed_at || maintenant - Date.parse(site.probed_at) > DUREE_VALIDITE_PROBE_MS),
+  );
+  const sitesHorsLigne = erreurSites ? null : injoignables;
   verifications.push({
-    nom: "sites joignables",
-    // Un site muet n'est pas une panne de la plateforme : on le signale sans
-    // mettre la sonde en echec, sinon le moindre site arrete ferait tomber la
-    // page d'etat sans raison.
-    ok: erreurSites ? false : horsLigne === 0,
+    nom: "boutiques joignables",
+    // Une boutique qui ne repond pas n'est pas la panne de la plateforme, mais
+    // c'est la seule information de cette page qui concerne un client reel. Elle
+    // est donc signalee, sans mettre la sonde en echec.
+    ok: erreurSites ? false : injoignables === 0 && inconnus === 0,
     bloquant: false,
-    detail: erreurSites ? "lecture impossible" : horsLigne ? `${horsLigne} sans appel recent` : undefined,
+    detail: erreurSites
+      ? "lecture impossible"
+      : injoignables || inconnus
+        ? [
+            injoignables ? `${injoignables} injoignable(s)` : null,
+            inconnus ? `${inconnus} sans adresse connue` : null,
+            testPerime ? "test a renouveler" : null,
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : undefined,
   });
 
   const enPanne = verifications.filter((v) => !v.ok && v.bloquant);
-  const sitesMuets = sitesHorsLigne !== null && sitesHorsLigne > 0;
+  const sitesMuets = sansVisite > 0 || injoignables > 0;
   const statut = enPanne.length > 0 ? "hs" : verifications.some((v) => !v.ok) || sitesMuets ? "degrade" : "ok";
 
   return NextResponse.json(
     {
       status: statut,
       duree_ms: Date.now() - depart,
-      sites: sitesHorsLigne === null ? null : { total: liste.length, hors_ligne: horsLigne },
+      sites: sitesHorsLigne === null
+        ? null
+        : { total: liste.length, injoignables, sans_adresse: inconnus, sans_visite: sansVisite },
       verifications,
     },
     // Une sonde « degradee » reste un HTTP 200 : la plateforme sert, ce sont les
-    // sites connectes qui ne donnent pas signe de vie.
+    // boutiques qui ne repondent pas ou n'ont pas de visiteur.
     { status: statut === "hs" ? 503 : 200 },
   );
 }
