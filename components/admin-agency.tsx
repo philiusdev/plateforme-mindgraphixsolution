@@ -2,14 +2,23 @@
 
 import { useState } from "react";
 
+import { AdminAgencyRequests } from "./admin-agency-requests";
+
 /**
  * Onglet « Mon agence ».
  *
- * Meme contrat que la facturation : le navigateur n'ecrit rien par lui-meme.
- * Chaque modification passe par `onAction`, qui appelle `/api/admin`, et
- * l'affichage ne montre que ce que la base renvoie. Aucune valeur d'exemple
- * n'est affichee : une information absente se signale comme absente, pour que
- * le proprietaire ne puisse pas la prendre pour une donnee reelle.
+ * Il tient deux choses de nature opposee. La file de traitement des demandes
+ * vient d'abord : c'est le travail qui attend l'agent, et elle doit s'ouvrir
+ * avant toute mise en page. Sous elle, l'identité de l'agence et les offres,
+ * qui restent des reglages : ce que le proprietaire montre a ses clients.
+ *
+ * Meme contrat que la facturation : le navigateur n'ecrit rien par lui-meme pour
+ * les reglages. Chaque modification passe par `onAction`, qui appelle
+ * `/api/admin`, et l'affichage ne montre que ce que la base renvoie. Aucune
+ * valeur d'exemple n'est affichee : une information absente se signale comme
+ * absente, pour que le proprietaire ne puisse pas la prendre pour une donnee
+ * reelle. Le suivi des demandes, lui, parle a sa propre API et gere son propre
+ * retour d'action.
  */
 
 export type AgencySettings = { name: string; whatsapp: string | null; email: string | null; website: string | null };
@@ -301,35 +310,27 @@ function AgencyOfferEditor({
   );
 }
 
-export function AdminAgencyPanel({
-  agency,
+/**
+ * Reglages de l'agence : identite, formulaire de coordonnées, offres.
+ *
+ * Isoles dans leur propre composant parce que leur disponibilite ne depend pas
+ * de celle du suivi des demandes. Un catalogue illisible doit laisser la file
+ * de traitement visible : elle repond a une autre table, et la masquer avec le
+ * reste reviendrait a pretendre qu'il n'y a rien a faire.
+ */
+function ReglagesAgence({
+  catalogue,
   busy,
   onAction,
   onMessage,
 }: {
-  agency: AgencyCatalogue | null;
+  catalogue: AgencyCatalogue;
   busy: boolean;
   onAction: ActionAgence;
   onMessage: (texte: string) => void;
 }) {
   const [titre, setTitre] = useState("");
   const [description, setDescription] = useState("");
-
-  // Le catalogue n'est pas lisible : ni coordonnées, ni offres. On le dit,
-  // plutot que d'afficher un formulaire qui ne pourrait rien enregistrer.
-  if (!agency) {
-    return (
-      <article className="panel">
-        <h2>Mon agence</h2>
-        <p className="notice warning">Le catalogue de l’agence n’est pas encore disponible. Appliquez la migration <code>agency_catalog</code> pour l’activer.</p>
-      </article>
-    );
-  }
-
-  // Copie locale : les fonctions ci-dessous referment cette variable, et le
-  // retrecissement de type ne se conserve pas dans une fermeture faite sur un
-  // parametre.
-  const catalogue: AgencyCatalogue = agency;
 
   async function enregistrerCoordonnees(values: Omit<AgencySettings, "name"> & { name: string }) {
     const saved = await onAction("PATCH", { kind: "agency", name: values.name, whatsapp: values.whatsapp || null, email: values.email || null, website: values.website || null });
@@ -391,7 +392,7 @@ export function AdminAgencyPanel({
   const visibles = catalogue.offers.filter((offer) => offer.active).length;
 
   return (
-    <section className="support-grid">
+    <>
       <CarteIdentite settings={catalogue.settings} />
 
       <AgencySettingsCard key={JSON.stringify(catalogue.settings)} settings={catalogue.settings} busy={busy} onSave={enregistrerCoordonnees} />
@@ -426,6 +427,41 @@ export function AdminAgencyPanel({
           />
         )) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}
       </article>
+    </>
+  );
+}
+
+export function AdminAgencyPanel({
+  agency,
+  busy,
+  onAction,
+  onMessage,
+}: {
+  agency: AgencyCatalogue | null;
+  busy: boolean;
+  onAction: ActionAgence;
+  onMessage: (texte: string) => void;
+}) {
+  return (
+    <section className="support-grid">
+      {/* Le travail qui attend passe avant la mise en page : une file de
+          traitement en bas d'un onglet de reglages est une file qu'on ne
+          traite pas. */}
+      <AdminAgencyRequests />
+
+      {agency ? (
+        // Grille imbriquee : la file occupe toute la largeur en haut, les
+        // reglages gardent leurs deux colonnes en dessous, sans changer leur
+        // disposition.
+        <div className="support-grid pleine-largeur">
+          <ReglagesAgence catalogue={agency} busy={busy} onAction={onAction} onMessage={onMessage} />
+        </div>
+      ) : (
+        <article className="panel pleine-largeur">
+          <h2>Mon agence</h2>
+          <p className="notice warning">L’identité et les offres de l’agence ne sont pas lisibles : la migration <code>agency_catalog</code> n’est pas appliquée. Le suivi des demandes ci-dessus reste indépendant et continue de fonctionner.</p>
+        </article>
+      )}
     </section>
   );
 }
