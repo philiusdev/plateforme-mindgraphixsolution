@@ -115,9 +115,13 @@ jobs:
 
   smtp:
     name: Configurer l'envoi d'emails
-    # Sans ces secrets, la connexion client reste impossible : le projet refuse
-    # d'envoyer le lien de connexion et refuse toute inscription.
-    if: ${{ secrets.SUPABASE_SMTP_HOST != '' }}
+    # Sans configuration SMTP, la connexion client reste impossible : le projet
+    # refuse d'envoyer le lien de connexion et refuse toute inscription.
+    #
+    # La presence de la configuration ne peut pas etre testee dans la condition
+    # du job : le contexte `secrets` n'y existe pas, et le workflow serait
+    # rejete a la validation. On teste donc dans une etape, avec les variables
+    # d'environnement, et on conditionne les etapes suivantes sur sa sortie.
     runs-on: ubuntu-latest
     needs: migrations
     env:
@@ -130,7 +134,20 @@ jobs:
       SMTP_ADMIN_EMAIL: ${{ secrets.SUPABASE_SMTP_ADMIN_EMAIL }}
 
     steps:
+      - name: Verifier la configuration SMTP
+        id: smtp
+        run: |
+          set -euo pipefail
+          if [ -z "$SMTP_HOST" ] || [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASS" ] || [ -z "$SMTP_ADMIN_EMAIL" ]; then
+            echo "disponible=false" >> "$GITHUB_OUTPUT"
+            echo "### SMTP non configure : migrations appliquees, mais aucun client ne pourra se connecter." >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Ajoute SUPABASE_SMTP_HOST, SUPABASE_SMTP_PORT, SUPABASE_SMTP_USER, SUPABASE_SMTP_PASS et SUPABASE_SMTP_ADMIN_EMAIL pour activer l'envoi d'emails."
+            exit 0
+          fi
+          echo "disponible=true" >> "$GITHUB_OUTPUT"
+
       - name: Activer le SMTP
+        if: steps.smtp.outputs.disponible == 'true'
         run: |
           set -euo pipefail
           curl -sS -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
@@ -147,6 +164,7 @@ jobs:
           echo "### SMTP active" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verifier que l'inscription fonctionne
+        if: steps.smtp.outputs.disponible == 'true'
         run: |
           set -euo pipefail
           # Une inscription de sonde : c'est exactement l'etape qui echouait
