@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
+import { creerClientServeur } from "@/lib/supabase/server";
+
 /**
  * Verifie une adresse contre le registre des administrateurs.
  *
@@ -28,6 +30,55 @@ export async function estAdministrateurPlateforme(
   return Boolean(data);
 }
 
+/** Configuration Supabase du deploiement, ou `null` si elle manque. */
+function configuration() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const cleAnonyme = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  return url && cleAnonyme ? { url, cleAnonyme } : null;
+}
+
+/**
+ * Retrouve la session de la personne connectee.
+ *
+ * Deux sources, dans cet ordre :
+ *
+ *  1. Le cookie `httpOnly` pose par `/api/admin/session`. C'est la source
+ *     normale, celle du tableau de bord. Le cookie n'est pas lisible en
+ *     JavaScript : une faille XSS ne peut pas voler la session.
+ *  2. L'en-tete `Authorization: Bearer`, pour les appels d'API faits depuis un
+ *     script ou un autre poste.
+ *
+ * Les deux ne doivent pas pouvoir diverger : c'etait precisement le probleme
+ * quand la page lisait le cookie et l'API le seul en-tete Bearer — l'ecran
+ * pouvait s'afficher alors que toutes les requetes etaient refusees.
+ */
+async function sessionDeLaRequete(request: Request): Promise<{
+  supabase: SupabaseClient;
+  email: string | null;
+}> {
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const config = configuration();
+  if (!config) throw new Error("configuration absente");
+
+  if (token) {
+    const supabase = createClient(config.url, config.cleAnonyme, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      // La cle anonyme ne suffit pas : sans cet en-tete, la lecture du registre
+      // partirait en role `anon` et la politique RLS, reservee a
+      // `authenticated`, renverrait zero ligne.
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data } = await supabase.auth.getUser(token);
+    return { supabase, email: data.user?.email ?? null };
+  }
+
+  // Le client serveur lit les cookies de la requete et renvoie le jeton dans
+  // l'en-tete de chaque appel : la RLS voit bien `authenticated`.
+  const supabase = await creerClientServeur();
+  const { data } = await supabase.auth.getUser();
+  return { supabase, email: data.user?.email ?? null };
+}
+
 /**
  * Garde d'acces administrateur de la plateforme.
  *
@@ -37,47 +88,31 @@ export async function estAdministrateurPlateforme(
  * tous les espaces, et un administrateur ajoute une fois l'est partout.
  */
 export async function requirePlatformAdmin(request: Request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const authorization = request.headers.get("authorization");
-  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
-
-  if (!url || !anonKey) {
+  if (!configuration()) {
     return {
       response: NextResponse.json({ error: "L’accès administrateur n’est pas configuré." }, { status: 503 }),
     } as const;
   }
-  if (!token) {
+
+  let session: { supabase: SupabaseClient; email: string | null };
+  try {
+    session = await sessionDeLaRequete(request);
+  } catch (erreur) {
+    console.error("[mgs-admin] Session illisible.", erreur);
+    return {
+      response: NextResponse.json({ error: "Accès temporairement indisponible." }, { status: 503 }),
+    } as const;
+  }
+
+  if (!session.email) {
     return {
       response: NextResponse.json({ error: "Connexion requise." }, { status: 401 }),
     } as const;
   }
 
-  const supabase = createClient(url, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-    // La cle anonyme ne suffit pas : sans cet en-tete, la lecture du registre
-    // partirait en role `anon` et la politique RLS, reservee a
-    // `authenticated`, renverrait zero ligne. On fait donc circuler le jeton
-    // de l'utilisateur pour que PostgREST le reconnaisse comme lui.
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  const { data: { user }, error } = await supabase.auth.getUser(token);
-  if (error || !user) {
-    return {
-      response: NextResponse.json({ error: "Session invalide. Reconnectez-vous." }, { status: 401 }),
-    } as const;
-  }
-
-  const email = user.email?.trim().toLowerCase();
-  if (!email) {
-    return {
-      response: NextResponse.json({ error: "Session invalide. Reconnectez-vous." }, { status: 401 }),
-    } as const;
-  }
-
   let autorise: boolean;
   try {
-    autorise = await estAdministrateurPlateforme(supabase, email);
+    autorise = await estAdministrateurPlateforme(session.supabase, session.email);
   } catch (erreur) {
     console.error("[mgs-admin] Lecture du registre impossible.", erreur);
     return {
@@ -90,5 +125,5 @@ export async function requirePlatformAdmin(request: Request) {
     } as const;
   }
 
-  return { email } as const;
+  return { email: session.email.trim().toLowerCase() } as const;
 }

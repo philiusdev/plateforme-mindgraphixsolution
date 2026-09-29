@@ -1,8 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { getBrowserSupabaseClient } from "@/lib/supabase/client";
+import { useCallback, useEffect, useState } from "react";
 
 type Tenant = { id: string; slug: string; name: string; status: "active" | "suspended"; created_at: string };
 type Site = {
@@ -195,12 +193,9 @@ function AgencyOfferEditor({
 }
 
 export function AdminDashboard() {
-  const supabase = useMemo(() => getBrowserSupabaseClient(), []);
-  const [session, setSession] = useState<Session | null>(null);
-  const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
-  const [pendingEmail, setPendingEmail] = useState("");
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [charge, setCharge] = useState(true);
+  const [expiree, setExpiree] = useState(false);
   const [tab, setTab] = useState<Tab>("sites");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -210,85 +205,59 @@ export function AdminDashboard() {
   const [offerTitle, setOfferTitle] = useState("");
   const [offerDescription, setOfferDescription] = useState("");
 
-  const loadDashboard = useCallback(async (currentSession: Session) => {
-    const response = await fetch("/api/admin", {
-      headers: { Authorization: `Bearer ${currentSession.access_token}` },
-      cache: "no-store",
-    });
+  // La session vit dans un cookie `httpOnly` : le navigateur ne la lit pas et
+  // n'a donc aucun jeton a envoyer. `/api/admin` lit le cookie et le navigateur
+  // le joint automatiquement a la requete. C'est ce qui rend la session
+  // insensible au vol par un script injecte dans la page.
+  const loadDashboard = useCallback(async () => {
+    const response = await fetch("/api/admin", { cache: "no-store" });
     const result = await response.json().catch(() => null);
+
+    if (response.status === 401) {
+      setExpiree(true);
+      setDashboard(null);
+      return;
+    }
     if (!response.ok) throw new Error(result?.error ?? "Impossible de charger le tableau de bord.");
+    setExpiree(false);
     setDashboard(result as Dashboard);
   }, []);
 
   useEffect(() => {
-    if (!supabase) return;
     let active = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setSession(data.session);
-      if (data.session) void loadDashboard(data.session).catch((error: Error) => setNotice(error.message));
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (!active) return;
-      setSession(newSession);
-      if (newSession) {
-        void loadDashboard(newSession).catch((error: Error) => setNotice(error.message));
-      } else {
-        setDashboard(null);
+    // L'appel est encapsule dans une fonction asynchrone : `setState` n'a lieu
+    // qu'apres la reponse du reseau, jamais pendant le rendu de l'effet.
+    const charger = async () => {
+      try {
+        await loadDashboard();
+      } catch (error) {
+        if (active) setNotice(error instanceof Error ? error.message : "Chargement impossible.");
+      } finally {
+        if (active) setCharge(false);
       }
-    });
+    };
+    void charger();
     return () => {
       active = false;
-      listener.subscription.unsubscribe();
     };
-  }, [loadDashboard, supabase]);
-
-  async function requestLogin(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase) return setNotice("Connexion Supabase non configurée.");
-    setBusy(true);
-    setNotice("");
-    const normalizedEmail = email.trim().toLowerCase();
-    const { error } = await supabase.auth.signInWithOtp({
-      email: normalizedEmail,
-      options: { emailRedirectTo: window.location.origin, shouldCreateUser: true },
-    });
-    setBusy(false);
-    if (error) return setNotice("Impossible d’envoyer le lien de connexion. Vérifiez la configuration Auth et réessayez.");
-    setPendingEmail(normalizedEmail);
-    setNotice("Consultez votre boîte mail puis ouvrez le lien de connexion pour accéder au tableau de bord.");
-  }
-
-  async function verifyCode(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase || !pendingEmail) return;
-    setBusy(true);
-    setNotice("");
-    const { data, error } = await supabase.auth.verifyOtp({ email: pendingEmail, token: otp.trim(), type: "email" });
-    setBusy(false);
-    if (error || !data.session) return setNotice("Code invalide ou expiré. Demandez un nouveau lien.");
-    setSession(data.session);
-    try {
-      await loadDashboard(data.session);
-      setNotice("");
-    } catch (loadError) {
-      setNotice(loadError instanceof Error ? loadError.message : "Accès administrateur refusé.");
-    }
-  }
+  }, [loadDashboard]);
 
   async function apiRequest(method: "PATCH" | "POST" | "DELETE", body: Record<string, unknown>) {
-    if (!session) return false;
     setBusy(true);
     setNotice("");
     try {
       const response = await fetch("/api/admin", {
         method,
-        headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const result = await response.json().catch(() => null);
+      if (response.status === 401) {
+        setExpiree(true);
+        throw new Error("Session expirée. Reconnectez-vous.");
+      }
       if (!response.ok) throw new Error(result?.error ?? "Opération non effectuée.");
-      await loadDashboard(session);
+      await loadDashboard();
       return true;
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Opération non effectuée.");
@@ -297,6 +266,7 @@ export function AdminDashboard() {
       setBusy(false);
     }
   }
+
 
   async function createAnnouncement(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -366,42 +336,41 @@ export function AdminDashboard() {
     return ok;
   }
 
+  // La session est un cookie `httpOnly` : seule la route serveur peut
+  // l'effacer. `replace` et non `push` pour que le bouton « précédent » ne
+  // ramene pas au tableau de bord sur une session morte.
   async function signOut() {
-    if (!supabase) return;
-    await supabase.auth.signOut();
-    setSession(null);
-    setDashboard(null);
-    setPendingEmail("");
-    setOtp("");
+    setBusy(true);
+    await fetch("/api/admin/deconnexion", { method: "POST" }).catch(() => null);
+    window.location.replace("/connexion");
   }
 
-  if (!supabase) {
-    return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">MINDGRAPHIXSOLUTION</p><h1>Configuration requise</h1><p className="muted">L’authentification Supabase du tableau de bord n’est pas configurée.</p></section></main>;
-  }
-
-  if (!session || !dashboard) {
+  // La garde porte sur `dashboard` et non sur une combinaison : c'est ce qui
+  // permet a TypeScript de savoir que les donnees existent plus bas, sans
+  // Nullable sur chaque acces.
+  if (!dashboard) {
     return (
       <main className="auth-shell">
         <section className="auth-card">
           <p className="eyebrow">MINDGRAPHIXSOLUTION · ESPACE PRIVÉ</p>
           <h1 className="auth-titre">Votre activité, au même endroit.</h1>
-          <p className="muted">Connectez-vous avec l’adresse administrateur autorisée. Un lien sécurisé sera envoyé par email.</p>
-          {notice && <p className="notice" role="status">{notice}</p>}
-          {!pendingEmail ? (
-            <form className="stack" onSubmit={requestLogin}>
-              <label htmlFor="admin-email">Email administrateur</label>
-              <input id="admin-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-              <button disabled={busy} type="submit">{busy ? "Envoi…" : "Recevoir le lien de connexion"}</button>
-            </form>
-          ) : (
-            <form className="stack" onSubmit={verifyCode}>
-              <label htmlFor="admin-otp">Code reçu par email</label>
-              <input id="admin-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={otp} onChange={(event) => setOtp(event.target.value)} />
-              <button disabled={busy || otp.trim().length < 6} type="submit">{busy ? "Vérification…" : "Vérifier le code"}</button>
-              <button className="button-secondary" type="button" onClick={() => { setPendingEmail(""); setOtp(""); }}>Changer d’adresse</button>
-            </form>
+          <p className="muted" role="status">
+            {expiree
+              ? "Votre session a expiré. Demandez un nouveau lien pour reprendre là où vous en étiez."
+              : charge
+                ? "Chargement du tableau de bord…"
+                : "Connexion requise."}
+          </p>
+          {notice && <p className="notice" role="alert">{notice}</p>}
+          {(expiree || !charge) && (
+            /* Le formulaire de connexion vit sur sa propre page : `/connexion`.
+               Le dupliquer ici obligerait le composant a manipuler la session
+               dans le navigateur, ce que le cookie `httpOnly` interdit. */
+            <p className="stack">
+              <a className="button-secondary" href="/connexion">Recevoir mon lien de connexion</a>
+            </p>
           )}
-          <p className="auth-bas">Accès réservé à l’administrateur principal</p>
+          <p className="auth-bas">Accès réservé à l’administrateur</p>
         </section>
       </main>
     );
@@ -430,7 +399,7 @@ export function AdminDashboard() {
 
       {tab === "sites" && (
         <section className="panel">
-          <div className="panel-heading"><div><h2>Clients et sites</h2><p className="muted">État de liaison, activité récente et accès des boutiques.</p></div><button className="button-secondary" disabled={busy} onClick={() => session && void loadDashboard(session)}>Actualiser</button></div>
+          <div className="panel-heading"><div><h2>Clients et sites</h2><p className="muted">État de liaison, activité récente et accès des boutiques.</p></div><button className="button-secondary" disabled={busy} onClick={() => void loadDashboard()}>Actualiser</button></div>
           <div className="table-wrap"><table><thead><tr><th>Boutique</th><th>État</th><th>Dernier signal</th><th>Version</th><th>Accès</th></tr></thead><tbody>
             {dashboard.sites.map((site) => {
               const tenant = dashboard.tenants.find((item) => item.id === site.tenant_id);

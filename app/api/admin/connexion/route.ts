@@ -43,9 +43,12 @@ export async function POST(request: Request) {
     email: parsed.data.email,
     options: {
       shouldCreateUser: false,
-      // Le lien doit revenir a la racine : c'est elle qui verifie la session
-      // avant d'afficher le tableau de bord.
-      emailRedirectTo: `${origine}/`,
+      // Le lien doit revenir sur une page qui LIT le fragment : il porte les
+      // jetons apres le `#`, partie de l'URL que le serveur ne recoit jamais.
+      // Revenir a la racine fonctionnait mais la garde serveur ne trouvait
+      // aucun cookie et renvoyait vers la connexion — le clic « ne faisait
+      // rien ». `/connexion/termine` pose les cookies puis redirige vers `/`.
+      emailRedirectTo: `${origine}/connexion/termine`,
     },
   });
 
