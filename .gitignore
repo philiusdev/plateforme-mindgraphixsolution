@@ -5,3 +5,7 @@ node_modules
 /supabase/.temp/
 *.tsbuildinfo
 .vercel
+
+# Rapports de detection de doublons : contiennent des emails et telephones clients
+scripts/rapport-doublons*.json
+scripts/rapport-doublons*.csv
