@@ -1,5 +1,11 @@
 # Appliquer le MGS Account sur le projet commun
 
+> **Déjà fait.** Les trois migrations sont appliquées sur `cfzkeffycmwcigznmjgj`
+> et enregistrées dans `supabase_migrations.schema_migrations`. Pour l'état
+> complet, voir [`ETAT-DU-PROJET.md`](ETAT-DU-PROJET.md). Ce fichier reste
+> utile pour **réappliquer** après une correction, ou pour repartir d'une base
+> neuve.
+
 ## Méthode recommandée : le workflow GitHub
 
 `.github/workflows/base-de-donnees.yml` applique les migrations et vérifie le

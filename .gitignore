@@ -1,11 +1,22 @@
-node_modules
-.next
-.env*
-!.env.example
-/supabase/.temp/
-*.tsbuildinfo
-.vercel
+node_modules/
+.next/
+out/
+build/
+dist/
 
-# Rapports de detection de doublons : contiennent des emails et telephones clients
-scripts/rapport-doublons*.json
-scripts/rapport-doublons*.csv
+# Secrets. Ne jamais commiter : ils sont dans les secrets GitHub
+# (Settings > Secrets and variables > Actions) et dans .env.local.
+.env
+.env.local
+.env.*.local
+
+# Rapports de detection de doublons : ils contiennent des emails et des
+# numeros de telephone de clients reels.
+scripts/rapport-doublons*
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+
+# Vercel et CLI Supabase : configuration locale, liee a un projet precis.
+.vercel/
+supabase/.temp/
