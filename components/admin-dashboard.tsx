@@ -9,7 +9,7 @@ type Site = {
   id: string; name: string; tenant_id: string; key_id: string | null;
   template_version: string; last_seen_at: string | null; health_status: string; online: boolean;
 };
-type Lead = { id: string; name: string; email: string; message: string; status: string; created_at: string };
+type Lead = { id: string; name: string; email: string; phone: string | null; message: string; status: string; created_at: string };
 type Ticket = {
   id: string; site_id: string; site_name: string; requester_name: string;
   requester_email: string; category: string; subject: string; message: string; status: string; created_at: string;
@@ -451,7 +451,7 @@ export function AdminDashboard() {
 
       {tab === "support" && (
         <section className="support-grid">
-          <article className="panel"><h2>Devis du site vitrine</h2>{dashboard.leads.map((lead) => <div className="record" key={lead.id}><div className="record-title"><strong>{lead.name}</strong><span className="badge">{lead.status}</span></div><a href={`mailto:${lead.email}`}>{lead.email}</a><p>{lead.message}</p><small>{displayDate(lead.created_at)}</small><select value={lead.status} disabled={busy} aria-label={`Statut du devis de ${lead.name}`} onChange={(event) => void apiRequest("PATCH", { kind: "lead", id: lead.id, status: event.target.value })}><option value="nouveau">Nouveau</option><option value="contacte">Contacté</option><option value="termine">Terminé</option></select></div>)}{!dashboard.leads.length && <p className="muted">Aucune demande de devis.</p>}</article>
+          <article className="panel"><h2>Devis du site vitrine</h2>{dashboard.leads.map((lead) => <div className="record" key={lead.id}><div className="record-title"><strong>{lead.name}</strong><span className="badge">{lead.status}</span></div><a href={`mailto:${lead.email}`}>{lead.email}</a>{lead.phone && <a className="record-phone" href={`tel:${lead.phone.replace(/[ .-]/g, "")}`}>{lead.phone}</a>}<p>{lead.message}</p><small>{displayDate(lead.created_at)}</small><select value={lead.status} disabled={busy} aria-label={`Statut du devis de ${lead.name}`} onChange={(event) => void apiRequest("PATCH", { kind: "lead", id: lead.id, status: event.target.value })}><option value="nouveau">Nouveau</option><option value="contacte">Contacté</option><option value="termine">Terminé</option></select></div>)}{!dashboard.leads.length && <p className="muted">Aucune demande de devis.</p>}</article>
           <article className="panel"><h2>Tickets clients</h2>{dashboard.tickets.map((ticket) => <div className="record" key={ticket.id}><div className="record-title"><strong>{ticket.subject}</strong><span className="badge">{ticket.status}</span></div><p>{ticket.site_name} · {ticket.category}</p><a href={`mailto:${ticket.requester_email}`}>{ticket.requester_name}</a><p>{ticket.message}</p><small>{displayDate(ticket.created_at)}</small><select value={ticket.status} disabled={busy} aria-label={`Statut du ticket ${ticket.subject}`} onChange={(event) => void apiRequest("PATCH", { kind: "ticket", id: ticket.id, status: event.target.value })}><option value="ouvert">Ouvert</option><option value="en_cours">En cours</option><option value="resolu">Résolu</option></select></div>)}{!dashboard.tickets.length && <p className="muted">Aucun ticket client.</p>}</article>
         </section>
       )}

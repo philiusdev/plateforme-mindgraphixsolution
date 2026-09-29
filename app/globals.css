@@ -273,6 +273,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .record-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .record-title strong { color: var(--ink); font-size: 14px; }
 .record p { margin: 0; color: var(--ink-doux); line-height: 1.55; }
+.record-phone { justify-self: start; font-variant-numeric: tabular-nums; }
 .record small { color: var(--muted); font-size: 11.5px; }
 .record .stack { margin-top: 8px; }
 
