@@ -76,10 +76,19 @@ jobs:
         run: |
           set -euo pipefail
           supabase link --project-ref "$PROJECT_REF" --password "$DB_PASSWORD"
-          echo "### Migrations en attente :" >> "$GITHUB_STEP_SUMMARY"
-          supabase migration list --linked >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
-          supabase db push --linked --dry-run 2>&1 | tee /tmp/opencode/dryrun.txt
-          if grep -qiE "no pending|up to date" /tmp/opencode/dryrun.txt; then
+          {
+            echo "### Migrations en attente"
+            echo '```'
+            supabase migration list --linked 2>&1 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # --dry-run retourne un code non nul quand il n'y a rien a faire :
+          # ce n'est pas une erreur, c'est l'etat normal une fois a jour.
+          sortie=$(supabase db push --linked --include-all --dry-run 2>&1) || true
+          printf '%s\n' "$sortie"
+
+          if printf '%s' "$sortie" | grep -qi "up to date"; then
             echo "pending=false" >> "$GITHUB_OUTPUT"
           else
             echo "pending=true" >> "$GITHUB_OUTPUT"
@@ -95,7 +104,7 @@ jobs:
       - name: Verifier le resultat
         run: |
           set -euo pipefail
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL' | tee /tmp/opencode/verif.txt
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL' > "$RUNNER_TEMP/verif.txt"
           \pset pager off
           select 'profil : ' || count(*) from public.mgs_profiles;
           select 'presence : ' || count(*) from public.mgs_account_stores;
@@ -109,7 +118,7 @@ jobs:
           {
             echo "### Verification"
             echo '```'
-            cat /tmp/opencode/verif.txt
+            cat $RUNNER_TEMP/verif.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -170,7 +179,7 @@ jobs:
           # Une inscription de sonde : c'est exactement l'etape qui echouait
           # avant, avec "Error sending confirmation email".
           EMAIL="verif-$(date +%s)@exemple.test"
-          CODE=$(curl -sS -o /tmp/opencode/otp.json -w '%{http_code}' \
+          CODE=$(curl -sS -o $RUNNER_TEMP/otp.json -w '%{http_code}' \
             -X POST "https://$PROJECT_REF.supabase.co/auth/v1/signup" \
             -H "apikey: $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
@@ -179,5 +188,5 @@ jobs:
             echo "### Inscription de verification : OK (HTTP $CODE)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::L'inscription de verification echoue encore (HTTP $CODE). SMTP a confirmer."
-            cat /tmp/opencode/otp.json >> "$GITHUB_STEP_SUMMARY"
+            cat $RUNNER_TEMP/otp.json >> "$GITHUB_STEP_SUMMARY"
           fi
