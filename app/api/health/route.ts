@@ -24,9 +24,9 @@ const TABLE_SANTE = [
 ] as const;
 
 // La fenetre de fraicheur n'est pas ecrite ici : elle vient de
-// `lib/site-presence.ts`, comme le tableau de bord. Deux durees differentes
+// `lib/site-availability.ts`, comme le tableau de bord. Deux durees differentes
 // feraient dire « degrade » a la sonde ce que le tableau de bord appelle
-// « en ligne », ou l'inverse.
+// « en service », ou l'inverse.
 
 export const dynamic = "force-dynamic";
 
