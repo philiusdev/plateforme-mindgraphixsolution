@@ -247,6 +247,9 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
 }
 .badge.good { background: var(--primary); color: var(--noir); }
+/* Panne reelle : l'adresse de la boutique ne repond plus. Ce qui etait
+  annonce « hors ligne » sans que rien ne soit casse. */
+.badge.danger { background: var(--danger, #7f1d1d); color: #fff; }
 .muted-badge { background: var(--surface-3); color: var(--muted); }
 
 /* ---------- Accès aux clients ---------- */

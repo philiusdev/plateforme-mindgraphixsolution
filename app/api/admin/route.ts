@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { situationFacturation } from "@/lib/billing/provider";
-import { siteEstEnLigne } from "@/lib/site-presence";
+import { enregistrerProbes, siteEstActif } from "@/lib/site-availability";
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("site"), id: z.string().uuid(), name: z.string().trim().min(2).max(120) }),
@@ -181,7 +181,7 @@ export async function GET(request: Request) {
     const supabase = getAdminClient();
     const [tenantsResult, sitesResult, leadsResult, ticketsResult, announcementsResult] = await Promise.all([
       supabase.from("tenants").select("id,slug,name,status,created_at").order("name"),
-      supabase.from("sites").select("id,name,tenant_id,key_id,template_version,last_seen_at,created_at").order("name"),
+      supabase.from("sites").select("id,name,tenant_id,key_id,template_version,last_seen_at,created_at,url,probed_at,reachable").order("name"),
       supabase.from("leads").select("id,name,email,phone,message,status,created_at").order("created_at", { ascending: false }).limit(50),
       supabase.from("tickets").select("id,site_id,requester_name,requester_email,category,subject,message,status,created_at").order("created_at", { ascending: false }).limit(50),
       supabase.from("announcements").select("id,title,body,severity,target_site_ids,starts_at,ends_at").order("starts_at", { ascending: false }).limit(20),
@@ -215,13 +215,26 @@ export async function GET(request: Request) {
 
     const sites = sitesResult.data ?? [];
     const now = Date.now();
-    // L'etat est calcule ici, a partir du dernier appel enregistre par
-    // `authenticateSite`, avec la fenetre partagee de `lib/site-presence.ts` :
-    // c'est la meme regle que la sonde, donc le tableau de bord ne peut plus
-    // afficher « hors ligne » la ou la page d'etat affiche « ok ».
+    // Deux grandeurs distinctes, et non un seul « en ligne / hors ligne ».
+    //
+    //   joignable : l'adresse publique de la boutique repond-elle ? C'est ce que
+    //               le client vit. C'est la seule question qui merite le mot
+    //               « en ligne ».
+    //   actif     : la boutique a-t-elle appele l'API recemment ? C'est une
+    //               mesure d'activite. Une boutique joignable mais inactive
+    //               n'est pas une panne : c'est une boutique sans visiteur.
+    //
+    // L'ancien etat unique confondait les deux, d'ou l'affichage de boutiques
+    // parfaitement fonctionnelles comme eteintes des qu'elles n'avaient pas eu
+    // de visite depuis deux heures.
+    const probes = await enregistrerProbes(
+      sites.map((site) => ({ id: site.id, url: site.url, probed_at: site.probed_at, reachable: site.reachable })),
+    );
+    const etatsParSite = new Map(probes.map((p) => [p.siteId, p.etat]));
     const liveSites = sites.map((site) => ({
       ...site,
-      online: siteEstEnLigne(site.last_seen_at, now),
+      joignable: etatsParSite.get(site.id) ?? "inconnu",
+      actif: siteEstActif(site.last_seen_at, now),
     }));
     const siteNames = new Map(sites.map((site) => [site.id, site.name]));
     const tickets = (ticketsResult.data ?? []).map((ticket) => ({
@@ -262,7 +275,12 @@ export async function GET(request: Request) {
       billing: facturation,
       metrics: {
         active_tenants: tenants.filter((tenant) => tenant.status === "active").length,
-        live_sites: liveSites.filter((site) => site.online).length,
+        // Une boutique compte comme joignable des que son adresse repond. Une
+        // boutique sans visite n'est pas pour autant hors service : les deux
+        // mesures sont comptees separement.
+        live_sites: liveSites.filter((site) => site.joignable === "joignable").length,
+        unreachable_sites: liveSites.filter((site) => site.joignable === "injoignable").length,
+        idle_sites: liveSites.filter((site) => site.joignable === "joignable" && !site.actif).length,
         open_leads: (leadsResult.data ?? []).filter((lead) => lead.status === "nouveau").length,
         open_tickets: (ticketsResult.data ?? []).filter((ticket) => ticket.status === "ouvert").length,
       },

@@ -4,12 +4,18 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminBillingPanel, type Facturation } from "./admin-billing";
 
 type Tenant = { id: string; slug: string; name: string; status: "active" | "suspended"; created_at: string };
-// `online` vient de l'API, qui le calcule a partir de `last_seen_at` avec la
-// fenetre partagee de `lib/site-presence.ts`. Le navigateur ne recalcule rien :
-// une deuxieme regle ici finirait par diverger de celle de la sonde.
+// `joignable` et `actif` viennent tous deux de l'API, qui execute le test. Le
+// navigateur ne recalcule rien : une deuxieme regle ici finirait par diverger de
+// celle du serveur, et c'est precisement ce qui faisait dire « hors ligne » a une
+// boutique fonctionnelle.
 type Site = {
   id: string; name: string; tenant_id: string; key_id: string | null;
-  template_version: string; last_seen_at: string | null; online: boolean;
+  template_version: string; last_seen_at: string | null;
+  // Deux mesures distinctes : `joignable` vient d'un test reel de l'adresse
+  // publique, `actif` d'un appel recent a l'API. Les confondre faisait
+  // announcee hors ligne des boutiques sans visite.
+  url: string | null; probed_at: string | null;
+  joignable: "joignable" | "injoignable" | "inconnu"; actif: boolean;
 };
 type Lead = { id: string; name: string; email: string; phone: string | null; message: string; status: string; created_at: string };
 type Ticket = {
@@ -54,6 +60,26 @@ const tabs: { id: Tab; label: string }[] = [
 
 function displayDate(value: string | null) {
   return value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Jamais";
+}
+
+/**
+ * Etat d'une boutique, en trois mots et non deux.
+ *
+ * L'ancien badge disait « hors ligne » pour une boutique qui n'avait pas eu de
+ * visite depuis deux heures alors que son site répondait parfaitement. C'est le
+ * genre d'etat qui fait perdre confiance dans une console pour rien, et qui
+ * finit par ne plus etre lu du tout.
+ *
+ *   Joignable  l'adresse repond, la boutique est en service.
+ *   Sans visite  repond, mais personne ne s'y connecte depuis un moment.
+ *   Injoignable  l'adresse ne repond plus. La, c'est une panne.
+ *   Inconnu     aucune adresse enregistree : on ne peut pas conclure.
+ */
+function etatSiteBadge(site: Site) {
+  if (site.joignable === "injoignable") return <span className="badge danger">Injoignable</span>;
+  if (site.joignable === "inconnu") return <span className="badge muted-badge">Adresse inconnue</span>;
+  if (!site.actif) return <span className="badge muted-badge">Sans visite</span>;
+  return <span className="badge good">En service</span>;
 }
 
 /**
@@ -542,12 +568,12 @@ export function AdminDashboard() {
       {tab === "sites" && (
         <section className="panel">
           <div className="panel-heading"><div><h2>Clients et sites</h2><p className="muted">État de liaison, activité récente et accès des boutiques.</p></div><button className="button-secondary" disabled={busy} onClick={() => void loadDashboard()}>Actualiser</button></div>
-          <div className="table-wrap"><table><thead><tr><th>Boutique</th><th>État</th><th>Dernier appel API</th><th>Version</th><th>Accès</th></tr></thead><tbody>
+          <div className="table-wrap"><table><thead><tr><th>Boutique</th><th>État</th><th>Adresse publique</th><th>Activité</th><th>Version</th><th>Accès</th></tr></thead><tbody>
             {dashboard.sites.map((site) => {
               const tenant = dashboard.tenants.find((item) => item.id === site.tenant_id);
-              return <tr key={site.id}><td><strong>{site.name}</strong><small>{tenant?.name ?? "Client"} · {tenant?.slug ?? ""}</small></td><td><span className={`badge ${site.online ? "good" : "muted-badge"}`}>{site.online ? "En ligne" : "Hors ligne"}</span></td><td>{displayDate(site.last_seen_at)}</td><td>{site.template_version}</td><td><button className="text-button" disabled={busy} onClick={() => { const name = window.prompt("Nom affiché du site", site.name); if (name?.trim()) void apiRequest("PATCH", { kind: "site", id: site.id, name }); }}>Renommer</button></td></tr>;
+              return <tr key={site.id}><td><strong>{site.name}</strong><small>{tenant?.name ?? "Client"} · {tenant?.slug ?? ""}</small></td><td>{etatSiteBadge(site)}</td><td>{site.url ? <a href={site.url} target="_blank" rel="noreferrer noopener">{site.url.replace(/^https?:\/\//, "")}</a> : <span className="muted">Adresse inconnue</span>}</td><td title={site.probed_at ? `Dernier test : ${displayDate(site.probed_at)}` : "Jamais testee"}>{site.actif ? "Actif" : "Sans visite"}<small>{displayDate(site.last_seen_at)}</small></td><td>{site.template_version}</td><td><button className="text-button" disabled={busy} onClick={() => { const name = window.prompt("Nom affiché du site", site.name); if (name?.trim()) void apiRequest("PATCH", { kind: "site", id: site.id, name }); }}>Renommer</button></td></tr>;
             })}
-            {!dashboard.sites.length && <tr><td colSpan={5}>Aucun site enregistré.</td></tr>}
+            {!dashboard.sites.length && <tr><td colSpan={6}>Aucun site enregistré.</td></tr>}
           </tbody></table></div>
           <div className="tenant-list"><h3>Accès aux clients</h3>{dashboard.tenants.map((tenant) => <div className="tenant-row" key={tenant.id}><span><strong>{tenant.name}</strong><small>{tenant.slug}</small></span><span className={`badge ${tenant.status === "active" ? "good" : "muted-badge"}`}>{tenant.status === "active" ? "Actif" : "Suspendu"}</span><button className="text-button" disabled={busy} onClick={() => void apiRequest("PATCH", { kind: "tenant", id: tenant.id, status: tenant.status === "active" ? "suspended" : "active" })}>{tenant.status === "active" ? "Suspendre" : "Réactiver"}</button></div>)}</div>
         </section>
