@@ -93,34 +93,48 @@ if (existant) {
 
 // ---------------------------------------------------------------- etat et enregistrements DNS
 
-const detail = await api(`/domains/${existant?.id ?? ""}`).catch(() => ({ ok: false }));
-let infos = detail.corpus?.data ?? detail.corps?.data;
-
-if (!infos?.records?.length) {
+// Le domaine vient peut-être d'être ajouté : Resend génère ses enregistrements
+// de façon asynchrone, et l'objet renvoyé par le POST n'a pas toujours les
+// bons. On relit donc la liste pour récupérer l'identifiant, puis le détail.
+//
+// Attention aux deux formes de réponse, qui diffèrent : la liste enveloppe
+// dans `data`, le détail renvoie l'objet du domaine directement, avec
+// `records` au premier niveau.
+async function relireDomaine() {
   const liste = await api("/domains");
+  if (!liste.ok) return null;
   const trouve = (Array.isArray(liste.corps?.data) ? liste.corps.data : []).find(
     (d) => d.name === argDomaine,
   );
-  infos = trouve;
+  if (!trouve) return null;
+
+  const detail = await api(`/domains/${trouve.id}`);
+  if (!detail.ok) return trouve;
+  const domaine = detail.corps?.data?.records ? detail.corps.data : detail.corps;
+  return domaine?.name ? domaine : trouve;
 }
 
+const infos = await relireDomaine();
 const enregistrement = infos?.records ?? [];
 
 if (infos?.status === "verified") {
-  ligne("3.", `Domaine déjà vérifié. Tu peux sauter la partie DNS.`);
+  ligne("3.", "Domaine déjà vérifié. Tu peux sauter la partie DNS.");
+} else if (enregistrement.length === 0) {
+  // Resend génère les enregistrements de façon asynchrone juste après l'ajout.
+  // not_started avec des enregistrements vides, c'est ça en cours.
+  ligne("3.", "Resend est en train de générer les enregistrements DNS pour ce domaine.");
+  console.log(
+    "\n  C'est quelques secondes. Relance dans un instant :\n" +
+      "  node scripts/configurer-resend.mjs",
+  );
 } else {
+  // not_started avec des enregistrements présents : ce n'est pas encore vérifié,
+  // mais les enregistrements sont utilisables. Il ne faut pas les cacher.
   ligne(
     "3.",
     `À poser dans le DNS de ${argDomaine} — c'est la seule étape que je ne peux pas faire, ` +
       "elle est chez ton registrar :",
   );
-
-  if (enregistrement.length === 0) {
-    console.log(
-      "\n  Resend n'a renvoyé aucun enregistrement. Relance dans quelques instants,\n" +
-        "ou ajoute le domaine à la main depuis resend.com/dashboard.",
-    );
-  }
 
   for (const r of enregistrement) {
     console.log(`\n  ${r.type}  ${r.name}`);
@@ -129,8 +143,10 @@ if (infos?.status === "verified") {
   }
 
   console.log(
-    "\n  Astuce : un seul enregistrement MX suffit souvent, avec la racine du domaine\n" +
-      "comme nom, si ton registrar ne permet pas le sous-domaine du type _resend.",
+    "\n  Une fois posés, attends que Resend passe le domaine à « Verified », puis :\n" +
+      "  node scripts/configurer-resend.mjs\n" +
+      "\n  Astuce : un seul enregistrement MX suffit souvent, avec la racine du domaine\n" +
+      "  comme nom, si ton registrar ne permet pas le sous-domaine du type _resend.",
   );
 }
 
