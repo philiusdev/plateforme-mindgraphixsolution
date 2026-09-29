@@ -86,9 +86,11 @@ function displayDate(value: string | null) {
  *   Inconnu     aucune adresse enregistree : on ne peut pas conclure.
  */
 function etatSiteBadge(site: Site) {
-  if (site.joignable === "injoignable") return <span className="badge danger">Injoignable</span>;
+  if (site.joignable === "injoignable") return <span className="badge danger">Ne repond pas</span>;
   if (site.joignable === "inconnu") return <span className="badge muted-badge">Adresse inconnue</span>;
-  if (!site.actif) return <span className="badge muted-badge">Sans visite</span>;
+  // Le site repond, c'est ce qui compte pour un client qui essaie d'y aller.
+  // Le silence de l'API est une information, pas une alerte : on l'affiche dans
+  // la colonne voisine, avec sa date, plutot que dans le verdict.
   return <span className="badge good">En service</span>;
 }
 
@@ -377,10 +379,10 @@ export function AdminDashboard() {
       {tab === "sites" && (
         <section className="panel">
           <div className="panel-heading"><div><h2>Clients et sites</h2><p className="muted">État de liaison, activité récente et accès des boutiques.</p></div><button className="button-secondary" disabled={busy} onClick={() => void loadDashboard()}>Actualiser</button></div>
-          <div className="table-wrap"><table><thead><tr><th>Boutique</th><th>État</th><th>Adresse publique</th><th>Activité</th><th>Version</th><th>Accès</th></tr></thead><tbody>
+          <div className="table-wrap"><table><thead><tr><th>Boutique</th><th>État</th><th>Adresse publique</th><th>Dernier appel</th><th>Version</th><th>Accès</th></tr></thead><tbody>
             {dashboard.sites.map((site) => {
               const tenant = dashboard.tenants.find((item) => item.id === site.tenant_id);
-              return <tr key={site.id}><td><strong>{site.name}</strong><small>{tenant?.name ?? "Client"} · {tenant?.slug ?? ""}</small></td><td>{etatSiteBadge(site)}</td><td>{site.url ? <a href={site.url} target="_blank" rel="noreferrer noopener">{site.url.replace(/^https?:\/\//, "")}</a> : <span className="muted">Adresse inconnue</span>}</td><td title={site.probed_at ? `Dernier test : ${displayDate(site.probed_at)}` : "Jamais testee"}>{site.actif ? "Actif" : "Sans visite"}<small>{displayDate(site.last_seen_at)}</small></td><td>{site.template_version}</td><td><button className="text-button" disabled={busy} onClick={() => { const name = window.prompt("Nom affiché du site", site.name); if (name?.trim()) void apiRequest("PATCH", { kind: "site", id: site.id, name }); }}>Renommer</button></td></tr>;
+              return <tr key={site.id}><td><strong>{site.name}</strong><small>{tenant?.name ?? "Client"} · {tenant?.slug ?? ""}</small></td><td>{etatSiteBadge(site)}</td><td>{site.url ? <a href={site.url} target="_blank" rel="noreferrer noopener">{site.url.replace(/^https?:\/\//, "")}</a> : <span className="muted">Adresse inconnue</span>}</td><td><span className={site.actif ? "" : "muted"}>{site.actif ? "Active" : "En attente de visite"}</span><small>Dernier appel {displayDate(site.last_seen_at)}</small></td><td>{site.template_version}</td><td><button className="text-button" disabled={busy} onClick={() => { const name = window.prompt("Nom affiché du site", site.name); if (name?.trim()) void apiRequest("PATCH", { kind: "site", id: site.id, name }); }}>Renommer</button></td></tr>;
             })}
             {!dashboard.sites.length && <tr><td colSpan={6}>Aucun site enregistré.</td></tr>}
           </tbody></table></div>

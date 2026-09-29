@@ -156,7 +156,7 @@ export async function GET() {
       duree_ms: Date.now() - depart,
       sites: sitesHorsLigne === null
         ? null
-        : { total: liste.length, injoignables, sans_adresse: inconnus, sans_visite: sansVisite },
+        : { total: liste.length, injoignables, sans_adresse: inconnus, en_attente_de_visite: sansVisite },
       verifications,
     },
     // Une sonde « degradee » reste un HTTP 200 : la plateforme sert, ce sont les
