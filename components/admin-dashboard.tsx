@@ -76,6 +76,124 @@ function AgencySettingsCard({ settings, busy, onSave }: { settings: AgencySettin
   );
 }
 
+type AgencyOfferDraft = { title: string; description: string; whatsappMessage: string };
+
+/**
+ * Ligne d'offre éditable : les trois textes restent modifiables à tout moment,
+ * sans quitter l'onglet. Le bouton « Enregistrer » n'est actif que si quelque
+ * chose a réellement changé, pour éviter les écritures inutiles.
+ */
+function AgencyOfferEditor({
+  offer,
+  busy,
+  isFirst,
+  isLast,
+  onSave,
+  onToggle,
+  onMove,
+  onDelete,
+}: {
+  offer: AgencyOffer;
+  busy: boolean;
+  isFirst: boolean;
+  isLast: boolean;
+  onSave: (id: string, values: AgencyOfferDraft) => Promise<boolean>;
+  onToggle: (offer: AgencyOffer) => Promise<boolean>;
+  onMove: (offer: AgencyOffer, offset: number) => Promise<boolean>;
+  onDelete: (offer: AgencyOffer) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState<AgencyOfferDraft>({
+    title: offer.title,
+    description: offer.description,
+    whatsappMessage: offer.whatsapp_message,
+  });
+  const [open, setOpen] = useState(false);
+
+  const title = draft.title.trim();
+  const description = draft.description.trim();
+  const changed = title !== offer.title || description !== offer.description || draft.whatsappMessage !== offer.whatsapp_message;
+  const valid = title.length >= 3 && title.length <= 120 && description.length >= 3 && description.length <= 280 && draft.whatsappMessage.length <= 500;
+
+  const update = (patch: Partial<AgencyOfferDraft>) => setDraft((current) => ({ ...current, ...patch }));
+
+  return (
+    <div className="record">
+      <div className="record-title">
+        <strong>{offer.title}</strong>
+        <span className={`badge ${offer.active ? "good" : "muted-badge"}`}>{offer.active ? "Active" : "Masquée"}</span>
+      </div>
+      <p>{offer.description}</p>
+      <small>Message WhatsApp : {offer.whatsapp_message || "généré automatiquement"}</small>
+      {open ? (
+        <form
+          className="stack"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (!valid) return;
+            if (await onSave(offer.id, draft)) setOpen(false);
+          }}>
+          <label htmlFor={`offer-title-${offer.id}`}>Titre</label>
+          <input
+            id={`offer-title-${offer.id}`}
+            required
+            minLength={3}
+            maxLength={120}
+            value={draft.title}
+            onChange={(event) => update({ title: event.target.value })}
+          />
+          <label htmlFor={`offer-description-${offer.id}`}>Description affichée au commerçant</label>
+          <textarea
+            id={`offer-description-${offer.id}`}
+            required
+            minLength={3}
+            maxLength={280}
+            rows={3}
+            value={draft.description}
+            onChange={(event) => update({ description: event.target.value })}
+          />
+          <label htmlFor={`offer-message-${offer.id}`}>Message envoyé sur WhatsApp (laisser vide pour une phrase automatique)</label>
+          <textarea
+            id={`offer-message-${offer.id}`}
+            maxLength={500}
+            rows={2}
+            value={draft.whatsappMessage}
+            onChange={(event) => update({ whatsappMessage: event.target.value })}
+          />
+          {!valid ? <p className="notice warning">Titre : 3 à 120 caractères. Description : 3 à 280 caractères. Message : 500 caractères maximum.</p> : null}
+          <div className="tenant-row">
+            <button disabled={busy || !valid || !changed} type="submit">Enregistrer</button>
+            <button
+              className="text-button"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setDraft({ title: offer.title, description: offer.description, whatsappMessage: offer.whatsapp_message });
+                setOpen(false);
+              }}>
+              Annuler
+            </button>
+          </div>
+        </form>
+      ) : null}
+      <div className="tenant-row">
+        <button className="text-button" type="button" disabled={busy || isFirst} onClick={() => void onMove(offer, -1)}>↑ Monter</button>
+        <button className="text-button" type="button" disabled={busy || isLast} onClick={() => void onMove(offer, 1)}>↓ Descendre</button>
+        <button className="text-button" type="button" disabled={busy} onClick={() => void onToggle(offer)}>{offer.active ? "Masquer" : "Afficher"}</button>
+        <button className="text-button" type="button" disabled={busy} onClick={() => setOpen((current) => !current)}>{open ? "Fermer" : "Modifier"}</button>
+        <button
+          className="text-button danger"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm(`Supprimer l’offre « ${offer.title} » ?`)) void onDelete(offer);
+          }}>
+          Supprimer
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function AdminDashboard() {
   const supabase = useMemo(() => getBrowserSupabaseClient(), []);
   const [session, setSession] = useState<Session | null>(null);
@@ -211,19 +329,41 @@ export function AdminDashboard() {
     }
   }
 
+  async function saveOffer(id: string, values: AgencyOfferDraft) {
+    const saved = await apiRequest("PATCH", {
+      kind: "offer",
+      id,
+      title: values.title.trim(),
+      description: values.description.trim(),
+      whatsapp_message: values.whatsappMessage.trim(),
+    });
+    if (saved) setNotice("Offre mise à jour. Elle s’affiche déjà dans l’onglet « Mon agence » des boutiques clientes.");
+    return saved;
+  }
+
+  async function toggleOffer(offer: AgencyOffer) {
+    return apiRequest("PATCH", { kind: "offer", id: offer.id, active: !offer.active });
+  }
+
+  async function deleteOffer(offer: AgencyOffer) {
+    return apiRequest("DELETE", { kind: "offer", id: offer.id });
+  }
+
   async function moveOffer(offer: AgencyOffer, offset: number) {
     const ordered = [...(dashboard?.agency?.offers ?? [])];
     const index = ordered.findIndex((item) => item.id === offer.id);
     const target = index + offset;
-    if (index < 0 || target < 0 || target >= ordered.length) return;
+    if (index < 0 || target < 0 || target >= ordered.length) return false;
     const [moved] = ordered.splice(index, 1);
     ordered.splice(target, 0, moved);
-    await apiRequest("PATCH", { kind: "offer", id: moved.id, display_order: target });
+    // Renuméroter toute la liste : un ordre partiel laisserait des doublons
+    // d'affichage, car la requête lit les offres triées par display_order.
+    let ok = true;
     for (const [position, item] of ordered.entries()) {
-      if (item.id !== moved.id && item.display_order !== position) {
-        await apiRequest("PATCH", { kind: "offer", id: item.id, display_order: position });
-      }
+      if (item.display_order === position) continue;
+      ok = (await apiRequest("PATCH", { kind: "offer", id: item.id, display_order: position })) && ok;
     }
+    return ok;
   }
 
   async function signOut() {
@@ -325,7 +465,22 @@ export function AdminDashboard() {
             : <>
               <AgencySettingsCard key={JSON.stringify(dashboard.agency.settings)} settings={dashboard.agency.settings} busy={busy} onSave={async ({ name, whatsapp, email, website }) => { const saved = await apiRequest("PATCH", { kind: "agency", name, whatsapp: whatsapp || null, email: email || null, website: website || null }); if (saved) setNotice("Coordonnées enregistrées. Elles apparaissent dans l’onglet « Mon agence » des boutiques clientes."); return saved; }} />
               <article className="panel"><h2>Ajouter une offre</h2><p className="muted">Apparaît dans « Nos autres services » sur tous les sites clients. Écrivez simplement, comme au commerçant.</p><form className="stack" onSubmit={createOffer}><label htmlFor="offer-title">Titre de l’offre</label><input id="offer-title" required minLength={3} maxLength={120} placeholder="Formation à la gestion de votre site" value={offerTitle} onChange={(event) => setOfferTitle(event.target.value)} /><label htmlFor="offer-description">Description courte</label><textarea id="offer-description" required minLength={3} maxLength={280} rows={3} placeholder="Nous vous expliquons comment ajouter vos produits et vos commandes." value={offerDescription} onChange={(event) => setOfferDescription(event.target.value)} /><button disabled={busy} type="submit">Ajouter l’offre</button></form></article>
-              <article className="panel"><h2>Offres publiées <span className="badge muted-badge">{dashboard.agency.offers.filter((offer) => offer.active).length} active(s)</span></h2>{dashboard.agency.offers.length ? dashboard.agency.offers.map((offer, index) => <div className="record" key={offer.id}><div className="record-title"><strong>{offer.title}</strong><span className={`badge ${offer.active ? "good" : "muted-badge"}`}>{offer.active ? "Active" : "Masquée"}</span></div><p>{offer.description}</p><small>Message WhatsApp : {offer.whatsapp_message || "généré automatiquement"}</small><div className="tenant-row"><button className="text-button" disabled={busy || index === 0} onClick={() => void moveOffer(offer, -1)}>↑ Monter</button><button className="text-button" disabled={busy || index === dashboard.agency!.offers.length - 1} onClick={() => void moveOffer(offer, 1)}>↓ Descendre</button><button className="text-button" disabled={busy} onClick={() => void apiRequest("PATCH", { kind: "offer", id: offer.id, active: !offer.active })}>{offer.active ? "Masquer" : "Afficher"}</button><button className="text-button danger" disabled={busy} onClick={() => { if (window.confirm(`Supprimer l’offre « ${offer.title} » ?`)) void apiRequest("DELETE", { kind: "offer", id: offer.id }); }}>Supprimer</button></div></div>) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}</article>
+              <article className="panel">
+                <h2>Offres publiées <span className="badge muted-badge">{dashboard.agency.offers.filter((offer) => offer.active).length} active(s)</span></h2>
+                {dashboard.agency.offers.length ? dashboard.agency.offers.map((offer, index) => (
+                  <AgencyOfferEditor
+                    key={offer.id}
+                    offer={offer}
+                    busy={busy}
+                    isFirst={index === 0}
+                    isLast={index === dashboard.agency!.offers.length - 1}
+                    onSave={saveOffer}
+                    onToggle={toggleOffer}
+                    onMove={moveOffer}
+                    onDelete={deleteOffer}
+                  />
+                )) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}
+              </article>
             </>}
         </section>
       )}
