@@ -40,7 +40,7 @@ jobs:
       contents: read
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       DB_URL: postgresql://postgres:${{ secrets.SUPABASE_DB_PASSWORD }}@db.${{ vars.SUPABASE_PROJECT_REF }}.supabase.co:5432/postgres
 
@@ -52,7 +52,7 @@ jobs:
           EXPECTED_REF: cfzkeffycmwcigznmjgj
         run: |
           set -euo pipefail
-          if [ -z "$ACCESS_TOKEN" ] || [ -z "$DB_PASSWORD" ]; then
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$DB_PASSWORD" ]; then
             echo "::error::Secrets manquants. Ajoute SUPABASE_ACCESS_TOKEN et SUPABASE_DB_PASSWORD dans les secrets du depot."
             exit 1
           fi
@@ -126,7 +126,7 @@ jobs:
     needs: migrations
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SMTP_HOST: ${{ secrets.SUPABASE_SMTP_HOST }}
       SMTP_PORT: ${{ secrets.SUPABASE_SMTP_PORT }}
       SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
@@ -151,7 +151,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -sS -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
-            -H "Authorization: Bearer $ACCESS_TOKEN" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
             -d "$(jq -n \
               --arg host "$SMTP_HOST" \
@@ -172,7 +172,7 @@ jobs:
           EMAIL="verif-$(date +%s)@exemple.test"
           CODE=$(curl -sS -o /tmp/opencode/otp.json -w '%{http_code}' \
             -X POST "https://$PROJECT_REF.supabase.co/auth/v1/signup" \
-            -H "apikey: $ACCESS_TOKEN" \
+            -H "apikey: $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"email\":\"$EMAIL\",\"password\":\"Verification123!x\"}")
           if [ "$CODE" = "200" ] || [ "$CODE" = "422" ]; then
