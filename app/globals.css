@@ -263,11 +263,32 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 /* ---------- Cartes et grilles ---------- */
 
 .commerce-grid, .support-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+/* Une carte qui porte tout l'onglet — la carte d'identite, la liste des offres —
+   occupe la largeur entiere : la couper en deux moities la rendrait illisible. */
+.pleine-largeur { grid-column: 1 / -1; }
 .commerce-card h3 { margin: 0 0 16px; }
 .commerce-card p:last-child { margin-bottom: 0; }
 .commerce-stats { display: flex; gap: 20px; margin-bottom: 12px; }
 .commerce-stats span { color: var(--muted); font-size: 11.5px; }
 .commerce-stats strong { display: block; color: var(--primary); font-size: 24px; line-height: 1.1; letter-spacing: -0.03em; }
+
+/* ---------- Carte d'identite de l'agence ---------- */
+
+/* Une coordonnee, son libelle, et soit le lien direct, soit l'etat vide qui
+   invite a la saisir. Meme rythme que `.record`, avec une entete en pastille. */
+.identite { display: grid; margin-top: 18px; }
+.identite-lien { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.identite-lien:first-child { border-top: 0; }
+.identite-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.identite-tete > span:first-child {
+  color: var(--muted); font-size: 9.5px; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase;
+}
+.identite-lien a { font-size: 15px; }
+.identite-lien em { color: var(--muted); font-size: 12.5px; font-style: normal; line-height: 1.5; }
+
+/* Deux pastilles cote a cote : la position d'affichage et l'etat de l'offre. */
+.badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 /* ---------- Enregistrements (devis, tickets, offres) ---------- */
 

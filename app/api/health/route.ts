@@ -11,7 +11,7 @@ import { siteEstEnLigne } from "@/lib/site-presence";
 // donc aucune donnee sensible : ni adresse, ni cle, ni nom de site.
 
 /** Derniere migration attendue. Si la base est en dessous, le deploiement est incomplet. */
-const DERNIERE_MIGRATION_ATTENDUE = "202609290012";
+const DERNIERE_MIGRATION_ATTENDUE = "202609290014";
 
 const TABLE_SANTE = [
   "tenants",

@@ -86,7 +86,11 @@ export async function GET(request: Request) {
     // Un portail de self-service n'existe pas sans prestataire. On renvoie
     // explicitement que le paiement est manuel plutot qu'un lien mort.
     portal_url: null,
-    can_pay_online: false,
+    // Le paiement en ligne n'existe que si un prestataire complet est branche :
+    // `can_pay_online` ne doit jamais promettre un paiement que le systeme ne
+    // peut ni encaisser ni constater.
+    can_pay_online: situation.configure,
+    payment_endpoint: "/api/v1/billing/paiement",
     billing_available: true,
     billing_message: situation.message,
   });

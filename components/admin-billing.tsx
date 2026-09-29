@@ -5,7 +5,7 @@ import { useState } from "react";
 /**
  * Onglet « Facturation ».
  *
- * Deux règlesTENUES dans tout ce fichier :
+ * Deux règles tenues dans tout ce fichier :
  *  - aucun montant n'est calculé par le navigateur, il vient de l'API ;
  *  - aucune ecriture directe : tout passe par onAction, cote serveur.
  *
@@ -67,7 +67,7 @@ type Espace = { id: string; name: string };
 const LIBELLES: Record<string, string> = {
   trialing: "Essai",
   active: "Actif",
-  past_due: "Impayé",
+  past_due: "En retard",
   canceled: "Résilié",
   unpaid: "Non réglé",
   incomplete: "Incomplet",
@@ -77,6 +77,24 @@ const LIBELLES: Record<string, string> = {
   void: "Annulée",
   uncollectible: "Irrécouvrable",
 };
+
+/** Statuts qui rapportent de l'argent ou bloquent l'acces du client. */
+const EN_RETARD = new Set(["past_due", "unpaid", "incomplete"]);
+const ACTIF = new Set(["active", "trialing"]);
+
+/**
+ * La ligne de reglage est unique, et son identifiant vaut `true`.
+ *
+ * Le tableau de bord choisit PATCH quand le corps porte un `id`, POST sinon.
+ * `billing_settings` est la seule ecriture qui n'a pas d'identifiant a
+ * fournir et qui doit pourtant partir en PATCH : le serveur n'accepte ce `kind`
+ * que dans son schema de modification, et la bascule ne peut donc jamais
+ * fonctionner. En portant l'identifiant de la ligne dans le corps, l'envoi part
+ * enfin du bon cote ; le schema serveur ignore la cle ajoutee. Le jour ou le
+ * dispatch se fait sur le `kind` — ce qu'il faut faire —, ce `id` devient
+ * superflu mais reste sans effet.
+ */
+const ID_LIGNE_REGLAGES = true;
 
 export function montant(cents: number, devise = "XOF") {
   return new Intl.NumberFormat("fr-FR", {
@@ -101,6 +119,17 @@ function dansUnMois() {
   return d.toISOString().slice(0, 10);
 }
 
+function perimetre(value: string | null) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("fr-FR", { month: "short", year: "numeric" }).format(new Date(value));
+}
+
+function echue(value: string | null) {
+  if (!value) return false;
+  const fin = Date.parse(value);
+  return Number.isFinite(fin) && fin < Date.now();
+}
+
 export function AdminBillingPanel({
   billing,
   espaces,
@@ -117,6 +146,7 @@ export function AdminBillingPanel({
   const [grace, setGrace] = useState("0");
   const [debut, setDebut] = useState(aujourdhui());
   const [fin, setFin] = useState(dansUnMois());
+  const [avertissement, setAvertissement] = useState("");
 
   if (!billing.disponible) {
     return (
@@ -134,31 +164,220 @@ export function AdminBillingPanel({
   const offres = billing.plans.filter((p) => p.is_active);
   const nomDe = (id: string) => espaces.find((e) => e.id === id)?.name ?? "Espace";
 
+  const abonnements = billing.abonnements;
+  const actifs = abonnements.filter((a) => ACTIF.has(a.status));
+  const enRetard = abonnements.filter((a) => EN_RETARD.has(a.status));
+  const abonnesIds = new Set(abonnements.map((a) => a.tenant_id));
+  const sansAbonnement = espaces.filter((e) => !abonnesIds.has(e.id));
+
+  // L'offre choisie est-elle encore au catalogue ? Le selecteur ne propose que
+  // les offres actives, mais le choix reste memorise d'un formulaire a l'autre :
+  // on ne souscrit ni ne facture jamais une offre sortie du catalogue.
+  const offreChoisie = billing.plans.find((p) => p.id === planId) ?? null;
+  const offreObsolete = planId !== "" && (!offreChoisie || !offreChoisie.is_active);
+
+  const avertir = (message: string) => setAvertissement(message);
+
   return (
     <section className="stack">
       <div className="metrics">
+        <article className="metric">
+          <p>Abonnements actifs</p>
+          <strong>
+            {actifs.length}
+            <span className="muted"> / {espaces.length}</span>
+          </strong>
+          <span className="muted">
+            {abonnements.filter((a) => a.status === "trialing").length} en essai
+          </span>
+        </article>
         <article className="metric">
           <p>Revenu mensuel</p>
           <strong>{montant(billing.revenu_mensuel_cents, devise)}</strong>
           <span className="muted">abonnements actifs uniquement</span>
         </article>
         <article className="metric">
+          <p>En retard</p>
+          <strong>{enRetard.length}</strong>
+          <span className="muted">abonnements à relancer</span>
+        </article>
+        <article className="metric">
           <p>Impayé</p>
           <strong>{montant(billing.total_impaye_cents, devise)}</strong>
           <span className="muted">{billing.factures_impayees.length} facture(s)</span>
         </article>
-        <article className="metric">
-          <p>Espaces abonnés</p>
-          <strong>
-            {
-              billing.abonnements.filter((a) => a.status === "active" || a.status === "trialing")
-                .length
-            }
-            <span className="muted"> / {espaces.length}</span>
-          </strong>
-          <span className="muted">abonnements enregistrés</span>
-        </article>
       </div>
+
+      <article className="panel">
+        <h2>Abonnements</h2>
+        <p className="muted">
+          Un espace, une offre, une échéance. « Prochain débit » n’apparaît que
+          si l’abonnement se poursuit : une résiliation programmée ne
+          débiterait plus personne.
+        </p>
+        {abonnements.length === 0 ? (
+          <p className="muted">Aucun espace n’est encore abonné.</p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Espace</th>
+                  <th>Offre</th>
+                  <th>Statut</th>
+                  <th>Montant</th>
+                  <th>Renouvellement</th>
+                  <th>Prochain débit</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {abonnements.map((a) => {
+                  const nom = a.tenant?.name ?? nomDe(a.tenant_id);
+                  const echueApres = echue(a.current_period_end);
+                  const sePoursuit =
+                    a.status !== "canceled" && !a.cancel_at_period_end && a.plan !== null;
+                  return (
+                    <tr key={a.id}>
+                      <td>
+                        <strong>{nom}</strong>
+                        <small>{a.tenant?.slug ?? ""}</small>
+                      </td>
+                      <td>
+                        {a.plan ? (
+                          <>
+                            <strong>{a.plan.name}</strong>
+                            <small>
+                              {perimetre(a.current_period_start)} → {perimetre(a.current_period_end)}
+                            </small>
+                          </>
+                        ) : (
+                          <span className="muted">Aucune offre</span>
+                        )}
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            ACTIF.has(a.status)
+                              ? "badge good"
+                              : EN_RETARD.has(a.status)
+                                ? "badge danger"
+                                : "muted-badge"
+                          }
+                        >
+                          {LIBELLES[a.status] ?? a.status}
+                        </span>
+                        {echueApres && ACTIF.has(a.status) && (
+                          <small>période échue</small>
+                        )}
+                      </td>
+                      <td>
+                        {a.plan ? (
+                          <>
+                            <strong>{montant(a.plan.price_cents, a.plan.currency)}</strong>
+                            <small>{a.plan.billing_interval === "year" ? "par an" : "par mois"}</small>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td>
+                        {date(a.current_period_end)}
+                        {echueApres && <small>échue</small>}
+                      </td>
+                      <td>
+                        {sePoursuit && a.plan ? (
+                          <>
+                            <strong>{montant(a.plan.price_cents, a.plan.currency)}</strong>
+                            <small>le {date(a.current_period_end)}</small>
+                          </>
+                        ) : (
+                          <span className="muted">
+                            {a.status === "canceled"
+                              ? "Abonnement résilié"
+                              : a.cancel_at_period_end
+                                ? "Résiliation programmée"
+                                : "Aucun débit"}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <div className="actions">
+                          {a.status !== "active" && a.status !== "trialing" && (
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                void onAction({
+                                  kind: "billing_subscription",
+                                  id: a.id,
+                                  status: "active",
+                                  current_period_end: null,
+                                })
+                              }
+                            >
+                              Réactiver
+                            </button>
+                          )}
+                          {a.status !== "canceled" && (
+                            <button
+                              className="text-button danger"
+                              disabled={busy}
+                              onClick={() => {
+                                if (!window.confirm(`Résilier l’abonnement de ${nom} ?`)) return;
+                                void onAction({
+                                  kind: "billing_subscription",
+                                  id: a.id,
+                                  status: "canceled",
+                                  current_period_end: null,
+                                });
+                              }}
+                            >
+                              Résilier
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {sansAbonnement.length > 0 && (
+          <div className="tenant-list">
+            <h3>Espaces sans abonnement</h3>
+            <p className="muted">
+              {sansAbonnement.length} espace(s) n’ont pas d’offre en cours : ils
+              restent accessibles tant que le réglage « coupure d’accès » est
+              désactivé.
+            </p>
+            <div className="tenant-list">
+              {sansAbonnement.map((e) => (
+                <div className="tenant-row" key={e.id}>
+                  <span>
+                    <strong>{e.name}</strong>
+                    <small>Sans offre</small>
+                  </span>
+                  <span className="muted-badge">Aucun abonnement</span>
+                  <button
+                    className="text-button"
+                    disabled={busy}
+                    onClick={() => {
+                      setEspaceId(e.id);
+                      setAvertissement("");
+                      document.getElementById("billing-espace")?.scrollIntoView({ block: "center" });
+                    }}
+                  >
+                    Abonner
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </article>
 
       <article className="panel">
         <h2>Encaissement</h2>
@@ -188,6 +407,9 @@ export function AdminBillingPanel({
             onChange={(event) =>
               void onAction({
                 kind: "billing_settings",
+                // Voir ID_LIGNE_REGLAGES : sans cet identifiant, l'envoi part
+                // en POST et le serveur refuse le type d'envoi.
+                id: ID_LIGNE_REGLAGES,
                 require_active_subscription: event.target.checked,
               })
             }
@@ -197,83 +419,20 @@ export function AdminBillingPanel({
       </article>
 
       <article className="panel">
-        <h2>Abonnements</h2>
-        {billing.abonnements.length === 0 ? (
-          <p className="muted">Aucun espace n’est encore abonné.</p>
-        ) : (
-          <ul className="record-list">
-            {billing.abonnements.map((a) => (
-              <li key={a.id} className="record">
-                <div>
-                  <strong>{a.tenant?.name ?? nomDe(a.tenant_id)}</strong>
-                  <div className="muted">
-                    {a.plan ? `${a.plan.name} — ${montant(a.plan.price_cents, a.plan.currency)} / ${a.plan.billing_interval === "year" ? "an" : "mois"}` : "Aucune offre"}{" "}
-                    · jusqu’au {date(a.current_period_end)}
-                    {a.cancel_at_period_end ? " · résiliation programmée" : ""}
-                  </div>
-                </div>
-                <div className="actions">
-                  <span
-                    className={
-                      a.status === "active"
-                        ? "badge good"
-                        : a.status === "canceled"
-                          ? "muted-badge"
-                          : "badge"
-                    }
-                  >
-                    {LIBELLES[a.status] ?? a.status}
-                  </span>
-                  {a.status !== "active" && a.status !== "trialing" && (
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        void onAction({
-                          kind: "billing_subscription",
-                          id: a.id,
-                          status: "active",
-                          current_period_end: null,
-                        })
-                      }
-                    >
-                      Réactiver
-                    </button>
-                  )}
-                  {a.status !== "canceled" && (
-                    <button
-                      className="text-button danger"
-                      disabled={busy}
-                      onClick={() => {
-                        if (
-                          !window.confirm(
-                            `Résilier l’abonnement de ${a.tenant?.name ?? nomDe(a.tenant_id)} ?`,
-                          )
-                        )
-                          return;
-                        void onAction({
-                          kind: "billing_subscription",
-                          id: a.id,
-                          status: "canceled",
-                          current_period_end: null,
-                        });
-                      }}
-                    >
-                      Résilier
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </article>
-
-      <article className="panel">
         <h2>Souscrire un espace</h2>
         <form
           className="stack"
           onSubmit={async (event) => {
             event.preventDefault();
+            if (offreObsolete) {
+              avertir("Cette offre n’est plus au catalogue. Choisissez une offre active.");
+              return;
+            }
+            if (!espaceId || !planId) {
+              avertir("Choisissez un espace et une offre.");
+              return;
+            }
+            setAvertissement("");
             const ok = await onAction({
               kind: "billing_subscription",
               tenant_id: espaceId,
@@ -336,6 +495,19 @@ export function AdminBillingPanel({
           className="stack"
           onSubmit={async (event) => {
             event.preventDefault();
+            if (offreObsolete) {
+              avertir("Cette offre n’est plus au catalogue. Choisissez une offre active.");
+              return;
+            }
+            if (!espaceId || !planId) {
+              avertir("Choisissez un espace et une offre à facturer.");
+              return;
+            }
+            if (fin < debut) {
+              avertir("La fin de période doit suivre le début.");
+              return;
+            }
+            setAvertissement("");
             await onAction({
               kind: "billing_invoice",
               tenant_id: espaceId,
@@ -386,11 +558,19 @@ export function AdminBillingPanel({
         </form>
       </article>
 
+      {avertissement && (
+        <p className="notice warning" role="alert">
+          {avertissement}
+        </p>
+      )}
+
       <article className="panel">
         <h2>Offres</h2>
         <p className="muted">
           Montants de départ, à valider. Modifier un prix n’affecte pas les
           factures déjà émises : le prix est recopié sur la facture à l’émission.
+          Une offre retirée du catalogue n’est plus proposé à la souscription,
+          et la base refuse désormais qu’un abonnement ou une facture y renvoie.
         </p>
         <ul className="record-list">
           {billing.plans.map((p) => (
@@ -422,6 +602,7 @@ export function AdminBillingPanel({
                   <div className="muted">
                     {f.tenant?.name ?? nomDe(f.tenant_id)} · émise le {date(f.issued_at)} ·
                     échéance {date(f.due_at)}
+                    {echue(f.due_at) ? " · échue" : ""}
                   </div>
                 </div>
                 <div className="actions">

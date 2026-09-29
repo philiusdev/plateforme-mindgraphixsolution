@@ -243,7 +243,7 @@ export async function GET(request: Request) {
     }));
 
     // Lu à part et volontairement tolérant : avant l'application de la migration
-    // agency_catalog, ou en cas d'incident, l'onglet « Paramètres agence » reste
+    // agency_catalog, ou en cas d'incident, l'onglet « Mon agence » reste
     // simplement vide au lieu de rendre tout le tableau de bord indisponible.
     const [settingsResult, offersResult] = await Promise.all([
       supabase.from("agency_settings").select("name,whatsapp,email,website").eq("id", true).maybeSingle(),
@@ -468,11 +468,20 @@ export async function POST(request: Request) {
     const admin = getAdminClient();
     const { data: plan, error: erreurPlan } = await admin
       .from("billing_plans")
-      .select("id,code,name,price_cents,currency,billing_interval,trial_days")
+      .select("id,code,name,price_cents,currency,billing_interval,trial_days,is_active")
       .eq("id", payload.plan_id)
       .maybeSingle();
     if (erreurPlan || !plan) {
       return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+    }
+    // Une offre retiree de la vente peut encoreysse abonner par erreur si on ne
+    // verifie rien : elle reste en base pour la memoire des anciens clients, mais
+    // on ne doit pas pouvoir y inscrire quelqu'un de nouveau.
+    if (!plan.is_active) {
+      return NextResponse.json(
+        { error: `L'offre « ${plan.name} » n'est plus proposee. Reactivez-la avant d'y inscrire un espace.` },
+        { status: 400 },
+      );
     }
 
     const debut = new Date();
@@ -534,11 +543,21 @@ export async function POST(request: Request) {
       .eq("tenant_id", payload.tenant_id)
       .maybeSingle();
 
+    // Pas de controle `is_active` ici, contrairement a la creation
+    // d'abonnement : on DOIT pouvoir facturer une offre retiree de la vente. Un
+    // client reste redevable de la periode qu'il a souscrite, meme si l'offre a
+    // ete retiree depuis. Le refuser empecherait de cloturer un abonnement
+    // existant.
+    //
+    // `plan_id` est en revanche renseigne : c'est ce qui permet au trigger de
+    // 202609290014 de bloquer une facture rattachee a une offre inactive pour un
+    // espace sans abonnement, la ou la ligne n'en serait pas tracee.
     const { data: facture, error: erreurFacture } = await admin
       .from("billing_invoices")
       .insert({
         tenant_id: payload.tenant_id,
         subscription_id: abonnement?.id ?? null,
+        plan_id: plan.id,
         number: numero,
         status: "open",
         amount_cents: plan.price_cents,
