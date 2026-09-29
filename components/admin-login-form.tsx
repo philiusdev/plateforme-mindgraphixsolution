@@ -23,6 +23,8 @@ export function AdminLoginForm() {
       const resultat = await reponse.json().catch(() => null) as { error?: string } | null;
 
       if (!reponse.ok) {
+        // 429 : le message de GoTrue est déjà clair (« laissez passer N
+        // secondes »), on l'affiche tel quel plutôt qu'un échec générique.
         setErreur(resultat?.error ?? "Le lien n’a pas pu être envoyé.");
         return;
       }

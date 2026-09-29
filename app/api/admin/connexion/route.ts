@@ -56,6 +56,22 @@ export async function POST(request: Request) {
       error.code === "otp_expired" ||
       error.code === "user_not_found" ||
       /signups not allowed|not found/i.test(error.message);
+
+    // GoTrue applique cette limite AVANT de regarder si le compte existe :
+    // la signaler ne revele donc rien, et evite un message d'echec trompeur
+    // quand on a simplement clique deux fois.
+    const secondes = error.message.match(/after (\d+) seconds?/i)?.[1];
+    if (error.code === "over_email_send_rate_limit" || /rate limit/i.test(error.message)) {
+      return NextResponse.json(
+        {
+          error: secondes
+            ? `Un lien a deja ete demande. Laissez passer ${secondes} secondes avant de reessayer.`
+            : "Un lien a deja ete demande. Attendez quelques secondes avant de reessayer.",
+        },
+        { status: 429 },
+      );
+    }
+
     if (!compteInexistant) {
       console.error("[mgs-admin] Envoi du lien impossible.", error.message);
       return NextResponse.json(
