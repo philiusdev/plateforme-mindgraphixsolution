@@ -26,13 +26,20 @@ const createSchema = z.discriminatedUnion("kind", [
     kind: z.literal("offer"),
     title: z.string().trim().min(3).max(120),
     description: z.string().trim().min(3).max(280),
-    whatsapp_message: z.string().trim().max(500),
+    whatsapp_message: z.string().trim().min(3).max(500),
+  }),
+  z.object({
+    kind: z.literal("site_admin"),
+    tenant_id: z.string().uuid(),
+    email: z.string().trim().toLowerCase().email().max(254),
+    role: z.enum(["admin", "customer"]),
   }),
 ]);
 
 const deleteSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("announcement"), id: z.string().uuid() }),
   z.object({ kind: z.literal("offer"), id: z.string().uuid() }),
+  z.object({ kind: z.literal("site_admin"), tenant_id: z.string().uuid(), user_id: z.string().uuid() }),
 ]);
 
 const schemaByTenant = {
@@ -57,6 +64,23 @@ function clientTenant(schema: string) {
   );
   clientsParSchema.set(schema, client);
   return client;
+}
+
+/**
+ * Registre des appartenances, groupe par espace.
+ *
+ * Lu a part et volontairement tolerant : la fonction `admin_roster` n'existe
+ * qu'apres la migration des administrateurs par site. Sans elle — base encore
+ * en cours de mise a niveau — l'onglet doit simplement rester vide, pas mettre
+ * tout le tableau de bord hors service.
+ */
+async function lireRegistreAdmins(supabase: SupabaseClient<any, any, any>) {
+  const { data, error } = await supabase.rpc("admin_roster");
+  if (error) {
+    console.error("[mgs-admin] Registre des administrateurs indisponible.", error.message);
+    return [];
+  }
+  return data ?? [];
 }
 
 export async function GET(request: Request) {
@@ -136,6 +160,7 @@ export async function GET(request: Request) {
       announcements: announcementsResult.data ?? [],
       agency,
       commerce,
+      admins: await lireRegistreAdmins(supabase),
       metrics: {
         active_tenants: tenants.filter((tenant) => tenant.status === "active").length,
         live_sites: liveSites.filter((site) => site.online).length,
@@ -202,6 +227,51 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.path[0] === "kind" ? "Type d’envoi non reconnu." : "Annonce invalide." }, { status: 400 });
   }
   const payload = parsed.data;
+  if (payload.kind === "site_admin") {
+    const { tenant_id, email, role } = payload;
+    const admin = getAdminClient();
+
+    // La colonne de rattachement est une cle etrangere vers auth.users : il faut
+    // un compte. `user_id_par_email` evite de parcourir la liste des comptes.
+    const { data: found, error: lookupError } = await admin.rpc("user_id_par_email", { p_email: email });
+    if (lookupError) {
+      console.error("[mgs-admin] Recherche du compte impossible.", lookupError.message);
+      return NextResponse.json({ error: "Recherche du compte impossible." }, { status: 503 });
+    }
+
+    let userId: string | null = found ?? null;
+    let cree = false;
+
+    if (!userId) {
+      // Compte absent : on le cree en « non confirme ». La personne n'a pas
+      // encore demarre de session, donc aucun mot de passe n'est defini. Son
+      // premier lien de connexion le confirmera.
+      const { data: created, error: createError } = await admin.auth.admin.createUser({
+        email,
+        email_confirm: false,
+      });
+      if (createError) {
+        console.error("[mgs-admin] Creation du compte impossible.", createError.message);
+        return NextResponse.json(
+          { error: "Aucun compte ne correspond à cette adresse et sa création a échoué." },
+          { status: 502 },
+        );
+      }
+      userId = created.user.id;
+      cree = true;
+    }
+
+    const { error: upsertError } = await admin
+      .from("tenant_memberships")
+      .upsert({ tenant_id, user_id: userId, role }, { onConflict: "tenant_id,user_id" });
+    if (upsertError) {
+      console.error("[mgs-admin] Attribution impossible.", upsertError.message);
+      return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503 });
+    }
+
+    return NextResponse.json({ ok: true, user_id: userId, compte_cree: cree }, { status: 201 });
+  }
+
   if (payload.kind === "offer") {
     const { title, description, whatsapp_message } = payload;
     const { data: last } = await getAdminClient()
@@ -236,7 +306,40 @@ export async function DELETE(request: Request) {
   const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Suppression invalide." }, { status: 400 });
 
-  const { kind, id } = parsed.data;
+  const { kind } = parsed.data;
+
+  if (kind === "site_admin") {
+    const { tenant_id, user_id } = parsed.data;
+    const admin = getAdminClient();
+
+    // Retirer le dernier administrateur d'un espace le laisserait sans personne
+    // nommee pour le piloter. L'administrateur MGS reste accessible par son
+    // registre, mais l'espace lui-meme ne doit pas se retrouver sans gestion.
+    const { data: admins, error: adminsError } = await admin
+      .from("tenant_memberships")
+      .select("user_id")
+      .eq("tenant_id", tenant_id)
+      .in("role", ["owner", "admin"]);
+    if (adminsError) {
+      console.error("[mgs-admin] Lecture des administrateurs impossible.", adminsError.message);
+      return NextResponse.json({ error: "Suppression impossible." }, { status: 503 });
+    }
+    if ((admins ?? []).length <= 1 && (admins ?? []).some((row) => row.user_id === user_id)) {
+      return NextResponse.json(
+        { error: "Impossible de retirer le dernier administrateur de cet espace. Nommez d’abord quelqu’un d’autre." },
+        { status: 409 },
+      );
+    }
+
+    const { error } = await admin.from("tenant_memberships").delete().eq("tenant_id", tenant_id).eq("user_id", user_id);
+    if (error) {
+      console.error("[mgs-admin] Retrait impossible.", error.message);
+      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  const { id } = parsed.data;
   const table = kind === "offer" ? "agency_offers" : "announcements";
   const { error } = await getAdminClient().from(table).delete().eq("id", id);
   if (error) {

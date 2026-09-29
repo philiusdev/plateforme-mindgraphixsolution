@@ -21,15 +21,21 @@ type AgencyOffer = {
   active: boolean; display_order: number;
 };
 type AgencySettings = { name: string; whatsapp: string | null; email: string | null; website: string | null };
+type RosterEntry = {
+  tenant_id: string; slug: string; tenant_name: string; tenant_status: string;
+  user_id: string | null; email: string | null; role: string | null;
+  confirmed: boolean | null; joined_at: string | null;
+};
 type Dashboard = {
   admin_email: string; tenants: Tenant[]; sites: Site[]; leads: Lead[]; tickets: Ticket[];
   announcements: Announcement[];
   agency: { settings: AgencySettings; offers: AgencyOffer[] } | null;
   commerce: { tenant_id: string; slug: string; products: number; orders: number }[];
+  admins: RosterEntry[];
   metrics: { active_tenants: number; live_sites: number; open_leads: number; open_tickets: number };
   billing_configured: boolean;
 };
-type Tab = "sites" | "commerce" | "support" | "announcements" | "agency";
+type Tab = "sites" | "commerce" | "support" | "announcements" | "agency" | "admins";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "sites", label: "Clients & sites" },
@@ -37,6 +43,7 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "support", label: "Demandes" },
   { id: "announcements", label: "Annonces" },
   { id: "agency", label: "Paramètres agence" },
+  { id: "admins", label: "Administrateurs" },
 ];
 
 function displayDate(value: string | null) {
@@ -187,8 +194,127 @@ function AgencyOfferEditor({
           }}>
           Supprimer
         </button>
-      </div>
-    </div>
+      </div>    </div>
+  );
+}
+
+/**
+ * Nomination des administrateurs, espace par espace.
+ *
+ * Deux Portee distinctes, et il ne faut pas les confondre :
+ *
+ *  - la nomination ci-dessous donne l'acces a UN espace. Elle n'ouvre rien
+ *    dans les autres ;
+ *  - l'administrateur MGS (vous) garde l'ac partout, par le registre de la
+ *    plateforme, et ce registre n'est pas modifiable depuis cet onglet. En
+ *    retirer quelqu'un d'ici ne vous retire donc rien.
+ */
+function AdminPanel({
+  rows,
+  adminEmail,
+  busy,
+  onNomme,
+  onRetire,
+}: {
+  rows: RosterEntry[];
+  adminEmail: string;
+  busy: boolean;
+  onNomme: (tenantId: string, email: string, role: "admin" | "customer") => Promise<boolean>;
+  onRetire: (tenantId: string, userId: string) => Promise<boolean>;
+}) {
+  const [email, setEmail] = useState<Record<string, string>>({});
+  const [role, setRole] = useState<Record<string, "admin" | "customer">>({});
+
+  // Un espace sans aucun administrateur se signale de lui-meme : la ligne
+  // existe, mais vide. Sans cela, un espace sans personne se ferait oublier.
+  const espaces = Array.from(
+    rows.reduce((acc, row) => acc.set(row.tenant_id, { id: row.tenant_id, slug: row.slug, nom: row.tenant_name, statut: row.tenant_status }), new Map<string, { id: string; slug: string; nom: string; statut: string }>()).values(),
+  );
+
+  return (
+    <section className="support-grid">
+      <article className="panel">
+        <h2>Qui peut administrer</h2>
+        <p className="muted">
+          Vous ({adminEmail}) restez administrateur de tous les espaces, quoi que
+          vous retiriez d’ici. Les personnes nommées ici n’accèdent qu’à l’espace
+          indiqué.
+        </p>
+        <p className="notice">
+          Nommer quelqu’un qui n’a pas encore de compte en crée un. La personne
+          devra ouvrir un lien de connexion une première fois pour l’activer.
+        </p>
+      </article>
+
+      {espaces.map((espace) => {
+        const membres = rows.filter((row) => row.tenant_id === espace.id && row.user_id);
+        const key = `${espace.id}|${espace.slug}`;
+        return (
+          <article className="panel" key={espace.id}>
+            <h2>{espace.nom} <span className="badge muted-badge">{membres.length} membre(s)</span></h2>
+            {espace.statut !== "active" && <p className="notice warning">Cet espace est suspendu.</p>}
+
+            {membres.length ? (
+              <div className="actions" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
+                {membres.map((membre) => (
+                  <div key={membre.user_id!} className="actions" style={{ justifyContent: "space-between" }}>
+                    <span>
+                      {membre.email}
+                      {" · "}
+                      {membre.role === "admin" ? "administrateur" : "client"}
+                      {membre.confirmed ? "" : " · compte non activé"}
+                    </span>
+                    <button
+                      className="text-button danger"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (window.confirm(`Retirer ${membre.email} de ${espace.nom} ?`)) {
+                          void onRetire(espace.id, membre.user_id!);
+                        }
+                      }}>
+                      Retirer
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">Personne pour l’instant. L’administrateur MGS reste seul à y accéder.</p>
+            )}
+
+            <form
+              className="stack"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const adresse = (email[key] ?? "").trim();
+                if (!adresse) return;
+                void onNomme(espace.id, adresse, role[key] ?? "admin");
+                setEmail((current) => ({ ...current, [key]: "" }));
+              }}>
+              <label htmlFor={`email-${key}`}>Nommer quelqu’un</label>
+              <input
+                id={`email-${key}`}
+                type="email"
+                required
+                maxLength={254}
+                placeholder="prenom.nom@exemple.com"
+                value={email[key] ?? ""}
+                onChange={(event) => setEmail((current) => ({ ...current, [key]: event.target.value }))}
+              />
+              <label htmlFor={`role-${key}`}>Droit</label>
+              <select
+                id={`role-${key}`}
+                value={role[key] ?? "admin"}
+                onChange={(event) => setRole((current) => ({ ...current, [key]: event.target.value as "admin" | "customer" }))}>
+                <option value="admin">Administrateur de l’espace</option>
+                <option value="customer">Client</option>
+              </select>
+              <button type="submit" disabled={busy}>Nommer</button>
+            </form>
+          </article>
+        );
+      })}
+    </section>
   );
 }
 
@@ -336,6 +462,16 @@ export function AdminDashboard() {
     return ok;
   }
 
+  async function nommerAdmin(tenantId: string, email: string, role: "admin" | "customer") {
+    const reussi = await apiRequest("POST", { kind: "site_admin", tenant_id: tenantId, email, role });
+    if (reussi) setNotice(`${email} a été nommé sur cet espace.`);
+    return reussi;
+  }
+
+  async function retirerAdmin(tenantId: string, userId: string) {
+    return apiRequest("DELETE", { kind: "site_admin", tenant_id: tenantId, user_id: userId });
+  }
+
   // La session est un cookie `httpOnly` : seule la route serveur peut
   // l'effacer. `replace` et non `push` pour que le bouton « précédent » ne
   // ramene pas au tableau de bord sur une session morte.
@@ -431,6 +567,16 @@ export function AdminDashboard() {
           <article className="panel"><h2>Annonces publiées</h2>{dashboard.announcements.map((announcement) => <div className="record" key={announcement.id}><div className="record-title"><strong>{announcement.title}</strong><span className="badge">{announcement.severity}</span></div><p>{announcement.body}</p><small>{displayDate(announcement.starts_at)}{announcement.ends_at ? ` · Fin ${displayDate(announcement.ends_at)}` : ""}</small><button className="text-button danger" disabled={busy} onClick={() => { if (window.confirm(`Supprimer l’annonce « ${announcement.title} » ?`)) void apiRequest("DELETE", { kind: "announcement", id: announcement.id }); }}>Supprimer</button></div>)}{!dashboard.announcements.length && <p className="muted">Aucune annonce publiée.</p>}</article>
         </section>
       )}
+      {tab === "admins" && (
+        <AdminPanel
+          rows={dashboard.admins ?? []}
+          adminEmail={dashboard.admin_email}
+          busy={busy}
+          onNomme={nommerAdmin}
+          onRetire={retirerAdmin}
+        />
+      )}
+
       {tab === "agency" && (
         <section className="support-grid">
           {!dashboard.agency
