@@ -175,7 +175,7 @@ function AgencyOfferEditor({
           </div>
         </form>
       ) : null}
-      <div className="tenant-row">
+      <div className="actions">
         <button className="text-button" type="button" disabled={busy || isFirst} onClick={() => void onMove(offer, -1)}>↑ Monter</button>
         <button className="text-button" type="button" disabled={busy || isLast} onClick={() => void onMove(offer, 1)}>↓ Descendre</button>
         <button className="text-button" type="button" disabled={busy} onClick={() => void onToggle(offer)}>{offer.active ? "Masquer" : "Afficher"}</button>
@@ -384,7 +384,7 @@ export function AdminDashboard() {
       <main className="auth-shell">
         <section className="auth-card">
           <p className="eyebrow">MINDGRAPHIXSOLUTION · ESPACE PRIVÉ</p>
-          <h1>Votre activité, au même endroit.</h1>
+          <h1 className="auth-titre">Votre activité, au même endroit.</h1>
           <p className="muted">Connectez-vous avec l’adresse administrateur autorisée. Un lien sécurisé sera envoyé par email.</p>
           {notice && <p className="notice" role="status">{notice}</p>}
           {!pendingEmail ? (
@@ -401,6 +401,7 @@ export function AdminDashboard() {
               <button className="button-secondary" type="button" onClick={() => { setPendingEmail(""); setOtp(""); }}>Changer d’adresse</button>
             </form>
           )}
+          <p className="auth-bas">Accès réservé à l’administrateur principal</p>
         </section>
       </main>
     );
@@ -409,7 +410,10 @@ export function AdminDashboard() {
   return (
     <main className="dashboard">
       <header className="topbar">
-        <div><p className="eyebrow">MINDGRAPHIXSOLUTION</p><h1>Centre de contrôle</h1></div>
+        <div className="topbar-titre">
+          <span className="marque-pastille" aria-hidden="true">M</span>
+          <div><p className="eyebrow">MINDGRAPHIXSOLUTION</p><h1>Centre de contrôle</h1></div>
+        </div>
         <div className="account"><span>{dashboard.admin_email}</span><button className="button-secondary" onClick={signOut}>Déconnexion</button></div>
       </header>
       {notice && <p className="notice" role="status">{notice}</p>}
