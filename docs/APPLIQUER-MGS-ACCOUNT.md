@@ -15,9 +15,17 @@ C'est la concaténation, dans l'ordre, de :
 |---|---|
 | `202609290002_mgs_account_core.sql` | `public.mgs_profiles`, `public.mgs_account_stores`, RLS, fonctions d'écriture |
 | `202609290003_mgs_account_stores.sql` | colonne `orders.mgs_account_id` dans les deux schémas, déclencheurs, agrégation |
+| `202609290004_mgs_account_automatic.sql` | création du compte au moment de la commande, présence sur la boutique |
 
-Le fichier contient deux `begin` / `commit`. Si le SQL Editor s'arrête sur une
-erreur, **arrête-toi** : ne colle pas le second bloc à la main, signale l'erreur.
+Le fichier contient trois `begin` / `commit`. Si le SQL Editor s'arrête sur une
+erreur, **arrête-toi** : ne colle pas le bloc suivant à la main, signale l'erreur.
+
+## Aucun code de boutique à modifier
+
+Les déclencheurs créent le compte si le client n'en a pas encore. Le client
+n'a rien à faire : son compte apparaît au moment où il commande, sur les deux
+boutiques. Vérifié : une commande Royal Shop puis une commande Faso Mode depuis
+le même client produisent **le même** `mgs_account_id`.
 
 ## Ce que ça ne change pas
 
@@ -49,7 +57,15 @@ select tablename, policyname from pg_policies
 where schemaname = 'public' and tablename like 'mgs_%'
 order by tablename, policyname;
 
--- 4. L'anonyme ne peut rien appeler
+-- 4. Les fonctions d'automatisation sont bien réservées au backend
+select p.proname, array_to_string(p.proacl, ',')
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname in ('mgs_ensure_profile_for', 'mgs_site_for_tenant', 'mgs_note_order', 'mgs_record_order', 'mgs_sync_identity');
+-- attendu : service_role seul sur les cinq
+
+-- 5. L'anonyme ne peut rien appeler
 --    attendez : permission denied for function my_mgs_orders
 select count(*) from public.my_mgs_orders();
 ```
