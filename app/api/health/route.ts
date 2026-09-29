@@ -1,2 +1,107 @@
 import { NextResponse } from "next/server";
-export function GET(){return NextResponse.json({status:"ok",timestamp:new Date().toISOString()});}
+import { getAdminClient } from "@/lib/supabase-admin";
+
+// Une sonde de sante qui repond toujours « ok » ne sert a rien : elle rassure
+// au moment precis ou la panne est en cours. Celle-ci teste reellement la base,
+// les tables attendues et la freshness des sites, et distingue « service
+// degrade » de « service tombe ».
+//
+// Volontairement sans authentification, comme toute sonde. Elle ne renvoie
+// donc aucune donnee sensible : ni adresse, ni cle, ni nom de site.
+
+/** Derniere migration attendue. Si la base est en dessous, le deploiement est incomplet. */
+const DERNIERE_MIGRATION_ATTENDUE = "202609290010";
+
+const TABLE_SANTE = [
+  "tenants",
+  "sites",
+  "site_credentials",
+  "tenant_memberships",
+  "platform_admins",
+  "billing_plans",
+  "billing_subscriptions",
+] as const;
+
+/** Un site qui n'a pas appele l'API depuis plus longtemps est considere indisponible. */
+const FRAIS_SITE_MS = 90 * 60 * 1000;
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const depart = Date.now();
+  const supabase = getAdminClient();
+  const verifications: { nom: string; ok: boolean; detail?: string }[] = [];
+
+  // 1. La base repond-elle ?
+  const { error: erreurBase } = await supabase.rpc("user_id_par_email", { p_email: "sonde@exemple.invalid" });
+  const baseJoignable = !erreurBase;
+  verifications.push({
+    nom: "base de donnees",
+    ok: baseJoignable,
+    detail: baseJoignable ? undefined : "la base ne repond pas",
+  });
+
+  // Sans base, inutile de continuer : tout le reste serait faux.
+  if (!baseJoignable) {
+    return NextResponse.json(
+      { status: "hs", duree_ms: Date.now() - depart, verifications },
+      { status: 503 },
+    );
+  }
+
+  // 2. Les tables attendues existent-elles toutes ?
+  // `information_schema` reste lisible meme quand une table manque : c'est la
+  // seule maniere de diagnostiquer une migration partielle.
+  const { data: tables } = await supabase.rpc("table_manquante", { p_tables: TABLE_SANTE.join(",") });
+  const manquantes = (tables as { manquantes: string[] } | null)?.manquantes ?? [];
+  verifications.push({
+    nom: "tables",
+    ok: manquantes.length === 0,
+    detail: manquantes.length ? `${manquantes.length} manquante(s)` : undefined,
+  });
+
+  // 3. La base est-elle a jour des migrations ?
+  const { data: version } = await supabase.rpc("derniere_migration");
+  const derniere = (version as { version: string | null } | null)?.version ?? null;
+  const aJour = Boolean(derniere && derniere >= DERNIERE_MIGRATION_ATTENDUE);
+  verifications.push({
+    nom: "migrations",
+    ok: aJour,
+    detail: aJour ? undefined : `base en ${derniere ?? "aucune version"}, ${DERNIERE_MIGRATION_ATTENDUE} attendue`,
+  });
+
+  // 4. Les sites appellent-ils reellement l'API ?
+  const { data: sites, error: erreurSites } = await supabase
+    .from("sites")
+    .select("id,last_seen_at")
+    .limit(200);
+  const liste = sites ?? [];
+  const horsLigne = liste.filter(
+    (site) => !site.last_seen_at || Date.now() - Date.parse(site.last_seen_at) > FRAIS_SITE_MS,
+  ).length;
+  const sitesHorsLigne = erreurSites ? null : horsLigne;
+  verifications.push({
+    nom: "sites joignables",
+    // Un site muet n'est pas une panne de la plateforme : on le signale sans
+    // mettre la sonde en echec, sinon le moindre site arrete ferait tomber la
+    // page d'etat sans raison.
+    ok: erreurSites ? false : horsLigne === 0,
+    detail: erreurSites ? "lecture impossible" : horsLigne ? `${horsLigne} sans appel recent` : undefined,
+  });
+
+  const enPanne = verifications.filter((v) => !v.ok && v.nom !== "sites joignables");
+  const sitesMuets = sitesHorsLigne !== null && sitesHorsLigne > 0;
+  const statut = enPanne.length > 0 ? "hs" : sitesMuets ? "degrade" : "ok";
+
+  return NextResponse.json(
+    {
+      status: statut,
+      duree_ms: Date.now() - depart,
+      sites: sitesHorsLigne === null ? null : { total: liste.length, hors_ligne: horsLigne },
+      verifications,
+    },
+    // Une sonde « degradee » reste un HTTP 200 : la plateforme sert, ce sont les
+    // sites connectes qui ne donnent pas signe de vie.
+    { status: statut === "hs" ? 503 : 200 },
+  );
+}
