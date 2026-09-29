@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -40,6 +40,25 @@ const schemaByTenant = {
   "royal-shop": "royal_shop",
 } as const;
 
+// Un client par schéma, conservé en mémoire : le tableau de bord appelle
+// cette route à chaque rafraîchissement et recréait un client HTTP
+// par tenant et par requête.
+// Le client est cree avec un schema dynamique, d'ou un type volontairement
+// large : on n'utilise ici que from().select({ count }).
+const clientsParSchema = new Map<string, SupabaseClient<any, any, any>>();
+
+function clientTenant(schema: string) {
+  const existant = clientsParSchema.get(schema);
+  if (existant) return existant;
+  const client = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { db: { schema }, auth: { autoRefreshToken: false, persistSession: false } },
+  );
+  clientsParSchema.set(schema, client);
+  return client;
+}
+
 export async function GET(request: Request) {
   const authorization = await requirePlatformAdmin(request);
   if ("response" in authorization) return authorization.response;
@@ -65,11 +84,7 @@ export async function GET(request: Request) {
       const schema = schemaByTenant[tenant.slug as keyof typeof schemaByTenant];
       if (!schema) return { tenant_id: tenant.id, slug: tenant.slug, products: 0, orders: 0 };
 
-      const tenantClient = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!,
-        { db: { schema }, auth: { autoRefreshToken: false, persistSession: false } },
-      );
+      const tenantClient = clientTenant(schema);
       const [products, orders] = await Promise.all([
         tenantClient.from("products").select("id", { count: "exact", head: true }),
         tenantClient.from("orders").select("id", { count: "exact", head: true }),
@@ -99,10 +114,9 @@ export async function GET(request: Request) {
     // Lu à part et volontairement tolérant : avant l'application de la migration
     // agency_catalog, ou en cas d'incident, l'onglet « Paramètres agence » reste
     // simplement vide au lieu de rendre tout le tableau de bord indisponible.
-    const supabaseAgency = getAdminClient();
     const [settingsResult, offersResult] = await Promise.all([
-      supabaseAgency.from("agency_settings").select("name,whatsapp,email,website").eq("id", true).maybeSingle(),
-      supabaseAgency.from("agency_offers").select("id,title,description,whatsapp_message,active,display_order").order("display_order"),
+      supabase.from("agency_settings").select("name,whatsapp,email,website").eq("id", true).maybeSingle(),
+      supabase.from("agency_offers").select("id,title,description,whatsapp_message,active,display_order").order("display_order"),
     ]);
     const agencyError = settingsResult.error ?? offersResult.error;
     if (agencyError) console.error("[mgs-admin] Agency catalogue unavailable.", agencyError);
