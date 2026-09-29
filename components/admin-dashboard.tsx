@@ -622,7 +622,7 @@ export function AdminDashboard() {
             </>}
         </section>
       )}
-      <footer className="dashboard-footer">MindGraphixSolution · Administration privée</footer>
+      <footer className="dashboard-footer">Console d’administration MindGraphixSolution</footer>
     </main>
   );
 }
