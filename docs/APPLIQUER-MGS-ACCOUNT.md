@@ -48,7 +48,10 @@ S'ils manquent, l'étape est sautée et les migrations s'appliquent quand même.
 
 Si tu préfères ne pas donner de secret à GitHub, ouvre le projet
 `cfzkeffycmwcigznmjgj` → **SQL Editor** → **New query**, colle le contenu de
-`supabase/migrations/appliquer-mgs-account.sql` et lance.
+`supabase/sql/appliquer-mgs-account.sql` et lance. Ce fichier n'est pas dans
+`migrations/` volontairement : la CLI n'applique que des fichiers nommés
+`<horodatage>_<nom>.sql`, et le signalait à chaque run. Il n'est là que pour le
+SQL Editor.
 
 Le fichier contient trois `begin` / `commit`. Si l'éditeur s'arrête sur une
 erreur, **arrête-toi** : ne colle pas le bloc suivant à la main, signale l'erreur.

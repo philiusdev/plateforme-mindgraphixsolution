@@ -42,7 +42,15 @@ jobs:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      DB_URL: postgresql://postgres:${{ secrets.SUPABASE_DB_PASSWORD }}@db.${{ vars.SUPABASE_PROJECT_REF }}.supabase.co:5432/postgres
+      # Le mot de passe va a psql par PGPASSWORD, pas colle dans une URL.
+      # Ce mot de passe commence par @ : dans une URL, le parseur prend le
+      # reste pour un nom d'hote et la connexion echoue. PGPASSWORD accepte
+      # n'importe quel caractere, donc plus rien a encoder ni a echapper.
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGHOST: db.${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGDATABASE: postgres
 
     steps:
       - uses: actions/checkout@v4
@@ -104,7 +112,7 @@ jobs:
       - name: Verifier le resultat
         run: |
           set -euo pipefail
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL' > "$RUNNER_TEMP/verif.txt"
+          psql -v ON_ERROR_STOP=1 -q <<'SQL' > "$RUNNER_TEMP/verif.txt"
           \pset pager off
           select 'profil : ' || count(*) from public.mgs_profiles;
           select 'presence : ' || count(*) from public.mgs_account_stores;
