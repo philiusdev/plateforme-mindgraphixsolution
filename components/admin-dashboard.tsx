@@ -18,23 +18,62 @@ type Announcement = {
   id: string; title: string; body: string; severity: "info" | "warning" | "critical";
   target_site_ids: string[] | null; starts_at: string; ends_at: string | null;
 };
+type AgencyOffer = {
+  id: string; title: string; description: string; whatsapp_message: string;
+  active: boolean; display_order: number;
+};
+type AgencySettings = { name: string; whatsapp: string | null; email: string | null; website: string | null };
 type Dashboard = {
   admin_email: string; tenants: Tenant[]; sites: Site[]; leads: Lead[]; tickets: Ticket[];
-  announcements: Announcement[]; commerce: { tenant_id: string; slug: string; products: number; orders: number }[];
+  announcements: Announcement[];
+  agency: { settings: AgencySettings; offers: AgencyOffer[] } | null;
+  commerce: { tenant_id: string; slug: string; products: number; orders: number }[];
   metrics: { active_tenants: number; live_sites: number; open_leads: number; open_tickets: number };
   billing_configured: boolean;
 };
-type Tab = "sites" | "commerce" | "support" | "announcements";
+type Tab = "sites" | "commerce" | "support" | "announcements" | "agency";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "sites", label: "Clients & sites" },
   { id: "commerce", label: "Boutiques" },
   { id: "support", label: "Demandes" },
   { id: "announcements", label: "Annonces" },
+  { id: "agency", label: "Paramètres agence" },
 ];
 
 function displayDate(value: string | null) {
   return value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Jamais";
+}
+
+/**
+ * Le formulaire porte son propre état, initialisé une seule fois depuis les
+ * réglages reçus. Il n'est monté que lorsque l'onglet est ouvert : revenir sur
+ * l'onglet recharge donc les valeurs du serveur sans avoir à synchroniser
+ * l'affichage via un effet React.
+ */
+function AgencySettingsCard({ settings, busy, onSave }: { settings: AgencySettings; busy: boolean; onSave: (values: Omit<AgencySettings, "name"> & { name: string }) => Promise<boolean> }) {
+  const [name, setName] = useState(settings.name);
+  const [whatsapp, setWhatsapp] = useState(settings.whatsapp ?? "");
+  const [email, setEmail] = useState(settings.email ?? "");
+  const [website, setWebsite] = useState(settings.website ?? "");
+
+  return (
+    <article className="panel">
+      <h2>Vos coordonnées</h2>
+      <p className="muted">Affichées dans l’onglet « Mon agence » de chaque boutique cliente. Un commerçant peut vous écrire en un clic.</p>
+      <form className="stack" onSubmit={async (event) => { event.preventDefault(); await onSave({ name, whatsapp, email, website }); }}>
+        <label htmlFor="agency-name">Nom de l’agence</label>
+        <input id="agency-name" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+        <label htmlFor="agency-whatsapp">WhatsApp (chiffres uniquement, indicatif pays inclus)</label>
+        <input id="agency-whatsapp" inputMode="numeric" placeholder="22670123456" value={whatsapp} onChange={(event) => setWhatsapp(event.target.value)} />
+        <label htmlFor="agency-email">Email</label>
+        <input id="agency-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+        <label htmlFor="agency-website">Site vitrine</label>
+        <input id="agency-website" placeholder="https://…" value={website} onChange={(event) => setWebsite(event.target.value)} />
+        <button disabled={busy} type="submit">Enregistrer les coordonnées</button>
+      </form>
+    </article>
+  );
 }
 
 export function AdminDashboard() {
@@ -50,6 +89,8 @@ export function AdminDashboard() {
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementBody, setAnnouncementBody] = useState("");
   const [announcementSeverity, setAnnouncementSeverity] = useState<Announcement["severity"]>("info");
+  const [offerTitle, setOfferTitle] = useState("");
+  const [offerDescription, setOfferDescription] = useState("");
 
   const loadDashboard = useCallback(async (currentSession: Session) => {
     const response = await fetch("/api/admin", {
@@ -143,6 +184,7 @@ export function AdminDashboard() {
     event.preventDefault();
     if (!dashboard) return;
     const created = await apiRequest("POST", {
+      kind: "announcement",
       title: announcementTitle,
       body: announcementBody,
       severity: announcementSeverity,
@@ -152,6 +194,35 @@ export function AdminDashboard() {
     if (created) {
       setAnnouncementTitle("");
       setAnnouncementBody("");
+    }
+  }
+
+  async function createOffer(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const created = await apiRequest("POST", {
+      kind: "offer",
+      title: offerTitle,
+      description: offerDescription,
+      whatsapp_message: `Bonjour MindGraphixSolution, je souhaite des informations sur « ${offerTitle.trim()} ».`,
+    });
+    if (created) {
+      setOfferTitle("");
+      setOfferDescription("");
+    }
+  }
+
+  async function moveOffer(offer: AgencyOffer, offset: number) {
+    const ordered = [...(dashboard?.agency?.offers ?? [])];
+    const index = ordered.findIndex((item) => item.id === offer.id);
+    const target = index + offset;
+    if (index < 0 || target < 0 || target >= ordered.length) return;
+    const [moved] = ordered.splice(index, 1);
+    ordered.splice(target, 0, moved);
+    await apiRequest("PATCH", { kind: "offer", id: moved.id, display_order: target });
+    for (const [position, item] of ordered.entries()) {
+      if (item.id !== moved.id && item.display_order !== position) {
+        await apiRequest("PATCH", { kind: "offer", id: item.id, display_order: position });
+      }
     }
   }
 
@@ -165,7 +236,7 @@ export function AdminDashboard() {
   }
 
   if (!supabase) {
-    return <main className="auth-shell"><section className="card"><p className="eyebrow">MINDGRAPHIXSOLUTION</p><h1>Configuration requise</h1><p className="muted">L’authentification Supabase du tableau de bord n’est pas configurée.</p></section></main>;
+    return <main className="auth-shell"><section className="auth-card"><p className="eyebrow">MINDGRAPHIXSOLUTION</p><h1>Configuration requise</h1><p className="muted">L’authentification Supabase du tableau de bord n’est pas configurée.</p></section></main>;
   }
 
   if (!session || !dashboard) {
@@ -245,6 +316,17 @@ export function AdminDashboard() {
         <section className="support-grid">
           <article className="panel"><h2>Publier une annonce</h2><p className="muted">L’annonce sera visible par les deux boutiques connectées.</p><form className="stack" onSubmit={createAnnouncement}><label htmlFor="announcement-title">Titre</label><input id="announcement-title" required minLength={3} maxLength={160} value={announcementTitle} onChange={(event) => setAnnouncementTitle(event.target.value)} /><label htmlFor="announcement-body">Message</label><textarea id="announcement-body" required minLength={3} maxLength={4000} rows={5} value={announcementBody} onChange={(event) => setAnnouncementBody(event.target.value)} /><label htmlFor="announcement-severity">Importance</label><select id="announcement-severity" value={announcementSeverity} onChange={(event) => setAnnouncementSeverity(event.target.value as Announcement["severity"])}><option value="info">Information</option><option value="warning">À surveiller</option><option value="critical">Urgent</option></select><button disabled={busy} type="submit">Publier aux boutiques</button></form></article>
           <article className="panel"><h2>Annonces publiées</h2>{dashboard.announcements.map((announcement) => <div className="record" key={announcement.id}><div className="record-title"><strong>{announcement.title}</strong><span className="badge">{announcement.severity}</span></div><p>{announcement.body}</p><small>{displayDate(announcement.starts_at)}{announcement.ends_at ? ` · Fin ${displayDate(announcement.ends_at)}` : ""}</small><button className="text-button danger" disabled={busy} onClick={() => { if (window.confirm(`Supprimer l’annonce « ${announcement.title} » ?`)) void apiRequest("DELETE", { kind: "announcement", id: announcement.id }); }}>Supprimer</button></div>)}{!dashboard.announcements.length && <p className="muted">Aucune annonce publiée.</p>}</article>
+        </section>
+      )}
+      {tab === "agency" && (
+        <section className="support-grid">
+          {!dashboard.agency
+            ? <article className="panel"><h2>Paramètres agence</h2><p className="notice warning">Le catalogue de l’agence n’est pas encore disponible. Appliquez la migration <code>agency_catalog</code> pour l’activer.</p></article>
+            : <>
+              <AgencySettingsCard key={JSON.stringify(dashboard.agency.settings)} settings={dashboard.agency.settings} busy={busy} onSave={async ({ name, whatsapp, email, website }) => { const saved = await apiRequest("PATCH", { kind: "agency", name, whatsapp: whatsapp || null, email: email || null, website: website || null }); if (saved) setNotice("Coordonnées enregistrées. Elles apparaissent dans l’onglet « Mon agence » des boutiques clientes."); return saved; }} />
+              <article className="panel"><h2>Ajouter une offre</h2><p className="muted">Apparaît dans « Nos autres services » sur tous les sites clients. Écrivez simplement, comme au commerçant.</p><form className="stack" onSubmit={createOffer}><label htmlFor="offer-title">Titre de l’offre</label><input id="offer-title" required minLength={3} maxLength={120} placeholder="Formation à la gestion de votre site" value={offerTitle} onChange={(event) => setOfferTitle(event.target.value)} /><label htmlFor="offer-description">Description courte</label><textarea id="offer-description" required minLength={3} maxLength={280} rows={3} placeholder="Nous vous expliquons comment ajouter vos produits et vos commandes." value={offerDescription} onChange={(event) => setOfferDescription(event.target.value)} /><button disabled={busy} type="submit">Ajouter l’offre</button></form></article>
+              <article className="panel"><h2>Offres publiées <span className="badge muted-badge">{dashboard.agency.offers.filter((offer) => offer.active).length} active(s)</span></h2>{dashboard.agency.offers.length ? dashboard.agency.offers.map((offer, index) => <div className="record" key={offer.id}><div className="record-title"><strong>{offer.title}</strong><span className={`badge ${offer.active ? "good" : "muted-badge"}`}>{offer.active ? "Active" : "Masquée"}</span></div><p>{offer.description}</p><small>Message WhatsApp : {offer.whatsapp_message || "généré automatiquement"}</small><div className="tenant-row"><button className="text-button" disabled={busy || index === 0} onClick={() => void moveOffer(offer, -1)}>↑ Monter</button><button className="text-button" disabled={busy || index === dashboard.agency!.offers.length - 1} onClick={() => void moveOffer(offer, 1)}>↓ Descendre</button><button className="text-button" disabled={busy} onClick={() => void apiRequest("PATCH", { kind: "offer", id: offer.id, active: !offer.active })}>{offer.active ? "Masquer" : "Afficher"}</button><button className="text-button danger" disabled={busy} onClick={() => { if (window.confirm(`Supprimer l’offre « ${offer.title} » ?`)) void apiRequest("DELETE", { kind: "offer", id: offer.id }); }}>Supprimer</button></div></div>) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}</article>
+            </>}
         </section>
       )}
       <footer className="dashboard-footer">MindGraphixSolution · Administration privée</footer>

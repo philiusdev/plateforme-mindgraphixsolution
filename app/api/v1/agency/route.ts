@@ -1,0 +1,4 @@
+import { NextResponse } from "next/server";
+import { authenticateSite } from "@/lib/site-auth";
+
+export async function GET(request:Request){const auth=await authenticateSite(request);if("error"in auth)return NextResponse.json({error:auth.error},{status:auth.status});const {data:settings,error:settingsError}=await auth.supabase.from("agency_settings").select("name,whatsapp,email,website").eq("id",true).maybeSingle();if(settingsError)return NextResponse.json({error:"Service indisponible"},{status:503});const {data:offers,error:offersError}=await auth.supabase.from("agency_offers").select("id,title,description,whatsapp_message").eq("active",true).order("display_order");if(offersError)return NextResponse.json({error:"Service indisponible"},{status:503});return NextResponse.json({name:settings?.name??"MindGraphixSolution",whatsapp:settings?.whatsapp??null,email:settings?.email??null,website:settings?.website??null,offers:offers??[]});}
