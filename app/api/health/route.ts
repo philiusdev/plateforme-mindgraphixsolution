@@ -60,8 +60,13 @@ export async function GET() {
   // 2. Les tables attendues existent-elles toutes ?
   // `information_schema` reste lisible meme quand une table manque : c'est la
   // seule maniere de diagnostiquer une migration partielle.
+  //
+  // Comme `derniere_migration`, cette fonction renvoie une table, donc supabase-js
+  // la rend sous forme de liste. La lire comme un objet donnait toujours
+  // « aucune manquante » : ce controle affirmait une reussite sans avoir rien
+  // verifie, y compris en presence d'une table absente.
   const { data: tables, error: erreurTables } = await supabase.rpc("table_manquante", { p_tables: TABLE_SANTE.join(",") });
-  const manquantes = ((tables as { manquantes: string | null } | null)?.manquantes ?? "").trim();
+  const manquantes = ((tables as { manquantes?: string }[] | null)?.[0]?.manquantes ?? "").trim();
   const nbManquantes = manquantes ? manquantes.split(",").length : 0;
   verifications.push({
     nom: "tables",
@@ -78,8 +83,14 @@ export async function GET() {
   // Information de coherence, pas panne : une base en retard n'empeche pas de
   // servir. Le controle reste affiche pour etre vu, mais ne fait pas basculer le
   // statut global.
-  const { data: version, error: erreurMigration } = await supabase.rpc("derniere_migration");
-  const derniere = (version as { version: string | null } | null)?.version ?? null;
+  //
+  // `derniere_migration()` renvoie une fonction scalaire, mais supabase-js
+  // execute toujours en POST et rend la colonne sous forme de LISTE. Lire
+  // `data.version` renvoyait donc toujours `undefined`, et la sonde annoncait
+  // « aucune version » alors que la base etait a jour. Le cast TypeScript
+  // rendait l'erreur invisible : il affirmait un objet la ou il y a un tableau.
+  const { data: versions, error: erreurMigration } = await supabase.rpc("derniere_migration");
+  const derniere = (versions as { version?: string }[] | null)?.[0]?.version ?? null;
   const aJour = Boolean(derniere && derniere >= DERNIERE_MIGRATION_ATTENDUE);
   verifications.push({
     nom: "migrations",
