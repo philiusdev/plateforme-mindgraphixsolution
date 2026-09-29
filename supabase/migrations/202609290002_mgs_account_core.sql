@@ -77,17 +77,20 @@ revoke all on public.mgs_account_stores from anon, authenticated;
 grant select on public.mgs_profiles to authenticated;
 grant select on public.mgs_account_stores to authenticated;
 
+drop policy if exists "clients read their own MGS profile" on public.mgs_profiles;
 create policy "clients read their own MGS profile"
   on public.mgs_profiles for select to authenticated
   using (id = (select auth.uid()));
 
 -- Mise à jour de ses propres informations, colonnes limitées par le GRANT plus
 -- bas : un client ne peut pas changer son id ni son created_at.
+drop policy if exists "clients update their own MGS profile" on public.mgs_profiles;
 create policy "clients update their own MGS profile"
   on public.mgs_profiles for update to authenticated
   using (id = (select auth.uid()))
   with check (id = (select auth.uid()));
 
+drop policy if exists "clients read their own store history" on public.mgs_account_stores;
 create policy "clients read their own store history"
   on public.mgs_account_stores for select to authenticated
   using (profile_id = (select auth.uid()));

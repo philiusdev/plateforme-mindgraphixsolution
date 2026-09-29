@@ -1,31 +1,53 @@
 # Appliquer le MGS Account sur le projet commun
 
-## Ou coller le SQL
+## Méthode recommandée : le workflow GitHub
 
-Projet Supabase **cfzkeffycmwcigznmjgj** (« MindGraphix - Backend commun ») →
-**SQL Editor** → **New query** → tout coller → **Run**.
+`.github/workflows/base-de-donnees.yml` applique les migrations et vérifie le
+résultat. C'est la méthode à privilégier : les migrations sont versionnées, donc
+l'état de la base doit pouvoir être rattrapé depuis Git, pas recollé à la main.
 
-## Fichier à coller
+Une seule fois à configurer, dans **Settings → Secrets and variables → Actions**
+du dépôt `plateforme-mindgraphixsolution` :
 
-`supabase/migrations/appliquer-mgs-account.sql`
-
-C'est la concaténation, dans l'ordre, de :
-
-| Fichier | Contenu |
+| Secret | Où le trouver |
 |---|---|
-| `202609290002_mgs_account_core.sql` | `public.mgs_profiles`, `public.mgs_account_stores`, RLS, fonctions d'écriture |
-| `202609290003_mgs_account_stores.sql` | colonne `orders.mgs_account_id` dans les deux schémas, déclencheurs, agrégation |
-| `202609290004_mgs_account_automatic.sql` | création du compte au moment de la commande, présence sur la boutique |
+| `SUPABASE_ACCESS_TOKEN` | supabase.com/dashboard → Account → Access Tokens → Generate |
+| `SUPABASE_DB_PASSWORD` | Project Settings → Database → mot de passe |
 
-Le fichier contient trois `begin` / `commit`. Si le SQL Editor s'arrête sur une
+Et une variable, dans l'onglet **Variables** :
+
+| Variable | Valeur |
+|---|---|
+| `SUPABASE_PROJECT_REF` | `cfzkeffycmwcigznmjgj` |
+
+Le workflow refuse de tourner si la cible n'est pas le projet commun attendu,
+pour éviter d'appliquer par erreur sur Royal Shop.
+
+Ensuite : onglet **Actions** → **Base de données MGS** → **Run workflow**. Il
+s'applique aussi automatiquement à chaque `push` sur `master` qui touche
+`supabase/migrations/`.
+
+Le compte de rendu de laigration se lit directement dans la page du run.
+
+### Configurer l'envoi d'emails, en plus
+
+Sans SMTP, le projet refuse d'envoyer le lien de connexion **et** refuse toute
+inscription : personne ne peut créer de compte. C'est un réglage du projet, pas
+du code. Le workflow sait l'appliquer si tu lui donnes cinq secrets
+supplémentaires : `SUPABASE_SMTP_HOST`, `SUPABASE_SMTP_PORT`,
+`SUPABASE_SMTP_USER`, `SUPABASE_SMTP_PASS`, `SUPABASE_SMTP_ADMIN_EMAIL`.
+S'ils manquent, l'étape est sautée et les migrations s'appliquent quand même.
+
+## Méthode manuelle : le SQL Editor
+
+Si tu préfères ne pas donner de secret à GitHub, ouvre le projet
+`cfzkeffycmwcigznmjgj` → **SQL Editor** → **New query**, colle le contenu de
+`supabase/migrations/appliquer-mgs-account.sql` et lance.
+
+Le fichier contient trois `begin` / `commit`. Si l'éditeur s'arrête sur une
 erreur, **arrête-toi** : ne colle pas le bloc suivant à la main, signale l'erreur.
 
-## Aucun code de boutique à modifier
-
-Les déclencheurs créent le compte si le client n'en a pas encore. Le client
-n'a rien à faire : son compte apparaît au moment où il commande, sur les deux
-boutiques. Vérifié : une commande Royal Shop puis une commande Faso Mode depuis
-le même client produisent **le même** `mgs_account_id`.
+Le fichier est rejouable : le relancer sur une base déjà migrée ne casse rien.
 
 ## Ce que ça ne change pas
 

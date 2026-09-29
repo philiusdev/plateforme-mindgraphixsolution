@@ -1,0 +1,165 @@
+name: Base de données MGS
+
+# Applique les migrations du projet commun (Système B — MGS Account) et
+# configure l'envoi d'emails.
+#
+# Pourquoi un workflow plutôt que du SQL copié-collé à la main : les migrations
+# sont des fichiers versionnés, donc l'état de la base doit pouvoir être
+# rattrapé depuis Git. Ici, un clic suffit et l'historique reste visible.
+#
+# À configurer une fois, dans Settings > Secrets and variables > Actions :
+#   SUPABASE_ACCESS_TOKEN  — token personnel, créé sur supabase.com/dashboard/account/tokens
+#   SUPABASE_DB_PASSWORD   — mot de passe de la base, dans Project Settings > Database
+#   SUPABASE_PROJECT_REF   — déjà défini en variable, ne pas le mettre en secret
+#
+# Facultatif, pour l'envoi d'emails ( Authentication > Providers > Email) :
+#   SUPABASE_SMTP_HOST
+#   SUPABASE_SMTP_PORT
+#   SUPABASE_SMTP_USER
+#   SUPABASE_SMTP_PASS
+#   SUPABASE_SMTP_ADMIN_EMAIL
+# Sans ces cinq secrets, le travail de base se fait quand même et l'étape SMTP
+# est simplement sautée.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - "supabase/migrations/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  migrations:
+    name: Appliquer les migrations
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      DB_URL: postgresql://postgres:${{ secrets.SUPABASE_DB_PASSWORD }}@db.${{ vars.SUPABASE_PROJECT_REF }}.supabase.co:5432/postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la configuration
+        env:
+          EXPECTED_REF: cfzkeffycmwcigznmjgj
+        run: |
+          set -euo pipefail
+          if [ -z "$ACCESS_TOKEN" ] || [ -z "$DB_PASSWORD" ]; then
+            echo "::error::Secrets manquants. Ajoute SUPABASE_ACCESS_TOKEN et SUPABASE_DB_PASSWORD dans les secrets du depot."
+            exit 1
+          fi
+          if [ -z "$PROJECT_REF" ]; then
+            echo "::error::Variable SUPABASE_PROJECT_REF absente."
+            exit 1
+          fi
+          if [ "$PROJECT_REF" != "$EXPECTED_REF" ]; then
+            echo "::error::Le projet ciblé ($PROJECT_REF) n'est pas le projet commun attendu ($EXPECTED_REF). Abandon."
+            exit 1
+          fi
+          echo "Cible : $PROJECT_REF"
+
+      - name: Installer la CLI Supabase
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Lister les migrations en attente
+        id: pending
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$PROJECT_REF" --password "$DB_PASSWORD"
+          echo "### Migrations en attente :" >> "$GITHUB_STEP_SUMMARY"
+          supabase migration list --linked >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          supabase db push --linked --dry-run 2>&1 | tee /tmp/opencode/dryrun.txt
+          if grep -qiE "no pending|up to date" /tmp/opencode/dryrun.txt; then
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Appliquer
+        if: steps.pending.outputs.pending == 'true'
+        run: |
+          set -euo pipefail
+          supabase db push --linked --include-all
+          echo "### Migrations appliquees" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verifier le resultat
+        run: |
+          set -euo pipefail
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL' | tee /tmp/opencode/verif.txt
+          \pset pager off
+          select 'profil : ' || count(*) from public.mgs_profiles;
+          select 'presence : ' || count(*) from public.mgs_account_stores;
+          select 'commande liees (royal) : ' || count(*) from royal_shop.orders where mgs_account_id is not null;
+          select 'commande liees (faso) : ' || count(*) from faso_mode.orders where mgs_account_id is not null;
+          select 'fonctions : ' || count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public'
+              and (p.proname like 'mgs\_%' or p.proname like 'my\_mgs\_%');
+          select 'politiques RLS : ' || count(*) from pg_policies where schemaname = 'public' and tablename like 'mgs\_%';
+          SQL
+          {
+            echo "### Verification"
+            echo '```'
+            cat /tmp/opencode/verif.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  smtp:
+    name: Configurer l'envoi d'emails
+    # Sans ces secrets, la connexion client reste impossible : le projet refuse
+    # d'envoyer le lien de connexion et refuse toute inscription.
+    if: ${{ secrets.SUPABASE_SMTP_HOST != '' }}
+    runs-on: ubuntu-latest
+    needs: migrations
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SMTP_HOST: ${{ secrets.SUPABASE_SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SUPABASE_SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SUPABASE_SMTP_PASS }}
+      SMTP_ADMIN_EMAIL: ${{ secrets.SUPABASE_SMTP_ADMIN_EMAIL }}
+
+    steps:
+      - name: Activer le SMTP
+        run: |
+          set -euo pipefail
+          curl -sS -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$(jq -n \
+              --arg host "$SMTP_HOST" \
+              --arg port "$SMTP_PORT" \
+              --arg user "$SMTP_USER" \
+              --arg pass "$SMTP_PASS" \
+              --arg email "$SMTP_ADMIN_EMAIL" \
+              '{smtp_enabled: true, smtp_host: $host, smtp_port: ($port|tonumber), smtp_user: $user, smtp_pass: $pass, smtp_admin_email: $email}')" \
+            | jq '{host: .smtp_host, port: .smtp_port, user: .smtp_user, admin: .smtp_admin_email, enabled: .smtp_enabled}'
+          echo "### SMTP active" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verifier que l'inscription fonctionne
+        run: |
+          set -euo pipefail
+          # Une inscription de sonde : c'est exactement l'etape qui echouait
+          # avant, avec "Error sending confirmation email".
+          EMAIL="verif-$(date +%s)@exemple.test"
+          CODE=$(curl -sS -o /tmp/opencode/otp.json -w '%{http_code}' \
+            -X POST "https://$PROJECT_REF.supabase.co/auth/v1/signup" \
+            -H "apikey: $ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"Verification123!x\"}")
+          if [ "$CODE" = "200" ] || [ "$CODE" = "422" ]; then
+            echo "### Inscription de verification : OK (HTTP $CODE)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::L'inscription de verification echoue encore (HTTP $CODE). SMTP a confirmer."
+            cat /tmp/opencode/otp.json >> "$GITHUB_STEP_SUMMARY"
+          fi
