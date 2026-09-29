@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { situationFacturation } from "@/lib/billing/provider";
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("site"), id: z.string().uuid(), name: z.string().trim().min(2).max(120) }),
@@ -11,6 +12,9 @@ const updateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ticket"), id: z.string().uuid(), status: z.enum(["ouvert", "en_cours", "resolu"]) }),
   z.object({ kind: z.literal("offer"), id: z.string().uuid(), title: z.string().trim().min(3).max(120).optional(), description: z.string().trim().min(3).max(280).optional(), whatsapp_message: z.string().trim().max(500).optional(), active: z.boolean().optional(), display_order: z.number().int().min(0).max(999).optional() }),
   z.object({ kind: z.literal("agency"), name: z.string().trim().min(2).max(80), whatsapp: z.string().trim().max(20).nullable(), email: z.string().trim().max(160).nullable(), website: z.string().trim().max(300).nullable() }),
+  z.object({ kind: z.literal("billing_settings"), require_active_subscription: z.boolean() }),
+  z.object({ kind: z.literal("billing_subscription"), id: z.string().uuid(), status: z.enum(["trialing", "active", "past_due", "canceled", "unpaid", "incomplete"]), current_period_end: z.string().datetime().nullable(), cancel_at_period_end: z.boolean().optional() }),
+  z.object({ kind: z.literal("billing_invoice"), id: z.string().uuid(), status: z.enum(["draft", "open", "paid", "void", "uncollectible"]), paid_at: z.string().datetime().nullable() }),
 ]);
 
 const createSchema = z.discriminatedUnion("kind", [
@@ -33,6 +37,23 @@ const createSchema = z.discriminatedUnion("kind", [
     tenant_id: z.string().uuid(),
     email: z.string().trim().toLowerCase().email().max(254),
     role: z.enum(["admin", "customer"]),
+  }),
+  z.object({
+    kind: z.literal("billing_subscription"),
+    tenant_id: z.string().uuid(),
+    plan_id: z.string().uuid(),
+    // Une periode de grace expliquee vaut mieux qu'un acces coupe : c'est ce
+    // qui evite qu'un client decouvre la coupure en essayant de commander.
+    grace_days: z.number().int().min(0).max(90).default(0),
+    status: z.enum(["trialing", "active", "past_due"]).default("active"),
+  }),
+  z.object({
+    kind: z.literal("billing_invoice"),
+    tenant_id: z.string().uuid(),
+    plan_id: z.string().uuid(),
+    period_start: z.string().date(),
+    period_end: z.string().date(),
+    due_days: z.number().int().min(0).max(60).default(15),
   }),
 ]);
 
@@ -81,6 +102,74 @@ async function lireRegistreAdmins(supabase: SupabaseClient<any, any, any>) {
     return [];
   }
   return data ?? [];
+}
+
+// Facturation : on tolere l'absence des tables pour qu'un environnement ou la
+// migration n'a pas encore ete appliquee affiche quand meme le tableau de bord.
+async function lireFacturation(supabase: SupabaseClient<any, any, any>) {
+  const indisponible = { disponible: false, situation: null, reglage: null, plans: [], abonnements: [], factures_impayees: [], revenu_mensuel_cents: 0, total_impaye_cents: 0 };
+  const situation = situationFacturation();
+
+  const { data: reglage, error: erreurReglage } = await supabase
+    .from("billing_settings")
+    .select("require_active_subscription,default_currency")
+    .eq("id", true)
+    .maybeSingle();
+  if (erreurReglage) {
+    if (["42P01", "42703", "PGRST204"].includes(erreurReglage.code ?? "")) return indisponible;
+    console.error("[mgs-admin] Reglage de facturation illisible.", erreurReglage.message);
+    return indisponible;
+  }
+
+  const { data: abonnements, error: erreurAbonnements } = await supabase
+    .from("billing_subscriptions")
+    .select("id,tenant_id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(code,name,price_cents,currency,billing_interval),tenant:tenants(slug,name)");
+  if (erreurAbonnements) {
+    console.error("[mgs-admin] Abonnements illisibles.", erreurAbonnements.message);
+    return indisponible;
+  }
+
+  const { data: factures, error: erreurFactures } = await supabase
+    .from("billing_invoices")
+    .select("id,tenant_id,number,status,amount_cents,currency,due_at,tenant:tenants(slug,name)")
+    .in("status", ["open", "uncollectible"])
+    .order("due_at", { ascending: true });
+  if (erreurFactures) {
+    console.error("[mgs-admin] Factures impayees illisibles.", erreurFactures.message);
+    return indisponible;
+  }
+
+  const { data: offres, error: erreurOffres } = await supabase
+    .from("billing_plans")
+    .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order")
+    .order("sort_order", { ascending: true });
+  if (erreurOffres) {
+    console.error("[mgs-admin] Offres illisibles.", erreurOffres.message);
+    return indisponible;
+  }
+
+  const lignes = abonnements ?? [];
+  // Revenu mensuel recurrent : seul un abonnement reellement actif compte. Un
+  // abonnement echu ou a resilier ne rapporte rien, le compter gonflerait le
+  // chiffre affiche et induirait en erreur.
+  const revenu = lignes
+    .filter((a) => a.status === "active" || a.status === "trialing")
+    .reduce((total, a) => {
+      const plan = Array.isArray(a.plan) ? a.plan[0] : a.plan;
+      if (!plan || plan.billing_interval !== "month") return total;
+      return total + (plan.price_cents ?? 0);
+    }, 0);
+
+  return {
+    disponible: true,
+    situation,
+    reglage: reglage ?? { require_active_subscription: false, default_currency: "XOF" },
+    plans: offres ?? [],
+    abonnements: lignes,
+    factures_impayees: factures ?? [],
+    revenu_mensuel_cents: revenu,
+    total_impaye_cents: (factures ?? []).reduce((total, f) => total + (f.amount_cents ?? 0), 0),
+  };
 }
 
 export async function GET(request: Request) {
@@ -151,6 +240,10 @@ export async function GET(request: Request) {
           offers: offersResult.data ?? [],
         };
 
+    // Comme pour l'agence : une facturation illisible ne doit pas rendre tout le
+    // tableau de bord indisponible.
+    const facturation = await lireFacturation(supabase);
+
     return NextResponse.json({
       admin_email: authorization.email,
       tenants,
@@ -161,13 +254,15 @@ export async function GET(request: Request) {
       agency,
       commerce,
       admins: await lireRegistreAdmins(supabase),
+      billing: facturation,
       metrics: {
         active_tenants: tenants.filter((tenant) => tenant.status === "active").length,
         live_sites: liveSites.filter((site) => site.online).length,
         open_leads: (leadsResult.data ?? []).filter((lead) => lead.status === "nouveau").length,
         open_tickets: (ticketsResult.data ?? []).filter((ticket) => ticket.status === "ouvert").length,
       },
-      billing_configured: false,
+      // Etat reel : l'API a-t-elle reussi a lire les tables de facturation ?
+      billing_configured: facturation.disponible,
     });
   } catch (error) {
     console.error("[mgs-admin] Dashboard failed.", error);
@@ -201,6 +296,59 @@ export async function PATCH(request: Request) {
     if (error) {
       console.error("[mgs-admin] Agency settings update failed.", error);
       return NextResponse.json({ error: "Coordonnées non enregistrées." }, { status: 503 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (payload.kind === "billing_settings") {
+    const { error } = await supabase
+      .from("billing_settings")
+      .update({ require_active_subscription: payload.require_active_subscription })
+      .eq("id", true);
+    if (error) {
+      console.error("[mgs-admin] Billing settings update failed.", error);
+      return NextResponse.json({ error: "Réglage non enregistré." }, { status: 503 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (payload.kind === "billing_subscription") {
+    // Allonger la periode de grace, sans jamais la raccourcir par accident.
+    const valeurs: Record<string, unknown> = { status: payload.status };
+    if (payload.current_period_end) {
+      valeurs.current_period_end = payload.current_period_end;
+    } else if (payload.status === "active" || payload.status === "trialing") {
+      const debut = new Date();
+      valeurs.current_period_start = debut.toISOString();
+      valeurs.current_period_end = new Date(debut.getTime() + 31 * 86_400_000).toISOString();
+    }
+    if (payload.cancel_at_period_end !== undefined) valeurs.cancel_at_period_end = payload.cancel_at_period_end;
+    if (payload.status === "canceled") valeurs.canceled_at = new Date().toISOString();
+
+    const { error } = await supabase.from("billing_subscriptions").update(valeurs).eq("id", payload.id);
+    if (error) {
+      console.error("[mgs-admin] Billing subscription update failed.", error);
+      return NextResponse.json({ error: "Abonnement non modifié." }, { status: 503 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (payload.kind === "billing_invoice") {
+    // Marquer payee et changer le statut en meme temps : une facture « paid »
+    // sans date de reglement, ou une date sans le statut, sont tous deux faux.
+    if (payload.status === "paid" && !payload.paid_at) {
+      return NextResponse.json({ error: "Indiquez la date de règlement." }, { status: 400 });
+    }
+    if (payload.status !== "paid" && payload.paid_at) {
+      return NextResponse.json({ error: "Une date de règlement suppose une facture payée." }, { status: 400 });
+    }
+    const { error } = await supabase
+      .from("billing_invoices")
+      .update({ status: payload.status, paid_at: payload.paid_at })
+      .eq("id", payload.id);
+    if (error) {
+      console.error("[mgs-admin] Billing invoice update failed.", error);
+      return NextResponse.json({ error: "Facture non modifiée." }, { status: 503 });
     }
     return NextResponse.json({ ok: true });
   }
@@ -270,6 +418,111 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ ok: true, user_id: userId, compte_cree: cree }, { status: 201 });
+  }
+
+  if (payload.kind === "billing_subscription") {
+    const admin = getAdminClient();
+    const { data: plan, error: erreurPlan } = await admin
+      .from("billing_plans")
+      .select("id,code,name,price_cents,currency,billing_interval,trial_days")
+      .eq("id", payload.plan_id)
+      .maybeSingle();
+    if (erreurPlan || !plan) {
+      return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+    }
+
+    const debut = new Date();
+    const jours = payload.status === "trialing" && plan.trial_days > 0 ? plan.trial_days : 0;
+    const debutEffectif = new Date(debut.getTime() + jours * 86_400_000);
+    const fin = new Date(debutEffectif);
+    if (plan.billing_interval === "year") fin.setFullYear(fin.getFullYear() + 1);
+    else fin.setMonth(fin.getMonth() + 1);
+
+    // Un espace ne peut avoir qu'un abonnement : on remplace plutot que
+    // d'echouer sur la contrainte, pour ne pas coincer l'utilisateur.
+    const { error } = await admin.from("billing_subscriptions").upsert(
+      {
+        tenant_id: payload.tenant_id,
+        plan_id: plan.id,
+        status: payload.status,
+        provider: "none",
+        current_period_start: debutEffectif.toISOString(),
+        current_period_end: new Date(fin.getTime() + payload.grace_days * 86_400_000).toISOString(),
+        cancel_at_period_end: false,
+      },
+      { onConflict: "tenant_id" },
+    );
+    if (error) {
+      console.error("[mgs-admin] Billing subscription creation failed.", error);
+      return NextResponse.json({ error: "Abonnement non enregistré." }, { status: 503 });
+    }
+    return NextResponse.json({ ok: true }, { status: 201 });
+  }
+
+  if (payload.kind === "billing_invoice") {
+    const admin = getAdminClient();
+    const { data: reglage } = await admin
+      .from("billing_settings")
+      .select("invoice_prefix,default_currency")
+      .eq("id", true)
+      .maybeSingle();
+    const { data: plan, error: erreurPlan } = await admin
+      .from("billing_plans")
+      .select("id,name,price_cents,currency")
+      .eq("id", payload.plan_id)
+      .maybeSingle();
+    if (erreurPlan || !plan) {
+      return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+    }
+
+    const devise = reglage?.default_currency ?? plan.currency ?? "XOF";
+    const { data: numero, error: erreurNumero } = await admin.rpc("next_invoice_number", {
+      p_prefix: reglage?.invoice_prefix ?? "MGS",
+    });
+    if (erreurNumero || !numero) {
+      console.error("[mgs-admin] Numerotation de facture impossible.", erreurNumero?.message);
+      return NextResponse.json({ error: "Numéro de facture indisponible." }, { status: 503 });
+    }
+
+    const { data: abonnement } = await admin
+      .from("billing_subscriptions")
+      .select("id")
+      .eq("tenant_id", payload.tenant_id)
+      .maybeSingle();
+
+    const { data: facture, error: erreurFacture } = await admin
+      .from("billing_invoices")
+      .insert({
+        tenant_id: payload.tenant_id,
+        subscription_id: abonnement?.id ?? null,
+        number: numero,
+        status: "open",
+        amount_cents: plan.price_cents,
+        currency: devise,
+        period_start: payload.period_start,
+        period_end: payload.period_end,
+        due_at: new Date(Date.now() + payload.due_days * 86_400_000).toISOString(),
+      })
+      .select("id")
+      .maybeSingle();
+    if (erreurFacture || !facture) {
+      console.error("[mgs-admin] Billing invoice creation failed.", erreurFacture);
+      return NextResponse.json({ error: "Facture non enregistrée." }, { status: 503 });
+    }
+
+    const { error: erreurLigne } = await admin.from("billing_invoice_lines").insert({
+      invoice_id: facture.id,
+      description: `Abonnement ${plan.name}`,
+      quantity: 1,
+      unit_price_cents: plan.price_cents,
+      amount_cents: plan.price_cents,
+    });
+    if (erreurLigne) {
+      console.error("[mgs-admin] Ligne de facture non enregistrée.", erreurLigne);
+      return NextResponse.json({ error: "Détail de facture non enregistré." }, { status: 503 });
+    }
+
+    return NextResponse.json({ ok: true, id: facture.id, number: numero }, { status: 201 });
   }
 
   if (payload.kind === "offer") {

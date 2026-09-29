@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AdminBillingPanel, type Facturation } from "./admin-billing";
 
 type Tenant = { id: string; slug: string; name: string; status: "active" | "suspended"; created_at: string };
 type Site = {
@@ -32,16 +33,18 @@ type Dashboard = {
   agency: { settings: AgencySettings; offers: AgencyOffer[] } | null;
   commerce: { tenant_id: string; slug: string; products: number; orders: number }[];
   admins: RosterEntry[];
+  billing: Facturation | null;
   metrics: { active_tenants: number; live_sites: number; open_leads: number; open_tickets: number };
   billing_configured: boolean;
 };
-type Tab = "sites" | "commerce" | "support" | "announcements" | "agency" | "admins";
+type Tab = "sites" | "commerce" | "support" | "announcements" | "agency" | "admins" | "billing";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "sites", label: "Clients & sites" },
   { id: "commerce", label: "Boutiques" },
   { id: "support", label: "Demandes" },
   { id: "announcements", label: "Annonces" },
+  { id: "billing", label: "Facturation" },
   { id: "agency", label: "Paramètres agence" },
   { id: "admins", label: "Administrateurs" },
 ];
@@ -574,6 +577,19 @@ export function AdminDashboard() {
           busy={busy}
           onNomme={nommerAdmin}
           onRetire={retirerAdmin}
+        />
+      )}
+
+      {tab === "billing" && dashboard.billing && (
+        <AdminBillingPanel
+          billing={dashboard.billing}
+          espaces={dashboard.tenants.map((t) => ({ id: t.id, name: t.name }))}
+          busy={busy}
+          onAction={(body) =>
+            // Les kinds de creation n'ont pas d'identifiant ; les modifications
+            // en ont un. C'est ce qui distingue POST de PATCH cote serveur.
+            apiRequest(body.id ? "PATCH" : "POST", body)
+          }
         />
       )}
 
