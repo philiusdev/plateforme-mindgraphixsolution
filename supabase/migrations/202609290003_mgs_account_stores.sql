@@ -102,24 +102,40 @@ create index if not exists faso_mode_orders_mgs_account_idx
   where mgs_account_id is not null;
 
 -- Résolution par numéro : c'est la seule clé disponible sur cette boutique,
--- où une commande n'a pas d'identifiant de compte. Les profils sans profil MGS
--- et les numéros mal formés renvoient simplement null — aucune erreur, aucune
+-- où une commande n'a pas d'identifiant de compte. Les numéros mal formés et
+-- les numéros sans profil renvoient simplement null — aucune erreur, aucune
 -- commande perdue.
+--
+-- faso_mode.profiles.id EST l'auth.users.id, par clé étrangère. Le profil MGS
+-- n'existe pas encore au premier achat, c'est justement ce que l'achat doit
+-- créer : exiger sa présence rendait la fonction circulaire, donc toujours
+-- nulle, donc aucune commande Faso Mode rattachée. On crée donc le profil
+-- ici, et le trigger le fait pour le numéro comme pour une session.
 create or replace function faso_mode.mgs_profile_for_phone(p_phone text)
 returns uuid
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
+declare
+  v_profile_id uuid;
+begin
   select profile.id
+  into v_profile_id
   from faso_mode.profiles profile
   where profile.phone is not null
     and regexp_replace(profile.phone, '[^0-9]', '', 'g')
       = regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g')
-    and exists (select 1 from public.mgs_profiles where id = profile.id)
   order by profile.id
-  limit 1
+  limit 1;
+
+  if v_profile_id is null then
+    return null;
+  end if;
+
+  return public.mgs_ensure_profile_for(v_profile_id);
+end;
 $$;
 
 revoke all on function faso_mode.mgs_profile_for_phone(text) from public, anon;
