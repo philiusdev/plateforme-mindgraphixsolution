@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { situationFacturation } from "@/lib/billing/provider";
+import { siteEstEnLigne } from "@/lib/site-presence";
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("site"), id: z.string().uuid(), name: z.string().trim().min(2).max(120) }),
@@ -180,7 +181,7 @@ export async function GET(request: Request) {
     const supabase = getAdminClient();
     const [tenantsResult, sitesResult, leadsResult, ticketsResult, announcementsResult] = await Promise.all([
       supabase.from("tenants").select("id,slug,name,status,created_at").order("name"),
-      supabase.from("sites").select("id,name,tenant_id,key_id,template_version,last_seen_at,health_status,created_at").order("name"),
+      supabase.from("sites").select("id,name,tenant_id,key_id,template_version,last_seen_at,created_at").order("name"),
       supabase.from("leads").select("id,name,email,phone,message,status,created_at").order("created_at", { ascending: false }).limit(50),
       supabase.from("tickets").select("id,site_id,requester_name,requester_email,category,subject,message,status,created_at").order("created_at", { ascending: false }).limit(50),
       supabase.from("announcements").select("id,title,body,severity,target_site_ids,starts_at,ends_at").order("starts_at", { ascending: false }).limit(20),
@@ -214,9 +215,13 @@ export async function GET(request: Request) {
 
     const sites = sitesResult.data ?? [];
     const now = Date.now();
+    // L'etat est calcule ici, a partir du dernier appel enregistre par
+    // `authenticateSite`, avec la fenetre partagee de `lib/site-presence.ts` :
+    // c'est la meme regle que la sonde, donc le tableau de bord ne peut plus
+    // afficher « hors ligne » la ou la page d'etat affiche « ok ».
     const liveSites = sites.map((site) => ({
       ...site,
-      online: Boolean(site.last_seen_at && now - Date.parse(site.last_seen_at) < 90 * 60 * 1000),
+      online: siteEstEnLigne(site.last_seen_at, now),
     }));
     const siteNames = new Map(sites.map((site) => [site.id, site.name]));
     const tickets = (ticketsResult.data ?? []).map((ticket) => ({

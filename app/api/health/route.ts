@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { siteEstEnLigne } from "@/lib/site-presence";
 
 // Une sonde de sante qui repond toujours « ok » ne sert a rien : elle rassure
 // au moment precis ou la panne est en cours. Celle-ci teste reellement la base,
@@ -10,7 +11,7 @@ import { getAdminClient } from "@/lib/supabase-admin";
 // donc aucune donnee sensible : ni adresse, ni cle, ni nom de site.
 
 /** Derniere migration attendue. Si la base est en dessous, le deploiement est incomplet. */
-const DERNIERE_MIGRATION_ATTENDUE = "202609290010";
+const DERNIERE_MIGRATION_ATTENDUE = "202609290012";
 
 const TABLE_SANTE = [
   "tenants",
@@ -22,8 +23,10 @@ const TABLE_SANTE = [
   "billing_subscriptions",
 ] as const;
 
-/** Un site qui n'a pas appele l'API depuis plus longtemps est considere indisponible. */
-const FRAIS_SITE_MS = 90 * 60 * 1000;
+// La fenetre de fraicheur n'est pas ecrite ici : elle vient de
+// `lib/site-presence.ts`, comme le tableau de bord. Deux durees differentes
+// feraient dire « degrade » a la sonde ce que le tableau de bord appelle
+// « en ligne », ou l'inverse.
 
 export const dynamic = "force-dynamic";
 
@@ -78,14 +81,15 @@ export async function GET() {
   });
 
   // 4. Les sites appellent-ils reellement l'API ?
+  // `last_seen_at` est rafraichi par `authenticateSite` a chaque requete site
+  // reussie : c'est la preuve de vie, pas un battement de coeur facultatif.
   const { data: sites, error: erreurSites } = await supabase
     .from("sites")
     .select("id,last_seen_at")
     .limit(200);
   const liste = sites ?? [];
-  const horsLigne = liste.filter(
-    (site) => !site.last_seen_at || Date.now() - Date.parse(site.last_seen_at) > FRAIS_SITE_MS,
-  ).length;
+  const maintenant = Date.now();
+  const horsLigne = liste.filter((site) => !siteEstEnLigne(site.last_seen_at, maintenant)).length;
   const sitesHorsLigne = erreurSites ? null : horsLigne;
   verifications.push({
     nom: "sites joignables",

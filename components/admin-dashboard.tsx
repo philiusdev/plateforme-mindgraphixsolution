@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminBillingPanel, type Facturation } from "./admin-billing";
 
 type Tenant = { id: string; slug: string; name: string; status: "active" | "suspended"; created_at: string };
+// `online` vient de l'API, qui le calcule a partir de `last_seen_at` avec la
+// fenetre partagee de `lib/site-presence.ts`. Le navigateur ne recalcule rien :
+// une deuxieme regle ici finirait par diverger de celle de la sonde.
 type Site = {
   id: string; name: string; tenant_id: string; key_id: string | null;
-  template_version: string; last_seen_at: string | null; health_status: string; online: boolean;
+  template_version: string; last_seen_at: string | null; online: boolean;
 };
 type Lead = { id: string; name: string; email: string; phone: string | null; message: string; status: string; created_at: string };
 type Ticket = {
@@ -539,7 +542,7 @@ export function AdminDashboard() {
       {tab === "sites" && (
         <section className="panel">
           <div className="panel-heading"><div><h2>Clients et sites</h2><p className="muted">État de liaison, activité récente et accès des boutiques.</p></div><button className="button-secondary" disabled={busy} onClick={() => void loadDashboard()}>Actualiser</button></div>
-          <div className="table-wrap"><table><thead><tr><th>Boutique</th><th>État</th><th>Dernier signal</th><th>Version</th><th>Accès</th></tr></thead><tbody>
+          <div className="table-wrap"><table><thead><tr><th>Boutique</th><th>État</th><th>Dernier appel API</th><th>Version</th><th>Accès</th></tr></thead><tbody>
             {dashboard.sites.map((site) => {
               const tenant = dashboard.tenants.find((item) => item.id === site.tenant_id);
               return <tr key={site.id}><td><strong>{site.name}</strong><small>{tenant?.name ?? "Client"} · {tenant?.slug ?? ""}</small></td><td><span className={`badge ${site.online ? "good" : "muted-badge"}`}>{site.online ? "En ligne" : "Hors ligne"}</span></td><td>{displayDate(site.last_seen_at)}</td><td>{site.template_version}</td><td><button className="text-button" disabled={busy} onClick={() => { const name = window.prompt("Nom affiché du site", site.name); if (name?.trim()) void apiRequest("PATCH", { kind: "site", id: site.id, name }); }}>Renommer</button></td></tr>;

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getAdminClient } from "./supabase-admin";
+import { noterPresenceSite } from "./site-presence";
 
 export async function authenticateSite(request: Request) {
   const requestUrl = new URL(request.url);
@@ -64,6 +65,12 @@ export async function authenticateSite(request: Request) {
     console.error("[mgs-api] Impossible d’enregistrer la requête.", logError);
     return { error: "Service momentanément indisponible", status: 503 } as const;
   }
+
+  // La requete est acceptee : la boutique repond, elle est donc en ligne.
+  // Cette note n'existait qu'a cote du heartbeat, que les boutiques
+  // n'appellent pas : le tableau de bord declarait hors ligne des sites actifs.
+  // L'echec de l'ecriture est journalise et ignore, jamais renvoye au client.
+  await noterPresenceSite(supabase, credential.site_id);
 
   return { siteId: credential.site_id, tenantId: site.tenant_id, supabase } as const;
 }
