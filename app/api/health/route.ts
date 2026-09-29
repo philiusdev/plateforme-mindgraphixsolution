@@ -61,13 +61,19 @@ export async function GET() {
   });
 
   // 3. La base est-elle a jour des migrations ?
-  const { data: version } = await supabase.rpc("derniere_migration");
+  const { data: version, error: erreurMigration } = await supabase.rpc("derniere_migration");
   const derniere = (version as { version: string | null } | null)?.version ?? null;
-  const aJour = Boolean(derniere && derniere >= DERNIERE_MIGRATION_ATTENDUE);
+  const aJour = Boolean(dernieure && derniere >= DERNIERE_MIGRATION_ATTENDUE);
   verifications.push({
     nom: "migrations",
     ok: aJour,
-    detail: aJour ? undefined : `base en ${derniere ?? "aucune version"}, ${DERNIERE_MIGRATION_ATTENDUE} attendue`,
+    // On remonte l'erreur telle quelle : une sonde qui avale la cause d'un
+    // echec ne sert qu'a constater l'echec, pas a le reparer.
+    detail: aJour
+      ? undefined
+      : erreurMigration
+        ? `indisponible : ${erreurMigration.message}`
+        : `base en ${derniere || "aucune version"}, ${DERNIERE_MIGRATION_ATTENDUE} attendue`,
   });
 
   // 4. Les sites appellent-ils reellement l'API ?

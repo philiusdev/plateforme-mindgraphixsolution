@@ -342,6 +342,27 @@ export async function PATCH(request: Request) {
     if (payload.status !== "paid" && payload.paid_at) {
       return NextResponse.json({ error: "Une date de règlement suppose une facture payée." }, { status: 400 });
     }
+
+    // Une facture ne peut pas avoir ete reglee avant d'avoir ete emise. La
+    // contrainte le refuserait, mais en renvoyant 503 : une erreur de saisie
+    // serait presentee comme une panne du serveur.
+    if (payload.paid_at) {
+      const { data: facture } = await supabase
+        .from("billing_invoices")
+        .select("issued_at,number")
+        .eq("id", payload.id)
+        .maybeSingle();
+      if (!facture) {
+        return NextResponse.json({ error: "Facture introuvable." }, { status: 404 });
+      }
+      if (Date.parse(payload.paid_at) < Date.parse(facture.issued_at)) {
+        return NextResponse.json(
+          { error: `La date de règlement ne peut pas précéder l’émission de la facture ${facture.number}.` },
+          { status: 400 },
+        );
+      }
+    }
+
     const { error } = await supabase
       .from("billing_invoices")
       .update({ status: payload.status, paid_at: payload.paid_at })
