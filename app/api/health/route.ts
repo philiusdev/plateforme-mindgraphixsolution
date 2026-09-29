@@ -33,7 +33,11 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const depart = Date.now();
   const supabase = getAdminClient();
-  const verifications: { nom: string; ok: boolean; detail?: string }[] = [];
+  // `bloquant` distingue une panne reelle d'un diagnostic qu'on n'a pas reussi a
+  // faire. Seul un controle bloquant peut mettre le service en « hs » : une sonde
+  // qui tombe en panne parce que sa loupe est cassee alerte a chaque coup, et une
+  // alerte permanente finit par etre ignoree.
+  const verifications: { nom: string; ok: boolean; detail?: string; bloquant: boolean }[] = [];
 
   // 1. La base repond-elle ?
   const { error: erreurBase } = await supabase.rpc("user_id_par_email", { p_email: "sonde@exemple.invalid" });
@@ -41,6 +45,7 @@ export async function GET() {
   verifications.push({
     nom: "base de donnees",
     ok: baseJoignable,
+    bloquant: true,
     detail: baseJoignable ? undefined : "la base ne repond pas",
   });
 
@@ -55,28 +60,35 @@ export async function GET() {
   // 2. Les tables attendues existent-elles toutes ?
   // `information_schema` reste lisible meme quand une table manque : c'est la
   // seule maniere de diagnostiquer une migration partielle.
-  const { data: tables } = await supabase.rpc("table_manquante", { p_tables: TABLE_SANTE.join(",") });
+  const { data: tables, error: erreurTables } = await supabase.rpc("table_manquante", { p_tables: TABLE_SANTE.join(",") });
   const manquantes = ((tables as { manquantes: string | null } | null)?.manquantes ?? "").trim();
   const nbManquantes = manquantes ? manquantes.split(",").length : 0;
   verifications.push({
     nom: "tables",
     ok: nbManquantes === 0,
-    detail: nbManquantes ? `${nbManquantes} manquante(s) : ${manquantes}` : undefined,
+    bloquant: true,
+    detail: nbManquantes
+      ? `${nbManquantes} manquante(s) : ${manquantes}`
+      : erreurTables
+        ? `verification impossible : ${erreurTables.message}`
+        : undefined,
   });
 
   // 3. La base est-elle a jour des migrations ?
+  // Information de coherence, pas panne : une base en retard n'empeche pas de
+  // servir. Le controle reste affiche pour etre vu, mais ne fait pas basculer le
+  // statut global.
   const { data: version, error: erreurMigration } = await supabase.rpc("derniere_migration");
   const derniere = (version as { version: string | null } | null)?.version ?? null;
   const aJour = Boolean(derniere && derniere >= DERNIERE_MIGRATION_ATTENDUE);
   verifications.push({
     nom: "migrations",
     ok: aJour,
-    // On remonte l'erreur telle quelle : une sonde qui avale la cause d'un
-    // echec ne sert qu'a constater l'echec, pas a le reparer.
+    bloquant: false,
     detail: aJour
       ? undefined
       : erreurMigration
-        ? `indisponible : ${erreurMigration.message}`
+        ? `version non lisible : ${erreurMigration.message}`
         : `base en ${derniere || "aucune version"}, ${DERNIERE_MIGRATION_ATTENDUE} attendue`,
   });
 
@@ -97,12 +109,13 @@ export async function GET() {
     // mettre la sonde en echec, sinon le moindre site arrete ferait tomber la
     // page d'etat sans raison.
     ok: erreurSites ? false : horsLigne === 0,
+    bloquant: false,
     detail: erreurSites ? "lecture impossible" : horsLigne ? `${horsLigne} sans appel recent` : undefined,
   });
 
-  const enPanne = verifications.filter((v) => !v.ok && v.nom !== "sites joignables");
+  const enPanne = verifications.filter((v) => !v.ok && v.bloquant);
   const sitesMuets = sitesHorsLigne !== null && sitesHorsLigne > 0;
-  const statut = enPanne.length > 0 ? "hs" : sitesMuets ? "degrade" : "ok";
+  const statut = enPanne.length > 0 ? "hs" : verifications.some((v) => !v.ok) || sitesMuets ? "degrade" : "ok";
 
   return NextResponse.json(
     {
