@@ -14,13 +14,39 @@ Les mots de passe hachés, jetons de confirmation/récupération et sessions Aut
 
 Les dépôts de la plateforme et du site vitrine sont privés sur `philiusdev`. La plateforme (`https://plateforme-mindgraphixsolution.vercel.app`) et le site vitrine (`https://site-vitrine-mindgraphixsolution.vercel.app`) sont déployés sur Vercel et reliés à GitHub. Les demandes de devis du site vitrine sont transmises à la plateforme. Le connecteur MGS de Faso Mode est déployé sur son projet Supabase source et les API de facturation, d’annonces et de présence répondent pour les deux sites.
 
-Le tableau de bord `/` est réservé à l’adresse définie par `MGS_ADMIN_EMAIL`, avec authentification email Supabase. Il permet de consulter l’état des sites et l’activité des boutiques, suspendre/réactiver un tenant, renommer un site, gérer les devis et tickets, et publier/supprimer des annonces. Les abonnements et factures ne sont pas encore modélisés; les commandes et produits restent administrés dans les tableaux de bord dédiés des boutiques. Ajouter `https://plateforme-mindgraphixsolution.vercel.app` aux URL de redirection autorisées de Supabase Auth pour recevoir les liens de connexion sur le tableau de bord.
+Le tableau de bord `/` est réservé à l’adresse définie par `MGS_ADMIN_EMAIL`, avec authentification email Supabase. Il permet de consulter l’état des sites et l’activité des boutiques, suspendre/réactiver un tenant, renommer un site, gérer les devis et tickets, et publier/supprimer des annonces. Les abonnements et factures sont modélisés depuis `202609290010` et s’administrent dans l’onglet « Facturation » ; les commandes et produits restent administrés dans les tableaux de bord dédiés des boutiques. Ajouter `https://plateforme-mindgraphixsolution.vercel.app` aux URL de redirection autorisées de Supabase Auth pour recevoir les liens de connexion sur le tableau de bord.
 
 Le cutover des boutiques vers le backend commun est distinct du déploiement de MGS. Faso Mode continue d’utiliser son projet source actif; Royal Shop reste en pause sur son projet source. Ne basculez pas les variables Vercel ni les versions mobiles tant que la synchronisation finale des données, l’authentification OTP, les fonctions Edge requises et les parcours Storage/RLS n’ont pas été validés.
 
 Depuis la migration `202609290012`, l’état en ligne d’une boutique n’est plus stocké : il se dérive de `public.sites.last_seen_at`, que `lib/site-auth.ts` rafraîchit à chaque requête boutique authentifiée, quelle que soit la route. Une requête acceptée prouve que la boutique répond. La fenêtre de 90 minutes est écrite une seule fois, dans `lib/site-presence.ts`, et partagée par le tableau de bord et la sonde `/api/health` : les deux ne peuvent plus se contredire. La route `/api/v1/heartbeat` est conservée pour la compatibilité avec les clients existants, mais n’est plus nécessaire à la présence et ne sert plus qu’à déclarer `template_version`.
 
 Les migrations versionnées dans `supabase/migrations` décrivent le socle MGS, les deux tenants, le schéma Royal Shop, les droits `service_role` de Royal et le baseline Faso Mode. Configurez `.env.local` depuis `.env.example` avec les identifiants du backend commun avant d’exécuter les commandes locales.
+
+La sonde `/api/health` compare la version de la base à `DERNIERE_MIGRATION_ATTENDUE`, une constante écrite dans `app/api/health/route.ts`. Cette constante peut mentir sans qu’aucune page ne le montre : trop ancienne, elle laisse passer un déploiement à moitié appliqué ; inexistante, elle déclare sain un déploiement incomplet. `npm run migrations:verifier` compare la constante aux fichiers réellement livrés et échoue si elles divergent.
+
+```sh
+npm run migrations:verifier
+```
+
+Le script signale aussi les trous de numération sans les corriger. `202609290009` n’existe pas dans le dépôt ; personne ne sait s’il a été annulé avant livraison ou s’il manque, et il n’a pas été inventé pour faire disparaître le message.
+
+## L’agence commune et le bouton flottant
+
+Depuis `202609280006` et `202609290017`, l’agence est une entité unique, partagée par tous les sites, et non une configuration par boutique. Trois tables, trois rôles distincts, et une seule ligne chacune là où c’est nécessaire :
+
+| Table | Une ligne ? | Rôle | Écrit par |
+| --- | --- | --- | --- |
+| `agency_settings` | oui, `id = true` | identité (nom, WhatsApp, email, site) et réglages du bouton flottant | `/api/admin/agency/config` |
+| `agency_services` | non | prestations demandables, prix, délai, espace réservé, formule d’abonnement | `/api/admin/agency/config` |
+| `agency_offers` | non | offres marketing affichées dans « Nos autres services » | `/api/admin` |
+
+Une table, un lecteur, un écrivain : l’identité et le bouton ne sont plus modifiables depuis deux écrans qui divergeaient, l’un supprimant l’indicatif `226` du numéro que l’autre affichait. La seule chose réservable à un espace est une prestation, via son `tenant_id`.
+
+Les sites lisent tout cela par `/api/v1/agency`, authentifié comme les autres routes boutique (`X-Site-Key` et `Authorization: Bearer ...`). Cette route est en lecture seule et ne renvoie que les prestations communes et celles de son propre espace ; le filtre est dans la requête, jamais après. `/api/v1/agency/requests` enregistre et liste les demandes, en couvrant une demande seulement si la formule réellement souscrite est bien celle qui porte la prestation.
+
+`lib/agency-shared-contract.ts` est la source unique du vocabulaire partagé entre la plateforme, les sites et le connecteur MGS : libellés de statuts, colonnes lues, types, présentation des prix et règles de couverture. Ce fichier n’importe rien et n’a aucun calcul qui lui soit propre. Le connecteur `mgs-agency-connector` en recopie une copie ; toute modification ici doit donc être reportée là-bas, sinon les deux camps répondront sur deux contrats différents. Aucun agent ne le fait automatiquement : c’est une recopie assumée, et l’écart se voit en comparant les fichiers.
+
+L’administration de l’agence est dans l’onglet « Mon agence » du tableau de bord, qui affiche d’abord la file des demandes, puis la configuration via `AdminAgencyConfig`, puis les offres. La configuration n’affiche jamais de valeur d’exemple : une ligne absente est signalée comme absente, jamais remplie à la place de l’administrateur.
 
 La préparation locale des clients ne constitue pas encore une bascule de production. Royal Shop reste configuré pour l’ancien projet et son projet source est en pause; Faso Mode reste configuré pour son projet d’origine, qui est toujours actif. Ne changez pas leurs URL, clés, schémas ou secrets Edge avant les vérifications d’accès inter-tenant, d’Auth, de Storage, de Realtime et du connecteur MGS.
 

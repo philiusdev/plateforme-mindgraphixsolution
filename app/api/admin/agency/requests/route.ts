@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 
 import {
-  COLONNES_DEMANDE,
   appliquerActions,
   exigerEspaceAdmin,
-  lireEvenements,
   presenterDemandeAgent,
   type LigneDemande,
 } from "@/lib/agency-requests";
+import { COLONNES_DEMANDE_AGENT } from "@/lib/agency-shared-contract";
+import { lireEvenements } from "@/lib/agency-service-couche";
 import { premierMessage, schemaActions, schemaFiltres } from "@/lib/agency-validation";
 
 /**
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
   const debut = (filtres.page - 1) * filtres.taille;
   let requete = agent.supabase
     .from("agency_requests")
-    .select(COLONNES_DEMANDE, { count: "exact" });
+    .select(COLONNES_DEMANDE_AGENT, { count: "exact" });
   if (agent.portee) requete = requete.in("tenant_id", agent.portee);
   if (filtres.tenant) requete = requete.eq("tenant_id", filtres.tenant);
   if (filtres.statut) requete = requete.eq("status", filtres.statut);

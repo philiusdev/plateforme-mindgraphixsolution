@@ -1,0 +1,1415 @@
+"use client";
+
+/* eslint-disable react-hooks/set-state-in-effect -- Voir la note sous l'effet
+   de lecture : le reglage est le resultat d'une reponse Reseau, jamais d'un
+   calcul de rendu. La regle React Compiler ne distingue pas les deux, et
+   signale ce motif d'initialisation comme un changement sync d'etat. */
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import {
+  LIBELLE_BOUTON_DEFAUT,
+  NIVEAUX_URGENCE_BOUTON,
+  POSITIONS_BOUTON,
+  presenterBoutonFlottant,
+  presenterPrestation,
+  type BoutonFlottantAffiche,
+  type LigneAgenceSettings,
+  type LigneService,
+  type NiveauUrgenceBouton,
+  type PositionBouton,
+} from "@/lib/agency-shared-contract";
+
+/**
+ * Configuration de l'agence : identite, bouton flottant, catalogue des
+ * prestations.
+ *
+ * ---------------------------------------------------------------------------
+ * UNE SEULE AGENCE, PAS UNE CONFIGURATION PAR SITE
+ * ---------------------------------------------------------------------------
+ * `agency_settings` porte une ligne unique, `id = true`. L'identite et le
+ * bouton flottant de cet ecran s'appliquent donc a TOUS les sites : Royal
+ * Shop, Faso Mode, la vitrine. Il n'y a pas de reglage « par boutique » et il
+ * n'y en aura pas tant que la table n'en aura pas. La seule chose qui puisse
+ * etre reservee a un espace est une PRESTATION, via son `tenant_id`.
+ *
+ * L'ecran le dit explicitement plutot que de le laisser deviner, parce qu'un
+ * administrateur qui reglait un bouton « pour Faso Mode » croirait avoir reglé
+ * une boutique, et decouvrirait que Royal Shop a change aussi.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUE L'ECRAN REFUSE DE FAIRE
+ * ---------------------------------------------------------------------------
+ *  - afficher des valeurs par defaut avant la reponse : un formulaire vide
+ *    pendant le chargement ferait croire que l'agence s'appelle « » ;
+ *  - confondre panne et etat vide : le catalogue vide est un etat de depart
+ *    reel, la panne est une absence d'information, et le dire « aucune donnee »
+ *    dans les deux cas est un mensonge ;
+ *  - inventer une ligne d'exemple pour remplir un tableau vide ;
+ *  - supprimer sans avoir explique : la desactivation est proposee en premier,
+ *    parce qu'elle repond au meme besoin — ne plus proposer la prestation — sans
+ *    detruire l'historique.
+ *
+ * Contrat appele, celui de `app/api/admin/agency/config` :
+ *
+ *   GET    /api/admin/agency/config
+ *          -> 200 { configuration, bouton, catalogue: { services,
+ *                    demandes_par_service, comptage_tronque }, formules, espaces }
+ *          `bouton` est deja passe par `presenterBoutonFlottant` : l'apercu de
+ *          cet ecran et l'affichage des sites clients utilisent donc la meme
+ *          fonction. Toute ecriture est suivie d'une relecture complete, pour
+ *          n'afficher que ce que la base a reellement enregistre.
+ *
+ *   PATCH  /api/admin/agency/config
+ *          -> { ok: true } ou { ok: true, demandes_orphelines: n }
+ *          `kind` : `identite`, `bouton`, `prestation_creer`,
+ *          `prestation_modifier`, `prestation_activer`, `prestation_ordonner`,
+ *          `prestation_supprimer`. Le serveur refuse un code de modification
+ *          inconnu ; le navigateur n'invente aucun champ d'etat.
+ */
+
+const URL_CONFIG = "/api/admin/agency/config";
+
+/** Bornes de saisie, alignees sur la validation du serveur. */
+const PRIX_MAX_CENTS = 100_000_000;
+const DELAI_MAX_HEURES = 8760;
+
+// ----------------------------------------------------------------------------
+// Formes de la reponse
+// ----------------------------------------------------------------------------
+
+/**
+ * Une formule d'abonnement (`billing_plans`), proposee dans le formulaire d'une
+ * prestation. Deliberement pas « offre » : `/api/admin` gere de son cote les
+ * offres marketing de `agency_offers`, et un seul mot pour deux tables aurait
+ * fait croire qu'un abonnement dependait d'un texte publicitaire.
+ */
+type Formule = { id: string; code: string; name: string; is_active: boolean };
+type Espace = { id: string; name: string; slug: string };
+
+type Configuration = {
+  agence: LigneAgenceSettings;
+  bouton: BoutonFlottantAffiche;
+  services: LigneService[];
+  demandes_par_service: Record<string, number>;
+  comptage_tronque: boolean;
+  formules: Formule[];
+  espaces: Espace[];
+};
+
+type FormulaireIdentite = { name: string; whatsapp: string; email: string; website: string };
+
+type FormulaireBouton = {
+  actif: boolean;
+  libelle: string;
+  message: string;
+  position: PositionBouton;
+  urgence: NiveauUrgenceBouton;
+};
+
+/**
+ * Brouillon d'une prestation.
+ *
+ * Les prix sont saisis en francs CFA, comme partout dans ce back-office : le
+ * franc CFA n'a pas de sous-unite, et demander des centimes a l'administrateur
+ * l'obligerait a taper deux zéros pour un montant rond. La conversion vers les
+ * centimes stockes se fait a l'envoi.
+ */
+type Brouillon = {
+  id: string | null;
+  code: string;
+  title: string;
+  description: string;
+  gratuit: boolean;
+  prix: string;
+  turnaround: string;
+  tenant_id: string;
+  billing_plan_id: string;
+};
+
+const BROUILLON_VIDE: Brouillon = {
+  id: null,
+  code: "",
+  title: "",
+  description: "",
+  gratuit: true,
+  prix: "",
+  turnaround: "",
+  tenant_id: "",
+  billing_plan_id: "",
+};
+
+/** Un brouillon d'edition reprend la ligne telle qu'elle est en base. */
+function brouillonDepuis(ligne: LigneService): Brouillon {
+  return {
+    id: ligne.id,
+    code: ligne.code,
+    title: ligne.title,
+    description: ligne.description ?? "",
+    gratuit: ligne.is_free === true,
+    prix: ligne.price_cents === null || ligne.price_cents === undefined ? "" : String(Math.round(ligne.price_cents / 100)),
+    turnaround: ligne.turnaround_hours === null || ligne.turnaround_hours === undefined ? "" : String(ligne.turnaround_hours),
+    tenant_id: ligne.tenant_id ?? "",
+    billing_plan_id: ligne.billing_plan_id ?? "",
+  };
+}
+
+// ----------------------------------------------------------------------------
+// Erreurs d'API
+// ----------------------------------------------------------------------------
+
+/**
+ * Une erreur porte le champ qu'elle vise, quand le serveur l'a designe.
+ *
+ * C'est ce qui permet d'ecrire le message sous le bon champ plutot qu'en haut
+ * d'un formulaire, ou l'administrateur ne sait pas ce qu'il doit corriger.
+ */
+class ErreurApi extends Error {
+  constructor(
+    readonly champ: string | null,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ErreurApi";
+  }
+}
+
+function raisonDe(erreur: unknown) {
+  if (erreur instanceof Error && erreur.message) return erreur.message;
+  return "La configuration n’a pas pu aboutir.";
+}
+
+/** Phrase francaise, jamais le message brut de la base. */
+function erreurDeReponse(reponse: Response, corps: unknown) {
+  if (reponse.status === 401) return new ErreurApi(null, "Session expirée. Reconnectez-vous, puis réessayez.");
+  if (reponse.status === 403) return new ErreurApi(null, "Ce compte n’a pas les droits d’administration de la plateforme.");
+  if (reponse.status === 404) {
+    return new ErreurApi(null, `La route ${URL_CONFIG} n’existe pas sur ce déploiement. L’onglet ne peut rien enregistrer.`);
+  }
+  const enveloppe = corps && typeof corps === "object" ? (corps as Record<string, unknown>) : null;
+  const message = enveloppe && typeof enveloppe.error === "string" ? enveloppe.error.trim() : "";
+  const champ = enveloppe && typeof enveloppe.champ === "string" ? enveloppe.champ.trim() : "";
+  return new ErreurApi(
+    champ || null,
+    message || `Le serveur a refusé la modification (code ${reponse.status}).`,
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Lecture honnete de la reponse
+// ----------------------------------------------------------------------------
+
+function texte(valeur: unknown, defaut = "") {
+  return typeof valeur === "string" && valeur.trim() ? valeur.trim() : defaut;
+}
+
+function nombre(valeur: unknown): number | null {
+  if (typeof valeur === "number" && Number.isFinite(valeur)) return valeur;
+  if (typeof valeur === "string" && valeur.trim() && Number.isFinite(Number(valeur))) return Number(valeur);
+  return null;
+}
+
+/**
+ * Une reponse illisible est refusee en entier.
+ *
+ * Afficher un catalogue ampute ferait croire a l'administrateur que des
+ * prestations n'existent pas, alors que l'API n'a pas su les nommer. On
+ * renvoie donc une panne explicite plutot qu'un ecran a moitie plein.
+ */
+function lireConfig(brut: unknown): { config: Configuration } | { erreur: string } {
+  if (!brut || typeof brut !== "object") return { erreur: "Réponse vide ou illisible." };
+  const enveloppe = brut as Record<string, unknown>;
+
+  const agence = enveloppe.configuration;
+  if (!agence || typeof agence !== "object") {
+    return { erreur: "La réponse ne contient pas la configuration de l’agence." };
+  }
+  const ligne = agence as Record<string, unknown>;
+  // `agency_settings` est un SINGULON : la ligne porte `id = true`. Une autre
+  // valeur signifierait que la lecture a ramene autre chose, et appliquer des
+  // reglages sur cette lecture serait faux.
+  if (ligne.id !== true) {
+    return { erreur: "La configuration renvoyée n’est pas la ligne unique de l’agence (id ≠ true). Rien n’est affiché plutôt qu’un réglage appliqué à la mauvaise ligne." };
+  }
+  const nom = texte(ligne.name);
+  if (!nom) return { erreur: "Le nom de l’agence est absent de la réponse : les formulaires resteraient vides." };
+
+  const enveloppeCatalogue = enveloppe.catalogue;
+  const servicesBruts = enveloppeCatalogue && typeof enveloppeCatalogue === "object" ? (enveloppeCatalogue as Record<string, unknown>).services : null;
+  if (!Array.isArray(servicesBruts)) {
+    return { erreur: "La réponse ne contient pas de catalogue exploitable." };
+  }
+
+  const services: LigneService[] = [];
+  for (const element of servicesBruts) {
+    if (!element || typeof element !== "object") {
+      return { erreur: "Une ligne du catalogue est illisible. Rien n’est affiché plutôt qu’un catalogue amputé." };
+    }
+    const service = element as Record<string, unknown>;
+    const id = texte(service.id);
+    const code = texte(service.code);
+    const titre = texte(service.title);
+    if (!id || !code || !titre) {
+      return { erreur: "Une prestation du catalogue n’a pas d’identifiant, de code ou de titre : elle ne peut être ni enregistrée ni affichée." };
+    }
+    services.push({
+      id,
+      tenant_id: texte(service.tenant_id) || null,
+      code,
+      title: titre,
+      description: texte(service.description) || null,
+      price_cents: nombre(service.price_cents),
+      currency: texte(service.currency, "XOF"),
+      is_free: service.is_free === true,
+      billing_plan_id: texte(service.billing_plan_id) || null,
+      turnaround_hours: nombre(service.turnaround_hours),
+      is_active: service.is_active !== false,
+      sort_order: nombre(service.sort_order) ?? 0,
+      created_at: texte(service.created_at),
+    });
+  }
+  services.sort((a, b) => a.sort_order - b.sort_order);
+
+  const demandes: Record<string, number> = {};
+  const source = enveloppeCatalogue && typeof enveloppeCatalogue === "object" ? (enveloppeCatalogue as Record<string, unknown>).demandes_par_service : null;
+  if (source && typeof source === "object") {
+    for (const [cle, valeur] of Object.entries(source as Record<string, unknown>)) {
+      const compte = nombre(valeur);
+      if (compte !== null) demandes[cle] = Math.max(0, Math.round(compte));
+    }
+  }
+
+  const formules: Formule[] = [];
+  for (const element of Array.isArray(enveloppe.formules) ? enveloppe.formules : []) {
+    if (!element || typeof element !== "object") continue;
+    const formule = element as Record<string, unknown>;
+    const id = texte(formule.id);
+    if (!id) continue;
+    formules.push({ id, code: texte(formule.code), name: texte(formule.name, "Formule sans nom"), is_active: formule.is_active !== false });
+  }
+
+  const espaces: Espace[] = [];
+  for (const element of Array.isArray(enveloppe.espaces) ? enveloppe.espaces : []) {
+    if (!element || typeof element !== "object") continue;
+    const espace = element as Record<string, unknown>;
+    const id = texte(espace.id);
+    if (!id) continue;
+    espaces.push({ id, name: texte(espace.name, "Espace sans nom"), slug: texte(espace.slug) });
+  }
+
+  const boutonBrut = enveloppe.bouton;
+  const bouton = presenterBoutonFlottant(
+    {
+      actif: ligne.bouton_flottant_actif === true,
+      libelle: texte(ligne.bouton_flottant_libelle) || null,
+      message: texte(ligne.bouton_flottant_message) || null,
+      position: texte(ligne.bouton_flottant_position) || null,
+      urgence: texte(ligne.bouton_flottant_urgence) || null,
+    },
+    texte(ligne.whatsapp) || null,
+  );
+
+  return {
+    config: {
+      agence: {
+        id: true,
+        name: nom,
+        whatsapp: texte(ligne.whatsapp) || null,
+        email: texte(ligne.email) || null,
+        website: texte(ligne.website) || null,
+        updated_at: texte(ligne.updated_at),
+        bouton_flottant_actif: ligne.bouton_flottant_actif === true,
+        bouton_flottant_libelle: texte(ligne.bouton_flottant_libelle) || null,
+        bouton_flottant_message: texte(ligne.bouton_flottant_message) || null,
+        bouton_flottant_position: texte(ligne.bouton_flottant_position) || null,
+        bouton_flottant_urgence: texte(ligne.bouton_flottant_urgence) || null,
+      },
+      // La presentation vient du contrat partage, mais la visibilite recalculee
+      // ici : l'apercu doit dire la MEME chose que la reponse du serveur, sinon
+      // l'ecran contredirait l'API qu'il appelle.
+      bouton: boutonBrut && typeof boutonBrut === "object" ? { ...bouton, ...(boutonBrut as Partial<BoutonFlottantAffiche>) } : bouton,
+      services,
+      demandes_par_service: demandes,
+      comptage_tronque:
+        enveloppeCatalogue && typeof enveloppeCatalogue === "object" ? (enveloppeCatalogue as Record<string, unknown>).comptage_tronque === true : false,
+      formules,
+      espaces,
+    },
+  };
+}
+
+// ----------------------------------------------------------------------------
+// Conversion des saisies
+// ----------------------------------------------------------------------------
+
+/** Francs CFA saisis -> centimes stockes. Le franc CFA n'a pas de sous-unite. */
+function prixEnCents(saisie: string): number | null {
+  const francs = Number(saisie);
+  if (!saisie.trim() || !Number.isFinite(francs) || francs <= 0) return null;
+  return Math.round(francs) * 100;
+}
+
+function delaiHeures(saisie: string): number | null {
+  const heures = Number(saisie);
+  if (!saisie.trim() || !Number.isFinite(heures) || !Number.isInteger(heures) || heures <= 0) return null;
+  return heures;
+}
+
+// ----------------------------------------------------------------------------
+// Apercu du bouton flottant
+// ----------------------------------------------------------------------------
+
+/**
+ * Apercu du bouton, tel que le verra le visiteur du site.
+ *
+ * Ce qui est reproduit : la position, le libelle, la bulle d'accueil, l'etat
+ * actif/inactif et la mise en avant. Ce qui ne l'est pas : les couleurs et la
+ * typographie du site client, qui dependent de son modele. Le dire evite qu'un
+ * administrateur croie avoir reglé un theme, alors qu'il a regle un contenu.
+ *
+ * L'urgence n'est jamais portee par la couleur seule : une pastille d'exclamation
+ * et un libelle explicite l'accompagnent, pour qu'elle se lise aussi en daltonisme,
+ * au niveau de contraste le plus bas, ou sur un site en contraste force.
+ */
+function ApercuBouton({ bouton, position, urgence }: { bouton: BoutonFlottantAffiche; position: PositionBouton; urgence: NiveauUrgenceBouton }) {
+  const aGauche = position === "bas_gauche";
+  const marque = urgence === "marque";
+  const sansCible = bouton.lien_whatsapp === null;
+
+  return (
+    <div className="stack" style={{ marginTop: 8 }}>
+      <p className="eyebrow" style={{ margin: 0 }}>
+        APERÇU SUR LE SITE
+      </p>
+      <div
+        style={{
+          position: "relative",
+          height: 168,
+          border: "1px solid var(--line)",
+          borderRadius: "var(--rayon-lg)",
+          background: "var(--surface-2)",
+          overflow: "hidden",
+        }}
+      >
+        <div style={{ padding: 12, display: "grid", gap: 7, opacity: 0.45 }}>
+          <span style={{ display: "block", height: 9, width: "42%", background: "var(--surface-3)" }} />
+          <span style={{ display: "block", height: 9, width: "70%", background: "var(--surface-3)" }} />
+          <span style={{ display: "block", height: 9, width: "56%", background: "var(--surface-3)" }} />
+        </div>
+
+        <div
+          style={{
+            position: "absolute",
+            bottom: 12,
+            [aGauche ? "left" : "right"]: 12,
+            display: "grid",
+            justifyItems: "center",
+            gap: 6,
+            maxWidth: "74%",
+          }}
+        >
+          {bouton.bulle_libelle ? (
+            <span
+              style={{
+                padding: "7px 10px",
+                borderRadius: "var(--rayon)",
+                border: "1px solid var(--line-fort)",
+                background: "var(--surface)",
+                color: "var(--ink)",
+                fontSize: 11.5,
+                lineHeight: 1.4,
+                textAlign: "center",
+              }}
+            >
+              {bouton.bulle_libelle}
+            </span>
+          ) : null}
+
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              padding: marque ? "9px 14px" : "8px 13px",
+              borderRadius: "var(--rayon)",
+              background: bouton.visible ? (marque ? "var(--corail)" : "var(--primary)") : "var(--surface-3)",
+              color: bouton.visible ? (marque ? "var(--noir)" : "var(--noir)") : "var(--muted)",
+              fontSize: 12.5,
+              fontWeight: 800,
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+              boxShadow: marque && bouton.visible ? "0 0 0 2px rgba(240,107,73,0.35)" : "var(--ombre)",
+            }}
+          >
+            {marque ? <span aria-hidden="true">!</span> : null}
+            {bouton.visible ? bouton.libelle : "Bouton désactivé"}
+          </span>
+        </div>
+      </div>
+
+      <p className="muted" style={{ margin: 0 }}>
+        {bouton.visible ? null : (
+          <>
+            {sansCible
+              ? "Le bouton n’apparaîtra sur aucun site : aucun numéro de WhatsApp n’est enregistré. Un bouton sans cible est une promesse que le site ne tient pas. "
+              : "Le bouton est désactivé : aucun site ne l’affiche. "}
+          </>
+        )}
+        {bouton.bulle_libelle
+          ? "La bulle d’accueil s’affiche avant toute saisie, au-dessus du bouton. "
+          : "Aucune bulle d’accueil n’est enregistrée : le visiteur voit seulement le bouton. "}
+        {marque
+          ? "Mise en avant : couleur d’accent, contour et point d’exclamation."
+          : "Affichage sobre : la couleur d’accent du site."}
+      </p>
+      <p className="muted" style={{ margin: 0 }}>
+        Les couleurs et la typographie dépendent du modèle du site client : cet aperçu montre
+        ce que vous réglez ici, pas l’habillage final.
+      </p>
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Formulaire de prestation
+// ----------------------------------------------------------------------------
+
+/**
+ * Saisie d'une prestation, creation ou modification.
+ *
+ * Les regles de coherence gratuit / prix / abonnement sont verifiees ici avant
+ * l'envoi, parce qu'elles sont des consequences directes du bouton coche et non
+ * des fautes de frappe : verrouille des que le prix est vide pour une prestation
+ * payante, l'administrateur voit pourquoi avant de cliquer, et pas apres un
+ * aller-retour serveur.
+ */
+function FormulairePrestation({
+  brouillon,
+  espaces,
+  formules,
+  nouveau,
+  occupe,
+  erreurs,
+  onChange,
+  onValider,
+  onAnnuler,
+}: {
+  brouillon: Brouillon;
+  espaces: Espace[];
+  formules: Formule[];
+  nouveau: boolean;
+  occupe: boolean;
+  erreurs: Record<string, string>;
+  onChange: (patch: Partial<Brouillon>) => void;
+  onValider: () => void;
+  onAnnuler: () => void;
+}) {
+  const prixVide = brouillon.prix.trim() === "";
+  const prixInvalide = !prixVide && (!Number.isFinite(Number(brouillon.prix)) || Number(brouillon.prix) <= 0);
+  const prixTropGrand = !prixInvalide && Number.isFinite(Number(brouillon.prix)) && Math.round(Number(brouillon.prix)) * 100 > PRIX_MAX_CENTS;
+  const delaiInvalide = brouillon.turnaround.trim() !== "" && (!Number.isInteger(Number(brouillon.turnaround)) || Number(brouillon.turnaround) <= 0);
+  const delaiTropGrand = !delaiInvalide && Number(brouillon.turnaround) > DELAI_MAX_HEURES;
+
+  const prixIncoherent = brouillon.gratuit ? !prixVide : prixVide || prixInvalide || prixTropGrand;
+  const codeInvalide = brouillon.code.trim() !== "" && !/^[a-z0-9][a-z0-9_-]*$/.test(brouillon.code.trim());
+  const bloqué =
+    occupe ||
+    brouillon.code.trim().length < 2 ||
+    brouillon.title.trim().length < 3 ||
+    codeInvalide ||
+    prixIncoherent ||
+    delaiInvalide ||
+    delaiTropGrand;
+
+  const formuleChoisie = formules.find((formule) => formule.id === brouillon.billing_plan_id) ?? null;
+
+  function erreur(id: string) {
+    return erreurs[id] ? (
+      <p className="notice warning" id={`${id}-erreur`} style={{ margin: 0 }}>
+        {erreurs[id]}
+      </p>
+    ) : null;
+  }
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!bloqué) onValider();
+      }}
+    >
+      {nouveau ? (
+        <p className="muted" style={{ margin: 0 }}>
+          Une prestation sans espace réservé est proposée à tous les sites. Réservez-la à un
+          espace pour qu’elle n’apparaisse que chez ce client.
+        </p>
+      ) : null}
+
+      <label htmlFor="prestation-code">Code de la prestation</label>
+      <input
+        id="prestation-code"
+        value={brouillon.code}
+        // Le code entre dans les liens et dans l'API : le modifier apres coup
+        // casserait des adresses deja distribuees.
+        readOnly={!nouveau}
+        aria-describedby="aide-code"
+        aria-invalid={Boolean(erreurs.code) || codeInvalide}
+        onChange={(event) => onChange({ code: event.target.value })}
+      />
+      <p className="muted" id="aide-code" style={{ margin: 0 }}>
+        {nouveau
+          ? "Minuscules, chiffres, tiret et souligné uniquement. Il sert d’adresse dans l’API et les liens."
+          : "Le code n’est plus modifiable : il figure dans des liens déjà envoyés. Supprimez la prestation et recréez-la si le code doit changer."}
+      </p>
+      {codeInvalide ? (
+        <p className="notice warning" style={{ margin: 0 }}>
+          Format de code invalide : minuscules, chiffres, tiret et souligné uniquement, en
+          commençant par une lettre ou un chiffre.
+        </p>
+      ) : null}
+      {erreur("code")}
+
+      <label htmlFor="prestation-titre">Titre affiché au client</label>
+      <input
+        id="prestation-titre"
+        value={brouillon.title}
+        aria-invalid={Boolean(erreurs.title)}
+        onChange={(event) => onChange({ title: event.target.value })}
+      />
+      {erreur("title")}
+
+      <label htmlFor="prestation-description">Description (facultative)</label>
+      <textarea
+        id="prestation-description"
+        rows={3}
+        value={brouillon.description}
+        onChange={(event) => onChange({ description: event.target.value })}
+      />
+
+      <label className="switch">
+        <input type="checkbox" checked={brouillon.gratuit} disabled={occupe} onChange={(event) => onChange({ gratuit: event.target.checked, billing_plan_id: event.target.checked ? "" : brouillon.billing_plan_id })} />
+        Prestation gratuite
+      </label>
+
+      <label htmlFor="prestation-prix">Prix en francs CFA</label>
+      <input
+        id="prestation-prix"
+        type="number"
+        min={0}
+        step={1}
+        inputMode="numeric"
+        value={brouillon.prix}
+        disabled={occupe || brouillon.gratuit}
+        aria-describedby="aide-prix"
+        aria-invalid={Boolean(erreurs.prix_cents) || prixIncoherent}
+        onChange={(event) => onChange({ prix: event.target.value })}
+      />
+      <p className="muted" id="aide-prix" style={{ margin: 0 }}>
+        {brouillon.gratuit
+          ? "Une prestation gratuite n’a pas de prix : la base refuse d’en enregistrer un."
+          : "Montant en francs CFA, sans décimales. Obligatoire pour une prestation payante."}
+      </p>
+      {prixIncoherent && !erreurs.prix_cents ? (
+        <p className="notice warning" style={{ margin: 0 }}>
+          {prixVide && !brouillon.gratuit
+            ? "Indiquez un prix : une prestation payante sans montant serait traitée comme gratuite, et l’agence travaillerait sans avoir été payée."
+            : "Prix invalide : saisissez un montant strictement positif, ou cochez « prestation gratuite »."}
+        </p>
+      ) : null}
+      {erreur("prix_cents")}
+
+      <label htmlFor="prestation-delai">Délai indicatif en heures (facultatif)</label>
+      <input
+        id="prestation-delai"
+        type="number"
+        min={1}
+        step={1}
+        inputMode="numeric"
+        value={brouillon.turnaround}
+        aria-describedby="aide-delai"
+        aria-invalid={Boolean(erreurs.turnaround_hours) || delaiInvalide}
+        onChange={(event) => onChange({ turnaround: event.target.value })}
+      />
+      <p className="muted" id="aide-delai" style={{ margin: 0 }}>
+        Laissez vide pour une prestation sur rendez-vous. Le délai est indicatif et s’affiche chez
+        le client.
+      </p>
+      {delaiInvalide || delaiTropGrand ? (
+        <p className="notice warning" style={{ margin: 0 }}>
+          Délai invalide : saisissez un nombre entier d’heures, entre 1 et 8 760, ou videz le champ.
+        </p>
+      ) : null}
+      {erreur("turnaround_hours")}
+
+      <label htmlFor="prestation-espace">Espace réservé</label>
+      <select
+        id="prestation-espace"
+        value={brouillon.tenant_id}
+        disabled={occupe}
+        aria-describedby="aide-espace"
+        aria-invalid={Boolean(erreurs.tenant_id)}
+        onChange={(event) => onChange({ tenant_id: event.target.value })}
+      >
+        <option value="">Proposée à tous les espaces</option>
+        {espaces.map((espace) => (
+          <option key={espace.id} value={espace.id}>
+            Réservée à {espace.name}
+          </option>
+        ))}
+      </select>
+      <p className="muted" id="aide-espace" style={{ margin: 0 }}>
+        {espaces.length === 0
+          ? "Aucun espace client n’existe dans la base : la prestation sera proposée à tous les sites."
+          : "Réserver une prestation à un espace la retire des autres sites, sans toucher à l’identité ni au bouton flottant, qui restent communs."}
+      </p>
+      {erreur("tenant_id")}
+
+      <label htmlFor="prestation-abonnement">Couverte par un abonnement</label>
+      <select
+        id="prestation-abonnement"
+        value={brouillon.billing_plan_id}
+        disabled={occupe || brouillon.gratuit || formules.length === 0}
+        aria-describedby="aide-abonnement"
+        aria-invalid={Boolean(erreurs.billing_plan_id)}
+        onChange={(event) => onChange({ billing_plan_id: event.target.value })}
+      >
+        <option value="">Facturée séparément</option>
+        {formules.map((formule) => (
+          <option key={formule.id} value={formule.id}>
+            {formule.name}
+            {formule.is_active ? "" : " — hors catalogue"}
+          </option>
+        ))}
+      </select>
+      <p className="muted" id="aide-abonnement" style={{ margin: 0 }}>
+        {brouillon.gratuit
+          ? "Seule une prestation payante peut être couverte par un abonnement : une prestation gratuite l’est déjà pour tout le monde."
+          : formules.length === 0
+            ? "Aucune formule d’abonnement n’est enregistrée : la prestation sera facturée séparément."
+            : formuleChoisie && !formuleChoisie.is_active
+              ? "Cette formule n’est plus proposée à la vente. Réactivez-la dans l’onglet Facturation avant de l’enregistrer."
+              : "Le prix reste affiché tel quel : la réduction dépend de l’abonnement du client, que cette fiche ne connaît pas."}
+      </p>
+      {erreur("billing_plan_id")}
+
+      <div className="actions">
+        <button type="submit" disabled={bloqué}>
+          {occupe ? "Enregistrement…" : nouveau ? "Ajouter la prestation" : "Enregistrer les modifications"}
+        </button>
+        <button className="text-button" type="button" disabled={occupe} onClick={onAnnuler}>
+          Annuler
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Confirmation de suppression
+// ----------------------------------------------------------------------------
+
+/**
+ * Suppression : la consequence, ecrite avant le clic.
+ *
+ * Trois etats, et ils ne se ressemblent pas :
+ *
+ *  - la desactivation, proposee en premier, repond au besoin (« ne plus
+ *    proposer cette prestation ») sans detruire l'historique. C'est le bouton
+ *    primaire ;
+ *  - la suppression, qui retire la ligne du catalogue. Les demandes liees
+ *    survivent : `agency_requests.service_id` est en `ON DELETE SET NULL`, et le
+ *    libelle recopie au moment de la demande reste lisible dans le suivi. Ce
+ *    qui se perd, c'est le lien — plus de fiche a partagere, et la demande ne
+ *    peut plus etre rattachee a rien ;
+ *  - le nombre de demandes concernees, donne quand il est connu, et signale
+ *    comme non exhaustif quand le serveur l'a tronque.
+ */
+function BlocSuppression({
+  service,
+  demandes,
+  tronque,
+  occupe,
+  onDesactiver,
+  onSupprimer,
+  onAnnuler,
+}: {
+  service: LigneService;
+  demandes: number;
+  tronque: boolean;
+  occupe: boolean;
+  onDesactiver: () => void;
+  onSupprimer: () => void;
+  onAnnuler: () => void;
+}) {
+  return (
+    <div className="stack" style={{ marginTop: 8 }}>
+      <p className="notice warning" style={{ margin: 0 }}>
+        <strong>Que se passe-t-il si « {service.title} » est supprimée ?</strong>
+        <br />
+        {demandes > 0 ? (
+          <>
+            {demandes} demande{demandes > 1 ? "s" : ""} de prestation {demandes > 1 ? "sont" : "est"} rattachée{demandes > 1 ? "s" : ""} à cette
+            prestation. {tronque ? "Le compte communiqué n’est pas exhaustif. " : null}
+          </>
+        ) : (
+          <>Aucune demande ne pointe vers cette prestation. </>
+        )}
+        Ces demandes ne sont pas supprimées et leur suivi reste lisible : le libellé de la
+        prestation y a été recopié au moment de la demande. Ce qui disparaît, c’est le lien :
+        la fiche ne peut plus être consultée depuis ces demandes, et la prestation ne peut plus
+        être proposée à un client.
+      </p>
+      <p className="muted" style={{ margin: 0 }}>
+        La désactivation répond au même besoin — ne plus proposer cette prestation — sans rien
+        perdre. Les demandes passées gardent leur lien complet.
+      </p>
+      <div className="actions">
+        <button type="button" disabled={occupe} onClick={onDesactiver}>
+          Désactiver plutôt que supprimer
+        </button>
+        <button className="text-button danger" type="button" disabled={occupe} onClick={onSupprimer}>
+          {occupe ? "Suppression…" : "Supprimer définitivement"}
+        </button>
+        <button className="text-button" type="button" disabled={occupe} onClick={onAnnuler}>
+          Renoncer
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Ecran
+// ----------------------------------------------------------------------------
+
+export function AdminAgencyConfig() {
+  // `null` signifie « on ne sait pas encore ». Tant que la configuration n'est
+  // pas lue, aucun formulaire n'affiche de valeur : un champ vide pendant le
+  // chargement ferait croire que l'agence n'a pas de nom.
+  const [config, setConfig] = useState<Configuration | null>(null);
+  const [chargement, setChargement] = useState(true);
+  const [panne, setPanne] = useState<string | null>(null);
+  const [retour, setRetour] = useState<{ ok: boolean; texte: string } | null>(null);
+  const [enCours, setEnCours] = useState<string | null>(null);
+  const [erreurs, setErreurs] = useState<Record<string, string>>({});
+  const [identite, setIdentite] = useState<FormulaireIdentite | null>(null);
+  const [bouton, setBouton] = useState<FormulaireBouton | null>(null);
+  const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
+  const [suppression, setSuppression] = useState<string | null>(null);
+
+  const charger = useCallback(async () => {
+    try {
+      const reponse = await fetch(URL_CONFIG, { cache: "no-store" });
+      const corps = await reponse.json().catch(() => null);
+      if (!reponse.ok) throw erreurDeReponse(reponse, corps);
+      const lecture = lireConfig(corps);
+      if ("erreur" in lecture) throw new ErreurApi(null, lecture.erreur);
+      setConfig(lecture.config);
+      // Les formulaires suivent la lecture, et ne la devancent jamais : un
+      // formulaire pré-rempli à partir d'une autre valeur afficherait un
+      // réglage que la base ne porte pas.
+      setIdentite({
+        name: lecture.config.agence.name,
+        whatsapp: lecture.config.agence.whatsapp ?? "",
+        email: lecture.config.agence.email ?? "",
+        website: lecture.config.agence.website ?? "",
+      });
+      setBouton({
+        actif: lecture.config.agence.bouton_flottant_actif === true,
+        libelle: lecture.config.agence.bouton_flottant_libelle ?? "",
+        message: lecture.config.agence.bouton_flottant_message ?? "",
+        position: (POSITIONS_BOUTON as readonly string[]).includes(lecture.config.bouton.position) ? lecture.config.bouton.position : "bas_droite",
+        urgence: (NIVEAUX_URGENCE_BOUTON as readonly string[]).includes(lecture.config.bouton.urgence) ? lecture.config.bouton.urgence : "neutre",
+      });
+      setBrouillon(null);
+      setSuppression(null);
+      setErreurs({});
+    } catch (erreur) {
+      // La configuration retombe a `null` : garder la derniere lecture sous le
+      // nez ferait croire que ces reglages sont encore exacts.
+      setConfig(null);
+      setIdentite(null);
+      setBouton(null);
+      throw erreur;
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void charger().catch((erreur) => setPanne(raisonDe(erreur)));
+  }, [charger]);
+
+  /** Relire en annoncant le chargement, pour un clic ou apres une ecriture. */
+  function relire() {
+    setChargement(true);
+    setPanne(null);
+    setRetour(null);
+    void charger().catch((erreur) => setPanne(raisonDe(erreur)));
+  }
+
+  /**
+   * Ecriture, puis relecture.
+   *
+   * On ne suppose jamais qu'une reponse `ok` signifie que l'ecran affiche
+   * l'etat voulu : la base tranche, et c'est sa relecture qui est affichee. Une
+   * modification qui n'aurait pas ete prise en compte se voit alors ici, plutot
+   * que chez un client.
+   */
+  async function ecrire(corps: Record<string, unknown>, libelle: string, succes?: (resultat: Record<string, unknown>) => string) {
+    setEnCours(libelle);
+    setErreurs({});
+    setRetour(null);
+    try {
+      const reponse = await fetch(URL_CONFIG, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(corps),
+      });
+      const resultat = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        const erreur = erreurDeReponse(reponse, resultat);
+        if (erreur.champ) setErreurs({ [erreur.champ]: erreur.message });
+        throw erreur;
+      }
+      try {
+        await charger();
+      } catch (erreur) {
+        setRetour({
+          ok: false,
+          texte: `La modification est enregistrée, mais la relecture a échoué : ${raisonDe(erreur)}. L’écran a été vidé pour ne pas afficher d’anciennes valeurs ; utilisez « Actualiser ».`,
+        });
+        return;
+      }
+      setRetour({ ok: true, texte: succes?.((resultat ?? {}) as Record<string, unknown>) ?? "Modification enregistrée." });
+    } catch (erreur) {
+      if (erreur instanceof ErreurApi && !erreur.champ) setErreurs({});
+      setRetour({ ok: false, texte: `Échec — ${raisonDe(erreur)}` });
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  /** Apercu : c'est la saisie en cours qui decide, pas la valeur enregistree. */
+  const apercu = useMemo(() => {
+    if (!bouton || !identite) return null;
+    return presenterBoutonFlottant(
+      {
+        actif: bouton.actif,
+        libelle: bouton.libelle.trim() ? bouton.libelle : LIBELLE_BOUTON_DEFAUT,
+        message: bouton.message,
+        position: bouton.position,
+        urgence: bouton.urgence,
+      },
+      identite.whatsapp,
+    );
+  }, [bouton, identite]);
+
+  const enTraitement = enCours !== null;
+  const affiche = config !== null && identite !== null && bouton !== null;
+
+  function majIdentite(patch: Partial<FormulaireIdentite>) {
+    setIdentite((current) => (current ? { ...current, ...patch } : current));
+  }
+
+  function majBouton(patch: Partial<FormulaireBouton>) {
+    setBouton((current) => (current ? { ...current, ...patch } : current));
+  }
+
+  /** Champs du catalogue, dans l'ordre de la permutation voulue. */
+  function envoyerOrdre(ordre: string[]) {
+    void ecrire({ kind: "prestation_ordonner", ordre }, "ordre", () => "Ordre du catalogue enregistré.");
+  }
+
+  return (
+    <article className="panel pleine-largeur" id="configuration-agence">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">AGENCE COMMUNE</p>
+          <h2>Identité, bouton flottant et prestations</h2>
+        </div>
+        <button className="button-secondary" type="button" disabled={enTraitement} onClick={relire}>
+          {chargement ? "Lecture en cours…" : "Actualiser"}
+        </button>
+      </div>
+
+      <p className="muted">
+        Ces réglages s’appliquent à <strong>tous les sites</strong> de l’agence : l’identité et le
+        bouton flottant sont globaux, la base ne connaît qu’une seule ligne de configuration. Seules
+        les prestations peuvent être réservées à un espace client.
+      </p>
+
+      {/* Retour d'action. Le conteneur reste monte même vide, sinon le premier
+          message ne serait pas annoncé. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={retour ? (retour.ok ? "notice" : "notice warning") : undefined}
+        style={retour ? undefined : { margin: 0 }}
+      >
+        {retour?.texte ?? ""}
+      </p>
+
+      {panne ? (
+        <>
+          <p className="notice warning" role="alert">
+            Configuration indisponible : {panne} Tant que la lecture n’aboutit pas, aucun réglage
+            n’est affiché — ce n’est pas la même chose qu’une agence sans nom ni bouton.
+          </p>
+          <div className="actions">
+            <button className="text-button" type="button" disabled={chargement} onClick={relire}>
+              Réessayer
+            </button>
+          </div>
+        </>
+      ) : null}
+
+      {!affiche && !panne ? (
+        <p className="muted" role="status">
+          Chargement de la configuration de l’agence…
+        </p>
+      ) : null}
+
+      {affiche && config && identite && bouton && apercu ? (
+        <>
+          <section aria-labelledby="titre-identite">
+            <h3 id="titre-identite">Identité de l’agence</h3>
+            <p className="muted">
+              Nom, WhatsApp, email et site web. Ce sont les coordonnées qui figurent sur les
+              factures, les devis et les messages envoyés aux clients.
+            </p>
+            <form
+              className="stack"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void ecrire(
+                  {
+                    kind: "identite",
+                    name: identite.name,
+                    whatsapp: identite.whatsapp,
+                    email: identite.email,
+                    website: identite.website,
+                  },
+                  "identite",
+                  () => "Identité enregistrée. Elle s’applique immédiatement à tous les sites.",
+                );
+              }}
+            >
+              <label htmlFor="agence-nom">Nom de l’agence</label>
+              <input
+                id="agence-nom"
+                value={identite.name}
+                required
+                maxLength={80}
+                aria-invalid={Boolean(erreurs.name)}
+                onChange={(event) => majIdentite({ name: event.target.value })}
+              />
+              {erreurs.name ? (
+                <p className="notice warning" id="agence-nom-erreur" style={{ margin: 0 }}>
+                  {erreurs.name}
+                </p>
+              ) : null}
+
+              <label htmlFor="agence-whatsapp">WhatsApp</label>
+              <input
+                id="agence-whatsapp"
+                value={identite.whatsapp}
+                inputMode="tel"
+                placeholder="+226 55 12 34 56"
+                aria-describedby="aide-whatsapp"
+                aria-invalid={Boolean(erreurs.whatsapp)}
+                onChange={(event) => majIdentite({ whatsapp: event.target.value })}
+              />
+              <p className="muted" id="aide-whatsapp" style={{ margin: 0 }}>
+                Numéro burkinabé, indicatif facultatif. C’est la cible du bouton flottant : sans
+                numéro, le bouton n’apparaît sur aucun site, même s’il est actif.
+              </p>
+              {erreurs.whatsapp ? (
+                <p className="notice warning" id="agence-whatsapp-erreur" style={{ margin: 0 }}>
+                  {erreurs.whatsapp}
+                </p>
+              ) : null}
+
+              <label htmlFor="agence-email">Email</label>
+              <input
+                id="agence-email"
+                type="email"
+                value={identite.email}
+                aria-invalid={Boolean(erreurs.email)}
+                onChange={(event) => majIdentite({ email: event.target.value })}
+              />
+              {erreurs.email ? (
+                <p className="notice warning" id="agence-email-erreur" style={{ margin: 0 }}>
+                  {erreurs.email}
+                </p>
+              ) : null}
+
+              <label htmlFor="agence-site">Site web</label>
+              <input
+                id="agence-site"
+                value={identite.website}
+                placeholder="https://exemple.bf"
+                aria-describedby="aide-site"
+                aria-invalid={Boolean(erreurs.website)}
+                onChange={(event) => majIdentite({ website: event.target.value })}
+              />
+              <p className="muted" id="aide-site" style={{ margin: 0 }}>
+                Vide si l’agence n’a pas de site. Le préfixe https est ajouté s’il manque.
+              </p>
+              {erreurs.website ? (
+                <p className="notice warning" id="agence-site-erreur" style={{ margin: 0 }}>
+                  {erreurs.website}
+                </p>
+              ) : null}
+
+              <div className="actions">
+                <button type="submit" disabled={enTraitement || identite.name.trim().length < 2}>
+                  {enCours === "identite" ? "Enregistrement…" : "Enregistrer l’identité"}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section aria-labelledby="titre-bouton" style={{ marginTop: 26 }}>
+            <h3 id="titre-bouton">Bouton flottant</h3>
+            <p className="muted">
+              Le bouton qui ouvre WhatsApp sur tous les sites. Son texte, sa position et sa mise en
+              avant sont réglables ; son habillage suit le thème de chaque site.
+            </p>
+            <form
+              className="stack"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void ecrire(
+                  {
+                    kind: "bouton",
+                    actif: bouton.actif,
+                    libelle: bouton.libelle,
+                    message: bouton.message,
+                    position: bouton.position,
+                    urgence: bouton.urgence,
+                  },
+                  "bouton",
+                  () => "Bouton flottant enregistré. L’aperçu ci-dessous montre le résultat qui sera appliqué.",
+                );
+              }}
+            >
+              <label className="switch">
+                <input type="checkbox" checked={bouton.actif} disabled={enTraitement} onChange={(event) => majBouton({ actif: event.target.checked })} />
+                Afficher le bouton flottant
+              </label>
+
+              <label htmlFor="bouton-libelle">Texte du bouton</label>
+              <input
+                id="bouton-libelle"
+                value={bouton.libelle}
+                maxLength={60}
+                aria-describedby="aide-libelle"
+                aria-invalid={Boolean(erreurs.libelle) || (bouton.actif && bouton.libelle.trim() === "")}
+                onChange={(event) => majBouton({ libelle: event.target.value })}
+              />
+              <p className="muted" id="aide-libelle" style={{ margin: 0 }}>
+                {bouton.libelle.trim()
+                  ? `${bouton.libelle.trim().length} caractère(s) sur 60. Le texte est aussi lu par les lecteurs d’écran.`
+                  : bouton.actif
+                    ? "Obligatoire tant que le bouton est affiché : sans texte, c’est une pastille sans nom pour un lecteur d’écran."
+                    : `Vide, le bouton s’affiche sous le nom par défaut « ${LIBELLE_BOUTON_DEFAUT} ».`}
+              </p>
+              {erreurs.libelle ? (
+                <p className="notice warning" id="bouton-libelle-erreur" style={{ margin: 0 }}>
+                  {erreurs.libelle}
+                </p>
+              ) : null}
+
+              <label htmlFor="bouton-message">Message d’accueil (facultatif)</label>
+              <textarea
+                id="bouton-message"
+                rows={2}
+                maxLength={1000}
+                value={bouton.message}
+                aria-describedby="aide-message"
+                onChange={(event) => majBouton({ message: event.target.value })}
+              />
+              <p className="muted" id="aide-message" style={{ margin: 0 }}>
+                La bulle affichée au-dessus du bouton, avant toute saisie du visiteur. Vide, le
+                visiteur voit seulement le bouton.
+              </p>
+              {erreurs.message ? (
+                <p className="notice warning" id="bouton-message-erreur" style={{ margin: 0 }}>
+                  {erreurs.message}
+                </p>
+              ) : null}
+
+              <label htmlFor="bouton-position">Position</label>
+              <select id="bouton-position" value={bouton.position} disabled={enTraitement} aria-invalid={Boolean(erreurs.position)} onChange={(event) => majBouton({ position: event.target.value as PositionBouton })}>
+                <option value="bas_droite">En bas à droite</option>
+                <option value="bas_gauche">En bas à gauche</option>
+              </select>
+              {erreurs.position ? (
+                <p className="notice warning" id="bouton-position-erreur" style={{ margin: 0 }}>
+                  {erreurs.position}
+                </p>
+              ) : null}
+
+              <label htmlFor="bouton-urgence">Mise en avant</label>
+              <select id="bouton-urgence" value={bouton.urgence} disabled={enTraitement} aria-describedby="aide-urgence" onChange={(event) => majBouton({ urgence: event.target.value as NiveauUrgenceBouton })}>
+                <option value="neutre">Sobre — couleur d’accent du site</option>
+                <option value="marque">Mise en avant — couleur d’alerte, contour et point d’exclamation</option>
+              </select>
+              <p className="muted" id="aide-urgence" style={{ margin: 0 }}>
+                La mise en avant ne repose pas sur la couleur seule : un point d’exclamation et ce
+                libellé la signalent aussi aux lecteurs d’écran et aux visiteurs qui ne distinguent
+                pas les couleurs.
+              </p>
+              {erreurs.urgence ? (
+                <p className="notice warning" id="bouton-urgence-erreur" style={{ margin: 0 }}>
+                  {erreurs.urgence}
+                </p>
+              ) : null}
+
+              <div className="actions">
+                <button type="submit" disabled={enTraitement || (bouton.actif && bouton.libelle.trim() === "")}>
+                  {enCours === "bouton" ? "Enregistrement…" : "Enregistrer le bouton"}
+                </button>
+              </div>
+            </form>
+
+            <ApercuBouton bouton={apercu} position={bouton.position} urgence={bouton.urgence} />
+          </section>
+
+          <section aria-labelledby="titre-catalogue" style={{ marginTop: 26 }}>
+            <h3 id="titre-catalogue">Catalogue des prestations</h3>
+            <p className="muted">
+              Ce que les clients peuvent demander. Une prestation sans espace réservé est proposée à
+              tous les sites ; une prestation réservée n’apparaît que chez ce client. L’ordre liste
+              ci-dessous est celui des sites.
+            </p>
+
+            {config.comptage_tronque ? (
+              <p className="notice warning" role="alert">
+                Le nombre de demandes liées dépasse ce que l’API a compté : il est affiché comme un
+                ordre de grandeur, jamais comme un compte exact.
+              </p>
+            ) : null}
+
+            {config.services.length === 0 ? (
+              <>
+                <p className="muted">
+                  Le catalogue est vide. C’est un état de départ réel, pas une panne : aucun client
+                  ne peut encore demander de prestation, et l’onglet des demandes le dira sans
+                  transformer cet écran en information manquante. Ajoutez une première prestation
+                  pour ouvrir les demandes.
+                </p>
+                <div className="actions">
+                  <button type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
+                    Ajouter une première prestation
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="actions" style={{ paddingBottom: 6 }}>
+                <button type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
+                  Ajouter une prestation
+                </button>
+                <span className="muted">
+                  {config.services.length} prestation{config.services.length > 1 ? "s" : ""} ·{" "}
+                  {config.services.filter((service) => service.is_active).length} active
+                  {config.services.filter((service) => service.is_active).length > 1 ? "s" : ""}
+                </span>
+              </div>
+            )}
+
+            {brouillon ? (
+              <div className="record" style={{ marginTop: 10 }}>
+                <FormulairePrestation
+                  brouillon={brouillon}
+                  espaces={config.espaces}
+                  formules={config.formules}
+                  nouveau={brouillon.id === null}
+                  occupe={enTraitement}
+                  erreurs={erreurs}
+                  onChange={(patch) => setBrouillon((current) => (current ? { ...current, ...patch } : current))}
+                  onValider={() => {
+                    const courant = brouillon;
+                    if (courant.id === null) {
+                      void ecrire(
+                        {
+                          kind: "prestation_creer",
+                          code: courant.code,
+                          title: courant.title,
+                          description: courant.description,
+                          gratuit: courant.gratuit,
+                          prix_cents: courant.gratuit ? null : prixEnCents(courant.prix),
+                          turnaround_hours: delaiHeures(courant.turnaround),
+                          tenant_id: courant.tenant_id || null,
+                          billing_plan_id: courant.gratuit ? null : courant.billing_plan_id || null,
+                        },
+                        "prestation",
+                        () => "Prestation ajoutée au catalogue. Elle est proposée aux clients immédiatement.",
+                      );
+                    } else {
+                      void ecrire(
+                        {
+                          kind: "prestation_modifier",
+                          id: courant.id,
+                          code: courant.code,
+                          title: courant.title,
+                          description: courant.description,
+                          gratuit: courant.gratuit,
+                          prix_cents: courant.gratuit ? null : prixEnCents(courant.prix),
+                          turnaround_hours: delaiHeures(courant.turnaround),
+                          tenant_id: courant.tenant_id || null,
+                          billing_plan_id: courant.gratuit ? null : courant.billing_plan_id || null,
+                        },
+                        "prestation",
+                        () => "Prestation enregistrée.",
+                      );
+                    }
+                  }}
+                  onAnnuler={() => { setBrouillon(null); setErreurs({}); }}
+                />
+              </div>
+            ) : null}
+
+            {config.services.length === 0 ? null : (
+              <ul className="record-list">
+                {config.services.map((service, position) => {
+                  const fiche = presenterPrestation(service);
+                  const demandesLiees = config.demandes_par_service[service.id] ?? 0;
+                  const occupe = enCours === service.id;
+                  const enSuppression = suppression === service.id;
+                  const espace = service.tenant_id ? config.espaces.find((element) => element.id === service.tenant_id) : null;
+                  const formule = service.billing_plan_id ? config.formules.find((element) => element.id === service.billing_plan_id) : null;
+
+                  return (
+                    <li className="record" key={service.id}>
+                      <div className="record-title">
+                        <strong>{fiche.titre}</strong>
+                        <span className="badges">
+                          {fiche.active ? <span className="badge good">Active</span> : <span className="muted-badge">Désactivée</span>}
+                          {fiche.gratuit ? <span className="badge">Gratuite</span> : <span className="muted-badge">{fiche.prix.libelle}</span>}
+                          {fiche.couverte_par_abonnement ? <span className="badge">Abonnement</span> : null}
+                        </span>
+                      </div>
+
+                      <p className="muted">
+                        <code>{service.code}</code> ·{" "}
+                        {espace ? `réservée à ${espace.name}` : "proposée à tous les espaces"} ·{" "}
+                        {fiche.delai_libelle ? `délai ${fiche.delai_libelle}` : "délai non précisé"}
+                        {formule ? ` · couverte par ${formule.name}` : ""}
+                      </p>
+
+                      {fiche.description ? <p>{fiche.description}</p> : null}
+
+                      {demandesLiees > 0 || enSuppression ? (
+                        <small>
+                          {demandesLiees > 0
+                            ? `${demandesLiees} demande${demandesLiees > 1 ? "s" : ""} liée${demandesLiees > 1 ? "s" : ""} à cette prestation.`
+                            : "Aucune demande n’est liée à cette prestation."}
+                          {config.comptage_tronque ? " Compte communiqué par l’API, non exhaustif." : ""}
+                        </small>
+                      ) : null}
+
+                      <div className="actions">
+                        <button
+                          className="text-button"
+                          type="button"
+                          disabled={enTraitement || position === 0}
+                          aria-label={`Monter « ${fiche.titre} » dans la liste`}
+                          title={position === 0 ? "Première de la liste" : undefined}
+                          onClick={() => {
+                            const ordre = config.services.map((element) => element.id);
+                            const cible = ordre[position - 1];
+                            ordre[position - 1] = service.id;
+                            ordre[position] = cible;
+                            envoyerOrdre(ordre);
+                          }}
+                        >
+                          Monter
+                        </button>
+                        <button
+                          className="text-button"
+                          type="button"
+                          disabled={enTraitement || position === config.services.length - 1}
+                          aria-label={`Descendre « ${fiche.titre} » dans la liste`}
+                          title={position === config.services.length - 1 ? "Dernière de la liste" : undefined}
+                          onClick={() => {
+                            const ordre = config.services.map((element) => element.id);
+                            const cible = ordre[position + 1];
+                            ordre[position + 1] = service.id;
+                            ordre[position] = cible;
+                            envoyerOrdre(ordre);
+                          }}
+                        >
+                          Descendre
+                        </button>
+                        <button
+                          className="text-button"
+                          type="button"
+                          disabled={enTraitement}
+                          onClick={() => {
+                            void ecrire(
+                              { kind: "prestation_activer", id: service.id, is_active: !service.is_active },
+                              service.id,
+                              () => (service.is_active ? "Prestation désactivée : elle n’est plus proposée, et son historique reste complet." : "Prestation réactivée : elle est de nouveau proposée aux clients."),
+                            );
+                          }}
+                        >
+                          {service.is_active ? "Désactiver" : "Réactiver"}
+                        </button>
+                        <button
+                          className="text-button"
+                          type="button"
+                          disabled={enTraitement}
+                          onClick={() => { setBrouillon(brouillonDepuis(service)); setSuppression(null); }}
+                        >
+                          Modifier
+                        </button>
+                        <button
+                          className="text-button danger"
+                          type="button"
+                          disabled={enTraitement}
+                          onClick={() => { setSuppression(enSuppression ? null : service.id); setBrouillon(null); }}
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+
+                      {enSuppression && service ? (
+                        <BlocSuppression
+                          service={service}
+                          demandes={demandesLiees}
+                          tronque={config.comptage_tronque}
+                          occupe={occupe}
+                          onDesactiver={() => {
+                            void ecrire(
+                              { kind: "prestation_activer", id: service.id, is_active: false },
+                              service.id,
+                              () => "Prestation désactivée : elle n’est plus proposée à aucun client, et les demandes liées gardent leur lien.",
+                            );
+                          }}
+                          onSupprimer={() => {
+                            void ecrire(
+                              { kind: "prestation_supprimer", id: service.id, confirme: true },
+                              service.id,
+                              (resultat) => {
+                                const orphelines = typeof resultat.demandes_orphelines === "number" ? resultat.demandes_orphelines : demandesLiees;
+                                return `Prestation supprimée du catalogue.${orphelines > 0 ? ` ${orphelines} demande${orphelines > 1 ? "s conservent" : " conserve"} son libellé recopié, mais ${orphelines > 1 ? "leur" : "son"} lien vers la prestation a disparu.` : ""}`;
+                              },
+                            );
+                          }}
+                          onAnnuler={() => setSuppression(null)}
+                        />
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </>
+      ) : null}
+    </article>
+  );
+}

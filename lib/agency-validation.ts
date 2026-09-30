@@ -1,5 +1,15 @@
 import { z } from "zod";
 
+import {
+  STATUTS_DEMANDE,
+  STATUTS_TERMINAUX_DEMANDE,
+  TYPES_ACTEUR,
+  TYPES_EVENEMENT,
+  type CodeStatutDemande,
+  type CodeTypeActeur,
+  type CodeTypeEvenement,
+} from "@/lib/agency-shared-contract";
+
 /**
  * Validation des entrees des demandes de prestation, cote boutique comme cote
  * agence.
@@ -15,40 +25,32 @@ import { z } from "zod";
  * `action` voit ces champs ignores, jamais appliques.
  */
 
+/* ========================================================================= *
+ * Le vocabulaire n'est pas ecrit ici.
+ *
+ * Les statuts, la nature des evenements et leurs acteurs sont dans le contrat
+ * partage, qui en est le seul redacteur : les reexports ci-dessous gardent les
+ * noms utilises par le reste du module, mais ils ne peuvent plus diverger de
+ * ceux que Presentent l'API et les sites clients. Une liste recopiee ici
+ * finirait un jour par accepter un statut que la base refuse, ou par refuser un
+ * statut qu'elle accepte — et l'erreur n'apparaitrait qu'en production.
+ * ========================================================================= */
+
 /** Statuts d'avancement, dans l'ordre du vocabulaire de la table. */
-export const STATUTS = [
-  "nouvelle",
-  "en_cours",
-  "en_attente_client",
-  "livree",
-  "annulee",
-  "refusee",
-] as const;
+export const STATUTS = STATUTS_DEMANDE;
+
+export type Statut = CodeStatutDemande;
 
 /** Les trois etats terminaux : une demande close ne revient pas en file. */
-export const STATUTS_TERMINAUX: readonly Statut[] = ["livree", "annulee", "refusee"];
-
-export type Statut = (typeof STATUTS)[number];
+export const STATUTS_TERMINAUX = STATUTS_TERMINAUX_DEMANDE;
 
 /** Nature des evenements de suivi, vocabulaire ferme de la table. */
-export const TYPES_EVENEMENT = [
-  "created",
-  "quoted",
-  "accepted",
-  "declined",
-  "in_progress",
-  "delivered",
-  "cancelled",
-  "paid",
-  "note",
-] as const;
-
-export type TypeEvenement = (typeof TYPES_EVENEMENT)[number];
+export type TypeEvenement = CodeTypeEvenement;
 
 /** Acteurs d'un evenement de suivi. */
-export const TYPES_ACTEUR = ["client", "agent", "systeme"] as const;
+export type TypeActeur = CodeTypeActeur;
 
-export type TypeActeur = (typeof TYPES_ACTEUR)[number];
+export { TYPES_ACTEUR, TYPES_EVENEMENT };
 
 /**
  * Champ texte nettoye puis borne.

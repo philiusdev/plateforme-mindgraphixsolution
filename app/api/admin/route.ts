@@ -11,8 +11,13 @@ const updateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("tenant"), id: z.string().uuid(), status: z.enum(["active", "suspended"]) }),
   z.object({ kind: z.literal("lead"), id: z.string().uuid(), status: z.enum(["nouveau", "contacte", "termine"]) }),
   z.object({ kind: z.literal("ticket"), id: z.string().uuid(), status: z.enum(["ouvert", "en_cours", "resolu"]) }),
+  // Les offres restent gerees ici, et ici seulement : `agency_offers` n'a pas
+  // d'autre ecrivain. Le reste de la configuration de l'agence — identite,
+  // bouton flottant, catalogue des prestations — passe par
+  // `/api/admin/agency/config`, qui en est le seul lecteur et le seul
+  // ecrivain. Une table, un lecteur, un ecrivain : c'est ce qui permet de
+  // dire ce que les sites clients afficheront.
   z.object({ kind: z.literal("offer"), id: z.string().uuid(), title: z.string().trim().min(3).max(120).optional(), description: z.string().trim().min(3).max(280).optional(), whatsapp_message: z.string().trim().max(500).optional(), active: z.boolean().optional(), display_order: z.number().int().min(0).max(999).optional() }),
-  z.object({ kind: z.literal("agency"), name: z.string().trim().min(2).max(80), whatsapp: z.string().trim().max(20).nullable(), email: z.string().trim().max(160).nullable(), website: z.string().trim().max(300).nullable() }),
   z.object({ kind: z.literal("billing_settings"), require_active_subscription: z.boolean() }),
   z.object({ kind: z.literal("billing_subscription"), id: z.string().uuid(), status: z.enum(["trialing", "active", "past_due", "canceled", "unpaid", "incomplete"]), current_period_end: z.string().datetime().nullable(), cancel_at_period_end: z.boolean().optional() }),
   z.object({ kind: z.literal("billing_invoice"), id: z.string().uuid(), status: z.enum(["draft", "open", "paid", "void", "uncollectible"]), paid_at: z.string().datetime().nullable() }),
@@ -242,21 +247,23 @@ export async function GET(request: Request) {
       site_name: siteNames.get(ticket.site_id) ?? "Site inconnu",
     }));
 
-    // Lu à part et volontairement tolérant : avant l'application de la migration
-    // agency_catalog, ou en cas d'incident, l'onglet « Mon agence » reste
-    // simplement vide au lieu de rendre tout le tableau de bord indisponible.
-    const [settingsResult, offersResult] = await Promise.all([
-      supabase.from("agency_settings").select("name,whatsapp,email,website").eq("id", true).maybeSingle(),
-      supabase.from("agency_offers").select("id,title,description,whatsapp_message,active,display_order").order("display_order"),
-    ]);
-    const agencyError = settingsResult.error ?? offersResult.error;
-    if (agencyError) console.error("[mgs-admin] Agency catalogue unavailable.", agencyError);
-    const agency = agencyError
-      ? null
-      : {
-          settings: settingsResult.data ?? { name: "MindGraphixSolution", whatsapp: null, email: null, website: null },
-          offers: offersResult.data ?? [],
-        };
+    // Lu a part et volontairement tolerant : avant l'application de la migration
+    // agency_catalog, ou en cas d'incident, les offres de l'agence restent
+    // simplement absentes au lieu de rendre tout le tableau de bord
+    // indisponible.
+    //
+    // Cette route ne lit plus `agency_settings`. L'identite, le bouton flottant
+    // et le catalogue des prestations ont un seul lecteur et un seul
+    // ecrivain : `/api/admin/agency/config`. Deux lecteurs d'une meme ligne
+    // unique finissent inevitably par afficher deux valeurs differentes quand
+    // l'une des deux ecritures echoue, et personne ne sait laquelle est la
+    // bonne. `agency_offers` reste ici parce que c'est la seule table
+    // dategy dont cette route est le proprietaire.
+    const offresResult = await supabase
+      .from("agency_offers")
+      .select("id,title,description,whatsapp_message,active,display_order")
+      .order("display_order");
+    if (offresResult.error) console.error("[mgs-admin] Agency offers unavailable.", offresResult.error);
 
     // Comme pour l'agence : une facturation illisible ne doit pas rendre tout le
     // tableau de bord indisponible.
@@ -269,7 +276,7 @@ export async function GET(request: Request) {
       leads: leadsResult.data ?? [],
       tickets,
       announcements: announcementsResult.data ?? [],
-      agency,
+      offres: offresResult.error ? null : offresResult.data ?? [],
       commerce,
       admins: await lireRegistreAdmins(supabase),
       billing: facturation,
@@ -303,26 +310,12 @@ export async function PATCH(request: Request) {
   const supabase = getAdminClient();
   const payload = parsed.data;
 
-  if (payload.kind === "agency") {
-    const whatsapp = payload.whatsapp?.replace(/\D/g, "") || null;
-    const email = payload.email?.trim() || null;
-    const website = payload.website?.trim() || null;
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      return NextResponse.json({ error: "L’adresse email n’est pas valide." }, { status: 400 });
-    }
-    if (website && !/^https?:\/\/\S+$/i.test(website)) {
-      return NextResponse.json({ error: "L’adresse du site doit commencer par https://." }, { status: 400 });
-    }
-    const { error } = await supabase
-      .from("agency_settings")
-      .upsert({ id: true, name: payload.name, whatsapp, email, website, updated_at: new Date().toISOString() });
-    if (error) {
-      console.error("[mgs-admin] Agency settings update failed.", error);
-      return NextResponse.json({ error: "Coordonnées non enregistrées." }, { status: 503 });
-    }
-    return NextResponse.json({ ok: true });
-  }
-
+  // `agency_settings` n'a plus d'ecrivain ici. L'identite de l'agence est
+  // enregistree par `/api/admin/agency/config`, qui normalise le numero en
+  // burkinabe et le site web de la meme facon que le bouton flottant et que les
+  // sites clients. Ce code-ci en faisait une seconde version, qui retirait
+  // l'indicatif 226 : le bouton flottant pouvait alors pointer vers un numero
+  // different de celui affiche dans l'onglet « Mon agence ».
   if (payload.kind === "billing_settings") {
     const { error } = await supabase
       .from("billing_settings")

@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import {
+  STATUTS_DEMANDE,
+  decrireStatutAgent,
+  type CodeStatutDemande,
+} from "@/lib/agency-shared-contract";
 import { montant } from "./admin-billing";
 
 /**
@@ -56,18 +61,18 @@ const URL_DEMANDES = "/api/admin/agency/requests";
 /** Plafond du serveur : cent demandes par page, jamais plus. */
 const TAILLE_PAGE = 100;
 
-/** Les statuts exacts de `agency_requests.status`. */
-const STATUTS = ["nouvelle", "en_cours", "en_attente_client", "livree", "annulee", "refusee"] as const;
-export type StatutDemande = (typeof STATUTS)[number];
+/**
+ * Le vocabulaire des statuts n'est pas recopie ici.
+ *
+ * Il est dans le contrat partage, que le serveur applique deja : la liste
+ * sert a reconnaitre un statut que la base ne connait pas, et le libelle a
+ * l'afficher quand la reponse n'en porte pas. Les ecrire dans cet ecran
+ * donnerait trois listes — celle du contrat, celle du serveur, celle-ci — dont
+ * aucune n'a authority sur les deux autres.
+ */
+const STATUTS = STATUTS_DEMANDE;
 
-const LIBELLE_STATUT: Record<string, string> = {
-  nouvelle: "Nouvelle",
-  en_cours: "En cours de traitement",
-  en_attente_client: "En attente du client",
-  livree: "Livrée",
-  annulee: "Annulée",
-  refusee: "Refusée",
-};
+export type StatutDemande = CodeStatutDemande;
 
 /** Une couleur ne porte jamais l'information seule : le mot la porte aussi. */
 const CLASSE_STATUT: Record<string, string> = {
@@ -969,7 +974,7 @@ export function AdminAgencyRequests() {
                     <strong>{demande.subject}</strong>
                     <span className="badges">
                       <span className={CLASSE_STATUT[demande.status] ?? "muted-badge"}>
-                        {demande.statut_libelle ?? LIBELLE_STATUT[demande.status] ?? demande.status}
+                        {demande.statut_libelle ?? decrireStatutAgent(demande.status)}
                       </span>
                       <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
                     </span>

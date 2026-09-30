@@ -4,10 +4,10 @@ import { z } from "zod";
 import {
   appliquerActions,
   chargerDemandeAgent,
-  lireEvenements,
   presenterDemandeAgent,
   exigerEspaceAdmin,
 } from "@/lib/agency-requests";
+import { lireEvenements } from "@/lib/agency-service-couche";
 import { premierMessage, schemaActions } from "@/lib/agency-validation";
 
 /**

@@ -8,10 +8,11 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 
 | Système | Où | État |
 |---|---|---|
-| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 10 migrations appliquées et enregistrées |
+| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 22 migrations sur le disque, dernier état connu enregistré jusqu'à `202609290017` |
 | MGS Account (Système B) | même projet | tables, RLS, déclencheurs appliqués et testés |
 | Espace client | site vitrine, `/espace-client` | **fonctionnel en développement et en production** (SMTP Gmail en place) |
-| Connecteur agence (Système A) | dépôt à part | installé dans le template et Royal Shop |
+| Connecteur agence (Système A) | dépôt à part | installé dans le template et Royal Shop, contrat à recopier (voir plus bas) |
+| Agence commune | même projet, onglet « Mon agence » | identité, bouton flottant, prestations et offres administrables depuis le tableau de bord |
 | Design streetwear | site vitrine + cerveau | poussé |
 
 ### Migrations, dans l'ordre d'application
@@ -23,13 +24,43 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 | `202609280003` | `royal_shop_schema` | métier Royal Shop |
 | `202609280004` | `royal_shop_service_role_privileges` | droits backend Royal Shop |
 | `202609280005` | `faso_mode_schema` | métier Faso Mode |
-| `202609280006` | `agency_catalog` | catalogue de l'offre agence |
+| `202609280006` | `agency_catalog` | catalogue de l'offre agence : `agency_settings`, `agency_offers` |
 | `202609290001` | `tenant_scoped_signup` | aiguillage des inscriptions par boutique |
 | `202609290002` | `mgs_account_core` | `mgs_profiles`, `mgs_account_stores`, RLS |
 | `202609290003` | `mgs_account_stores` | rattachement des commandes |
 | `202609290004` | `mgs_account_automatic` | création du compte au moment de la commande |
+| `202609290005` | `leads_phone` | téléphone des prospects |
+| `202609290006` | `performance_indexes` | index de performance |
+| `202609290007` | `platform_admins` | registre des administrateurs de la plateforme |
+| `202609290008` | `site_admins` | administrateurs par boutique |
+| `202609290010` | `billing` | abonnements et factures |
+| `202609290011` | `sonde_et_journaux` | sonde de santé et purge des journaux |
+| `202609290012` | `presence_des_sites` | présence dérivée de `last_seen_at` |
+| `202609290013` | `disponibilite_des_sites` | fenêtre d'activité partagée |
+| `202609290014` | `offre_active` | offres actives |
+| `202609290015` | `demandes_prestations_agence` | demandes de prestations |
+| `202609290016` | `securiser_tickets` | durcissement des tickets |
+| `202609290017` | `agence_commune_et_bouton_flottant` | catalogue commun par tenant, bouton flottant |
 
-Les 10 sont à la fois sur le disque et enregistrées en base. C'est vérifiable :
+**`202609290009` n'existe pas.** Aucun fichier ne porte ce numéro, et rien dans
+l'historique ne dit s'il a été annulé avant livraison ou s'il manque. Il n'a
+pas été inventé pour faire disparaître le message : un trou de numération se
+commente, il ne se comble pas.
+
+Ce qui est sur le disque se vérifie sans base :
+
+```bash
+npm run migrations:verifier
+```
+
+Le script échoue si `DERNIERE_MIGRATION_ATTENDUE`, dans
+`app/api/health/route.ts`, ne correspond pas à la dernière migration livrée.
+C'est le contrôle qui manquait : la constante était restée à `202609290014`
+alors que le dépôt livre `017`, donc la sonde déclarait sain un déploiement
+arrêté avant l'agence commune.
+
+Ce qui est réellement enregistré dans la base demande la base, et n'a pas été
+vérifié ici :
 
 ```bash
 # depuis le dossier du projet
@@ -183,6 +214,65 @@ Faso Mode.
 
 Faso Mode ne propose que le téléphone aujourd'hui. Le compte MGS est prêt à
 accueillir l'email, l'interface n'a pas été faite.
+
+### 4. Le contrat partagé n'est pas encore recopié dans le connecteur
+
+`lib/agency-shared-contract.ts` est la source unique du vocabulaire entre la
+plateforme, les sites et le connecteur MGS. Le connecteur en a une copie
+manuelle : toute modification faite ici doit être reportée là-bas, sinon la
+plateforme et le connecteur répondront sur deux contrats différents. La copie
+n'a pas encore été refaite depuis la consolidation (statuts de demande,
+colonnes lues, libellé de prix, règle de couverture d'abonnement).
+
+À faire, et à vérifier en comparant les deux fichiers, pas en le supposant.
+
+### 5. L'écran de configuration de l'agence est trop gros pour être sûr
+
+`components/admin-agency-config.tsx` fait plus de 1400 lignes : identité,
+bouton flottant, aperçu, catalogue des prestations, brouillon, suppression
+protégée. Il fonctionne et il est vérifié par le typage et le lint, mais chaque
+correctif impose de relire 1400 lignes pour être sûr de ne rien casser. Le
+découpage en sous-composants — identité, bouton, catalogue — n'a pas été fait
+volontairement, par prudence : à l'aveugle, une refonte de cette taille fait plus de
+dégâts qu'elle n'en corrige.
+
+## L'agence commune, où elle en est
+
+L'agence est désormais une entité unique partagée par tous les sites, et non
+une configuration par boutique. Ce qui est en place :
+
+| Élément | État |
+|---|---|
+| `agency_settings`, une ligne `id = true` | administration unique via `/api/admin/agency/config` |
+| Bouton flottant | texte, position, mise en avant et activation gérés au même endroit que l'identité |
+| `agency_services` | création, modification, activation, ordre, suppression depuis le même écran |
+| `agency_offers` | gérée par `/api/admin`, seul lecteur et seul écrivain de cette table |
+| `/api/v1/agency` | lecture seule pour les sites, filtre par `tenant_id` fait dans la requête |
+| `/api/v1/agency/requests` | enregistrement et suivi des demandes, couverture d'abonnement vérifiée |
+
+Deux corrections valent d'être notées parce qu'elles portaient sur de l'argent
+ou sur ce que le client voyait :
+
+- **le bouton flottant était masqué à tort.** La route publique lui passait un
+  contexte vide, donc le contrat concluait « aucun numéro, aucune prestation »
+  sur une boutique qui en avait. Le contexte est maintenant transmis.
+- **une demande pouvait être enregistrée comme couverte à tort.** La règle
+  testait « cette prestation a une formule *et* l'espace est abonné » au lieu
+  de « la formule souscrite est bien celle qui porte la prestation ». Un abonné
+  d'une formule d'entrée pouvait demander une prestation premium, voir
+  « Inclus dans votre abonnement » et faire encaisser 0. La règle est celle du
+  contrat, appliquée à l'enregistrement **et** à la relecture.
+
+Restent en suspens, sans être des pannes :
+
+- `agency_offers` vit encore dans `/api/admin` alors que le reste de la
+  configuration vit dans `/api/admin/agency/config`. Une table, un lecteur, un
+  écrivain : c'est respecté aujourd'hui, mais l'onglet administer deux
+  panneaux d'écriture. Les fusionner est un choix, pas une urgence.
+- La forme des réponses publiques `/api/v1/agency/**` n'a pas changé. Les
+  valeurs, si : visibilité du bouton, mention « Inclus dans votre
+  abonnement », libellé d'un devis en attente côté administration. C'est
+  volontaire, et c'est ce que les sites doivent voir.
 
 ## Règles tenues
 

@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminBillingPanel, type Facturation } from "./admin-billing";
-import { AdminAgencyPanel, type AgencyCatalogue } from "./admin-agency";
+import { AdminAgencyPanel, type AgencyOffer } from "./admin-agency";
 
 // L'onglet agence vit dans son propre fichier. Ces re-exports gardent
 // l'import unique pour les rares appelants qui cherchaient ces types ici.
-export type { AgencyOffer, AgencyOfferDraft, AgencySettings } from "./admin-agency";
+// `AgencySettings` a disparu : l'identite de l'agence n'est plus lue que
+// par `/api/admin/agency/config`, qui en est aussi le seul ecrivain.
+export type { AgencyOffer, AgencyOfferDraft } from "./admin-agency";
 
 type Tenant = { id: string; slug: string; name: string; status: "active" | "suspended"; created_at: string };
 // `joignable` et `actif` viennent tous deux de l'API, qui execute le test. Le
@@ -39,7 +41,7 @@ type RosterEntry = {
 type Dashboard = {
   admin_email: string; tenants: Tenant[]; sites: Site[]; leads: Lead[]; tickets: Ticket[];
   announcements: Announcement[];
-  agency: AgencyCatalogue | null;
+  offres: AgencyOffer[] | null;
   commerce: { tenant_id: string; slug: string; products: number; orders: number }[];
   admins: RosterEntry[];
   billing: Facturation | null;
@@ -446,7 +448,7 @@ export function AdminDashboard() {
       )}
 
       {tab === "agency" && (
-        <AdminAgencyPanel agency={dashboard.agency} busy={busy} onAction={apiRequest} onMessage={setNotice} />
+        <AdminAgencyPanel offres={dashboard.offres} busy={busy} onAction={apiRequest} onMessage={setNotice} />
       )}
 
       <footer className="dashboard-footer">Console d’administration MindGraphixSolution</footer>

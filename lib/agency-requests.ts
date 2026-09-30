@@ -2,12 +2,21 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 import {
-  STATUTS_TERMINAUX,
+  COLONNES_DEMANDE_AGENT,
+  STATUTS_TERMINAUX_DEMANDE,
+  decrireEvenement,
+  decrireStatut,
+  decrireStatutAgent,
+  formaterDate,
+  decrirePrix as decrirePrixContrat,
+  type CodeStatutDemande,
+  type CodeTypeActeur,
+  type CodeTypeEvenement,
+  type LigneEvenement as LigneEvenementContrat,
+} from "@/lib/agency-shared-contract";
+import {
   type Action,
   type ActionCharge,
-  type Statut,
-  type TypeActeur,
-  type TypeEvenement,
 } from "@/lib/agency-validation";
 import { estAdministrateurPlateforme } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -29,16 +38,28 @@ import { creerClientServeur } from "@/lib/supabase/server";
  *  - l'ecriture d'un evenement ne peut pas reussir si l'ecriture de l'etat a
  *    echoue, ni l'inverse : en cas de panne a mi-parcours, l'etat est remis a
  *    sa valeur precedente plutot que de laisser un suivi qui ment.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUE CE FICHIER NE REDIT PLUS
+ * ---------------------------------------------------------------------------
+ * Le vocabulaire et la mise en forme viennent de `agency-shared-contract` :
+ * statuts, nature des evenements, acteurs, montant formate, date formatee,
+ * colonnes lues. Ce fichier garde le metier — transitions, actions, portee des
+ * agents — et deux formes de reponse propres a l'ecran de l'agence :
+ *
+ *  - `COLONNES_DEMANDE_AGENT` plutot que `COLONNES_DEMANDE`, parce que la
+ *    file de travail doit rester lisible sur une base sans la migration
+ *    202609290017 ;
+ *  - `Prix`, qui garde le champ `gratuite` que l'agent lit, alors que la
+ *    presentation publique parle `gratuit`. Les DEUX mots viennent du contrat :
+ *    c'est la decision — gratuit, pas chiffre, ou pas encore chiffre — qui est
+ *    centralisee, pas la maniere de la nommer dans chaque reponse.
+ *
+ * L'historique, lui, n'est plus lu ici : `lireEvenements` est dans
+ * `agency-service-couche`, avec les autres lectures. Les routes publiques
+ * l'appellent sans charger ce fichier, et donc sans charger `supabase/server`,
+ * `platform-admin-auth` et le reste du metier agent.
  */
-
-/** Colonnes lues, jamais `*` : la forme de la reponse est explicite. */
-export const COLONNES_DEMANDE =
-  "id,tenant_id,service_id,site_id,requester_user_id,requester_name,requester_email,requester_phone," +
-  "subject,description,status,quoted_price_cents,currency,is_paid,due_at,paid_at,created_at,updated_at," +
-  "service:agency_services(id,code,title,is_free,price_cents,currency,turnaround_hours)";
-
-export const COLONNES_EVENEMENT =
-  "id,request_id,actor_type,actor_id,actor_label,event_type,detail,created_at";
 
 export type ServiceLie = {
   id: string;
@@ -61,7 +82,7 @@ export type LigneDemande = {
   requester_phone: string | null;
   subject: string;
   description: string | null;
-  status: Statut;
+  status: CodeStatutDemande;
   quoted_price_cents: number | null;
   currency: string;
   is_paid: boolean;
@@ -72,58 +93,19 @@ export type LigneDemande = {
   service: ServiceLie | ServiceLie[] | null;
 };
 
-export type LigneEvenement = {
-  id: string;
-  request_id: string;
-  actor_type: TypeActeur;
-  actor_id: string | null;
-  actor_label: string;
-  event_type: TypeEvenement;
-  detail: string | null;
-  created_at: string;
-};
+/** Ligne d'evenement de suivi, telle que `COLONNES_EVENEMENT` la rend. */
+export type LigneEvenement = LigneEvenementContrat;
 
 /**
- * Libelles de statut.
+ * Libelle d'un statut, vu par l'un ou l'autre public.
  *
- * Deux jeux, et non un seul : cote client, « En attente de votre reponse » est
- * la seule formulation qui ne parle pas d'interne a un visiteur ; cote agence,
- * « En attente du client » designe sans ambiguite la file de travail. Le code
- * brut ne remplace jamais ces libelles, il accompagne seulement : une ecrans
- * de tri a besoin de l'un, un humain de l'autre.
+ * Les deux jeux de mots sont dans le contrat ; cette fonction n'est plus qu'un
+ * aiguillage. Elle reste exportee parce que quatre endroits du metier agent
+ * demandent « le libelle de ce statut », et qu'ils ne doivent pas avoir a choisir
+ * eux-memes quelle vue employer.
  */
-const LIBELLE_STATUT_CLIENT: Record<Statut, string> = {
-  nouvelle: "En attente de devis",
-  en_cours: "En cours de traitement",
-  en_attente_client: "En attente de votre réponse",
-  livree: "Livrée",
-  annulee: "Annulée",
-  refusee: "Refusée",
-};
-
-const LIBELLE_STATUT_AGENT: Record<Statut, string> = {
-  nouvelle: "Nouvelle",
-  en_cours: "En cours de traitement",
-  en_attente_client: "En attente du client",
-  livree: "Livrée",
-  annulee: "Annulée",
-  refusee: "Refusée",
-};
-
-const LIBELLE_EVENEMENT: Record<TypeEvenement, string> = {
-  created: "Demande envoyée",
-  quoted: "Devis envoyé",
-  accepted: "Devis accepté",
-  declined: "Devis refusé",
-  in_progress: "Traitement commencé",
-  delivered: "Prestation livrée",
-  cancelled: "Demande annulée",
-  paid: "Paiement enregistré",
-  note: "Note de l'agence",
-};
-
-export function libelleStatut(statut: Statut, vue: "client" | "agent"): string {
-  return vue === "client" ? LIBELLE_STATUT_CLIENT[statut] : LIBELLE_STATUT_AGENT[statut];
+export function libelleStatut(statut: CodeStatutDemande, vue: "client" | "agent"): string {
+  return vue === "client" ? decrireStatut(statut) : decrireStatutAgent(statut);
 }
 
 export type Prix = {
@@ -131,52 +113,42 @@ export type Prix = {
   montant_cents: number | null;
   devise: string;
   libelle: string;
+  /** Vrai tant qu'aucun devis n'est sorti : ni gratuit, ni payable encore. */
+  devis_en_attente: boolean;
 };
 
 /**
- * Prix d'une demande, tel qu'affiche.
+ * Prix d'une demande, dans la forme que lit l'agent.
  *
- * Regle : un montant nul ou absent est une demande gratuite, et se dit
- * « Inclus ». `devis_en_attente` separe le cas « pas encore chiffre » du cas
- * « chiffre a zero » : les deux n'ont pas le meme sens pour le lecteur, et un
- * « Inclus » affiche sur une prestation payante dont le devis n'est pas
- * encore sorti serait un mensonge d'ecran.
+ * La decision vient du contrat : gratuit, chiffre, ou pas encore chiffre. Ce
+ * que la fonction ajoute, c'est le seul champ que la file de l'agent attend —
+ * `gratuite` — et la translation de `gratuit`, plus la separation explicite
+ * entre « gratuit » et « pas encore chiffre ».
+ *
+ * `devis_en_attente` existe pour une raison de fond, pas de confort : une
+ * demande payante dont le devis n'est pas sorti ne peut etre ni livree, ni
+ * reglee, et surtout pas presentee comme « Inclus ». La confondre avec une
+ * demande gratuite revenait a dire a l'agent qu'il pouvait livrer sans avoir
+ * ete paye — et l'ecran le lui disait explicitement.
+ *
+ * La gratuitete vient de la PRESTATION, pas du montant : c'est `is_free` qui
+ * dit si la prestation est gratuite. Un montant nul sur une prestation payante
+ * veut dire « pas encore chiffre », jamais « gratuit ».
  */
-export function decrirePrix(
-  montantCents: number | null | undefined,
-  devise: string,
-): Prix & { devis_en_attente: boolean } {
-  const devisEnAttente = montantCents === null || montantCents === undefined;
-  const gratuite = devisEnAttente || montantCents === 0;
+export function prixDemande(demande: LigneDemande): Prix {
+  const service = serviceLie(demande.service);
+  const affiche = decrirePrixContrat({
+    montant_cents: demande.quoted_price_cents,
+    gratuit: service?.is_free === true,
+    devise: demande.currency,
+  });
   return {
-    gratuite,
-    montant_cents: gratuite ? null : (montantCents as number),
-    devise,
-    libelle: gratuite ? "Inclus" : formaterMontant(montantCents as number, devise),
-    devis_en_attente: devisEnAttente,
+    gratuite: affiche.gratuit,
+    montant_cents: affiche.montant_cents,
+    devise: affiche.devise,
+    libelle: affiche.libelle,
+    devis_en_attente: affiche.etat === "devis_en_attente",
   };
-}
-
-export function formaterMontant(montantCents: number, devise: string): string {
-  try {
-    return new Intl.NumberFormat("fr-FR", {
-      style: "currency",
-      currency: devise,
-      maximumFractionDigits: 2,
-    }).format(montantCents / 100);
-  } catch {
-    return `${(montantCents / 100).toFixed(2)} ${devise}`;
-  }
-}
-
-function formaterDate(iso: string): string | null {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  try {
-    return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(date);
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
 }
 
 /**
@@ -189,60 +161,6 @@ function serviceLie(valeur: LigneDemande["service"]): ServiceLie | null {
   if (!valeur) return null;
   if (Array.isArray(valeur)) return valeur[0] ?? null;
   return valeur;
-}
-
-/**
- * Demande presentee a la boutique qui l'a deposee.
- *
- * Le client final voit des mots, pas des codes : le statut porte son libelle,
- * le prix porte « Inclus » quand il n'y a rien a payer, et un montant formate
- * quand il y en a un. Le code du statut accompagne le libelle, parce que
- * l'ecran a besoin de savoir ou il se trouve, mais il n'est jamais ce qui
- * s'affiche.
- */
-export function presenterDemandeClient(
-  demande: LigneDemande,
-  evenements: LigneEvenement[],
-) {
-  const service = serviceLie(demande.service);
-  return {
-    id: demande.id,
-    reference: demande.id.slice(0, 8).toUpperCase(),
-    objet: demande.subject,
-    description: demande.description,
-    statut: demande.status,
-    statut_libelle: libelleStatut(demande.status, "client"),
-    service: service
-      ? {
-          id: service.id,
-          code: service.code,
-          titre: service.title,
-          gratuit: service.is_free,
-          delai_heures: service.turnaround_hours,
-        }
-      : null,
-    prix: decrirePrix(demande.quoted_price_cents, demande.currency),
-    paiement: {
-      reglee: demande.is_paid,
-      payee_le: demande.paid_at,
-      echeance: demande.due_at,
-    },
-    demandeur: {
-      nom: demande.requester_name,
-      email: demande.requester_email,
-      telephone: demande.requester_phone,
-    },
-    cree_le: demande.created_at,
-    mis_a_jour_le: demande.updated_at,
-    evenements: evenements.map((evenement) => ({
-      type: evenement.event_type,
-      libelle: LIBELLE_EVENEMENT[evenement.event_type] ?? evenement.event_type,
-      acteur: evenement.actor_label,
-      acteur_type: evenement.actor_type,
-      detail: evenement.detail,
-      le: evenement.created_at,
-    })),
-  };
 }
 
 /**
@@ -279,7 +197,7 @@ export function presenterDemandeAgent(
     requester_user_id: demande.requester_user_id,
     quoted_price_cents: demande.quoted_price_cents,
     currency: demande.currency,
-    prix: decrirePrix(demande.quoted_price_cents, demande.currency),
+    prix: prixDemande(demande),
     is_paid: demande.is_paid,
     paid_at: demande.paid_at,
     due_at: demande.due_at,
@@ -295,14 +213,14 @@ export function presenterDemandeAgent(
      * rappelee au moment de livrer.
      */
     peut_etre_cloturee:
-      !STATUTS_TERMINAUX.includes(demande.status) &&
-      (decrirePrix(demande.quoted_price_cents, demande.currency).gratuite || demande.is_paid),
+      !STATUTS_TERMINAUX_DEMANDE.includes(demande.status) &&
+      (prixDemande(demande).gratuite || demande.is_paid),
     created_at: demande.created_at,
     updated_at: demande.updated_at,
     evenements: evenements.map((evenement) => ({
       id: evenement.id,
       event_type: evenement.event_type,
-      event_label: LIBELLE_EVENEMENT[evenement.event_type] ?? evenement.event_type,
+      event_label: decrireEvenement(evenement.event_type),
       actor_type: evenement.actor_type,
       actor_label: evenement.actor_label,
       detail: evenement.detail,
@@ -310,47 +228,6 @@ export function presenterDemandeAgent(
     })),
   };
 }
-
-export type LectureEvenements = {
-  parDemande: Map<string, LigneEvenement[]>;
-  lisible: boolean;
-};
-
-/**
- * Historique d'un lot de demandes, en une seule lecture.
- *
- * `lisible` vaut faux si l'historique n'a pas pu etre lu. Un suivi vide
- * affiche comme un dossier muet serait un faux silence : mieux vaut que
- * l'appelant le sache et echoue plutot que de montrer une demande sans vie.
- */
-export async function lireEvenements(
-  supabase: SupabaseClient,
-  ids: string[],
-): Promise<LectureEvenements> {
-  const parDemande = new Map<string, LigneEvenement[]>();
-  if (ids.length === 0) return { parDemande, lisible: true };
-
-  const { data, error } = await supabase
-    .from("agency_request_events")
-    .select(COLONNES_EVENEMENT)
-    .in("request_id", ids)
-    .order("created_at", { ascending: true });
-  if (error) {
-    console.error("[mgs-agence] Historique des demandes illisible.", error.message);
-    return { parDemande, lisible: false };
-  }
-
-  for (const evenement of (data ?? []) as unknown as LigneEvenement[]) {
-    const liste = parDemande.get(evenement.request_id);
-    if (liste) liste.push(evenement);
-    else parDemande.set(evenement.request_id, [evenement]);
-  }
-  return { parDemande, lisible: true };
-}
-
-/* ------------------------------------------------------------------------- *
- * Qui peut agir
- * ------------------------------------------------------------------------- */
 
 export type Agent = {
   email: string;
@@ -497,15 +374,15 @@ export async function exigerEspaceAdmin(request: Request): Promise<Acces> {
 
 type Transition = {
   /** Etats depuis lesquels l'action est possible. */
-  depuis: readonly Statut[];
+  depuis: readonly CodeStatutDemande[];
   /** Etat d'arrivee, ou `null` si l'action ne change pas l'etat. */
-  vers: Statut | null;
-  evenement: TypeEvenement;
+  vers: CodeStatutDemande | null;
+  evenement: CodeTypeEvenement;
   /** Explication lue par l'agent quand la transition est refusee. */
   impossible: (libelleStatutCourant: string) => string;
 };
 
-const OUVERT: readonly Statut[] = ["nouvelle", "en_cours", "en_attente_client"];
+const OUVERT: readonly CodeStatutDemande[] = ["nouvelle", "en_cours", "en_attente_client"];
 
 const TRANSITIONS: Record<Action, Transition> = {
   chiffrer: {
@@ -558,7 +435,7 @@ const TRANSITIONS: Record<Action, Transition> = {
   },
 };
 
-function transitionAutorisee(action: Action, statut: Statut): boolean {
+function transitionAutorisee(action: Action, statut: CodeStatutDemande): boolean {
   return TRANSITIONS[action].depuis.includes(statut);
 }
 
@@ -610,11 +487,14 @@ function valeursPour(
 function detailPour(charge: ActionCharge, demande: LigneDemande): string | null {
   switch (charge.action) {
     case "chiffrer": {
-      const prix = decrirePrix(charge.montant_cents, demande.currency);
+      const libelle = decrirePrixContrat({
+        montant_cents: charge.montant_cents,
+        devise: demande.currency,
+      }).libelle;
       const echeance = charge.echeance ? formaterDate(charge.echeance) : null;
       return echeance
-        ? `Devis de ${prix.libelle}, à régler avant le ${echeance}.`
-        : `Devis de ${prix.libelle}.`;
+        ? `Devis de ${libelle}, à régler avant le ${echeance}.`
+        : `Devis de ${libelle}.`;
     }
     case "accepter":
       return "Devis accepté.";
@@ -627,7 +507,7 @@ function detailPour(charge: ActionCharge, demande: LigneDemande): string | null 
     case "annuler":
       return charge.motif ?? "Demande annulée.";
     case "marquer_payee": {
-      const prix = decrirePrix(demande.quoted_price_cents, demande.currency);
+      const prix = prixDemande(demande);
       return prix.gratuite ? "Règlement enregistré." : `Règlement de ${prix.libelle} enregistré.`;
     }
     case "note":
@@ -662,7 +542,14 @@ async function cloturable(
   }
   if (data === true) return { ok: true };
 
-  const prix = decrirePrix(demande.quoted_price_cents, demande.currency);
+  const prix = prixDemande(demande);
+  if (prix.devis_en_attente) {
+    return {
+      ok: false,
+      message:
+        "Cette demande n’a pas encore de devis : chiffrez-la avant de la livrer. Une prestation payante livrée sans devis ne serait ni facturée, ni justifiable.",
+    };
+  }
   if (!prix.gratuite && !demande.is_paid) {
     return {
       ok: false,
@@ -691,7 +578,7 @@ async function chargerDemandes(
 ): Promise<Chargement> {
   const { data, error } = await supabase
     .from("agency_requests")
-    .select(COLONNES_DEMANDE)
+    .select(COLONNES_DEMANDE_AGENT)
     .in("id", ids);
   if (error) {
     console.error("[mgs-agence] Lecture des demandes impossible.", error.message);
@@ -794,8 +681,19 @@ export async function appliquerActions(
         refus.push({ id: demande.id, message: "Le règlement est déjà enregistré." });
         continue;
       }
-      if (decrirePrix(demande.quoted_price_cents, demande.currency).gratuite) {
+      const prix = prixDemande(demande);
+      if (prix.gratuite) {
         refus.push({ id: demande.id, message: "Cette demande est gratuite : il n’y a rien à encaisser." });
+        continue;
+      }
+      // Sans devis, « marquer payée » n'aurait rien à enregistrer : l'agent
+      // serait en train d'attester d'un règlement sur une prestation dont il
+      // ignore le prix. C'est le cas que la confusion « Inclus » masquait.
+      if (prix.devis_en_attente) {
+        refus.push({
+          id: demande.id,
+          message: "Cette demande n’a pas encore de devis : chiffrez-la avant d’enregistrer un règlement.",
+        });
         continue;
       }
     }
@@ -837,7 +735,7 @@ export async function appliquerActions(
         .update(apres)
         .eq("id", demande.id)
         .eq("status", demande.status)
-        .select(COLONNES_DEMANDE);
+        .select(COLONNES_DEMANDE_AGENT);
       if (charge.action === "marquer_payee") {
         requete = requete.eq("is_paid", false);
       }

@@ -21,8 +21,20 @@ import {
 // Volontairement sans authentification, comme toute sonde. Elle ne renvoie
 // donc aucune donnee sensible : ni adresse, ni cle, ni nom de site.
 
-/** Derniere migration attendue. Si la base est en dessous, le deploiement est incomplet. */
-const DERNIERE_MIGRATION_ATTENDUE = "202609290014";
+/**
+ * Derniere migration attendue. Si la base est en dessous, le deploiement est
+ * incomplet.
+ *
+ * Cette valeur doit nommer une migration QUI EXISTE dans
+ * `supabase/migrations/`, et la derniere d'entre elles. Deux fautes sont
+ * possibles et toutes les deux sont invisibles sans cette verification :
+ * laisser un numero anterieur laisse passer un deploiement a moitie applique ;
+ * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
+ * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
+ *
+ * Derniere migration du depot : 202609290017_agence_commune_et_bouton_flottant.sql
+ */
+const DERNIERE_MIGRATION_ATTENDUE = "202609290017";
 
 const TABLE_SANTE = [
   "tenants",
