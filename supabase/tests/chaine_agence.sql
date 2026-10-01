@@ -24,7 +24,13 @@ declare
 begin
   -- On cree un espace jetable. Le tenant est un vrai espace : le rollback
   -- l'annule avec le reste, et rien n'est visible entre-temps.
-  insert into public.tenants default values returning id into v_tenant;
+  --
+  -- Le slug est fourni et non repris au hasard : `public.tenants.slug` est NOT
+  -- NULL et unique, et la verification echouerait sur une contrainte de
+  -- colonne avant meme d'atteindre la chaine qu'elle est censee verifier.
+  insert into public.tenants (slug, name)
+  values ('verification-agence', 'Verification')
+  returning id into v_tenant;
 
   insert into public.agency_requests (tenant_id, status, requester_name, requester_email, subject)
   values (v_tenant, 'nouvelle', 'Verification', 'verification@mgs.local', 'Verification de la chaine')
