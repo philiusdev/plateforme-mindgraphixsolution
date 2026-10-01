@@ -561,7 +561,17 @@ export function AdminDashboard() {
           impossible, pas une plateforme vide : rechargez avant d’en tirer une conclusion.
         </p>
       )}
-      {!dashboard.billing_configured && (
+      {/*
+        L'avertissement ne s'affiche qu'une fois la section lue, pas avant.
+        Les sections sont demandees a l'ouverture de leur onglet : tant que
+        l'onglet « Facturation » n'a pas ete ouvert, `billing_configured` est
+        `undefined` — la section n'a pas repondu, elle n'est pas en panne.
+        Tester la valeur seule affichait donc « pas encore paramétrés » en
+        permanence, sur une base entierement configuree, et pour cause.
+        L'onglet reste visible pendant la lecture (voir `ongletsVisibles`) :
+        c'est cet avertissement-la qui etait incoherent avec cette regle.
+      */}
+      {dashboard.billing_configured === false && (
         <p className="notice warning">La facturation et les abonnements ne sont pas encore paramétrés dans la base.</p>
       )}
 
