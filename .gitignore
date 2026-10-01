@@ -6,16 +6,15 @@ dist/
 
 # Secrets. Ne jamais commiter : ils sont dans les secrets GitHub
 # (Settings > Secrets and variables > Actions) et dans .env.local.
-.env
-.env.local
-.env.*.local
-# `.env` ne couvre que le nom exact, et `.env.*.local` ne couvre que les
-# variantes suffixees par `.local` : le fichier de production de Next.js,
-# `.env.production`, restait donc committable par accident.
-.env.production
-.env.production.local
-.env.test
-.env.*.development
+#
+# Le garde est volontairement large plutot qu'une liste de noms : `.env` et
+# `.env.*.local` ne couvrent que deux formes, et trois noms standards de
+# Next.js restaient committables par accident — `.env.development`, en
+# particulier, est charge automatiquement en developpement. Un `.env.staging`
+# ou `.env.preview` arrive toujours apres le premier oubli. On bloque donc tout
+# ce qui commence par `.env`, et on rend explicitement le catalogue.
+.env*
+!.env.example
 
 # Rapports de detection de doublons : ils contiennent des emails et des
 # numeros de telephone de clients reels.

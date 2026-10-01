@@ -1,0 +1,40 @@
+# Ce que la CLI Vercel envoie au build.
+#
+# `.gitignore` ne protege pas de l'upload : la CLI s'en sert pour ne pas
+# embarquer `node_modules` et `.next`, mais tout le reste du depot part avec
+# chaque deploiement, y compris ce que git ignore. Deux consequences
+# reelles, verifiees sur ce depot :
+#
+#   1. `scripts/rapport-doublons-comptes.csv` et `scripts/rapport-doublons.json`
+#      contiennent des emails et des numeros de telephone de clients reels.
+#      Ils sont ignores par git — donc absents de l'historique — mais ils
+#      seraient uploades a chaque `vercel deploy`, puis persistes dans le
+#      build sans qu'aucune ligne ne le signale.
+#   2. Les variables d'environnement sont posees dans les settings du projet,
+#      jamais dans un fichier du depot. Aucun `.env*` n'a besoin d'etre ici,
+#      et les exclus par prudence.
+#
+# `supabase/`, `docs/` et `scripts/` ne servent pas au build : les migrations
+# passent par `supabase db push`, la documentation n'est pas compilee, et les
+# scripts sont des outils locaux (verificateur de migrations, creation d'identifiants
+# de site). Aucun n'est appele par `next build` — verifie sur `package.json`.
+
+node_modules
+.next
+.git
+.github
+
+.env*
+!.env.example
+
+supabase
+docs
+scripts
+
+*.md
+!README.md
+
+next-env.d.ts
+tsconfig.tsbuildinfo
+.DS_Store
+.vercel
