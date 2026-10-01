@@ -228,7 +228,7 @@ jobs:
               --arg user "$SMTP_USER" \
               --arg pass "$SMTP_PASS" \
               --arg email "$SMTP_ADMIN_EMAIL" \
-              '{smtp_enabled: true, smtp_host: $host, smtp_port: $port, smtp_user: $user, smtp_pass: $pass, smtp_admin_email: $email}')")
+              '{external_email_enabled: true, smtp_host: $host, smtp_port: $port, smtp_user: $user, smtp_pass: $pass, smtp_admin_email: $email}')")
 
           # Sans `--fail-with-body`, qui ecrase le corps par un message de
           # curl a la sortie d'erreur : c'est ce corps qui dit *quel* champ
@@ -254,8 +254,17 @@ jobs:
           # Egalement dans le log brut : le resume de run n'est pas lu quand
           # on cherche a comprendre un PATCH accepte sans effet.
           echo "Reponse de l'API de gestion (HTTP $HTTP) :"
-          jq -c '{smtp_enabled, smtp_host, smtp_port, smtp_user, smtp_admin_email, external_email_enabled, mailer_autoconfirm}' "$RUNNER_TEMP/smtp.json" \
+          jq -c '{external_email_enabled, smtp_host, smtp_port, smtp_user, smtp_admin_email, mailer_autoconfirm}' "$RUNNER_TEMP/smtp.json" \
             || cat "$RUNNER_TEMP/smtp.json"
+
+          # `smtp_enabled` n'existe pas dans l'API de gestion : c'est
+          # `external_email_enabled` qui active le SMTP externe. Un champ
+          # inconnu est ignore sans erreur, le PATCH repond 200, et le projet
+          # reste sur le SMTP interne plafonne — sans le moindre signal.
+          if [ "$(jq -r '.external_email_enabled' "$RUNNER_TEMP/smtp.json")" != "true" ]; then
+            echo "::error::Le SMTP externe n'est pas active (external_email_enabled non vrai). Les emails restent plafonnes a quelques envois par heure."
+            exit 1
+          fi
 
           # Le seul constat de reussite est l'etape suivante, qui interroge
           # le projet. Ici on exige seulement que l'API n'ait pas refuse et
@@ -268,7 +277,7 @@ jobs:
           {
             echo "### SMTP"
             echo '```'
-            jq '{host: .smtp_host, port: .smtp_port, user: .smtp_user, admin: .smtp_admin_email, enabled: .smtp_enabled}' "$RUNNER_TEMP/smtp.json"
+            jq '{host: .smtp_host, port: .smtp_port, user: .smtp_user, admin: .smtp_admin_email, enabled: .external_email_enabled}' "$RUNNER_TEMP/smtp.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
