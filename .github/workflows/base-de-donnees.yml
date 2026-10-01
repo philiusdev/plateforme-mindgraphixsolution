@@ -209,7 +209,7 @@ jobs:
           # alors reste sur le SMTP interne de Supabase, plafonne a quelques
           # messages par heure : l'inscription et le lien de connexion
           # echouaient, ce que personne ne reliait a cette etape.
-          HTTP=$(curl -sS --fail-with-body -o "$RUNNER_TEMP/smtp.json" -w '%{http_code}' \
+          HTTP=$(curl -sS -o "$RUNNER_TEMP/smtp.json" -w '%{http_code}' \
             -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
@@ -220,6 +220,15 @@ jobs:
               --arg pass "$SMTP_PASS" \
               --arg email "$SMTP_ADMIN_EMAIL" \
               '{smtp_enabled: true, smtp_host: $host, smtp_port: ($port|tonumber), smtp_user: $user, smtp_pass: $pass, smtp_admin_email: $email}')")
+
+          # Sans `--fail-with-body`, qui ecrase le corps par un message de
+          # curl a la sortie d'erreur : c'est ce corps qui dit *quel* champ
+          # l'API refuse. Il doit rester lisible, donc pas de --fail ici.
+          if [ "$HTTP" -ge 400 ]; then
+            echo "::error::L'API de gestion a refuse la configuration SMTP (HTTP $HTTP)."
+            jq . "$RUNNER_TEMP/smtp.json" || cat "$RUNNER_TEMP/smtp.json"
+            exit 1
+          fi
 
           # La reponse est relue, pas supposee. On verifie que le serveur a
           # bien accepte les valeurs, en particulier que `smtp_pass` n'est pas
