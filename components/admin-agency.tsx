@@ -32,7 +32,7 @@ import { AdminAgencyConfig } from "./admin-agency-config";
  * `agency_settings`, `agency_services` et le bouton flottant ont un seul
  * lecteur et un seul ecrivain : `/api/admin/agency/config`, affiche par
  * `AdminAgencyConfig`. Ce fichier ne les lit plus et ne les ecrit plus : quand
- * deux formulairesedarient la meme ligne unique, le second affichait une valeur
+ * deux formulaires ecriraient la meme ligne unique, le second afficherait une valeur
  * perimee sans jamais dire pourquoi.
  *
 * `agency_offers` reste gere ici, parce que `/api/admin` en est le seul

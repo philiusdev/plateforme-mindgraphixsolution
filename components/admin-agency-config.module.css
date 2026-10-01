@@ -1,0 +1,170 @@
+/*
+ * Configuration de l'agence : l'apercu du bouton flottant et les respirations
+ * de la page.
+ *
+ * Ce panneau est le dernier a rejoindre les primitives partagees : ses freres
+ * (`admin-billing`, `admin-agency-requests`, `admin-registre`) portaient deja
+ * leur module, celui-ci ecrivait encore ses marges et ses couleurs en `style`
+ * au milieu du JSX. Les sortir ici rend la page relisible et, surtout, fait
+ * qu'un changement de theme n'a plus a courir apres des valeurs codees en dur
+ * dans le composant.
+ *
+ * Aucune couleur n'est inventee : tout vient de `globals.css`, comme dans les
+ * autres modules. Un apercu qui se peindrait lui-meme mentirait sur le rendu
+ * des sites clients au premier changement de palette.
+ *
+ * Seul l'espacement vertical est vraiment a nous : ce panneau enchaine trois
+ * formulaires longs, et sans ces respirations les sections se collent au point
+ * qu'on ne sait plus ou finit l'identite et ou commence le bouton.
+ */
+
+/* L'apercu tient dans le meme rythme que les notes qui l'entourent, sans
+   heriter de la marge de paragraphe qui le detacherait du formulaire. */
+.apercu {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.apercuTitre {
+  margin: 0;
+}
+
+/*
+ * Le cadre de l'apercu : une fenetre sur le site client. La hauteur fixe
+ * n'est pas cosmetique, elle empeche la page de sauter quand le libelle passe
+ * de une a deux lignes, pendant que l'administrateur tape.
+ */
+.cadre {
+  position: relative;
+  height: 168px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+/* Les fausses lignes de texte : elles donnent l'echelle du bouton dans la
+   page, sans simuler un site en particulier. */
+.lignes {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  opacity: 0.45;
+}
+
+.lignes span {
+  display: block;
+  height: 9px;
+  background: var(--surface-3);
+}
+
+.lignes span:nth-child(1) {
+  width: 42%;
+}
+
+.lignes span:nth-child(2) {
+  width: 70%;
+}
+
+.lignes span:nth-child(3) {
+  width: 56%;
+}
+
+/*
+ * Le bouton et sa bulle, ancres dans le coin du cadre. Le cote est un
+ * modificateur plutot qu'une value calculee dans le JSX : la position est un
+ * choix du contrat, elle doit se lire ici comme telle.
+ */
+.ancrage {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: 74%;
+}
+
+.ancrageGauche {
+  right: auto;
+  left: 12px;
+}
+
+.bulle {
+  padding: 7px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/*
+ * La pastille. Sa forme sobre est la base ; la mise en avant et l'etat
+ * inactif la modifient. L'ordre des modificateurs compte : une pastille
+ * marquee mais inactive doit rester devant, sans accent, parce que montrer la
+ * couleur d'alerte sur un bouton que personne ne voit serait une promesse
+ * que le site ne tient pas.
+ */
+.pastille {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: var(--rayon);
+  background: var(--primary);
+  color: var(--noir);
+  font-size: 12.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  box-shadow: var(--ombre);
+}
+
+.pastilleMarque {
+  padding: 9px 14px;
+}
+
+.pastilleMarque:not(.pastilleInactive) {
+  background: var(--corail);
+  box-shadow: 0 0 0 2px rgba(240, 107, 73, 0.35);
+}
+
+.pastilleInactive {
+  background: var(--surface-3);
+  color: var(--muted);
+}
+
+/* Les notes de paragraphe sous les champs : elles portent la meme marge nulle
+   que les avertissements `.notice` auxquels elles repondent, sinon la note et
+   l'erreur qui la suit ne s'alignent pas. */
+.note {
+  margin: 0;
+}
+
+/* Une respiration entre deux sections du meme panneau. Utilisee sur les
+   sections bouton et catalogue ; l'identite, qui ouvre le panneau, n'en a pas
+   besoin. */
+.section {
+  margin-top: 26px;
+}
+
+/* Demarre une fiche sans coller au bloc precedent. */
+.recordEspace {
+  margin-top: 10px;
+}
+
+/* Un bloc qui s'ouvre dans un autre garde sa propre respiration : la question
+   de suppression s'insere sous les actions d'une fiche, pas a leur niveau. */
+.margeHaute {
+  margin-top: 8px;
+}
+
+/* Une rangee d'actions qui precede un contenu doit laisser un peu d'air sous
+   elle plutot que de toucher la liste. */
+.actionsEspacees {
+  padding-bottom: 6px;
+}

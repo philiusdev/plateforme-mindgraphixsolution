@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { Badge, EtatVide, FileMessages } from "@/components/ui";
 import {
   LIBELLE_BOUTON_DEFAUT,
   NIVEAUX_URGENCE_BOUTON,
@@ -19,6 +20,9 @@ import {
   type NiveauUrgenceBouton,
   type PositionBouton,
 } from "@/lib/agency-shared-contract";
+
+import { useFileMessages } from "./admin/etats";
+import styles from "./admin-agency-config.module.css";
 
 /**
  * Configuration de l'agence : identite, bouton flottant, catalogue des
@@ -377,69 +381,26 @@ function ApercuBouton({ bouton, position, urgence }: { bouton: BoutonFlottantAff
   const sansCible = bouton.lien_whatsapp === null;
 
   return (
-    <div className="stack" style={{ marginTop: 8 }}>
-      <p className="eyebrow" style={{ margin: 0 }}>
-        APERÇU SUR LE SITE
-      </p>
-      <div
-        style={{
-          position: "relative",
-          height: 168,
-          border: "1px solid var(--line)",
-          borderRadius: "var(--rayon-lg)",
-          background: "var(--surface-2)",
-          overflow: "hidden",
-        }}
-      >
-        <div style={{ padding: 12, display: "grid", gap: 7, opacity: 0.45 }}>
-          <span style={{ display: "block", height: 9, width: "42%", background: "var(--surface-3)" }} />
-          <span style={{ display: "block", height: 9, width: "70%", background: "var(--surface-3)" }} />
-          <span style={{ display: "block", height: 9, width: "56%", background: "var(--surface-3)" }} />
+    <div className={styles.apercu}>
+      <p className={`eyebrow ${styles.apercuTitre}`}>APERÇU SUR LE SITE</p>
+      <div className={styles.cadre}>
+        <div className={styles.lignes} aria-hidden="true">
+          <span />
+          <span />
+          <span />
         </div>
 
-        <div
-          style={{
-            position: "absolute",
-            bottom: 12,
-            [aGauche ? "left" : "right"]: 12,
-            display: "grid",
-            justifyItems: "center",
-            gap: 6,
-            maxWidth: "74%",
-          }}
-        >
-          {bouton.bulle_libelle ? (
-            <span
-              style={{
-                padding: "7px 10px",
-                borderRadius: "var(--rayon)",
-                border: "1px solid var(--line-fort)",
-                background: "var(--surface)",
-                color: "var(--ink)",
-                fontSize: 11.5,
-                lineHeight: 1.4,
-                textAlign: "center",
-              }}
-            >
-              {bouton.bulle_libelle}
-            </span>
-          ) : null}
+        <div className={`${styles.ancrage} ${aGauche ? styles.ancrageGauche : ""}`}>
+          {bouton.bulle_libelle ? <span className={styles.bulle}>{bouton.bulle_libelle}</span> : null}
 
           <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              padding: marque ? "9px 14px" : "8px 13px",
-              borderRadius: "var(--rayon)",
-              background: bouton.visible ? (marque ? "var(--corail)" : "var(--primary)") : "var(--surface-3)",
-              color: bouton.visible ? (marque ? "var(--noir)" : "var(--noir)") : "var(--muted)",
-              fontSize: 12.5,
-              fontWeight: 800,
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              boxShadow: marque && bouton.visible ? "0 0 0 2px rgba(240,107,73,0.35)" : "var(--ombre)",
-            }}
+            className={[
+              styles.pastille,
+              marque ? styles.pastilleMarque : "",
+              bouton.visible ? "" : styles.pastilleInactive,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
             {marque ? <span aria-hidden="true">!</span> : null}
             {bouton.visible ? bouton.libelle : "Bouton désactivé"}
@@ -447,7 +408,7 @@ function ApercuBouton({ bouton, position, urgence }: { bouton: BoutonFlottantAff
         </div>
       </div>
 
-      <p className="muted" style={{ margin: 0 }}>
+      <p className={`muted ${styles.note}`}>
         {bouton.visible ? null : (
           <>
             {sansCible
@@ -462,7 +423,7 @@ function ApercuBouton({ bouton, position, urgence }: { bouton: BoutonFlottantAff
           ? "Mise en avant : couleur d’accent, contour et point d’exclamation."
           : "Affichage sobre : la couleur d’accent du site."}
       </p>
-      <p className="muted" style={{ margin: 0 }}>
+      <p className={`muted ${styles.note}`}>
         Les couleurs et la typographie dépendent du modèle du site client : cet aperçu montre
         ce que vous réglez ici, pas l’habillage final.
       </p>
@@ -525,7 +486,7 @@ function FormulairePrestation({
 
   function erreur(id: string) {
     return erreurs[id] ? (
-      <p className="notice warning" id={`${id}-erreur`} style={{ margin: 0 }}>
+      <p className={`notice warning ${styles.note}`} id={`${id}-erreur`}>
         {erreurs[id]}
       </p>
     ) : null;
@@ -540,7 +501,7 @@ function FormulairePrestation({
       }}
     >
       {nouveau ? (
-        <p className="muted" style={{ margin: 0 }}>
+        <p className={`muted ${styles.note}`}>
           Une prestation sans espace réservé est proposée à tous les sites. Réservez-la à un
           espace pour qu’elle n’apparaisse que chez ce client.
         </p>
@@ -557,13 +518,13 @@ function FormulairePrestation({
         aria-invalid={Boolean(erreurs.code) || codeInvalide}
         onChange={(event) => onChange({ code: event.target.value })}
       />
-      <p className="muted" id="aide-code" style={{ margin: 0 }}>
+      <p className={`muted ${styles.note}`} id="aide-code">
         {nouveau
           ? "Minuscules, chiffres, tiret et souligné uniquement. Il sert d’adresse dans l’API et les liens."
           : "Le code n’est plus modifiable : il figure dans des liens déjà envoyés. Supprimez la prestation et recréez-la si le code doit changer."}
       </p>
       {codeInvalide ? (
-        <p className="notice warning" style={{ margin: 0 }}>
+        <p className={`notice warning ${styles.note}`}>
           Format de code invalide : minuscules, chiffres, tiret et souligné uniquement, en
           commençant par une lettre ou un chiffre.
         </p>
@@ -605,13 +566,13 @@ function FormulairePrestation({
         aria-invalid={Boolean(erreurs.prix_cents) || prixIncoherent}
         onChange={(event) => onChange({ prix: event.target.value })}
       />
-      <p className="muted" id="aide-prix" style={{ margin: 0 }}>
+      <p className={`muted ${styles.note}`} id="aide-prix">
         {brouillon.gratuit
           ? "Une prestation gratuite n’a pas de prix : la base refuse d’en enregistrer un."
           : "Montant en francs CFA, sans décimales. Obligatoire pour une prestation payante."}
       </p>
       {prixIncoherent && !erreurs.prix_cents ? (
-        <p className="notice warning" style={{ margin: 0 }}>
+        <p className={`notice warning ${styles.note}`}>
           {prixVide && !brouillon.gratuit
             ? "Indiquez un prix : une prestation payante sans montant serait traitée comme gratuite, et l’agence travaillerait sans avoir été payée."
             : "Prix invalide : saisissez un montant strictement positif, ou cochez « prestation gratuite »."}
@@ -631,12 +592,12 @@ function FormulairePrestation({
         aria-invalid={Boolean(erreurs.turnaround_hours) || delaiInvalide}
         onChange={(event) => onChange({ turnaround: event.target.value })}
       />
-      <p className="muted" id="aide-delai" style={{ margin: 0 }}>
+      <p className={`muted ${styles.note}`} id="aide-delai">
         Laissez vide pour une prestation sur rendez-vous. Le délai est indicatif et s’affiche chez
         le client.
       </p>
       {delaiInvalide || delaiTropGrand ? (
-        <p className="notice warning" style={{ margin: 0 }}>
+        <p className={`notice warning ${styles.note}`}>
           Délai invalide : saisissez un nombre entier d’heures, entre 1 et 8 760, ou videz le champ.
         </p>
       ) : null}
@@ -658,7 +619,7 @@ function FormulairePrestation({
           </option>
         ))}
       </select>
-      <p className="muted" id="aide-espace" style={{ margin: 0 }}>
+      <p className={`muted ${styles.note}`} id="aide-espace">
         {espaces.length === 0
           ? "Aucun espace client n’existe dans la base : la prestation sera proposée à tous les sites."
           : "Réserver une prestation à un espace la retire des autres sites, sans toucher à l’identité ni au bouton flottant, qui restent communs."}
@@ -682,7 +643,7 @@ function FormulairePrestation({
           </option>
         ))}
       </select>
-      <p className="muted" id="aide-abonnement" style={{ margin: 0 }}>
+      <p className={`muted ${styles.note}`} id="aide-abonnement">
         {brouillon.gratuit
           ? "Seule une prestation payante peut être couverte par un abonnement : une prestation gratuite l’est déjà pour tout le monde."
           : formules.length === 0
@@ -720,7 +681,7 @@ function FormulairePrestation({
  *  - la suppression, qui retire la ligne du catalogue. Les demandes liees
  *    survivent : `agency_requests.service_id` est en `ON DELETE SET NULL`, et le
  *    libelle recopie au moment de la demande reste lisible dans le suivi. Ce
- *    qui se perd, c'est le lien — plus de fiche a partagere, et la demande ne
+ *    qui se perd, c'est le lien — plus de fiche a partager, et la demande ne
  *    peut plus etre rattachee a rien ;
  *  - le nombre de demandes concernees, donne quand il est connu, et signale
  *    comme non exhaustif quand le serveur l'a tronque.
@@ -743,8 +704,8 @@ function BlocSuppression({
   onAnnuler: () => void;
 }) {
   return (
-    <div className="stack" style={{ marginTop: 8 }}>
-      <p className="notice warning" style={{ margin: 0 }}>
+    <div className={`stack ${styles.margeHaute}`}>
+      <p className={`notice warning ${styles.note}`}>
         <strong>Que se passe-t-il si « {service.title} » est supprimée ?</strong>
         <br />
         {demandes > 0 ? (
@@ -760,7 +721,7 @@ function BlocSuppression({
         la fiche ne peut plus être consultée depuis ces demandes, et la prestation ne peut plus
         être proposée à un client.
       </p>
-      <p className="muted" style={{ margin: 0 }}>
+      <p className={`muted ${styles.note}`}>
         La désactivation répond au même besoin — ne plus proposer cette prestation — sans rien
         perdre. Les demandes passées gardent leur lien complet.
       </p>
@@ -790,13 +751,17 @@ export function AdminAgencyConfig() {
   const [config, setConfig] = useState<Configuration | null>(null);
   const [chargement, setChargement] = useState(true);
   const [panne, setPanne] = useState<string | null>(null);
-  const [retour, setRetour] = useState<{ ok: boolean; texte: string } | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [identite, setIdentite] = useState<FormulaireIdentite | null>(null);
   const [bouton, setBouton] = useState<FormulaireBouton | null>(null);
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
   const [suppression, setSuppression] = useState<string | null>(null);
+
+  // Les retours d'action passent par la file partagee : deux ecritures
+  // successives ne s'ecrasent plus, et un echec reste lisible apres une
+  // reussite — ce que le `notice` unique de ce panneau faisait disparaitre.
+  const { messages, ajouter, retirer } = useFileMessages();
 
   const charger = useCallback(async () => {
     try {
@@ -845,7 +810,6 @@ export function AdminAgencyConfig() {
   function relire() {
     setChargement(true);
     setPanne(null);
-    setRetour(null);
     void charger().catch((erreur) => setPanne(raisonDe(erreur)));
   }
 
@@ -860,7 +824,6 @@ export function AdminAgencyConfig() {
   async function ecrire(corps: Record<string, unknown>, libelle: string, succes?: (resultat: Record<string, unknown>) => string) {
     setEnCours(libelle);
     setErreurs({});
-    setRetour(null);
     try {
       const reponse = await fetch(URL_CONFIG, {
         method: "PATCH",
@@ -876,16 +839,16 @@ export function AdminAgencyConfig() {
       try {
         await charger();
       } catch (erreur) {
-        setRetour({
-          ok: false,
-          texte: `La modification est enregistrée, mais la relecture a échoué : ${raisonDe(erreur)}. L’écran a été vidé pour ne pas afficher d’anciennes valeurs ; utilisez « Actualiser ».`,
-        });
+        ajouter(
+          "orange",
+          `La modification est enregistrée, mais la relecture a échoué : ${raisonDe(erreur)}. L’écran a été vidé pour ne pas afficher d’anciennes valeurs ; utilisez « Actualiser ».`,
+        );
         return;
       }
-      setRetour({ ok: true, texte: succes?.((resultat ?? {}) as Record<string, unknown>) ?? "Modification enregistrée." });
+      ajouter("vert", succes?.((resultat ?? {}) as Record<string, unknown>) ?? "Modification enregistrée.");
     } catch (erreur) {
       if (erreur instanceof ErreurApi && !erreur.champ) setErreurs({});
-      setRetour({ ok: false, texte: `Échec — ${raisonDe(erreur)}` });
+      ajouter("rouge", `Échec — ${raisonDe(erreur)}`);
     } finally {
       setEnCours(null);
     }
@@ -939,17 +902,9 @@ export function AdminAgencyConfig() {
         bouton flottant sont globaux, la base ne connaît qu’une seule ligne de configuration. Seules
         les prestations peuvent être réservées à un espace client.
       </p>
-
-      {/* Retour d'action. Le conteneur reste monte même vide, sinon le premier
-          message ne serait pas annoncé. */}
-      <p
-        role="status"
-        aria-live="polite"
-        className={retour ? (retour.ok ? "notice" : "notice warning") : undefined}
-        style={retour ? undefined : { margin: 0 }}
-      >
-        {retour?.texte ?? ""}
-      </p>
+      {/* Retours d'action empiles. La primitive se monte et se demonte seule :
+          le premier message est donc annonce sans conteneur a garder vide. */}
+      <FileMessages messages={messages} onEffacer={retirer} />
 
       {panne ? (
         <>
@@ -1006,7 +961,7 @@ export function AdminAgencyConfig() {
                 onChange={(event) => majIdentite({ name: event.target.value })}
               />
               {erreurs.name ? (
-                <p className="notice warning" id="agence-nom-erreur" style={{ margin: 0 }}>
+                <p className={`notice warning ${styles.note}`} id="agence-nom-erreur">
                   {erreurs.name}
                 </p>
               ) : null}
@@ -1021,12 +976,12 @@ export function AdminAgencyConfig() {
                 aria-invalid={Boolean(erreurs.whatsapp)}
                 onChange={(event) => majIdentite({ whatsapp: event.target.value })}
               />
-              <p className="muted" id="aide-whatsapp" style={{ margin: 0 }}>
+              <p className={`muted ${styles.note}`} id="aide-whatsapp">
                 Numéro burkinabé, indicatif facultatif. C’est la cible du bouton flottant : sans
                 numéro, le bouton n’apparaît sur aucun site, même s’il est actif.
               </p>
               {erreurs.whatsapp ? (
-                <p className="notice warning" id="agence-whatsapp-erreur" style={{ margin: 0 }}>
+                <p className={`notice warning ${styles.note}`} id="agence-whatsapp-erreur">
                   {erreurs.whatsapp}
                 </p>
               ) : null}
@@ -1040,7 +995,7 @@ export function AdminAgencyConfig() {
                 onChange={(event) => majIdentite({ email: event.target.value })}
               />
               {erreurs.email ? (
-                <p className="notice warning" id="agence-email-erreur" style={{ margin: 0 }}>
+                <p className={`notice warning ${styles.note}`} id="agence-email-erreur">
                   {erreurs.email}
                 </p>
               ) : null}
@@ -1054,11 +1009,11 @@ export function AdminAgencyConfig() {
                 aria-invalid={Boolean(erreurs.website)}
                 onChange={(event) => majIdentite({ website: event.target.value })}
               />
-              <p className="muted" id="aide-site" style={{ margin: 0 }}>
+              <p className={`muted ${styles.note}`} id="aide-site">
                 Vide si l’agence n’a pas de site. Le préfixe https est ajouté s’il manque.
               </p>
               {erreurs.website ? (
-                <p className="notice warning" id="agence-site-erreur" style={{ margin: 0 }}>
+                <p className={`notice warning ${styles.note}`} id="agence-site-erreur">
                   {erreurs.website}
                 </p>
               ) : null}
@@ -1071,7 +1026,7 @@ export function AdminAgencyConfig() {
             </form>
           </section>
 
-          <section aria-labelledby="titre-bouton" style={{ marginTop: 26 }}>
+          <section aria-labelledby="titre-bouton" className={styles.section}>
             <h3 id="titre-bouton">Bouton flottant</h3>
             <p className="muted">
               Le bouton qui ouvre WhatsApp sur tous les sites. Son texte, sa position et sa mise en
@@ -1109,7 +1064,7 @@ export function AdminAgencyConfig() {
                 aria-invalid={Boolean(erreurs.libelle) || (bouton.actif && bouton.libelle.trim() === "")}
                 onChange={(event) => majBouton({ libelle: event.target.value })}
               />
-              <p className="muted" id="aide-libelle" style={{ margin: 0 }}>
+              <p className={`muted ${styles.note}`} id="aide-libelle">
                 {bouton.libelle.trim()
                   ? `${bouton.libelle.trim().length} caractère(s) sur 60. Le texte est aussi lu par les lecteurs d’écran.`
                   : bouton.actif
@@ -1117,7 +1072,7 @@ export function AdminAgencyConfig() {
                     : `Vide, le bouton s’affiche sous le nom par défaut « ${LIBELLE_BOUTON_DEFAUT} ».`}
               </p>
               {erreurs.libelle ? (
-                <p className="notice warning" id="bouton-libelle-erreur" style={{ margin: 0 }}>
+                <p className={`notice warning ${styles.note}`} id="bouton-libelle-erreur">
                   {erreurs.libelle}
                 </p>
               ) : null}
@@ -1131,12 +1086,12 @@ export function AdminAgencyConfig() {
                 aria-describedby="aide-message"
                 onChange={(event) => majBouton({ message: event.target.value })}
               />
-              <p className="muted" id="aide-message" style={{ margin: 0 }}>
+              <p className={`muted ${styles.note}`} id="aide-message">
                 La bulle affichée au-dessus du bouton, avant toute saisie du visiteur. Vide, le
                 visiteur voit seulement le bouton.
               </p>
               {erreurs.message ? (
-                <p className="notice warning" id="bouton-message-erreur" style={{ margin: 0 }}>
+                <p className={`notice warning ${styles.note}`} id="bouton-message-erreur">
                   {erreurs.message}
                 </p>
               ) : null}
@@ -1147,7 +1102,7 @@ export function AdminAgencyConfig() {
                 <option value="bas_gauche">En bas à gauche</option>
               </select>
               {erreurs.position ? (
-                <p className="notice warning" id="bouton-position-erreur" style={{ margin: 0 }}>
+                <p className={`notice warning ${styles.note}`} id="bouton-position-erreur">
                   {erreurs.position}
                 </p>
               ) : null}
@@ -1157,13 +1112,13 @@ export function AdminAgencyConfig() {
                 <option value="neutre">Sobre — couleur d’accent du site</option>
                 <option value="marque">Mise en avant — couleur d’alerte, contour et point d’exclamation</option>
               </select>
-              <p className="muted" id="aide-urgence" style={{ margin: 0 }}>
+              <p className={`muted ${styles.note}`} id="aide-urgence">
                 La mise en avant ne repose pas sur la couleur seule : un point d’exclamation et ce
                 libellé la signalent aussi aux lecteurs d’écran et aux visiteurs qui ne distinguent
                 pas les couleurs.
               </p>
               {erreurs.urgence ? (
-                <p className="notice warning" id="bouton-urgence-erreur" style={{ margin: 0 }}>
+                <p className={`notice warning ${styles.note}`} id="bouton-urgence-erreur">
                   {erreurs.urgence}
                 </p>
               ) : null}
@@ -1178,7 +1133,7 @@ export function AdminAgencyConfig() {
             <ApercuBouton bouton={apercu} position={bouton.position} urgence={bouton.urgence} />
           </section>
 
-          <section aria-labelledby="titre-catalogue" style={{ marginTop: 26 }}>
+          <section aria-labelledby="titre-catalogue" className={styles.section}>
             <h3 id="titre-catalogue">Catalogue des prestations</h3>
             <p className="muted">
               Ce que les clients peuvent demander. Une prestation sans espace réservé est proposée à
@@ -1194,21 +1149,16 @@ export function AdminAgencyConfig() {
             ) : null}
 
             {config.services.length === 0 ? (
-              <>
-                <p className="muted">
-                  Le catalogue est vide. C’est un état de départ réel, pas une panne : aucun client
-                  ne peut encore demander de prestation, et l’onglet des demandes le dira sans
-                  transformer cet écran en information manquante. Ajoutez une première prestation
-                  pour ouvrir les demandes.
-                </p>
-                <div className="actions">
-                  <button type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
-                    Ajouter une première prestation
-                  </button>
-                </div>
-              </>
+              <EtatVide
+                titre="Le catalogue est vide"
+                description="C’est un état de départ réel, pas une panne : aucun client ne peut encore demander de prestation, et l’onglet des demandes le dira sans transformer cet écran en information manquante."
+              >
+                <button type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
+                  Ajouter une première prestation
+                </button>
+              </EtatVide>
             ) : (
-              <div className="actions" style={{ paddingBottom: 6 }}>
+              <div className={`actions ${styles.actionsEspacees}`}>
                 <button type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
                   Ajouter une prestation
                 </button>
@@ -1221,7 +1171,7 @@ export function AdminAgencyConfig() {
             )}
 
             {brouillon ? (
-              <div className="record" style={{ marginTop: 10 }}>
+              <div className={`record ${styles.recordEspace}`}>
                 <FormulairePrestation
                   brouillon={brouillon}
                   espaces={config.espaces}
@@ -1287,9 +1237,9 @@ export function AdminAgencyConfig() {
                       <div className="record-title">
                         <strong>{fiche.titre}</strong>
                         <span className="badges">
-                          {fiche.active ? <span className="badge good">Active</span> : <span className="muted-badge">Désactivée</span>}
-                          {fiche.gratuit ? <span className="badge">Gratuite</span> : <span className="muted-badge">{fiche.prix.libelle}</span>}
-                          {fiche.couverte_par_abonnement ? <span className="badge">Abonnement</span> : null}
+                          {fiche.active ? <Badge ton="vert">Active</Badge> : <Badge>Désactivée</Badge>}
+                          {fiche.gratuit ? <Badge ton="bleu">Gratuite</Badge> : <Badge>{fiche.prix.libelle}</Badge>}
+                          {fiche.couverte_par_abonnement ? <Badge ton="orange">Abonnement</Badge> : null}
                         </span>
                       </div>
 
