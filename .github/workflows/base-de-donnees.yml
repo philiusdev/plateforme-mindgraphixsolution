@@ -113,11 +113,32 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Le runner peut resoudre l'hote en IPv6 alors qu'il n'a aucune
-          # route IPv6. psql tente alors l'adresse v6, echoue, et ne retente
-          # pas la v4 — le job meurt sur "Network is unreachable" alors que
-          # supabase db push, dans l'etape d'avant, s'est connecte sans
-          # souci. On epingle donc l'adresse v4 resolue, si elle existe.
+          # La connexion directe `db.<ref>.supabase.co` n'a plus d'enregistrement
+          # A : elle ne repond qu'en IPv6, et un runner GitHub n'a aucune route
+          # IPv6. psql tente l'adresse v6 et meurt sur "Network is unreachable",
+          # alors que `supabase db push`, juste au-dessus, passe — la CLI bascule
+          # seule vers le pooler. Le contournement d'avant (epingler une IPv4
+          # resolue) ne pouvait rien eclairer : il n'y en a plus a epingler, donc
+          # `getent ahostsv4` rendait le vide et le defaut restait IPv6.
+          #
+          # On reprend donc le chemin de la CLI : `supabase link` vient d'ecrire
+          # l'URL du pooler, qui resout bien en IPv4. On la relit plutot que de
+          # deviner la region — un pooler en dur casserait au premier deploiement
+          # du projet dans une autre region.
+          #
+          # Le pooler exige un utilisateur different : c'est `postgres.<ref>`,
+          # pas `postgres`. D'ou le role de `postgres` dans le nom d'hote.
+          POOLER_URL="$(cat supabase/.temp/pooler-url 2>/dev/null || true)"
+          if [ -z "$POOLER_URL" ]; then
+            echo "::error::URL du pooler absente de supabase/.temp/pooler-url. Le lien du projet a echoue."
+            exit 1
+          fi
+          export PGHOST="$(printf '%s' "$POOLER_URL" | sed -E 's#^[^@]*@([^:]*):.*#\1#')"
+          export PGUSER="$(printf '%s' "$POOLER_URL" | sed -E 's#^postgresql://([^@]*)@.*#\1#')"
+          echo "Pooler : $PGHOST / $PGUSER" >> "$GITHUB_STEP_SUMMARY"
+
+          # Le pooler est dual-stack, mais on epingle l'IPv4 quand elle existe :
+          # c'est elle qui est routable sur le runner.
           v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
           if [ -n "$v4" ]; then
             export PGHOSTADDR="$v4"
