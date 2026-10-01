@@ -251,6 +251,12 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+          # Egalement dans le log brut : le resume de run n'est pas lu quand
+          # on cherche a comprendre un PATCH accepte sans effet.
+          echo "Reponse de l'API de gestion (HTTP $HTTP) :"
+          jq -c '{smtp_enabled, smtp_host, smtp_port, smtp_user, smtp_admin_email, external_email_enabled, mailer_autoconfirm}' "$RUNNER_TEMP/smtp.json" \
+            || cat "$RUNNER_TEMP/smtp.json"
+
           # Le seul constat de reussite est l'etape suivante, qui interroge
           # le projet. Ici on exige seulement que l'API n'ait pas refuse et
           # n'ait pas renvoye une erreur malformee.
