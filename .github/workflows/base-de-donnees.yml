@@ -181,6 +181,11 @@ jobs:
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      # Deux identifiants distincts, deux usages distincts : le token d'acces
+      # sert a l'API de gestion Supabase, la cle anonyme sert d'en-tete
+      # `apikey` sur la Data API. Confondre les deux donne un 401 sur
+      # `/auth/v1/settings` — qui ne prouve rien sur le SMTP.
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       SMTP_HOST: ${{ secrets.SUPABASE_SMTP_HOST }}
       SMTP_PORT: ${{ secrets.SUPABASE_SMTP_PORT }}
       SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
@@ -271,7 +276,7 @@ jobs:
           # SMTP externe n'est pas pris en compte par GoTrue, et c'est
           # exactement cet etat qui bloque les inscriptions.
           ATTENDU=$(curl -sS --fail-with-body "https://$PROJECT_REF.supabase.co/auth/v1/settings" \
-            -H "apikey: $SUPABASE_ACCESS_TOKEN")
+            -H "apikey: $SUPABASE_ANON_KEY")
 
           if [ "$(printf '%s' "$ATTENDU" | jq -r '.mailer_settings.smtp_user // "null"')" = "null" ]; then
             echo "::error::Le projet n'a pas de SMTP externe actif (mailer_settings null). Les emails restent plafonnes a quelques envois par heure."
@@ -302,7 +307,7 @@ jobs:
           EMAIL="verif-$(date +%s)@exemple.test"
           CODE=$(curl -sS -o "$RUNNER_TEMP/otp.json" -w '%{http_code}' \
             -X POST "https://$PROJECT_REF.supabase.co/auth/v1/signup" \
-            -H "apikey: $SUPABASE_ACCESS_TOKEN" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Content-Type: application/json" \
             -d "{\"email\":\"$EMAIL\",\"password\":\"Verification123!x\"}")
 
