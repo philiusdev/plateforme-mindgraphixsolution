@@ -17,7 +17,7 @@
 --     n'avait jamais rien a bloquer.
 --
 -- Ce n'est pas un bug d'affichage : c'est l'absence du moteur de facturation
--- recurrente, sans lequel la table des abonnements ne décrit qu'un instant, et
+-- recurrente, sans lequel la table des abonnements ne decrit qu'un instant, et
 -- pas une relation commerciale.
 --
 -- Ce que fait `public.renew_subscriptions()`

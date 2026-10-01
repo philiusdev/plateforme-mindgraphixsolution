@@ -20,7 +20,7 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * LE MANQUE QUE CETTE ROUTE COMBLE
  * ---------------------------------------------------------------------------
  * `billing_plans` existe depuis 202609290010, ses colonnes sont completees, et
- * rien ne les écrivait. Le catalogue se lisait — en lecture seule, dans
+ * rien ne les ecrivait. Le catalogue se lisait — en lecture seule, dans
  * l'onglet Facturation — et ne s'ecrivait nulle part : une formule ne pouvait
  * etre creee, renommee, re-tarifee ni retiree. Une taille d'essai qui change,
  * un prix qui change, une formule qu'on ne propose plus : trois decisions que la
@@ -375,7 +375,7 @@ const champsFormule = {
   name: texteSaisi(3, 120, "Le nom de la formule"),
   description: videCommeNull(texteSaisi(0, 2000, "La description de la formule", true)),
   /**
-   * Prix de liste, en centimes. Zéro est admis : la base l'autorise et
+   * Prix de liste, en centimes. Zero est admis : la base l'autorise et
    * `formaterTarif` l'affiche « Inclus » plutot que « 0 F CFA ».
    */
   price_cents: z
