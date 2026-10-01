@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Badge, Confirmation, EtatVide, Squelette } from "@/components/ui";
 import type { PlanFacturation } from "@/components/admin-billing";
-import { formaterMontant } from "@/lib/billing/format";
+import { formaterMontant } from "@/lib/agency-shared-contract";
 import styles from "./admin-billing-formules.module.css";
 
 type Formule = PlanFacturation & {

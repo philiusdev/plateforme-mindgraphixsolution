@@ -16,7 +16,7 @@ import {
 } from "@/components/ui";
 import styles from "./admin-billing.module.css";
 import { AdminBillingFormules } from "./admin-billing-formules";
-import { formaterMontant } from "@/lib/billing/format";
+import { formaterMontant } from "@/lib/agency-shared-contract";
 
 /**
  * Onglet « Facturation ».
@@ -224,6 +224,14 @@ type Operation =
   | { genre: "encaisser"; id: string; numero: string; montant: string }
   | { genre: "couper_acces" };
 
+/**
+ * Montant formate, sous le nom qu'attendent les autres ecrans.
+ *
+ * `admin-agency-requests.tsx` importe `montant` d'ici. Le corps de la fonction
+ * est celui du contrat partage, pas une deuxieme implementation : la console
+ * et les sites clients affichaient les memes euros avec deux arrondis
+ * differents — l'un gardait les centimes, l'autre les effacait.
+ */
 export const montant = formaterMontant;
 
 function date(value: string | null) {
