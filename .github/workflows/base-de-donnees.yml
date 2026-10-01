@@ -338,7 +338,7 @@ jobs:
           # et le symptome est « Connection unexpectedly closed », tres
           # different d'un 535 explicite. On impose donc le meme nom que
           # celui qu'utilise GoTrue en production.
-          FQDN = "esmta-smtp1.prod.mail.dmz.mgs.com"
+          FQDN = "mail.mgs-solution.com"
 
           def _txt(reply):
               # Une seule ligne, sans retour a la ligne parasite, et surtout
@@ -347,6 +347,18 @@ jobs:
               return " ".join(str(reply or "").split())
 
           etapes = []
+
+          # Un secret pose avec un retour a la ligne final arrive intact dans
+          # le runner : le relais lit alors un login mal forme et reste muet
+          # en attendant la suite, au lieu de repondre. On mesure donc la
+          # forme avant d'essayer, sans jamais afficher les valeurs.
+          etapes.append("forme du login : %d car., @ present=%s, espace en bord=%s"
+                        % (len(user), "@" in user, user != user.strip()))
+          etapes.append("forme du mot de passe : %d car., espace present=%s"
+                        % (len(mdp), " " in mdp))
+
+          user = user.strip()
+          mdp = mdp.strip()
           try:
               if port == 465:
                   client = smtplib.SMTP_SSL(hote, port, timeout=30)
