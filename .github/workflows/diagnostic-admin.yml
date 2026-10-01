@@ -53,6 +53,10 @@ jobs:
           export PGHOST="$(printf '%s' "$POOLER_URL" | sed -E 's#^[^@]*@([^:]*):.*#\1#')"
           export PGUSER="$(printf '%s' "$POOLER_URL" | sed -E 's#^postgresql://([^@]*)@.*#\1#')"
           export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+          # Le pooler donne un PGUSER de la forme `postgres.<ref>` : sans un
+          # PGDATABASE explicite, psql prend ce nom pour une base et refuse la
+          # connexion. C'est exactement l'erreur du premier essai.
+          export PGDATABASE=postgres
           v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
           [ -n "$v4" ] && export PGHOSTADDR="$v4"
 
