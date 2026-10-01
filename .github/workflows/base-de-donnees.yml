@@ -100,10 +100,32 @@ jobs:
           sortie=$(supabase db push --linked --include-all --dry-run 2>&1) || true
           printf '%s\n' "$sortie"
 
-          if printf '%s' "$sortie" | grep -qi "up to date"; then
+          # Ne pas deduire « rien a faire » d'une phrase en anglais de la CLI :
+          # c'est exactement ce qui a laisse passer une migration entiere. La
+          # CLI annonce « Remote database is up to date » alors que le fichier
+          # local n'etait pas enregistre, et le deploiement se declarait
+          # vert. Une phrase traduite n'est pas un contrat.
+          #
+          # On compare donc la liste des versions locales a celle des versions
+          # distantes. Toute version locale absente du distant est a appliquer,
+          # peu importe ce que la CLI affiche.
+          distantes=$(supabase migration list --linked 2>/dev/null \
+            | awk 'NR > 1 && $1 ~ /^[0-9]+$/ { print $1 }')
+          manquantes=0
+          for fichier in supabase/migrations/*.sql; do
+            [ -e "$fichier" ] || continue
+            version="$(basename "$fichier" | cut -d_ -f1)"
+            if ! printf '%s\n' "$distantes" | grep -qx "$version"; then
+              echo "Migration non enregistree cote distant : $version"
+              manquantes=$((manquantes + 1))
+            fi
+          done
+
+          if [ "$manquantes" -eq 0 ]; then
             echo "pending=false" >> "$GITHUB_OUTPUT"
           else
             echo "pending=true" >> "$GITHUB_OUTPUT"
+            echo "$manquantes migration(s) a appliquer." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Appliquer

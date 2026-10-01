@@ -247,6 +247,17 @@ $$;
 
 -- AFTER, pas BEFORE : le trigger doit voir la ligne deja ecrite, sinon la somme
 -- qu'il calcule ne contient pas la modification qui le declenche.
+-- `drop ... if exists` avant chaque `create trigger`, alors que Postgres n'a pas
+-- de `create trigger if not exists`.
+--
+-- Pourquoi : le reste du fichier est ecrit en `if not exists`, donc la
+-- migration est concue pour etre rejouee. Les triggers etaient le seul point
+-- qui ne l'etait pas — et c'est un piege silencieux : le schema pouvait se
+-- trouver cree sans que la version soit enregistree cote distant, et le
+-- `db push` suivant echouait alors sur « trigger already exists » en
+-- empechant desormais toute migration ulterieure. Ca n'est pas une fatigue a
+-- eviter, c'est un fichier qui se bloque lui-meme.
+drop trigger if exists agency_devis_items_total on public.agency_quote_items;
 create trigger agency_devis_items_total
   after insert or update or delete on public.agency_quote_items
   for each row execute function public.agency_devis_recalculer_total();
@@ -273,6 +284,7 @@ begin
 end;
 $$;
 
+drop trigger if exists agency_devis_gel_si_envoye on public.agency_quotes;
 create trigger agency_devis_gel_si_envoye
   before update on public.agency_quotes
   for each row execute function public.agency_devis_verrouiller_si_envoye();
