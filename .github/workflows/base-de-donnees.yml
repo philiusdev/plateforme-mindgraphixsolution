@@ -167,6 +167,34 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verifier la chaine devis, contrat, facture
+        run: |
+          set -euo pipefail
+
+          # Une migration peut s'appliquer sans que la logique qu'elle porte
+          # fonctionne : la chaine a un debut et une fin, mais elle ne s'exerce
+          # que si l'on traverse le devis envoye, le contrat signe, la facture
+          # heritee et l'encaissement. Ce controle s'exerce donc vraiment, sur
+          # la base reelle.
+          #
+          # Le script encadre tout dans BEGIN ... ROLLBACK : il cree des lignes
+          # de test et les annule, donc il ne pollue ni les compteurs de
+          # numerotation ni les tableaux de bord a chaque execution.
+          POOLER_URL="$(cat supabase/.temp/pooler-url 2>/dev/null || true)"
+          if [ -z "$POOLER_URL" ]; then
+            echo "::error::URL du pooler absente : verification de la chaine impossible."
+            exit 1
+          fi
+          export PGHOST="$(printf '%s' "$POOLER_URL" | sed -E 's#^[^@]*@([^:]*):.*#\1#')"
+          export PGUSER="$(printf '%s' "$POOLER_URL" | sed -E 's#^postgresql://([^@]*)@.*#\1#')"
+          v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
+          if [ -n "$v4" ]; then export PGHOSTADDR="$v4"; fi
+
+          # La chaine ne peut etre verifiee qu'une fois les migrations passes :
+          # ce controle echoue donc si le job n'a rien deploye, ce qui est
+          # correct — une chaine absente ne fonctionne pas.
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/chaine_agence.sql
+
   smtp:
     name: Configurer l'envoi d'emails
     # Sans configuration SMTP, la connexion client reste impossible : le projet
