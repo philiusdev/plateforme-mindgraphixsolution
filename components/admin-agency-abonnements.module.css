@@ -1,0 +1,229 @@
+/*
+ * Ce que couvrent les formules, et qui les porte.
+ *
+ * Trois contraintes de lecture dicent ce fichier, et toutes les trois viennent
+ * de ce que la page AFFIRME : chaque chiffre engage une decision commerciale.
+ *
+ * 1. UNE FORMULE, UNE FICHE. Les formules sont des contrats avec des clients,
+ *    pas des lignes de tableau : chacune se lit d'un bloc, et la couverture
+ *    comme les dossiers restent sous le titre qui les nomme. Intercaler une
+ *    colonne « nombre d'abonnements » entre le titre et la promesse ferait lire
+ *    la frequence avant l'engagement.
+ *
+ * 2. L'ABSENCE EST NOMMEE, PAS VIDE. Une formule qui ne couvre rien occupe la
+ *    meme place, la meme hauteur visuelle et la meme typographie qu'une formule
+ *    qui en couvre six : sinon le regard saute la carte vide, et c'est
+ *    precisement celle qu'il faut voir. D'ou `alertes` en pleine surface, la
+ *    ou une liste vide se lirait comme un chargement.
+ *
+ * 3. LES BORNES SE DISENT DANS LE MOT. Un compteur plafonne affiche « au moins
+ *    N », pas « N » avec un asterisque en bas de page : la reserve d'une ligne
+ *    n'est pas lue par la ligne du dessus. D'ou `compte`, applique a chaque
+ *    nombre, et non a une note de bas de tableau.
+ *
+ * Aucune couleur n'est redefinie : tout vient de `globals.css`, sinon ce module
+ * survivrait au changement de theme. Les classes globales utilisees — `.muted`,
+ * `.badges`, `.muted-badge`, `.button-secondary` — viennent de la meme feuille.
+ */
+
+.panneau {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+}
+
+/*
+ * L'entete porte le titre, la phrase qui dit ce que l'ecran ne fait pas, et le
+ * bouton de relecture. `flex-end` colle le bouton a la ligne de base du texte
+ * plutot qu'a son sommet : il se lit comme une action sur le paragraphe qu'il
+ * commande, pas comme un bouton de navigation.
+ */
+.entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.entete h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 6px;
+  font: 800 19px / 1.15 Arial, Helvetica, sans-serif;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.entete p {
+  margin: 0;
+  max-width: 78ch;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* Les nombres d'abord, parce que ce sont eux qu'on vient lire. `auto-fit` evite
+   une largeur fixe qui deborderait du panneau de l'onglet. */
+.stats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.formules {
+  display: grid;
+  gap: 14px;
+}
+
+.formule {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.formuleEntete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.formuleEntete h3 {
+  margin: 0;
+  font: 800 15px / 1.2 Arial, Helvetica, sans-serif;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.formuleEntete p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+}
+
+.description {
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/*
+ * Les caracteristiques promises par la formule, citees et non reformulees :
+ * elles viennent de `billing_plans.features` via le contrat partage, donc les
+ * recopier ici les ferait diverger de ce que la boutique cliente affiche.
+ */
+.caracteristiques {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-doux);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.bloc {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.bloc h4 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font: 700 11px / 1.3 Arial, Helvetica, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Le compte sort du corps du titre : il est la reponse, pas l'intitule. */
+.compte {
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+
+/*
+ * L'absence de couverture : la seule remarque de la page qui demande une
+ * decision, donc la seule qui merite la couleur d'alerte et la meme surface
+ * qu'une liste — pas une ligne grise que le regard sauterait.
+ */
+.alerte {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--warning);
+  border-left-width: 3px;
+  border-radius: var(--rayon);
+  background: rgba(232, 185, 58, 0.1);
+  color: var(--warning);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/*
+ * Prestations couvertes et dossiers abonnes partagent une meme liste : deux
+ * colonnes chacune, `auto-fit` pour tenir dans un panneau etroit. Le nom porte
+ * `overflow-wrap` parce qu'un titre de prestation ou un nom d'espace peut
+ * contenir une adresse ou une raison sociale sans espace.
+ */
+.services,
+.dossiers {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.services li,
+.dossiers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-width: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.services li:first-child,
+.dossiers li:first-child {
+  border-top: none;
+}
+
+.dossierNom {
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* La reserve de fin de page : ce qui se lit apres avoir lu tous les chiffres. */
+.reserve {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--line-fort);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}

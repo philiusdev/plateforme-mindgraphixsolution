@@ -5,17 +5,21 @@ import { useState } from "react";
 import type { DemandeConfirmation } from "./admin/etats";
 import { AdminAgencyRequests } from "./admin-agency-requests";
 import { AdminAgencyConfig } from "./admin-agency-config";
+import { AdminAgencyAbonnements } from "./admin-agency-abonnements";
 
 /**
  * Onglet « Mon agence ».
  *
- * Il tient trois choses de nature differente, dans cet ordre :
+ * Il tient quatre choses de nature differente, dans cet ordre :
  *
  *   1. la file de traitement des demandes, qui est du travail qui attend
  *      l'agent et doit s'ouvrir avant toute mise en page ;
  *   2. la configuration de l'agence — identite, bouton flottant, catalogue des
  *      prestations — montree par `AdminAgencyConfig` ;
- *   3. les offres marketing, qui repondent a une autre table et restent donc
+ *   3. la couverture des formules, montree par `AdminAgencyAbonnements` : le
+ *      seul endroit ou se lit le lien entre une prestation du catalogue et la
+ *      formule qui la couvre, et ou se voit qui porte chaque formule ;
+ *   4. les offres marketing, qui repondent a une autre table et restent donc
  *      leur propre panneau.
  *
  * Meme contrat que la facturation : le navigateur n'ecrit rien par lui-meme pour
@@ -40,6 +44,12 @@ import { AdminAgencyConfig } from "./admin-agency-config";
  * porte un prix et un rattachement de prestation, une offre est un texte
  * marketing affiche dans « Nos autres services ». Les confondre ferait
  * serialiser des abonnements sur la foi d'un texte.
+ *
+ * `billing_plans` et `billing_subscriptions` sont lus par le panneau de
+ * couverture, mais par `/api/admin/agency/abonnements` et lui seul : ce panneau
+ * n'ecrit rien, et la formule comme l'abonnement ont chacun un proprietaire
+ * dans l'onglet Facturation. Une lecture croisee de plus ne cree aucune porte
+ * d'ecriture — c'est une des raisons de n'en faire qu'une.
  *
  * ---------------------------------------------------------------------------
  * CE QUE CE PANNEAU NE FAIT PLUS
@@ -385,6 +395,16 @@ export function AdminAgencyPanel({
           `onAction` et de son message global. */}
       <div className="support-grid pleine-largeur">
         <AdminAgencyConfig />
+      </div>
+
+      {/* Le croisement entre le catalogue et la facturation : ce que chaque
+          formule promet, et qui la porte. Il se lit apres la configuration,
+          parce qu'il se comprend a partir d'elle — le badge « Abonnement »
+          d'une prestation est l'un de ses deux bouts — et avant les offres,
+          qui n'ont avec lui aucun rapport. Ce panneau ne lit et n'ecrit rien
+          d'autre que sa propre route en lecture. */}
+      <div className="support-grid pleine-largeur">
+        <AdminAgencyAbonnements />
       </div>
 
       {offres ? (

@@ -106,14 +106,17 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * n'est pas ecrite, mais au nombre de lignes dont la position changeait
  * reellement.
  *
- * Cette fonction ecrit les positions d'UN espace (`tenant_id` est une
- * condition d'ecriture, pas seulement de tri) et ne peut donc pas ecrire une
- * prestation commune a tous les espaces : pour elle, `tenant_id IS NULL` ne
- * satisfait jamais `s.tenant_id = p_tenant_id`. Un catalogue qui melange des
- * prestations communes et des reservations n'est donc pas reordonnable en un
- * appel, et la route le dit plutot que d'ecrire une partie de l'ordre et de
- * repondre « enregistre ». C'est une limite de la fonction, pas un choix
- * d'ecran ; la migration qui la rendrait possible reste a ecrire.
+ * La fonction ecrit les positions d'UN perimetre, et `NULL` y est un perimetre
+ * — le catalogue commun a tous les espaces — depuis la migration 202610050001.
+ * Avant elle, `tenant_id IS NULL` ne satisfait jamais `s.tenant_id = p_tenant_id` :
+ * le catalogue par defaut d'une agence neuve n'etait donc pas reordonnable, et
+ * les boutons « Monter » et « Descendre » repondaient 409 dessus. Les positions
+ * sont en outre GLOBALES — le catalogue trie par `sort_order, code` sans
+ * distinguer les reservations — donc la fonction ne peut pas les deduire du rang
+ * dans le tableau : elle les recoit. La route decoupe la permutation par
+ * perimetre, en ecrit chaque part, verifie le compte de lignes ecrites contre le
+ * nombre de lignes dont la position changeait reellement, et nomme le perimetre
+ * lorsqu'un appel echoue apres qu'un autre a reussi.
  *
  * ---------------------------------------------------------------------------
  * LA TRACE D'AUDIT, ET CE QU'ELLE NE TRACE PAS
@@ -186,6 +189,21 @@ function refus(statut: number, message: string, champ: string | null = null) {
 }
 
 /**
+ * Nom lisible d'un perimetre de reordonnancement, pour un message d'echec.
+ *
+ * L'identifiant d'espace n'apparait pas : il n'est pas dans l'URL de cet
+ * ecran et l'administrateur ne l'a pas saisi, donc l'afficher ne lui
+ * apprendrait rien. Ce qui compte est de savoir QUELLE partie du catalogue est
+ * restee dans son ordre precedent — et donc laquelle est desormais dans celle
+ * vue avant le rechargement.
+ */
+function nommerPerimetre(perimetre: string | null): string {
+  return perimetre === null
+    ? "les prestations proposées à tous les espaces"
+    : "les prestations réservées à un espace";
+}
+
+/**
  * Base pas a jour.
  *
  * La migration 202609290017 ajoute les colonnes du bouton flottant et
@@ -213,11 +231,16 @@ const FONCTION_ABSENTE = [
   "PGRST203",
 ];
 
-/** Message nomme pour la seule ecriture qui depend de 202610020002. */
+/** Message nomme pour la seule ecriture qui depend des migrations 202610020002
+ *  et 202610050001. Les deux sont nommees : appliquer l'ancienne seule laisse
+ *  la signature a trois arguments introuvable, et appliquer la nouvelle seule
+ *  laisse la base sans fonction du tout. */
 const ECRITURE_ABSENTE =
-  "Le réordonnancement passe désormais par la base : la migration " +
-  "202610020002_ecritures_atomiques_de_la_console.sql doit être appliquée. " +
-  "Aucun ordre n’a été appliqué, et le catalogue est resté tel qu’il était.";
+  "Le réordonnancement passe désormais par la base : les migrations " +
+  "202610020002_ecritures_atomiques_de_la_console.sql puis " +
+  "202610050001_reordonner_le_catalogue_commun.sql doivent être appliquées, " +
+  "dans cet ordre. Aucun ordre n’a été appliqué, et le catalogue est resté tel " +
+  "qu’il était.";
 
 /* ========================================================================= *
  * La trace d'audit
@@ -1292,33 +1315,42 @@ export async function PATCH(request: Request) {
       return refus(409, "Le catalogue a changé depuis votre dernier chargement. Rechargez-le avant de réordonner : votre ordre n’a pas été appliqué.");
     }
 
-    // `reordonner_prestations` ecrit les positions d'UN espace : son
-    // `tenant_id` est une condition d'ecriture, pas seulement de tri. Un
-    // catalogue qui melange prestations communes (`tenant_id is null`) et
-    // reservations n'est donc pas reordonnable en un appel, et une prestation
-    // commune ne l'est pas du tout — pour elle, `tenant_id is null` ne satisfait
-    // jamais `s.tenant_id = p_tenant_id`. La route dit alors pourquoi, plutot
-    // que d'ecrire la part expressible de l'ordre et d'annoncer « enregistre ».
-    const espaces = new Set(lignes.map((ligne) => ligne.tenant_id));
-    if (espaces.size > 1) {
-      return refus(
-        409,
-        "Ce catalogue réunit les prestations de plusieurs espaces, alors que le réordonnancement écrit les positions d’un espace à la fois. Aucun ordre n’a été appliqué.",
-      );
-    }
-    const tenant = lignes[0]?.tenant_id ?? null;
-    if (!tenant) {
-      return refus(
-        409,
-        "Ces prestations sont proposées à tous les espaces, et leur position d’affichage ne peut plus être écrite depuis cet écran : le réordonnancement est désormais fait par la base, qui écrit les positions d’un espace précis. Aucun ordre n’a été appliqué.",
-      );
-    }
-
-    // Le nombre de lignes dont la position change VRAIMENT : c'est la valeur
-    // que la fonction renvoie, et la seule qui permette de verifier qu'elle a
-    // ecrit toute la permutation. La comparer au nombre d'identifiants envoyes
-    // serait faux — une ligne deja a sa place n'est pas reecrite.
+    // `sort_order` est une position GLOBALE : le catalogue est trie par
+    // `sort_order, code`, et deux prestations d'espaces differents se suivent
+    // dans le meme ordre. Un appel par perimetre ne peut donc pas renumeroter
+    // sa part, sinon la deuxieme prestation d'une reservation recevrait la place
+    // 1 au lieu de la sienne. La fonction (migration 202610050001) prend donc
+    // les positions telles qu'elles existent dans le catalogue ENTIER.
+    //
+    // `p_tenant_id` y designe un perimetre, et `NULL` y vaut « commun a tous les
+    // espaces » : c'est le cas general, celui de toute agence dont aucune
+    // prestation n'est reservee. Les partitions sont donc triees — commun
+    // d'abord, puis les reserves par identifiant — pour que l'ordre d'ecriture
+    // soit toujours le meme et qu'un echec partiel se reproduise.
+    const perimetreDe = new Map(lignes.map((ligne) => [ligne.id, ligne.tenant_id]));
     const positions = new Map(lignes.map((ligne) => [ligne.id, ligne.sort_order]));
+    const partitions = new Map<string | null, { ordre: string[]; rangs: number[]; deplacees: number }>();
+    charge.ordre.forEach((id, rang) => {
+      const cle = perimetreDe.get(id) ?? null;
+      const groupe = partitions.get(cle);
+      // Une ligne deja a sa place n'est pas reecrite par la fonction : la
+      // compter dans l'attente ferait croire a une ecriture incomplete.
+      const bouge = positions.get(id) !== rang;
+      if (groupe) {
+        groupe.ordre.push(id);
+        groupe.rangs.push(rang);
+        if (bouge) groupe.deplacees += 1;
+      } else {
+        partitions.set(cle, { ordre: [id], rangs: [rang], deplacees: bouge ? 1 : 0 });
+      }
+    });
+    const perimetres = [...partitions.entries()].sort(([gauche], [droite]) => {
+      if (gauche === droite) return 0;
+      if (gauche === null) return -1;
+      if (droite === null) return 1;
+      return gauche.localeCompare(droite);
+    });
+
     const deplacees = charge.ordre
       .map((id, rang) => ({ id, rang }))
       .filter(({ id, rang }) => positions.get(id) !== rang);
@@ -1328,42 +1360,64 @@ export async function PATCH(request: Request) {
     // l'administrateur enregistre un formulaire sans avoir bouge le catalogue.
     if (deplacees.length === 0) return NextResponse.json({ ok: true });
 
-    const { data: ecrites, error: erreurEcriture } = await supabase.rpc("reordonner_prestations", {
-      p_tenant_id: tenant,
-      p_ordre: charge.ordre,
-    });
-    if (erreurEcriture) {
-      console.error("[mgs-agence-config] Réordonnancement refusé par la base.", erreurEcriture.message);
-      if (FONCTION_ABSENTE.includes(erreurEcriture.code ?? "")) return refus(503, ECRITURE_ABSENTE);
-      return refus(503, "Ordre du catalogue non enregistré. Rechargez-le pour voir l’état réel.");
-    }
-
-    const nbEcrites = Number(ecrites ?? 0);
-    if (nbEcrites !== deplacees.length) {
-      // La fonction a ecrit moins que la permutation n'en demandait : c'est le
-      // seul signe observable d'une ecriture incomplete. Le dire vaut mieux
-      // qu'un « enregistre » suivi d'un catalogue qui n'est pas dans l'ordre vu.
-      console.error("[mgs-agence-config] Réordonnancement incomplet.", {
-        attendu: deplacees.length,
-        ecrit: nbEcrites,
+    let nbEcrites = 0;
+    for (const [rangPerimetre, [perimetre, groupe]] of perimetres.entries()) {
+      if (groupe.deplacees === 0) continue;
+      const { data: ecrites, error: erreurEcriture } = await supabase.rpc("reordonner_prestations", {
+        p_tenant_id: perimetre,
+        p_ordre: groupe.ordre,
+        p_positions: groupe.rangs,
       });
-      return refus(
-        503,
-        "Ordre du catalogue partiellement enregistré. Rechargez-le pour voir l’état réel avant de recommencer.",
-      );
+      const nom = nommerPerimetre(perimetre);
+      if (erreurEcriture) {
+        console.error("[mgs-agence-config] Réordonnancement refusé par la base.", erreurEcriture.message);
+        if (FONCTION_ABSENTE.includes(erreurEcriture.code ?? "")) return refus(503, ECRITURE_ABSENTE);
+        // Le premier appel qui echoue laisse le catalogue intact : le refus est
+        // alors un echec, pas un demi-succes.
+        return refus(
+          503,
+          rangPerimetre === 0
+            ? `Ordre du catalogue non enregistré : ${nom}. Rechargez-le pour voir l’état réel.`
+            : `Ordre du catalogue partiellement enregistré : ${nom} n’a pas été enregistré, les autres positions ont été écrites. Rechargez-le pour voir l’état réel avant de recommencer.`,
+        );
+      }
+      const nb = Number(ecrites ?? 0);
+      if (nb !== groupe.deplacees) {
+        // La fonction a ecrit moins que la permutation n'en demandait : c'est le
+        // seul signe observable d'une ecriture incomplete. Le dire vaut mieux
+        // qu'un « enregistre » suivi d'un catalogue qui n'est pas dans l'ordre vu.
+        console.error("[mgs-agence-config] Réordonnancement incomplet.", {
+          perimetre,
+          attendu: groupe.deplacees,
+          ecrit: nb,
+        });
+        return refus(
+          503,
+          `Ordre du catalogue partiellement enregistré : ${nom} n’a pas été écrit en entier. Rechargez-le pour voir l’état réel avant de recommencer.`,
+        );
+      }
+      nbEcrites += nb;
     }
 
+    // Un seul perimetre — le cas ordinaire — laisse une cible de trace
+    // exploitable. Un catalogue mixte n'a pas de cible unique : la liste des
+    // perimetres ecrits va dans le detail plutot que de choisir le premier.
+    const cible = perimetres.length === 1 ? (perimetres[0][0] ?? null) : null;
     await journaliserAction(supabase, acteur, {
       action: "réordonner le catalogue",
       cible: "agency_services",
-      cible_id: tenant,
+      cible_id: cible,
       // Seules les positions changees sont tracees : elles suffisent a
       // reconstituer l'ordre d'avant puisque toutes les autres sont inchangees,
       // et cela borne la taille de la ligne quel que soit le nombre de
       // prestations.
       avant: { positions: deplacees.map(({ id }) => ({ id, sort_order: positions.get(id) ?? null })) },
       apres: { positions: deplacees.map(({ id, rang }) => ({ id, sort_order: rang })) },
-      detail: { lignes_ecrites: nbEcrites, lignes_attendues: deplacees.length },
+      detail: {
+        lignes_ecrites: nbEcrites,
+        lignes_attendues: deplacees.length,
+        perimetres: perimetres.map(([perimetre]) => perimetre),
+      },
     });
     return NextResponse.json({ ok: true, lignes_ecrites: nbEcrites });
   }
