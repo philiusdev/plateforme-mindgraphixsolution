@@ -312,8 +312,16 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Tester la connexion au relais SMTP
+      - name: Diagnostiquer le relais depuis le runner
         if: steps.smtp.outputs.disponible == 'true'
+        # Ce test parle de l'IP du runner, pas de Supabase. Gmail bride les
+        # IP mutualisees des runners GitHub et se tait apres quelques echecs,
+        # ce qui faisait echouer tout le travail alors que la production
+        # n'etait pas concernee. Il reste utile pour diagnostiquer, mais il
+        # ne doit plus arbitrer la reussite du deploiement : c'est la sonde
+        # d'inscription plus bas, qui part des serveurs de Supabase, qui
+        # juge si l'envoi reellement fonctionne.
+        continue-on-error: true
         run: |
           set -euo pipefail
 
@@ -448,3 +456,41 @@ jobs:
             jq . "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+
+      - name: Verifier que le code OTP et le lien magique partent
+        if: steps.smtp.outputs.disponible == 'true'
+        run: |
+          set -euo pipefail
+
+          # L'inscription prouve qu'un email de confirmation part. Les
+          # plateformes ne demandent pas la meme chose au client : Fase Mode
+          # attend un code a six chiffres saisi dans l'application, les sites
+          # web un lien a cliquer. Ce sont deux appels distincts de GoTrue et
+          # ils peuvent diverger — d'ou deux sondes.
+          #
+          # GoTrue renvoie « Error sending email change » ou « Error sending
+          # magic link » en cas d'echec d'envoi : on les cherche comme on
+          # cherchait « Error sending confirmation email ».
+          for FLUX in magiclink otp; do
+            EMAIL="verif-$FLUX-$(date +%s)@exemple.test"
+            CODE=$(curl -sS -o "$RUNNER_TEMP/$FLUX.json" -w '%{http_code}' \
+              -X POST "https://$PROJECT_REF.supabase.co/auth/v1/$FLUX" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"email\":\"$EMAIL\",\"create_user\":false}")
+
+            if jq -e '.. | strings | select(test("sending (magic link|email)|error sending"; "i"))' \
+                 "$RUNNER_TEMP/$FLUX.json" > /dev/null 2>&1; then
+              echo "::error::Le flux $FLUX passe mais l'envoi d'email echoue (HTTP $CODE)."
+              jq -c . "$RUNNER_TEMP/$FLUX.json" 2>/dev/null || cat "$RUNNER_TEMP/$FLUX.json"
+              exit 1
+            fi
+
+            if [ "$CODE" = "200" ] || [ "$CODE" = "422" ]; then
+              echo "### Flux $FLUX : OK (HTTP $CODE, aucun refus d'envoi)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::Le flux $FLUX echoue (HTTP $CODE)."
+              jq -c . "$RUNNER_TEMP/$FLUX.json" 2>/dev/null || cat "$RUNNER_TEMP/$FLUX.json"
+              exit 1
+            fi
+          done
