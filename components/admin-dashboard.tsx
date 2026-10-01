@@ -461,6 +461,23 @@ export function AdminDashboard() {
     );
   }
 
+  /**
+   * Un panneau n'est monte que si ses sections ont ete lues.
+   *
+   * Les sections sont lues une par onglet, a l'ouverture : au clic,
+   * `dashboard.commerce` n'existe donc pas encore. Les quatre panneaux qui
+   * lisaient leur section sans test faisaient `.lignes` ou `.map` sur
+   * `undefined` — ce qui ne cassait pas le panneau mais TOUTE la console,
+   * faute d'error boundary pour rattraper l'exception. Les onglets qui
+   * fonctionnaient sont precisement ceux qui testent deja : `sites` demarre
+   * charge, `agency` teste `offres ?`, `billing` teste `dashboard.billing`.
+   *
+   * Le test porte donc sur la condition de rendu, ce qui laisse les panneaux
+   * intacts : ils continuent d'afficher un squelette pendant leur propre
+   * relecture, comme ils le font deja.
+   */
+  const pret = (onglet: Tab) => SECTIONS_PAR_ONGLET[onglet].every((section) => lues.has(section));
+
   const espaces = dashboard.tenants;
   const sites = dashboard.sites;
   const facturation = dashboard.billing;
@@ -604,7 +621,7 @@ export function AdminDashboard() {
         </PanneauOnglet>
       )}
 
-      {onglet === "commerce" && (
+      {onglet === "commerce" && pret("commerce") && (
         <PanneauOnglet id="commerce" occupe={rafraichit}>
           <PanneauCommerce
             boutiques={dashboard.commerce}
@@ -618,7 +635,7 @@ export function AdminDashboard() {
         </PanneauOnglet>
       )}
 
-      {onglet === "support" && (
+      {onglet === "support" && pret("support") && (
         <PanneauOnglet id="support" occupe={rafraichit}>
           <PanneauDemandes
             devis={dashboard.leads}
@@ -649,7 +666,7 @@ export function AdminDashboard() {
         </PanneauOnglet>
       )}
 
-      {onglet === "announcements" && (
+      {onglet === "announcements" && pret("announcements") && (
         <PanneauOnglet id="announcements" occupe={rafraichit}>
           <PanneauAnnonces
             annonces={dashboard.announcements}
@@ -716,7 +733,7 @@ export function AdminDashboard() {
         </PanneauOnglet>
       )}
 
-      {onglet === "admins" && (
+      {onglet === "admins" && pret("admins") && (
         <PanneauOnglet id="admins" occupe={rafraichit}>
           <PanneauAdmins
             espaces={espaces.lignes}
