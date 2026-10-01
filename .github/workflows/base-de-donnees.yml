@@ -83,57 +83,47 @@ jobs:
           # avant meme leur premier log, sans rapport avec leur contenu.
           version: 2.119.0
 
-      - name: Lister les migrations en attente
-        id: pending
+      - name: Appliquer les migrations
         run: |
           set -euo pipefail
+
           supabase link --project-ref "$PROJECT_REF" --password "$DB_PASSWORD"
-          {
-            echo "### Migrations en attente"
-            echo '```'
-            supabase migration list --linked 2>&1 || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
 
-          # --dry-run retourne un code non nul quand il n'y a rien a faire :
-          # ce n'est pas une erreur, c'est l'etat normal une fois a jour.
-          sortie=$(supabase db push --linked --include-all --dry-run 2>&1) || true
-          printf '%s\n' "$sortie"
-
-          # Ne pas deduire « rien a faire » d'une phrase en anglais de la CLI :
-          # c'est exactement ce qui a laisse passer une migration entiere. La
-          # CLI annonce « Remote database is up to date » alors que le fichier
-          # local n'etait pas enregistre, et le deploiement se declarait
-          # vert. Une phrase traduite n'est pas un contrat.
+          # On applique toujours, sans decider au prealable s'il y a quelque
+          # chose a faire.
           #
-          # On compare donc la liste des versions locales a celle des versions
-          # distantes. Toute version locale absente du distant est a appliquer,
-          # peu importe ce que la CLI affiche.
-          distantes=$(supabase migration list --linked 2>/dev/null \
-            | awk 'NR > 1 && $1 ~ /^[0-9]+$/ { print $1 }')
-          manquantes=0
-          for fichier in supabase/migrations/*.sql; do
-            [ -e "$fichier" ] || continue
-            version="$(basename "$fichier" | cut -d_ -f1)"
-            if ! printf '%s\n' "$distantes" | grep -qx "$version"; then
-              echo "Migration non enregistree cote distant : $version"
-              manquantes=$((manquantes + 1))
+          # Les deux facons de decider vorher ont echoue. La premiere — un
+          # `--dry-run` dont on lisait « up to date » — a declare une migration
+          # entiere deja appliquee alors que sa version n'etait pas enregistree
+          # cote distant, et le deploiement est sorti vert. La seconde — comparer
+          # les versions locales a celles du distant — a declare les quarante
+          # migrations non enregistrees, y compris celles appliquees depuis
+          # longtemps : le format de `supabase migration list` n'est pas celui
+          # qu'on attendait, et un parseur approximatif sur une liste de versions
+          # ne peut pas servir de temoin.
+          #
+          # `db push` est idempotent pour ce depot : les migrations sont ecrites
+          # en `if not exists` et les triggers y sont precedes d'un `drop ... if
+          # exists`. L'appliquer systematiquement est donc sur, et supprime la
+          # question — donc la place ou une decision de travers pouvait se
+          # cacher.
+          code=0
+          sortie=$(supabase db push --linked --include-all 2>&1) || code=$?
+          printf '%s\\n' "$sortie"
+
+          if [ "$code" -ne 0 ]; then
+            # Seule Tolerance : une CLI plus ancienne sort en erreur quand il n'y
+            # a rien a faire. Tout autre echec est un echec, et doit arreter le
+            # deploiement au lieu d'etre enregistre dans un resume et oublie.
+            if printf '%s' "$sortie" | grep -qi "up to date"; then
+              echo "Aucune migration a appliquer."
+            else
+              echo "::error::Echec de l'application des migrations."
+              exit "$code"
             fi
-          done
-
-          if [ "$manquantes" -eq 0 ]; then
-            echo "pending=false" >> "$GITHUB_OUTPUT"
           else
-            echo "pending=true" >> "$GITHUB_OUTPUT"
-            echo "$manquantes migration(s) a appliquer." >> "$GITHUB_STEP_SUMMARY"
+            echo "### Migrations a jour" >> "$GITHUB_STEP_SUMMARY"
           fi
-
-      - name: Appliquer
-        if: steps.pending.outputs.pending == 'true'
-        run: |
-          set -euo pipefail
-          supabase db push --linked --include-all
-          echo "### Migrations appliquees" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verifier le resultat
         run: |
