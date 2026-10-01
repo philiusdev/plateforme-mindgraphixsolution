@@ -15,6 +15,8 @@ import {
   type Ton,
 } from "@/components/ui";
 import styles from "./admin-billing.module.css";
+import { AdminBillingFormules } from "./admin-billing-formules";
+import { formaterMontant } from "@/lib/billing/format";
 
 /**
  * Onglet « Facturation ».
@@ -222,13 +224,7 @@ type Operation =
   | { genre: "encaisser"; id: string; numero: string; montant: string }
   | { genre: "couper_acces" };
 
-export function montant(cents: number, devise = "XOF") {
-  return new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: devise,
-    maximumFractionDigits: 0,
-  }).format(cents / 100);
-}
+export const montant = formaterMontant;
 
 function date(value: string | null) {
   if (!value) return "—";
@@ -884,8 +880,9 @@ export function AdminBillingPanel({
         <p className="muted">
           Un espace, une offre, une échéance. Cette liste ne porte que les espaces
           affichés par le tableau de bord, et le revenu ci-dessus se limite donc à
-          eux. « Prochain débit » n’apparaît que si l’abonnement se poursuit : une
-          résiliation programmée ne débiterait plus personne.
+          eux. À l’échéance, le renouvellement émet une facture; aucun prélèvement
+          récurrent n’est lancé automatiquement. « Prochaine facture » n’apparaît
+          que si l’abonnement se poursuit.
         </p>
         {abonnements.length === 0 ? (
           <EtatVide
@@ -966,12 +963,12 @@ export function AdminBillingPanel({
               },
               {
                 cle: "prochain",
-                titre: "Prochain débit",
+                titre: "Prochaine facture",
                 rendu: (a) =>
                   a.status !== "canceled" && !a.cancel_at_period_end && a.plan ? (
                     <>
                       <strong>{montant(a.plan.price_cents, a.plan.currency)}</strong>
-                      <small>le {date(a.current_period_end)}</small>
+                      <small>à partir du {date(a.current_period_end)}</small>
                     </>
                   ) : (
                     <span className="muted">
@@ -1271,36 +1268,13 @@ export function AdminBillingPanel({
         </form>
       </article>
 
-      <article className="panel">
-        <h2>Offres</h2>
-        <p className="muted">
-          Montants de départ, à valider. Modifier un prix n’affecte pas les
-          factures déjà émises : le prix est recopié sur la facture à l’émission.
-          Une offre retirée du catalogue n’est plus proposée à la souscription,
-          et la base refuse désormais qu’un abonnement ou une facture y renvoie.
-        </p>
-        <ul className="record-list">
-          {billing.plans.map((p) => (
-            <li key={p.id} className="record">
-              <div>
-                <strong>{p.name}</strong>
-                <div className="muted">
-                  {montant(p.price_cents, p.currency)} / {p.billing_interval === "year" ? "an" : "mois"} ·{" "}
-                  {p.trial_days > 0 ? `essai ${p.trial_days} j` : "sans essai"} ·{" "}
-                  {p.features.length} avantage(s)
-                </div>
-              </div>
-              {!p.is_active ? <span className="muted-badge">Inactive</span> : null}
-            </li>
-          ))}
-        </ul>
-      </article>
+      <AdminBillingFormules />
 
       {factureEmise ? (
         <div className={styles.annonce}>
           <p>
-            Facture {factureEmise.numero} enregistrée pour {factureEmise.montant}. L’espace
-            est débité à son échéance.
+              Facture {factureEmise.numero} enregistrée pour {factureEmise.montant}. Elle est à
+              régler avant son échéance.
           </p>
           <small>
             Le numéro vient de la base, pas d’un compteur du navigateur : c’est la preuve que

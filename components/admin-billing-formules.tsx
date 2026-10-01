@@ -1,0 +1,445 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+
+import { Badge, Confirmation, EtatVide, Squelette } from "@/components/ui";
+import type { PlanFacturation } from "@/components/admin-billing";
+import { formaterMontant } from "@/lib/billing/format";
+import styles from "./admin-billing-formules.module.css";
+
+type Formule = PlanFacturation & {
+  prestations: { id: string; code: string; title: string; is_active: boolean }[];
+  prestations_tronque: boolean;
+  abonnements_total: number;
+  abonnements_par_statut: Record<string, number>;
+  abonnements_tronque: boolean;
+};
+
+type Formulaire = {
+  id: string | null;
+  code: string;
+  name: string;
+  description: string;
+  prix: string;
+  periode: "month" | "year";
+  jours_essai: string;
+  caracteristiques: string;
+};
+
+const VIDE: Formulaire = {
+  id: null,
+  code: "",
+  name: "",
+  description: "",
+  prix: "",
+  periode: "month",
+  jours_essai: "0",
+  caracteristiques: "",
+};
+
+const ETIQUETTES_STATUT: Record<string, string> = {
+  trialing: "Essai",
+  active: "Actif",
+  past_due: "En retard",
+  canceled: "Résilié",
+  unpaid: "Non réglé",
+  incomplete: "Incomplet",
+};
+
+function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
+  if (!brut || typeof brut !== "object") return { lignes: [], tronque: false };
+  const resultat = brut as { formules?: unknown; catalogue_tronque?: unknown };
+  if (!Array.isArray(resultat.formules)) return { lignes: [], tronque: resultat.catalogue_tronque === true };
+  const lignes: Formule[] = [];
+  for (const element of resultat.formules) {
+    if (!element || typeof element !== "object") continue;
+    const ligne = element as Record<string, unknown>;
+    if (
+      typeof ligne.id !== "string" ||
+      typeof ligne.code !== "string" ||
+      typeof ligne.name !== "string" ||
+      typeof ligne.price_cents !== "number" ||
+      (ligne.billing_interval !== "month" && ligne.billing_interval !== "year")
+    ) {
+      continue;
+    }
+    const plan: PlanFacturation = {
+      id: ligne.id,
+      code: ligne.code,
+      name: ligne.name,
+      description: typeof ligne.description === "string" ? ligne.description : null,
+      price_cents: ligne.price_cents,
+      currency: typeof ligne.currency === "string" ? ligne.currency : "XOF",
+      billing_interval: ligne.billing_interval,
+      features: Array.isArray(ligne.features) ? ligne.features.filter((feature): feature is string => typeof feature === "string") : [],
+      trial_days: typeof ligne.trial_days === "number" ? ligne.trial_days : 0,
+      is_active: ligne.is_active === true,
+      sort_order: typeof ligne.sort_order === "number" ? ligne.sort_order : 0,
+    };
+    lignes.push({
+      ...plan,
+      prestations: Array.isArray(ligne.prestations)
+        ? ligne.prestations.filter((service): service is Formule["prestations"][number] => {
+            if (!service || typeof service !== "object") return false;
+            const valeur = service as Record<string, unknown>;
+            return (
+              typeof valeur.id === "string" &&
+              typeof valeur.code === "string" &&
+              typeof valeur.title === "string" &&
+              typeof valeur.is_active === "boolean"
+            );
+          })
+        : [],
+      prestations_tronque: ligne.prestations_tronque === true,
+      abonnements_total: typeof ligne.abonnements_total === "number" ? ligne.abonnements_total : 0,
+      abonnements_par_statut: Object.fromEntries(
+        Object.entries(
+          ligne.abonnements_par_statut && typeof ligne.abonnements_par_statut === "object"
+            ? (ligne.abonnements_par_statut as Record<string, unknown>)
+            : {},
+        ).filter((entree): entree is [string, number] => typeof entree[1] === "number"),
+      ),
+      abonnements_tronque: ligne.abonnements_tronque === true,
+    });
+  }
+  return { lignes, tronque: resultat.catalogue_tronque === true };
+}
+
+function brouillonDepuis(formule: Formule): Formulaire {
+  return {
+    id: formule.id,
+    code: formule.code,
+    name: formule.name,
+    description: formule.description ?? "",
+    prix: String(formule.price_cents / 100),
+    periode: formule.billing_interval,
+    jours_essai: String(formule.trial_days),
+    caracteristiques: formule.features.join("\n"),
+  };
+}
+
+export function AdminBillingFormules() {
+  const [formules, setFormules] = useState<Formule[]>([]);
+  const [tronque, setTronque] = useState(false);
+  const [formulaire, setFormulaire] = useState<Formulaire | null>(null);
+  const [chargement, setChargement] = useState(true);
+  const [ecriture, setEcriture] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<Formule | null>(null);
+
+  const relire = useCallback(async () => {
+    try {
+      const reponse = await fetch("/api/admin/agency/formules", { cache: "no-store" });
+      const corps = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        setErreur(typeof corps?.error === "string" ? corps.error : "Le catalogue des forfaits est momentanément indisponible.");
+        return;
+      }
+      const catalogue = lireFormules(corps);
+      setFormules(catalogue.lignes);
+      setTronque(catalogue.tronque);
+    } catch {
+      setErreur("Le catalogue des forfaits n’a pas pu être lu. Vérifiez la connexion, puis réessayez.");
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialisation = window.setTimeout(() => void relire(), 0);
+    return () => window.clearTimeout(initialisation);
+  }, [relire]);
+
+  async function enregistrer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!formulaire) return;
+    setEcriture(true);
+    setErreur(null);
+    const nom = formulaire.name.trim();
+    const code = formulaire.code.trim().toLowerCase();
+    const prix = Number(formulaire.prix);
+    const jours = Number(formulaire.jours_essai);
+    const caracteristiques = formulaire.caracteristiques
+      .split(/\r?\n/)
+      .map((ligne) => ligne.trim())
+      .filter(Boolean);
+
+    if (!nom || !Number.isFinite(prix) || prix < 0 || !Number.isInteger(prix) || !Number.isInteger(jours)) {
+      setErreur("Vérifiez le nom, le prix entier en F CFA et le nombre de jours d’essai.");
+      setEcriture(false);
+      return;
+    }
+    if (caracteristiques.length > 20) {
+      setErreur("Une formule peut porter 20 caractéristiques au maximum.");
+      setEcriture(false);
+      return;
+    }
+
+    const corps: Record<string, unknown> = {
+      kind: formulaire.id ? "formule_modifier" : "formule_creer",
+      code,
+      name: nom,
+      description: formulaire.description.trim(),
+      price_cents: Math.round(prix * 100),
+      billing_interval: formulaire.periode,
+      trial_days: jours,
+      caracteristiques,
+    };
+    if (formulaire.id) corps.id = formulaire.id;
+
+    try {
+      const reponse = await fetch("/api/admin/agency/formules", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(corps),
+      });
+      const resultat = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        setErreur(typeof resultat?.error === "string" ? resultat.error : "Le forfait n’a pas été enregistré.");
+        return;
+      }
+      setFormulaire(null);
+      await relire();
+    } catch {
+      setErreur("Le forfait n’a pas pu être enregistré. Vérifiez la connexion, puis réessayez.");
+    } finally {
+      setEcriture(false);
+    }
+  }
+
+  async function definirActif(formule: Formule, actif: boolean) {
+    setEcriture(true);
+    setErreur(null);
+    try {
+      const reponse = await fetch("/api/admin/agency/formules", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "formule_activer", id: formule.id, is_active: actif }),
+      });
+      const resultat = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        setErreur(typeof resultat?.error === "string" ? resultat.error : "L’état du forfait n’a pas été modifié.");
+        setConfirmation(null);
+        return;
+      }
+      setConfirmation(null);
+      await relire();
+    } catch {
+      setErreur("L’état du forfait n’a pas pu être modifié. Vérifiez la connexion, puis réessayez.");
+      setConfirmation(null);
+    } finally {
+      setEcriture(false);
+    }
+  }
+
+  return (
+    <article className="panel">
+      <div className={styles.entete}>
+        <div>
+          <h2>Forfaits de l’agence</h2>
+          <p className="muted">
+            Les changements de tarif s’appliquent aux prochaines factures. Les factures émises gardent leur montant d’origine.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={ecriture}
+          onClick={() => setFormulaire(formulaire ? null : { ...VIDE })}
+        >
+          {formulaire ? "Fermer" : "Créer un forfait"}
+        </button>
+      </div>
+
+      {erreur ? <p className="notice warning" role="alert">{erreur}</p> : null}
+      {tronque ? (
+        <p className="notice warning" role="status">
+          Le catalogue dépasse la limite d’affichage. Seules les premières formules sont visibles; le compte des prestations et abonnements l’indique aussi lorsqu’il est tronqué.
+        </p>
+      ) : null}
+
+      {formulaire ? (
+        <form className={`stack ${styles.formulaire}`} onSubmit={(event) => void enregistrer(event)}>
+          <h3>{formulaire.id ? "Modifier le forfait" : "Nouveau forfait"}</h3>
+          <div className={styles.grille}>
+            <label>
+              Code du forfait
+              <input
+                required
+                minLength={2}
+                maxLength={64}
+                pattern="[a-z0-9][a-z0-9_-]*"
+                value={formulaire.code}
+                disabled={Boolean(formulaire.id) || ecriture}
+                onChange={(event) => setFormulaire({ ...formulaire, code: event.target.value })}
+                placeholder={formulaire.id ? undefined : "ex: essentiel"}
+              />
+            </label>
+            <label>
+              Nom
+              <input
+                required
+                minLength={3}
+                maxLength={120}
+                value={formulaire.name}
+                disabled={ecriture}
+                onChange={(event) => setFormulaire({ ...formulaire, name: event.target.value })}
+              />
+            </label>
+            <label>
+              Prix par période (F CFA)
+              <input
+                required
+                type="number"
+                min={0}
+                max={1000000}
+                step={1}
+                value={formulaire.prix}
+                disabled={ecriture}
+                onChange={(event) => setFormulaire({ ...formulaire, prix: event.target.value })}
+              />
+            </label>
+            <label>
+              Période
+              <select
+                value={formulaire.periode}
+                disabled={ecriture}
+                onChange={(event) => setFormulaire({ ...formulaire, periode: event.target.value as Formulaire["periode"] })}
+              >
+                <option value="month">Mensuelle</option>
+                <option value="year">Annuelle</option>
+              </select>
+            </label>
+            <label>
+              Jours d’essai
+              <input
+                required
+                type="number"
+                min={0}
+                max={365}
+                step={1}
+                value={formulaire.jours_essai}
+                disabled={ecriture}
+                onChange={(event) => setFormulaire({ ...formulaire, jours_essai: event.target.value })}
+              />
+            </label>
+            <label className={styles.large}>
+              Description
+              <textarea
+                rows={3}
+                maxLength={2000}
+                value={formulaire.description}
+                disabled={ecriture}
+                onChange={(event) => setFormulaire({ ...formulaire, description: event.target.value })}
+              />
+            </label>
+            <label className={styles.large}>
+              Caractéristiques, une par ligne
+              <textarea
+                rows={5}
+                value={formulaire.caracteristiques}
+                disabled={ecriture}
+                onChange={(event) => setFormulaire({ ...formulaire, caracteristiques: event.target.value })}
+              />
+            </label>
+          </div>
+          <div className="actions">
+            <button type="submit" disabled={ecriture}>{ecriture ? "Enregistrement…" : "Enregistrer le forfait"}</button>
+            <button className="text-button" type="button" disabled={ecriture} onClick={() => setFormulaire(null)}>
+              Annuler
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {chargement && formules.length === 0 ? <Squelette lignes={4} colonnes={3} /> : null}
+      {!chargement && formules.length === 0 ? (
+        <EtatVide
+          titre="Aucun forfait enregistré."
+          description="Créez un forfait avec les tarifs et caractéristiques décidés par l’agence. Aucun tarif d’exemple n’est prérempli."
+        />
+      ) : null}
+
+      {formules.length > 0 ? (
+        <ul className={styles.liste}>
+          {formules.map((formule) => {
+            const statuts = Object.entries(formule.abonnements_par_statut)
+              .map(([statut, nombre]) => `${nombre} ${ETIQUETTES_STATUT[statut] ?? statut.toLowerCase()}`)
+              .join(" · ");
+            return (
+              <li key={formule.id} className={styles.ligne}>
+                <div className={styles.resume}>
+                  <div className={styles.nom}>
+                    <strong>{formule.name}</strong>
+                    <Badge ton={formule.is_active ? "vert" : "neutre"}>{formule.is_active ? "Proposé" : "Retiré"}</Badge>
+                  </div>
+                  <code>{formule.code}</code>
+                  {formule.description ? <p>{formule.description}</p> : null}
+                  <p className={styles.prix}>
+                    {formaterMontant(formule.price_cents, formule.currency)} / {formule.billing_interval === "year" ? "an" : "mois"}
+                    {formule.trial_days > 0 ? ` · essai ${formule.trial_days} jours` : " · sans essai"}
+                  </p>
+                  {formule.features.length > 0 ? <ul className={styles.caracteristiques}>{formule.features.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
+                  <p className="muted">
+                    {formule.abonnements_tronque
+                      ? "Au moins 2 000 abonnements; compte tronqué."
+                      : `${formule.abonnements_total} abonnement(s)`}
+                    {statuts ? ` · ${statuts}` : ""}
+                    {formule.prestations_tronque
+                      ? " · prestations couvertes en partie"
+                      : formule.prestations.length
+                        ? ` · couvre ${formule.prestations.map((service) => service.title).join(", ")}`
+                        : " · aucune prestation rattachée"}
+                  </p>
+                </div>
+                <div className={styles.actions}>
+                  <button
+                    className="text-button"
+                    type="button"
+                    disabled={ecriture}
+                    onClick={() => setFormulaire(brouillonDepuis(formule))}
+                  >
+                    Modifier
+                  </button>
+                  {formule.is_active ? (
+                    <button
+                      className="text-button danger"
+                      type="button"
+                      disabled={ecriture}
+                      onClick={() => setConfirmation(formule)}
+                    >
+                      Retirer
+                    </button>
+                  ) : (
+                    <button
+                      className="text-button"
+                      type="button"
+                      disabled={ecriture}
+                      onClick={() => void definirActif(formule, true)}
+                    >
+                      Réactiver
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      <Confirmation
+        ouvert={confirmation !== null}
+        titre="Retirer ce forfait du catalogue ?"
+        description={confirmation
+          ? `${confirmation.name} ne sera plus proposé aux nouvelles souscriptions. Les abonnements existants et les prestations liées gardent leur historique.`
+          : undefined}
+        libelleConfirmer="Retirer le forfait"
+        ton="rouge"
+        enCours={ecriture}
+        onConfirmer={() => {
+          if (confirmation) void definirActif(confirmation, false);
+        }}
+        onAnnuler={() => setConfirmation(null)}
+      />
+    </article>
+  );
+}

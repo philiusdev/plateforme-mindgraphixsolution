@@ -1290,6 +1290,15 @@ export async function PATCH(request: Request) {
     if (!facture) {
       return NextResponse.json({ error: "Facture introuvable." }, { status: 404 });
     }
+    if (payload.status === "paid" && !["open", "uncollectible"].includes(facture.status)) {
+      return NextResponse.json(
+        { error: facture.status === "paid" ? "Cette facture est déjà réglée." : "Seules les factures impayées peuvent être régularisées." },
+        { status: 409 },
+      );
+    }
+    if (payload.status !== "paid" && facture.status === "paid") {
+      return NextResponse.json({ error: "Une facture réglée ne peut plus changer de statut." }, { status: 409 });
+    }
     if (payload.paid_at && Date.parse(payload.paid_at) < Date.parse(facture.issued_at)) {
       return NextResponse.json(
         { error: `La date de règlement ne peut pas précéder l’émission de la facture ${facture.number}.` },
@@ -1301,6 +1310,7 @@ export async function PATCH(request: Request) {
       .from("billing_invoices")
       .update({ status: payload.status, paid_at: payload.paid_at })
       .eq("id", payload.id)
+      .eq("status", facture.status)
       .select("id,number,status,paid_at")
       .maybeSingle();
     if (error) {
@@ -1308,7 +1318,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Facture non modifiée." }, { status: 503 });
     }
     if (!apres) {
-      return NextResponse.json({ error: "Facture introuvable." }, { status: 404 });
+      return NextResponse.json({ error: "La facture a changé entre-temps. Rechargez la liste avant de réessayer." }, { status: 409 });
     }
 
     await journaliserAction(supabase, authorization.email, {

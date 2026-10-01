@@ -8,7 +8,7 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 
 | Système | Où | État |
 |---|---|---|
-| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 27 migrations sur le disque, de `202609280001` à `202610020002`. **Les 27 sont appliquées** sur la base commune, jusqu'à `202610020002`. `npm run migrations:verifier` confirme que la sonde et le dossier concordent, pas que la base est à jour — c'est `/api/health` qui le dit au serveur. |
+| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 29 migrations sur le disque, de `202609280001` à `202610030002`. **Les 27 premières sont appliquées** sur la base commune, jusqu'à `202610020002` selon le dernier état vérifié. `202610030001` et `202610030002` sont locales et en attente d'application; aucun SQL n'a été exécuté à distance pour ce travail. `npm run migrations:verifier` confirme que la sonde et le dossier concordent, pas que la base est à jour — c'est `/api/health` qui le dit au serveur. |
 | MGS Account (Système B) | même projet | tables, RLS, déclencheurs appliqués et testés |
 | Espace client | site vitrine, `/espace-client` | **fonctionnel en développement et en production** (SMTP Gmail en place) |
 | Connecteur agence (Système A) | dépôt à part | installé dans le template et Royal Shop, contrat à recopier (voir plus bas) |
@@ -42,6 +42,10 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 | `202609290015` | `demandes_prestations_agence` | demandes de prestations |
 | `202609290016` | `securiser_tickets` | durcissement des tickets |
 | `202609290017` | `agence_commune_et_bouton_flottant` | catalogue commun par tenant, bouton flottant |
+| `202610020001` | `admin_entreprise_et_passage_a_l_echelle` | journaux, pagination et mesures de console |
+| `202610020002` | `ecritures_atomiques_de_la_console` | création transactionnelle des factures et offres |
+| `202610030001` | `renouvellement_des_abonnements` | moteur périodique et route cron; **en attente sur la base** |
+| `202610030002` | `portail_des_abonnements` | démarrage idempotent d'un forfait et activation après règlement; **en attente sur la base** |
 
 **`202609290009` n'existe pas.** Aucun fichier ne porte ce numéro, et rien dans
 l'historique ne dit s'il a été annulé avant livraison ou s'il manque. Il n'a
@@ -56,9 +60,8 @@ npm run migrations:verifier
 
 Le script échoue si `DERNIERE_MIGRATION_ATTENDUE`, dans
 `app/api/health/route.ts`, ne correspond pas à la dernière migration livrée.
-C'est le contrôle qui manquait : la constante était restée à `202609290014`
-alors que le dépôt livre `017`, donc la sonde déclarait sain un déploiement
-arrêté avant l'agence commune.
+Elle vaut maintenant `202610030002`; la sonde restera rouge sur la base
+commune tant que les deux migrations d'octobre ne seront pas appliquées.
 
 Ce qui est réellement enregistré dans la base demande la base, et n'a pas été
 vérifié ici :

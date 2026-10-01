@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { lireCaracteristiques, type LignePlan } from "@/lib/agency-shared-contract";
 import { authenticateSite } from "@/lib/site-auth";
 import { situationFacturation } from "@/lib/billing/provider";
 
@@ -32,56 +33,112 @@ export async function GET(request: Request) {
   const indisponible = {
     site_name: site.name,
     subscription: null,
+    plans: [],
+    plans_truncated: false,
     unpaid_invoices: [],
     domain: null,
     portal_url: null,
     can_pay_online: false,
+    payment_endpoint: "/api/v1/billing/paiement",
+    billing_message: "La facturation n’est pas encore disponible pour cet espace.",
     billing_available: false,
   };
 
-  const { data: abonnements, error: erreurAbonnement } = await supabase
-    .from("billing_subscriptions")
-    .select(
-      "id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(code,name,price_cents,currency,billing_interval)",
-    )
-    .eq("tenant_id", tenantId)
-    .maybeSingle();
+  const [lectureAbonnement, lectureForfaits, lectureFactures] = await Promise.all([
+    supabase
+      .from("billing_subscriptions")
+      .select(
+        "id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at)",
+      )
+      .eq("tenant_id", tenantId)
+      .maybeSingle(),
+    supabase
+      .from("billing_plans")
+      .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("code", { ascending: true })
+      .limit(101),
+    supabase
+      .from("billing_invoices")
+      .select("id,number,status,amount_cents,currency,issued_at,due_at,period_start,period_end")
+      .eq("tenant_id", tenantId)
+      .in("status", ["open", "uncollectible"])
+      .order("due_at", { ascending: true }),
+  ]);
 
-  if (erreurAbonnement) {
-    if (["42P01", "42703", "PGRST204"].includes(erreurAbonnement.code ?? "")) {
-      return NextResponse.json(indisponible);
-    }
-    console.error("[mgs-api] Lecture de l'abonnement impossible.", erreurAbonnement);
+  const erreurSchema = [lectureAbonnement.error, lectureForfaits.error, lectureFactures.error].find(
+    (erreur) => erreur && ["42P01", "42703", "PGRST204"].includes(erreur.code ?? ""),
+  );
+  if (erreurSchema) return NextResponse.json(indisponible);
+
+  if (lectureAbonnement.error) {
+    console.error("[mgs-api] Lecture de l'abonnement impossible.", lectureAbonnement.error.message);
+    return NextResponse.json({ error: "Service momentanement indisponible" }, { status: 503 });
+  }
+  if (lectureForfaits.error) {
+    console.error("[mgs-api] Catalogue de forfaits illisible.", lectureForfaits.error.message);
+    return NextResponse.json({ error: "Service momentanement indisponible" }, { status: 503 });
+  }
+  if (lectureFactures.error) {
+    console.error("[mgs-api] Lecture des factures impossible.", lectureFactures.error.message);
     return NextResponse.json({ error: "Service momentanement indisponible" }, { status: 503 });
   }
 
-  const { data: factures, error: erreurFactures } = await supabase
-    .from("billing_invoices")
-    .select("id,number,status,amount_cents,currency,issued_at,due_at,period_start,period_end")
-    .eq("tenant_id", tenantId)
-    .in("status", ["open", "uncollectible"])
-    .order("due_at", { ascending: true });
+  const abonnements = lectureAbonnement.data;
+  const forfaitsBruts = lectureForfaits.data;
+  const factures = lectureFactures.data;
 
-  if (erreurFactures) {
-    console.error("[mgs-api] Lecture des factures impossible.", erreurFactures);
-    return NextResponse.json({ error: "Service momentanement indisponible" }, { status: 503 });
-  }
+  const forfaitsLus = Array.isArray(forfaitsBruts) ? forfaitsBruts : [];
+  const plans_truncated = forfaitsLus.length > 100;
+  const plans = forfaitsLus.slice(0, 100).map((brut) => {
+    const plan = brut as unknown as LignePlan;
+    return {
+      id: plan.id,
+      code: plan.code,
+      name: plan.name,
+      description: plan.description,
+      price_cents: plan.price_cents,
+      currency: plan.currency,
+      billing_interval: plan.billing_interval,
+      features: lireCaracteristiques(plan),
+      trial_days: plan.trial_days,
+    };
+  });
 
   const situation = situationFacturation();
 
   return NextResponse.json({
     site_name: site.name,
     subscription: abonnements
-      ? {
-          id: abonnements.id,
-          status: abonnements.status,
-          provider: abonnements.provider,
-          current_period_start: abonnements.current_period_start,
-          current_period_end: abonnements.current_period_end,
-          cancel_at_period_end: abonnements.cancel_at_period_end,
-          plan: abonnements.plan,
-        }
+      ? (() => {
+          const planBrut = Array.isArray(abonnements.plan) ? abonnements.plan[0] : abonnements.plan;
+          const plan = planBrut as unknown as (LignePlan & { id: string }) | null;
+          return {
+            id: abonnements.id,
+            status: abonnements.status,
+            provider: abonnements.provider,
+            current_period_start: abonnements.current_period_start,
+            current_period_end: abonnements.current_period_end,
+            cancel_at_period_end: abonnements.cancel_at_period_end,
+            plan: plan
+              ? {
+                  id: plan.id,
+                  code: plan.code,
+                  name: plan.name,
+                  description: plan.description,
+                  price_cents: plan.price_cents,
+                  currency: plan.currency,
+                  billing_interval: plan.billing_interval,
+                  features: lireCaracteristiques(plan),
+                  trial_days: plan.trial_days,
+                }
+              : null,
+          };
+        })()
       : null,
+    plans,
+    plans_truncated,
     unpaid_invoices: factures ?? [],
     // Un portail de self-service n'existe pas sans prestataire. On renvoie
     // explicitement que le paiement est manuel plutot qu'un lien mort.
