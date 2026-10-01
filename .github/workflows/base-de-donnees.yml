@@ -230,12 +230,25 @@ jobs:
             exit 1
           fi
 
-          # La reponse est relue, pas supposee. On verifie que le serveur a
-          # bien accepte les valeurs, en particulier que `smtp_pass` n'est pas
-          # revenu vide : c'est le symptome d'un secret mal pose, qui
-          # laissait le projet sur son SMTP interne sans lever d'alarme.
-          jq -e '.smtp_enabled == true and .smtp_admin_email != null and .smtp_pass != null' \
-            "$RUNNER_TEMP/smtp.json" > /dev/null
+          # La reponse est relue, pas supposee. La forme exacte renvoyee par
+          # l'API n'est pas garantie — le mot de passe n'est jamais renvoye en
+          # clair — donc on consigne d'abord tout ce qu'elle a repondu, avant
+          # toute validation. Sans cela, un echec de validation ne laisse
+          # qu'un code de sortie et rien pour comprendre.
+          {
+            echo "### Reponse brute de l'API de gestion (HTTP $HTTP)"
+            echo '```json'
+            jq . "$RUNNER_TEMP/smtp.json" 2>/dev/null || cat "$RUNNER_TEMP/smtp.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Le seul constat de reussite est l'etape suivante, qui interroge
+          # le projet. Ici on exige seulement que l'API n'ait pas refuse et
+          # n'ait pas renvoye une erreur malformee.
+          if jq -e '.error? or .code? or .message?' "$RUNNER_TEMP/smtp.json" > /dev/null 2>&1; then
+            echo "::error::L'API a renvoye une erreur (HTTP $HTTP)."
+            exit 1
+          fi
 
           {
             echo "### SMTP"
