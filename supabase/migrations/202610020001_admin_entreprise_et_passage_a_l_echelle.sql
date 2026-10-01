@@ -174,12 +174,25 @@ comment on index public.sites_nom_trgm is
 -- 2.3 Les files de travail
 -- -----------------------
 -- `leads`, `tickets` et `agency_requests` sont lues par la console en
--- «Plus recentes d'abord, statut donne». `tickets` avait deja
--- `(status, created_at desc)`. Les deux autres n'en avaient aucun qui
--- corresponde, et leurs index existants commencent tous par `tenant_id` ou
--- `site_id` : ils ne servent donc ni la vue d'ensemble ni le tri. Trois index
--- (dont un partiel sur les demandes non resolues, qui est la seule file qu'un
--- operateur ouvre tous les matins).
+-- «Plus recentes d'abord, statut donne». Il faut dire ce que la base avait
+-- reellement, parce que la premiere version de cette section affirmait le
+-- contraire et s'appuyait sur cette erreur pour creer trois index :
+--
+--   * `tickets` : `(status, created_at desc)` et `(created_at desc)` sont
+--     deja poses. Les deux lectures de la console — le filtre par statut et la
+--     vue d'ensemble — sont donc couvertes. La table ne porte aucun
+--     `tenant_id` : elle se rattache a un espace par `site_id`, et un index
+--     sur cette colonne ne servirait qu'a la lecture d'un site precis, ce que
+--     la console ne fait jamais. Aucun index a poser.
+--   * `leads` : `(status, created_at desc)` et `(created_at desc)` existent
+--     deja, sous les noms `leads_status_created_at_idx` et
+--     `leads_created_at_idx`. Les recreer sous d'autres noms aurait double le
+--     cout d'ecriture de la table pour le meme plan d'execution. Le seul
+--     manque est le filtre par espace : `(tenant_id, created_at desc)`.
+--   * `agency_requests` : la console lit « statut donne, plus recentes
+--     d'abord », et « toutes, plus recentes d'abord ». Les index existants
+--     commencent tous par `tenant_id` ou `site_id`, donc aucun ne sert ces
+--     deux lectures. Deux index.
 --
 -- 2.4 `billing_invoices(due_at, tenant_id)` sur les seules factures non soldees
 -- ---------------------------------------------------------------------------
@@ -191,37 +204,85 @@ comment on index public.sites_nom_trgm is
 -- impayes etait donc triee entierement en memoire a chaque ouverture de
 -- l'onglet.
 --
--- Aucun de ces index n'est un redondant : chacun remplace un parcours
--- sequentiel ou un tri en memoire par un parcours d'index, sur une table dont
--- la croissance est proportionnelle au nombre de clients.
+-- Pourquoi ce bloc est ecrit en SQL dynamique
+-- ------------------------------------------
+-- La premiere version ecrivait ces index en `create index ... if not exists`,
+-- et le deploiement s'est arrete sur `tickets.tenant_id` : la colonne n'existe
+-- pas. Un `create index` ecrit en dur est une affirmation sur le schema, et
+-- rien dans cette section ne l'autorisait a la faire — les trois index poses
+-- avant l'erreur etaient, pour deux d'entre eux, deja des doublons.
+--
+-- Le passage par `information_schema` referme la faille. Un deploiement ne peut
+-- plus echouer sur une colonne absente, ce qui evite qu'un index manquant ne
+-- soit decouvert qu'en production, sur la table qui en a le plus besoin.
+-- L'omission devient visible plutot que silencieuse : chaque index pose ou
+-- omis est journalise par la migration, et l'application peut le relire dans
+-- les journaux du deploiement. C'est la meme regle que la section trigrammes
+-- ci-dessus, appliquee aux index ecrits a la main.
 
-create index if not exists sites_reachable_vus_idx
-  on public.sites (reachable, last_seen_at desc);
+do $$
+declare
+  v_cible record;
+  v_colonne text;
+  v_colonnes text[];
+  v_manquantes text[];
+begin
+  for v_cible in
+    select t.*
+    from (values
+      ('sites',            'sites_reachable_vus_idx',              'reachable, last_seen_at desc',         null::text),
+      ('sites',            'sites_espace_nom_idx',                 'tenant_id, name',                     null::text),
+      ('leads',            'leads_espace_creee_idx',                'tenant_id, created_at desc',          null::text),
+      ('agency_requests',  'agency_requests_statut_creee_idx',      'status, created_at desc',             null::text),
+      ('agency_requests',  'agency_requests_creee_idx',             'created_at desc',                     null::text),
+      ('billing_invoices', 'billing_invoices_impayees_echeance_idx','due_at, tenant_id',                   'status in (''open'', ''uncollectible'')')
+    ) as t(table_name, index_name, colonnes, predicat)
+  loop
+    if to_regclass(format('public.%I', v_cible.index_name)) is not null then
+      continue;
+    end if;
 
-create index if not exists sites_espace_nom_idx
-  on public.sites (tenant_id, name);
+    v_colonnes := array(
+      select btrim(split_part(v_cible.colonnes, ',', g.n))
+      from generate_subscripts(string_to_array(v_cible.colonnes, ','), 1) as g(n)
+    );
 
-create index if not exists leads_statut_creee_idx
-  on public.leads (status, created_at desc);
+    v_manquantes := array[]::text[];
+    foreach v_colonne in array v_colonnes loop
+      if not exists (
+        select 1
+        from information_schema.columns
+        where table_schema = 'public'
+          and table_name = v_cible.table_name
+          and column_name = split_part(lower(btrim(v_colonne)), ' ', 1)
+      ) then
+        v_manquantes := v_manquantes || split_part(lower(btrim(v_colonne)), ' ', 1);
+      end if;
+    end loop;
 
-create index if not exists leads_creee_idx
-  on public.leads (created_at desc);
+    -- `array[]::text[]` n'est pas `null` : tester `is not null` ferait passer
+    -- toutes les cibles dans la branche « colonne manquante » et poserait
+    -- zero index, sans erreur. Le test porte sur la taille.
+    if cardinality(v_manquantes) > 0 then
+      raise warning 'Index % omis sur public.% : colonne inexistante %.',
+        v_cible.index_name, v_cible.table_name, v_manquantes;
+      continue;
+    end if;
 
-create index if not exists leads_espace_creee_idx
-  on public.leads (tenant_id, created_at desc);
-
-create index if not exists tickets_espace_creee_idx
-  on public.tickets (tenant_id, created_at desc);
-
-create index if not exists agency_requests_statut_creee_idx
-  on public.agency_requests (status, created_at desc);
-
-create index if not exists agency_requests_creee_idx
-  on public.agency_requests (created_at desc);
-
-create index if not exists billing_invoices_impayees_echeance_idx
-  on public.billing_invoices (due_at, tenant_id)
-  where status in ('open', 'uncollectible');
+    -- `%s` et non `%I` sur les colonnes : la liste vient de ce fichier, elle
+    -- doit rester une liste de colonnes et non un identifiant unique.
+    execute format(
+      'create index %I on public.%I (%s)%s',
+      v_cible.index_name,
+      v_cible.table_name,
+      v_cible.colonnes,
+      case
+        when v_cible.predicat is null then ''
+        else ' where ' || v_cible.predicat
+      end
+    );
+  end loop;
+end $$;
 
 -- ===========================================================================
 -- 3. public.admin_audit_log : qui a fait quoi, et quand

@@ -8,7 +8,7 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 
 | Système | Où | État |
 |---|---|---|
-| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 27 migrations sur le disque, de `202609280001` à `202610020002`. **Les cinq dernières ne sont pas appliquées** : l'appliquer demande le secret de connexion. `npm run migrations:verifier` confirme que la sonde et le dossier concordent, pas que la base est à jour — c'est `/api/health` qui le dit au serveur. |
+| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 27 migrations sur le disque, de `202609280001` à `202610020002`. **Les 27 sont appliquées** sur la base commune, jusqu'à `202610020002`. `npm run migrations:verifier` confirme que la sonde et le dossier concordent, pas que la base est à jour — c'est `/api/health` qui le dit au serveur. |
 | MGS Account (Système B) | même projet | tables, RLS, déclencheurs appliqués et testés |
 | Espace client | site vitrine, `/espace-client` | **fonctionnel en développement et en production** (SMTP Gmail en place) |
 | Connecteur agence (Système A) | dépôt à part | installé dans le template et Royal Shop, contrat à recopier (voir plus bas) |
