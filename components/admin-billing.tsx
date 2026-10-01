@@ -56,7 +56,13 @@ import { formaterMontant } from "@/lib/agency-shared-contract";
  * n'est pas une confirmation.
  */
 
-export type PlanFacturation = {
+/**
+ * Une formule, telle que `/api/admin?sections=billing` la renvoie.
+ *
+ * Local a cet onglet : le panneau des formules lit la meme table par une autre
+ * route, qui renvoie la forme du contrat — voir `admin-billing-formules.tsx`.
+ */
+type PlanFacturation = {
   id: string;
   code: string;
   name: string;

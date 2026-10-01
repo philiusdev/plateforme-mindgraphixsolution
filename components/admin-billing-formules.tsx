@@ -3,16 +3,32 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Badge, Confirmation, EtatVide, Squelette } from "@/components/ui";
-import type { PlanFacturation } from "@/components/admin-billing";
-import { formaterMontant } from "@/lib/agency-shared-contract";
+import { decrireStatutAbonnement, formaterTarif, type LignePlan } from "@/lib/agency-shared-contract";
 import styles from "./admin-billing-formules.module.css";
 
-type Formule = PlanFacturation & {
+/**
+ * Une formule et ce que l'agent doit savoir avant de la toucher.
+ *
+ * La formule elle-meme est `LignePlan` du contrat partage, sans type local
+ * pour la recopier : c'est cette meme forme que `formulerTarif` et
+ * `decrireStatutAbonnement` savent lire, et que la route renvoie. Les champs
+ *rajoutes par le panneau portent tous sur la lecture qu'il fait, pas sur la
+ * formule.
+ */
+type Formule = LignePlan & {
   prestations: { id: string; code: string; title: string; is_active: boolean }[];
   prestations_tronque: boolean;
   abonnements_total: number;
   abonnements_par_statut: Record<string, number>;
   abonnements_tronque: boolean;
+  /**
+   * Le plafond que la route a applique au compte, et qu'elle renvoie pour que
+   * ce panneau n'ait pas son propre chiffre : le message « au moins N
+   * abonnements » doit venir de la lecture qui a ete coupee, pas d'une constante
+   * recopiee dans un composant — elle serait fausse des la premiere hausse du
+   * plafond, sans que rien ne le dise.
+   */
+  abonnements_plafond: number;
 };
 
 type Formulaire = {
@@ -37,15 +53,6 @@ const VIDE: Formulaire = {
   caracteristiques: "",
 };
 
-const ETIQUETTES_STATUT: Record<string, string> = {
-  trialing: "Essai",
-  active: "Actif",
-  past_due: "En retard",
-  canceled: "Résilié",
-  unpaid: "Non réglé",
-  incomplete: "Incomplet",
-};
-
 function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
   if (!brut || typeof brut !== "object") return { lignes: [], tronque: false };
   const resultat = brut as { formules?: unknown; catalogue_tronque?: unknown };
@@ -63,7 +70,7 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
     ) {
       continue;
     }
-    const plan: PlanFacturation = {
+    const plan: LignePlan = {
       id: ligne.id,
       code: ligne.code,
       name: ligne.name,
@@ -75,6 +82,7 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
       trial_days: typeof ligne.trial_days === "number" ? ligne.trial_days : 0,
       is_active: ligne.is_active === true,
       sort_order: typeof ligne.sort_order === "number" ? ligne.sort_order : 0,
+      created_at: typeof ligne.created_at === "string" ? ligne.created_at : "",
     };
     lignes.push({
       ...plan,
@@ -100,6 +108,8 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
         ).filter((entree): entree is [string, number] => typeof entree[1] === "number"),
       ),
       abonnements_tronque: ligne.abonnements_tronque === true,
+      abonnements_plafond:
+        typeof ligne.abonnements_plafond === "number" && ligne.abonnements_plafond > 0 ? ligne.abonnements_plafond : 0,
     });
   }
   return { lignes, tronque: resultat.catalogue_tronque === true };
@@ -362,8 +372,11 @@ export function AdminBillingFormules() {
       {formules.length > 0 ? (
         <ul className={styles.liste}>
           {formules.map((formule) => {
+            // Les libelles viennent de `decrireStatutAbonnement`, comme sur les
+            // sites clients : un statut ecrit ici serait inevitably le premier
+            // des deux a diverger.
             const statuts = Object.entries(formule.abonnements_par_statut)
-              .map(([statut, nombre]) => `${nombre} ${ETIQUETTES_STATUT[statut] ?? statut.toLowerCase()}`)
+              .map(([statut, nombre]) => `${nombre} ${decrireStatutAbonnement(statut).toLowerCase()}`)
               .join(" · ");
             return (
               <li key={formule.id} className={styles.ligne}>
@@ -375,13 +388,16 @@ export function AdminBillingFormules() {
                   <code>{formule.code}</code>
                   {formule.description ? <p>{formule.description}</p> : null}
                   <p className={styles.prix}>
-                    {formaterMontant(formule.price_cents, formule.currency)} / {formule.billing_interval === "year" ? "an" : "mois"}
+                    {/* `formaterTarif` porte le montant, la devise et la
+                        periode, et dit « Inclus » pour une formule gratuite au
+                        lieu d'annoncer un prix de zero. */}
+                    {formaterTarif(formule)}
                     {formule.trial_days > 0 ? ` · essai ${formule.trial_days} jours` : " · sans essai"}
                   </p>
                   {formule.features.length > 0 ? <ul className={styles.caracteristiques}>{formule.features.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
                   <p className="muted">
                     {formule.abonnements_tronque
-                      ? "Au moins 2 000 abonnements; compte tronqué."
+                      ? `Au moins ${formule.abonnements_plafond} abonnements; compte tronqué.`
                       : `${formule.abonnements_total} abonnement(s)`}
                     {statuts ? ` · ${statuts}` : ""}
                     {formule.prestations_tronque

@@ -166,6 +166,13 @@ type FormuleAdmin = LignePlan & {
   abonnements_par_statut: Record<string, number>;
   /** Le compte des abonnements est coupe : il sous-estime, il ne ment pas. */
   abonnements_tronque: boolean;
+  /**
+   * Le plafond que la route a applique, renvoye pour que l'ecran n'ait pas son
+   * propre chiffre. « Au moins N abonnements » doit venir de la lecture qui a
+   * ete coupee : un N recopie dans un composant devient faux a la premiere
+   * hausse du plafond, et rien ne le signale.
+   */
+  abonnements_plafond: number;
 };
 
 type ReponseFormules = {
@@ -328,6 +335,7 @@ export async function GET(request: Request) {
         abonnements_total: abonnements_lus > ABONNEMENTS_LUS_MAX ? 0 : Object.values(par_statut).reduce((total, nombre) => total + nombre, 0),
         abonnements_par_statut: par_statut,
         abonnements_tronque: abonnements_tronques,
+        abonnements_plafond: ABONNEMENTS_LUS_MAX,
       };
     }),
   };
