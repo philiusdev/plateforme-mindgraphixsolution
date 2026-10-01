@@ -27,9 +27,9 @@ node_modules
 .env*
 !.env.example
 
-supabase
-docs
-scripts
+/supabase
+/docs
+/scripts
 
 *.md
 !README.md
