@@ -4,7 +4,9 @@ import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { situationFacturation } from "@/lib/billing/provider";
-import { enregistrerProbes, siteEstActif } from "@/lib/site-availability";
+import { enregistrerProbes, siteEstActif, FENETRE_ACTIVITE_MS } from "@/lib/site-availability";
+import { journaliserAction } from "@/lib/admin-journal";
+import { resoudreIdentites, type EtatIdentite } from "@/lib/admin-membres-cache";
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("site"), id: z.string().uuid(), name: z.string().trim().min(2).max(120) }),
@@ -93,75 +95,910 @@ function clientTenant(schema: string) {
   return client;
 }
 
-/**
- * Registre des appartenances, groupe par espace.
+/* ========================================================================= *
+ * LA LECTURE DU TABLEAU DE BORD : UN COUT CONSTANT
  *
- * Lu a part et volontairement tolerant : la fonction `admin_roster` n'existe
- * qu'apres la migration des administrateurs par site. Sans elle — base encore
- * en cours de mise a niveau — l'onglet doit simplement rester vide, pas mettre
- * tout le tableau de bord hors service.
+ * Cette page est la seule qui frequente TOUTE la plateforme. Elle doit donc
+ * repondre en un cout independant de la taille de la base. Ce qui etait fait,
+ * et ce qui est fait maintenant, se resume en quatre nombres :
+ *
+ *   - `tenants` et `sites` etaient lus SANS LIMITE, tries par nom, et
+ *     serialises dans un seul `NextResponse.json` : a 10 000 sites, la reponse
+ *     portait 20 000 lignes, plus 10 000 objets `commerce`, et le navigateur
+ *     faisait 10 000 × 10 000 comparaisons pour les rendre ;
+ *   - `open_leads` et `open_tickets` etaient comptes sur des tableaux DEJA
+ *     tronques a 50 lignes : « 50 demandes a traiter » s'affichait pour 50
+ *     comme pour 50 000 demandes en attente. C'etait un defaut de VALEUR,
+ *     pas de vitesse ;
+ *   - `billing_subscriptions` et `billing_invoices` etaient lus en entier,
+ *     avec deux jointures imbriquees, pour produire un resume et une liste de
+ *     factures impayees ;
+ *   - `admin_roster()` faisait un `LEFT JOIN` de tous les tenants sur
+ *     `auth.users`, sans limite, et le client le reparcourait une fois par
+ *     tenant.
+ *
+ * La reponse est donc decoupee en SECTIONS. Chacune est bornee, les deux
+ * listes longues sont paginees cote serveur, et `?sections=` permet de ne
+ * redemander que ce qu'une action a reellement change : corriger dix tickets
+ * ne relit plus dix fois toute la plateforme.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUE CETTE ROUTE REFUSE DESORMAIS, PARCE QUE LES MESURES L'ONT PROUVE
+ * ---------------------------------------------------------------------------
+ *
+ *   1. Une ECRITURE QUI N'ANNONCE PAS. `update().eq("id", id)` sans `select()`
+ *      renvoie `{ok: true}` meme quand zero ligne n'a bouge : l'ecran affichait
+ *      « enregistre » sans qu'une colonne n'ait change. Toute mise a jour passe
+ *      desormais par `.select()` et repond 404 quand la ligne n'existe pas.
+ *   2. UNE MUTATION SANS TRACE. Suspendre un espace, encaisser une facture,
+ *      nommer ou retirer un membre ne laissait rien : `admin_audit_log` (migration
+ *      202610020001) note maintenant chaque modification d'etat, avec la valeur
+ *      avant et apres, via l'unique porte `journaliser_action()`.
+ *   3. UNE ECRITURE EN PLUSIEURS REQUETES. Creer une facture etait cinq
+ *      requetes — reglages, offre, numero, abonnement, facture, ligne — dont
+ *      l'echec de la derniere laissait une creance sans detail, et un rejeu en
+ *      creait une seconde. Les deux ecritures consequences de cette route
+ *      passent par `creer_facture()` et `creer_offre()` (migration
+ *      202610020002), donc dans une seule transaction SQL.
+ *   4. UN TRI CONCATENE A LA CHAINE. Une valeur de tri venue de l'URL est
+ *      refusee par une liste blanche et n'atteint jamais la requete : le
+ *      `order()` recoit une colonne d'une liste fermee, jamais une chaine.
+ *   5. LE SEPTIEME ALLER-RETOUR DU BANDEAU. Les sept mesures du bandeau
+ *      passent par `mesures_plateforme(p_seuil)`, en une requete, sur des
+ *      colonnes indexees. Le seuil vient toujours de `FENETRE_ACTIVITE_MS` :
+ *      la fenetre d'activite s'ecrit a un seul endroit dans le depot.
+ *
+ * Ce qui reste hors de portee de cette route, et non par oubli : le tri des
+ * factures impayees et des factures par numero ne profite d'aucun index, donc
+ * la base trie en memoire. Un index se pose par migration. Ce qui est pose est
+ * dit ici, et `verifier-migrations` le controle.
+ * ========================================================================= */
+
+/** Sections que le GET sait produire. Cette liste fait autorite : `?sections=`. */
+const SECTIONS = ["metrics", "sites", "tenants", "commerce", "leads", "tickets", "announcements", "offres", "admins", "billing"] as const;
+type Section = (typeof SECTIONS)[number];
+
+/**
+ * Bornes de pagination, calquees sur la file des demandes de l'agence
+ * (`/api/admin/agency/requests`) : meme modele, memes bornes, meme robustesse.
+ *
+ * Vingt lignes par page suffisent a un ecran de console et tiennent la reponse
+ * sous quelques dizaines de kilo-octets. Cent est le maximum qu'un appel
+ * accepte : au-dela, la page cesse d'etre lisible, et chaque ligne de plus
+ * coute une sonde de joignabilite de plus.
  */
-async function lireRegistreAdmins(supabase: SupabaseClient<any, any, any>) {
-  const { data, error } = await supabase.rpc("admin_roster");
+const TAILLE_PAGE_PAR_DEFAUT = 20;
+const TAILLE_PAGE_MAX = 100;
+const PAGE_MAX = 10_000;
+const RECHERCHE_MAX = 120;
+
+/**
+ * Lignes de catalogue renvoyees au maximum.
+ *
+ * Un catalogue se lit en entier, mais il ne se lit pas « par accident » : une
+ * table `agency_offers` ou `billing_plans` qui recoit une ligne par jour se
+ * trouve, apres trois ans, a dix mille lignes envoyees dans un ecran qui en
+ * montre cinq. Le nombre de references d'un catalogue est une decision
+ *Editoriale, pas une donnee qui croit toute seule.
+ *
+ * Cent lignes sont un catalogue credible pour une agence, et la borne est
+ * annoncee quand elle mord : `count: "exact"` est demande pour pouvoir dire
+ * combien de lignes ont ete laissees derriere, plutot que de laisser croire
+ * que le catalogue s'arrete a la centieme.
+ */
+const PLAFOND_CATALOGUE = 100;
+
+const pagination = z.object({
+  page: z.coerce
+    .number({ error: "Page invalide." })
+    .int("Page invalide.")
+    .min(1, "Page invalide.")
+    .max(PAGE_MAX, "Page invalide.")
+    .default(1),
+  taille: z.coerce
+    .number({ error: "Taille de page invalide." })
+    .int("Taille de page invalide.")
+    .min(1, "Taille de page invalide.")
+    .max(TAILLE_PAGE_MAX, `${TAILLE_PAGE_MAX} lignes au maximum par page.`)
+    .default(TAILLE_PAGE_PAR_DEFAUT),
+});
+
+/**
+ * Filtres des sites.
+ *
+ * L'etat d'une boutique est un MOT DANS LA BASE, jamais une valeur recalculee
+ * ici : `reachable` porte le dernier test de joignabilite, `last_seen_at` le
+ * dernier appel de l'API. Filtrer dessus reste donc exact, et la condition se
+ * lit en SQL — c'est la seule facon d'obtenir un `total` juste, un filtre
+ * applique en JavaScript apres coup ne compte que la page qu'il a sous les
+ * yeux.
+ */
+/**
+ * Colonnes de tri acceptees pour les sites et les espaces.
+ *
+ * Un tri construit en concatenant une valeur venue de l'URL est une injection :
+ * la chaine part en base et non dans un `enum`, donc PostgREST la transmet telle
+ * quelle a Postgres. Elle separe par `,` et `.` dans le filtre `order=`, ce qui
+ * permet d'ajouter une colonne, de contourner un filtre, ou d'ecrire dans une
+ * autre table — et le nom d'une colonne ne se devine pas, il se cherche.
+ *
+ * La parade ici n'est pas un echappement, c'est un ENSEMBLE FERMÉ : ces listes
+ * portent toutes les colonnes que l'ecran sait trier. La valeur sortie du
+ * schema est de type `TriSites`, donc `.order(filtres.tri)` ne peut rien
+ * transmettre d'autre — le compilateur le garantit, pas une condition
+ * `if`.
+ *
+ * Ce qui n'est pas dans la liste doit donc etre traite comme une erreur de
+ * saisie visible, jamais comme un tri par defaut silencieux : un operateur qui
+ * trie sur une colonne inexistante doit l'apprendre.
+ *
+ * Ce que ces colonnes coûtent, dit franchement : `sites(name)` et
+ * `tenants(name)` sont indexes, donc ces tris-la sont des parcours d'index.
+ * `(reachable, last_seen_at desc)` sert le tri par `last_seen_at` LORSQUE le
+ * filtre fixe `reachable` — sans lui, l'index ne peut pas etre utilise pour un
+ * tri global. Enfin aucun index ne porte `created_at` : ces tris-la, et le tri
+ * par `reachable` seul, se font en tri memoire. C'est assume et annonce plutot
+ * que masque : les index supplementaires se posent par migration, et
+ * `verifier-migrations` est la que l'on vient le dire.
+ */
+const TRIS_SITES = ["name", "last_seen_at", "reachable", "created_at"] as const;
+const TRIS_TENANTS = ["name", "status", "created_at"] as const;
+type TriSites = (typeof TRIS_SITES)[number];
+type TriTenants = (typeof TRIS_TENANTS)[number];
+
+/** Sens de tri. Un sens inconnu est refuse, pas lu comme `asc`. */
+const triSite = z.enum(TRIS_SITES, { error: "Tri des sites inconnu." });
+const triTenant = z.enum(TRIS_TENANTS, { error: "Tri des espaces inconnu." });
+const sensTri = z.enum(["asc", "desc"], { error: "Sens de tri inconnu." });
+
+const filtresSites = pagination.extend({
+  q: z.string().trim().max(RECHERCHE_MAX, "Recherche trop longue.").optional(),
+  statut: z
+    .enum(["joignable", "injoignable", "inconnu", "actif", "sans-visite", "jamais-appele"], {
+      error: "État de boutique inconnu.",
+    })
+    .optional(),
+  tri: triSite.default("name"),
+  sens: sensTri.default("asc"),
+});
+
+const filtresTenants = pagination.extend({
+  q: z.string().trim().max(RECHERCHE_MAX, "Recherche trop longue.").optional(),
+  statut: z.enum(["active", "suspended"], { error: "État d’espace inconnu." }).optional(),
+  tri: triTenant.default("name"),
+  sens: sensTri.default("asc"),
+});
+
+/**
+ * Pagination des factures impayees.
+ *
+ * Elle vit a part du schema general pour une raison de forme : la section
+ * facture partage sa page avec la liste des abonnements, et l'onglet de
+ * facturation doit pouvoir faire defiler les factures sans faire dependre le
+ * reste de la section de la meme page. Deux paginations dans une meme section
+ * sont deux enveloppe independantes, pas deux tranches d'une seule.
+ */
+const paginationFacturation = z.object({
+  billing_page: z.coerce
+    .number({ error: "Page des factures invalide." })
+    .int("Page des factures invalide.")
+    .min(1, "Page des factures invalide.")
+    .max(PAGE_MAX, "Page des factures invalide.")
+    .default(1),
+  billing_taille: z.coerce
+    .number({ error: "Taille de page des factures invalide." })
+    .int("Taille de page des factures invalide.")
+    .min(1, "Taille de page des factures invalide.")
+    .max(TAILLE_PAGE_MAX, `${TAILLE_PAGE_MAX} factures au maximum par page.`)
+    .default(TAILLE_PAGE_PAR_DEFAUT),
+});
+
+type FiltresSites = z.infer<typeof filtresSites>;
+type FiltresTenants = z.infer<typeof filtresTenants>;
+type FiltresFacturation = z.infer<typeof paginationFacturation>;
+
+/** Enveloppe de page : une liste ne ment pas sur ce qu'elle ne montre pas. */
+type Pagination = { page: number; taille: number; total: number; pages: number };
+
+/**
+ * Les sept mesures du bandeau.
+ *
+ * Chacune est un `count(*)` sur la table entiere, jamais la longueur d'un
+ * tableau. Une mesure illisible vaut `null` et non `0` : un zero de
+ * remplacement ferait croire a une plateforme vide, alors qu'on n'en sait rien.
+ * C'est le meme parti pris que la route de sante.
+ */
+type Mesures = {
+  active_tenants: number | null;
+  total_sites: number | null;
+  live_sites: number | null;
+  unreachable_sites: number | null;
+  idle_sites: number | null;
+  open_leads: number | null;
+  open_tickets: number | null;
+};
+
+type LigneTenant = { id: string; slug: string; name: string; status: string; created_at: string };
+
+type LigneSite = {
+  id: string;
+  name: string;
+  url: string | null;
+  last_seen_at: string | null;
+  template_version: string;
+  probed_at: string | null;
+  reachable: boolean | null;
+  tenant: { name: string; slug: string } | { name: string; slug: string }[] | null;
+};
+
+type Membre = {
+  tenant_id: string;
+  user_id: string;
+  email: string | null;
+  role: string | null;
+  confirmed: boolean | null;
+  joined_at: string | null;
+  /**
+   * Etat de l'identite, dit explicitement.
+   *
+   * `connue` : l'adresse est connue, `confirmed` dit si le compte est actif ;
+   * `inconnue` : l'API d'authentification repond que ce compte n'existe pas ;
+   * `non_resolue` : la lecture n'a pas abouti (plafond atteint, table de cache
+   * absente, reseau en panne). C'est le seul etat qui se voit : l'ecran peut
+   * alors distinguer « on ne sait pas » de « il n'y a pas de compte ».
+   */
+  identite: EtatIdentite;
+};
+
+/** Parametre d'URL non vide, ou `undefined` pour laisser la valeur par defaut. */
+function parametre(url: URL, cle: string): string | undefined {
+  const valeur = url.searchParams.get(cle)?.trim();
+  return valeur ? valeur : undefined;
+}
+
+/** Premier message d'une erreur de filtres, en francais. */
+function messageErreur(erreur: z.ZodError, repli: string): string {
+  return erreur.issues[0]?.message ?? repli;
+}
+
+/**
+ * Sections demandees, ou `null` pour « tout ».
+ *
+ * L'absence du parametre signifie « le tableau de bord complet » : c'est le
+ * premier chargement, et le seul cas ou toutes les sections voyagent ensemble.
+ * Une valeur inconnue est refusee plutot qu'ignoree : une faute de frappe
+ * silencieuse se traduirait par un onglet vide que personne ne sait expliquer.
+ */
+function lireSections(url: URL) {
+  const brut = parametre(url, "sections");
+  if (!brut) return { ok: true as const, sections: null };
+  const demandees = brut.split(",").map((item) => item.trim()).filter(Boolean);
+  if (!demandees.length) return { ok: false as const, message: "Sections invalides." };
+  const inconnue = demandees.find((item) => !SECTIONS.includes(item as Section));
+  if (inconnue) return { ok: false as const, message: `Section inconnue : ${inconnue}.` };
+  return { ok: true as const, sections: new Set(demandees as Section[]) };
+}
+
+/**
+ * Motif de recherche, rendu inoffensif.
+ *
+ * Deux familles de caracteres sont traitees, chacune pour une raison :
+ *
+ *   `%` et `_`   jokers de LIKE : « 100 % » ne doit pas remonter toutes les
+ *                lignes de la table. Un antislash suffit, c'est le caractere
+ *                d'echappement de LIKE ;
+ *   `,` `(` `)` `"`  grammaire du filtre `or=` de PostgREST, qui est coupe au
+ *                niveau de la virgule et compte les parentheses. Ces caracteres
+ *                sont REMPLACES, pas echappes : le serveur coupe avant que LIKE
+ *                ne les voie, un antislash ne protegerait donc rien et polluerait
+ *                le motif. Un espace ne coupe rien et ne rapproche pas deux mots
+ *                qui n'etaient pas voisins.
+ *
+ * La recherche reste volontairement un `ilike '%terme%'` sur le nom et l'adresse
+ * de TOUS les sites, et c'est un choix assume : un motif encadre de jokers ne
+ * peut pas servir un index B-tree — celui-ci ne cherche qu'un prefixe — donc la
+ * base balaie la colonne. A 10 000 sites, ce balayage coute quelques
+ * millisecondes, et il n'est paye que par un usage d'administrateur qui
+ * filtre pour trouver UN espace. Un index trigramme le rendrait consultable,
+ * mais il se cree par une migration, donc hors de portee de cette route ; le
+ * plafond de taille de page borne de toute facon le resultat, donc la memoire
+ * de la reponse comme le travail du navigateur.
+ */
+function echapperRecherche(valeur: string): string {
+  return valeur
+    .replace(/[,()"'`\\]/g, " ")
+    .replace(/[%_]/g, (caractere) => `\\${caractere}`);
+}
+
+/**
+ * Jointure ramenee a une ligne.
+ *
+ * PostgREST renvoie un objet pour une relation many-to-one et un tableau des
+ * qu'il doute de la cardinalite. Les deux formes sont traitees ici, une fois,
+ * plutot que dans chaque lecture.
+ */
+function joint<Ligne extends object>(valeur: Ligne | Ligne[] | null | undefined): Ligne | null {
+  if (valeur === null || valeur === undefined) return null;
+  return Array.isArray(valeur) ? (valeur[0] ?? null) : valeur;
+}
+
+/** Enveloppe de page : le total exact compte, et la page jamais au-dela du total. */
+function enveloppe(page: number, taille: number, total: number | null, affichees: number) {
+  const effectif = total ?? affichees;
+  return { page, taille, total: effectif, pages: Math.max(1, Math.ceil(effectif / taille)) };
+}
+
+/**
+ * Les espaces, une page.
+ *
+ * Cette lecture alimente quatre sections : la liste des sites a besoin de ses
+ * noms pour nommer son client, `commerce` pour ses compteurs de boutique,
+ * `admins` pour son registre, `billing` pour ses abonnements. Une seule
+ * requete les sert toutes : c'est elle qui borne le cout de l'ensemble.
+ */
+async function lireTenants(supabase: SupabaseClient<any, any, any>, filtres: FiltresTenants) {
+  let requete = supabase.from("tenants").select("id,slug,name,status,created_at", { count: "exact" });
+  if (filtres.q) {
+    const motif = `%${echapperRecherche(filtres.q)}%`;
+    requete = requete.or(`name.ilike.${motif},slug.ilike.${motif}`);
+  }
+  if (filtres.statut) requete = requete.eq("status", filtres.statut);
+
+  const debut = (filtres.page - 1) * filtres.taille;
+  const { data, error, count } = await requete
+    // `filtres.tri` sort de la liste blanche du schema : c'est une colonne
+    // d'un ensemble ferme, jamais une chaine venue de l'URL. Le second `order`
+    // n'est pas du decor : sans departage par `id`, deux espaces homonymes
+    // peuvent changer de page d'une requete a l'autre, et l'operateur voit une
+    // ligne disparaitre alors qu'elle existe toujours.
+    .order(filtres.tri, { ascending: filtres.sens === "asc", nullsFirst: false })
+    .order("id", { ascending: true })
+    .range(debut, debut + filtres.taille - 1);
   if (error) {
-    console.error("[mgs-admin] Registre des administrateurs indisponible.", error.message);
-    return [];
+    console.error("[mgs-admin] Espaces illisibles.", error.message);
+    throw new Error("ESPACES_ILLISIBLES");
+  }
+  const lignes = (data ?? []) as LigneTenant[];
+  return { lignes, pagination: enveloppe(filtres.page, filtres.taille, count, lignes.length) };
+}
+
+/**
+ * Les sites, une page, et le test de joignabilite de CETTE page.
+ *
+ * Le test porte sur les lignes affichees, jamais sur la base entiere : c'est
+ * lui qui rend la liste vivante, et il a un budget de temps comme un nombre de
+ * sondes en vol. Mesurer dix mille boutiques a chaque ouverture serait la
+ * maniere la plus courte de ne jamais repondre.
+ *
+ * Le nom du client vient de la jointure, et non d'une recherche dans la liste
+ * des espaces : cette liste est desormais paginee, donc le client d'un site
+ * affiche n'est plus forcement dans la reponse — et le navigateur affichait
+ * « Client » a la place de son nom.
+ */
+async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: FiltresSites) {
+  const debut = (filtres.page - 1) * filtres.taille;
+  const seuilActivite = new Date(Date.now() - FENETRE_ACTIVITE_MS).toISOString();
+
+  let requete = supabase
+    .from("sites")
+    .select("id,name,url,last_seen_at,template_version,probed_at,reachable,tenant:tenants(name,slug)", { count: "exact" });
+  if (filtres.q) {
+    const motif = `%${echapperRecherche(filtres.q)}%`;
+    requete = requete.or(`name.ilike.${motif},url.ilike.${motif}`);
+  }
+  // Un seul `or=` par requete : PostgREST n'en accepte qu'un, et la recherche
+  // l'occupe deja. D'ou des etats qui sont chacun UNE seule comparaison — dont
+  // « jamais appele », separe de « sans visite », parce que « pas d'appel
+  // recent » se dit `IS NULL` OU `< seuil`, donc deux conditions.
+  switch (filtres.statut) {
+    case "joignable":
+      requete = requete.eq("reachable", true);
+      break;
+    case "injoignable":
+      requete = requete.eq("reachable", false);
+      break;
+    case "inconnu":
+      requete = requete.is("reachable", null);
+      break;
+    case "actif":
+      requete = requete.gte("last_seen_at", seuilActivite);
+      break;
+    case "sans-visite":
+      requete = requete.lt("last_seen_at", seuilActivite);
+      break;
+    case "jamais-appele":
+      requete = requete.is("last_seen_at", null);
+      break;
+  }
+
+  const { data, error, count } = await requete
+    // Meme garantie qu'`id` pour les espaces : la colonne sort de la liste
+    // blanche, donc elle ne peut pas etre une chaine concatenee depuis l'URL.
+    .order(filtres.tri, { ascending: filtres.sens === "asc", nullsFirst: false })
+    .order("id", { ascending: true })
+    .range(debut, debut + filtres.taille - 1);
+  if (error) {
+    console.error("[mgs-admin] Sites illisibles.", error.message);
+    throw new Error("SITES_ILLISIBLES");
+  }
+  const sites = (data ?? []) as unknown as LigneSite[];
+
+  // Deux grandeurs distinctes, et non un seul « en ligne / hors ligne ».
+  //
+  //   joignable : l'adresse publique de la boutique repond-elle ? C'est ce que
+  //               le client vit. C'est la seule question qui merite le mot
+  //               « en ligne ».
+  //   actif     : la boutique a-t-elle appele l'API recemment ? C'est une
+  //               mesure d'activite. Une boutique joignable mais inactive
+  //               n'est pas une panne : c'est une boutique sans visiteur.
+  //
+  // L'ancien etat unique confondait les deux, d'ou l'affichage de boutiques
+  // parfaitement fonctionnelles comme eteintes des qu'elles n'avaient pas eu
+  // de visite depuis deux heures.
+  const probes = await enregistrerProbes(
+    sites.map((site) => ({ id: site.id, url: site.url, probed_at: site.probed_at, reachable: site.reachable })),
+  );
+  const etatsParSite = new Map(probes.map((probe) => [probe.siteId, probe.etat]));
+  const maintenant = Date.now();
+  const lignes = sites.map((site) => ({
+    id: site.id,
+    name: site.name,
+    tenant: joint(site.tenant),
+    url: site.url,
+    last_seen_at: site.last_seen_at,
+    template_version: site.template_version,
+    joignable: etatsParSite.get(site.id) ?? "inconnu",
+    actif: siteEstActif(site.last_seen_at, maintenant),
+  }));
+  return { lignes, pagination: enveloppe(filtres.page, filtres.taille, count, lignes.length) };
+}
+
+/**
+ * Les sept mesures du bandeau, en un aller-retour.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI UNE FONCTION SQL, ALORS QUE SEPT `count(*)` ETAIENT HONNETES
+ * ---------------------------------------------------------------------------
+ * Chaque `count(*)` seul ne coute presque rien, et le code d'avant le disait :
+ * sept requetes, emises en parallele, sur des colonnes indexees. C'etait vrai.
+ * Ce qui ne l'etait pas, c'est le cout du RESEAU : sept allers-retours pour une
+ * reponse de quelques octets, et sept echecs possibles au lieu d'un.
+ *
+ * Et surtout, le bandeau est relu apres CHAQUE action. Marquer dix tickets
+ * resolus valait soixante-dix requetes pour sept nombres dont cinq n'avaient pas
+ * bouge. La console pouvait donc passer plus de temps a mesurer qu'a corriger.
+ *
+ * `mesures_plateforme(p_seuil)` (migration 202610020001) rend le meme objet,
+ * avec les memes cles, calcule sur des colonnes indexees, en une requete.
+ * `security definer` et `search_path` vide sont poses par la migration ; cette
+ * route n'y ajoute rien.
+ *
+ * ---------------------------------------------------------------------------
+ * LE SEUIL VIENT DE `FENETRE_ACTIVITE_MS`, ET NULLE PART AILLEURS
+ * ---------------------------------------------------------------------------
+ * C'est le contrat entre la sonde de joignabilite et le tableau de bord : si
+ * les deux lisaient des fenetres differentes, « Sites actifs » et « Sites
+ * joignables » mentiraient l'un sur l'autre. La valeur est donc passee en
+ * parametre depuis la seule constante du depot.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUE VEUT DIRE « LIVE », ET POURQUOI LE DIRE ICI
+ * ---------------------------------------------------------------------------
+ * `live_sites`, `unreachable_sites` et `idle_sites` comptent la MESURE
+ * ENREGISTREE — la colonne `sites.reachable`, telle que le dernier test l'a
+ * laissée — et non un test lance a la volee. Tester dix mille boutiques a chaque
+ * ouverture n'a pas le temps de finir, et la valeur enregistree EST la mesure.
+ *
+ * Ce qu'il faut dire honnetement : ces trois nombres datent du DERNIER TEST
+ * CONNU de chaque boutique, pas des cinq dernieres minutes pour toutes. Seules
+ * les lignes affichees sont retestees a chaque lecture ; une boutique qu'on ne
+ * ouvre plus garde la valeur de son dernier passage. Le bandeau compte donc des
+ * boutiques « joignables lors de leur dernier test », ce que dit le libelle
+ * « Sites en ligne », et non des boutiques testees a l'instant.
+ *
+ * ---------------------------------------------------------------------------
+ * UN `null` N'EST PAS UN ZERO
+ * ---------------------------------------------------------------------------
+ * La fonction ne renvoie jamais de `null` — si une sous-requete echoue, toute la
+ * requete echoue. Donc un `null` ici ne peut signifier qu'une seule chose : la
+ * fonction elle-meme est indisponible, donc la migration 202610020001 n'est pas
+ * encore appliquee. C'est le cas qu'on doit survivre, parce qu'un tableau de
+ * bord qui ne s'ouvre pas tant qu'une migration n'est pas posee est pire qu'un
+ * tableau de bord a sept tirets. Le journal le signale ; les sept valeurs
+ * restent `null`, ce que l'ecran sait rendre par un tiret.
+ */
+async function lireMesures(supabase: SupabaseClient<any, any, any>): Promise<Mesures> {
+  const seuilActivite = new Date(Date.now() - FENETRE_ACTIVITE_MS).toISOString();
+  const { data, error } = await supabase.rpc("mesures_plateforme", { p_seuil: seuilActivite });
+  if (error) {
+    console.error("[mgs-admin] Mesures indisponibles.", error.message);
+    return {
+      active_tenants: null,
+      total_sites: null,
+      live_sites: null,
+      unreachable_sites: null,
+      idle_sites: null,
+      open_leads: null,
+      open_tickets: null,
+    };
+  }
+
+  // Le JSON vient de la fonction, donc ses cles sont celles qu'on attend ; on
+  // les relit quand meme une par une plutot que de faire confiance au type de
+  // `unknown` que PostgREST renvoie. Un nombre qui ne serait pas un nombre vaut
+  // `null` : afficher `NaN` dans un bandeau est le pire des deux.
+  const brut = (data ?? {}) as Record<string, unknown>;
+  const mesure = (cle: keyof Mesures): number | null => {
+    const valeur = brut[cle];
+    return typeof valeur === "number" && Number.isFinite(valeur) ? valeur : null;
+  };
+  return {
+    active_tenants: mesure("active_tenants"),
+    total_sites: mesure("total_sites"),
+    live_sites: mesure("live_sites"),
+    unreachable_sites: mesure("unreachable_sites"),
+    idle_sites: mesure("idle_sites"),
+    open_leads: mesure("open_leads"),
+    open_tickets: mesure("open_tickets"),
+  };
+}
+
+/** Les cinquante devis les plus recents : une file de travail, pas un archive. */
+async function lireLeads(supabase: SupabaseClient<any, any, any>) {
+  const { data, error } = await supabase
+    .from("leads")
+    .select("id,name,email,phone,message,status,created_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) {
+    console.error("[mgs-admin] Demandes de devis illisibles.", error.message);
+    throw new Error("DEVIS_ILLISIBLES");
   }
   return data ?? [];
 }
 
-// Facturation : on tolere l'absence des tables pour qu'un environnement ou la
-// migration n'a pas encore ete appliquee affiche quand meme le tableau de bord.
-async function lireFacturation(supabase: SupabaseClient<any, any, any>) {
-  const indisponible = { disponible: false, situation: null, reglage: null, plans: [], abonnements: [], factures_impayees: [], revenu_mensuel_cents: 0, total_impaye_cents: 0 };
-  const situation = situationFacturation();
+type LigneTicket = {
+  id: string;
+  site_id: string;
+  site_name: string;
+  requester_name: string;
+  requester_email: string;
+  category: string;
+  subject: string;
+  message: string;
+  status: string;
+  created_at: string;
+};
 
+/**
+ * Les cinquante tickets les plus recents, avec le nom de leur boutique.
+ *
+ * Le nom vient de la jointure, et non d'une table de correspondance batie sur
+ * la page des sites : les deux listes sont paginees, un ticket peut concerner
+ * une boutique qui n'est pas sur la page courante, et il resterait alors sans
+ * nom — ou porterait celui d'une autre.
+ */
+async function lireTickets(supabase: SupabaseClient<any, any, any>) {
+  const { data, error } = await supabase
+    .from("tickets")
+    .select("id,site_id,requester_name,requester_email,category,subject,message,status,created_at,site:sites(name)")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) {
+    console.error("[mgs-admin] Tickets illisibles.", error.message);
+    throw new Error("TICKETS_ILLISIBLES");
+  }
+  const lignes = (data ?? []) as unknown as (Omit<LigneTicket, "site_name"> & {
+    site: { name: string } | { name: string }[] | null;
+  })[];
+  return lignes.map((ticket) => ({ ...ticket, site_name: joint(ticket.site)?.name ?? "Site inconnu" }));
+}
+
+/** Les dernieres annonces : la liste de travail, pas l'historique. */
+async function lireAnnonces(supabase: SupabaseClient<any, any, any>) {
+  const { data, error } = await supabase
+    .from("announcements")
+    .select("id,title,body,severity,starts_at,ends_at")
+    .order("starts_at", { ascending: false })
+    .limit(20);
+  if (error) {
+    console.error("[mgs-admin] Annonces illisibles.", error.message);
+    throw new Error("ANNONCES_ILLISIBLES");
+  }
+  return data ?? [];
+}
+
+/**
+ * Les offres de l'agence, lues a part et volontairement tolerantes : avant
+ * l'application de la migration agency_catalog, ou en cas d'incident, elles
+ * restent absentes au lieu de rendre tout le tableau de bord indisponible.
+ *
+ * Cette route ne lit plus `agency_settings`. L'identite, le bouton flottant
+ * et le catalogue des prestations ont un seul lecteur et un seul ecrivain :
+ * `/api/admin/agency/config`. Deux lecteurs d'une meme ligne unique finissent
+ * inevitablement par afficher deux valeurs differentes quand l'une des deux
+ * ecritures echoue, et personne ne sait laquelle est la bonne.
+ * `agency_offers` reste ici parce que c'est la seule table d'agence dont
+ * cette route est le proprietaire.
+ */
+async function lireOffres(supabase: SupabaseClient<any, any, any>) {
+  const { data, error, count } = await supabase
+    .from("agency_offers")
+    .select("id,title,description,whatsapp_message,active,display_order", { count: "exact" })
+    .order("display_order")
+    .limit(PLAFOND_CATALOGUE);
+  if (error) {
+    console.error("[mgs-admin] Offres de l'agence illisibles.", error.message);
+    return null;
+  }
+  const total = count ?? 0;
+  if (total > PLAFOND_CATALOGUE) {
+    console.error("[mgs-admin] Catalogue d'offres tronque.", { total, renvoys: PLAFOND_CATALOGUE });
+  }
+  return data ?? [];
+}
+
+/**
+ * Compteurs de catalogue et de commandes, pour les espaces de la page.
+ *
+ * Cette lecture ne depend pas du nombre d'espaces de la plateforme : au plus
+ * deux slugs portent un schema, donc au plus quatre comptes, quelle que soit
+ * la taille de la base. C'est ce qui la rend constante — elle ne fait plus un
+ * compte par espace, comme avant.
+ */
+async function lireCommerce(tenants: { lignes: LigneTenant[] } | null) {
+  const lignes = tenants?.lignes ?? [];
+  return Promise.all(
+    lignes.map(async (tenant) => {
+      const schema = schemaByTenant[tenant.slug as keyof typeof schemaByTenant];
+      const vide = { tenant_id: tenant.id, slug: tenant.slug, name: tenant.name, products: 0, orders: 0 };
+      if (!schema) return vide;
+
+      const tenantClient = clientTenant(schema);
+      const [products, orders] = await Promise.all([
+        tenantClient.from("products").select("id", { count: "exact", head: true }),
+        tenantClient.from("orders").select("id", { count: "exact", head: true }),
+      ]);
+      if (products.error || orders.error) {
+        console.error("[mgs-admin] Statistiques de boutique illisibles.", {
+          tenant: tenant.slug,
+          error: products.error ?? orders.error,
+        });
+        throw new Error("COMMERCE_ILLISIBLE");
+      }
+      return { ...vide, products: products.count ?? 0, orders: orders.count ?? 0 };
+    }),
+  );
+}
+
+/**
+ * Registre des appartenances, groupe par espace — et borne aux espaces de la
+ * page courante.
+ *
+ * L'onglet affichait chaque espace, avec ses membres, meme ceux qui n'ont
+ * personne. Il recoit donc la liste des espaces (qui porte les espaces vides) a
+ * part du registre des appartenances : c'est ce qui permet de signaler un
+ * espace sans administrateur, que le seul registre ne peut plus montrer, et ce
+ * qui evite au navigateur de reparcourir le registre une fois par espace.
+ *
+ * ---------------------------------------------------------------------------
+ * LE PLAFOND EST GLOBAL, ET IL COMPTE LES LIGNES ET NON LES ESPACES
+ * ---------------------------------------------------------------------------
+ * L'ancien plafond etait `nbEspaces x 200`, ce qui veut dire qu'il VALAIT
+ * 40 000 lignes pour une page pleine de cent espaces. Ce n'etait pas une borne
+ * de securite, c'etait une formule : plus la page grossissait, plus le plafond
+ * grossissait avec elle. Un plafond qui s'ouvre quand la charge monte ne borne
+ * rien — il ne fait que rendre le pire cas plus evident.
+ *
+ * Mille lignes est le nouveau plafond, et il ne depend ni du nombre
+ * d'espaces affiches ni de leur nombre de membres. A raison d'une colonne
+ * `email` et d'un UUID par ligne, mille lignes font quelques centaines de
+ * kilo-octets : la reponse tient dans le budget d'un aller simple, et
+ * l'llustrer cote navigateur reste jouable.
+ *
+ * Le nombre exact reste demande (`count: "exact"`) meme quand la reponse est
+ * tronquee, pour que l'ecran puisse dire « 3 412 membres, 1 000 affiches »
+ * au lieu de laisser croire qu'il n'y en a que mille. Une liste bornee qui ne
+ * dit pas qu'elle est bornee est une liste fausse.
+ */
+const PLAFOND_MEMBRES_TOTAL = 1000;
+
+async function lireRegistreAdmins(
+  supabase: SupabaseClient<any, any, any>,
+  idsTenants: string[],
+): Promise<Membre[]> {
+  if (!idsTenants.length) return [];
+  const { data, error, count } = await supabase
+    .from("tenant_memberships")
+    .select("tenant_id,user_id,role,created_at", { count: "exact" })
+    .in("tenant_id", idsTenants)
+    .order("tenant_id")
+    .order("role")
+    .limit(PLAFOND_MEMBRES_TOTAL);
+  if (error) {
+    console.error("[mgs-admin] Registre des administrateurs indisponible.", error.message);
+    return [];
+  }
+  const total = count ?? 0;
+  if (total > PLAFOND_MEMBRES_TOTAL) {
+    console.error("[mgs-admin] Registre des administrateurs tronque.", { total, renvoys: PLAFOND_MEMBRES_TOTAL });
+  }
+
+  const membres = (data ?? []) as {
+    tenant_id: string;
+    user_id: string;
+    role: string | null;
+    created_at: string;
+  }[];
+
+  // Une seule lecture de cache pour toute la page, puis autant d'appels
+  // d'authentification que d'identites absentes — et chaque reussite est
+  // memorisee, donc le cout est paye une fois. Voir `lib/admin-membres-cache`.
+  const identites = await resoudreIdentites(supabase, membres.map((membre) => membre.user_id));
+
+  // Le slug, le nom et le statut de l'espace ne sont pas recopies : la liste
+  // des espaces affichee les porte deja, et les renvoyer une seconde fois
+  // doublerait la charge du navigateur sans rien ajouter.
+  return membres.map((membre) => {
+    const identite = identites.get(membre.user_id);
+    return {
+      tenant_id: membre.tenant_id,
+      user_id: membre.user_id,
+      email: identite?.email ?? null,
+      role: membre.role,
+      confirmed: identite?.confirmed ?? null,
+      joined_at: membre.created_at,
+      // Une identite absente de la carte est une resolution qui n'a pas abouti :
+      // c'est ce `non_resolue` qui distingue « on n'a pas su » de « il n'y a pas
+      // de compte ». `email` et `confirmed` valent alors `null`, jamais une
+      // valeur inventee.
+      identite: identite?.etat ?? ("non_resolue" as EtatIdentite),
+    };
+  });
+}
+
+/**
+ * Facturation : resume et registre des impayes.
+ *
+ * ---------------------------------------------------------------------------
+ * LES ABONNEMENTS RESTENT BORNES AUX ESPACES AFFICHES
+ * ---------------------------------------------------------------------------
+ * `billing_subscriptions` porte une ligne par espace, et aucune fonction SQL
+ * existante n'additionne leurs prix sans renvoyer les lignes — les migrations
+ * sont hors de portee de cette route. Le revenu mensuel se calcule donc sur ce
+ * qui est reellement envoye, et ce qui est envoye, c'est ce que l'ecran montre.
+ * Consequence assumee, et annoncee a l'ecran : le revenu mensuel porte sur les
+ * espaces affiches, pas sur toute la plateforme.
+ *
+ * ---------------------------------------------------------------------------
+ * LES FACTURES SONT PAGINEES, LEUR SOMME NE L'EST PAS
+ * ---------------------------------------------------------------------------
+ * Ces deux choix seement contradictoires et ne le sont pas. Ce qui pese sur le
+ * reseau, c'est le nombre de LIGNES : dix mille factures envoyees entieres font
+ * une reponse de plusieurs mega-octets, et le navigateur n'en affiche que
+ * vingt. Une page de vingt resout le transport, rien d'autre.
+ *
+ * En revanche `total_impaye_cents` est une somme d'argent DUE. Le borner, ou
+ * le calculer sur les seules lignes d'une page, afficherait une creance
+ * inferieure a la realite : l'operateur relancerait un encaissement deja fait,
+ * et l'ecran donnerait tort a la base. Ce total est donc obtenu par une
+ * lecture etroitement dimensionnee — `amount_cents` seul, sans jointure sur
+ * `tenants`, sans tri, une colonne par facture impayee — et non par la page
+ * affichee. Son cout suit la DETTE du moment, pas la taille de la plateforme,
+ * ce qui est une borne qui se defend.
+ */
+async function lireFacturation(
+  supabase: SupabaseClient<any, any, any>,
+  idsTenants: string[],
+  filtres: FiltresFacturation,
+) {
+  const situation = situationFacturation();
+  const debut = (filtres.billing_page - 1) * filtres.billing_taille;
+  const enveloppe: Pagination = {
+    page: filtres.billing_page,
+    taille: filtres.billing_taille,
+    total: 0,
+    pages: 0,
+  };
+  const indisponible = {
+    disponible: false,
+    situation,
+    reglage: null,
+    plans: [],
+    abonnements: [],
+    factures_impayees: [],
+    factures_impayees_pagination: enveloppe,
+    revenu_mensuel_cents: 0,
+    total_impaye_cents: 0,
+  };
+
+  // -- 1. Les reglages ------------------------------------------------------
+  //
+  // Seule lecture sequentielle : sa valeur decide de la forme de la reponse
+  // entiere. Tant qu'il est lu, le reste est demande en parallele.
   const { data: reglage, error: erreurReglage } = await supabase
     .from("billing_settings")
     .select("require_active_subscription,default_currency")
     .eq("id", true)
     .maybeSingle();
   if (erreurReglage) {
-    if (["42P01", "42703", "PGRST204"].includes(erreurReglage.code ?? "")) return indisponible;
-    console.error("[mgs-admin] Reglage de facturation illisible.", erreurReglage.message);
+    if (!["42P01", "42703", "PGRST204"].includes(erreurReglage.code ?? "")) {
+      console.error("[mgs-admin] Reglage de facturation illisible.", erreurReglage.message);
+    }
     return indisponible;
   }
 
-  const { data: abonnements, error: erreurAbonnements } = await supabase
-    .from("billing_subscriptions")
-    .select("id,tenant_id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(code,name,price_cents,currency,billing_interval),tenant:tenants(slug,name)");
-  if (erreurAbonnements) {
-    console.error("[mgs-admin] Abonnements illisibles.", erreurAbonnements.message);
-    return indisponible;
+  // -- 2. Tout le reste, en un seul envoi ------------------------------------
+  const [abonnements, factures, somme, plans] = await Promise.all([
+    // `issued_at` manquait a cette lecture alors que l'ecran l'affiche : la
+    // date d'emission s'affichait « — » sur chaque facture impayee. Elle fait
+    // partie de ce qui est reellement lu, donc elle revient.
+    idsTenants.length
+      ? supabase
+          .from("billing_subscriptions")
+          .select("id,tenant_id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(code,name,price_cents,currency,billing_interval),tenant:tenants(slug,name)")
+          .in("tenant_id", idsTenants)
+      : Promise.resolve({ data: [], error: null }),
+
+    supabase
+      .from("billing_invoices")
+      .select("id,tenant_id,number,status,amount_cents,currency,issued_at,due_at,tenant:tenants(slug,name)", { count: "exact" })
+      .in("status", ["open", "uncollectible"])
+      // Le registre des impayes se lit par anciennete de la dette : c'est la
+      // plus ancienne qu'on relance, donc la premiere triee. `number` départage
+      // les egaux, sinon deux factures de meme echeance sortent dans un ordre
+      // que Postgres ne garantit pas d'une requete a l'autre.
+      .order("due_at", { ascending: true, nullsFirst: false })
+      .order("number", { ascending: true })
+      .range(debut, debut + filtres.billing_taille - 1),
+
+    // La somme exacte de la dette, hors de la page affichee. Une seule
+    // colonne, aucune jointure, aucun tri : c'est la lecture la moins chere qui
+    // rende la somme juste.
+    supabase
+      .from("billing_invoices")
+      .select("amount_cents")
+      .in("status", ["open", "uncollectible"]),
+
+    supabase
+      .from("billing_plans")
+      .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order", { count: "exact" })
+      .order("sort_order", { ascending: true })
+      .limit(PLAFOND_CATALOGUE),
+  ]);
+
+  for (const [nom, erreur] of [
+    ["Abonnements", (abonnements as { error: { message: string } | null }).error],
+    ["Factures impayees", (factures as { error: { message: string } | null }).error],
+    ["Montant de la dette", (somme as { error: { message: string } | null }).error],
+    ["Offres d'abonnement", (plans as { error: { message: string } | null }).error],
+  ] as const) {
+    if (erreur) {
+      console.error(`[mgs-admin] ${nom} illisibles.`, erreur.message);
+      return indisponible;
+    }
   }
 
-  const { data: factures, error: erreurFactures } = await supabase
-    .from("billing_invoices")
-    .select("id,tenant_id,number,status,amount_cents,currency,due_at,tenant:tenants(slug,name)")
-    .in("status", ["open", "uncollectible"])
-    .order("due_at", { ascending: true });
-  if (erreurFactures) {
-    console.error("[mgs-admin] Factures impayees illisibles.", erreurFactures.message);
-    return indisponible;
+  const totalPlans = (plans as { count: number | null }).count ?? 0;
+  if (totalPlans > PLAFOND_CATALOGUE) {
+    console.error("[mgs-admin] Catalogue d'abonnements tronque.", { total: totalPlans, renvoys: PLAFOND_CATALOGUE });
   }
 
-  const { data: offres, error: erreurOffres } = await supabase
-    .from("billing_plans")
-    .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order")
-    .order("sort_order", { ascending: true });
-  if (erreurOffres) {
-    console.error("[mgs-admin] Offres illisibles.", erreurOffres.message);
-    return indisponible;
-  }
+  const facturesPage = (factures as { data: unknown[] | null; count: number | null }).data ?? [];
+  const totalImpaye = ((somme as { data: { amount_cents: number | null }[] | null }).data ?? []).reduce(
+    (total, facture) => total + (facture.amount_cents ?? 0),
+    0,
+  );
+  const totalFactures = (factures as { count: number | null }).count ?? 0;
 
-  const lignes = abonnements ?? [];
+  const lignes = (abonnements as { data: unknown[] | null }).data ?? [];
   // Revenu mensuel recurrent : seul un abonnement reellement actif compte. Un
   // abonnement echu ou a resilier ne rapporte rien, le compter gonflerait le
   // chiffre affiche et induirait en erreur.
-  const revenu = lignes
+  const revenu = (lignes as { status: string; plan: { price_cents: number; billing_interval: string } | { price_cents: number; billing_interval: string }[] | null }[])
     .filter((a) => a.status === "active" || a.status === "trialing")
     .reduce((total, a) => {
-      const plan = Array.isArray(a.plan) ? a.plan[0] : a.plan;
+      const plan = joint(a.plan);
       if (!plan || plan.billing_interval !== "month") return total;
       return total + (plan.price_cents ?? 0);
     }, 0);
@@ -170,130 +1007,145 @@ async function lireFacturation(supabase: SupabaseClient<any, any, any>) {
     disponible: true,
     situation,
     reglage: reglage ?? { require_active_subscription: false, default_currency: "XOF" },
-    plans: offres ?? [],
+    plans: (plans as { data: unknown[] | null }).data ?? [],
     abonnements: lignes,
-    factures_impayees: factures ?? [],
+    factures_impayees: facturesPage,
+    // La forme de la reponse reste celle d'avant pour ce que l'onglet attendait,
+    // et gagne une enveloppe qui dit ce que la liste ne montre pas. C'est la
+    // seule cle ajoutee : rien n'est retire, rien n'est renomme.
+    factures_impayees_pagination: {
+      ...enveloppe,
+      total: totalFactures,
+      pages: Math.ceil(totalFactures / filtres.billing_taille),
+    } satisfies Pagination,
     revenu_mensuel_cents: revenu,
-    total_impaye_cents: (factures ?? []).reduce((total, f) => total + (f.amount_cents ?? 0), 0),
+    total_impaye_cents: totalImpaye,
   };
 }
 
+/**
+ * La lecture du tableau de bord.
+ *
+ * Elle exige `lecture`, et non le `admin` que la garde prend par defaut — c'est
+ * le seul endroit de la route ou un niveau plus faible est legitime, parce que
+ * c'est le seul qui ne change rien.
+ *
+ * Sans cet argument, la hierarchie des trois niveaux ne sert a rien : `app/page.tsx`
+ * ne rend la console que pour une adresse inscrite au registre, quel que soit son
+ * niveau, et un compte `lecture` obtenait donc un tableau de bord dont toutes les
+ * lectures repondaient 403. Un operateur charge pourWatching ne verrait qu'une
+ * erreur, alors que tout ce qu'il demande est de regarder. Les trois autres
+ * verbes gardent le defaut `admin` : ecrire reste un privilege.
+ */
 export async function GET(request: Request) {
-  const authorization = await requirePlatformAdmin(request);
+  const authorization = await requirePlatformAdmin(request, "lecture");
   if ("response" in authorization) return authorization.response;
 
   try {
     const supabase = getAdminClient();
-    const [tenantsResult, sitesResult, leadsResult, ticketsResult, announcementsResult] = await Promise.all([
-      supabase.from("tenants").select("id,slug,name,status,created_at").order("name"),
-      supabase.from("sites").select("id,name,tenant_id,key_id,template_version,last_seen_at,created_at,url,probed_at,reachable").order("name"),
-      supabase.from("leads").select("id,name,email,phone,message,status,created_at").order("created_at", { ascending: false }).limit(50),
-      supabase.from("tickets").select("id,site_id,requester_name,requester_email,category,subject,message,status,created_at").order("created_at", { ascending: false }).limit(50),
-      supabase.from("announcements").select("id,title,body,severity,target_site_ids,starts_at,ends_at").order("starts_at", { ascending: false }).limit(20),
-    ]);
-    const dataResults = [tenantsResult, sitesResult, leadsResult, ticketsResult, announcementsResult];
-    const queryError = dataResults.find((result) => result.error)?.error;
-    if (queryError) {
-      console.error("[mgs-admin] Dashboard query failed.", queryError);
-      return NextResponse.json({ error: "Impossible de charger les données du tableau de bord." }, { status: 503 });
+    const url = new URL(request.url);
+
+    const choix = lireSections(url);
+    if (!choix.ok) return NextResponse.json({ error: choix.message }, { status: 400 });
+    const sections = choix.sections;
+    const veut = (section: Section) => sections === null || sections.has(section);
+
+    const sites = filtresSites.safeParse({
+      page: parametre(url, "sites_page"),
+      taille: parametre(url, "sites_taille"),
+      q: parametre(url, "sites_q"),
+      statut: parametre(url, "sites_statut"),
+      tri: parametre(url, "sites_tri"),
+      sens: parametre(url, "sites_sens"),
+    });
+    if (!sites.success) {
+      return NextResponse.json({ error: messageErreur(sites.error, "Filtres de sites invalides.") }, { status: 400 });
+    }
+    const tenants = filtresTenants.safeParse({
+      page: parametre(url, "tenants_page"),
+      taille: parametre(url, "tenants_taille"),
+      q: parametre(url, "tenants_q"),
+      statut: parametre(url, "tenants_statut"),
+      tri: parametre(url, "tenants_tri"),
+      sens: parametre(url, "tenants_sens"),
+    });
+    if (!tenants.success) {
+      return NextResponse.json({ error: messageErreur(tenants.error, "Filtres d’espaces invalides.") }, { status: 400 });
+    }
+    // Les parametres de la section facturation sont valides comme les autres,
+    // meme quand la section n'est pas demandee : une URL erroneeuse doit etre
+    // refusee de la meme facon quelle que soit la section demandee.
+    const filtresFacturation = paginationFacturation.safeParse({
+      billing_page: parametre(url, "billing_page"),
+      billing_taille: parametre(url, "billing_taille"),
+    });
+    if (!filtresFacturation.success) {
+      return NextResponse.json({ error: messageErreur(filtresFacturation.error, "Pagination des factures invalide.") }, { status: 400 });
     }
 
-    const tenants = tenantsResult.data ?? [];
-    const commerce = await Promise.all(tenants.map(async (tenant) => {
-      const schema = schemaByTenant[tenant.slug as keyof typeof schemaByTenant];
-      if (!schema) return { tenant_id: tenant.id, slug: tenant.slug, products: 0, orders: 0 };
+    // `tenants` alimente la liste des espaces, mais aussi `commerce`, `admins` et
+    // `billing` : c'est elle qui donne les identifiants sur lesquels ces trois
+    // sections se bornent. Elle est donc demandee des que l'une d'elles l'est.
+    const veutTenants = veut("tenants") || veut("commerce") || veut("admins") || veut("billing");
 
-      const tenantClient = clientTenant(schema);
-      const [products, orders] = await Promise.all([
-        tenantClient.from("products").select("id", { count: "exact", head: true }),
-        tenantClient.from("orders").select("id", { count: "exact", head: true }),
-      ]);
-      if (products.error || orders.error) {
-        console.error("[mgs-admin] Tenant summary query failed.", {
-          tenant: tenant.slug,
-          error: products.error ?? orders.error,
-        });
-        throw new Error("Impossible de charger les statistiques de la boutique.");
-      }
-      return { tenant_id: tenant.id, slug: tenant.slug, products: products.count ?? 0, orders: orders.count ?? 0 };
-    }));
+    const [tenantsPage, sitesPage, mesures, devis, tickets, annonces, offres] = await Promise.all([
+      veutTenants ? lireTenants(supabase, tenants.data) : null,
+      veut("sites") ? lireSites(supabase, sites.data) : null,
+      veut("metrics") ? lireMesures(supabase) : null,
+      veut("leads") ? lireLeads(supabase) : null,
+      veut("tickets") ? lireTickets(supabase) : null,
+      veut("announcements") ? lireAnnonces(supabase) : null,
+      veut("offres") ? lireOffres(supabase) : null,
+    ]);
 
-    const sites = sitesResult.data ?? [];
-    const now = Date.now();
-    // Deux grandeurs distinctes, et non un seul « en ligne / hors ligne ».
+    // Une section demandee et absente de la reponse est une section en panne :
+    // elle doit se voir, plutot que de laisser croire a un tableau de bord vide.
+    if (veutTenants && !tenantsPage) throw new Error("ESPACES_ILLISIBLES");
+    if (veut("sites") && !sitesPage) throw new Error("SITES_ILLISIBLES");
+    if (veut("metrics") && !mesures) throw new Error("MESURES_ILLISIBLES");
+    if (veut("leads") && !devis) throw new Error("DEVIS_ILLISIBLES");
+    if (veut("tickets") && !tickets) throw new Error("TICKETS_ILLISIBLES");
+    if (veut("announcements") && !annonces) throw new Error("ANNONCES_ILLISIBLES");
+
+    const idsTenants = tenantsPage?.lignes.map((tenant) => tenant.id) ?? [];
+    const [commerce, membres, facturation] = await Promise.all([
+      veut("commerce") ? lireCommerce(tenantsPage) : null,
+      veut("admins") ? lireRegistreAdmins(supabase, idsTenants) : null,
+      veut("billing") ? lireFacturation(supabase, idsTenants, filtresFacturation.data) : null,
+    ]);
+
+    // Le corps ne porte que les sections demandees : une relecture ciblee ne
+    // remplace que ce qu'elle a change, et le client fusionne le reste.
     //
-    //   joignable : l'adresse publique de la boutique repond-elle ? C'est ce que
-    //               le client vit. C'est la seule question qui merite le mot
-    //               « en ligne ».
-    //   actif     : la boutique a-t-elle appele l'API recemment ? C'est une
-    //               mesure d'activite. Une boutique joignable mais inactive
-    //               n'est pas une panne : c'est une boutique sans visiteur.
-    //
-    // L'ancien etat unique confondait les deux, d'ou l'affichage de boutiques
-    // parfaitement fonctionnelles comme eteintes des qu'elles n'avaient pas eu
-    // de visite depuis deux heures.
-    const probes = await enregistrerProbes(
-      sites.map((site) => ({ id: site.id, url: site.url, probed_at: site.probed_at, reachable: site.reachable })),
-    );
-    const etatsParSite = new Map(probes.map((p) => [p.siteId, p.etat]));
-    const liveSites = sites.map((site) => ({
-      ...site,
-      joignable: etatsParSite.get(site.id) ?? "inconnu",
-      actif: siteEstActif(site.last_seen_at, now),
-    }));
-    const siteNames = new Map(sites.map((site) => [site.id, site.name]));
-    const tickets = (ticketsResult.data ?? []).map((ticket) => ({
-      ...ticket,
-      site_name: siteNames.get(ticket.site_id) ?? "Site inconnu",
-    }));
-
-    // Lu a part et volontairement tolerant : avant l'application de la migration
-    // agency_catalog, ou en cas d'incident, les offres de l'agence restent
-    // simplement absentes au lieu de rendre tout le tableau de bord
-    // indisponible.
-    //
-    // Cette route ne lit plus `agency_settings`. L'identite, le bouton flottant
-    // et le catalogue des prestations ont un seul lecteur et un seul
-    // ecrivain : `/api/admin/agency/config`. Deux lecteurs d'une meme ligne
-    // unique finissent inevitably par afficher deux valeurs differentes quand
-    // l'une des deux ecritures echoue, et personne ne sait laquelle est la
-    // bonne. `agency_offers` reste ici parce que c'est la seule table
-    // dategy dont cette route est le proprietaire.
-    const offresResult = await supabase
-      .from("agency_offers")
-      .select("id,title,description,whatsapp_message,active,display_order")
-      .order("display_order");
-    if (offresResult.error) console.error("[mgs-admin] Agency offers unavailable.", offresResult.error);
-
-    // Comme pour l'agence : une facturation illisible ne doit pas rendre tout le
-    // tableau de bord indisponible.
-    const facturation = await lireFacturation(supabase);
-
-    return NextResponse.json({
+    // Le niveau de la session accompagne TOUJOURS le corps, meme dans une
+    // relecture ciblee : c'est lui qui dit a l'ecran quels onglets il a le droit
+    // de montrer. Un ecran qui ne connait pas son niveau afficherait le registre
+    // des administrateurs a un compte « lecture », qui n'y entrera pas — un onglet
+    // qui ne mene nulle part est pire que son absence. La garde a deja resolu le
+    // niveau pour autoriser la requete : le renvoyer ne coute aucune lecture.
+    const corps: Record<string, unknown> = {
       admin_email: authorization.email,
-      tenants,
-      sites: liveSites,
-      leads: leadsResult.data ?? [],
-      tickets,
-      announcements: announcementsResult.data ?? [],
-      offres: offresResult.error ? null : offresResult.data ?? [],
-      commerce,
-      admins: await lireRegistreAdmins(supabase),
-      billing: facturation,
-      metrics: {
-        active_tenants: tenants.filter((tenant) => tenant.status === "active").length,
-        // Une boutique compte comme joignable des que son adresse repond. Une
-        // boutique sans visite n'est pas pour autant hors service : les deux
-        // mesures sont comptees separement.
-        live_sites: liveSites.filter((site) => site.joignable === "joignable").length,
-        unreachable_sites: liveSites.filter((site) => site.joignable === "injoignable").length,
-        idle_sites: liveSites.filter((site) => site.joignable === "joignable" && !site.actif).length,
-        open_leads: (leadsResult.data ?? []).filter((lead) => lead.status === "nouveau").length,
-        open_tickets: (ticketsResult.data ?? []).filter((ticket) => ticket.status === "ouvert").length,
-      },
+      admin_role: authorization.role,
+    };
+    if (tenantsPage) corps.tenants = tenantsPage;
+    if (sitesPage) corps.sites = sitesPage;
+    if (mesures) corps.metrics = mesures;
+    if (commerce) corps.commerce = commerce;
+    if (devis) corps.leads = devis;
+    if (tickets) corps.tickets = tickets;
+    if (annonces) corps.announcements = annonces;
+    // `offres` peut valoir `null` : la table est lue avec tolerance, et son absence
+    // doit se voir. Tester `if (offres)` la ferait disparaitre de la reponse, donc
+    // le client garderait les offres d'avant au lieu d'apprendre qu'elles sont
+    // illisibles. La cle est donc posee des que la section est demandee.
+    if (veut("offres")) corps.offres = offres;
+    if (membres) corps.admins = membres;
+    if (facturation) {
+      corps.billing = facturation;
       // Etat reel : l'API a-t-elle reussi a lire les tables de facturation ?
-      billing_configured: facturation.disponible,
-    });
+      corps.billing_configured = facturation.disponible;
+    }
+    return NextResponse.json(corps);
   } catch (error) {
     console.error("[mgs-admin] Dashboard failed.", error);
     return NextResponse.json({ error: "Le tableau de bord est momentanément indisponible." }, { status: 503 });
@@ -317,14 +1169,33 @@ export async function PATCH(request: Request) {
   // l'indicatif 226 : le bouton flottant pouvait alors pointer vers un numero
   // different de celui affiche dans l'onglet « Mon agence ».
   if (payload.kind === "billing_settings") {
-    const { error } = await supabase
+    // `.select()` sur la ligne unique : c'est ce qui distingue « enregistre » de
+    // « la ligne n'existe pas ». Ici l'echec est peu probable — la table porte
+    // une ligne unique contrainte — mais le principe est le meme que partout
+    // ailleurs dans cette route, et une exception posee ici sans raison
+    // deviendrait une exception non posee la ou elle compte.
+    const { data: reglage, error } = await supabase
       .from("billing_settings")
       .update({ require_active_subscription: payload.require_active_subscription })
-      .eq("id", true);
+      .eq("id", true)
+      .select("require_active_subscription")
+      .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Billing settings update failed.", error);
       return NextResponse.json({ error: "Réglage non enregistré." }, { status: 503 });
     }
+    if (!reglage) {
+      return NextResponse.json({ error: "Réglage introuvable." }, { status: 404 });
+    }
+
+    await journaliserAction(supabase, authorization.email, {
+      action: "reglement_abonnement_modifie",
+      cible: "billing_settings",
+      cible_id: "global",
+      avant: null,
+      apres: { require_active_subscription: reglage.require_active_subscription },
+      detail: null,
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -341,14 +1212,63 @@ export async function PATCH(request: Request) {
     if (payload.cancel_at_period_end !== undefined) valeurs.cancel_at_period_end = payload.cancel_at_period_end;
     if (payload.status === "canceled") valeurs.canceled_at = new Date().toISOString();
 
-    const { error } = await supabase.from("billing_subscriptions").update(valeurs).eq("id", payload.id);
+    const { data: avant, error: erreurLecture } = await supabase
+      .from("billing_subscriptions")
+      .select("id,tenant_id,status,current_period_end,cancel_at_period_end,canceled_at")
+      .eq("id", payload.id)
+      .maybeSingle();
+    if (erreurLecture) {
+      console.error("[mgs-admin] Abonnement illisible.", erreurLecture.message);
+      return NextResponse.json({ error: "Abonnement non modifié." }, { status: 503 });
+    }
+    if (!avant) {
+      return NextResponse.json({ error: "Abonnement introuvable." }, { status: 404 });
+    }
+
+    const { data: apres, error } = await supabase
+      .from("billing_subscriptions")
+      .update(valeurs)
+      .eq("id", payload.id)
+      .select("id,tenant_id,status,current_period_end,cancel_at_period_end,canceled_at")
+      .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Billing subscription update failed.", error);
       return NextResponse.json({ error: "Abonnement non modifié." }, { status: 503 });
     }
+    if (!apres) {
+      return NextResponse.json({ error: "Abonnement introuvable." }, { status: 404 });
+    }
+
+    await journaliserAction(supabase, authorization.email, {
+      action: "abonnement_modifie",
+      cible: "billing_subscription",
+      cible_id: apres.id,
+      avant,
+      apres,
+      detail: { tenant_id: apres.tenant_id },
+    });
     return NextResponse.json({ ok: true });
   }
 
+// Le nom du changement, une fois, et par VERBE : deux mutations qui ne
+  // different que par le sens meritent deux lignes de journal. Suspendre un
+  // espace et le reactiver changent tous deux `status`, mais ils repondent a
+  // deux questions opposees ; les confondre rendrait le registre incapable de
+  // dire « quand cet espace a-t-il repris ? », qui est la question qu'on pose en
+  // premier.
+  //
+  // `avant` et `apres` sont lus dans les memes colonnes que celles que la
+  // mutation touche : un registre qui cite une valeur lue ailleurs ne prouve
+  // rien si les deux lectures n'ont pas la meme forme.
+  const actions: Record<string, string> = {
+    site: "site_renomme",
+    lead: "demande_statut_changee",
+    ticket: "ticket_statut_change",
+    offer: "offre_modifiee",
+  };
+  const actionEspace = (status: string) => (status === "suspended" ? "espace_suspendu" : "espace_reactive");
+
+  // -- Facture : la lecture sert a l'audit ET au controle metier --------------
   if (payload.kind === "billing_invoice") {
     // Marquer payee et changer le statut en meme temps : une facture « paid »
     // sans date de reglement, ou une date sans le statut, sont tous deux faux.
@@ -362,31 +1282,45 @@ export async function PATCH(request: Request) {
     // Une facture ne peut pas avoir ete reglee avant d'avoir ete emise. La
     // contrainte le refuserait, mais en renvoyant 503 : une erreur de saisie
     // serait presentee comme une panne du serveur.
-    if (payload.paid_at) {
-      const { data: facture } = await supabase
-        .from("billing_invoices")
-        .select("issued_at,number")
-        .eq("id", payload.id)
-        .maybeSingle();
-      if (!facture) {
-        return NextResponse.json({ error: "Facture introuvable." }, { status: 404 });
-      }
-      if (Date.parse(payload.paid_at) < Date.parse(facture.issued_at)) {
-        return NextResponse.json(
-          { error: `La date de règlement ne peut pas précéder l’émission de la facture ${facture.number}.` },
-          { status: 400 },
-        );
-      }
+    const { data: facture } = await supabase
+      .from("billing_invoices")
+      .select("id,number,issued_at,status,paid_at")
+      .eq("id", payload.id)
+      .maybeSingle();
+    if (!facture) {
+      return NextResponse.json({ error: "Facture introuvable." }, { status: 404 });
+    }
+    if (payload.paid_at && Date.parse(payload.paid_at) < Date.parse(facture.issued_at)) {
+      return NextResponse.json(
+        { error: `La date de règlement ne peut pas précéder l’émission de la facture ${facture.number}.` },
+        { status: 400 },
+      );
     }
 
-    const { error } = await supabase
+    const { data: apres, error } = await supabase
       .from("billing_invoices")
       .update({ status: payload.status, paid_at: payload.paid_at })
-      .eq("id", payload.id);
+      .eq("id", payload.id)
+      .select("id,number,status,paid_at")
+      .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Billing invoice update failed.", error);
       return NextResponse.json({ error: "Facture non modifiée." }, { status: 503 });
     }
+    if (!apres) {
+      return NextResponse.json({ error: "Facture introuvable." }, { status: 404 });
+    }
+
+    await journaliserAction(supabase, authorization.email, {
+      // Un encaissement se distingue d'un changement de statut : c'est la seule
+      // mutation de la console qui touche de l'argent.
+      action: facture.status !== "paid" && apres.status === "paid" ? "facture_payee" : "facture_statut_changee",
+      cible: "billing_invoice",
+      cible_id: apres.id,
+      avant: { status: facture.status, paid_at: facture.paid_at },
+      apres: { status: apres.status, paid_at: apres.paid_at },
+      detail: { number: apres.number },
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -395,11 +1329,47 @@ export async function PATCH(request: Request) {
   const cleanValues = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
   if (!Object.keys(cleanValues).length) return NextResponse.json({ error: "Modification invalide." }, { status: 400 });
 
-  const { error } = await supabase.from(table).update(cleanValues).eq("id", id);
+  // Ces cinq cibles sont toutes filtrees par une cle primaire, donc le
+  // `update` touche au plus une ligne et `maybeSingle` ne peut pas lever sur
+  // plusieurs resultats : `null` signifie « aucune ligne », donc 404.
+  //
+  // C'est le point que cette route traitait mal. `update().eq("id", id)` sans
+  // `select()` renvoie `{ok: true}` meme quand le `where` neDesigne rien — le
+  // statut HTTP 200 etait donc la seule reponse, et l'ecran affichait
+  // « enregistre » pour un identifiant qui n'avait jamais existe. Une
+  // affirmation d'ecriture sans preuve : c'est ce qui rendait un incident
+  // impossible a reconstituer.
+  const { data: avant, error: erreurLecture } = await supabase.from(table).select("*").eq("id", id).maybeSingle();
+  if (erreurLecture) {
+    console.error("[mgs-admin] Enregistrement illisible.", { kind, error: erreurLecture });
+    return NextResponse.json({ error: "Modification non enregistrée." }, { status: 503 });
+  }
+  if (!avant) {
+    return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404 });
+  }
+
+  const { data: apres, error } = await supabase
+    .from(table)
+    .update(cleanValues)
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
   if (error) {
     console.error("[mgs-admin] Record update failed.", { kind, error });
     return NextResponse.json({ error: "Modification non enregistrée." }, { status: 503 });
   }
+  if (!apres) {
+    return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404 });
+  }
+
+  await journaliserAction(supabase, authorization.email, {
+    action: kind === "tenant" ? actionEspace(String(cleanValues.status)) : (actions[kind] ?? "enregistrement_modifie"),
+    cible: table,
+    cible_id: id,
+    avant,
+    apres,
+    detail: null,
+  });
   return NextResponse.json({ ok: true });
 }
 
@@ -454,6 +1424,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503 });
     }
 
+    // Ce n'est pas une invitation. La personne ne recoit rien : elle a un compte,
+    // dont le premier lien de connexion confirmera l'adresse. Le dire dans le
+    // registre evite qu'un administrateur cherche un courriel qui n'existe pas
+    // pour expliquer une personne qui ne se connecte pas.
+    await journaliserAction(admin, authorization.email, {
+      action: cree ? "membre_nomme_avec_compte_cree" : "membre_nomme",
+      cible: "tenant_membership",
+      cible_id: userId,
+      avant: null,
+      apres: { tenant_id, user_id: userId, role },
+      detail: { email, role, compte_cree: cree, email_confirme: false },
+    });
+
     return NextResponse.json({ ok: true, user_id: userId, compte_cree: cree }, { status: 201 });
   }
 
@@ -464,10 +1447,14 @@ export async function POST(request: Request) {
       .select("id,code,name,price_cents,currency,billing_interval,trial_days,is_active")
       .eq("id", payload.plan_id)
       .maybeSingle();
-    if (erreurPlan || !plan) {
+    if (erreurPlan) {
+      console.error("[mgs-admin] Offre illisible.", erreurPlan.message);
+      return NextResponse.json({ error: "Offre introuvable." }, { status: 503 });
+    }
+    if (!plan) {
       return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
     }
-    // Une offre retiree de la vente peut encoreysse abonner par erreur si on ne
+    // Une offre retiree de la vente peut encore abonner par erreur si on ne
     // verifie rien : elle reste en base pour la memoire des anciens clients, mais
     // on ne doit pas pouvoir y inscrire quelqu'un de nouveau.
     if (!plan.is_active) {
@@ -486,125 +1473,172 @@ export async function POST(request: Request) {
 
     // Un espace ne peut avoir qu'un abonnement : on remplace plutot que
     // d'echouer sur la contrainte, pour ne pas coincer l'utilisateur.
-    const { error } = await admin.from("billing_subscriptions").upsert(
-      {
-        tenant_id: payload.tenant_id,
-        plan_id: plan.id,
-        status: payload.status,
-        provider: "none",
-        current_period_start: debutEffectif.toISOString(),
-        current_period_end: new Date(fin.getTime() + payload.grace_days * 86_400_000).toISOString(),
-        cancel_at_period_end: false,
-      },
-      { onConflict: "tenant_id" },
-    );
+    //
+    // L'etat anterieur est lu d'abord parce que l'upsert le DECONSTRUIT quand il
+    // remplace : apres l'ecriture, il n'y a plus de « avant » a releve, et le
+    // registre noterait « cree » pour un abonnement qui existe depuis un an. Une
+    // lecture de plus, contre un journal qui raconte faux.
+    const { data: avant } = await admin
+      .from("billing_subscriptions")
+      .select("id,tenant_id,plan_id,status,current_period_start,current_period_end")
+      .eq("tenant_id", payload.tenant_id)
+      .maybeSingle();
+
+    const { data: apres, error } = await admin
+      .from("billing_subscriptions")
+      .upsert(
+        {
+          tenant_id: payload.tenant_id,
+          plan_id: plan.id,
+          status: payload.status,
+          provider: "none",
+          current_period_start: debutEffectif.toISOString(),
+          current_period_end: new Date(fin.getTime() + payload.grace_days * 86_400_000).toISOString(),
+          cancel_at_period_end: false,
+        },
+        { onConflict: "tenant_id" },
+      )
+      .select("id,tenant_id,plan_id,status,current_period_start,current_period_end")
+      .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Billing subscription creation failed.", error);
       return NextResponse.json({ error: "Abonnement non enregistré." }, { status: 503 });
     }
+
+    await journaliserAction(admin, authorization.email, {
+      action: avant ? "abonnement_remplace" : "abonnement_cree",
+      cible: "billing_subscription",
+      cible_id: apres?.id ?? avant?.id ?? payload.tenant_id,
+      avant: avant ?? null,
+      apres: apres ?? null,
+      detail: { tenant_id: payload.tenant_id, plan_id: plan.id, grace_days: payload.grace_days },
+    });
     return NextResponse.json({ ok: true }, { status: 201 });
   }
 
   if (payload.kind === "billing_invoice") {
     const admin = getAdminClient();
-    const { data: reglage } = await admin
-      .from("billing_settings")
-      .select("invoice_prefix,default_currency")
-      .eq("id", true)
-      .maybeSingle();
-    const { data: plan, error: erreurPlan } = await admin
-      .from("billing_plans")
-      .select("id,name,price_cents,currency")
-      .eq("id", payload.plan_id)
-      .maybeSingle();
-    if (erreurPlan || !plan) {
-      return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
-    }
 
-    const devise = reglage?.default_currency ?? plan.currency ?? "XOF";
-    const { data: numero, error: erreurNumero } = await admin.rpc("next_invoice_number", {
-      p_prefix: reglage?.invoice_prefix ?? "MGS",
-    });
-    if (erreurNumero || !numero) {
-      console.error("[mgs-admin] Numerotation de facture impossible.", erreurNumero?.message);
-      return NextResponse.json({ error: "Numéro de facture indisponible." }, { status: 503 });
-    }
-
-    const { data: abonnement } = await admin
-      .from("billing_subscriptions")
-      .select("id")
-      .eq("tenant_id", payload.tenant_id)
-      .maybeSingle();
-
+    // ------------------------------------------------------------------------
+    // UNE REQUETE, UNE TRANSACTION
+    // ------------------------------------------------------------------------
+    // Le code d'avant faisait cinq requetes : reglages, offre, numero,
+    // abonnement, facture, ligne. Un echec sur la cinquieme laissait une
+    // creance SANS detail — et un rejeu du bouton en creait une seconde. Deux
+    // annees apres, la dette de la plateforme etait irrecouvrable parce que
+    // personne ne savait laquelle des deux factures etait la bonne.
+    //
+    // `creer_facture()` (migration 202610020002) fait les trois ecritures dans
+    // une seule transaction SQL et renvoie `{id, number}`. Le reglage, la
+    // devise, le numero et le libelle sont lus DANS la fonction : la lire en
+    // double recreerait en JavaScript la coherence qu'elle garantit deja.
+    //
     // Pas de controle `is_active` ici, contrairement a la creation
     // d'abonnement : on DOIT pouvoir facturer une offre retiree de la vente. Un
     // client reste redevable de la periode qu'il a souscrite, meme si l'offre a
     // ete retiree depuis. Le refuser empecherait de cloturer un abonnement
     // existant.
     //
-    // `plan_id` est en revanche renseigne : c'est ce qui permet au trigger de
-    // 202609290014 de bloquer une facture rattachee a une offre inactive pour un
-    // espace sans abonnement, la ou la ligne n'en serait pas tracee.
-    const { data: facture, error: erreurFacture } = await admin
-      .from("billing_invoices")
-      .insert({
-        tenant_id: payload.tenant_id,
-        subscription_id: abonnement?.id ?? null,
-        plan_id: plan.id,
-        number: numero,
-        status: "open",
-        amount_cents: plan.price_cents,
-        currency: devise,
-        period_start: payload.period_start,
-        period_end: payload.period_end,
-        due_at: new Date(Date.now() + payload.due_days * 86_400_000).toISOString(),
-      })
-      .select("id")
-      .maybeSingle();
-    if (erreurFacture || !facture) {
-      console.error("[mgs-admin] Billing invoice creation failed.", erreurFacture);
+    // `p_detail` est laisse a `null` : la fonction produit alors exactement le
+    // libelle d'avant, « Abonnement <nom de l'offre> ». Le passer
+    // explicitement serait une redite : il serait construit ici avec le nom que la
+    // fonction va lire de toute facon, donc identique, donc une seconde source
+    // de verite qui divergerait des le jour ou le libelle change.
+    const { data: facture, error: erreurFacture } = await admin.rpc("creer_facture", {
+      p_tenant_id: payload.tenant_id,
+      p_plan_id: payload.plan_id,
+      p_periode_debut: payload.period_start,
+      p_periode_fin: payload.period_end,
+      p_jours_echeance: payload.due_days,
+      p_detail: null,
+    });
+    if (erreurFacture) {
+      // Une erreur de saisie n'est pas une panne du serveur. La fonction leve
+      // `22023` pour un periode invalide et `P0002` pour une offre absente ;
+      // les renvoyer en 503 affichait « Service momentanement indisponible » a
+      // un operateur qui venait de taper une mauvaise date.
+      console.error("[mgs-admin] Creation de facture refusee.", erreurFacture.message);
+      if (erreurFacture.code === "P0002") {
+        return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+      }
+      if (["22023", "23514", "22P02"].includes(erreurFacture.code ?? "")) {
+        return NextResponse.json(
+          { error: "Facture invalide : vérifiez la période et l’offre." },
+          { status: 400 },
+        );
+      }
       return NextResponse.json({ error: "Facture non enregistrée." }, { status: 503 });
     }
 
-    const { error: erreurLigne } = await admin.from("billing_invoice_lines").insert({
-      invoice_id: facture.id,
-      description: `Abonnement ${plan.name}`,
-      quantity: 1,
-      unit_price_cents: plan.price_cents,
-      amount_cents: plan.price_cents,
-    });
-    if (erreurLigne) {
-      console.error("[mgs-admin] Ligne de facture non enregistrée.", erreurLigne);
-      return NextResponse.json({ error: "Détail de facture non enregistré." }, { status: 503 });
+    // supabase-js rend une fonction JSONB comme un tableau d'une ligne. Defaire
+    // ce degeneresement ici plutot que dans chaque appelant : c'est le format
+    // de cette bibliotheque, pas une propriete de la fonction.
+    const creee = (Array.isArray(facture) ? facture[0] : facture) as { id: string; number: string } | null;
+    if (!creee?.id) {
+      console.error("[mgs-admin] Creation de facture sans identifiant renvoye.");
+      return NextResponse.json({ error: "Facture non enregistrée." }, { status: 503 });
     }
 
-    return NextResponse.json({ ok: true, id: facture.id, number: numero }, { status: 201 });
+    await journaliserAction(admin, authorization.email, {
+      action: "facture_creee",
+      cible: "billing_invoice",
+      cible_id: creee.id,
+      avant: null,
+      apres: { number: creee.number, tenant_id: payload.tenant_id, plan_id: payload.plan_id },
+      detail: { numero: creee.number, jours_echeance: payload.due_days },
+    });
+
+    return NextResponse.json({ ok: true, id: creee.id, number: creee.number }, { status: 201 });
   }
 
   if (payload.kind === "offer") {
     const { title, description, whatsapp_message } = payload;
-    const { data: last } = await getAdminClient()
-      .from("agency_offers")
-      .select("display_order")
-      .order("display_order", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const { error } = await getAdminClient()
-      .from("agency_offers")
-      .insert({ title, description, whatsapp_message, display_order: (last?.display_order ?? 0) + 1 });
+    // La position d'affichage est allouee par `creer_offre()`
+    // (migration 202610020002), sous verrou. Le code d'avant la lisait avec un
+    // `order ... limit 1` puis inscrivait `dernier + 1` : deux creations
+    // simultanees lisaient la meme derniere ligne et inscrivaient la meme
+    // position, donc deux offres indistinguables dans le catalogue.
+    const { data: id, error } = await getAdminClient().rpc("creer_offre", {
+      p_title: title,
+      p_description: description,
+      p_whatsapp_message: whatsapp_message,
+    });
     if (error) {
       console.error("[mgs-admin] Offer creation failed.", error);
+      if (["22023", "23514", "22P02"].includes(error.code ?? "")) {
+        return NextResponse.json({ error: "Offre invalide." }, { status: 400 });
+      }
       return NextResponse.json({ error: "Offre non enregistrée." }, { status: 503 });
     }
-    return NextResponse.json({ ok: true }, { status: 201 });
+    const nouvelleId = Array.isArray(id) ? id[0] : id;
+
+    await journaliserAction(getAdminClient(), authorization.email, {
+      action: "offre_creee",
+      cible: "agency_offer",
+      cible_id: String(nouvelleId ?? ""),
+      avant: null,
+      apres: { id: nouvelleId ?? null, title, description, whatsapp_message },
+      detail: null,
+    });
+    return NextResponse.json({ ok: true, id: nouvelleId ?? null }, { status: 201 });
   }
 
   const { kind: _kind, ...announcement } = payload;
-  const { error } = await getAdminClient().from("announcements").insert(announcement);
+  const admin = getAdminClient();
+  const { data: creee, error } = await admin.from("announcements").insert(announcement).select("id,title").maybeSingle();
   if (error) {
     console.error("[mgs-admin] Announcement creation failed.", error);
     return NextResponse.json({ error: "Annonce non enregistrée." }, { status: 503 });
   }
+
+  await journaliserAction(admin, authorization.email, {
+    action: "annonce_creee",
+    cible: "announcement",
+    cible_id: creee?.id ?? "",
+    avant: null,
+    apres: { title: announcement.title, severity: announcement.severity, target_site_ids: announcement.target_site_ids },
+    detail: { ends_at: announcement.ends_at },
+  });
   return NextResponse.json({ ok: true }, { status: 201 });
 }
 
@@ -640,20 +1674,58 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const { error } = await admin.from("tenant_memberships").delete().eq("tenant_id", tenant_id).eq("user_id", user_id);
+    // Le `select("*")` n'est pas un empressement d'ecrire la ligne : c'est la
+    // seule facon de distinguer « supprime » de « n'existait pas ». Un `delete`
+    // sans retour ne repond pas, et l'ecran peut alors afficher « retire »
+    // pour une personne qui ne l'etait plus depuis la veille.
+    const { data: supprime, error } = await admin
+      .from("tenant_memberships")
+      .delete()
+      .eq("tenant_id", tenant_id)
+      .eq("user_id", user_id)
+      .select("tenant_id,user_id,role");
     if (error) {
       console.error("[mgs-admin] Retrait impossible.", error.message);
       return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
     }
+    if (!(supprime ?? []).length) {
+      return NextResponse.json({ error: "Administrateur introuvable." }, { status: 404 });
+    }
+
+    await journaliserAction(admin, authorization.email, {
+      action: "membre_retire",
+      cible: "tenant_membership",
+      cible_id: user_id,
+      avant: supprime?.[0] ?? null,
+      apres: null,
+      detail: { tenant_id },
+    });
     return NextResponse.json({ ok: true });
   }
 
   const { id } = parsed.data;
   const table = kind === "offer" ? "agency_offers" : "announcements";
-  const { error } = await getAdminClient().from(table).delete().eq("id", id);
+  const admin = getAdminClient();
+  const { data: supprime, error } = await admin
+    .from(table)
+    .delete()
+    .eq("id", id)
+    .select("*");
   if (error) {
     console.error("[mgs-admin] Record deletion failed.", { kind, error });
     return NextResponse.json({ error: kind === "offer" ? "Offre non supprimée." : "Annonce non supprimée." }, { status: 503 });
   }
+  if (!(supprime ?? []).length) {
+    return NextResponse.json({ error: kind === "offer" ? "Offre introuvable." : "Annonce introuvable." }, { status: 404 });
+  }
+
+  await journaliserAction(admin, authorization.email, {
+    action: kind === "offer" ? "offre_supprimee" : "annonce_supprimee",
+    cible: table,
+    cible_id: id,
+    avant: supprime?.[0] ?? null,
+    apres: null,
+    detail: null,
+  });
   return NextResponse.json({ ok: true });
 }

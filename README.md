@@ -2,6 +2,12 @@
 
 Back-office central. Les routes `/api/v1/*` exigent `X-Site-Key` et `Authorization: Bearer ...`; le secret de service reste côté serveur.
 
+## Documents
+
+- [`DEPLOIEMENT-ET-SECRETS.md`](docs/DEPLOIEMENT-ET-SECRETS.md) — déploiement Vercel, variables d'environnement et rotation des secrets.
+- [`ETAT-DU-PROJET.md`](docs/ETAT-DU-PROJET.md) — état réel du projet, migrations et blocages.
+- [`APPLIQUER-MGS-ACCOUNT.md`](docs/APPLIQUER-MGS-ACCOUNT.md) — appliquer ou réappliquer le MGS Account sur le projet commun.
+
 ## Première connexion Supabase
 
 Le backend commun est le projet Supabase `cfzkeffycmwcigznmjgj` (« MindGraphix - Backend commun »), situé dans l’organisation `mindgraphix`. Le schéma de gestion MGS, le registre RLS des tenants et les schémas isolés `royal_shop` et `faso_mode` sont appliqués et exposés au Data API.

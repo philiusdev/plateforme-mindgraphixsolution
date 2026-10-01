@@ -14,6 +14,13 @@ import { getAdminClient } from "./supabase-admin";
  *
  * Un site joignable mais inactif est une boutique qui n'a pas de visiteur. Ce
  * n'est pas une panne, et la console doit pouvoir le dire sans dramatiser.
+ *
+ * Ce module teste des sites CLIENTS, en nombre inconnu et potentiellement
+ * eleve. Toute la conception de `enregistrerProbes` decoule de la seule chose
+ * qu'un tableau de bord ne peut pas se permettre : ne pas repondre. Un ecran
+ * qui expire n'affiche rien du tout, alors qu'un ecran qui repond vite avec
+ * quelques centaines d'etats reels et le reste en « inconnu » reste utile —
+ * et le cache de cinq minutes fait converger le reste a l'usage.
  */
 
 /** Duree au dela de laquelle une boutique appelante est consideree inactive. */
@@ -22,14 +29,63 @@ export const FENETRE_ACTIVITE_MS = 90 * 60 * 1000;
 /** Duree pendant laquelle un resultat de test est reutilise sans retester. */
 export const DUREE_VALIDITE_PROBE_MS = 5 * 60 * 1000;
 
-/**
- * Delai maximal accorde a une boutique. Au-dela on la declare injoignable : ce
- * qui compte pour un client, c'est que la page charge vite, pas qu'elle
- * finisse par repondre un jour.
- */
-const DELAI_PROBE_MS = 8000;
-
 export type EtatSite = "joignable" | "injoignable" | "inconnu";
+
+/**
+ * Delai maximal accorde a une sonde unitaire. Au-dela on la declare
+ * injoignable : ce qui compte pour un client, c'est que la page charge vite,
+ * pas qu'elle finisse par repondre un jour.
+ *
+ * Ce delai est passe de 8 000 a 2 500 ms, et ce n'est pas un detail : les deux
+ * valeurs ne se valent plus depuis qu'il existe un budget de lot. Avec 16 sondes
+ * en vol, un delai de 8 s signifie qu'une seule vague est jamais achevee avant
+ * la fin du budget, donc qu'une boutique muette — une seule — prive les quinze
+ * autres places de leur test. A 2,5 s, deux vagues completes tiennent dans la
+ * fenetre de sondes. Cote client, une adresse qui ne repond pas en 2,5 s est
+ * une page que le visiteur abandonne : au-dela, « joignable » n'a plus de sens
+ * et l'on mesurerait la patience du visiteur plutot que l'etat du serveur.
+ */
+const DELAI_PROBE_MS = 2500;
+
+/**
+ * Nombre de taches menees de front — d'abord les sondes, puis les ecritures,
+ * qui ne se recouvrent jamais.
+ *
+ * 16 pour trois raisons. Un worker tient une connexion sortante et rien
+ * d'autre : c'est une borne de sockets et de requetes, pas de memoire. Cela
+ * couvre une palmaree de boutiques en une ou deux vagues, ce qui est le lot
+ * reel de la console, au lieu d'une vague par boutique. Et au-dela, ce n'est
+ * plus le pool qui limite quoi que ce soit : c'est le budget, donc augmenter
+ * cette valeur ne ferait que transformer des limites en rafales.
+ *
+ * Pas de `Promise.all` sur la liste entiere : a 10 000 sites, ouvrir 10 000
+ * sockets d'un coup est la maniere la plus courte de faire tomber l'instance
+ * qui affiche le tableau de bord. Pas de dependance non plus : un pool de
+ * workers tient dans vingt lignes et ne rajoute rien au bundle.
+ */
+const CONCURRENCE_TACHES = 16;
+
+/**
+ * Budget de temps du lot entier, sondes puis ecritures.
+ *
+ * Ce n'est pas une optimisation, c'est une condition d'existence : au-dela de
+ * la limite d'execution d'une fonction serverless, le tableau de bord ne
+ * repond plus du tout, et un tableau de bord muet pendant un incident est
+ * exactement le moment ou il sert. Au-dela du budget, les sites non testes
+ * sont rendus « inconnu » et ne sont PAS ecrits : on ne fabrique pas une
+ * donnee qu'on n'a pas mesuree.
+ */
+const BUDGET_LOT_MS = 5_000;
+
+/**
+ * Part du budget reservee a l'ecriture des resultats deja obtenus.
+ *
+ * Une sonde qui aboutit n'a pas interest a etre perdue : son resultat serait
+ * re-sonde au prochain affichage, donc repete pour rien. Les deux tiers du
+ * budget vont donc aux sondes, et le dernier tiers a l'ecriture des resultats,
+ * dont le nombre est borne par le nombre de sondes reussies.
+ */
+const PART_ECRITURE = 0.3;
 
 /**
  * Mots-prives et adresses de boucle. Une URL de boutique saisie dans la console
@@ -56,11 +112,21 @@ export function urlEstTestable(brute: string | null | undefined): boolean {
  * Teste une adresse et renvoie l'etat, ou `inconnu` si le test n'a pas pu etre
  * conduit (URL absente ou non testable). `inconnu` n'est jamais traite comme une
  * panne : on ne sait pas, ce n'est pas la meme chose que savoir que c'est casse.
+ *
+ * `signal` permet a l'appelant d'interrompre la sonde sans la confondre avec un
+ * echec du site : une requete coupee par le budget du lot n'a pas appris que la
+ * boutique etait tombee, et c'est a l'appelant de la traduire en `inconnu`.
  */
-export async function testerUrl(url: string | null | undefined): Promise<EtatSite> {
+export async function testerUrl(url: string | null | undefined, signal?: AbortSignal): Promise<EtatSite> {
   if (!urlEstTestable(url)) return "inconnu";
   const controleur = new AbortController();
   const minuteur = setTimeout(() => controleur.abort(), DELAI_PROBE_MS);
+  // Le lien entre le budget du lot et la requete en cours. Sans lui, une sonde
+  // deja partie continue de courir apres l'echeance : le budget bornerait le
+  // demarrage des sondes, pas leur duree, et donc pas la reponse.
+  const interrompre = () => controleur.abort();
+  if (signal?.aborted) controleur.abort();
+  else signal?.addEventListener("abort", interrompre, { once: true });
   try {
     // HEAD d'abord : la page peut etre lourde, et la seule question posee est
     // « le serveur repond-il ? ». Un serveur qui refuse HEAD mais sert GET est
@@ -80,6 +146,7 @@ export async function testerUrl(url: string | null | undefined): Promise<EtatSit
     return "injoignable";
   } finally {
     clearTimeout(minuteur);
+    signal?.removeEventListener("abort", interrompre);
   }
 }
 
@@ -99,16 +166,19 @@ type SiteATester = { id: string; url: string | null; probed_at: string | null; r
  */
 export type ResultatProbe = { siteId: string; etat: EtatSite; testeAt: string };
 
-export async function testerSite(site: SiteATester): Promise<ResultatProbe> {
-  const testeAt = new Date().toISOString();
-  // Un resultat recent suffit : retester a chaque affichage(transformerait la
-  // console en charge continue sur les sites clients) et retarderait l'affichage
-  // pour rien.
-  if (site.probed_at && Date.now() - Date.parse(site.probed_at) < DUREE_VALIDITE_PROBE_MS) {
-    return { siteId: site.id, etat: etatDepuisDrapeau(site.reachable), testeAt: site.probed_at };
-  }
-  if (!urlEstTestable(site.url)) return { siteId: site.id, etat: "inconnu", testeAt };
-  return { siteId: site.id, etat: await testerUrl(site.url), testeAt };
+/**
+ * Une mesure et ce qu'elle merite comme ecriture.
+ *
+ * `aEcrire` est la reponse a une question que l'ancien code ne se posait pas :
+ * a-t-on reellement teste cette boutique ? Un resultat relu du cache, ou rendu
+ * `inconnu` faute de temps, ne doit pas etre ecrit — sinon la base enregistre
+ * « teste a l'instant » pour un test qui n'a pas eu lieu, et la sonde de sante
+ * cesse de pouvoir dire quels tests sont perimes.
+ */
+type Mesure = { resultat: ResultatProbe; aEcrire: boolean };
+
+function mesure(site: SiteATester, etat: EtatSite, testeAt: string, aEcrire: boolean): Mesure {
+  return { resultat: { siteId: site.id, etat, testeAt }, aEcrire };
 }
 
 function etatDepuisDrapeau(joignable: boolean | null): EtatSite {
@@ -117,22 +187,159 @@ function etatDepuisDrapeau(joignable: boolean | null): EtatSite {
 }
 
 /**
+ * Le test d'un site, en tenant compte du budget du lot.
+ *
+ * Trois chemins, et le seul qui ecrit est celui qui a reellement interrogé le
+ * serveur :
+ *
+ *   cache     le resultat date de moins de `DUREE_VALIDITE_PROBE_MS` : on le
+ *             reutilise tel quel, et on n'ecrit rien.
+ *   inconnu   URL non testable, ou budget epuise : on rend `inconnu`, et on
+ *             n'ecrit rien. `inconnu` n'est pas « injoignable » : c'est la
+ *             difference entre « la boutique ne repond pas » et « je n'ai pas
+ *             eu le temps de demander ».
+ *   mesure    la sonde a ete conduite jusqu'a son terme : on rend son etat et
+ *             on ecrit.
+ */
+async function mesurerSite(
+  site: SiteATester,
+  signalLot: AbortSignal | null,
+  echeanceSondes: number,
+): Promise<Mesure> {
+  const testeAt = new Date().toISOString();
+  // Un resultat recent suffit : retester a chaque affichage(transformerait la
+  // console en charge continue sur les sites clients) et retarderait l'affichage
+  // pour rien.
+  if (site.probed_at && Date.now() - Date.parse(site.probed_at) < DUREE_VALIDITE_PROBE_MS) {
+    return mesure(site, etatDepuisDrapeau(site.reachable), site.probed_at, false);
+  }
+  if (!urlEstTestable(site.url)) return mesure(site, "inconnu", testeAt, false);
+  // Verifie avant de partir, pas seulement pendant : une file de milliers de
+  // sites en attente doit se vider en rendant `inconnu`, pas en ouvrant dix
+  // mille requetes que l'echeance va interrompre une par une.
+  if (signalLot && (signalLot.aborted || Date.now() >= echeanceSondes)) {
+    return mesure(site, "inconnu", testeAt, false);
+  }
+  const etat = await testerUrl(site.url, signalLot ?? undefined);
+  // Coupee par le budget du lot, pas par le site : la boutique n'a pas repondu
+  // « non », elle n'a pas eu la place de repondre. La declarer injoignable
+  // pecherait une panne qui n'existe pas, et l'ecrire en base rendrait cette
+  // panne persistante jusqu'au prochain affichage.
+  if (signalLot?.aborted) return mesure(site, "inconnu", testeAt, false);
+  return mesure(site, etat, testeAt, true);
+}
+
+/**
+ * Teste un site seul, sans budget : le comportement historique, pour un site
+ * demande isolement.
+ */
+export async function testerSite(site: SiteATester): Promise<ResultatProbe> {
+  return (await mesurerSite(site, null, Number.POSITIVE_INFINITY)).resultat;
+}
+
+/**
+ * Applique `tache` a chaque entree, avec au plus `concurrences` taches en vol,
+ * et rend les resultats dans l'ordre des entrees.
+ *
+ * L'ordre de retour est une partie du contrat : l'appelant peut donc relier
+ * chaque resultat a son site sans porter d'identifiant dans la valeur.
+ *
+ * `rotation` decalage de depart, pour que le lot ne consomme pas toujours la
+ * meme tete de liste. Sans lui, a 10 000 sites, tout le budget partirait sur les
+ * 16 premiers a chaque ouverture, et la queue ne serait jamais testee : ses
+ * resultats vieilliraient indefiniment et ces boutiques resteraient « inconnu »
+ * pour toujours. Le decalage avance avec l'horloge, d'une position par tranche
+ * de `BUDGET_LOT_MS` : les ouvertures espacees regardent donc des bouts
+ * differents de la liste, et comme il avance d'une seule position a la fois,
+ * aucune position n'est sautee — la queue finit toujours par etre atteinte.
+ *
+ * `tache` ne doit pas lever : un rejet ferait echouer le lot et laisserait les
+ * autres workers continuer en arriere-plan.
+ */
+async function paralleleBorne<T, R>(
+  entrees: readonly T[],
+  concurrences: number,
+  tache: (entree: T, index: number) => Promise<R>,
+  rotation = 0,
+): Promise<R[]> {
+  const resultats: R[] = new Array<R>(entrees.length);
+  if (entrees.length === 0) return resultats;
+  let reste = entrees.length;
+  let curseur = ((rotation % entrees.length) + entrees.length) % entrees.length;
+  const worker = async (): Promise<void> => {
+    while (reste > 0) {
+      // La prise d'un indice est synchrone du decrement : deux workers ne
+      // peuvent donc jamais repartir sur le meme site.
+      const index = curseur;
+      reste -= 1;
+      curseur = index + 1 === entrees.length ? 0 : index + 1;
+      resultats[index] = await tache(entrees[index], index);
+    }
+  };
+  const nombre = Math.min(concurrences, entrees.length);
+  await Promise.all(Array.from({ length: nombre }, worker));
+  return resultats;
+}
+
+/**
  * Teste une liste de sites et enregistre les resultats.
  *
- * L'echec d'ecriture n'est pas remonte comme une erreur de test : la joignabilite
- * d'une boutique ne doit pas dependre de la capacite de la console a ecrire.
+ * Trois garanties, et chacune corrige une boucle sequentielle sans borne :
+ *
+ *   * les sondes tournent dans un pool de `CONCURRENCE_TACHES` workers, avec un
+ *     budget global : au-dela, les sites non testes rendent `inconnu` ;
+ *   * seuls les sites reellement sondes sont ecrits — un resultat relu du cache
+ *     ne declenche aucune transaction, ce que le code precedent faisait pour
+ *     chaque boutique, donc aussi a chaque affichage ;
+ *   * les ecritures passent par le meme pool, et leur nombre est borne par le
+ *     nombre de sondes qui ont abouti dans le budget.
+ *
+ * L'echec d'ecriture n'est pas remonte comme une erreur de test : la
+ * joignabilite d'une boutique ne doit pas dependre de la capacite de la
+ * console a ecrire.
  */
 export async function enregistrerProbes(sites: SiteATester[]): Promise<ResultatProbe[]> {
-  const resultats: ResultatProbe[] = [];
-  for (const site of sites) {
-    resultats.push(await testerSite(site));
+  if (sites.length === 0) return [];
+
+  const depart = Date.now();
+  const echeanceSondes = depart + Math.floor(BUDGET_LOT_MS * (1 - PART_ECRITURE));
+  const echeanceLot = depart + BUDGET_LOT_MS;
+
+  const controleurLot = new AbortController();
+  const minuteurLot = setTimeout(() => controleurLot.abort(), echeanceSondes - Date.now());
+  let mesures: Mesure[];
+  try {
+    mesures = await paralleleBorne(
+      sites,
+      CONCURRENCE_TACHES,
+      (site) => mesurerSite(site, controleurLot.signal, echeanceSondes),
+      Math.floor(Date.now() / BUDGET_LOT_MS),
+    );
+  } finally {
+    clearTimeout(minuteurLot);
   }
-  const supabase = getAdminClient();
-  for (const r of resultats) {
-    await supabase
-      .from("sites")
-      .update({ probed_at: r.testeAt, reachable: r.etat === "joignable" ? true : r.etat === "injoignable" ? false : null })
-      .eq("id", r.siteId);
+
+  // Un seul ecrit par boutique, et un seul critere : la sonde a-t-elle abouti ?
+  const aEcrire = mesures.flatMap((m) => (m.aEcrire ? [m.resultat] : []));
+
+  if (aEcrire.length > 0) {
+    const supabase = getAdminClient();
+    let echecs = 0;
+    await paralleleBorne(aEcrire, CONCURRENCE_TACHES, async (r) => {
+      // Le budget prime, ici aussi : un resultat non enregistre sera re-sonde
+      // au prochain affichage, donc rattrape, alors qu'une transaction en sus
+      // fait perdre le tableau de bord.
+      if (Date.now() >= echeanceLot) return;
+      const { error } = await supabase
+        .from("sites")
+        .update({ probed_at: r.testeAt, reachable: r.etat === "joignable" ? true : r.etat === "injoignable" ? false : null })
+        .eq("id", r.siteId);
+      if (error) echecs += 1;
+    });
+    // Au journal, jamais remonte : la joignabilite affichee reste vraie, et le
+    // journal seul permet de voir que la base n'a pas suivi.
+    if (echecs > 0) console.error(`[mgs-sonde] ${echecs} resultat(s) de joignabilite non enregistre(s).`);
   }
-  return resultats;
+
+  return mesures.map((m) => m.resultat);
 }

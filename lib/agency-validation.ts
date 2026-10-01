@@ -244,6 +244,36 @@ export const schemaActions = z.discriminatedUnion(
 export type ActionCharge = z.infer<typeof schemaAction>;
 export type Action = ActionCharge["action"];
 
+/**
+ * Reponse d'un client a une demande : il accepte le devis, ou il le refuse.
+ *
+ * Ce n'est **pas** `schemaAction`, et la difference n'est pas de forme :
+ *
+ *  - le client ne nomme pas d'action. Il ne dit pas « accepter », il appuie sur
+ *    un bouton dont le libelle est deja « Accepter le devis ». Envoyer
+ *    `action: "chiffrer"` depuis une boutique aurait ouvert le metier d'agent a
+ *    la cle du site, ce que la table des routes interdit par ailleurs ;
+ *  - le client ne choisit pas son etat de depart, n'envoie aucun montant et
+ *    aucune echeance. Il ne peut donc pas faire ce que fait un agent ;
+ *  - le motif est facultatif des l'acceptation et demande des lors du refus :
+ *    accepter un devis sans avoir rien a ajouter est le cas ordinaire, et un
+ *    refus sans motif ne se comprend pas.
+ *
+ * `motif` est nettoye et borne par `texteSaisi` comme tous les autres textes
+ * saisis : c'est ce qui sera affiche dans le suivi, devant l'agent.
+ */
+export const schemaReponseClient = z
+  .object({
+    reponse: z.enum(["accepte", "refuse"], { error: "Réponse inconnue." }),
+    motif: texteSaisi(3, 280, "Le motif").optional(),
+  })
+  .refine(
+    (saisie) => saisie.reponse !== "refuse" || Boolean(saisie.motif),
+    "Dites-nous pourquoi vous refusez : l’agence en a besoin pour vous répondre.",
+  );
+
+export type ReponseClientSaisie = z.infer<typeof schemaReponseClient>;
+
 /** Filtres de la liste cote agence. */
 export const schemaFiltres = z.object({
   statut: z.enum(STATUTS, { error: "Statut inconnu." }).optional(),

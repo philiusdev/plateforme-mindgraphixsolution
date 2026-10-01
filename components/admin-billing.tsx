@@ -1,16 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import {
+  Badge,
+  ChampRecherche,
+  Confirmation,
+  EtatVide,
+  FileMessages,
+  Pagination,
+  Squelette,
+  Statistique,
+  TableauDonnees,
+  type Ton,
+} from "@/components/ui";
+import styles from "./admin-billing.module.css";
 
 /**
  * Onglet « Facturation ».
  *
- * Deux règles tenues dans tout ce fichier :
- *  - aucun montant n'est calculé par le navigateur, il vient de l'API ;
- *  - aucune ecriture directe : tout passe par onAction, cote serveur.
+ * Trois regles tenues dans tout ce fichier :
+ *  - aucun montant n'est calcule par le navigateur, il vient de l'API ;
+ *  - aucune ecriture directe : tout passe par onAction, cote serveur ;
+ *  - un compteur annonce le nombre de lignes de la base, jamais la longueur du
+ *    tableau affiche.
  *
- * Les operations sensibles (resilier, encaisser) demandent confirmation, car
- * elles ne se rattrapent pas d'un clic.
+ * La troisieme regle est celle que cet onglet ne respecte pas. Les factures
+ * impayees sont devenues paginees cote serveur : la reponse ne porte plus qu'une
+ * page, et le compteur « N facture(s) » lisait `factures_impayees.length`. Il
+ * annoncait 20 impayes dans une base qui en compte 300 — un defaut de VALEUR,
+ * pas de mise en page. Le nombre vient donc de `factures_impayees_pagination`,
+ * et la somme de la dette de `total_impaye_cents`, qui est exacte pour TOUTE la
+ * dette et non pour la page affichee.
+ *
+ * Deux lectures supplementaires sont faites ici, et seulement des lectures :
+ *
+ *   GET /api/admin?sections=billing&billing_page&billing_taille
+ *       La page de factures demandee. Elle ne remplace que la liste des
+ *       impayes : une relecture ciblee ne peut pas changer la page des espaces
+ *       affichee, donc ni les abonnements ni le revenu mensuel, qui en
+ *       dependent, ne sont pas relus. C'est dit dans le rendu, pas suppose.
+ *
+ *   GET /api/admin/agency/config?espaces_page&espaces_taille&espaces_q
+ *       Le selecteur d'espace. `tenants` est la seule table de la console qui
+ *       grossit comme le nombre de clients : elle etait rendue en entier, et
+ *       quatre listes deroulantes de la console la recueillaient. Elle est donc
+ *       une page, plus une recherche. Les deux selects d'espace de cet ecran
+ *       passent par le meme composant local, `SelecteurEspace`.
+ *
+ * Les operations sensibles (resilier, encaisser, couper l'acces) demandent
+ * confirmation dans le composant `Confirmation`, qui nomme la facture ou
+ * l'abonnement concerne : une confirmation qui ne dit pas sur quoi elle porte
+ * n'est pas une confirmation.
  */
 
 export type PlanFacturation = {
@@ -51,18 +92,76 @@ type Facture = {
   tenant: { slug: string; name: string } | null;
 };
 
+/** Ce que dit la reponse de la section `billing` sur les factures impayees. */
+type PaginationFactures = { page: number; taille: number; total: number; pages: number };
+
 export type Facturation = {
   disponible: boolean;
   situation: { configure: boolean; prestataire: string; message: string } | null;
   reglage: { require_active_subscription: boolean; default_currency: string } | null;
   plans: PlanFacturation[];
   abonnements: Abonnement[];
+  /**
+   * La PAGE courante des factures impayees, pas la liste entiere. Son
+   * longueur ne veut plus rien dire : le compte est `…_pagination.total`.
+   */
   factures_impayees: Facture[];
+  factures_impayees_pagination: PaginationFactures;
   revenu_mensuel_cents: number;
+  /** Somme EXACTE de toute la dette, pages comprises : c'est le montant reel. */
   total_impaye_cents: number;
 };
 
-type Espace = { id: string; name: string };
+type Espace = { id: string; name: string; slug?: string };
+
+/**
+ * Bornes relues dans le code serveur, jamais devinees.
+ *
+ * `TAILLE_PAGE_MAX` de `app/api/admin/route.ts` borne `billing_taille` a 100
+ * lignes, `TAILLE_ESPACES_MAX` de `app/api/admin/agency/config/route.ts` borne
+ * `espaces_taille` a 200, et `espaces_page` a 10 000. Les valeurs proposees
+ * ci-dessous sont donc toutes dans l'intervalle accepte, et une valeur hors
+ * intervalle serait refusee par la route en 400.
+ */
+const TAILLES_FACTURES = [20, 50, 100];
+const TAILLES_ESPACES = [20, 50, 100, 200];
+
+/**
+ * Taille d'une page de selecteur d'espace.
+ *
+ * Cinquante lignes suffisent a remplir la liste, et c'est la liste qui porte le
+ * cout : cinquante boutons valent mieux que deux cents dans un panneau de
+ * formulaire. Le selecteur propose les quatre tailles acceptees par le serveur,
+ * pour qu'un administrateur qui connait le nom exact passe a 200.
+ */
+const TAILLE_ESPACES_DEFAUT = 50;
+
+/** Delai avant d'interroger la base sur une recherche d'espace. */
+const DELAI_RECHERCHE_MS = 300;
+
+/**
+ * Une tranche d'espace servie par le selecteur.
+ *
+ * `total` est le compte exact des espaces qui correspondent a la recherche, et
+ * `total_hors_recherche` le nombre d'espaces ignores par elle. C'est ce second
+ * chiffre qui permet d'ecrire « 3 espaces sur 1 000 » au lieu de « 3 espaces »,
+ * qui ferait croire que la base en compte trois.
+ */
+type PageEspaces = {
+  lignes: Espace[];
+  total: number;
+  pages: number;
+  recherche: string | null;
+  totalHorsRecherche: number | null;
+};
+
+const PAGE_ESPACES_VIDE: PageEspaces = {
+  lignes: [],
+  total: 0,
+  pages: 1,
+  recherche: null,
+  totalHorsRecherche: null,
+};
 
 const LIBELLES: Record<string, string> = {
   trialing: "Essai",
@@ -83,6 +182,27 @@ const EN_RETARD = new Set(["past_due", "unpaid", "incomplete"]);
 const ACTIF = new Set(["active", "trialing"]);
 
 /**
+ * Couleur d'un statut.
+ *
+ * Le MOT porte l'information, jamais la pastille : une couleur seule est
+ * illisible pour qui distingue mal le citron du gris, et l'ecran ne demande
+ * jamais a une couleur de dire « active ».
+ */
+const TON_STATUT: Record<string, Ton> = {
+  trialing: "bleu",
+  active: "vert",
+  past_due: "orange",
+  unpaid: "orange",
+  incomplete: "orange",
+  uncollectible: "orange",
+  open: "orange",
+  draft: "neutre",
+  paid: "vert",
+  void: "neutre",
+  canceled: "neutre",
+};
+
+/**
  * La ligne de reglage est unique, et son identifiant vaut `true`.
  *
  * Le tableau de bord choisit PATCH quand le corps porte un `id`, POST sinon.
@@ -95,6 +215,12 @@ const ACTIF = new Set(["active", "trialing"]);
  * superflu mais reste sans effet.
  */
 const ID_LIGNE_REGLAGES = true;
+
+/** Opérations d'écriture qui passent par une confirmation explicite. */
+type Operation =
+  | { genre: "resilier"; id: string; nom: string }
+  | { genre: "encaisser"; id: string; numero: string; montant: string }
+  | { genre: "couper_acces" };
 
 export function montant(cents: number, devise = "XOF") {
   return new Intl.NumberFormat("fr-FR", {
@@ -130,23 +256,519 @@ function echue(value: string | null) {
   return Number.isFinite(fin) && fin < Date.now();
 }
 
+/* ========================================================================= *
+ * Selecteur d'espace
+ *
+ * Un composant local, utilise par les DEUX formulaires de cet ecran. Les quatre
+ * listes deroulantes de la console ne temoignaient pas d'un goût : elles
+ * recevaient la meme liste de tous les espaces, rendue en entier. Un selecteur
+ * par ecriture aurait laisse quatre fois la meme recherche a ecrire, donc quatre
+ * fois les memes forgets.
+ *
+ * Il lit `espaces` et `espaces_page` de `/api/admin/agency/config`, et n'affiche
+ * jamais une ligne venue d'ailleurs : le nom d'un espace selectionne hors page
+ * courante est memorise par l'ecran, parce qu'un selecteur qui oublie le choix
+ * qu'il porte fait perdre le formulaire deja saisi.
+ * ========================================================================= */
+
+function SelecteurEspace({
+  id,
+  nom,
+  valeur,
+  nomValeur,
+  onChange,
+  desactive,
+  aScroller,
+}: {
+  /** Identifiant du libelle, et racine des identifiants de la zone. */
+  id: string;
+  /** Ce qu'on cherche : « espace a abonner », « espace a facturer ». */
+  nom: string;
+  valeur: string;
+  /** Nom connu de l'espace choisi, meme s'il n'est pas dans la page affichee. */
+  nomValeur: string | null;
+  onChange: (id: string, nom: string) => void;
+  desactive: boolean;
+  /** Amene le formulaire a l'ecran quand le choix vient d'une autre liste. */
+  aScroller: boolean;
+}) {
+  const [saisie, setSaisie] = useState("");
+  const [recherche, setRecherche] = useState("");
+  const [pageDemandee, setPageDemandee] = useState(1);
+  const [taille, setTaille] = useState(TAILLE_ESPACES_DEFAUT);
+  /** Derniere lecture ACCOMPLIE, avec la cle de requete qui l'a produite. */
+  const [etat, setEtat] = useState<{ cle: string; page: PageEspaces; panne: string | null } | null>(null);
+
+  /**
+   * Numero de sequence des lectures.
+   *
+   * Deux recherches peuvent partir a 300 ms d'ecart et revenir dans l'ordre
+   * inverse : sans ce garde, la liste afficherait le resultat d'un terme que
+   * l'administrateur a deja remplace, et il choisirait un espace en croyant
+   * lire l'autre. Le tableau de bord a le meme garde pour la meme raison.
+   */
+  const sequence = useRef(0);
+
+  useEffect(() => {
+    const minuteur = setTimeout(() => {
+      // Toute recherche repart de la premiere page : la page 3 d'un terme
+      // n'existe pas, et l'afficher laisserait croire que la recherche n'a rien
+      // trouve. Le serveur borne a 10 000 pages, pas le navigateur.
+      setPageDemandee(1);
+      setRecherche(saisie.trim());
+    }, DELAI_RECHERCHE_MS);
+    return () => clearTimeout(minuteur);
+  }, [saisie]);
+
+  /**
+   * La page a lire, et non celle demandee.
+   *
+   * Une page au-dela du total ne peut pas servir a choisir un espace : elle est
+   * vide alors que des espaces existent, et l'ecran dirait « aucun espace » —
+   * un vide qui serait celui du resultat, pas celui de la base. La borne est
+   * donc appliquee ICI, au moment de construire la cle, plutot que par un effet
+   * qui remettrait la page a un apres avoir affiche le vide.
+   *
+   * Elle ne s'applique qu'a une lecture deja revenue : avant cela, on ne connait
+   * que la page demandee, et la borner sur elle-meme ne changerait rien.
+   */
+  const pagesConnues = etat?.page.pages ?? 1;
+  const page = Math.min(pageDemandee, Math.max(1, pagesConnues));
+
+  /**
+   * La cle qui identifie ce qu'on lit.
+   *
+   * L'etat porte la cle de la lecture qui l'a produit, donc « chargement » se
+   * DEDUIT de la comparaison des deux : aucun drapeau a poser avant la requete,
+   * et pas de second rendu en cascade a chaque changement de page. C'est la
+   * seule maniere honnete de savoir si l'ecran est ajour — un `chargement`
+   * pose a l'avance afficherait « chargement » sur une liste deja lue.
+   */
+  const cle = `${page}|${taille}|${recherche}`;
+  const ajour = etat !== null && etat.cle === cle;
+  const espaces = ajour ? etat.page : PAGE_ESPACES_VIDE;
+  const panne = ajour ? etat.panne : null;
+  const chargement = !ajour;
+
+  useEffect(() => {
+    const maCle = cle;
+    const maSequence = ++sequence.current;
+    const parametres = new URLSearchParams();
+    parametres.set("espaces_page", String(page));
+    parametres.set("espaces_taille", String(taille));
+    if (recherche) parametres.set("espaces_q", recherche);
+    void (async () => {
+      try {
+        const reponse = await fetch(`/api/admin/agency/config?${parametres.toString()}`, {
+          cache: "no-store",
+        });
+        const corps = await reponse.json().catch(() => null);
+        if (maSequence !== sequence.current) return;
+        if (reponse.status === 401) {
+          setEtat({ cle: maCle, page: PAGE_ESPACES_VIDE, panne: "Session expirée. Reconnectez-vous, puis rouvrez cet onglet." });
+          return;
+        }
+        if (!reponse.ok) {
+          setEtat({
+            cle: maCle,
+            page: PAGE_ESPACES_VIDE,
+            panne:
+              typeof corps?.error === "string" && corps.error.trim()
+                ? corps.error
+                : `Les espaces clients sont momentanément indisponibles (code ${reponse.status}).`,
+          });
+          return;
+        }
+        const brut = (Array.isArray(corps?.espaces) ? corps.espaces : []) as Espace[];
+        const pageLue = (corps?.espaces_page ?? {}) as Partial<PageEspaces> & {
+          total_hors_recherche?: number;
+        };
+        setEtat({
+          cle: maCle,
+          page: {
+            lignes: brut.filter((espace) => espace && typeof espace.id === "string" && typeof espace.name === "string"),
+            total: typeof pageLue.total === "number" ? pageLue.total : brut.length,
+            pages: typeof pageLue.pages === "number" ? pageLue.pages : 1,
+            recherche: typeof pageLue.recherche === "string" ? pageLue.recherche : null,
+            totalHorsRecherche:
+              typeof pageLue.totalHorsRecherche === "number" ? pageLue.totalHorsRecherche : null,
+          },
+          panne: null,
+        });
+      } catch {
+        if (maSequence === sequence.current) {
+          setEtat({
+            cle: maCle,
+            page: PAGE_ESPACES_VIDE,
+            panne: "Les espaces clients n’ont pas pu être lus. Vérifiez la connexion, puis réessayez.",
+          });
+        }
+      }
+    })();
+  }, [cle, page, taille, recherche]);
+
+  useEffect(() => {
+    if (aScroller && valeur) {
+      document.getElementById(id)?.scrollIntoView({ block: "center" });
+    }
+    // `valeur` n'a pas besoin d'etre une dependance ici : le defilement n'a de
+    // sens qu'au moment ou l'ecran demande de mettre le formulaire en vue, et le
+    // redemander a chaque relecture de l'ecran ferait sauter la page sous les
+    // doigts de l'administrateur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aScroller]);
+
+  const filtrage = recherche !== "";
+  const trouve = espaces.lignes.length > 0;
+
+  return (
+    <div className={styles.selecteur}>
+      {/* Le libelle du champ est rendu par `ChampRecherche`, qui le masque
+          visuellement : il ne peut pas y avoir deux libelles pour une meme
+          saisie. */}
+      <p className="muted">
+        Trouver un {nom} par son nom ou son identifiant.
+      </p>
+      <ChampRecherche
+        valeur={saisie}
+        onChange={setSaisie}
+        libelle={`Trouver un ${nom}`}
+        placeholder="Nom de l’espace"
+        onClear={() => setSaisie("")}
+      />
+
+      {valeur && nomValeur ? (
+        <p className={styles.selection}>
+          <span>
+            {nomValeur}
+            <small>
+              {trouve && espaces.lignes.some((espace) => espace.id === valeur)
+                ? "espace sélectionné"
+                : "espace sélectionné, hors de cette page de résultats"}
+            </small>
+          </span>
+          <button className="text-button" type="button" disabled={desactive} onClick={() => onChange("", "")}>
+            Changer d’espace
+          </button>
+        </p>
+      ) : null}
+
+      <p className={`muted ${styles.aide}`} role="status" aria-describedby={`${id}-aide`}>
+        {panne ?? resumeEspaces(espaces, chargement)}
+      </p>
+
+      {chargement ? (
+        <Squelette lignes={4} colonnes={2} />
+      ) : (
+        <div className={styles.lignes}>
+          {espaces.lignes.map((espace) => (
+            <button
+              className={
+                styles.ligne +
+                (espace.id === valeur ? ` ${styles.ligneActive}` : "")
+              }
+              key={espace.id}
+              type="button"
+              aria-pressed={espace.id === valeur}
+              disabled={desactive}
+              onClick={() => onChange(espace.id, espace.name)}
+            >
+              <span className={styles.ligneNom}>{espace.name}</span>
+              <span className={styles.ligneSlug}>{espace.slug}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!chargement && !trouve && !panne ? (
+        <EtatVide
+          titre={
+            filtrage
+              ? "Aucun espace ne porte ce nom dans les résultats affichés."
+              : "Aucun espace client n’est lisible."
+          }
+          description={
+            filtrage
+              ? "Vérifiez l’orthographe, ou effacez la recherche pour revenir à la liste des espaces. Cette recherche porte sur le nom et l’identifiant de l’espace, pas sur son adresse de boutique."
+              : "Sans espace lisible, aucune souscription ni facture ne peut être créée ici."
+          }
+        />
+      ) : null}
+
+      {!chargement && !trouve && !panne ? (
+        <div className="actions">
+          {filtrage ? (
+            <button className="text-button" type="button" onClick={() => setSaisie("")}>
+              Effacer la recherche
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!chargement && espaces.pages > 1 ? (
+        <Pagination
+          page={page}
+          pages={espaces.pages}
+          total={espaces.total}
+          taille={taille}
+          libelle="espaces"
+          onPage={setPageDemandee}
+          onTaille={(valeur) => {
+            setTaille(valeur);
+            setPageDemandee(1);
+          }}
+          tailles={TAILLES_ESPACES}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * « 50 espaces sur 1 000 », et non « 50 espaces ».
+ *
+ * Le second chiffre vient de `total_hors_recherche` : sans lui, un compte
+ * filtre a trois espaces ferait croire que la base en compte trois, et
+ * l'administrateur croirait avoir vu toute la liste.
+ */
+function resumeEspaces(espaces: PageEspaces, chargement: boolean) {
+  if (chargement) return "Lecture des espaces…";
+  if (!espaces.total) return "Aucun espace ne correspond.";
+  const trouves = `${espaces.total.toLocaleString("fr-FR")} espace${espaces.total > 1 ? "s" : ""}`;
+  if (espaces.recherche && typeof espaces.totalHorsRecherche === "number") {
+    return `${trouves} sur ${espaces.totalHorsRecherche.toLocaleString("fr-FR")} pour « ${espaces.recherche} ».`;
+  }
+  return `${trouves} au total.`;
+}
+
+/* ========================================================================= *
+ * Confirmation d'une ecriture
+ * ========================================================================= */
+
+const TEXTES_OPERATION: Record<Operation["genre"], { titre: string; description: string; valider: string }> = {
+  resilier: {
+    titre: "Résilier un abonnement",
+    description:
+      "L’abonnement sera résilié et sa période courante sera vidée. La facturation de l’espace s’arrête : le pasangan doit vérifier qu’une facture en attente n’est pas laissée sans suivi.",
+    valider: "Résilier l’abonnement",
+  },
+  encaisser: {
+    titre: "Enregistrer un encaissement",
+    description:
+      "La facture sera marquée payée, avec la date du jour. L’encaissement sera inscrit au registre d’administration : il vaut déclaration de l’administrateur, pas preuve bancaire.",
+    valider: "Marquer la facture payée",
+  },
+  couper_acces: {
+    titre: "Bloquer l’accès des espaces sans abonnement",
+    description:
+      "Un espace qui n’a pas d’abonnement actif perdra l’accès à ses données. Les espaces à jour, eux, ne sont pas touchés. Désactiver ce réglage plus tard ne rend pas l’accès à ceux qui l’ont perdu.",
+    valider: "Activer la coupure d’accès",
+  },
+};
+
 export function AdminBillingPanel({
   billing,
   espaces,
   busy,
   onAction,
+  onActionCorps,
 }: {
   billing: Facturation;
   espaces: Espace[];
   busy: boolean;
   onAction: (body: Record<string, unknown>) => Promise<boolean>;
+  /**
+   * Meme ecriture, avec le corps de la reponse.
+   *
+   * Reserve a l'emission de facture : le serveur renvoie `{ id, number }`, et le
+   * numero est la seule preuve qu'un administrateur peut consigner apres coup.
+   * `onAction` rend un booleen et perdrait cette information.
+   */
+  onActionCorps: (
+    body: Record<string, unknown>,
+  ) => Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }>;
 }) {
-  const [espaceId, setEspaceId] = useState("");
+  const [espaceChoisi, setEspaceChoisi] = useState<{ id: string; nom: string } | null>(null);
   const [planId, setPlanId] = useState("");
   const [grace, setGrace] = useState("0");
   const [debut, setDebut] = useState(aujourdhui());
   const [fin, setFin] = useState(dansUnMois());
-  const [avertissement, setAvertissement] = useState("");
+  const [messages, setMessages] = useState<{ id: number; ton: Ton; texte: string }[]>([]);
+  const [operation, setOperation] = useState<Operation | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  // Le selecteur d'espace est ramene devant la personne, pas devant la machine.
+  const [amene, setAmene] = useState(false);
+
+  /* ------------------------------------------------------------------ *
+   * La page de factures, lue a part
+   * ------------------------------------------------------------------ */
+
+  const [facturesDemandees, setFacturesDemandees] = useState({
+    page: billing.factures_impayees_pagination.page,
+    taille: billing.factures_impayees_pagination.taille,
+  });
+  /**
+   * La page lue par cet ecran, ou `null` si c'est celle du tableau de bord.
+   *
+* Elle est annulee SANS effet : la page affichee vaut `pageLue` seulement si la
+   * pagination que le tableau de bord vient de rapporter est celle qu'elle
+   * remplacait. Une relecture du tableau de bord rend donc la page locale
+   * caduque d'elle-meme, et un effet qui surveillerait cette pagination ferait
+   * le meme travail en un rendu de plus.
+   */
+  const [pageLue, setPageLue] = useState<{
+    /** Pagination du tableau de bord au moment de la lecture. */
+    reference: string;
+    page: number;
+    taille: number;
+    lignes: Facture[];
+    total: number;
+    pages: number;
+  } | null>(null);
+  const [lectureEnCours, setLectureEnCours] = useState(false);
+  const [panneFactures, setPanneFactures] = useState<string | null>(null);
+  /** Meme raison que dans le selecteur : la reponse la plus lente ne gagne pas. */
+  const sequenceFactures = useRef(0);
+
+  /**
+   * La page du tableau de bord qui a servi de reference, et non de simple
+   * decoration : c'est elle qui decide si la page locale tient encore.
+   */
+  const referenceTableau = `${billing.factures_impayees_pagination.page}|${billing.factures_impayees_pagination.taille}`;
+
+  const pageCourante =
+    pageLue && pageLue.reference === referenceTableau
+      ? pageLue
+      : {
+          page: facturesDemandees.page,
+          taille: facturesDemandees.taille,
+          lignes: billing.factures_impayees,
+          total: billing.factures_impayees_pagination.total,
+          pages: Math.max(1, billing.factures_impayees_pagination.pages),
+        };
+  /** Vrai quand la page affichee n'est pas celle qu'a demandee le tableau de bord. */
+  const pageLocale = pageLue !== null && pageLue.reference === referenceTableau;
+
+  async function demanderFactures(page: number, taille: number) {
+    const reference = referenceTableau;
+    const maSequence = ++sequenceFactures.current;
+    setLectureEnCours(true);
+    setPanneFactures(null);
+    try {
+      const reponse = await fetch(
+        `/api/admin?sections=billing&billing_page=${page}&billing_taille=${taille}`,
+        { cache: "no-store" },
+      );
+      const corps = await reponse.json().catch(() => null);
+      if (maSequence !== sequenceFactures.current) return;
+      if (reponse.status === 401) {
+        setPanneFactures("Session expirée. Reconnectez-vous pour continuer à lire les factures.");
+        return;
+      }
+      if (!reponse.ok || !corps?.billing || typeof corps.billing !== "object") {
+        setPanneFactures(
+          typeof corps?.error === "string" && corps.error.trim()
+            ? corps.error
+            : `Cette page de factures n’a pas pu être lue (code ${reponse.status}).`,
+        );
+        return;
+      }
+      const relu = corps.billing as Partial<Facturation>;
+      const pagination = relu.factures_impayees_pagination ?? billing.factures_impayees_pagination;
+      setPageLue({
+        // La pagination du tableau de bord ne change pas pendant cette lecture :
+        // c'est celle-ci qu'on remplace, et elle vaut donc la reference a lire.
+        reference,
+        page: pagination.page,
+        taille: pagination.taille,
+        lignes: Array.isArray(relu.factures_impayees) ? relu.factures_impayees : [],
+        total: pagination.total,
+        // `pages` peut valoir 0 quand la dette est vide ; la borne basse est
+        // faite ici plutot que laisse a la primitive afficher « page 1 sur 0 ».
+        pages: Math.max(1, pagination.pages),
+      });
+      setFacturesDemandees({ page, taille });
+    } catch {
+      if (maSequence === sequenceFactures.current) {
+        setPanneFactures("Cette page de factures n’a pas pu être lue. Vérifiez la connexion, puis réessayez.");
+      }
+    } finally {
+      if (maSequence === sequenceFactures.current) setLectureEnCours(false);
+    }
+  }
+
+  /**
+   * Relire les factures de la page courante.
+   *
+   * Pas de boucle d'effet : une lecture declenchee par un clic ne peut pas
+   * dependre d'un rendu, sinon un simple changement de propriete de la
+   * reponse du tableau de bord relancerait une requete. Le tableau de bord
+   * recharge ses sections a chaque ecriture, et la page de factures suit
+   * l'ecran : c'est lui qui decide, pas ce composant.
+   */
+  function revaliderFactures() {
+    if (!pageLocale) {
+      // L'ecran affiche deja la page du tableau de bord : le panneau vient de la
+      // relire, donc la relecture est faite. Inutile d'en poser une seconde.
+      return;
+    }
+    const { page, taille } = pageCourante;
+    void demanderFactures(page, taille);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Messages
+   * ------------------------------------------------------------------ */
+
+  const prochainId = useRef(1);
+
+  /**
+   * La derniere facture EMISE, telle que le serveur l'a nommee.
+   *
+   * Elle porte son numero, et c'est le seul endroit de la console ou un
+   * administrateur peut le noter : le panneau n'affiche que la page courante des
+   * impayes, et l'identifiant technique n'est lisible par personne. Le dire est
+   * aussi la seule maniere de verifier l'ecriture apres coup — le bandeau de
+   * messages, lui, ne repond que « operation non effectuee » ou « parametres
+   * invalides ».
+   *
+   * Le montant est celui de l'offre facturee, formate ici : le serveur ne renvoie
+   * pas le montant d'une facture qu'il vient de creer, et le lire dans la liste
+   * relue supposerait que la nouvelle facture y figure deja.
+   */
+  const [factureEmise, setFactureEmise] = useState<{ numero: string; montant: string; devise: string } | null>(null);
+
+  function avertir(texte: string, ton: Ton = "orange") {
+    const id = prochainId.current++;
+    setMessages((current) => [...current, { id, ton, texte }]);
+  }
+
+  function oublier(id: number) {
+    setMessages((current) => current.filter((message) => message.id !== id));
+  }
+
+  /**
+   * Une ecriture, son resultat, et rien de plus.
+   *
+   * `onAction` repond vrai ou faux et le tableau de bord affiche deja le mot du
+   * serveur, mot pour mot, dans son bandeau de messages. L'echec est donc
+   * annonce ici comme un echec — avec l'operation nommee — plutot que masque :
+   * un panneau qui Pretend avoir emis une facture quand l'ecriture a echoue est
+   * le pire des deux.
+   */
+  async function ecrire(body: Record<string, unknown>, libelle: string) {
+    const ok = await onAction(body);
+    if (!ok) {
+      avertir(`${libelle} n’a pas abouti. Le motif renvoyé par le serveur est affiché en haut de la console.`, "rouge");
+    }
+    return ok;
+  }
+
+  /** Remplace un choix d'espace par un autre, et se montre si personne ne le voit. */
+  function choisirEspace(id: string, nom: string) {
+    setEspaceChoisi(id ? { id, nom } : null);
+    if (id) setAmene(false);
+  }
 
   if (!billing.disponible) {
     return (
@@ -175,177 +797,232 @@ export function AdminBillingPanel({
   // on ne souscrit ni ne facture jamais une offre sortie du catalogue.
   const offreChoisie = billing.plans.find((p) => p.id === planId) ?? null;
   const offreObsolete = planId !== "" && (!offreChoisie || !offreChoisie.is_active);
+  const couponInactif =
+    billing.reglage?.require_active_subscription === true && sansAbonnement.length > 0;
 
-  const avertir = (message: string) => setAvertissement(message);
+  const factures = pageCourante.lignes;
+  const premiere = pageCourante.total ? (pageCourante.page - 1) * pageCourante.taille + 1 : 0;
+  const derniere = pageCourante.total
+    ? Math.min(pageCourante.page * pageCourante.taille, pageCourante.total)
+    : 0;
+
+  /* ------------------------------------------------------------------ *
+   * Ecriture confirmee
+   * ------------------------------------------------------------------ */
+
+  async function confirmerOperation() {
+    if (!operation) return;
+    setEnCours(true);
+    try {
+      if (operation.genre === "resilier") {
+        await ecrire(
+          {
+            kind: "billing_subscription",
+            id: operation.id,
+            status: "canceled",
+            current_period_end: null,
+          },
+          `La résiliation de l’abonnement de ${operation.nom}`,
+        );
+      }
+      if (operation.genre === "encaisser") {
+        await ecrire(
+          {
+            kind: "billing_invoice",
+            id: operation.id,
+            status: "paid",
+            paid_at: new Date().toISOString(),
+          },
+          `L’encaissement de la facture ${operation.numero}`,
+        );
+      }
+      if (operation.genre === "couper_acces") {
+        await ecrire(
+          { kind: "billing_settings", id: ID_LIGNE_REGLAGES, require_active_subscription: true },
+          "L’activation de la coupure d’accès",
+        );
+      }
+    } finally {
+      setEnCours(false);
+      setOperation(null);
+    }
+  }
 
   return (
-    <section className="stack">
+    <section className="stack" style={{ marginTop: 0 }}>
+      <FileMessages messages={messages} onEffacer={oublier} />
+
       <div className="metrics">
-        <article className="metric">
-          <p>Abonnements actifs</p>
-          <strong>
-            {actifs.length}
-            <span className="muted"> / {espaces.length}</span>
-          </strong>
-          <span className="muted">
-            {abonnements.filter((a) => a.status === "trialing").length} en essai
-          </span>
-        </article>
-        <article className="metric">
-          <p>Revenu mensuel</p>
-          <strong>{montant(billing.revenu_mensuel_cents, devise)}</strong>
-          <span className="muted">abonnements actifs uniquement</span>
-        </article>
-        <article className="metric">
-          <p>En retard</p>
-          <strong>{enRetard.length}</strong>
-          <span className="muted">abonnements à relancer</span>
-        </article>
-        <article className="metric">
-          <p>Impayé</p>
-          <strong>{montant(billing.total_impaye_cents, devise)}</strong>
-          <span className="muted">{billing.factures_impayees.length} facture(s)</span>
-        </article>
+        <Statistique
+          libelle="Abonnements actifs"
+          valeur={`${actifs.length} / ${espaces.length}`}
+          precision={`sur les espaces affichés · ${abonnements.filter((a) => a.status === "trialing").length} en essai`}
+        />
+        <Statistique
+          libelle="Revenu mensuel"
+          valeur={montant(billing.revenu_mensuel_cents, devise)}
+          precision="sur les espaces affichés, abonnements actifs uniquement"
+        />
+        <Statistique
+          libelle="En retard"
+          valeur={String(enRetard.length)}
+          precision="abonnements à relancer, sur les espaces affichés"
+          ton="orange"
+        />
+        <Statistique
+          libelle="Impayé"
+          valeur={montant(billing.total_impaye_cents, devise)}
+          /* Le total vient de `…_pagination.total`, jamais de la longueur de la
+             liste affichee : c'etait le defaut de valeur de cet ecran. */
+          precision={`${billing.factures_impayees_pagination.total.toLocaleString("fr-FR")} facture(s) en attente, sur toute la base`}
+          ton="rouge"
+        />
       </div>
 
       <article className="panel">
         <h2>Abonnements</h2>
         <p className="muted">
-          Un espace, une offre, une échéance. « Prochain débit » n’apparaît que
-          si l’abonnement se poursuit : une résiliation programmée ne
-          débiterait plus personne.
+          Un espace, une offre, une échéance. Cette liste ne porte que les espaces
+          affichés par le tableau de bord, et le revenu ci-dessus se limite donc à
+          eux. « Prochain débit » n’apparaît que si l’abonnement se poursuit : une
+          résiliation programmée ne débiterait plus personne.
         </p>
         {abonnements.length === 0 ? (
-          <p className="muted">Aucun espace n’est encore abonné.</p>
+          <EtatVide
+            titre="Aucun espace affiché n’est abonné."
+            description="Faites défiler la liste des espaces du tableau de bord pour voir les abonnements des autres espaces : ils ne sont pas perdus, ils sont ailleurs."
+          />
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Espace</th>
-                  <th>Offre</th>
-                  <th>Statut</th>
-                  <th>Montant</th>
-                  <th>Renouvellement</th>
-                  <th>Prochain débit</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {abonnements.map((a) => {
-                  const nom = a.tenant?.name ?? nomDe(a.tenant_id);
+          <TableauDonnees
+            lignes={abonnements}
+            cleLigne={(a) => a.id}
+            resume={`${abonnements.length} abonnement(s) sur les espaces affichés.`}
+            colonnes={[
+              {
+                cle: "espace",
+                titre: "Espace",
+                rendu: (a) => (
+                  <>
+                    <strong>{a.tenant?.name ?? nomDe(a.tenant_id)}</strong>
+                    <small>{a.tenant?.slug ?? ""}</small>
+                  </>
+                ),
+              },
+              {
+                cle: "offre",
+                titre: "Offre",
+                rendu: (a) =>
+                  a.plan ? (
+                    <>
+                      <strong>{a.plan.name}</strong>
+                      <small>
+                        {perimetre(a.current_period_start)} → {perimetre(a.current_period_end)}
+                      </small>
+                    </>
+                  ) : (
+                    <span className="muted">Aucune offre</span>
+                  ),
+              },
+              {
+                cle: "statut",
+                titre: "Statut",
+                rendu: (a) => {
                   const echueApres = echue(a.current_period_end);
-                  const sePoursuit =
-                    a.status !== "canceled" && !a.cancel_at_period_end && a.plan !== null;
                   return (
-                    <tr key={a.id}>
-                      <td>
-                        <strong>{nom}</strong>
-                        <small>{a.tenant?.slug ?? ""}</small>
-                      </td>
-                      <td>
-                        {a.plan ? (
-                          <>
-                            <strong>{a.plan.name}</strong>
-                            <small>
-                              {perimetre(a.current_period_start)} → {perimetre(a.current_period_end)}
-                            </small>
-                          </>
-                        ) : (
-                          <span className="muted">Aucune offre</span>
-                        )}
-                      </td>
-                      <td>
-                        <span
-                          className={
-                            ACTIF.has(a.status)
-                              ? "badge good"
-                              : EN_RETARD.has(a.status)
-                                ? "badge danger"
-                                : "muted-badge"
+                    <>
+                      <Badge ton={ACTIF.has(a.status) ? "vert" : EN_RETARD.has(a.status) ? "orange" : "neutre"}>
+                        {LIBELLES[a.status] ?? a.status}
+                      </Badge>
+                      {echueApres && ACTIF.has(a.status) ? <small>période échue</small> : null}
+                    </>
+                  );
+                },
+              },
+              {
+                cle: "montant",
+                titre: "Montant",
+                rendu: (a) =>
+                  a.plan ? (
+                    <>
+                      <strong>{montant(a.plan.price_cents, a.plan.currency)}</strong>
+                      <small>{a.plan.billing_interval === "year" ? "par an" : "par mois"}</small>
+                    </>
+                  ) : (
+                    "—"
+                  ),
+              },
+              {
+                cle: "renouvellement",
+                titre: "Renouvellement",
+                rendu: (a) => {
+                  const echueApres = echue(a.current_period_end);
+                  return (
+                    <>
+                      {date(a.current_period_end)}
+                      {echueApres ? <small>échue</small> : null}
+                    </>
+                  );
+                },
+              },
+              {
+                cle: "prochain",
+                titre: "Prochain débit",
+                rendu: (a) =>
+                  a.status !== "canceled" && !a.cancel_at_period_end && a.plan ? (
+                    <>
+                      <strong>{montant(a.plan.price_cents, a.plan.currency)}</strong>
+                      <small>le {date(a.current_period_end)}</small>
+                    </>
+                  ) : (
+                    <span className="muted">
+                      {a.status === "canceled"
+                        ? "Abonnement résilié"
+                        : a.cancel_at_period_end
+                          ? "Résiliation programmée"
+                          : "Aucun débit"}
+                    </span>
+                  ),
+              },
+              {
+                cle: "actions",
+                titre: "Actions",
+                rendu: (a) => {
+                  const nom = a.tenant?.name ?? nomDe(a.tenant_id);
+                  return (
+                    <div className="actions">
+                      {a.status !== "active" && a.status !== "trialing" ? (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            void onAction({
+                              kind: "billing_subscription",
+                              id: a.id,
+                              status: "active",
+                              current_period_end: null,
+                            })
                           }
                         >
-                          {LIBELLES[a.status] ?? a.status}
-                        </span>
-                        {echueApres && ACTIF.has(a.status) && (
-                          <small>période échue</small>
-                        )}
-                      </td>
-                      <td>
-                        {a.plan ? (
-                          <>
-                            <strong>{montant(a.plan.price_cents, a.plan.currency)}</strong>
-                            <small>{a.plan.billing_interval === "year" ? "par an" : "par mois"}</small>
-                          </>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td>
-                        {date(a.current_period_end)}
-                        {echueApres && <small>échue</small>}
-                      </td>
-                      <td>
-                        {sePoursuit && a.plan ? (
-                          <>
-                            <strong>{montant(a.plan.price_cents, a.plan.currency)}</strong>
-                            <small>le {date(a.current_period_end)}</small>
-                          </>
-                        ) : (
-                          <span className="muted">
-                            {a.status === "canceled"
-                              ? "Abonnement résilié"
-                              : a.cancel_at_period_end
-                                ? "Résiliation programmée"
-                                : "Aucun débit"}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <div className="actions">
-                          {a.status !== "active" && a.status !== "trialing" && (
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                void onAction({
-                                  kind: "billing_subscription",
-                                  id: a.id,
-                                  status: "active",
-                                  current_period_end: null,
-                                })
-                              }
-                            >
-                              Réactiver
-                            </button>
-                          )}
-                          {a.status !== "canceled" && (
-                            <button
-                              className="text-button danger"
-                              disabled={busy}
-                              onClick={() => {
-                                if (!window.confirm(`Résilier l’abonnement de ${nom} ?`)) return;
-                                void onAction({
-                                  kind: "billing_subscription",
-                                  id: a.id,
-                                  status: "canceled",
-                                  current_period_end: null,
-                                });
-                              }}
-                            >
-                              Résilier
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                          Réactiver
+                        </button>
+                      ) : null}
+                      {a.status !== "canceled" ? (
+                        <button
+                          className="text-button danger"
+                          disabled={busy}
+                          onClick={() => setOperation({ genre: "resilier", id: a.id, nom })}
+                        >
+                          Résilier
+                        </button>
+                      ) : null}
+                    </div>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                },
+              },
+            ]}
+          />
         )}
 
-        {sansAbonnement.length > 0 && (
+        {sansAbonnement.length > 0 ? (
           <div className="tenant-list">
             <h3>Espaces sans abonnement</h3>
             <p className="muted">
@@ -365,9 +1042,11 @@ export function AdminBillingPanel({
                     className="text-button"
                     disabled={busy}
                     onClick={() => {
-                      setEspaceId(e.id);
-                      setAvertissement("");
-                      document.getElementById("billing-espace")?.scrollIntoView({ block: "center" });
+                      // Le nom est transmis avec l'identifiant : le selecteur
+                      // affiche une page d'espaces, et celle-ci peut ne pas
+                      // contenir l'espace qu'on vient de choisir.
+                      choisirEspace(e.id, e.name);
+                      setAmene(true);
                     }}
                   >
                     Abonner
@@ -376,20 +1055,20 @@ export function AdminBillingPanel({
               ))}
             </div>
           </div>
-        )}
+        ) : null}
       </article>
 
       <article className="panel">
         <h2>Encaissement</h2>
         <p className="muted">{billing.situation?.message}</p>
-        {billing.situation && !billing.situation.configure && (
+        {billing.situation && !billing.situation.configure ? (
           <p className="notice">
             Aucun prestataire de paiement n’est branché. Les factures sont
             enregistrées puis réglées à la main. Rien n’est simulé : tant qu’un
             prestataire n’est pas configuré, le système ne dira jamais qu’un
             paiement a abouti.
           </p>
-        )}
+        ) : null}
       </article>
 
       <article className="panel">
@@ -404,22 +1083,37 @@ export function AdminBillingPanel({
             type="checkbox"
             checked={billing.reglage?.require_active_subscription ?? false}
             disabled={busy}
-            onChange={(event) =>
-              void onAction({
-                kind: "billing_settings",
-                // Voir ID_LIGNE_REGLAGES : sans cet identifiant, l'envoi part
-                // en POST et le serveur refuse le type d'envoi.
-                id: ID_LIGNE_REGLAGES,
-                require_active_subscription: event.target.checked,
-              })
-            }
+            onChange={(event) => {
+              // Couper l'acces a des donnees n'est pas un réglage que l'on
+              // decoche en passant : la consequence est nommee, et la
+              // confirmation existe. De/reactiver, en revanche, redonne ce qui
+              // manque — ce n'est pas destructeur, et une confirmation pour
+              // rendre un service serait un obstacle.
+              if (event.target.checked) {
+                setOperation({ genre: "couper_acces" });
+                return;
+              }
+              void onAction({ kind: "billing_settings", id: ID_LIGNE_REGLAGES, require_active_subscription: false });
+            }}
           />
           Bloquer l’accès des espaces sans abonnement actif
         </label>
+        {couponInactif ? (
+          <p className="notice warning">
+            {sansAbonnement.length} espace(s) affiché(s) n’ont pas d’abonnement actif. Activer
+            la coupure d’accès leur fera perdre l’accès à leurs données, et c’est
+            pourquoi le serveur vérifie qu’un abonnement actif existe avant de les
+            laisser entrer.
+          </p>
+        ) : null}
       </article>
 
       <article className="panel">
         <h2>Souscrire un espace</h2>
+        <p className="muted">
+          Le selecteur cherche dans les espaces clients : il ne peut pas tous les
+          proposer, ils sont désormais lus une page à la fois.
+        </p>
         <form
           className="stack"
           onSubmit={async (event) => {
@@ -428,39 +1122,36 @@ export function AdminBillingPanel({
               avertir("Cette offre n’est plus au catalogue. Choisissez une offre active.");
               return;
             }
-            if (!espaceId || !planId) {
+            if (!espaceChoisi || !planId) {
               avertir("Choisissez un espace et une offre.");
               return;
             }
-            setAvertissement("");
-            const ok = await onAction({
-              kind: "billing_subscription",
-              tenant_id: espaceId,
-              plan_id: planId,
-              grace_days: Number(grace) || 0,
-              status: "active",
-            });
+            const ok = await ecrire(
+              {
+                kind: "billing_subscription",
+                tenant_id: espaceChoisi.id,
+                plan_id: planId,
+                grace_days: Number(grace) || 0,
+                status: "active",
+              },
+              "La création de l’abonnement",
+            );
             if (ok) {
-              setEspaceId("");
               setPlanId("");
               setGrace("0");
             }
           }}
         >
           <label htmlFor="billing-espace">Espace</label>
-          <select
+          <SelecteurEspace
             id="billing-espace"
-            required
-            value={espaceId}
-            onChange={(e) => setEspaceId(e.target.value)}
-          >
-            <option value="">—</option>
-            {espaces.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
+            nom="espace à abonner"
+            valeur={espaceChoisi?.id ?? ""}
+            nomValeur={espaceChoisi?.nom ?? null}
+            onChange={choisirEspace}
+            desactive={busy}
+            aScroller={amene}
+          />
 
           <label htmlFor="billing-plan">Offre</label>
           <select id="billing-plan" required value={planId} onChange={(e) => setPlanId(e.target.value)}>
@@ -491,6 +1182,11 @@ export function AdminBillingPanel({
 
       <article className="panel">
         <h2>Émettre une facture</h2>
+        <p className="muted">
+          La facture, son numéro et sa ligne de détail sont écrits par la base, en
+          une transaction. Le serveur renvoie le numéro : s’il est affiché ici, la
+          facture existe.
+        </p>
         <form
           className="stack"
           onSubmit={async (event) => {
@@ -499,7 +1195,7 @@ export function AdminBillingPanel({
               avertir("Cette offre n’est plus au catalogue. Choisissez une offre active.");
               return;
             }
-            if (!espaceId || !planId) {
+            if (!espaceChoisi || !planId) {
               avertir("Choisissez un espace et une offre à facturer.");
               return;
             }
@@ -507,31 +1203,48 @@ export function AdminBillingPanel({
               avertir("La fin de période doit suivre le début.");
               return;
             }
-            setAvertissement("");
-            await onAction({
+            /* L'ecriture passe par `onActionCorps`, pas par `ecrire` : c'est la
+               seule des deux qui rende le numero renvoye par `creer_facture()`.
+               L'echec est traite de la meme facon que partout ailleurs dans cet
+               ecran, pour que le bandeau reste le meme quel que soit le chemin. */
+            const reponse = await onActionCorps({
               kind: "billing_invoice",
-              tenant_id: espaceId,
+              tenant_id: espaceChoisi.id,
               plan_id: planId,
               period_start: debut,
               period_end: fin,
               due_days: 15,
             });
+            if (!reponse.ok) {
+              avertir(
+                "L’émission de la facture n’a pas abouti. Le motif renvoyé par le serveur est affiché en haut de la console.",
+                "rouge",
+              );
+              return;
+            }
+            const numero = reponse.corps?.number;
+            const deviseFacture = offreChoisie?.currency ?? devise;
+            if (typeof numero === "string" && numero.trim()) {
+              setFactureEmise({
+                numero,
+                montant: montant(offreChoisie?.price_cents ?? 0, deviseFacture),
+                devise: deviseFacture,
+              });
+            }
+            revaliderFactures();
+            setPlanId("");
           }}
         >
           <label htmlFor="invoice-espace">Espace</label>
-          <select
+          <SelecteurEspace
             id="invoice-espace"
-            required
-            value={espaceId}
-            onChange={(e) => setEspaceId(e.target.value)}
-          >
-            <option value="">—</option>
-            {espaces.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
+            nom="espace à facturer"
+            valeur={espaceChoisi?.id ?? ""}
+            nomValeur={espaceChoisi?.nom ?? null}
+            onChange={choisirEspace}
+            desactive={busy}
+            aScroller={false}
+          />
 
           <label htmlFor="invoice-plan">Offre facturée</label>
           <select id="invoice-plan" required value={planId} onChange={(e) => setPlanId(e.target.value)}>
@@ -558,18 +1271,12 @@ export function AdminBillingPanel({
         </form>
       </article>
 
-      {avertissement && (
-        <p className="notice warning" role="alert">
-          {avertissement}
-        </p>
-      )}
-
       <article className="panel">
         <h2>Offres</h2>
         <p className="muted">
           Montants de départ, à valider. Modifier un prix n’affecte pas les
           factures déjà émises : le prix est recopié sur la facture à l’émission.
-          Une offre retirée du catalogue n’est plus proposé à la souscription,
+          Une offre retirée du catalogue n’est plus proposée à la souscription,
           et la base refuse désormais qu’un abonnement ou une facture y renvoie.
         </p>
         <ul className="record-list">
@@ -583,52 +1290,189 @@ export function AdminBillingPanel({
                   {p.features.length} avantage(s)
                 </div>
               </div>
-              {!p.is_active && <span className="muted-badge">Inactive</span>}
+              {!p.is_active ? <span className="muted-badge">Inactive</span> : null}
             </li>
           ))}
         </ul>
       </article>
 
+      {factureEmise ? (
+        <div className={styles.annonce}>
+          <p>
+            Facture {factureEmise.numero} enregistrée pour {factureEmise.montant}. L’espace
+            est débité à son échéance.
+          </p>
+          <small>
+            Le numéro vient de la base, pas d’un compteur du navigateur : c’est la preuve que
+            la facture existe. En cas de doublon, c’est ce numéro qu’il faut citer.
+          </small>
+        </div>
+      ) : null}
+
       <article className="panel">
         <h2>Factures impayées</h2>
-        {billing.factures_impayees.length === 0 ? (
-          <p className="muted">Aucune facture en attente.</p>
+        <p className="muted">
+          Registre des dettes, trié par ancienneté d’échéance : c’est la plus
+          ancienne qu’on relance. Le montant ci-dessus est la somme exacte de toute
+          la dette, y compris les factures qui ne sont pas sur cette page.
+        </p>
+
+        {panneFactures ? (
+          <>
+            <p className="notice warning" role="alert">
+              Factures illisibles : {panneFactures} La liste ci-dessous reste celle de la
+              dernière lecture réussie : elle ne correspond peut-être plus à la base.
+            </p>
+            <div className="actions">
+              <button
+                className="text-button"
+                type="button"
+                disabled={lectureEnCours}
+                onClick={() => void demanderFactures(pageCourante.page, pageCourante.taille)}
+              >
+                Réessayer de lire cette page
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {lectureEnCours && !factures.length ? <Squelette lignes={6} colonnes={4} /> : null}
+
+        {!lectureEnCours && factures.length === 0 ? (
+          <EtatVide
+            titre={billing.factures_impayees_pagination.total ? "Aucune facture sur cette page." : "Aucune facture en attente."}
+            description={
+              billing.factures_impayees_pagination.total
+                ? `Les ${billing.factures_impayees_pagination.total} factures impayées existent : la page demandée n’en rapporte aucune. Revenez à la première page.`
+                : "Aucune facture ouverte ni irrécouvrable n’est enregistrée dans la base."
+            }
+          >
+            {billing.factures_impayees_pagination.total ? (
+              <div className="actions">
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => void demanderFactures(1, pageCourante.taille)}
+                >
+                  Revenir à la première page
+                </button>
+              </div>
+            ) : null}
+          </EtatVide>
         ) : (
-          <ul className="record-list">
-            {billing.factures_impayees.map((f) => (
-              <li key={f.id} className="record">
-                <div>
-                  <strong>{f.number}</strong>
-                  <div className="muted">
-                    {f.tenant?.name ?? nomDe(f.tenant_id)} · émise le {date(f.issued_at)} ·
-                    échéance {date(f.due_at)}
-                    {echue(f.due_at) ? " · échue" : ""}
-                  </div>
-                </div>
-                <div className="actions">
-                  <span className="badge">{LIBELLES[f.status] ?? f.status}</span>
-                  <strong>{montant(f.amount_cents, f.currency)}</strong>
+          <TableauDonnees
+            lignes={factures}
+            cleLigne={(f) => f.id}
+            resume={
+              pageCourante.total
+                ? `Factures impayées ${premiere} à ${derniere} sur ${pageCourante.total.toLocaleString("fr-FR")}, de la plus ancienne échéance à la plus récente.`
+                : "Aucune facture en attente."
+            }
+            colonnes={[
+              {
+                cle: "numero",
+                titre: "Numéro",
+                rendu: (f) => (
+                  <>
+                    <strong>{f.number}</strong>
+                    <small>{f.tenant?.name ?? nomDe(f.tenant_id)}</small>
+                  </>
+                ),
+              },
+              {
+                cle: "emise",
+                titre: "Émise le",
+                rendu: (f) => date(f.issued_at),
+              },
+              {
+                cle: "echeance",
+                titre: "Échéance",
+                rendu: (f) => {
+                  const depassee = echue(f.due_at);
+                  return (
+                    <>
+                      {date(f.due_at)}
+                      {depassee ? <small>échue</small> : null}
+                    </>
+                  );
+                },
+              },
+              {
+                cle: "statut",
+                titre: "Statut",
+                rendu: (f) => <Badge ton={TON_STATUT[f.status] ?? "neutre"}>{LIBELLES[f.status] ?? f.status}</Badge>,
+              },
+              {
+                cle: "montant",
+                titre: "Montant",
+                aligne: "droite",
+                rendu: (f) => <strong>{montant(f.amount_cents, f.currency)}</strong>,
+              },
+              {
+                cle: "actions",
+                titre: "Actions",
+                rendu: (f) => (
                   <button
                     disabled={busy}
-                    onClick={async () => {
-                      if (!window.confirm(`Marquer la facture ${f.number} comme payée ?`))
-                        return;
-                      await onAction({
-                        kind: "billing_invoice",
+                    onClick={() =>
+                      setOperation({
+                        genre: "encaisser",
                         id: f.id,
-                        status: "paid",
-                        paid_at: new Date().toISOString(),
-                      });
-                    }}
+                        numero: f.number,
+                        montant: montant(f.amount_cents, f.currency),
+                      })
+                    }
                   >
                     Marquer payée
                   </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+                ),
+              },
+            ]}
+          />
         )}
+
+        <div className={styles.barre}>
+          <Pagination
+            page={pageCourante.page}
+            pages={pageCourante.pages}
+            total={pageCourante.total}
+            taille={pageCourante.taille}
+            libelle="factures"
+            onPage={(page) => void demanderFactures(page, pageCourante.taille)}
+            onTaille={(taille) => void demanderFactures(1, taille)}
+            tailles={TAILLES_FACTURES}
+            /* `pages` vaut 0 quand la dette est vide ; une borne basse a 1 evite
+               d'annoncer « page 1 sur 0 » sur un registre vide. */
+            totalApproximatif={false}
+          />
+          <p className="muted">
+            {pageLocale ? (
+              <>
+                Page lue par cet écran, en dehors du décompte global : les abonnements
+                ci-dessus et le revenu mensuel restent ceux des espaces affichés par le
+                tableau de bord.
+              </>
+            ) : (
+              <>
+                Ces factures sont le registre des dettes de la base entière ; la liste
+                ci-dessus n’en montre qu’une page, et le montant total n’est jamais
+                tronqué.
+              </>
+            )}
+          </p>
+        </div>
       </article>
+
+      <Confirmation
+        ouvert={operation !== null}
+        titre={operation ? TEXTES_OPERATION[operation.genre].titre : ""}
+        description={operation ? TEXTES_OPERATION[operation.genre].description : undefined}
+        libelleConfirmer={operation ? TEXTES_OPERATION[operation.genre].valider : undefined}
+        ton="rouge"
+        enCours={enCours || busy}
+        onConfirmer={() => void confirmerOperation()}
+        onAnnuler={() => setOperation(null)}
+      />
     </section>
   );
 }

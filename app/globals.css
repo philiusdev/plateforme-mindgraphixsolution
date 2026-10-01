@@ -15,23 +15,39 @@
   --surface-2: #282d24;
   --surface-3: #343a2e;
 
-  /* Texte */
+  /* Texte
+   *
+   * `--muted` est le texte secondaire le plus utilise de l'interface -- c'est
+   * lui qui porte les legendes, les dates et les valeurs « Jamais ». Sa valeur
+   * precedente (#979b90) tombait a 4.14:1 sur `--surface-3`, le fond des pastilles
+   * : sous le seuil de 4.5:1 du texte normal, sur la ou la lisibilite se joue
+   * le plus -- une pastille dans une liste dense de statuts. Elle est remontee a
+   * #a9ad9f, qui tient 5.12:1 sur ce meme fond. Verification faite sur les trois
+   * surfaces, pas seulement sur la plus claire.
+   */
   --ink: #f6f3e9;
   --ink-doux: #b7baaf;
-  --muted: #979b90;
+  --muted: #a9ad9f;
 
   /* Bordures */
   --line: #393c35;
   --line-fort: #51554b;
 
-  /* Accents */
+  /* Accents
+   *
+   * Meme correction pour `--danger` : #e85d5d ne tenait que 3.44:1 sur
+   * `--surface-3`, et c'est precisement la ou il sert -- le texte d'action
+   * « Supprimer » d'une annonce, pose sur la carte la plus claire. #f28f8f
+   * remonte a 5.08:1 sur ce fond, tout en restant dans la meme famille de rose
+   * que la precedente : le rouge d'alerte ne devient pas un orange de valeur.
+   */
   --primary: #c9fa46;
   --primary-vif: #d9ff7a;
   --corail: #f06b49;
   --noir: #171916;
   --success: #7dd83f;
   --warning: #e8b93a;
-  --danger: #e85d5d;
+  --danger: #f28f8f;
 
   /* Forme — angles francs, cohérents avec le template client */
   --rayon: 2px;
@@ -169,6 +185,15 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 .dashboard { display: grid; gap: 18px; }
 
+.entete-collante {
+  position: sticky; top: 0; z-index: 20;
+  padding-bottom: 8px;
+  background: var(--fond);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .entete-collante { background: color-mix(in srgb, var(--fond) 88%, transparent); backdrop-filter: blur(10px); }
+}
+
 .topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding-bottom: 18px; border-bottom: 1px solid var(--line);
@@ -183,6 +208,14 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 }
 .account { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; }
 .account span { overflow-wrap: anywhere; }
+
+/* L'anneau de focus des onglets est visible meme sur l'onglet actif, dont le
+   fond clair rendrait un anneau sombre invisible. */
+.tabs button:focus-visible {
+  outline: 2px solid var(--primary-vif);
+  outline-offset: 2px;
+}
+.tabs button.active:focus-visible { outline-color: var(--noir); }
 
 /* Rangée d'actions : les boutons se réorganisent sur plusieurs lignes plutôt
    que de deborder, contrairement à une grille à colonnes fixes. */
@@ -208,18 +241,36 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 /* ---------- Onglets ---------- */
 
-.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+/* Titre et navigation sont UN SEUL bloc collant (`.entete-collante`) : voir le
+   commentaire de cette regle plus haut. Les onglets n'ont donc plus de
+   `position: sticky` propre. */
+.tabs {
+  display: flex; gap: 6px;
+  /* Le defilement horizontal est un detail d'ECRAN, pas une information : il
+     ne doit pas etre annonce. `overscroll-behavior` evite en outre de faire
+     defiler la page entiere quand la rangée atteint son bord. */
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
 .tabs button {
   flex: 0 0 auto; padding: 10px 14px;
   border: 1px solid var(--line); border-radius: var(--rayon);
   background: transparent; color: var(--muted);
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  white-space: nowrap;
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 .tabs button:hover { border-color: var(--line-fort); color: var(--ink); }
 .tabs button.active { border-color: var(--primary); background: var(--primary); color: var(--noir); }
 
 /* ---------- Panneaux ---------- */
+
+/* Le panneau est le point de tabulation du contenu. `outline: none` le
+   supprimerait, et l'onglet actif ne serait plus identifiable au clavier -- on
+   garde donc un anneau, discret, uniquement au focus clavier. */
+.panneau:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: var(--rayon); }
+.panneau .panel-contenu { display: grid; gap: 14px; min-width: 0; }
 
 .panel { min-width: 0; animation: rise-in 0.5s var(--ease) both; }
 .panel h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 6px; font: 800 19px / 1.15 Arial, Helvetica, sans-serif; letter-spacing: -0.02em; text-transform: uppercase; }
@@ -248,8 +299,16 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 }
 .badge.good { background: var(--primary); color: var(--noir); }
 /* Panne reelle : l'adresse de la boutique ne repond plus. Ce qui etait
-  annonce « hors ligne » sans que rien ne soit casse. */
-.badge.danger { background: var(--danger, #7f1d1d); color: #fff; }
+   annonce « hors ligne » sans que rien ne soit casse.
+   *
+   * Le texte est SOMBRE sur le rose, et non blanc. En blanc, la pastille
+   tenant 3.41:1 avec l'ancienne couleur et 2.31:1 avec la nouvelle -- les deux
+   sous le seuil de 4.5:1, et pour du texte de 9.5 px majuscules. Un rose
+   lumineux ne peut donc pas porter du blanc : il porte du `#171916`, a 7.67:1.
+   C'est le meme traitement que `.badge.good`, qui pose deja du sombre sur un
+   fond clair, et c'est coherent.
+   */
+.badge.danger { background: var(--danger); color: var(--noir); }
 .muted-badge { background: var(--surface-3); color: var(--muted); }
 
 /* ---------- Accès aux clients ---------- */
@@ -346,3 +405,228 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   .marque-pastille { width: 34px; height: 34px; font-size: 22px; }
   .auth-card { padding: 26px 20px; }
 }
+
+/* ==========================================================================
+   Briques d'interface — `components/ui/`
+   --------------------------------------------------------------------------
+   Ces regles ne reprennent QUE des jetons deja declares plus haut : aucune
+   couleur, aucune famille de police, aucune ombre n'est introduite ici. Les
+   composants qui les consomment sont dans `components/ui/`, et ce bloc n'existe
+   que pour eux.
+   ========================================================================== */
+
+/* ---------- Texte reserve aux lecteurs d'ecran ---------- */
+
+/* Ne pas utiliser `display: none` : le texte retirerait de l'arbre
+   d'accessibilite. Le clipping a 1 px le conserve sans le montrer. */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* ---------- Boutons ---------- */
+
+/* Meme forme que les boutons de formulaire (`.stack button`) mais autonome :
+   les primitives sont rendues hors de `.stack` — dans un panneau, une boite de
+   dialogue, une barre d'outils — et y heritaient sinon de rien du tout. */
+.ui-bouton, .ui-bouton-fantome, .ui-bouton-danger {
+  min-height: 38px; padding: 0 14px;
+  border: 1px solid transparent; border-radius: var(--rayon);
+  background: var(--primary); color: var(--noir);
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
+}
+.ui-bouton:hover:not(:disabled) { background: var(--corail); color: var(--noir); transform: translateY(-1px); }
+.ui-bouton:active:not(:disabled) { transform: scale(0.97); }
+
+.ui-bouton-fantome { border-color: var(--line-fort); background: transparent; color: var(--ink); }
+.ui-bouton-fantome:hover:not(:disabled) { border-color: var(--primary); background: transparent; color: var(--primary); }
+
+/* Meme fond que `.badge.danger`, donc meme contraste (7.67:1) avec du sombre :
+   un bouton d'action destructive en blanc sur rose tomberait a 2.31:1. */
+.ui-bouton-danger { background: var(--danger); color: var(--noir); }
+.ui-bouton-danger:hover:not(:disabled) { background: var(--corail); color: var(--noir); }
+
+/* ---------- Tableau ---------- */
+
+.ui-tableau { min-width: 0; }
+.ui-tableau-vide { display: grid; }
+
+.ui-gauche { text-align: left; }
+.ui-droite { text-align: right; }
+.ui-centre { text-align: center; }
+
+/* Le bouton d'en-tete remplit la cellule : la marge negative annule le padding
+   du `th`, sinon la zone cliquable serait un rectangle au milieu de la ligne
+   et le tri semblerait rater une fois sur deux. */
+.ui-th-tri {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: -6px; padding: 6px;
+  border: 0; border-radius: var(--rayon); background: transparent;
+  color: inherit; font: inherit; font-weight: inherit;
+  letter-spacing: inherit; text-transform: inherit;
+  transition: color var(--transition) var(--ease), background var(--transition) var(--ease);
+}
+.ui-th-tri:hover { background: var(--surface-2); color: var(--ink); }
+.ui-th-tri-fleche { color: var(--primary); font-size: 9px; line-height: 1; }
+
+/* ---------- Pagination ---------- */
+
+.ui-pagination {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+}
+.ui-pagination-liste { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ui-pagination-btn {
+  min-width: 34px; min-height: 34px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: var(--rayon);
+  background: transparent; color: var(--muted);
+  font-size: 11.5px; font-weight: 700;
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+.ui-pagination-btn:hover:not(:disabled) { border-color: var(--line-fort); color: var(--ink); }
+/* L'anneau de focus reste visible meme sur la page courante, dont le fond clair
+   avalerait un anneau sombre : meme correction que `.tabs button.active`. */
+.ui-pagination-btn[aria-current="page"] { border-color: var(--primary); background: var(--primary); color: var(--noir); }
+.ui-pagination-btn[aria-current="page"]:focus-visible { outline-color: var(--noir); }
+.ui-pagination-trou { padding: 0 2px; color: var(--muted); }
+.ui-pagination-total { margin: 0; color: var(--muted); font-size: 11.5px; }
+.ui-pagination-aller, .ui-pagination-taille { display: flex; align-items: center; gap: 6px; }
+.ui-pagination-aller input, .ui-pagination-taille select {
+  min-height: 34px; padding: 4px 8px;
+  border: 1px solid var(--line-fort); border-radius: var(--rayon);
+  background: var(--fond); color: var(--ink); font-size: 12.5px;
+}
+.ui-pagination-aller input { width: 66px; }
+.ui-pagination-taille select { cursor: pointer; }
+.ui-pagination-aller input:focus-visible, .ui-pagination-taille select:focus-visible { border-color: var(--primary); }
+.ui-pagination select option { background: var(--surface); color: var(--ink); }
+
+/* ---------- Recherche ---------- */
+
+/* Champ et bouton d'effacement en superposition : le `padding` droit reserve la
+   place du bouton sans sortir le champ du flux. */
+.ui-recherche { position: relative; display: flex; }
+.ui-recherche input {
+  width: 100%; min-height: 44px;
+  padding: 10px 40px 10px 12px;
+  border: 1px solid var(--line-fort); border-radius: var(--rayon);
+  background: var(--fond); color: var(--ink); font-size: 14px;
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+.ui-recherche input::placeholder { color: var(--muted); }
+.ui-recherche input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(201, 250, 70, 0.14); }
+/* Le navigateur ajoute sa propre croix dans un `type="search"` : deux boutons
+   d'effacement pour la meme action, dont un que le style du site ne maitrise
+   pas. On garde le notre, il a un nom accessible. */
+.ui-recherche input::-webkit-search-cancel-button, .ui-recherche input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.ui-recherche-effacer {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted);
+  font-size: 16px; line-height: 1;
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+.ui-recherche-effacer:hover { background: var(--surface-2); color: var(--primary); }
+
+/* ---------- Etat vide ---------- */
+
+.ui-vide {
+  display: grid; justify-items: center; gap: 8px;
+  padding: 30px 20px; text-align: center;
+  border: 1px dashed var(--line); border-radius: var(--rayon-lg);
+  background: var(--surface-2);
+}
+.ui-vide-titre { margin: 0; font-size: 15px; font-weight: 700; }
+.ui-vide-description { margin: 0; max-width: 48ch; line-height: 1.6; }
+.ui-vide-action { padding-top: 8px; }
+
+/* ---------- Squelette ---------- */
+
+.ui-squelette-table th, .ui-squelette-table td { padding: 12px 10px; }
+.ui-squelette-cellule {
+  display: block; height: 12px; border-radius: var(--rayon);
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 45%, var(--surface-2) 90%);
+  background-size: 220% 100%;
+  animation: ui-balayage 1.4s var(--ease) infinite;
+}
+/* Sous `prefers-reduced-motion`, la regle globale neutralise l'animation : le
+   bloc reste un bloc, et l'information « chargement » tient toujours dans la
+   region `role="status"`. */
+@keyframes ui-balayage { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+
+/* ---------- Pastilles ---------- */
+
+/* Sur fond sombre, une pastille claire ne porte pas du blanc : `--noir` dessus.
+   Sur fond teinte, la couleur du ton est le texte, et le fond est un melange du
+   ton avec le fond le plus sombre du theme — assez fonce pour que le texte du
+   ton tienne 4.5:1 quel que soit le panneau qui porte la pastille. */
+.ui-badge--neutre { background: var(--surface-3); color: var(--muted); }
+.ui-badge--vert { background: var(--primary); color: var(--noir); }
+.ui-badge--orange { background: color-mix(in srgb, var(--warning) 18%, var(--noir)); color: var(--warning); }
+.ui-badge--rouge { background: var(--danger); color: var(--noir); }
+.ui-badge--bleu { background: color-mix(in srgb, var(--corail) 12%, var(--noir)); color: var(--corail); }
+
+/* ---------- Bandeaux ---------- */
+
+.ui-bandeaux { display: grid; gap: 8px; margin-bottom: 14px; }
+.ui-bandeau {
+  display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
+  padding: 11px 12px;
+  border: 1px solid var(--line-fort); border-left: 3px solid var(--muted);
+  border-radius: var(--rayon); background: var(--surface-2);
+  color: var(--ink-doux); line-height: 1.5;
+  animation: notice-enter 0.22s var(--ease) both;
+}
+/* Le ton est porte trois fois : le filet a gauche, la pastille, et le fond
+   teinte. Jamais par la couleur seule — c'est la regle qui tient quand la
+   pastille est renoncee par un theme en contraste eleve. */
+.ui-bandeau--vert { border-left-color: var(--success); background: color-mix(in srgb, var(--success) 10%, var(--surface)); }
+.ui-bandeau--orange { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, var(--surface)); }
+.ui-bandeau--rouge { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
+.ui-bandeau--bleu { border-left-color: var(--corail); background: color-mix(in srgb, var(--corail) 10%, var(--surface)); }
+.ui-bandeau > .ui-bandeau-texte { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.ui-bandeau-fermer {
+  flex: none; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: var(--rayon); background: transparent;
+  color: var(--muted); font-size: 15px; line-height: 1;
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+.ui-bandeau-fermer:hover { background: var(--surface-3); color: var(--ink); }
+
+/* ---------- Confirmation ---------- */
+
+/* Voile et boite sont rendus dans le flux, sans portail : la boite est en
+   `position: fixed`, elle echappe donc au `overflow` d'un panneau. Le z-index
+   depasse celui de `.entete-collante` (20). */
+.ui-voile {
+  position: fixed; inset: 0; z-index: 90;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(23, 25, 22, 0.74);
+}
+.ui-boite {
+  width: min(100%, 460px);
+  display: grid; gap: 10px;
+  padding: 22px 20px;
+  border: 1px solid var(--line-fort); border-radius: var(--rayon-lg);
+  background: var(--surface); box-shadow: var(--ombre-forte);
+  animation: notice-enter 0.22s var(--ease) both;
+}
+.ui-boite:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.ui-boite-titre { margin: 0; font: 800 18px / 1.2 Arial, Helvetica, sans-serif; letter-spacing: -0.02em; text-transform: uppercase; }
+/* Le titre d'une suppression porte la couleur de l'action, pas une couleur
+   d'alerte : l'alerte, c'est la confirmation d'un ton « rouge ». */
+.ui-voile:has(.ui-bouton-danger) .ui-boite-titre { color: var(--danger); }
+.ui-boite-description { margin: 0; line-height: 1.6; }
+.ui-boite-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+
+/* ---------- Statistique ---------- */
+
+.ui-stat { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface); }
+.ui-stat-libelle { margin: 0; color: var(--muted); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.ui-stat-valeur { margin: 0; color: var(--primary); font-size: 30px; line-height: 1; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.ui-stat[data-ton="vert"] .ui-stat-valeur { color: var(--success); }
+.ui-stat[data-ton="orange"] .ui-stat-valeur { color: var(--warning); }
+.ui-stat[data-ton="rouge"] .ui-stat-valeur { color: var(--danger); }
+.ui-stat[data-ton="bleu"] .ui-stat-valeur { color: var(--corail); }
+.ui-stat-precision { margin: 0; color: var(--muted); font-size: 11.5px; }

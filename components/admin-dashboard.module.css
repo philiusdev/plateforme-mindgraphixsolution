@@ -1,0 +1,209 @@
+/* ==========================================================================
+   Tableau de bord : ce que les classes globales ne savent pas faire.
+
+   `app/globals.css` porte la direction artistique — `panel`, `record`,
+   `support-grid`, `table-wrap`, `notice`, les pastilles. Ce module ne porte que
+   ce qui est propre a cet ecran :
+
+     - `.barre` et `.champ`, la ligne de filtres d'une liste paginee. La barre
+       est une seule rangee qui se replie : le champ de recherche occupe la
+       largeur qui reste, et le filtre d'etat garde la sienne. Elle ne peut pas
+       s'ecrire dans le global, parce que six autres ecrans ont leurs propres
+       barres, et celles-la n'ont pas les memes colonnes ;
+     - `.enteteFile`, le bandeau qui annonce ce qu'une fenetre de l'API ne
+       montre pas. Il est distinct du contenu pour qu'une alerte et son texte
+       ne se confondent pas avec une ligne de donnee ;
+     - `.cartesMembres` et `.carteMembre`, le registre des personnes nommees.
+       Une carte par personne, et non une rangee dans un tableau : une adresse,
+       un droit et un detail d'identite ne se comparent pas ligne a ligne, et la
+       comparaison lineaire etait ce qui faisait lire « retrait » comme une
+       colonne de plus ;
+     - `.boutonSecondaire`, le bouton d'actualisation et de deconnexion, qui
+       herite de l'anneau de focus global.
+
+   Aucune couleur en dur : tout passe par les jetons de `globals.css`, donc un
+   changement de theme se fait a un seul endroit.
+   ========================================================================== */
+
+/* ---------- Barre de filtres ---------- */
+
+/* La recherche globale, entre la barre de titre et les onglets.
+ *
+ * Elle est pleine largeur et non dans la rangee des onglets : c'est un point
+ * d'entree unique, pas un filtre de la page affichee. La poser au-dessus des
+ * onglets la garde visible quel que soit l'onglet, ce qui est la seule maniere
+ * de trouver un client qu'on ne sait pas ou chercher.
+ *
+ * `flex: 1` sur le composant enfant est impossible ici — le module ne peut pas
+ * cibler l'interieur d'un autre module. La largeur vient donc du conteneur, et
+ * le composant remplit ce qu'il recoit. */
+.barreRecherche {
+  display: flex;
+  margin-bottom: 10px;
+}
+
+.barreRecherche > * {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+/* La rangee des onglets et du bouton d'actualisation.
+ *
+ * Le jeu d'onglets occupe ce qui reste et le bouton garde sa largeur : a 320 px,
+ * le bouton passe sous les onglets plutot que de les comprimer. Sans cette
+ * separation, un `display: flex` sur les deux l'alignerait par le bas — les deux
+ * ont des hauteurs differentes, et l'onglet actif se retrouverait decale de
+ * quelques pixels par rapport a sa pastille. */
+.ligneOnglets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ligneOnglets > * {
+  min-width: 0;
+}
+
+/* Une rangee qui se replie plutot qu'une grille fixe : a 320 px de large, la
+   recherche passe au-dessus du filtre au lieu d'etre squeezee a quelques
+   pixels. `flex: 1` donne la largeur restante au champ le plus bavard, qui est
+   toujours la recherche. */
+.barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.barre > * {
+  min-width: 0;
+}
+
+/* La recherche prend ce qui reste ; le filtre d'etat garde une largeur a lui,
+   bornee pour ne pas laisser un « Tous les etats » occuper la moitie de
+   l'ecran sur un moniteur large. */
+.barre > :first-child {
+  flex: 1 1 260px;
+}
+
+/* Un couple libelle + controle, comme `.stack` mais pose dans une rangee : le
+   libelle garde la meme casse et la meme graisse que partout ailleurs dans la
+   console, sinon le meme controle se lit differently d'un onglet a l'autre. */
+.champ {
+  display: grid;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.champ > label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.champ > select {
+  min-width: 180px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.champ > select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ---------- En-tete d'une file bornee par le serveur ---------- */
+
+/* Un bloc separe du contenu qu'il annonce. Il ne porte pas de bordure : sa
+   raison d'etre est de dire « ceci n'est pas tout », et une boite en fermerait
+   la lecture avant qu'on l'ait finie. */
+.enteteFile {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.enteteFile > p {
+  margin: 0;
+}
+
+/* ---------- Boutons d'entete ---------- */
+
+/* `button-secondary` existe deja dans le global pour `.account`,
+   `.panel-heading` et `.stack`. Ce panneau pose ses boutons ailleurs, donc il
+   reprend la meme apparence plutot que d'inventer un second style de bouton
+   secondaire qui ne ressemblerait pas aux trois autres. */
+.boutonSecondaire {
+  padding: 8px 14px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
+}
+
+.boutonSecondaire:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface-2);
+}
+
+/* ---------- Registre des personnes nommees ---------- */
+
+.cartesMembres {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* Une carte porte une colonne de texte et une action. `justify-content:
+   space-between` les oppose sans fixer de largeur a l'action : un libelle comme
+   « Retirer » ne doit pas se retrouver dans un cadre de quarante pixels sur un
+   poste et dans un cadre de cent sur un autre. */
+.carteMembre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+/* Le texte de la carte vit en colonne : une adresse, un droit, deux dates. Pose
+   en rangee, il s'alignerait sur une seule ligne et le detail passerait sous la
+   largeur disponible — donc hors de vue, sur un nom long. */
+.carteMembreTexte {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.carteMembreTexte > strong {
+  overflow-wrap: anywhere;
+}
+
+.carteMembreTexte > small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- Pile de formulaires ---------- */
+
+/* Les deux formulaires de nomination se resserrent : un formulaire par espace
+   afficherait, a vingt espaces affiches, vingt champs a remplir en meme temps,
+   alors qu'un seul nommage a la fois est l'usage reel. */
+.pileEtroite {
+  max-width: 420px;
+}

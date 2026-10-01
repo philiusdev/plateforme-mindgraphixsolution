@@ -1,0 +1,457 @@
+/**
+ * Le contrat de `/api/admin`, tel que l'ecran le consomme.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI CE FICHIER
+ * ---------------------------------------------------------------------------
+ * Les types, les bornes et les listes de vocabulaire etaient ecrits dans
+ * `admin-dashboard.tsx`, qui est le seul a les connaitre. Des que l'ecran a
+ * ete decoupe en panneaux, chaque panneau aurait du redefinir son propre
+ * `type Site` : deux definitions d'un meme contrat client divergent au premier
+ * changement du serveur, et rien ne le signale. Ce module est donc l'unique
+ * copie cliente du contrat, et il ne contient QUE des donnees : aucune
+ * dependance a React, aucune dependance au serveur.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUI EST VOLONTAIREMENT ABSENT
+ * ---------------------------------------------------------------------------
+ * `sites.created_at` n'est pas lu par le serveur, donc il n'y a pas de tri
+ * expose sur cette colonne : un en-tete « trie » dont la valeur ne s'affiche
+ * pas ferait croire a une information que l'ecran n'a pas. Le serveur accepte
+ * pourtant `sites_tri=created_at` — la porte reste ouverte, la colonne reste
+ * muette.
+ */
+
+import type { NiveauAdministration } from "@/lib/niveaux-administration";
+
+import type { AgencyOffer } from "../admin-agency";
+import type { Facturation } from "../admin-billing";
+
+/* ========================================================================= *
+ * LES LIGNES
+ * ========================================================================= */
+
+/** Espace client. `status` ne porte que ce que la base sait dire. */
+export type Tenant = { id: string; slug: string; name: string; status: "active" | "suspended"; created_at: string };
+
+/**
+ * Une boutique, avec l'etat de liaison reellement mesure.
+ *
+ * `joignable` et `actif` viennent tous deux de l'API, qui execute le test. Le
+ * navigateur ne recalcule rien : une deuxieme regle ici finirait par diverger de
+ * celle du serveur, et c'est precisement ce qui faisait dire « hors ligne » a une
+ * boutique fonctionnelle.
+ *
+ * `tenant` vient de la jointure faite par le serveur et non d'une recherche dans
+ * la liste des espaces : cette liste est paginee, le client d'un site affiche
+ * n'y est donc plus forcement, et le nom aurait disparu de la ligne.
+ */
+export type Site = {
+  id: string;
+  name: string;
+  tenant: { name: string; slug: string } | null;
+  url: string | null;
+  last_seen_at: string | null;
+  template_version: string;
+  joignable: "joignable" | "injoignable" | "inconnu";
+  actif: boolean;
+};
+
+export type Lead = {
+  id: string; name: string; email: string; phone: string | null;
+  message: string; status: string; created_at: string;
+};
+
+export type Ticket = {
+  id: string; site_id: string; site_name: string; requester_name: string;
+  requester_email: string; category: string; subject: string; message: string;
+  status: string; created_at: string;
+};
+
+export type Announcement = {
+  id: string; title: string; body: string; severity: "info" | "warning" | "critical";
+  starts_at: string; ends_at: string | null;
+};
+
+/**
+ * Membre nomme d'un espace.
+ *
+ * Ni le nom, ni le slug, ni le statut de l'espace ne sont recopies ici : la
+ * liste des espaces affichee les porte deja, et le registre ne se lit plus que
+ * pour les espaces affiches.
+ *
+ * `identite` est la seule information qui distingue trois situations que
+ * l'ancien ecran rendait identiques : une adresse lue, une adresse que
+ * l'API d'authentification dit ne pas exister, et une resolution qui n'a pas
+ * abouti. Les trois se nomment differemment, sinon l'operateur croit a une
+ * erreur de saisie ce qui est une panne de lecture.
+ */
+export type Membre = {
+  tenant_id: string; user_id: string; email: string | null;
+  role: string | null; confirmed: boolean | null; joined_at: string | null;
+  identite: "connue" | "inconnue" | "non_resolue";
+};
+
+export type Commerce = { tenant_id: string; slug: string; name: string; products: number; orders: number };
+
+/**
+ * Les sept mesures du bandeau.
+ *
+ * Chacune est un `count(*)` fait par la base sur la table entiere. Une mesure
+ * illisible vaut `null` — donc « — » a l'ecran — et jamais zero : un zero de
+ * remplacement ferait croire a une plateforme vide.
+ */
+export type Mesures = {
+  active_tenants: number | null; total_sites: number | null; live_sites: number | null;
+  unreachable_sites: number | null; idle_sites: number | null;
+  open_leads: number | null; open_tickets: number | null;
+};
+
+/* ========================================================================= *
+ * LES ENVELOPPES
+ * ========================================================================= */
+
+/**
+ * Ce que la page affiche, et ce qu'elle ne montre pas.
+ *
+ * Renommee `Page` et non `Pagination` : l'ecran importe une primitive qui porte
+ * ce dernier nom, et deux choses pareillem nommees dans le meme fichier
+ * obligeraient a renommer l'une des deux a chaque import.
+ */
+export type Page = { page: number; taille: number; total: number; pages: number };
+
+export type SitesLues = { lignes: Site[]; pagination: Page };
+export type EspacesLus = { lignes: Tenant[]; pagination: Page };
+
+/**
+ * La facturation, telle que le serveur la renvoie.
+ *
+ * `Facturation` porte deja `factures_impayees_pagination` : le tableau de bord
+ * n'a donc plus besoin de l'intersection qui en faisait une copie locale, et ne
+ * pretend plus connaitre la forme d'une reponse qu'il ne construit pas. Ce
+ * qu'il en retient tient en une ligne : le total des impayes.
+ */
+export type Dashboard = {
+  admin_email: string;
+  admin_role: NiveauAdministration;
+  tenants: EspacesLus;
+  sites: SitesLues;
+  leads: Lead[];
+  tickets: Ticket[];
+  announcements: Announcement[];
+  offres: AgencyOffer[] | null;
+  commerce: Commerce[];
+  admins: Membre[];
+  billing: Facturation | null;
+  metrics: Mesures;
+  billing_configured: boolean;
+};
+
+/* ========================================================================= *
+ * LES SECTIONS
+ * ========================================================================= */
+
+/**
+ * Sections que l'API sait renvoyer, et qu'elle accepte dans `?sections=`.
+ *
+ * Cette liste est la copie cliente de celle du serveur : apres une action, on
+ * ne redemande que ce que l'action a reellement change. Renommer un site relit
+ * la page des sites ; passer un devis de « nouveau » a « contacte » relit les
+ * cinquante devis et les mesures, pas les dix mille boutiques. Sans cela,
+ * corriger dix tickets relisait dix fois toute la plateforme.
+ */
+export type Section =
+  | "metrics" | "sites" | "tenants" | "commerce" | "leads" | "tickets"
+  | "announcements" | "offres" | "admins" | "billing";
+
+export const TOUTES_SECTIONS: Section[] = [
+  "metrics", "sites", "tenants", "commerce", "leads", "tickets", "announcements", "offres", "admins", "billing",
+];
+
+/**
+ * Sections qu'une ecriture a reellement touchees.
+ *
+ * `metrics` suit la ou une valeur change : un espace suspendu change le nombre
+ * de clients actifs, un devis traite change le nombre de devis a traiter, un
+ * ticket cloture change le nombre de tickets ouverts. Oublier cette colonne
+ * laisserait un chiffre faux a l'ecran juste apres l'action qui l'a cause — ce
+ * qui est pire que de ne pas recharger du tout. Un `kind` inconnu relit tout :
+ * la surcharge est le seul comportement sur en cas de doute.
+ */
+export const SECTIONS_PAR_KIND: Record<string, Section[]> = {
+  site: ["sites"],
+  tenant: ["tenants", "metrics"],
+  lead: ["leads", "metrics"],
+  ticket: ["tickets", "metrics"],
+  announcement: ["announcements"],
+  offer: ["offres"],
+  site_admin: ["admins"],
+  billing_settings: ["billing"],
+  billing_subscription: ["billing"],
+  billing_invoice: ["billing"],
+};
+
+/**
+ * Kinds que le serveur n'accepte qu'en POST : ils n'apparaissent que dans
+ * `createSchema`. Tout le reste est une modification, y compris `billing_settings`
+ * et `agency`, qui n'ont pas d'identifiant propre.
+ */
+export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
+
+/* ========================================================================= *
+ * LES ONGLETS
+ * ========================================================================= */
+
+export type Tab =
+  | "sites" | "commerce" | "support" | "announcements" | "agency"
+  | "admins" | "billing" | "journal" | "registre";
+
+/**
+ * Les onglets, dans l'ordre d'affichage.
+ *
+ * L'agence vient aussitot apres les clients : c'est la vitrine que le
+ * proprietaire vend, pas un reglage de plus. Elle etait empilee en dernier,
+ * ou personne ne la trouvait.
+ *
+ * `journal` et `registre` sont en fin de liste parce qu'ils ne servent pas a
+ * traiter la plateforme mais a la surveiller : le journal dit ce qui a ete fait,
+ * le registre dit qui a le droit de le faire. Les mettre au meme niveau que
+ * « Demandes » les ferait prendre pour deux files de travail de plus.
+ */
+export const TABS: { id: Tab; label: string }[] = [
+  { id: "sites", label: "Clients & sites" },
+  { id: "agency", label: "Mon agence" },
+  { id: "commerce", label: "Boutiques" },
+  { id: "support", label: "Demandes" },
+  { id: "announcements", label: "Annonces" },
+  { id: "billing", label: "Facturation" },
+  { id: "admins", label: "Administrateurs" },
+  { id: "journal", label: "Journal" },
+  { id: "registre", label: "Registre" },
+];
+
+/**
+ * Niveau exigé pour voir un onglet.
+ *
+ * Le registre gere les COMPTES de la plateforme : le gerer soi-meme en
+ * imprimerait l'onglet, ce qui est le meme privilege que celui qu'on cherche a
+ * retirer. La route `/api/admin/registre` exige `superadmin` et le refuse, mais
+ * un onglet visible qui repond 403 se lit comme une panne — il doit disparaitre.
+ *
+ * Le journal n'a pas cette limite : `lecture` a le droit de voir ce qui s'est
+ * passe, y compris ce que les autres ont fait. C'est meme sa raison d'etre.
+ */
+export const NIVEAU_PAR_ONGLET: Partial<Record<Tab, NiveauAdministration>> = {
+  registre: "superadmin",
+};
+
+/**
+ * Les sections dont chaque onglet a besoin pour s'afficher.
+ *
+ * C'est le meme decoupage que `SECTIONS_PAR_KIND`, mais en lecture : la barre
+ * de mesures se lit une fois, et un onglet ne demande que ses propres sections
+ * la premiere fois qu'il s'ouvre. Un `sites` relit `sites` et `tenants`, jamais
+ * les cinquante tickets d'un onglet que personne ne regarde.
+ *
+ * `tenants` est requis partout ou les espaces sont listes : c'est cette
+ * section qui donne les identifiants sur lesquels `commerce`, `admins` et
+ * `billing` se bornent cote serveur. La lister explicitement evite d'avoir a
+ * savoir que le serveur la reclame de lui-meme.
+ */
+export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
+  sites: ["sites", "tenants"],
+  agency: ["offres"],
+  commerce: ["tenants", "commerce"],
+  support: ["leads", "tickets"],
+  announcements: ["announcements"],
+  billing: ["tenants", "billing"],
+  admins: ["tenants", "admins"],
+  // `journal` et `registre` n'ont AUCUNE section : ils ne lisent pas
+  // `/api/admin`, ils ont leur propre route (`/api/admin/journal`,
+  // `/api/admin/registre`) et donc leur propre pagination. Les inscrire ici
+  // ferait relire la plateforme entiere pour ouvrir un panneau qui ne s'en sert
+  // pas.
+  journal: [],
+  registre: [],
+};
+
+/** Etat de la facturation, tant que la section n'a pas ete lue. */
+export type EtatFacturation = "inconnue" | "configuree" | "absente";
+
+/* ========================================================================= *
+ * LES BORNES
+ * ========================================================================= */
+
+/**
+ * Bornes de pagination, calquees sur celles du serveur.
+ *
+ * Vingt lignes suffisent a un ecran de console ; cent est le maximum qu'un appel
+ * accepte, au-dela la page cesse d'etre lisible et chaque ligne coute une sonde
+ * de joignabilite de plus. Les memes bornes des deux cotes evitent qu'un
+ * `sites_taille=500` soit refuse au dernier moment.
+ */
+export const TAILLE_PAGE_DEFAUT = 20;
+export const TAILLE_PAGE_MAX = 100;
+export const TAILLES_PAGE = [10, 20, 50, 100];
+
+/** Plafond de saisie d'une recherche : au-dela, l'API refuse la requete. */
+export const RECHERCHE_MAX = 120;
+
+/** Delai avant d'envoyer une recherche : on ne relit pas la base a chaque lettre. */
+export const DELAI_RECHERCHE_MS = 300;
+
+/**
+ * Lignes renvoyees par l'API pour les devis et les tickets.
+ *
+ * Ces deux sections ne sont PAS paginees : `lireLeads` et `lireTickets` font un
+ * `limit(50)` et renvoient les cinquante plus recentes, tous statuts confondus.
+ * L'ecran ne peut donc pas paginer une fenetre qu'il ne controle pas — il peut
+ * seulement dire ce qu'elle ne montre pas. Cette constante sert a le dire en
+ * toutes lettres plutot qu'a laisser croire que la liste est complete.
+ */
+export const PLAFOND_FILE = 50;
+
+/* ========================================================================= *
+ * LE TRI
+ * ========================================================================= */
+
+export type SensTri = "asc" | "desc";
+
+/**
+ * Colonnes que l'ecran propose de trier, et rien d'autre.
+ *
+ * `sites_tri=reachable` et `tenants_tri=status` sont acceptes par le serveur ;
+ * ils ne sont pas proposes ici parce que la ligne ne porte pas la mesure qui
+ * les produit — un bouton « trier par l'etat » qui ne trie que des valeurs
+ * recalculees au moment du rendu donnerait deux ordres differents pour une
+ * meme colonne.
+ */
+export const TRI_SITES = ["name", "last_seen_at"] as const;
+export const TRI_ESPACES = ["name", "created_at"] as const;
+
+export type TriSites = (typeof TRI_SITES)[number];
+export type TriEspaces = (typeof TRI_ESPACES)[number];
+
+/** Ordre de repli quand un troisieme clic ramene la liste a sa vue par defaut. */
+export const TRI_DEFAUT_SITES: TriSites = "name";
+export const TRI_DEFAUT_ESPACES: TriEspaces = "name";
+
+/**
+ * Le cycle d'un clic sur un en-tete triable.
+ *
+ * Trois clics, trois etats : la colonne demandee en ordre croissant, puis
+ * decroissant, puis l'ordre par defaut de la liste. Le retour a la vue par
+ * defaut est indispensable — sans lui, un triple clic sur « Dernier appel »
+ * laisserait la liste triee par une colonne choisie par hasard, sans aucun moyen
+ * visuel de revenir en place.
+ *
+ * Changer de colonne repart toujours en croissant : c'est le sens de lecture
+ * d'une liste nommee, et le passage a la page 1 (fait par l'appelant) evite de
+ * trier une page qui n'a plus de sens.
+ */
+export function prochainTri<T extends string>(actuel: T, sens: SensTri, cle: T, defaut: T): { tri: T; sens: SensTri } {
+  if (actuel !== cle) return { tri: cle, sens: "asc" };
+  if (sens === "asc") return { tri: cle, sens: "desc" };
+  return { tri: defaut, sens: "asc" };
+}
+
+/* ========================================================================= *
+ * LES FILTRES DES LISTES
+ * ========================================================================= */
+
+/**
+ * Etat d'une liste paginee.
+ *
+ * `saisie` est a la fois ce que l'administrateur tape et ce qui part au
+ * serveur : le champ de recherche ne rappelle son `onChange` qu'apres un temps
+ * d'arret, donc la base n'est pas relue a chaque lettre. Aucun deuxieme champ
+ * « recherche envoyee » n'existe, et c'est volontaire : deux valeurs
+ * derivant de la meme frappe vieilliraient separement et finiraient par
+ * diverger.
+ */
+export type FiltresListe<Tri extends string> = {
+  saisie: string;
+  etat: string;
+  page: number;
+  taille: number;
+  tri: Tri;
+  sens: SensTri;
+};
+
+export const FILTRES_SITES_DEFAUT: FiltresSites = {
+  saisie: "", etat: "", page: 1, taille: TAILLE_PAGE_DEFAUT, tri: TRI_DEFAUT_SITES, sens: "asc",
+};
+
+export const FILTRES_ESPACES_DEFAUT: FiltresEspaces = {
+  saisie: "", etat: "", page: 1, taille: TAILLE_PAGE_DEFAUT, tri: TRI_DEFAUT_ESPACES, sens: "asc",
+};
+
+/** Les deux listes, nommees comme elles le sont dans l'URL de l'API. */
+export type FiltresSites = FiltresListe<TriSites>;
+export type FiltresEspaces = FiltresListe<TriEspaces>;
+
+/**
+ * La borne de saisie, posee ici parce que le champ de recherche ne la prend pas.
+ *
+ * L'API refuse une recherche de plus de `RECHERCHE_MAX` caracteres, et le champ
+ * n'a pas de `maxLength` : sans cette coupe, une saisie longue provoquerait un
+ * refus de requete dont l'operateur verrait seulement le message « Recherche
+ * trop longue ». Le retour de l'API ne disparait pas, il sesent.
+ */
+export function bornerRecherche(valeur: string): string {
+  return valeur.slice(0, RECHERCHE_MAX);
+}
+
+/* ========================================================================= *
+ * LE VOCABULAIRE AFFICHE
+ * ========================================================================= */
+
+export const ETATS_SITE = [
+  { valeur: "", libelle: "Tous les états" },
+  { valeur: "joignable", libelle: "En service (dernier test)" },
+  { valeur: "injoignable", libelle: "Ne répond pas (dernier test)" },
+  { valeur: "inconnu", libelle: "Jamais testé" },
+  { valeur: "actif", libelle: "Actif (appel récent)" },
+  { valeur: "sans-visite", libelle: "Sans visite" },
+  { valeur: "jamais-appele", libelle: "Jamais appelée" },
+];
+
+export const ETATS_ESPACE = [
+  { valeur: "", libelle: "Tous les états" },
+  { valeur: "active", libelle: "Actif" },
+  { valeur: "suspended", libelle: "Suspendu" },
+];
+
+/**
+ * Les etats que la base sait nommer, rendus en francais.
+ *
+ * Le serveur ne renvoie que la cle (`nouveau`, `en_cours`, `info`) : l'afficher
+ * tel quel dans un badge et en francais dans le `<select>` de la meme ligne
+ * donnait deux mots differents pour un seul etat. Toute cle inconnue est
+ * renvoyee telle quelle plutot que masquee, pour qu'une valeur ajoutee cote
+ * serveur reste visible au lieu de disparaitre.
+ */
+export const ETIQUETTE_STATUT_DEVIS: Record<string, string> = {
+  nouveau: "Nouveau",
+  contacte: "Contacté",
+  termine: "Terminé",
+};
+
+export const ETIQUETTE_STATUT_TICKET: Record<string, string> = {
+  ouvert: "Ouvert",
+  en_cours: "En cours",
+  resolu: "Résolu",
+};
+
+export const ETIQUETTE_CATEGORIE_TICKET: Record<string, string> = {
+  technique: "Technique",
+  facturation: "Facturation",
+  compte: "Compte",
+  autre: "Autre",
+};
+
+export const ETIQUETTE_IMPORTANCE: Record<string, string> = {
+  info: "Information",
+  warning: "À surveiller",
+  critical: "Urgent",
+};

@@ -1,39 +1,81 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 
 import {
-  STATUTS_DEMANDE,
-  decrireStatutAgent,
-  type CodeStatutDemande,
-} from "@/lib/agency-shared-contract";
+  Badge,
+  ChampRecherche,
+  Confirmation,
+  EtatVide,
+  FileMessages,
+  Pagination,
+  Squelette,
+  Statistique,
+  type Ton,
+} from "@/components/ui";
+import { STATUTS_DEMANDE, decrireStatutAgent, type CodeStatutDemande } from "@/lib/agency-shared-contract";
+import { schemaFiltres } from "@/lib/agency-validation";
+
+import { bornerRecherche, TAILLES_PAGE } from "./admin/contrat";
+import { bornerPage } from "./admin/donnees";
+import { useConfirmation, useFileMessages } from "./admin/etats";
 import { montant } from "./admin-billing";
+import styles from "./admin-agency-requests.module.css";
 
 /**
  * File de traitement des demandes de prestation, cote agence.
  *
  * Cet ecran est un outil de travail, pas une vitrine : il est pense du point de
- * vue de l'agent qui doit repondre a des clients. Trois exigences y tiennent.
+ * vue de l'agent qui doit repondre a des clients. Quatre exigences y tiennent.
  *
  *  1. Honnetete des etats. Une panne n'est jamais presentee comme une liste
- *     vide. `file` vaut `null` tant que la reponse n'est pas connue, et une
+ *     vide. `reponse` vaut `null` tant que la lecture n'a pas abouti, et une
  *     liste vide signifie seulement que l'API a repondu qu'il n'y avait rien.
  *     Confondre les deux ferait croire a un agent qu'aucun client n'attend, et
  *     lui ferait promettre un suivi qui n'existe pas.
- *  2. Regle de cloture expliquee avant le clic. La regle « une demande payante
+ *  2. Un total qui se defend. `total_exact` dit si le compte vient de la base ou
+ *     du plan de requete. Une estimation n'est jamais presentee comme un compte,
+ *     et la pagination la presente deja comme telle.
+ *  3. Regle de cloture expliquee avant le clic. La regle « une demande payante
  *     non reglee ne peut pas etre livree » tient dans la fonction
  *     `agency_demande_peut_etre_cloturee`, cote base. L'ecran en affiche la
  *     consequence : le bouton « Livrer » est desactive et dit pourquoi, plutot
  *     que d'echouer apres coup. Un agent qui comprend la regle ne la contourne
  *     pas.
- *  3. Aucune donnee inventee. Pas de ligne d'exemple, pas de montant de
+ *  4. Aucune donnee inventee. Pas de ligne d'exemple, pas de montant de
  *     remplacement : une information absente est signalee, jamais remplie.
+ *
+ * ---------------------------------------------------------------------------
+ * LA FILE EST PAGINEE, ET ELLE LE DIT
+ * ---------------------------------------------------------------------------
+ * Elle ne l'etait pas. L'ecran demandait `?taille=100` sans jamais envoyer de
+ * `page` : il montrait les cent demandes les plus recentes et annoncait un total
+ * que personne ne pouvait atteindre, ni en parcourant les pages, ni par le nom
+ * du demandeur. Au-dela de la centieme, la demande existait sans etre trouvable.
+ *
+ * La pagination est donc reelle, et tout ce qui en decoule est nomme a l'ecran,
+ * parce que la pagination change la portee de plusieurs affirmations :
+ *
+ *  - les onglets « a traiter » et « toutes » filtrent LA PAGE, pas la file. Le
+ *    serveur n'accepte qu'un `statut` par requete et « a traiter » en regroupe
+ *    trois ; ces deux vues restent donc des vues de la page lue, et le disent
+ *    dans leurs libelles ;
+ *  - l'ordre d'urgence des fiches ne porte que sur la page affichee, pour la
+ *    meme raison : le serveur rend par date de reception decroissante, et son
+ *    tri n'est pas parametrable ;
+ *  - le total exact s'affiche comme un compte, une estimation du plan s'affiche
+ *    comme une estimation, en orange, et la pagination l'ecrit aussi.
  *
  * Contrat appele, celui de `app/api/admin/agency/requests` et de sa route par
  * identifiant :
  *
- *   GET    /api/admin/agency/requests?taille=100
- *          -> 200 { demandes: [ ... ], pagination: { page, taille, total, pages } }
+ *   GET    /api/admin/agency/requests?page=&taille=&statut=&q=&depuis=&jusqua=
+ *          -> 200 { demandes: [ ... ], pagination: { page, taille, total, pages, total_exact } }
+ *          `q` porte sur le sujet et l'e-mail du demandeur. `depuis` est inclus
+ *          et `jusqua` exclu : le serveur ajoute lui-meme le lendemain, et cet
+ *          ecran ne l'ajoute pas. `total_exact: false` signifie que `total` vient
+ *          du plan de requete, donc que c'est une borne et non un compte.
  *          Chaque demande porte ses colonnes brutes, `statut_libelle`,
  *          `service_title`, `site_name`, `peut_etre_cloturee` et le tableau
  *          `evenements`. Une reponse `{ disponible: false }` est traitee comme
@@ -58,8 +100,134 @@ import { montant } from "./admin-billing";
  */
 
 const URL_DEMANDES = "/api/admin/agency/requests";
-/** Plafond du serveur : cent demandes par page, jamais plus. */
-const TAILLE_PAGE = 100;
+
+/**
+ * Vingt demandes par page.
+ *
+ * Le serveur en accepte cent, et cent restent proposables au selecteur : la
+ * borne est celle de l'API, pas la notre. Vingt est le defaut de cet ecran pour
+ * une raison qui lui est propre — chaque relecture relit les evenements de
+ * TOUTES les demandes de la page, donc cent fiches feraient attendre l'agent
+ * apres chaque « Livrer » pour un simple rafraichissement. A vingt, la page
+ * reste une file qu'on parcourt d'un regard, et l'ordre d'urgence garde un sens
+ * sur vingt elements. La liste de tailles, elle, vient de la console.
+ */
+const TAILLE_PAR_DEFAUT = 20;
+
+/**
+ * Les filtres tels que l'API les valide, et pas un second jeu de regles.
+ *
+ * `schemaFiltres` est la source des bornes de page, de taille et de statut : le
+ * recopier ici ferait qu'une `taille=500` parte au serveur pour en revenir en
+ * `400`, refusee comme une panne alors que c'est une saisie. Les trois
+ * parametres que la route ajoute — `q`, `depuis`, `jusqua` — sont declares ici
+ * avec les memes bornes que dans
+ * `app/api/admin/agency/requests/route.ts`, ou ils sont valides ET decoupes :
+ * une date qui n'est pas en `AAAA-MM-JJ` n'a pas de lendemain a calculer.
+ *
+ * `depuis <= jusqua` se verifie ici plutot que de se laisser refuser : une
+ * periode inversee doit se voir dans le formulaire, pas arriver comme une panne.
+ *
+ * Il manque la borne basse de `q` que porte la route, et c'est volontaire : elle
+ * existe pour que `?q=` vide vaille absence de filtre, alors qu'ici un `q` vide
+ * ou seulement blanc n'est tout simplement pas envoye.
+ */
+const schemaFile = schemaFiltres
+  .extend({
+    q: z
+      .string({ error: "Recherche invalide." })
+      .trim()
+      .max(120, "Recherche : 120 caractères au maximum.")
+      .optional(),
+    depuis: z
+      .string({ error: "Date de début invalide." })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début invalide : utilisez le format AAAA-MM-JJ.")
+      .optional(),
+    jusqua: z
+      .string({ error: "Date de fin invalide." })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide : utilisez le format AAAA-MM-JJ.")
+      .optional(),
+  })
+  .refine((filtres) => !filtres.depuis || !filtres.jusqua || filtres.depuis <= filtres.jusqua, {
+    error: "La période commence après sa fin.",
+    path: ["depuis"],
+  });
+
+/** Ce que l'agent saisit. Une chaine vide est une absence de filtre, jamais une valeur. */
+type Saisies = {
+  q: string;
+  statut: string;
+  depuis: string;
+  jusqua: string;
+  page: number;
+  taille: number;
+};
+
+/** Les filtres de la file et la page demandee : la page en fait partie, sans en etre un filtre. */
+type Filtres = Saisies;
+
+const FILTRES_VIDES: Filtres = {
+  q: "",
+  statut: "",
+  depuis: "",
+  jusqua: "",
+  page: 1,
+  taille: TAILLE_PAR_DEFAUT,
+};
+
+/**
+ * Un filtre change ramene a la premiere page ; rien d'autre ne le fait.
+ *
+ * Meme regle que `patcherFiltres` dans `components/admin/etats.ts`, que cet
+ * ecran ne peut pas reutiliser tel quel : ce type porte un tri que l'API de la
+ * file ne propose pas. Sans cette remise a zero, la page 5 d'une liste filtree
+ * est soit vide, soit la derniere page d'un resultat qui en compte trois — et
+ * dans les deux cas l'agent lit un vide comme une perte de demandes.
+ */
+function patcher(filtres: Filtres, patch: Partial<Filtres>): Filtres {
+  return { ...filtres, ...patch, page: patch.page ?? 1 };
+}
+
+/**
+ * Ce que l'ecran demande, une fois valide.
+ *
+ * Les chaines vides disparaissent : le serveur les traiterait deja comme des
+ * absences de filtre, et les garder ferait croire que deux saisies identiques
+ * sont deux lectures differentes.
+ */
+function lireFiltres(saisies: Filtres) {
+  const parse = schemaFile.safeParse({
+    q: saisies.q.trim() || undefined,
+    statut: saisies.statut || undefined,
+    depuis: saisies.depuis || undefined,
+    jusqua: saisies.jusqua || undefined,
+    page: saisies.page,
+    taille: saisies.taille,
+  });
+  if (!parse.success) {
+    return { demande: null as z.infer<typeof schemaFile> | null, erreur: parse.error.issues[0]?.message ?? "Filtres invalides." };
+  }
+  return { demande: parse.data, erreur: null as string | null };
+}
+
+/**
+ * La requete, et la CLE de lecture dans le meme calcul.
+ *
+ * La cle contient la requete et le compteur de relecture : c'est ce qui permet
+ * de distinguer « les filtres ont change » de « on a appuye sur Actualiser »,
+ * donc d'afficher un squelette dans un cas et pas dans l'autre. Elle ne peut pas
+ * diverger de ce qui part, puisque c'est la meme chaine.
+ */
+function construireRequete(filtres: z.infer<typeof schemaFile>): string {
+  const parametres = new URLSearchParams();
+  if (filtres.q) parametres.set("q", filtres.q);
+  if (filtres.statut) parametres.set("statut", filtres.statut);
+  if (filtres.depuis) parametres.set("depuis", filtres.depuis);
+  if (filtres.jusqua) parametres.set("jusqua", filtres.jusqua);
+  parametres.set("page", String(filtres.page));
+  parametres.set("taille", String(filtres.taille));
+  return parametres.toString();
+}
 
 /**
  * Le vocabulaire des statuts n'est pas recopie ici.
@@ -74,14 +242,18 @@ const STATUTS = STATUTS_DEMANDE;
 
 export type StatutDemande = CodeStatutDemande;
 
-/** Une couleur ne porte jamais l'information seule : le mot la porte aussi. */
-const CLASSE_STATUT: Record<string, string> = {
-  nouvelle: "badge",
-  en_cours: "badge",
-  en_attente_client: "muted-badge",
-  livree: "badge good",
-  annulee: "muted-badge",
-  refusee: "muted-badge",
+/**
+ * La couleur ne porte jamais l'information seule : le libelle du statut est
+ * toujours affiche a cote. Ce qui change, c'est que la classe n'est plus ecrite
+ * en dur dans le nom de la pastille : le ton est un parametre de `Badge`.
+ */
+const TON_STATUT: Record<string, Ton> = {
+  nouvelle: "bleu",
+  en_cours: "neutre",
+  en_attente_client: "orange",
+  livree: "vert",
+  annulee: "neutre",
+  refusee: "rouge",
 };
 
 const LIBELLE_EVENEMENT: Record<string, string> = {
@@ -136,6 +308,42 @@ function anciennete(iso: string, maintenant: number) {
   const jours = Math.floor(heures / 24);
   if (jours < 31) return `depuis ${jours} j`;
   return `depuis ${Math.floor(jours / 31)} mois`;
+}
+
+/**
+ * Une date de filtre, `AAAA-MM-JJ`, en toutes lettres et forcee en UTC.
+ *
+ * Le serveur lit ces bornes en UTC — c'est lui qui tranche, pour que l'ecran et
+ * la base ne puissent pas diverger. La rendre dans le fuseau de la machine qui
+ * affiche la decalerait donc d'un jour vers l'ouest, et l'agent verrait « 30
+ * septembre » pour un filtre qui, lui, commence le 1er.
+ */
+function jourLisible(valeur: string) {
+  const instant = Date.parse(`${valeur}T00:00:00.000Z`);
+  if (!Number.isFinite(instant)) return valeur;
+  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(instant));
+}
+
+/**
+ * La veille d'une date de filtre, pour RENDRE une borne exclusive.
+ *
+ * `jusqua` est exclu par le serveur, qui ajoute lui-meme le lendemain. Cette
+ * fonction ne sert qu'a ecrire la periode en francais : « du 1er au 29 inclus »
+ * est la seule formulation qui ne fait pas compter le 30 deux fois. Elle n'est
+ * jamais envoyee, et le jour qu'elle retire n'a pas a etre ajoute ailleurs.
+ */
+function veilleDe(valeur: string): string {
+  const jourUtc = new Date(`${valeur}T00:00:00.000Z`);
+  jourUtc.setUTCDate(jourUtc.getUTCDate() - 1);
+  return jourUtc.toISOString().slice(0, 10);
+}
+
+function nombre(valeur: number) {
+  return valeur.toLocaleString("fr-FR");
+}
+
+function pluriel(compte: number, singulier: string, pluriel_: string) {
+  return `${nombre(compte)} ${compte > 1 ? pluriel_ : singulier}`;
 }
 
 // ----------------------------------------------------------------------------
@@ -209,6 +417,10 @@ function peutEtreLivree(demande: Demande) {
  *
  * Une demande en attente du client passe donc apres les autres : elle n'attend
  * rien de l'agent, et la placer en tete reviendrait a cacher du travail neuf.
+ *
+ * Ce rang ordonne LA PAGE AFFICHEE, pas la file entiere : le serveur rend par
+ * date de creation decroissante et son tri n'est pas parametrable. Pretendre le
+ * contraire serait mentire, donc l'ecran le dit sous les onglets.
  */
 function rang(demande: Demande) {
   if (estClose(demande.status)) return 6;
@@ -305,8 +517,8 @@ type Demande = {
 
 function centimes(valeur: unknown): number | null {
   if (valeur === null || valeur === undefined || valeur === "") return null;
-  const nombre = typeof valeur === "number" ? valeur : Number(valeur);
-  return Number.isFinite(nombre) ? Math.round(nombre) : null;
+  const nombreValeur = typeof valeur === "number" ? valeur : Number(valeur);
+  return Number.isFinite(nombreValeur) ? Math.round(nombreValeur) : null;
 }
 
 function texte(valeur: unknown, defaut: string) {
@@ -393,15 +605,41 @@ function normaliser(ligne: Record<string, unknown>): Demande | null {
   };
 }
 
-type Lecture = { demandes: Demande[]; total: number } | { erreur: ErreurApi };
+/**
+ * Ce que la reponse dit de la file.
+ *
+ * `total_exact` voyage avec la pagination parce qu'il ne concerne qu'elle.
+ * `false` ne veut pas dire « arrondi » : le compte vient du plan de requete, qui
+ * lit une borne d'index sans parcourir la table et qui majore souvent. Un agent
+ * qui y verrait un compte s'attacherait a un nombre que personne n'a compte.
+ */
+type PaginationReponse = {
+  page: number;
+  taille: number;
+  total: number;
+  pages: number;
+  total_exact: boolean;
+};
+
+type Reponse = {
+  /** Requete ET compteur de relecture : « Actualiser » change la cle, les filtres non. */
+  cle: string;
+  /** La requete seule : c'est elle qui dit si la liste affichee tient encore. */
+  cleFiltres: string;
+  demandes: Demande[];
+  pagination: PaginationReponse;
+};
+
+type Lecture = { demandes: Demande[]; pagination: PaginationReponse } | { erreur: ErreurApi };
 
 /**
  * Distinguer panne et liste vide.
  *
  * Le tableau doit etre la, et chaque ligne exploitable. `{ disponible: false }`
  * comme une forme inattendue sont des pannes : la reponse ne dit pas qu'il
- * n'y a rien, elle ne dit rien du tout sur la file. Le total de pagination est
- * conserve en plus des lignes recues : il dit ce que la page ne montre pas.
+ * n'y a rien, elle ne dit rien du tout sur la file. La pagination se lit comme
+ * elle : un `total` plus petit que la page recue est incoherent, et l'ecran
+ * garde alors ce que la base a renvoye plutot que d'inventer un compte.
  */
 function lireListe(corps: unknown): Lecture {
   if (!corps || typeof corps !== "object") return { erreur: new ErreurApi("forme", "Réponse vide ou illisible.") };
@@ -435,9 +673,24 @@ function lireListe(corps: unknown): Lecture {
     demandes.push(ligne);
   }
 
-  const pagination = enveloppe.pagination && typeof enveloppe.pagination === "object" ? (enveloppe.pagination as Record<string, unknown>) : null;
-  const total = pagination && typeof pagination.total === "number" && pagination.total >= demandes.length ? pagination.total : demandes.length;
-  return { demandes, total };
+  const brutPagination = enveloppe.pagination && typeof enveloppe.pagination === "object" ? (enveloppe.pagination as Record<string, unknown>) : null;
+  const total = brutPagination && typeof brutPagination.total === "number" && brutPagination.total >= demandes.length ? brutPagination.total : demandes.length;
+  const taille =
+    brutPagination && typeof brutPagination.taille === "number" && brutPagination.taille > 0
+      ? brutPagination.taille
+      : Math.max(demandes.length, 1);
+  return {
+    demandes,
+    pagination: {
+      page: brutPagination && typeof brutPagination.page === "number" ? brutPagination.page : 1,
+      taille,
+      total,
+      pages: brutPagination && typeof brutPagination.pages === "number" ? brutPagination.pages : 1,
+      // Une reponse qui ne dit rien de la mesure ne vaut pas mieux qu'un plan de
+      // requete : elle est donc traitee comme une estimation, jamais comme un compte.
+      total_exact: brutPagination?.total_exact === true,
+    },
+  };
 }
 
 // ----------------------------------------------------------------------------
@@ -467,6 +720,28 @@ const EXPLICATION_ACTION: Record<Action, string> = {
   refuser: "La demande est refusée. Le motif est obligatoire : c’est lui que le client lira s’il demande pourquoi.",
 };
 
+/** Le libelle du bouton qui valide la confirmation, une action par une. */
+const LIBELLE_CONFIRMER: Record<Action, string> = {
+  chiffrer: "Émettre le devis",
+  accepter: "Enregistrer l’acceptation",
+  mettre_en_cours: "Mettre en cours",
+  marquer_payee: "Enregistrer l’encaissement",
+  livrer: "Livrer la demande",
+  annuler: "Annuler la demande",
+  refuser: "Refuser la demande",
+};
+
+/** L'ecran annonce la fermeture avant de l'ecrire : ces deux-la ne reviennent pas. */
+const TON_ACTION: Record<Action, Ton> = {
+  chiffrer: "neutre",
+  accepter: "neutre",
+  mettre_en_cours: "neutre",
+  marquer_payee: "neutre",
+  livrer: "neutre",
+  annuler: "rouge",
+  refuser: "rouge",
+};
+
 /**
  * Motif obligatoire sur le refus. L'annulation l'accepte sans l'exiger : une
  * demande close sans raison lisible produit exactement le reproche que
@@ -491,7 +766,7 @@ function LignePrix({ demande }: { demande: Demande }) {
   if (cents === null) {
     return (
       <>
-        <span className="muted-badge">Pas de devis</span>
+        <Badge>Pas de devis</Badge>
         <small>
           Tant qu’aucun devis n’est émis, la demande est traitée comme gratuite et la
           livraison est autorisée sans encaissement.
@@ -503,7 +778,7 @@ function LignePrix({ demande }: { demande: Demande }) {
   if (cents === 0) {
     return (
       <>
-        <span className="badge good">Inclus</span>
+        <Badge ton="vert">Inclus</Badge>
         <small>Aucun montant à encaisser sur cette demande.</small>
       </>
     );
@@ -513,11 +788,11 @@ function LignePrix({ demande }: { demande: Demande }) {
     <>
       <strong>{montant(cents, demande.currency)}</strong>
       {demande.is_paid ? (
-        <span className="badge good">Payé</span>
+        <Badge ton="vert">Payé</Badge>
       ) : demande.paiement_renseigne ? (
-        <span className="badge danger">Non réglé</span>
+        <Badge ton="rouge">Non réglé</Badge>
       ) : (
-        <span className="muted-badge">Paiement non indiqué</span>
+        <Badge>Où en est le paiement ?</Badge>
       )}
       <small>
         {demande.is_paid
@@ -533,27 +808,89 @@ function LignePrix({ demande }: { demande: Demande }) {
 }
 
 /**
+ * Ce que la boite de confirmation dit, ecrit avant que quoi que ce soit ne
+ * parte vers le serveur.
+ *
+ * Trois choses, dans cet ordre. Le nombre : l'API accepte jusqu'a cinquante
+ * identifiants par appel, et une confirmation qui ne dit pas combien de
+ * demandes elle va ecrire est une confirmation qui laisse deviner. Cet ecran
+ * n'en envoie qu'une — la fiche sur laquelle l'agent a clique — mais le compte
+ * est calcule et non ecrit en dur, pour qu'une action en lot n'ait plus rien a
+ * inventer. Ensuite la consequence, reprise de `EXPLICATION_ACTION` pour qu'il
+ * n'y ait pas deux textes a tenir. Enfin ce que la saisie ajoute : le devis
+ * nouveau, le motif que le client lira, l'encaissement qui sera declare, la note
+ * qui fera une seconde ecriture.
+ */
+function ecrireConfirmation(
+  demande: Demande,
+  saisie: Saisie,
+  nombreCible: number,
+): { titre: string; description: string; valider: string; ton: Ton } {
+  const action = saisie.action;
+  const cible = pluriel(nombreCible, "demande", "demandes");
+  const note = saisie.note.trim();
+  const details: string[] = [];
+
+  if (action === "chiffrer") {
+    const saisi = Number(saisie.montant);
+    const cents = Number.isFinite(saisi) && saisi > 0 ? Math.round(saisi) * 100 : 0;
+    if (cents > 0) {
+      const actuel = demande.quoted_price_cents === null ? null : montant(demande.quoted_price_cents, demande.currency);
+      details.push(
+        `Devis nouveau : ${montant(cents, demande.currency)}${
+          actuel ? `, qui remplace le devis actuel de ${actuel}` : ", sur une demande qui n’en avait pas"
+        }${saisie.echeance ? `, avec une échéance le ${jourLisible(saisie.echeance)}` : ", sans échéance"}.`,
+      );
+    } else {
+      details.push("Aucun montant : cette demande sera livrable sans encaissement.");
+    }
+  }
+  if (action === "refuser" || action === "annuler") {
+    details.push(`Motif lu par le client : « ${note} ».`);
+  }
+  if (action === "marquer_payee") {
+    details.push(
+      `La demande sera marquée payée au ${jour(new Date().toISOString())}. C’est une déclaration d’agent, pas une preuve bancaire.`,
+    );
+  }
+  // Les actions qui ne portent pas de texte libre enchainent une deuxieme
+  // ecriture, celle de la note ; elle doit etre annoncee, sinon l'agent ignore
+  // une ligne d'appel.
+  if (note && action !== "refuser" && action !== "annuler") {
+    details.push("Une note sera aussi inscrite dans l’historique de la demande.");
+  }
+
+  return {
+    titre: `${LIBELLE_ACTION[action]} : ${cible}`,
+    description: [EXPLICATION_ACTION[action], ...details].join(" "),
+    valider: LIBELLE_CONFIRMER[action],
+    ton: TON_ACTION[action],
+  };
+}
+
+/**
  * Confirmation d'une transition, avec la note qui part dans l'historique.
  *
  * Elle vit dans la demande concernee, pas dans une boite flottante : l'agent
- * voit encore le dossier pendant qu'il confirme, et la note s'ecrit juste
- * au-dessus du bouton qui l'enregistre.
+ * voit encore le dossier pendant qu'il la saisit. Ce formulaire ne part jamais
+ * vers l'API : son bouton valide la saisie et ouvre la boite `Confirmation`,
+ * qui annonce le nombre de demandes touchees et ce qui va se passer. C'est elle,
+ * et non le formulaire, qui est la derniere ligne avant l'ecriture.
  */
 function BlocConfirmation({
   demande,
-  action,
   saisie,
   onChange,
   onValider,
   onAnnuler,
 }: {
   demande: Demande;
-  action: Action;
-  saisie: Confirmation;
-  onChange: (patch: Partial<Omit<Confirmation, "demandeId" | "action">>) => void;
+  saisie: Saisie;
+  onChange: (patch: Partial<Omit<Saisie, "demandeId" | "action">>) => void;
   onValider: () => void;
   onAnnuler: () => void;
 }) {
+  const action = saisie.action;
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const note = saisie.note.trim();
   const motifTexte = NOTE_OBLIGATOIRE.has(action) ? "Motif du refus (obligatoire, lu par le client)" : "Note pour l’historique (facultative ou vide)";
@@ -568,8 +905,8 @@ function BlocConfirmation({
   return (
     <form
       className="stack"
-      onSubmit={(event) => {
-        event.preventDefault();
+      onSubmit={(evenement) => {
+        evenement.preventDefault();
         if (!bloque) onValider();
       }}
     >
@@ -588,7 +925,7 @@ function BlocConfirmation({
             inputMode="numeric"
             value={saisie.montant}
             aria-describedby={`aide-devis-${demande.id}`}
-            onChange={(event) => onChange({ montant: event.target.value })}
+            onChange={(evenement) => onChange({ montant: evenement.target.value })}
           />
           <label htmlFor={`echeance-${demande.id}`}>Échéance de paiement (vide pour ne pas la changer)</label>
           <input
@@ -596,7 +933,7 @@ function BlocConfirmation({
             type="date"
             min={aujourdhui}
             value={saisie.echeance}
-            onChange={(event) => onChange({ echeance: event.target.value })}
+            onChange={(evenement) => onChange({ echeance: evenement.target.value })}
           />
           <p className="muted" id={`aide-devis-${demande.id}`}>
             {sansMontant
@@ -616,7 +953,7 @@ function BlocConfirmation({
         value={saisie.note}
         placeholder={NOTE_OBLIGATOIRE.has(action) ? "Ex. : prestation non disponible au Burkina Faso." : "Ex. : rendez-vous fixé pour jeudi."}
         aria-describedby={`note-aide-${demande.id}`}
-        onChange={(event) => onChange({ note: event.target.value })}
+        onChange={(evenement) => onChange({ note: evenement.target.value })}
       />
       <p className="muted" id={`note-aide-${demande.id}`}>
         {note.length > 0 && note.length < 3
@@ -626,7 +963,7 @@ function BlocConfirmation({
 
       <div className="tenant-row">
         <button type="submit" disabled={bloque}>
-          Confirmer : {LIBELLE_ACTION[action].toLowerCase()}
+          Vérifier et continuer
         </button>
         <button className="text-button" type="button" onClick={onAnnuler}>
           Annuler
@@ -695,51 +1032,128 @@ function Historique({
 // Ecran
 // ----------------------------------------------------------------------------
 
-type Confirmation = { demandeId: string; action: Action; note: string; montant: string; echeance: string };
+/** La saisie d'une transition, rattachee a la demande qui la porte. */
+type Saisie = { demandeId: string; action: Action; note: string; montant: string; echeance: string };
 type Suivis = Record<string, "chargement" | "indisponible">;
 type Motifs = Record<string, string>;
-type File = { demandes: Demande[]; total: number };
+
+/**
+ * Une liste jamais lue est la meme liste vide a chaque rendu.
+ *
+ * Le `?? []` ecrit dans le composant creerait un tableau neuf a chaque passage, et
+ * les `useMemo` qui trient et repartissent la page recalculeraient sur une
+ * reference qui change sans que rien de visible n'ait bouge.
+ */
+const DEMANDES_VIDES: Demande[] = [];
 
 export function AdminAgencyRequests() {
-  // `null` signifie « on ne sait pas encore ». C'est tout le sujet : tant que la
-  // valeur est `null`, l'ecran ne dit ni « rien a faire » ni « file vide ».
-  const [file, setFile] = useState<File | null>(null);
-  const [chargement, setChargement] = useState(true);
+  const idFiltres = useId();
+
+  /**
+   * Les filtres, et la page demandee.
+   *
+   * Ils vivent au-dessus des onglets parce qu'ils decrivent la FILE, pas la vue :
+   * changer d'onglet ne les efface pas, et l'onglet ne les touche pas. C'est
+   * aussi tout ce que cet ecran peut faire de la portee de l'onglet du tableau
+   * de bord, qui le depose et le remonte : la console garde l'etat de ses listes
+   * dans le composant qui les possede, pas dans l'URL de la page, et le parent de
+   * ce panneau n'a pas d'etat a lui prêter.
+   */
+  const [filtres, setFiltres] = useState<Filtres>(FILTRES_VIDES);
+  /**
+   * Ce que la lecture a ramene, avec les deux cles qui la decrivent.
+   *
+   * `null` signifie « on ne sait pas encore ». C'est tout le sujet : tant que la
+   * valeur est `null`, l'ecran ne dit ni « rien a faire » ni « file vide ».
+   */
+  const [reponse, setReponse] = useState<Reponse | null>(null);
+  /** Compteur de relecture a demande egale : « Actualiser » et suites d'action. */
+  const [relance, setRelance] = useState(0);
   const [panne, setPanne] = useState<string | null>(null);
-  const [filtre, setFiltre] = useState<"a_traiter" | "toutes">("a_traiter");
+  const [onglet, setOnglet] = useState<"a_traiter" | "toutes">("a_traiter");
   const [enCours, setEnCours] = useState<string | null>(null);
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [formulaire, setFormulaire] = useState<Saisie | null>(null);
   const [suivis, setSuivis] = useState<Suivis>({});
   const [motifs, setMotifs] = useState<Motifs>({});
   // Historiques lus separement, gardes par identifiant de demande. Ils
   // survivent ainsi a une relecture de la liste, qui ne les porte pas toujours.
   const [historiques, setHistoriques] = useState<Record<string, Evenement[]>>({});
   const [ouverts, setOuverts] = useState<Record<string, boolean>>({});
-  const [retour, setRetour] = useState<{ ok: boolean; texte: string } | null>(null);
 
-  const charger = useCallback(async () => {
-    setChargement(true);
-    setPanne(null);
-    try {
-      const reponse = await fetch(`${URL_DEMANDES}?taille=${TAILLE_PAGE}`, { cache: "no-store" });
-      const corps = await reponse.json().catch(() => null);
-      if (!reponse.ok) throw erreurDeReponse(reponse, corps);
-      const lecture = lireListe(corps);
-      if ("erreur" in lecture) throw lecture.erreur;
-      setFile({ demandes: lecture.demandes, total: lecture.total });
-    } catch (erreur) {
-      // La file retombe a `null` : conserver la derniere lecture sous le nez
-      // laisserait croire que ces chiffres sont encore frais.
-      setFile(null);
-      setPanne(raisonDe(erreur));
-    } finally {
-      setChargement(false);
-    }
-  }, []);
+  const { messages, ajouter, retirer } = useFileMessages();
+  const { demande: confirmation, enCours: confirmationEnCours, demander, fermer, confirmer } = useConfirmation();
+
+  // L'identifiant de la lecture en cours. Deux lectures qui se suivent — une
+  // frappe, puis un changement de page — s'ignorent ainsi : la plus recente
+  // gagne, et l'ancienne peut aboutir sans rien casser.
+  const sequence = useRef(0);
+  // Le focus revient a la liste apres un changement de page demande par
+  // l'agent, jamais apres un filtre : le poser dans un formulaire en cours de
+  // saisie serait une faute, pas une aide.
+  const focusListe = useRef(false);
+  const refListe = useRef<HTMLDivElement>(null);
+
+  // La demande a lire et sa cle, calculees une fois par rendu et non dans
+  // l'effet : une saisie invalide ne part pas, et l'URL de lecture est la cle,
+  // donc les deux ne peuvent pas diverger.
+  const lecture = useMemo(() => lireFiltres(filtres), [filtres]);
+  const requete = useMemo(() => (lecture.demande ? construireRequete(lecture.demande) : null), [lecture.demande]);
+  const cle = requete === null ? null : `${requete}#${relance}`;
+  const lectureInvalide = lecture.demande === null;
 
   useEffect(() => {
-    void charger();
-  }, [charger]);
+    if (requete === null) return;
+    const mien = ++sequence.current;
+    const arret = new AbortController();
+    const cleEnvoyee = cle ?? requete;
+
+    fetch(`${URL_DEMANDES}?${requete}`, { cache: "no-store", signal: arret.signal })
+      .then(async (lu) => {
+        const corps = await lu.json().catch(() => null);
+        if (!lu.ok) throw erreurDeReponse(lu, corps);
+        const lectureListe = lireListe(corps);
+        if ("erreur" in lectureListe) throw lectureListe.erreur;
+        return lectureListe;
+      })
+      .then((lue) => {
+        if (mien !== sequence.current) return;
+        setPanne(null);
+        setReponse({ cle: cleEnvoyee, cleFiltres: requete, demandes: lue.demandes, pagination: lue.pagination });
+        /*
+         * UNE PAGE HORS DES BORNES N'EST PAS UNE ERREUR COTE SERVEUR : elle est
+         * ignoree et la reponse revient vide. L'ecran la ramene donc a la
+         * derniere page qui existe — une relecture de plus, puis la liste est
+         * juste. Sans cela, une file qui a retreci entre deux lectures
+         * afficherait un vide sous une pagination a la page 87 de 3. La regle
+         * elle-meme est celle de `bornerPage`, reprise de `admin/donnees.ts` :
+         * c'est le meme traitement, pas une troisieme maniere de borner.
+         */
+        if (lue.pagination.page > lue.pagination.pages) {
+          setFiltres((actuels) => ({ ...actuels, page: bornerPage(lue.pagination.page, lue.pagination.pages) }));
+        }
+      })
+      .catch((erreur: unknown) => {
+        if (mien !== sequence.current) return;
+        // Une lecture interrompue n'est pas une panne : c'est celle d'un filtre
+        // plus recent, dont la reponse va la remplacer.
+        if (erreur instanceof DOMException && erreur.name === "AbortError") return;
+        // La file disparait : la conserver sous le nez laisserait croire que ces
+        // chiffres sont encore frais.
+        setReponse(null);
+        setPanne(raisonDe(erreur));
+      });
+
+    return () => arret.abort();
+  }, [cle, requete]);
+
+  // Le focus est pose une fois, au moment ou la nouvelle page est montee, et le
+  // drapeau se consomme aussitot : laisse en place, il volerait le focus a
+  // chaque relecture silencieuse.
+  useEffect(() => {
+    if (!focusListe.current) return;
+    focusListe.current = false;
+    refListe.current?.focus();
+  }, [reponse]);
 
   const lireSuivi = useCallback(async (id: string) => {
     setSuivis((current) => ({ ...current, [id]: "chargement" }));
@@ -772,21 +1186,61 @@ export function AdminAgencyRequests() {
   // de l'agent a chaque action.
   const maintenant = Date.now();
 
-  const triees = useMemo(() => (file ? [...file.demandes].sort(comparerFile) : []), [file]);
+  const pagination = reponse?.pagination ?? { page: 1, taille: filtres.taille, total: 0, pages: 1, total_exact: false };
+  const demandes = reponse?.demandes ?? DEMANDES_VIDES;
+  /**
+   * Trois etats, et non un seul, parce que la page affichee et la lecture
+   * en cours ne sont plus la meme question.
+   *
+   *  - `pageAffichee` : la reponse rendue correspond aux filtres courants. Elle
+   *    reste vraie pendant une relecture a demande egale — celle qui suit une
+   *    action — et c'est elle qui decide de ce qui peut etre annonce : total,
+   *    pagination, compteurs des onglets. Les cacher sous le doigt de l'agent qui
+   *    vient d'ecrire lui ferait croire que ses chiffres ont disparu.
+   *  - `lectureTerminee` : la reponse rendue est celle de la derniere lecture
+   *    demandee, compteur de relance compris. C'est le moment ou le squelette
+   *    peut ceder la place.
+   *  - `lectureEnCours` : une lecture de la cle courante est partie et n'a pas
+   *    encore repondu. Elle dit « Lecture en cours... » sur le bouton, qu'un
+   *    squelette soit affiche ou non.
+   */
+  const pageAffichee = reponse !== null && requete !== null && reponse.cleFiltres === requete;
+  const lectureTerminee = reponse !== null && cle !== null && reponse.cle === cle;
+  const lectureEnCours = !panne && !lectureInvalide && !lectureTerminee;
+  const totalExact = pageAffichee && pagination.total_exact;
+  /**
+   * Squelette ou liste conservee.
+   *
+   * Une liste jamais lue ne montre rien : un « Chargement… » n'occupe aucune
+   * place et la page saute a l'arrivee des fiches. Mais une relecture a demande
+   * egale — celle qui suit une action — laisse la liste en place : la retirer
+   * sous les doigts de l'agent qui vient d'ecrire lui ferait perdre la demande
+   * qu'il traite. Le squelette se joue sur la MEME liste, donc il disparait au
+   * meme endroit, et il ne masque jamais une panne ni une saisie invalide.
+   */
+  const chargement = lectureEnCours && !pageAffichee;
+
+  const triees = useMemo(() => [...demandes].sort(comparerFile), [demandes]);
   const aTraiter = useMemo(() => triees.filter((demande) => !estClose(demande.status)), [triees]);
-  const visibles = filtre === "a_traiter" ? aTraiter : triees;
+  const visibles = onglet === "a_traiter" ? aTraiter : triees;
   const bloquees = useMemo(
     () => aTraiter.filter((demande) => estPayante(demande) && (!demande.is_paid || !demande.paiement_renseigne)),
     [aTraiter],
   );
   const jamaisVues = useMemo(() => aTraiter.filter((demande) => demande.status === "nouvelle"), [aTraiter]);
-  // La page ne contient que `TAILLE_PAGE` demandes. Le total de pagination dit
-  // ce qui manque : sans cet ecart affiche, l'agent prendrait la page pour la
-  // file entiere.
-  const tronquee = file ? Math.max(0, file.total - file.demandes.length) : 0;
+  // Un filtre est pose des que l'un des quatre champs porte quelque chose. La
+  // recherche est jugee apres coupure : une suite d'espaces est un clic dans le
+  // vide, pas une recherche, et elle ne doit pas faire crier « aucun resultat »
+  // sur une lecture sans filtre.
+  const filtrePose = filtres.q.trim() !== "" || filtres.statut !== "" || filtres.depuis !== "" || filtres.jusqua !== "";
+  const pageVide = demandes.length === 0;
+  const aTraiterVide = onglet === "a_traiter" && !pageVide && aTraiter.length === 0;
+  // Ce qui reste ailleurs. Ce n'est plus une troncature : la pagination va
+  // chercher le reste, et c'est ce qu'il faut dire.
+  const autresPages = pageAffichee ? Math.max(0, pagination.total - demandes.length) : 0;
 
-  function ouvrirConfirmation(demande: Demande, action: Action) {
-    setConfirmation({
+  function ouvrirFormulaire(demande: Demande, action: Action) {
+    setFormulaire({
       demandeId: demande.id,
       action,
       note: "",
@@ -795,7 +1249,6 @@ export function AdminAgencyRequests() {
       montant: demande.quoted_price_cents === null ? "" : String(demande.quoted_price_cents / 100),
       echeance: demande.due_at ? demande.due_at.slice(0, 10) : "",
     });
-    setRetour(null);
   }
 
   /** Envoi d'une action, avec son message d'echec traduit. */
@@ -809,12 +1262,23 @@ export function AdminAgencyRequests() {
     if (!reponse.ok) throw erreurDeReponse(reponse, resultat);
   }
 
-  async function appliquer(demande: Demande, action: Action, saisie: Confirmation) {
+  /**
+   * Une transition, de la confirmation a la relecture.
+   *
+   * La boite a deja annonce le nombre de demandes et la consequence ; il ne reste
+   * qu'a ecrire, puis a relire la meme page pour que l'agent voie l'effet de son
+   * action a la place ou elle vient d'etre faite.
+   */
+  async function appliquer(demande: Demande, saisie: Saisie) {
+    const action = saisie.action;
     setEnCours(demande.id);
-    setRetour(null);
+    setFormulaire(null);
 
     const note = saisie.note.trim();
-    const corps: Record<string, unknown> = { ids: [demande.id], action };
+    // L'API accepte jusqu'a cinquante identifiants par appel ; cet ecran n'en
+    // envoie qu'un, et la boite de confirmation a annonce ce compte.
+    const ids = [demande.id];
+    const corps: Record<string, unknown> = { ids, action };
     if (action === "chiffrer") {
       // Le franc CFA n'a pas de sous-unite : le montant est arrondi au franc
       // avant d'etre converti en centimes, comme dans le reste du projet.
@@ -829,35 +1293,30 @@ export function AdminAgencyRequests() {
 
     try {
       await envoyer(corps);
-      setConfirmation(null);
-      // Relecture sans rechargement de page : l'agent voit l'effet de son
-      // action a la place ou elle vient d'etre faite.
-      await charger();
-
       // Les actions chiffrer, accepter, mettre_en_cours, marquer_payee et
       // livrer ne portent pas de texte libre. La note de l'agent part donc en
       // evenement separe, pour ne jamais etre saisie puis jetee en silence.
       let noteEchouee = "";
       if (note && action !== "refuser" && action !== "annuler") {
         try {
-          await envoyer({ ids: [demande.id], action: "note", texte: note });
-          await charger();
+          await envoyer({ ids, action: "note", texte: note });
         } catch (erreur) {
           noteEchouee = raisonDe(erreur);
         }
       }
-
-      const suite = noteEchouee
-        ? ` L’action est enregistrée, mais la note n’a pas pu être ajoutée : ${noteEchouee}`
-        : "";
-      setRetour({ ok: true, texte: `${LIBELLE_ACTION[action]} enregistré pour « ${demande.subject} ».${suite}` });
+      // Relecture silencieuse : ni squelette, ni changement de page, l'agent ne
+      // perd pas la fiche qu'il vient de traiter.
+      setRelance((actuel) => actuel + 1);
+      ajouter(
+        "vert",
+        `${LIBELLE_ACTION[action]} enregistré pour « ${demande.subject} ».${noteEchouee ? ` La note, elle, n’a pas pu être ajoutée : ${noteEchouee}` : ""}`,
+      );
 
       // L'historique d'un dossier ouvert et lu a part est relu pour y voir
       // l'evenement qui vient d'etre ecrit.
       if (ouverts[demande.id] && demande.evenements === null) await lireSuivi(demande.id);
     } catch (erreur) {
-      setConfirmation(null);
-      setRetour({ ok: false, texte: `Échec — ${raisonDe(erreur)}` });
+      ajouter("rouge", `Échec — ${raisonDe(erreur)}`);
     } finally {
       setEnCours(null);
     }
@@ -869,8 +1328,44 @@ export function AdminAgencyRequests() {
     void lireSuivi(demande.id);
   }
 
+  function changerPage(page: number) {
+    focusListe.current = true;
+    setFiltres((actuels) => ({ ...actuels, page: bornerPage(page, pagination.pages) }));
+  }
+
+  function changerTaille(taille: number) {
+    focusListe.current = true;
+    // Changer de taille change ce que designe une page : la page 5 d'une liste
+    // de vingt lignes n'a pas de page 5 en cinquante, et le vide s'afficherait
+    // comme une perte de demandes.
+    setFiltres((actuels) => patcher(actuels, { taille }));
+  }
+
+  function changerFiltre(patch: Partial<Filtres>) {
+    setFiltres((actuels) => patcher(actuels, patch));
+  }
+
   const enTraitement = enCours !== null;
-  const afficheListe = panne === null && file !== null;
+  /**
+   * Ce que la region de liste annonce, toujours et dans tous les etats.
+   *
+   * La region est montee des le premier rendu, y compris vide : c'est la seule
+   * facon qu'un lecteur d'ecran entende « page 3 sur 12 » ou « la lecture a
+   * echoue » au lieu de voir la page se vider en silence.
+   */
+  const resume = chargement
+    ? "Chargement des demandes."
+    : reponse === null
+      ? panne
+        ? "La file des demandes est inconnue : la dernière lecture a échoué."
+        : "Aucun filtre n’est envoyé tant que la saisie n’est pas valide."
+      : pageAffichee
+        ? `Page ${pagination.page} sur ${Math.max(1, pagination.pages)}. ${pluriel(demandes.length, "demande affichée", "demandes affichées")}, ${
+            totalExact
+              ? `sur ${pluriel(pagination.total, "demande enregistrée", "demandes enregistrées")} au total.`
+              : `sur un total estimatif d’environ ${nombre(pagination.total)} demandes, dont le nombre de pages suit cette estimation.`
+          }${lectureEnCours ? " Actualisation en cours." : ""}`
+        : "";
 
   return (
     <article className="panel pleine-largeur" id="file-demandes">
@@ -879,21 +1374,12 @@ export function AdminAgencyRequests() {
           <p className="eyebrow">FILE DE TRAITEMENT</p>
           <h2>Demandes de prestation</h2>
         </div>
-        <button className="button-secondary" type="button" disabled={enTraitement} onClick={() => void charger()}>
-          {chargement ? "Lecture en cours…" : "Actualiser"}
+        <button className="button-secondary" type="button" disabled={lectureInvalide} onClick={() => setRelance((actuel) => actuel + 1)}>
+          {lectureEnCours ? "Lecture en cours…" : "Actualiser"}
         </button>
       </div>
 
-      {/* Retour d'action. Le role `status` l'annonce sans interrompre l'agent ;
-          le conteneur reste monte meme vide, sinon le premier message ne serait
-          pas annonce. */}
-      <p
-        role="status"
-        aria-live="polite"
-        className={retour ? (retour.ok ? "notice" : "notice warning") : undefined}
-        style={retour ? undefined : { margin: 0 }}>
-        {retour?.texte ?? ""}
-      </p>
+      <FileMessages messages={messages} onEffacer={retirer} />
 
       {panne ? (
         <>
@@ -903,206 +1389,464 @@ export function AdminAgencyRequests() {
             pas au client un suivi que cet écran ne montre pas.
           </p>
           <div className="actions">
-            <button className="text-button" type="button" disabled={chargement} onClick={() => void charger()}>
+            <button className="text-button" type="button" disabled={lectureEnCours} onClick={() => setRelance((actuel) => actuel + 1)}>
               Réessayer
             </button>
           </div>
         </>
       ) : null}
 
-      {!afficheListe && !panne ? <p className="muted" role="status">Chargement des demandes…</p> : null}
+      {/*
+        LES FILTRES, ET LEUR PORTEE.
 
-      {afficheListe ? (
+        Un formulaire, sans bouton d'envoi : le filtrage est automatique, et il
+        n'en faut pas. Le `form` ne sert qu'a regrouper les controles et a
+        empecher qu'Entree dans la recherche recharge la page — c'est le meme
+        precautions que prend le journal, et pour la meme raison.
+
+        La recherche interroge le serveur sur l'objet et l'adresse email du
+        demandeur, jamais sur le seul nom affiche : le libelle le dit, pour que
+        personne ne cherche une adresse par le nom de famille qu'elle ne porte
+        pas.
+      */}
+      <form
+        className={styles.filtres}
+        noValidate
+        onSubmit={(evenement) => {
+          evenement.preventDefault();
+        }}>
+        <div className={styles.champRecherche}>
+          <ChampRecherche
+            valeur={filtres.q}
+            // La coupe a 120 caracteres est celle de l'API : sans elle, une
+            // saisie longue partirait au serveur et en reviendrait en `400`,
+            // refusee comme une panne alors que c'est une saisie.
+            onChange={(valeur) => changerFiltre({ q: bornerRecherche(valeur) })}
+            libelle="Rechercher une demande par son objet ou l’adresse email du demandeur"
+            placeholder="Objet de la demande ou adresse email"
+            onClear={() => changerFiltre({ q: "" })}
+          />
+        </div>
+
+        <div className={styles.champ}>
+          <label htmlFor={`${idFiltres}-statut`}>Statut</label>
+          <select id={`${idFiltres}-statut`} value={filtres.statut} onChange={(evenement) => changerFiltre({ statut: evenement.target.value })}>
+            <option value="">Tous les statuts</option>
+            {STATUTS.map((code) => (
+              <option key={code} value={code}>
+                {decrireStatutAgent(code)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles.champ}>
+          <label htmlFor={`${idFiltres}-depuis`}>Reçue le ou après</label>
+          <input
+            id={`${idFiltres}-depuis`}
+            type="date"
+            value={filtres.depuis}
+            aria-describedby={`${idFiltres}-periode`}
+            onChange={(evenement) => changerFiltre({ depuis: evenement.target.value })}
+          />
+        </div>
+
+        <div className={styles.champ}>
+          {/*
+            LE LIBELLE DIT L'EXCLUSION, PARCE QUE LE CHAMP NE LE PEUT PAS.
+
+            Un `<input type="date">` affiche « 30/09/2026 » et rien d'autre ;
+            l'agent ne peut pas deviner que le serveur compte cette borne comme
+            exclusive et ajoutera lui-meme le lendemain. « Avant le » est donc le
+            mot du libelle, l'aide en dessous donne la regle a appliquer pour
+            inclure un jour, et la phrase de periode plus bas referme l'intervalle.
+          */}
+          <label htmlFor={`${idFiltres}-jusqua`}>Avant le — jour exclu</label>
+          <input
+            id={`${idFiltres}-jusqua`}
+            type="date"
+            value={filtres.jusqua}
+            aria-describedby={`${idFiltres}-jusqua-aide`}
+            onChange={(evenement) => changerFiltre({ jusqua: evenement.target.value })}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="ui-bouton-fantome"
+          disabled={filtres.depuis === "" && filtres.jusqua === ""}
+          onClick={() => setFiltres((actuels) => patcher(actuels, { depuis: "", jusqua: "" }))}>
+          Effacer la période
+        </button>
+      </form>
+
+      <p className="muted" id={`${idFiltres}-jusqua-aide`}>
+        La période est un intervalle fermé à gauche et ouvert à droite : le jour saisi
+        en fin de période n’est pas retenu. Pour l’inclure, saisissez le lendemain. Les
+        bornes sont lues en UTC, comme l’API les compte.
+      </p>
+
+      {/*
+        LA PERIODE, RELUE EN PHRASE.
+
+        Les deux champs donnent une borne chacun ; cette phrase les referme en un
+        intervalle, et c'est elle que l'agent compare a la demande qu'il cherche.
+        `veilleDe` ne sert qu'a l'ecrire : le serveur, lui, n'a recu aucun jour
+        ajoute — il l'ajoute lui-meme, ce qui est pourquoi il ne faut pas l'ajouter
+        ici.
+      */}
+      <p className={styles.periode} id={`${idFiltres}-periode`}>
+        {filtres.depuis && filtres.jusqua
+          ? `Période du ${jourLisible(filtres.depuis)} au ${jourLisible(veilleDe(filtres.jusqua))} inclus.`
+          : filtres.depuis
+            ? `Demandes reçues à partir du ${jourLisible(filtres.depuis)}.`
+            : filtres.jusqua
+              ? `Demandes reçues avant le ${jourLisible(filtres.jusqua)}.`
+              : "Aucune période : toute la file est lue."}
+      </p>
+
+      {lectureInvalide ? (
+        <p className="notice warning" role="alert">
+          {lecture.erreur} Aucun filtre n’est envoyé tant que la saisie n’est pas valide, et la
+          liste ci-dessous reste celle de la dernière lecture acceptée.
+        </p>
+      ) : null}
+
+      {pageAffichee ? (
+        <div className={styles.stats}>
+          {/*
+            LE TOTAL, ET SA RESERVE.
+
+            `total_exact: false` signifie que la mesure vient du plan de requete :
+            elle majore souvent, et l'annoncer sans reserve ferait d'un plan
+            d'index un compte de demandes. La reserve disparait d'elle-meme quand
+            le compte est exact — donc, en particulier, quand aucun filtre n'est
+            pose et que la portee est ouverte. La masquer sur la seule absence de
+            filtre ferait perdre l'avertissement au moment precis ou il compte.
+          */}
+          <Statistique
+            libelle={filtrePose ? "Demandes correspondant aux filtres" : "Demandes enregistrées"}
+            valeur={nombre(pagination.total)}
+            precision={totalExact ? "comptées par la base" : "estimation du plan de requête, souvent majorée"}
+            ton={totalExact ? "neutre" : "orange"}
+          />
+          <Statistique
+            libelle={`Sur la page ${pagination.page}`}
+            valeur={nombre(demandes.length)}
+            precision="les plus récentes d’abord, ordonnées ensuite par urgence"
+          />
+        </div>
+      ) : null}
+
+      {/*
+        LES DEUX VUES DE LA PAGE.
+
+        « À traiter » regroupe trois statuts que l'API ne peut pas demander
+        ensemble : elle n'accepte qu'un `statut` par requete. La vue reste donc
+        une lecture de la page, et son libelle le dit — un compte de page sans
+        la mention se lirait comme un compte de file, qui est le nombre que
+        l'agent ne cherche pas.
+
+        Les onglets n'apparaissent qu'a partir du moment ou une page existe :
+        leurs compteurs decrivent la page affichee, donc « À traiter (0) » devant
+        une file jamais lue affirmerait un vide que personne n'a constate. Une
+        lecture en cours les laisse en place, elle : ils decrivent toujours la
+        meme page.
+      */}
+      {reponse !== null ? (
+        <div className="tabs" role="group" aria-label="Filtrer la page de demandes affichée">
+          <button type="button" className={onglet === "a_traiter" ? "active" : ""} aria-pressed={onglet === "a_traiter"} onClick={() => setOnglet("a_traiter")}>
+            À traiter ({nombre(aTraiter.length)} sur cette page)
+          </button>
+          <button type="button" className={onglet === "toutes" ? "active" : ""} aria-pressed={onglet === "toutes"} onClick={() => setOnglet("toutes")}>
+            Toutes ({nombre(triees.length)} sur cette page)
+          </button>
+        </div>
+      ) : null}
+
+      {pageAffichee ? (
+        <div className="badges">
+          <Badge ton="bleu">{pluriel(jamaisVues.length, "nouvelle", "nouvelles")} sur cette page</Badge>
+          {bloquees.length ? (
+            <Badge ton="rouge">{pluriel(bloquees.length, "bloquée", "bloquées")} par le paiement sur cette page</Badge>
+          ) : null}
+        </div>
+      ) : null}
+
+      {pageAffichee ? (
+        <p className="muted">
+          Ordre de la page : d’abord les impayées dont l’échéance est dépassée, puis les
+          nouvelles, celles en cours, les impayées à encaisser, celles en attente du
+          client, et enfin les demandes closes. Dans chaque lot, la plus ancienne passe
+          devant. Cet ordre porte sur la page affichée : l’API rend les demandes par
+          date de réception décroissante, et n’expose aucun autre tri.
+        </p>
+      ) : null}
+
+      {/*
+        LA LISTE, ET SON ETAT ANNONCE.
+
+        La region est montee dans tous les cas et porte le resume : c'est elle
+        qu'un lecteur d'ecran entend apres un changement de page, et c'est elle
+        qui recoit le focus quand l'agent en demande une. Le squelette reserve la
+        hauteur des fiches a venir pour que la page ne saute pas a l'arrivee des
+        donnees.
+      */}
+      <div className={styles.liste} ref={refListe} role="region" tabIndex={-1} aria-label="Demandes de la page affichée">
+        <p className="visually-hidden" role="status">
+          {resume}
+        </p>
+
+        {chargement ? (
+          <Squelette lignes={Math.min(Math.max(pagination.taille, 1), 8)} colonnes={2} />
+        ) : reponse === null ? (
+          /*
+            RIEN N'A ETE LU, ET CE N'EST PAS UN ZERO.
+            Une panne et une saisie invalide.Abandonner ici l'etat vide serait le
+            mensonge le plus costly de l'ecran : l'agent y conclurait qu'aucun
+            client n'attend, sur une file dont il n'a recu ni la taille ni la
+            premiere page.
+          */
+          <p className="muted">
+            {panne
+              ? "Aucune fiche à afficher : l’API ne répond pas. La file est inconnue, ce qui n’est pas la même chose qu’une file vide."
+              : "Aucune fiche à afficher tant que la saisie des filtres n’est pas valide."}
+          </p>
+        ) : pageVide ? (
+          <EtatVide
+            titre={filtrePose ? "Aucune demande ne correspond à ces filtres." : "Aucune demande enregistrée."}
+            description={
+              filtrePose
+                ? "C’est la réponse de l’API pour cette recherche, ce statut et cette période — pas une file vide. Élargissez la période, changez de statut, ou effacez la recherche."
+                : "C’est la réponse de l’API, pas un écran vide : tout ce que les clients ont envoyé est bien enregistré."
+            }>
+            {filtrePose ? (
+              <button className="text-button" type="button" onClick={() => setFiltres(FILTRES_VIDES)}>
+                Effacer les filtres
+              </button>
+            ) : null}
+          </EtatVide>
+        ) : aTraiterVide ? (
+          <EtatVide
+            titre={`Aucune demande à traiter parmi les ${nombre(demandes.length)} de cette page.`}
+            description="Cette vue porte sur la page affichée : une demande à traiter qui n’y figure pas se trouve sur une autre page, ou derrière une période plus large.">
+            <button className="text-button" type="button" onClick={() => setOnglet("toutes")}>
+              Voir les demandes de cette page
+            </button>
+          </EtatVide>
+        ) : (
+          visibles.map((demande) => {
+            const motif = raisonBlocage(demande);
+            const livrable = peutEtreLivree(demande);
+            const close = estClose(demande.status);
+            const ouverte = estOuverte(demande.status);
+            const payante = estPayante(demande);
+            const saisie = formulaire?.demandeId === demande.id ? formulaire : null;
+            const ouvert = ouverts[demande.id] === true;
+            const suivi = suivis[demande.id];
+            const enAttente = enCours === demande.id;
+            const indisponible = ouvert && demande.evenements === null && suivi === "indisponible";
+            const identifiantMotif = `motif-blocage-${demande.id}`;
+            const identifiantSuivi = `suivi-${demande.id}`;
+            const autreActionEnCours = enTraitement && !enAttente;
+
+            return (
+              <div className="record" key={demande.id}>
+                <div className="record-title">
+                  <strong>{demande.subject}</strong>
+                  <span className="badges">
+                    <Badge ton={TON_STATUT[demande.status] ?? "neutre"}>{demande.statut_libelle ?? decrireStatutAgent(demande.status)}</Badge>
+                    <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
+                  </span>
+                </div>
+
+                <p>
+                  {demande.requester_name}
+                  {demande.requester_email ? (
+                    <>
+                      {" · "}
+                      <a href={`mailto:${demande.requester_email}`}>{demande.requester_email}</a>
+                    </>
+                  ) : (
+                    " · email non indiqué"
+                  )}
+                  {demande.requester_phone ? (
+                    <>
+                      {" · "}
+                      <a className="record-phone" href={`tel:${demande.requester_phone.replace(/[ .-]/g, "")}`}>
+                        {demande.requester_phone}
+                      </a>
+                    </>
+                  ) : null}
+                </p>
+
+                <p className="muted">
+                  {[demande.service_title, demande.site_name].filter(Boolean).join(" · ") || "Prestation non précisée"}
+                </p>
+
+                {demande.description ? <p>{demande.description}</p> : null}
+
+                <div className="badges">
+                  <LignePrix demande={demande} />
+                </div>
+
+                {motif && !close ? (
+                  <p className="notice warning" id={identifiantMotif}>
+                    {motif}
+                  </p>
+                ) : null}
+
+                {!statutConnu(demande.status) ? (
+                  <p className="notice warning">
+                    Statut « {demande.status} » hors vocabulaire : aucune transition n’est
+                    proposée tant qu’il n’est pas reconnu. C’est un signalement, pas une
+                    fin de suivi.
+                  </p>
+                ) : (
+                  <div className="actions">
+                    {close ? <span className="muted">Demande close : plus aucune transition possible.</span> : null}
+                    {demande.status === "nouvelle" || demande.status === "en_attente_client" ? (
+                      <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "chiffrer")}>
+                        {demande.quoted_price_cents === null ? "Chiffrer" : "Modifier le devis"}
+                      </button>
+                    ) : null}
+                    {demande.status === "en_attente_client" && demande.quoted_price_cents !== null ? (
+                      <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "accepter")}>
+                        {LIBELLE_ACTION.accepter}
+                      </button>
+                    ) : null}
+                    {demande.status === "nouvelle" ? (
+                      <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "mettre_en_cours")}>
+                        {LIBELLE_ACTION.mettre_en_cours}
+                      </button>
+                    ) : null}
+                    {payante && !demande.is_paid && (ouverte || demande.status === "livree") ? (
+                      <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "marquer_payee")}>
+                        {LIBELLE_ACTION.marquer_payee}
+                      </button>
+                    ) : null}
+                    {ouverte ? (
+                      <>
+                        <button
+                          className="text-button"
+                          type="button"
+                          // Le blocage est annonce avant le clic, pas apres : un
+                          // agent qui ne comprend pas la regle la contourne.
+                          disabled={autreActionEnCours || !livrable}
+                          title={livrable ? undefined : motif ?? undefined}
+                          aria-describedby={livrable ? undefined : identifiantMotif}
+                          onClick={() => ouvrirFormulaire(demande, "livrer")}>
+                          {LIBELLE_ACTION.livrer}
+                        </button>
+                        <button className="text-button danger" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "refuser")}>
+                          {LIBELLE_ACTION.refuser}
+                        </button>
+                        <button className="text-button danger" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "annuler")}>
+                          {LIBELLE_ACTION.annuler}
+                        </button>
+                      </>
+                    ) : null}
+                    <button
+                      className="text-button"
+                      type="button"
+                      aria-expanded={ouvert}
+                      aria-controls={identifiantSuivi}
+                      onClick={() => basculerSuivi(demande, ouvert)}>
+                      {ouvert ? "Masquer l’historique" : "Voir l’historique"}
+                    </button>
+                  </div>
+                )}
+
+                {saisie ? (
+                  <BlocConfirmation
+                    demande={demande}
+                    saisie={saisie}
+                    onChange={(patch) => setFormulaire((current) => (current ? { ...current, ...patch } : current))}
+                    onValider={() => {
+                      // Le formulaire ne part pas vers l'API : il ouvre la
+                      // confirmation, qui annonce le compte et la consequence.
+                      const ids = [demande.id];
+                      const annonce = ecrireConfirmation(demande, saisie, ids.length);
+                      demander({
+                        titre: annonce.titre,
+                        description: annonce.description,
+                        libelleConfirmer: annonce.valider,
+                        ton: annonce.ton,
+                        action: () => appliquer(demande, saisie),
+                      });
+                    }}
+                    onAnnuler={() => setFormulaire(null)}
+                  />
+                ) : null}
+
+                {ouvert ? (
+                  <div id={identifiantSuivi}>
+                    <Historique
+                      evenements={demande.evenements ?? historiques[demande.id] ?? null}
+                      indisponible={indisponible ? motifs[demande.id] ?? "Réponse illisible." : null}
+                      onReessayer={() => void lireSuivi(demande.id)}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {pageAffichee ? (
         <>
-          <div className="badges">
-            <span className="badge">{aTraiter.length} à traiter</span>
-            <span className="badge">{jamaisVues.length} nouvelle(s)</span>
-            {bloquees.length ? <span className="badge danger">{bloquees.length} bloquée(s) par le paiement</span> : null}
-            <span className="muted-badge">{file.total} au total</span>
-          </div>
+          {/*
+            LE RESTE DE LA FILE.
 
-          <div className="tabs" role="group" aria-label="Filtrer la file des demandes">
-            <button type="button" className={filtre === "a_traiter" ? "active" : ""} aria-pressed={filtre === "a_traiter"} onClick={() => setFiltre("a_traiter")}>
-              À traiter ({aTraiter.length})
-            </button>
-            <button type="button" className={filtre === "toutes" ? "active" : ""} aria-pressed={filtre === "toutes"} onClick={() => setFiltre("toutes")}>
-              Toutes ({triees.length})
-            </button>
-          </div>
-
-          {tronquee ? (
-            <p className="notice warning" role="alert">
-              {file.total} demandes existent, mais la page n’en rapporte que {file.demandes.length}.
-              Les {tronquee} plus anciennes ne sont pas listées ci-dessous, et le tri par
-              urgence ne porte que sur les demandes reçues. Ce n’est pas une file vide :
-              c’est une file partielle.
+            Ce n'est plus une troncature : le reste est atteignable, et la
+            pagination est ce qui y mène. Quand le total est une estimation, le
+            nombre de pages suit cette estimation, donc la pagination ne peut pas
+            garantir l'existence des pages suivantes : le dire evite qu'un agent
+            conclude d'un dernier page affichee que la file s'y arrete.
+          */}
+          {autresPages > 0 ? (
+            <p className="muted">
+              {totalExact
+                ? `Cette page montre ${pluriel(demandes.length, "demande", "demandes")} sur ${pluriel(pagination.total, "demande enregistrée", "demandes enregistrées")}. Les autres sont accessibles par la pagination ci-dessous ; la recherche par objet ou par adresse email atteint une demande précise sans la parcourir.`
+                : `Cette page montre ${pluriel(demandes.length, "demande", "demandes")} sur environ ${nombre(pagination.total)}. Le nombre de pages suit cette estimation : la pagination va jusqu’à la dernière page qu’elle annonce, et c’est la recherche ou une période plus courte qui atteint le reste de la file.`}
             </p>
           ) : null}
 
-          <p className="muted">
-            Ordre de la file : d’abord les impayées dont l’échéance est dépassée, puis les
-            nouvelles, celles en cours, les impayées à encaisser, celles en attente du
-            client, et enfin les demandes closes. Dans chaque lot, la plus ancienne passe
-            devant.
-          </p>
+          {/*
+            LA PAGINATION.
 
-          {visibles.length === 0 ? (
-            <p className="muted">
-              {aTraiter.length === 0
-                ? "Aucune demande en cours. C’est la réponse de l’API, pas un écran vide : tout ce que les clients ont envoyé est bien traité."
-                : "Aucune demande ne correspond à ce filtre."}
-            </p>
-          ) : (
-            visibles.map((demande) => {
-              const motif = raisonBlocage(demande);
-              const livrable = peutEtreLivree(demande);
-              const close = estClose(demande.status);
-              const ouverte = estOuverte(demande.status);
-              const payante = estPayante(demande);
-              const saisie = confirmation?.demandeId === demande.id ? confirmation : null;
-              const ouvert = ouverts[demande.id] === true;
-              const suivi = suivis[demande.id];
-              const enAttente = enCours === demande.id;
-              const indisponible = ouvert && demande.evenements === null && suivi === "indisponible";
-              const identifiantMotif = `motif-blocage-${demande.id}`;
-              const identifiantSuivi = `suivi-${demande.id}`;
-              const autreActionEnCours = enTraitement && !enAttente;
-
-              return (
-                <div className="record" key={demande.id}>
-                  <div className="record-title">
-                    <strong>{demande.subject}</strong>
-                    <span className="badges">
-                      <span className={CLASSE_STATUT[demande.status] ?? "muted-badge"}>
-                        {demande.statut_libelle ?? decrireStatutAgent(demande.status)}
-                      </span>
-                      <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
-                    </span>
-                  </div>
-
-                  <p>
-                    {demande.requester_name}
-                    {demande.requester_email ? (
-                      <>
-                        {" · "}
-                        <a href={`mailto:${demande.requester_email}`}>{demande.requester_email}</a>
-                      </>
-                    ) : (
-                      " · email non indiqué"
-                    )}
-                    {demande.requester_phone ? (
-                      <>
-                        {" · "}
-                        <a className="record-phone" href={`tel:${demande.requester_phone.replace(/[ .-]/g, "")}`}>
-                          {demande.requester_phone}
-                        </a>
-                      </>
-                    ) : null}
-                  </p>
-
-                  <p className="muted">
-                    {[demande.service_title, demande.site_name].filter(Boolean).join(" · ") || "Prestation non précisée"}
-                  </p>
-
-                  {demande.description ? <p>{demande.description}</p> : null}
-
-                  <div className="badges">
-                    <LignePrix demande={demande} />
-                  </div>
-
-                  {motif && !close ? (
-                    <p className="notice warning" id={identifiantMotif}>
-                      {motif}
-                    </p>
-                  ) : null}
-
-                  {!statutConnu(demande.status) ? (
-                    <p className="notice warning">
-                      Statut « {demande.status} » hors vocabulaire : aucune transition n’est
-                      proposée tant qu’il n’est pas reconnu. C’est un signalement, pas une
-                      fin de suivi.
-                    </p>
-                  ) : (
-                    <div className="actions">
-                      {close ? <span className="muted">Demande close : plus aucune transition possible.</span> : null}
-                      {demande.status === "nouvelle" || demande.status === "en_attente_client" ? (
-                        <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirConfirmation(demande, "chiffrer")}>
-                          {demande.quoted_price_cents === null ? "Chiffrer" : "Modifier le devis"}
-                        </button>
-                      ) : null}
-                      {demande.status === "en_attente_client" && demande.quoted_price_cents !== null ? (
-                        <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirConfirmation(demande, "accepter")}>
-                          {LIBELLE_ACTION.accepter}
-                        </button>
-                      ) : null}
-                      {demande.status === "nouvelle" ? (
-                        <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirConfirmation(demande, "mettre_en_cours")}>
-                          {LIBELLE_ACTION.mettre_en_cours}
-                        </button>
-                      ) : null}
-                      {payante && !demande.is_paid && (ouverte || demande.status === "livree") ? (
-                        <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirConfirmation(demande, "marquer_payee")}>
-                          {LIBELLE_ACTION.marquer_payee}
-                        </button>
-                      ) : null}
-                      {ouverte ? (
-                        <>
-                          <button
-                            className="text-button"
-                            type="button"
-                            // Le blocage est annonce avant le clic, pas apres : un
-                            // agent qui ne comprend pas la regle la contourne.
-                            disabled={autreActionEnCours || !livrable}
-                            title={livrable ? undefined : motif ?? undefined}
-                            aria-describedby={livrable ? undefined : identifiantMotif}
-                            onClick={() => ouvrirConfirmation(demande, "livrer")}>
-                            {LIBELLE_ACTION.livrer}
-                          </button>
-                          <button className="text-button danger" type="button" disabled={autreActionEnCours} onClick={() => ouvrirConfirmation(demande, "refuser")}>
-                            {LIBELLE_ACTION.refuser}
-                          </button>
-                          <button className="text-button danger" type="button" disabled={autreActionEnCours} onClick={() => ouvrirConfirmation(demande, "annuler")}>
-                            {LIBELLE_ACTION.annuler}
-                          </button>
-                        </>
-                      ) : null}
-                      <button
-                        className="text-button"
-                        type="button"
-                        aria-expanded={ouvert}
-                        aria-controls={identifiantSuivi}
-                        onClick={() => basculerSuivi(demande, ouvert)}>
-                        {ouvert ? "Masquer l’historique" : "Voir l’historique"}
-                      </button>
-                    </div>
-                  )}
-
-                  {saisie ? (
-                    <BlocConfirmation
-                      demande={demande}
-                      action={saisie.action}
-                      saisie={saisie}
-                      onChange={(patch) => setConfirmation((current) => (current ? { ...current, ...patch } : current))}
-                      onValider={() => void appliquer(demande, saisie.action, saisie)}
-                      onAnnuler={() => setConfirmation(null)}
-                    />
-                  ) : null}
-
-                  {ouvert ? (
-                    <div id={identifiantSuivi}>
-                      <Historique
-                        evenements={demande.evenements ?? historiques[demande.id] ?? null}
-                        indisponible={indisponible ? motifs[demande.id] ?? "Réponse illisible." : null}
-                        onReessayer={() => void lireSuivi(demande.id)}
-                      />
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })
-          )}
+            Alimentee par la reponse — page, taille, total, pages — et
+            `totalApproximatif` suit `total_exact` : quand la mesure vient du plan
+            de requete, la primitive ecrit « environ » et « (estimation) ». Le
+            nombre de pages affiche est donc celui que l'API annonce, jamais un
+            arrondi fabrique ici. Changer de page ou de taille rend le focus a la
+            liste, une fois la nouvelle page montee.
+          */}
+          <Pagination
+            page={pagination.page}
+            pages={pagination.pages}
+            total={pagination.total}
+            taille={pagination.taille}
+            libelle="demandes"
+            totalApproximatif={!totalExact}
+            onPage={changerPage}
+            onTaille={changerTaille}
+            tailles={TAILLES_PAGE}
+          />
         </>
       ) : null}
+
+      <Confirmation
+        ouvert={confirmation !== null}
+        titre={confirmation?.titre ?? ""}
+        description={confirmation?.description}
+        libelleConfirmer={confirmation?.libelleConfirmer}
+        ton={confirmation?.ton}
+        enCours={confirmationEnCours}
+        onConfirmer={() => void confirmer()}
+        onAnnuler={fermer}
+      />
     </article>
   );
 }

@@ -1,0 +1,110 @@
+/**
+ * Onglet « Facturation ».
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI CE PANNEAU NE DUPLIQUE PAS LA LISTE DES FACTURES
+ * ---------------------------------------------------------------------------
+ * La section `billing` porte desormais `factures_impayees_pagination`, donc son
+ * total — et la liste des factures impayees a deja une page dediee, avec ses
+ * propres filtres et sa propre pagination, servie par `AdminBillingPanel`. Le
+ * tableau de bord ne la recopie pas : il annonce le nombre et renvoie. Une somme
+ * due qui se tronque au milieu d'une liste de cent lignes est une panne presentee
+ * comme une synthese.
+ *
+ * Le reste — abonnements, reglage du prestataire, factures — est rendu par le
+ * composant de facturation, qui lit sa propre API. Ce panneau ne fait donc qu'une
+ * chose : dire sur quelle fenetre porte cet affichage, parce que les abonnements
+ * comme la facturation sont limites aux espaces affiches.
+ */
+
+import { Pagination } from "@/components/ui";
+import { AdminBillingPanel, type Facturation } from "../admin-billing";
+
+import { nombre } from "./affichage";
+import { TAILLES_PAGE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
+import { BarreEspaces } from "./liste-espaces";
+
+export function PanneauFacturation({
+  facturation,
+  espaces,
+  pagination,
+  filtres,
+  onFiltres,
+  busy,
+  onAction,
+  onActionCorps,
+}: {
+  /** `null` tant que la section n'a pas ete lue : rien a afficher, pas une panne. */
+  facturation: Facturation | null;
+  espaces: Tenant[];
+  pagination: Page;
+  filtres: FiltresEspaces;
+  onFiltres: (patch: Partial<FiltresEspaces>) => void;
+  busy: boolean;
+  onAction: (corps: Record<string, unknown>) => Promise<boolean>;
+  /** Seule voie qui rend le corps d'une reponse : une facture emise y porte son numero. */
+  onActionCorps: (
+    corps: Record<string, unknown>,
+  ) => Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }>;
+}) {
+  return (
+    <>
+      {/*
+        La facturation suit la liste des espaces, comme le registre des
+        administrateurs : un abonnement par espace, donc dix mille lignes a dix
+        mille espaces. Le panneau n'en affiche qu'une page a la fois, et le
+        dit — le selecteur de dix mille options du composant de facturation ne
+        s'ouvre pas, et la recherche ci-dessus est le seul moyen d'atteindre
+        l'espace voulu.
+      */}
+      <section className="panel">
+        <h2>Espace à facturer</h2>
+        <BarreEspaces
+          suffixe="facturation"
+          filtres={filtres}
+          onFiltres={onFiltres}
+          placeholder="Nom ou identifiant de l’espace à facturer"
+        />
+
+        {/*
+          La ligne de contexte ne disparait jamais pendant une relecture : elle
+          continue de decrire la page d'espaces affichee, qui n'a pas change. Seul
+          le premier ecran, ou la section n'a jamais ete lue, a rien a decrire.
+        */}
+        <p className="notice" role={facturation ? undefined : "status"}>
+          {facturation ? (
+            <>
+              Abonnements et revenu mensuel : {espaces.length} espace(s) affiché(s) sur{" "}
+              {nombre(pagination.total)}. Les factures impayées ne sont pas tronquées : elles sont au
+              nombre de <strong>{nombre(facturation.factures_impayees_pagination.total)}</strong>, et se
+              consultent page par page dans l’écran de facturation.
+            </>
+          ) : (
+            <>Chargement des abonnements et de la facturation…</>
+          )}
+        </p>
+
+        <Pagination
+          page={pagination.page}
+          pages={pagination.pages}
+          total={pagination.total}
+          taille={pagination.taille}
+          libelle="espaces"
+          onPage={(page) => onFiltres({ page })}
+          onTaille={(taille) => onFiltres({ taille })}
+          tailles={TAILLES_PAGE}
+        />
+      </section>
+
+      {facturation ? (
+        <AdminBillingPanel
+          billing={facturation}
+          espaces={espaces.map((espace) => ({ id: espace.id, name: espace.name, slug: espace.slug }))}
+          busy={busy}
+          onAction={onAction}
+          onActionCorps={onActionCorps}
+        />
+      ) : null}
+    </>
+  );
+}

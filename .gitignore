@@ -9,6 +9,13 @@ dist/
 .env
 .env.local
 .env.*.local
+# `.env` ne couvre que le nom exact, et `.env.*.local` ne couvre que les
+# variantes suffixees par `.local` : le fichier de production de Next.js,
+# `.env.production`, restait donc committable par accident.
+.env.production
+.env.production.local
+.env.test
+.env.*.development
 
 # Rapports de detection de doublons : ils contiennent des emails et des
 # numeros de telephone de clients reels.

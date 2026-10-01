@@ -32,10 +32,64 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202609290017_agence_commune_et_bouton_flottant.sql
+ * Derniere migration du depot : 202610020002_ecritures_atomiques_de_la_console.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202609290017";
+const DERNIERE_MIGRATION_ATTENDUE = "202610020002";
 
+/**
+ * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
+ *
+ * La question que repond cette liste n'est pas « quelles tables existe-t-il ? »
+ * — elle est deja repondue par la base. Elle est : « le deploiement a-t-il
+ * alle au bout ? ». Une table absente signifie qu'une migration n'a pas ete
+ * appliquee, donc qu'un ecran qui la lit va planter ou afficher le vide. Seule
+ * une table dont on peut nommer l'tete de lecture merite donc d'etre ici : sans
+ * elle, la liste s'allonge et cesse de dire quoi que ce soit.
+ *
+ * Socle multi-tenants et authentification : sans ces tables, aucune requete
+ * boutique n'aboutit. Ce sont les sept d'origine.
+ *   tenants, sites, site_credentials, tenant_memberships, platform_admins
+ *
+ * Facturation : une formule ou un abonnement absent ne fait pas planter, mais
+ * l'espace ne peut plus se renouveller ni facturer. `billing_invoices` est
+ * ajoutee a cette famille : c'est la table que lit l'editeur de factures de
+ * l'espace, et une facture perdue ne se rattrape pas.
+ *   billing_plans, billing_subscriptions, billing_invoices
+ *
+ * Espace agence, le produit vendu : catalogue de prestations, demandes, suivi
+ * et offres. L'espace agence lit les cinq a chaque rechargement ; sans elles il
+ * est vide, et c'est un silence que rien d'autre ne signale.
+ *   agency_settings, agency_services, agency_requests,
+ *   agency_request_events, agency_offers
+ *
+ * Support et relation client. `tickets` merite une place a part entiere : c'est
+ * la table que 202609290016 a durcie, et son absence signifie que cette
+ * migration de securisation n'a pas ete appliquee. `announcements` et `leads`
+ * sont les deux canaux d'information et de captation : absents, la console
+ * affiche des ecrans vides en ayant l'air de fonctionner.
+ *   tickets, announcements, leads
+ *
+ * Comptes MGS : `mgs_profiles` est le lien entre une commande de boutique et un
+ * compte de la plateforme. Elle manque, et le tableau de bord « Mes boutiques »
+ * ne trouve plus personne — un resultat vide, jamais une erreur.
+ *   mgs_profiles
+ *
+ * Exploitation : `api_request_log` est le journal que la sonde de debit
+ * ecrit sur CHAQUE requete authentifiee (202609300002,
+ * `public.api_requete_admise`). Table absente, la limite de 60 appels par
+ * minute n'est plus comptee du tout, et c'est en meme temps le journal qui
+ * permet de reconstituer un incident. C'est la seule table de la liste dont
+ * l'absence ne s'observe pas a l'ecran.
+ *   api_request_log
+ *
+ * Console d'administration (202610020001). `admin_audit_log` est le journal des
+ * modifications d'etat : son absence ne fait pas planter un ecran, elle rend la
+ * question « qui a suspendu ce client ? » sans reponse — et cette question laite
+ * une piste, pas une illusion de piste. `membres_cache`, elle, se lit sur la
+ * route qui resout les membres d'un espace : absente, l'onglet « Admins » de la
+ * console echoue entierement.
+ *   admin_audit_log, membres_cache
+ */
 const TABLE_SANTE = [
   "tenants",
   "sites",
@@ -44,6 +98,88 @@ const TABLE_SANTE = [
   "platform_admins",
   "billing_plans",
   "billing_subscriptions",
+  "billing_invoices",
+  "agency_settings",
+  "agency_services",
+  "agency_requests",
+  "agency_request_events",
+  "agency_offers",
+  "tickets",
+  "announcements",
+  "leads",
+  "mgs_profiles",
+  "api_request_log",
+  "admin_audit_log",
+  "membres_cache",
+] as const;
+
+/**
+ * Les seize tables de `faso_mode` que 202609300001 vient de durcir.
+ *
+ * Elles ne peuvent pas rejoindre `TABLE_SANTE` : la fonction de diagnostic
+ * `public.table_manquante` teste `to_regclass('public.' || nom)` (migration
+ * 202609290011:22), donc une liste unique ne verrait que le schema `public` et
+ * announces `faso_mode` comme manquante en permanence. Deux listes, deux
+ * mecanismes, et non un raccourci qui aurait produit un faux positif.
+ *
+ * Pourquoi ces seize-la et pas d'autres : ce sont exactement les tables du
+ * schema, ni une de plus ni une de moins (202609300001, section 1, et la
+ * verification 6.5 qui en compte seize pour trente-trois politiques). Elles
+ * meritent d'etre surveillees parce que la boutique mobile FaseMode les lit et
+ * les ecrit EN DIRECT, avec la cle `anon`, depuis son JavaScript public
+ * (`EXPO_PUBLIC_SUPABASE_SCHEMA=faso_mode`, cite en tete de 202609300001) : si
+ * l'une manque, la vitrine ne s'affiche plus, et la migration de durcissement
+ * qui la protege a pu ne pas s'appliquer sans que la sonde le dise. La
+ * plateforme en depend aussi, indirectement : `public.my_mgs_orders()` et
+ * `public.my_mgs_stores()` appellent `faso_mode.my_mgs_orders()`.
+ */
+const TABLES_FASO_MODE = [
+  "addresses",
+  "admin_gate_attempts",
+  "cart_items",
+  "ledger_entries",
+  "messages",
+  "notification_state",
+  "notifications",
+  "orders",
+  "order_items",
+  "products",
+  "profiles",
+  "rfqs",
+  "site_settings",
+  "stock_items",
+  "stock_movements",
+  "whatsapp_otp_challenges",
+] as const;
+
+/**
+ * Les douze tables de `royal_shop`, pour la meme raison que les seize de
+ * `faso_mode` : `public.table_manquante` teste `to_regclass('public.' || nom)`
+ * et ne verrait donc jamais un autre schema. Le mecanisme de sondage est
+ * lui-meme generalise (`sonterTablesSchema`), parce que deux listes appelees de
+ * deux facons differentes finissent toujours par diverger.
+ *
+ * Pourquoi Royal Shop etait absent jusqu'ici : le schema est cree par
+ * 202609280003, la plus ancienne migration du dossier apres le socle, et
+ * personne n'a reconcile les deux listes. Un deploiement interrompu entre la
+ * creation du socle et celle de Royal Shop servait la plateforme en annoncant
+ * « aucune table manquante » — un deployer incomplet se declarait complet. Les
+ * tables citees sont exactement celles de la migration, ni une de plus ni une
+ * de moins.
+ */
+const TABLES_ROYAL_SHOP = [
+  "auth_rate_limit_events",
+  "categories",
+  "cities",
+  "neighborhoods",
+  "order_items",
+  "orders",
+  "payment_methods",
+  "payment_proofs",
+  "products",
+  "profiles",
+  "settings",
+  "transport_companies",
 ] as const;
 
 // La fenetre de fraicheur n'est pas ecrite ici : elle vient de
@@ -56,6 +192,56 @@ const TABLE_SANTE = [
 export const dynamic = "force-dynamic";
 
 const FENETRE_ACTIVITE_MINUTES = Math.round(FENETRE_ACTIVITE_MS / 60_000);
+
+/**
+ * PostgREST signale une relation absente de son cache par ces deux codes, et
+ * par rien d'autre. Les distinguer compte : une relation absente est un
+ * deploiement incomplet et se traite comme une table manquante, alors qu'une
+ * erreur de transport ne prouve rien sur le deploiement et ne doit pas etre
+ * confuse avec lui.
+ */
+function erreurTableAbsente(erreur: { code?: string } | null): boolean {
+  return erreur?.code === "PGRST200" || erreur?.code === "PGRST205";
+}
+
+/**
+ * Sonde les tables d'un schema client, en parallele.
+ *
+ * Une interrogation par table, et non une jointure : PostgREST ne sait pas lire
+ * plusieurs relations dans une requete, et aucune migration ne peut etre ajoutee
+ * ici pour le faire a la place. Le cout est donc une requete par table — d'ou le
+ * `Promise.all`, qui les fait partir ensemble et ne coute qu'un aller-retour.
+ * Chacune est un `HEAD` sur une ligne au maximum (`limit(1)`, sans `count`) :
+ * la verification porte sur l'existence de la relation, pas sur son contenu,
+ * et un `count` exact sur `messages` ou `ledger_entries` balaierait la table
+ * entiere.
+ *
+ * Le schema est un parametre et non une constante, parce que deux schemas
+ *clients (FaseMode et Royal Shop) ont exactement la meme question a poser. Une
+ * fonction par schema aurait deux listes a faire diverger ; ici, ajouter un
+ * troisieme client consiste a declarer ses tables et a appeler la meme fonction.
+ */
+async function sonterTablesSchema(
+  supabase: ReturnType<typeof getAdminClient>,
+  schema: string,
+  tables: readonly string[],
+) {
+  const sondes = await Promise.all(
+    tables.map(async (table) => {
+      const { error } = await supabase.schema(schema).from(table).select("*", { head: true }).limit(1);
+      return { table, error };
+    }),
+  );
+
+  const absentes: string[] = [];
+  const messages: string[] = [];
+  for (const sonde of sondes) {
+    if (!sonde.error) continue;
+    if (erreurTableAbsente(sonde.error)) absentes.push(sonde.table);
+    else messages.push(`${sonde.table} : ${sonde.error.message}`);
+  }
+  return { absentes, messages };
+}
 
 export async function GET() {
   const depart = Date.now();
@@ -107,10 +293,20 @@ export async function GET() {
   const nbManquantes = manquantes ? manquantes.split(",").length : 0;
   verifications.push({
     nom: "tables",
-    ok: nbManquantes === 0,
+    // `!erreurTables` compte autant que le compte lui-meme. Sans lui, un appel
+    // de `table_manquante` qui echoue (migration 202609290011 non appliquee,
+    // RLS surprise, perte de connexion a cet instant) renvoyait `null`, donc
+    // zero table manquante, donc `ok: true` : la sonde declarait son propre
+    // controle reussi alors qu'elle n'avait rien regarde. Le `detail`
+    // « verification impossible » etait ecrit… et jamais lu, puisque
+    // `resumeSante` ne recite que les constats en echec. Ne pas avoir pu
+    // verifier n'est jamais avoir verifie.
+    ok: nbManquantes === 0 && !erreurTables,
     // Bloquante : une table absente signifie un deploiement incomplet, et les
     // ecrans qui la lisent planteront. La plateforme sert de travers, ce qui
-    // est plus grave que ne pas servir du tout.
+    // est plus grave que ne pas servir du tout. Un appel de diagnostic qui,
+    // lui, echoue reste bloquant : la base repond mais ne sait plus dire
+    // quell'etat elle est, ce qui est le meme deploiement incomplet.
     severite: "bloquante",
     detail: nbManquantes
       ? `${nbManquantes} manquante(s) : ${manquantes}`
@@ -118,6 +314,49 @@ export async function GET() {
         ? `verification impossible : ${erreurTables.message}`
         : undefined,
   });
+
+  // 2 bis. Les tables des boutiques clientes existent-elles ?
+  //
+  // Meme question que ci-dessus, autre schema, donc autre mecanisme : voir
+  // `TABLES_FASO_MODE` et `TABLES_ROYAL_SHOP` pour pourquoi la sonde ne peut
+  // pas les passer a `table_manquante`.
+  //
+  // Les deux schemas sont sondes dans la meme boucle, et pour une raison qui
+  // n'est pas seulement la longueur du code : les deux blocs de diagnostic
+  //reebillent la MEME severity dans deux endroits distincts, et c'est
+  // exactement ainsi qu'un des deux finit par dire « a surveiller » pendant que
+  // l'autre dit « bloquante » pour le meme defaut. Un seul calcul, applique
+  // deux fois, ne peut pas diverger.
+  const SCHEMAS_CLIENTS = [
+    { schema: "faso_mode", tables: TABLES_FASO_MODE },
+    { schema: "royal_shop", tables: TABLES_ROYAL_SHOP },
+  ] as const;
+
+  for (const { schema, tables } of SCHEMAS_CLIENTS) {
+    const { absentes, messages } = await sonterTablesSchema(supabase, schema, tables);
+    if (messages.length > 0) {
+      // Au journal, pas dans la reponse : la route est publique. Ces messages
+      // disent pourquoi la sonde a echoue, ils ne changent pas le verdict.
+      console.error(`[mgs-sante] Verification des tables ${schema} incomplete.`, messages.join(" | "));
+    }
+    verifications.push({
+      nom: `tables ${schema}`,
+      ok: absentes.length === 0 && messages.length === 0,
+      // Deux gravites, parce que deux faits. Une table demontree absente est un
+      // deploiement interrompu, exactement comme une table `public` manquante :
+      // bloquante. Un controle qui n'a pas abouti ne prouve rien sur le
+      // deploiement et ne doit donc pas etre presente comme un echec de
+      // disponibilite : « a surveiller », donc « degrade ». Melanger les deux
+      // ferait declencher une alerte de panne pour une sonde qui n'a pas reussi a
+      // parler, ce qui est l'inverse du role d'un monitoring.
+      severite: absentes.length > 0 ? "bloquante" : "a_surveiller",
+      detail: absentes.length
+        ? `${absentes.length} manquante(s) : ${absentes.join(", ")}`
+        : messages.length
+          ? "verification impossible"
+          : undefined,
+    });
+  }
 
   // 3. La base est-elle a jour des migrations ?
   // Defaillance reelle mais circonscrite : une base en retard n'empeche pas de
@@ -129,6 +368,27 @@ export async function GET() {
   // `data.version` renvoyait donc toujours `undefined`, et la sonde annoncait
   // « aucune version » alors que la base etait a jour. Le cast TypeScript
   // rendait l'erreur invisible : il affirmait un objet la ou il y a un tableau.
+  //
+  // Ce que fait cette comparaison, et pourquoi elle suffit :
+  //
+  //   * elle porte bien sur la version de la BASE, lue dans
+  //     `supabase_migrations.schema_migrations` (migration 202609290011), et non
+  //     sur les fichiers du depot. C'est la seule question utile : le fichier
+  //     dit ce qu'on a livre, la table dit ce qui tourne reellement ;
+  //   * elle est une comparaison de chaines, `>=`, entre deux horodatages de
+  //     longueur fixe a douze chiffres. A longueur fixe, l'ordre lexicographique
+  //     et l'ordre chronologique coincident, donc aucun `Date.parse` n'est
+  //     necessaire — et aucun fuseau, aucune locale, aucune anomalie de
+  //     calendrier ne peut la faire mentir ;
+  //   * elle tolere une base en avance, ce qui est voulu : une base appliquee
+  //     au-dela du depot n'est pas en retard ;
+  //   * un appel en echec donne `versions = null`, donc `derniere = null`,
+  //     donc `aJour = false` : une version illisible n'est jamais « a jour ».
+  //
+  // Ce qu'elle ne peut pas faire, et que fait `npm run migrations:verifier` :
+  // dire si la constante designe une migration qui existe. Ce controle est
+  // statique et vit dans le script ; celui-ci est dynamique et vit ici. Deux
+  // verifications, deux Kauraux de defaillance.
   const { data: versions, error: erreurMigration } = await supabase.rpc("derniere_migration");
   const derniere = (versions as { version?: string }[] | null)?.[0]?.version ?? null;
   const aJour = Boolean(derniere && derniere >= DERNIERE_MIGRATION_ATTENDUE);
@@ -143,7 +403,76 @@ export async function GET() {
         : `base en ${derniere || "aucune version"}, ${DERNIERE_MIGRATION_ATTENDUE} attendue`,
   });
 
-  // 4. Les boutiques repondent-elles reellement ?
+  // 4. Un privilege echappe-t-il a la RLS ?
+  //
+  // Le trou que la sonde doit voir : 202609290016 a pose, pour le role
+  // `supabase_admin`, un `alter default privileges … revoke all … on tables from
+  // anon, authenticated`, encapsule dans un `do $$ … exception when
+  // insufficient_privilege then raise warning`. L'instruction exige d'etre
+  // membre du role ; executee avec les droits de migration habituels
+  // (`postgres`, qui ne l'est pas), elle echoue, l'avertissement est avale, et
+  // la migration reussit quand meme — sans que les droits par defaut aient ete
+  // revoques. Toute table creee ensuite par `supabase_admin` recupere alors
+  // `anon=arwdDxtm, authenticated=arwdDxtm`, donc `TRUNCATE` compris.
+  //
+  // `TRUNCATE` n'est soumis a aucune politique RLS, et aucune politique ne peut
+  // le bloquer : c'est ce qui rend la barre d'audit de 202609290016 — un audit
+  // des tables existantes — insuffisante pour les suivantes. Le droit, lui, est
+  // dans le JavaScript public de chaque boutique. Une ligne renvoyee ici
+  // signifie qu'une table est vidable par n'importe quel visiteur de n'importe
+  // quelle boutique, sans se connecter. C'est une perte de donnees en cours,
+  // pas une configuration a corriger plus tard : bloquante.
+  //
+  // L'appel se fait bien par le client de la sonde, et c'est necessaire :
+  // `mgs_privileges_dangereux()` (migration 202609300002) est `security
+  // definer`, `set search_path = ''`, et son `execute` n'est accorde qu'a
+  // `service_role`. `getAdminClient` utilise `SUPABASE_SERVICE_ROLE_KEY`, donc
+  // le role PostgreSQL est bien `service_role`. Depuis `anon` ou
+  // `authenticated`, l'appel echouerait — et il echouerait de la meme facon si
+  // la migration n'etait pas appliquee, ce qui rend la distinction essentielle.
+  const { data: privileges, error: erreurPrivileges } = await supabase.rpc("mgs_privileges_dangereux");
+  // `returns table (...)` : PostgREST rend un tableau, et `[]` quand rien ne
+  // correspond. Le test `Array.isArray` ferme le cas d'une forme inattendue,
+  // qui doit compter comme une verification impossible, jamais comme un zero
+  // trouve.
+  const privilegesDangereux = Array.isArray(privileges) ? privileges : [];
+  if (erreurPrivileges) {
+    // Detail technique au journal, jamais dans la reponse : cette route est
+    // publique et sans authentification, et le message d'erreur de PostgREST
+    // peut decrire la base.
+    console.error("[mgs-sante] Sonde des privileges dangereux indisponible.", erreurPrivileges.message);
+  } else if (privilegesDangereux.length > 0) {
+    // Idem pour les noms de tables et les ACL : ils disent exactement quoi
+    // attaquer. Le journal serveur suffit a les retrouver, la reponse publique
+    // ne se contente que du compte.
+    console.error(
+      `[mgs-sante] ${privilegesDangereux.length} couple(s) (table, role) avec ALL ou TRUNCATE hors RLS.`,
+      privilegesDangereux,
+    );
+  }
+  verifications.push({
+    nom: "privileges hors RLS",
+    ok: !erreurPrivileges && privilegesDangereux.length === 0,
+    // La gravite suit le fait constate, jamais l'habilite de la sonde a le
+    // constater. Une table reellement exposee : bloquante, parce que
+    // l'exploitation ne demande ni authentification ni mise en place. Un appel
+    // en echec — migration 202609300002 pas encore appliquee, droit absent,
+    // reseau coupe : `a_surveiller`, donc « degrade ». Declare sain, ce cas
+    // affirmait que les privileges etaient corrects alors qu'on n'en avait rien
+    // vérifie ; c'est le piege que `lib/health-severite.ts` decrit en tete, et
+    // c'est la seule raison pour laquelle cette verification existe.
+    severite: privilegesDangereux.length > 0 ? "bloquante" : "a_surveiller",
+    // Aucun nom de table, aucun role, aucune ACL : uniquement le nombre. Le
+    // compte dit qu'il y a quelque chose a corriger sans dire quoi, et la liste
+    // est dans le journal du serveur.
+    detail: privilegesDangereux.length
+      ? `${privilegesDangereux.length} couple(s) (table, role) avec ALL ou TRUNCATE`
+      : erreurPrivileges
+        ? "verification impossible"
+        : undefined,
+  });
+
+  // 5. Les boutiques repondent-elles reellement ?
   //
   // La sonde ne lance pas de test : un test peut mettre 8 secondes par boutique,
   // et une page d'etat qui met 16 secondes a repondre ne sert a rien pendant un
@@ -153,10 +482,37 @@ export async function GET() {
   // Elle ne confond plus activite et disponibilite : `joignable` vient du test de
   // l'adresse publique, `inactif` d'une absence d'appel recent. Une boutique
   // inactive n'est pas une panne, et n'est plus signalee comme telle.
-  const { data: sites, error: erreurSites } = await supabase
-    .from("sites")
-    .select("id,url,probed_at,reachable,last_seen_at")
-    .limit(200);
+  // Deux requetes, et non une : la premiere plafonne a 200 lignes, la seconde
+  // les compte toutes. Elles partent ensemble, donc la sonde n'y gagne qu'un
+  // aller-retour.
+  //
+  // `sites.total` ne sort pas de `liste.length`. Cette liste est plafonnee, donc
+  // a 10 000 boutiques la reponse annonçait 200 boutiques : un chiffre faux,
+  // presente comme exact, sans qu'aucune erreur ne le signale.
+  //
+  // D'ou `count: "exact", head: true` : aucune ligne n'est renvoyee (donc aucun
+  // octet de donnees, seulement l'en-tete `Content-Range`), et PostgreSQL repond
+  // par un parcours d'index. C'est le cout d'un `count(*)`, pas celui d'un
+  // transfert de 10 000 lignes.
+  const [echantillon, comptage] = await Promise.all([
+    supabase.from("sites").select("id,url,probed_at,reachable,last_seen_at").limit(200),
+    supabase.from("sites").select("id", { count: "exact", head: true }),
+  ]);
+  const sites = echantillon.data;
+  const erreurSites = echantillon.error;
+  // Un total illisible se dit `null`, comme le reste de la reponse le fait deja
+  // pour ses mesures : mieux vaut absent que faux. Reprendre `liste.length`
+  // remplacerait un chiffre faux par un autre, tous deux presentes comme exacts.
+  const total = erreurSites || comptage.error ? null : comptage.count;
+  if (comptage.error) {
+    // Au journal, jamais dans la reponse : la route est publique (voir en tete).
+    console.error("[mgs-sante] Comptage des boutiques indisponible.", comptage.error.message);
+  }
+  // Ce qui suit (`injoignables`, `sans_adresse`, `tests_perimes`, `inactives`)
+  // se lit sur l'echantillon de 200 lignes, donc sur un echantillon et non sur
+  // la totalite des boutiques. Le plafond le dit ici plutot que de le laisser
+  // croire : ces quatre nombres sont exacts, mais parmi 200 boutiques, et
+  // 10 000 boutiques en font 200 fois plus. Seul `total` est un compte exact.
   const liste = sites ?? [];
   const maintenant = Date.now();
   const injoignables = liste.filter((site) => site.reachable === false).length;
@@ -193,7 +549,7 @@ export async function GET() {
         : undefined,
   });
 
-  // 5. Combien de boutiques sont simplement calmes ?
+  // 6. Combien de boutiques sont simplement calmes ?
   //
   // Ce bloc n'entre pas dans `verifications` et n'a aucun effet sur `status` :
   // c'est une metrique d'activite, pas un controle. Elle est comptee sur les
@@ -223,7 +579,7 @@ export async function GET() {
       // d'effet sur le statut.
       sites: erreurSites
         ? null
-        : { total: liste.length, injoignables, sans_adresse: inconnus, tests_perimes: testsPerimes },
+        : { total, injoignables, sans_adresse: inconnus, tests_perimes: testsPerimes },
       activite:
         inactives === null
           ? null

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import {
   appliquerActions,
@@ -22,11 +23,104 @@ import { premierMessage, schemaActions, schemaFiltres } from "@/lib/agency-valid
  * Le `PATCH` de collection est l'action d'agent en lot. Il passe par le meme
  * code de transition que la route sur un identifiant : memes regles, meme
  * evenement de suivi, meme verification de cloture.
+ *
+ * La table ne porte que deux lectures ici — la liste et l'action unitaire — et
+ * aucune ne cree de ligne : les demandes naissent sur les boutiques et
+ * meurent seules. Il n'y a donc aucun audit a ecrire dans cette route ; voir
+ * `lib/agency-requests.ts` pour pourquoi les transitions gardent leur propre
+ * journal.
  */
 
 function parametre(url: URL, cle: string): string | undefined {
   const valeur = url.searchParams.get(cle)?.trim();
   return valeur ? valeur : undefined;
+}
+
+/**
+ * Nettoie un motif de recherche avant de le donner a un `ilike`.
+ *
+ * Recopie de `app/api/admin/route.ts` : PostgREST interprete `,()"` et un
+ * antislash comme de la grammaire de filtre, et `%` `_` comme des jokers. Sans
+ * cet echappement, un terme saisi par l'administrateur peut soit faire
+ * echouer la requete, soit transformer un `or` en requete large et renvoyer des
+ * demandes qui ne correspondent pas au texte cherche. La duplication est
+ * assumee : les fichiers modifiables de ce lot sont deux routes, et un module
+ * partage dans `lib/` n'en fait pas partie. Le jour ou le troisieme appelant
+ * apparait, il faut mutualiser, sinon trois corrections divergeront.
+ */
+function echapperRecherche(valeur: string): string {
+  return valeur
+    .replace(/[,()"'`\\]/g, " ")
+    .replace(/[%_]/g, (caractere) => `\\${caractere}`);
+}
+
+/**
+ * Filtres de la file, et les trois qui s'y ajoutent ici.
+ *
+ * `schemaFiltres` vit dans `lib/agency-validation.ts`, hors des fichiers
+ * modifiables de ce lot : il n'est ni modifie ni recopie. Un `z.object` retire
+ * les cles inconnues, donc ajouter `q`, `depuis` et `jusqua` a son parsing sans
+ * les declarer les effacerait en silence — la route accepterait le parametre et
+ * ne filtrerait rien. `extend` les declare ici, ou le triplement existe.
+ */
+const schemaFiltresFile = schemaFiltres.extend({
+  /**
+   * recherche sur le sujet et l'adresse du demandeur.
+   *
+   * Bornee a 120 caracteres : c'est un fragment de sujet ou une adresse, pas un
+   * paragraphe, et une borne evite qu'un collage de 100 Ko parte dans une
+   * requete dont la table ne peut pas se servir. Le minimum est 1 pour qu'un
+   * `?q=` vide soit traite comme une absence par `parametre`, jamais comme une
+   * recherche qui ne trouve rien.
+   */
+  q: z
+    .string({ error: "Recherche invalide." })
+    .trim()
+    .min(1, "Recherche invalide.")
+    .max(120, "Recherche : 120 caractères au maximum.")
+    .optional(),
+  /**
+   * Borne basse de la periode, sur `created_at`, date seule et en UTC.
+   *
+   * Une date sans heure est envoyee a un `timestamptz` : PostgREST l'y
+   * comparerait en UTC, ce qui reculerait la periode d'un jour pour
+   * quiconque ne pense pas en UTC — et l administrator Burkina est a UTC. La
+   * borne est donc fixee explicitement, et elle vaut minuit pile. Ce que
+   * l'ecran affiche et ce que la base filtre ne peuvent pas diverger.
+   */
+  depuis: z
+    .string({ error: "Date de début invalide." })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début invalide : utilisez le format AAAA-MM-JJ.")
+    .optional(),
+  /**
+   * Borne haute de la periode, exclusive.
+   *
+   * Exclusive, et c'est deliberé : « du 1er au 5 » doit contenir cinq journees
+   * de demandes, pas six en comptant la derniere a double. La borne est le
+   * lendemain de la date demandee, a minuit pile.
+   */
+  jusqua: z
+    .string({ error: "Date de fin invalide." })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide : utilisez le format AAAA-MM-JJ.")
+    .optional(),
+}).refine(
+  (filtres) => !filtres.depuis || !filtres.jusqua || filtres.depuis <= filtres.jusqua,
+  { error: "La période commence après sa fin.", path: ["depuis"] },
+);
+
+/**
+ * Le lendemain d'une date, en `AAAA-MM-JJ`, sans passer par une locale.
+ *
+ * `Date.UTC` puis `toISOString` : la lecture des champs UTC, et non la
+ * conversion implicite d'une date locale, qui ferait varier le lendemain selon
+ * la machine — donc selon le serveur qui repond. Un `lt` sur cette valeur rend
+ * la borne haute exclusive et la periode exacte, quel que soit le fuseau de
+ * celui qui lit.
+ */
+function lendemainDe(date: string): string {
+  const jour = new Date(`${date}T00:00:00.000Z`);
+  jour.setUTCDate(jour.getUTCDate() + 1);
+  return jour.toISOString().slice(0, 10);
 }
 
 export async function GET(request: Request) {
@@ -35,9 +129,12 @@ export async function GET(request: Request) {
   const { agent } = acces;
 
   const url = new URL(request.url);
-  const parsed = schemaFiltres.safeParse({
+  const parsed = schemaFiltresFile.safeParse({
     statut: parametre(url, "statut"),
     tenant: parametre(url, "tenant"),
+    q: parametre(url, "q"),
+    depuis: parametre(url, "depuis"),
+    jusqua: parametre(url, "jusqua"),
     page: parametre(url, "page"),
     taille: parametre(url, "taille"),
   });
@@ -56,16 +153,42 @@ export async function GET(request: Request) {
     );
   }
 
+  // `count: "exact"` compte les lignes du `COUNT` ; `count: "planned"`
+  // lit le plan de la requete sans l'executer et demande a PostgREST de
+  // borner la valeur annoncee. Le plan est gratuit, le compte ne l'est pas :
+  // il parcourt la table. La portee fermee d'un administrateur d'espace est
+  // un index sur `tenant_id`, donc le compte y reste bon marche ; a la
+  // plateforme la table grossit avec tous les clients, et un compte exact a
+  // chaque changement de page est la maniere de la faire tomber. Le plan borne
+  // l'annonce a 1000 lignes, au-dela de quoi `total_exact` vaut `null` et
+  // l'ecran affiche « plus de 1000 » au lieu d'un nombre faux.
+  const porteeFermee = agent.portee !== null;
   const debut = (filtres.page - 1) * filtres.taille;
   let requete = agent.supabase
     .from("agency_requests")
-    .select(COLONNES_DEMANDE_AGENT, { count: "exact" });
+    .select(COLONNES_DEMANDE_AGENT, { count: porteeFermee ? "exact" : "planned" });
   if (agent.portee) requete = requete.in("tenant_id", agent.portee);
   if (filtres.tenant) requete = requete.eq("tenant_id", filtres.tenant);
   if (filtres.statut) requete = requete.eq("status", filtres.statut);
+  // Les bornes sont derivees ici et non par la validation, pour que le schema
+  // ne reconnaisse que `AAAA-MM-JJ` — une seule forme acceptee, un message
+  // d'erreur unique — et que la conversion vers le `timestamptz` reste visible
+  // au meme endroit que la requete qu'elle sert.
+  if (filtres.depuis) requete = requete.gte("created_at", `${filtres.depuis}T00:00:00.000Z`);
+  if (filtres.jusqua) requete = requete.lt("created_at", `${lendemainDe(filtres.jusqua)}T00:00:00.000Z`);
+  if (filtres.q) {
+    // Le motif echappe est insere dans un `or`, dont la grammaire est
+    // justement celle que l'echappement neutralise. `requester_email` est dans
+    // le `or` et pas dans un filtre a part : chercher « quelle demande vient de
+    // cette adresse » est la question que se pose un administrateur quand un
+    // client le relance, et il ne connait pas le sujet.
+    const motif = `%${echapperRecherche(filtres.q)}%`;
+    requete = requete.or(`subject.ilike.${motif},requester_email.ilike.${motif}`);
+  }
 
   const { data, error, count } = await requete
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .range(debut, debut + filtres.taille - 1);
   if (error) {
     console.error("[mgs-agence] File des demandes illisible.", error.message);
@@ -107,7 +230,12 @@ export async function GET(request: Request) {
     }
   }
 
+  // `count` vaut `null` quand PostgREST a refuse d'annoncer un plan borne, et
+  // 0 seulement quand le resultat est vraiment vide. Le repli sur la taille de
+  // la page est donc le pire cas, et il reste borne : afficher « au moins N »
+  // vaut mieux qu'inventer un total que personne n'a compte.
   const total = count ?? demandes.length;
+  const pages = Math.max(1, Math.ceil(total / filtres.taille));
   return NextResponse.json({
     demandes: demandes.map((demande) =>
       presenterDemandeAgent(demande, historique.parDemande.get(demande.id) ?? [], {
@@ -119,7 +247,19 @@ export async function GET(request: Request) {
       page: filtres.page,
       taille: filtres.taille,
       total,
-      pages: Math.max(1, Math.ceil(total / filtres.taille)),
+      pages,
+      // Le second tri par `id` rend la pagination stable : sans lui, deux
+      // demandes creees dans la meme microseconde peuvent changer de page
+      // entre deux chargements et faire disparaitre une ligne du tableau sans
+      // que personne n'ait rien supprime. `created_at` seul n'est pas unique.
+      tri: "created_at_desc,id_desc" as const,
+      // `false` signifie « compte exact, fais confiance a `total` ». `true`
+      // signifie « `total` est une borne, le vrai total peut depasser ».
+      // L'ecran decide quoi afficher ; la route ne pretend pas avoir compte.
+      total_exact: !porteeFermee || count !== null,
+      ...(filtres.q || filtres.depuis || filtres.jusqua
+        ? { filtre: { q: filtres.q ?? null, depuis: filtres.depuis ?? null, jusqua: filtres.jusqua ?? null } }
+        : {}),
     },
   });
 }

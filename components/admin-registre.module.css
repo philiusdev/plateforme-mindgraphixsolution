@@ -1,0 +1,277 @@
+/*
+ * Registre des administrateurs : formulaire d'inscription, liste des comptes, et
+ * les deux messages qui ne doivent pas disparaitre.
+ *
+ * ---------------------------------------------------------------------------
+ * LES MESSAGES QUI RESTENT
+ * ---------------------------------------------------------------------------
+ * `.alerte` et `.vigilance` sont les deux seules choses de cet ecran qui ne
+ * s'effacent pas, et c'est volontaire. Une alerte qui disparait au bout de sept
+ * secondes demande une ACTION — inscrire un autre super-administrateur,
+ * re-inscrire une adresse retiree a tort — et une action qu'il faut deviner au
+ * moment ou le message s'eteint n'est jamais faite. Les echecs ordinaires, eux,
+ * passent par `FileMessages` : ils se corrigent d'eux-memes.
+ *
+ * ---------------------------------------------------------------------------
+ * LA RAISON DU BLOCAGE EST DANS LA LIGNE
+ * ---------------------------------------------------------------------------
+ * Le refus de retirer le dernier super-administrateur s'ecrit a cote du bouton
+ * desactive, en toutes lettres. Pas dans un `title`, pas dans une bulle : une
+ * bulle de survol n'est ni lue par un lecteur d'ecran ni visible au doigt sur
+ * un telephone, et c'est precisement la seule information qui doit survivre au
+ * depart de l'operateur de son poste.
+ *
+ * Aucune couleur n'est redefinie ici : tout vient de `globals.css`, sinon ce
+ * module survivrait au changement de theme.
+ */
+
+.ecran {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.stats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+/*
+ * Les deux messages persistants. Ils ne partagent pas leur style : l'un signale
+ * une ACTION a faire maintenant, l'autre un ETAT de la plateforme qui n'a pas
+ * change tout seul. Les confondre en un seul « avertissement » ferait perdre
+ * au second sa moitie d'information, qui est de durer.
+ */
+.alerte {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--danger);
+  border-left-width: 3px;
+  border-radius: var(--rayon-lg);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.alerte strong {
+  color: var(--danger);
+}
+
+.fermerAlerte {
+  align-self: center;
+  padding: 5px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--transition) var(--ease);
+}
+
+.fermerAlerte:hover {
+  border-color: var(--danger);
+}
+
+.vigilance {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--warning);
+  border-left-width: 3px;
+  border-radius: var(--rayon-lg);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/*
+ * Le formulaire d'inscription est une carte a part entiere, et non trois
+ * champs poses au-dessus du tableau : une inscription n'est pas une ligne de la
+ * liste, et la confondre avec elle ferait croire que l'on modifie un compte
+ * existant.
+ */
+.ajout {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+}
+
+.titreSection {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.champsAjout {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(200px, 1fr) minmax(160px, 220px) auto;
+  align-items: end;
+}
+
+.champ {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.champ label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.champ input,
+.champ select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+/* `appearance: none` sur le select : le menu natif se dessine dans les
+   couleurs du systeme, donc clair sur fond clair et illisible sur fond sombre.
+   La fleche est rendue ici plutot que de laisser le natif disparaitre sans
+   remplacement. */
+.champ select {
+  appearance: none;
+  padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) calc(50% + 1px), calc(100% - 10px) calc(50% + 1px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/*
+ * La phrase de precision du niveau choisi : elle dit ce que le niveau PERMET,
+ * pas ce qu'il est. C'est elle qui previent l'erreur irreversible — inscrire par
+ * defaut un niveau trop large parce que c'etait le premier de la liste.
+ */
+.precision {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.precisionRole {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.email {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+/* La marque « vous » : indispensable parce que la ligne qu'un agent retire en
+   premier est souvent la sienne, et il doit la reconnaitre d'un coup d'oeil
+   plutot que de comparer des adresses. */
+.moi {
+  padding: 1px 6px;
+  border-radius: var(--rayon);
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.niveau {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+}
+
+/* Le code du role en clair sous sa traduction : un operateur qui doit refaire
+   la meme manipulation depuis une autre surface — un script, une demande a
+   l'assistance — a besoin de la valeur exacte, pas de sa traduction. */
+.roleCode {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.date {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  max-width: 320px;
+}
+
+/*
+ * La raison du blocage : au-dessus du bouton, dans la meme colonne, alignee a
+ * droite comme lui. Elle est en texte et non en icone, parce qu'elle doit
+ * pouvoir etre lue sans dependre de la couleur ni d'un survol.
+ */
+.bloque {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--warning);
+  text-align: right;
+}
+
+/* Bouton de retrait compact : le tableau ne doit pas mesurer deux fois la
+   hauteur d'une ligne pour un bouton. */
+.bouton {
+  padding: 6px 10px;
+  font-size: 10.5px;
+}
+
+@media (max-width: 720px) {
+  .champsAjout {
+    grid-template-columns: 1fr;
+  }
+
+  .alerte {
+    grid-template-columns: 1fr;
+  }
+
+  .fermerAlerte {
+    justify-self: start;
+  }
+
+  .action {
+    max-width: none;
+    justify-items: start;
+  }
+
+  .bloque {
+    text-align: left;
+  }
+}

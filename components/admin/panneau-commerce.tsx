@@ -1,0 +1,118 @@
+/**
+ * Onglet « Boutiques » : l'activite des espaces.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI CE FICHIER
+ * ---------------------------------------------------------------------------
+ * Ce panneau ne fait qu'une chose de plus que la liste des espaces : il affiche,
+ * pour les espaces affiches, deux compteurs que le serveur a calcules — produits
+ * et commandes. La liste des espaces, elle, est partagee avec trois autres
+ * onglets et vit dans `liste-espaces.tsx` ; la recopier ici pour y ajouter deux
+ * cartes aurait rendu les quatre barres de filtres divergentes au premier
+ * correctif.
+ *
+ * L'ecart entre ce qui est affiche et ce qui existe est nomme dans la barre de
+ * filtres elle-meme : la liste des espaces est paginee, donc « 20 espaces » est
+ * une fenetre, pas un inventaire. C'est dit une fois, ici, plutot que repete
+ * sous chaque bloc.
+ */
+
+import { EtatVide, Pagination } from "@/components/ui";
+
+import styles from "../admin-dashboard.module.css";
+import { nombre } from "./affichage";
+import { TAILLES_PAGE, type Commerce, type FiltresEspaces, type Page, type Tenant } from "./contrat";
+import { BarreEspaces } from "./liste-espaces";
+
+export function PanneauCommerce({
+  boutiques,
+  espaces,
+  pagination,
+  filtres,
+  onFiltres,
+  chargement,
+  busy,
+}: {
+  boutiques: Commerce[];
+  espaces: Tenant[];
+  pagination: Page;
+  filtres: FiltresEspaces;
+  onFiltres: (patch: Partial<FiltresEspaces>) => void;
+  chargement: boolean;
+  busy: boolean;
+}) {
+  return (
+    <section className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Activité des boutiques</h2>
+          <p className="muted">Vue consolidée des catalogues et commandes du backend partagé.</p>
+        </div>
+      </div>
+
+      <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} />
+
+      {/*
+        Les cartes portent le NOM de leur espace, renvoye par le serveur avec les
+        compteurs. Le code d'avant le cherchait dans la liste des espaces pendant
+        la boucle, donc dix mille fois dix mille comparaisons, et il aurait affiche
+        le slug a la place du nom des que la liste aurait ete paginee.
+      */}
+      <div className="commerce-grid">
+        {boutiques.map((boutique) => (
+          <article className="commerce-card" key={boutique.tenant_id}>
+            <p className="eyebrow">{boutique.slug}</p>
+            <h3>{boutique.name}</h3>
+            <div className="commerce-stats">
+              <span>
+                <strong>{nombre(boutique.products)}</strong> produits
+              </span>
+              <span>
+                <strong>{nombre(boutique.orders)}</strong> commandes
+              </span>
+            </div>
+            <p className="muted">Pour modifier produits et commandes, utilisez l’administration de la boutique.</p>
+          </article>
+        ))}
+      </div>
+
+      {!chargement && !boutiques.length ? (
+        <EtatVide
+          titre={
+            filtres.saisie || filtres.etat
+              ? "Aucun espace ne correspond à cette recherche."
+              : "Aucune boutique n’a encore de catalogue."
+          }
+          description={
+            filtres.saisie || filtres.etat
+              ? "La recherche porte sur la page d’espaces affichée, pas sur toute la plateforme."
+              : undefined
+          }>
+          {filtres.saisie || filtres.etat ? (
+            <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
+              Effacer la recherche et le filtre
+            </button>
+          ) : null}
+        </EtatVide>
+      ) : null}
+
+      <div className={styles.enteteFile}>
+        <p className="muted">
+          Ces cartes couvrent les {espaces.length} espace(s) affiché(s) sur {nombre(pagination.total)} : la
+          liste des espaces est paginée, la recherche sert à atteindre celui que vous cherchez.
+        </p>
+      </div>
+
+      <Pagination
+        page={pagination.page}
+        pages={pagination.pages}
+        total={pagination.total}
+        taille={pagination.taille}
+        libelle="espaces"
+        onPage={(page) => onFiltres({ page })}
+        onTaille={(taille) => onFiltres({ taille })}
+        tailles={TAILLES_PAGE}
+      />
+    </section>
+  );
+}

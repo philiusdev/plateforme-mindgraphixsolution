@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import type { DemandeConfirmation } from "./admin/etats";
 import { AdminAgencyRequests } from "./admin-agency-requests";
 import { AdminAgencyConfig } from "./admin-agency-config";
 
@@ -34,11 +35,27 @@ import { AdminAgencyConfig } from "./admin-agency-config";
  * deux formulairesedarient la meme ligne unique, le second affichait une valeur
  * perimee sans jamais dire pourquoi.
  *
- * `agency_offers` reste gere ici, parce que `/api/admin` en est le seul
+* `agency_offers` reste gere ici, parce que `/api/admin` en est le seul
  * proprietaire. Ce n'est pas une table de formulas d'abonnement : une formule
  * porte un prix et un rattachement de prestation, une offre est un texte
  * marketing affiche dans « Nos autres services ». Les confondre ferait
- *erializer des abonnements sur la foi d'un texte.
+ * serialiser des abonnements sur la foi d'un texte.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUE CE PANNEAU NE FAIT PLUS
+ * ---------------------------------------------------------------------------
+ * Supprimer une offre, et en masquer une, passent par la boite de confirmation
+ * de l'ecran. Comme les autres panneaux, celui-ci ne fait que decrire le geste
+ * et nommer la ligne sur laquelle il porte : c'est `confirmer` — pose par le
+ * tableau de bord, hors des panneaux — qui tient l'etat et qui execute. La boite
+ * doit vivre la dehors, sinon la confirmation qu'on etait en train de lire
+ * disparaitrait au clic suivant sur un autre onglet, en annulant l'action sans
+ * jamais avoir repondu.
+ *
+ * Monter, descendre et afficher ne demandent rien. Ces trois gestes rendent ou
+ * deplacent, ils ne perdent rien, et l'ordre courant est affiche sous chaque
+ * offre precisely pour que l'effet en soit lisible. Une boite a chaque fleche
+ * transformerait l'onglet en corridor de modales.
  */
 
 export type AgencyOffer = {
@@ -56,6 +73,11 @@ type ActionAgence = (methode: "POST" | "PATCH" | "DELETE", body: Record<string, 
  *
  * La position est affichée parce que c'est elle que « Monter » et « Descendre »
  * modifient : sans elle, les deux boutons semblent agir au hasard.
+ *
+ * Les deux gestes qui retirent l'offre des sites clients — « Supprimer » et
+ * « Masquer » — ne s'ecrivent pas ici : la ligne ne connait que l'action a
+ * demander, le panneau qui possede les messages en redacte la question. C'est
+ * ce qui evite d'avoir deux formulations de la meme demande dans le fichier.
  */
 function AgencyOfferEditor({
   offer,
@@ -66,7 +88,8 @@ function AgencyOfferEditor({
   onSave,
   onToggle,
   onMove,
-  onDelete,
+  demanderSuppression,
+  demanderMasquage,
 }: {
   offer: AgencyOffer;
   position: number;
@@ -76,7 +99,8 @@ function AgencyOfferEditor({
   onSave: (id: string, values: AgencyOfferDraft) => Promise<boolean>;
   onToggle: (offer: AgencyOffer) => Promise<boolean>;
   onMove: (offer: AgencyOffer, offset: number) => Promise<boolean>;
-  onDelete: (offer: AgencyOffer) => Promise<boolean>;
+  demanderSuppression: (offer: AgencyOffer) => void;
+  demanderMasquage: (offer: AgencyOffer) => void;
 }) {
   const [draft, setDraft] = useState<AgencyOfferDraft>({
     title: offer.title,
@@ -157,15 +181,24 @@ function AgencyOfferEditor({
       <div className="actions">
         <button className="text-button" type="button" disabled={busy || isFirst} onClick={() => void onMove(offer, -1)}>↑ Monter</button>
         <button className="text-button" type="button" disabled={busy || isLast} onClick={() => void onMove(offer, 1)}>↓ Descendre</button>
-        <button className="text-button" type="button" disabled={busy} onClick={() => void onToggle(offer)}>{offer.active ? "Masquer" : "Afficher"}</button>
+        <button
+          className="text-button"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            // Le meme tri que la suspension d'un espace : on demande pour le sens
+            // qui retire, on ecrit pour le sens qui rend.
+            if (offer.active) demanderMasquage(offer);
+            else void onToggle(offer);
+          }}>
+          {offer.active ? "Masquer" : "Afficher"}
+        </button>
         <button className="text-button" type="button" disabled={busy} onClick={() => setOpen((current) => !current)}>{open ? "Fermer" : "Modifier"}</button>
         <button
           className="text-button danger"
           type="button"
           disabled={busy}
-          onClick={() => {
-            if (window.confirm(`Supprimer l’offre « ${offer.title} » ?`)) void onDelete(offer);
-          }}>
+          onClick={() => demanderSuppression(offer)}>
           Supprimer
         </button>
       </div>
@@ -186,11 +219,13 @@ function ReglagesAgence({
   busy,
   onAction,
   onMessage,
+  confirmer,
 }: {
   offres: AgencyOffer[];
   busy: boolean;
   onAction: ActionAgence;
   onMessage: (texte: string) => void;
+  confirmer: (demande: DemandeConfirmation) => void;
 }) {
   const [titre, setTitre] = useState("");
   const [description, setDescription] = useState("");
@@ -246,6 +281,45 @@ function ReglagesAgence({
     return ok;
   }
 
+  /**
+   * Supprimer demande confirmation, et la question nomme l'offre.
+   *
+   * Elle disparait des sites clients sans qu'aucun message ne l'y annonce, et la
+   * seule facon de la remettre en ligne est de la ressaisir : le titre doit donc
+   * porter le texte de l'offre, sous peine d'etre une question a laquelle on
+   * repond « oui » sans l'avoir lue.
+   */
+  function demanderSuppressionOffre(offer: AgencyOffer) {
+    confirmer({
+      titre: `Supprimer l’offre « ${offer.title} » ?`,
+      description:
+        "Elle disparaît de « Nos autres services » sur tous les sites clients. Pour la remettre en ligne, il faudra la saisir à nouveau.",
+      libelleConfirmer: "Supprimer",
+      ton: "rouge",
+      action: () => supprimerOffre(offer),
+    });
+  }
+
+  /**
+   * Masquer demande confirmation, afficher non.
+   *
+   * L'offre reste en base et se rappelle d'un clic, mais elle cesse pour autant
+   * d'atteindre les boutiques clientes, et `basculerOffre` n'ecrit aucun
+   * message : sans boite, un clic de trop ne laisserait aucune trace a l'ecran.
+   * Meme tri que la suspension d'un espace, et pour la meme raison : on
+   * confirme le retrait, jamais la remise en service.
+   */
+  function demanderMasquageOffre(offer: AgencyOffer) {
+    confirmer({
+      titre: `Masquer l’offre « ${offer.title} » ?`,
+      description:
+        "Elle cesse d’apparaître dans « Nos autres services » sur tous les sites clients. L’offre est conservée : « Afficher » la remet en ligne.",
+      libelleConfirmer: "Masquer",
+      ton: "orange",
+      action: () => basculerOffre(offer),
+    });
+  }
+
   const visibles = offres.filter((offer) => offer.active).length;
 
   return (
@@ -276,7 +350,8 @@ function ReglagesAgence({
             onSave={enregistrerOffre}
             onToggle={basculerOffre}
             onMove={deplacerOffre}
-            onDelete={supprimerOffre}
+            demanderSuppression={demanderSuppressionOffre}
+            demanderMasquage={demanderMasquageOffre}
           />
         )) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}
       </article>
@@ -289,11 +364,13 @@ export function AdminAgencyPanel({
   busy,
   onAction,
   onMessage,
+  confirmer,
 }: {
   offres: AgencyOffer[] | null;
   busy: boolean;
   onAction: ActionAgence;
   onMessage: (texte: string) => void;
+  confirmer: (demande: DemandeConfirmation) => void;
 }) {
   return (
     <section className="support-grid">
@@ -315,7 +392,13 @@ export function AdminAgencyPanel({
         // largeur en haut, les offres gardent leurs deux colonnes en dessous,
         // sans changer leur disposition.
         <div className="support-grid pleine-largeur">
-          <ReglagesAgence offres={offres} busy={busy} onAction={onAction} onMessage={onMessage} />
+          <ReglagesAgence
+            offres={offres}
+            busy={busy}
+            onAction={onAction}
+            onMessage={onMessage}
+            confirmer={confirmer}
+          />
         </div>
       ) : (
         <article className="panel pleine-largeur">

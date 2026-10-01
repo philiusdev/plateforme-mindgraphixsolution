@@ -1,0 +1,322 @@
+/*
+ * Journal d'administration : filtres, tableau des entrees, et panneau de detail.
+ *
+ * Deux contraintes de lecture dicent ce fichier.
+ *
+ * 1. LA COLONNE " CE QUI A CHANGE " EST L'INFORMATION, PAS UN DECOR. Une trace
+ *    d'action dit le verbe ; la valeur avant/apres dit ce que le verbe a fait.
+ *    Les deux sont donc dans la meme cellule, l'une en retrait (barre, attenue),
+ *    l'autre en avant. La couleur ne porte jamais seule l'information : l'etat
+ *    " change / inchange " se lit aussi dans le style de la valeur d'apres.
+ *
+ * 2. UN JOURNAL SE CONSULTE EN PARCOURANT. La ligne doit tenir en une hauteur
+ *    stable, et la ligne qui porte l'identifiant de la cible se replie sur elle-
+ *    meme. D'ou des cellules compactes et un detail deploye SOUS le tableau :
+ *    une ligne qui s'ouvre in place ferait sauter toutes les suivantes, et on
+ *    perdrait la position dans l'historique.
+ *
+ * Aucune couleur n'est redefinie : tout vient de `globals.css`, sinon ce module
+ * survivrait au changement de theme.
+ */
+
+.ecran {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+/*
+ * Les filtres sont sur une seule ligne et passent a la ligne plutot que
+ * d'ecraser les champs : cinq filtres dans une largeur contrainte finiraient
+ * par devenir illisibles, et un filtre qu'on ne peut pas lire est un filtre
+ * qu'on ne pose pas.
+ */
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+}
+
+.champFiltre {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.champFiltre label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.champFiltre input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+/*
+ * `appearance: none` sur les champs date : sans cela le navigateur dessine sa
+ * propre pastille de calendrier, qui sort du cadre sur fond sombre et que
+ * l'on ne peut pas aligner avec le reste du champ.
+ */
+.champFiltre input[type="date"] {
+  appearance: none;
+  min-height: 34px;
+}
+
+.stats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+/* Horodatage : chiffre tabulaire, sinon la colonne de dates " respire " et les
+   lignes ne s'alignent plus. `tabular-nums` sur une colonne de nombres est le
+   moyen le moins cher de tenir une colonne lisible. */
+.quand {
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.acteur {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.cibleId {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.action {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.cible {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* La liste des champs modifies : indentation fixe, une ligne par champ. Les
+   marqueurs de liste sont retires parce que la fleche " avant → apres " tient
+   deja lieu de separateur visuel, et deux marqueurs dans la meme cellule
+  cussent le regard. */
+.champs {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+}
+
+.champs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.champLibelle {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* L'ancienne valeur : attenuee ET barree. Le barre ne suffit pas — sur une valeur
+   courte comme "active", la barre se confond avec un tiret ; l'attenuation fait
+   la moitie du travail, et les deux ensemble disent "ceci n'est plus vrai" sans
+   dependre de la couleur. */
+.avant {
+  color: var(--muted);
+  opacity: 0.72;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.fleche {
+  color: var(--muted);
+}
+
+.apres {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.reste,
+.rien {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.boutonDetail {
+  padding: 4px 8px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+
+.boutonDetail:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Le detail est un panneau sous le tableau, jamais une ligne qui s'ouvre :
+   ouvrir une ligne decale tout ce qui suit, et l'operateur perd sa place dans
+   l'historique au moment precis ou il compare deux entrees. */
+.detail {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-fort);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+  animation: rise-in 0.2s var(--ease) both;
+}
+
+.detailEntete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detailTitre {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.detailQuand {
+  margin: -6px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/*
+ * Le tableau de detail est un vrai `<table>` a trois colonnes, et non une liste :
+ * il compare deux etats champ par champ, donc chaque ligne doit s'aligner sur
+ * trois colonnes. Une liste de phrases laisserait chaque " avant " a une
+   largeur differente et la comparaison n'aurait plus de sens visuel.
+ */
+.detailTableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.detailTableau th,
+.detailTableau td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.detailTableau thead th {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.detailTableau tbody th {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.detailTableau tbody td:first-of-type {
+  color: var(--muted);
+}
+
+/* Un champ qui a change est marque dans la structure, pas dans la couleur :
+   l'arrete le dit aussi, et `data-change` permet a un test de le voir sans
+   dependre d'une couleur. */
+.detailTableau tbody tr[data-change="oui"] th,
+.detailTableau tbody tr[data-change="oui"] td:last-child {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.detailLibre {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.detailLibre div {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) 1fr;
+  gap: 10px;
+}
+
+.detailLibre dt {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.detailLibre dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.brut summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.brut pre {
+  margin: 10px 0 0;
+  padding: 12px;
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 720px) {
+  .detailLibre div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail {
+    animation: none;
+  }
+}

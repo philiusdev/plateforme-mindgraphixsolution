@@ -1,0 +1,135 @@
+/*
+ * File de traitement des demandes, cote agence : les filtres de la file et la
+ * page de fiches qui en resulte.
+ *
+ * Trois contraintes de lecture dicent ce fichier.
+ *
+ * 1. LES FILTRES SONT UN CADRE, PAS UNE BARRE D'OUTILS. La recherche occupe la
+ *    largeur restante, les trois autres champs gardent la meme base et passent a
+ *    la ligne plutot que de s'ecraser : un filtre qu'on ne peut plus lire est un
+ *    filtre qu'on ne pose pas, et un agent qui n'arrive pas a borner une periode
+ *    relit toute la file a la main.
+ *
+ * 2. LA PAGE EST UNE UNITE, ET SON ETAT DOIT SE VOIR. La zone des chiffres et
+ *    celle des fiches ont la meme respiration verticale, parce qu'elles disent la
+ *    meme chose a deux etages : combien la file en compte, et combien cette page
+ *    en montre.
+ *
+ * 3. LA REGION DE LISTE SE VOIT QU'ELLE EST FOCUSEE. Le focus y revient apres un
+ *    changement de page demande par l'agent ; sans contour, ce retour serait
+ *    invisible, et un lecteur d'ecran qui annonce « page 3 sur 12 » devant un
+ *    ecran qui ne montre rien laisse croire que l'appel a echoue.
+ *
+ * Aucune couleur n'est redefinie : tout vient de `globals.css`, sinon ce module
+ * survivrait au changement de theme.
+ */
+
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+}
+
+/* La recherche prend ce qui reste. Elle est la premiere : c'est le filtre dont
+   un agent se sert pour atteindre une demande precise sans parcourir la file. */
+.champRecherche {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.champ {
+  display: grid;
+  gap: 4px;
+  flex: 0 1 168px;
+  min-width: 0;
+}
+
+.champ label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.champ input,
+.champ select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.champ select {
+  cursor: pointer;
+}
+
+/*
+ * `appearance: none` retire la pastille de calendrier que le navigateur dessine
+ * lui-meme : elle sort du cadre sur fond sombre et se place différemment du reste
+ * du champ. `color-scheme: dark` fait en revanche le reste — sans lui, le
+ * calendrier natif s'ouvre en clair sur un theme sombre, ce qui est le seul
+ * endroit ou la page change de fond tout seul.
+ */
+.champ input[type="date"] {
+  appearance: none;
+  color-scheme: dark;
+}
+
+.champ input:focus-visible,
+.champ select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/*
+ * La periode relue en phrase, au-dessus des chiffres. Le filet de gauche la
+ * rattache aux deux champs qui l'ont produite : c'est une lecture de la saisie,
+ * pas une consigne de plus.
+ */
+.periode {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-fort);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/*
+ * Les chiffres : deux colonnes quand la place le permet, une seule sur un
+ * panneau etroit. `auto-fit` evite une largeur fixe qui deborderait du panneau
+ * de l'onglet.
+ */
+.stats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+/*
+ * La liste des fiches, et son etat de focus. `scroll-margin` ecarte le haut de
+ * la region du bord de la fenetre quand le focus y revient : sinon la premiere
+ * fiche passe sous l'en-tete du panneau.
+ */
+.liste {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  scroll-margin-top: 24px;
+}
+
+.liste:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 6px;
+  border-radius: var(--rayon);
+}

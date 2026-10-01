@@ -1,0 +1,119 @@
+/**
+ * Comment une valeur se dit a l'ecran.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI CE FICHIER
+ * ---------------------------------------------------------------------------
+ * Les dates, les nombres et les pastilles d'etat etaient ecrits dans le corps de
+ * `admin-dashboard.tsx`, a cote de l'etat qui lespilote. Deux consequences
+ * concretes : une regle d'affichage ne pouvait etre revue qu'en ouvrant un
+ * fichier de 1 400 lignes, et « un site qui ne repond pas » se disait
+ * differently d'un panneau a l'autre selon la ligne qui portait le mot. Ce
+ * module regroupe la totalite des rendus de valeur : un endroit ou changer la
+ * facon de nommer un etat.
+ */
+
+import { Badge, type Ton } from "@/components/ui";
+
+import type { Membre, Mesures, Site } from "./contrat";
+
+const FORMAT_DATE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+
+export function displayDate(value: string | null) {
+  return value ? FORMAT_DATE.format(new Date(value)) : "Jamais";
+}
+
+/** Un nombre lisible, ou la marque de l'illisible — jamais un zero de remplacement. */
+export function nombre(valeur: number | null) {
+  return valeur === null ? "—" : valeur.toLocaleString("fr-FR");
+}
+
+/** « 12/34 » quand les deux mesures sont connues, « — » sinon. */
+export function sitesEnLigne(mesures: Mesures) {
+  if (mesures.live_sites === null || mesures.total_sites === null) return "—";
+  return `${nombre(mesures.live_sites)}/${nombre(mesures.total_sites)}`;
+}
+
+/**
+ * Etat d'une boutique, en quatre mots et non deux.
+ *
+ * L'ancien badge disait « hors ligne » pour une boutique qui n'avait pas eu de
+ * visite depuis deux heures alors que son site repondait parfaitement. C'est le
+ * genre d'etat qui fait perdre confiance dans une console pour rien, et qui
+ * finit par ne plus etre lu du tout.
+ *
+ *   En service   l'adresse repond, la boutique est en service.
+ *   Sans visite  repond, mais personne ne s'y connecte depuis un moment.
+ *   Ne respond   l'adresse ne repond plus. La, c'est une panne.
+ *   Inconnu      aucune adresse enregistree : on ne peut pas conclure.
+ *
+ * Le filtre d'etat, lui, porte sur la DERNIERE MESURE ENREGISTREE
+ * (`sites.reachable`) et sur `last_seen_at`, parce que ce sont les seules
+ * colonnes qu'on puisse filtrer en SQL sur toute la table sans la charger.
+ * La ligne, elle, vient du test de cet affichage : les deux concordent a une
+ * mesure pres, pas exactement.
+ */
+export function etatSiteBadge(site: Site) {
+  if (site.joignable === "injoignable") return <Badge ton="rouge">Ne répond pas</Badge>;
+  if (site.joignable === "inconnu") return <Badge>Adresse inconnue</Badge>;
+  // Le site repond, c'est ce qui compte pour un client qui essaie d'y aller.
+  // Le silence de l'API est une information, pas une alerte : on l'affiche dans
+  // la colonne voisine, avec sa date, plutot que dans le verdict.
+  if (!site.actif) return <Badge ton="orange">Sans visite</Badge>;
+  return <Badge ton="vert">En service</Badge>;
+}
+
+/** Etat d'un espace : deux valeurs, parce que la base n'en connait que deux. */
+export function etatEspaceBadge(statut: string) {
+  return statut === "active" ? <Badge ton="vert">Actif</Badge> : <Badge ton="orange">Suspendu</Badge>;
+}
+
+/**
+ * Comment nommer une personne dont l'identite a ete resolue, ou non.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI TROIS MOTS LAISSENT MAINTENANT
+ * ---------------------------------------------------------------------------
+ * Le registre renvoie l'adresse quand la resolution aboutit, et une seule
+ * absence — `null` — dans tous les autres cas. L'ecran ecrivait alors « Identite
+ * illisible » partout, ce qui est faux deux fois sur trois : un compte dont
+ * l'API d'authentification dit qu'il n'existe pas n'est pas une panne de
+ * lecture, et une resolution qui n'a pas abouti (cache indisponible, reseau en
+ * panne) n'est pas une adresse absente.
+ *
+ * Le tri des tons dit ce qu'il faut en faire :
+ *
+ *   rouge   le compte n'existe pas : l'appartenance pointe dans le vide, et
+ *           retirer la personne est probablement la bonne reponse ;
+ *   orange  on n'a pas su le dire : c'est reessayable, et l'ecran doit le dire
+ *           plutot que de montrer un etat qu'il n'a pas verifie.
+ *
+ * `non_resolue` n'est donc jamais traitee comme une absence : c'est le seul
+ * etat que la base distingue, et l'ecran le distingue aussi.
+ */
+export function libelleMembre(membre: Membre): { principal: string; detail?: string; ton: Ton } {
+  if (membre.identite === "inconnue") {
+    return {
+      principal: "Compte inconnu",
+      detail: "L’API d’authentification ne connaît aucun compte pour cette appartenance.",
+      ton: "rouge",
+    };
+  }
+  if (membre.identite === "non_resolue") {
+    return {
+      principal: "Identité non résolue",
+      detail: "La lecture de l’identité n’a pas abouti : elle est reportée, pas perdue. Réessayez dans un instant.",
+      ton: "orange",
+    };
+  }
+  if (membre.email) return { principal: membre.email, ton: "neutre" };
+  // Une identite declaree connue mais sans adresse est un etat que le serveur
+  // ne devrait pas produire. On le dit plutot que d'afficher une ligne vide.
+  return { principal: "Adresse inconnue", detail: "L’identité est résolue mais ne porte aucune adresse.", ton: "orange" };
+}
+
+/** Ce qu'une ligne dit du compte, en plus de son adresse. */
+export function precisionMembre(membre: Membre) {
+  if (membre.identite !== "connue" || membre.confirmed === null) return null;
+  return membre.confirmed ? null : "compte non activé";
+}

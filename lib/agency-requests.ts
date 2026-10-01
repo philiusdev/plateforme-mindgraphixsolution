@@ -2,16 +2,21 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 import {
+  COLONNES_ABONNEMENT_ET_PLAN,
+  COLONNES_DEMANDE,
   COLONNES_DEMANDE_AGENT,
   STATUTS_TERMINAUX_DEMANDE,
   decrireEvenement,
   decrireStatut,
   decrireStatutAgent,
+  estPrestationCouverte,
   formaterDate,
   decrirePrix as decrirePrixContrat,
   type CodeStatutDemande,
   type CodeTypeActeur,
   type CodeTypeEvenement,
+  type LigneAbonnement,
+  type LigneDemande as LigneDemandeContrat,
   type LigneEvenement as LigneEvenementContrat,
 } from "@/lib/agency-shared-contract";
 import {
@@ -38,6 +43,15 @@ import { creerClientServeur } from "@/lib/supabase/server";
  *  - l'ecriture d'un evenement ne peut pas reussir si l'ecriture de l'etat a
  *    echoue, ni l'inverse : en cas de panne a mi-parcours, l'etat est remis a
  *    sa valeur precedente plutot que de laisser un suivi qui ment.
+ *  - une prestation couverte par la formule souscrite ne peut pas etre chiffree.
+ *    Une demande incluse dans l'abonnement s'affiche « Inclus dans votre
+ *    abonnement » au client et part en base avec `quoted_price_cents = 0` ;
+ *    sans cette regle, l'agent pouvait chiffrer cette meme demande et faire
+ *    payer une prestation qu'on venait d'annoncer incluse. C'est un ecart entre
+ *    ce qu'on annonce et ce qu'on facture, donc une promesse non tenue, et
+ *    l'agent ne voit rien qui l'en empeche a l'ecran. La regle appliquee est
+ *    celle du contrat, stricte : la formule souscrite doit etre celle qui porte
+ *    la prestation, sur un abonnement en cours.
  *
  * ---------------------------------------------------------------------------
  * CE QUE CE FICHIER NE REDIT PLUS
@@ -59,6 +73,27 @@ import { creerClientServeur } from "@/lib/supabase/server";
  * `agency-service-couche`, avec les autres lectures. Les routes publiques
  * l'appellent sans charger ce fichier, et donc sans charger `supabase/server`,
  * `platform-admin-auth` et le reste du metier agent.
+ *
+ * ---------------------------------------------------------------------------
+ * OUI, LES TRANSITIONS SONT AUDITEES — MAIS PAR LEUR PROPRE JOURNAL
+ * ---------------------------------------------------------------------------
+ * Les ecritures de la console passent toutes par
+ * `public.journaliser_action` (`admin_audit_log`). Une transition de demande
+ * n'y est PAS ecrite, et ce n'est pas un oubli : c'est deja la trace
+ * `agency_request_events` que `appliquerActions` ecrit dans la meme transaction
+ * que la demande, avec l'evenement, son acteur, son libelle et son detail.
+ *
+ * Doubler l'ecriture serait un recul, pas une surete. Le chemin partage
+ * (`app/api/v1/agency/...`) passe par le meme `appliquerActions`, donc un
+ * journal de console y attribuerait la transition au client qui la demande au
+ * lieu de l'administrateur qui la decide : l'acteur serait faux dans la
+ * colonne dont c'est la seule raison d'exister. Et la trace perdrait sa
+ * garantie principale, celle d'etre inseparable de l'ecriture qu'elle
+ * decrit — un evenement rattache a un etat qui n'a pas bouge, ou l'inverse.
+ *
+ * Le journal de console garde ce qui n'a pas d'historique : la configuration de
+ * l'agence, son catalogue et son ordre d'affichage, que rien d'autre ne
+ * retrace. Les demandes, elles, ont deja le leur.
  */
 
 export type ServiceLie = {
@@ -441,6 +476,32 @@ function transitionAutorisee(action: Action, statut: CodeStatutDemande): boolean
 
 type Valeurs = Record<string, unknown>;
 
+/** Valeurs avant et apres une ecriture, l'une servant a annuler l'autre. */
+type ValeursStatut = { avant: Valeurs; apres: Valeurs };
+
+/** Ce qu'une transition doit connaitre de la demande : son etat observe. */
+type DemandeTransition = { id: string; status: CodeStatutDemande };
+
+/**
+ * Valeurs avant et apres d'une transition qui ne touche que le statut.
+ *
+ * C'est le cas de `accepter`, `refuser`, `mettre_en_cours`, `livrer` et
+ * `annuler` — et c'est aussi le cas de la reponse d'un client a un devis. Ces
+ * actions ne changent ni le prix, ni l'echeance, ni le reglement : elles
+ * changent l'etat du dossier, et rien d'autre.
+ *
+ * L'ecrire ici, et non dans chaque action, evite qu'une meme transition se
+ * comporte d'une facon cote agent et d'une autre cote client : deux chemins qui
+ * aboutissent au meme statut doivent aussiannuler au meme etat.
+ */
+function valeursDeStatut(action: Action, demande: DemandeTransition): ValeursStatut {
+  const { vers } = TRANSITIONS[action];
+  return {
+    avant: { status: demande.status },
+    apres: vers && vers !== demande.status ? { status: vers } : {},
+  };
+}
+
 /**
  * Valeurs avant et apres l'action.
  *
@@ -453,8 +514,7 @@ function valeursPour(
   charge: ActionCharge,
   demande: LigneDemande,
   maintenant: string,
-): { avant: Valeurs; apres: Valeurs } {
-  const { vers } = TRANSITIONS[charge.action];
+): ValeursStatut {
   const etat: Valeurs = { status: demande.status };
   const cible: Valeurs = {};
 
@@ -479,8 +539,11 @@ function valeursPour(
       break;
   }
 
-  if (vers && vers !== demande.status) cible.status = vers;
-  return { avant: etat, apres: cible };
+  // Le changement d'etat lui-meme vient de `valeursDeStatut`, que la reponse d'un
+  // client appelle aussi : il n'est donc decide qu'une fois. Les valeurs propres a
+  // l'action s'ajoutent par-dessus, et jamais ne remplacent le statut.
+  const statut = valeursDeStatut(charge.action, demande);
+  return { avant: { ...statut.avant, ...etat }, apres: { ...statut.apres, ...cible } };
 }
 
 /** Texte de l'evenement : ce que l'historique retient de l'action. */
@@ -513,6 +576,131 @@ function detailPour(charge: ActionCharge, demande: LigneDemande): string | null 
     case "note":
       return charge.texte;
   }
+}
+
+/** Qui agit, tel que le suivi l'enregistre. */
+type Acteur = { type: CodeTypeActeur; id: string | null; libelle: string };
+
+/**
+ * Contrainte supplementaire sur la ligne, pour une action qui depend d'un
+ * drapeau et pas seulement du statut.
+ *
+ * `marquer_payee` s'en sert : la ligne doit encore etre impayee au moment de
+ * l'ecriture, sinon deux agents qui reglent en meme temps n'enregistreraient
+ * qu'un paiement.
+ */
+type Controle = { colonne: "is_paid"; valeur: boolean };
+
+/** Une transition a ecrire : son etat, son evenement de suivi, sa relecture. */
+type Ecriture = ValeursStatut & {
+  evenement: CodeTypeEvenement;
+  detail: string | null;
+  /**
+   * Colonnes relues apres l'ecriture. Elles dependent du lecteur qui demande
+   * l'ecriture, pas de l'ecriture elle-meme : l'agent relit la liste de la file
+   * de travail, le client celle de la boutique.
+   */
+  colonnes: string;
+  controles?: readonly Controle[];
+};
+
+/**
+ * Pourquoi une ecriture a echoue, independamment du public qui la lit.
+ *
+ * La raison separee du message permet d'avoir un seul mecanisme d'ecriture et
+ * deux tons : l'agent travaille sur un dossier qu'il rouvre, le client sur un
+ * bouton qu'il vient d'appuyer.
+ */
+type EchecEcriture = "maj" | "concurrent" | "suivi";
+
+type ResultatEcriture<TDemande> =
+  | { ok: true; ligne: TDemande }
+  | { ok: false; statut: 409 | 503; raison: EchecEcriture };
+
+/**
+ * Ecrit une transition et son evenement de suivi, ou n'ecrit rien.
+ *
+ * C'est le seul endroit du projet ou un changement de statut s'ecrit, quel que
+ * soit sa source : action d'agent ou reponse d'un client. Les deux passent par
+ * la meme table `TRANSITIONS`, la meme mise a jour conditionnee, le meme
+ * evenement et le meme retour arriere, donc deux dossiers ne peuvent pas
+ * decrire deux traitements differents pour un meme etat atteint.
+ *
+ * Trois echecs, et pas deux :
+ *
+ *  - la mise a jour echoue : rien n'a change, on le dit ;
+ *  - la ligne a disparu ou son etat a change depuis la lecture : on ne touche
+ *    rien et on rend la main, plutot que d'ecraser le travail d'un agent ou la
+ *    reponse d'un autre client ;
+ *  - l'evenement echoue apres une mise a jour reussie : c'est le seul cas
+ *    partiellement applique, et c'est pourquoi le statut est remis a sa valeur
+ *    precedente. Un dossier dont l'etat dit « accepte » et dont le suivi ne dit
+ *    rien n'a pas de lecture juste : ni pour le client, ni pour l'agence. Le
+ *    journal reste intact, on n'y touche pas.
+ */
+async function ecrireTransition<TDemande>(
+  supabase: SupabaseClient,
+  demande: DemandeTransition,
+  acteur: Acteur,
+  ecriture: Ecriture,
+): Promise<ResultatEcriture<TDemande>> {
+  const { avant, apres, evenement, detail, colonnes, controles } = ecriture;
+
+  let relue: TDemande | null = null;
+  if (Object.keys(apres).length > 0) {
+    // La mise a jour est conditionnee a l'etat observe : si un autre agent a
+    // change la demande entre-temps, aucune ligne n'est touchee et on le dit,
+    // plutot que d'ecraser son travail.
+    let requete = supabase
+      .from("agency_requests")
+      .update(apres)
+      .eq("id", demande.id)
+      .eq("status", demande.status)
+      .select(colonnes);
+    for (const controle of controles ?? []) {
+      requete = requete.eq(controle.colonne, controle.valeur);
+    }
+    const { data, error } = await requete.maybeSingle();
+    if (error) {
+      console.error("[mgs-agence] Mise à jour de la demande impossible.", error.message);
+      return { ok: false, statut: 503, raison: "maj" };
+    }
+    if (!data) return { ok: false, statut: 409, raison: "concurrent" };
+    relue = data as unknown as TDemande;
+  }
+
+  const { error: erreurEvenement } = await supabase.from("agency_request_events").insert({
+    request_id: demande.id,
+    actor_type: acteur.type,
+    actor_id: acteur.id,
+    actor_label: acteur.libelle,
+    event_type: evenement,
+    detail,
+  });
+
+  if (erreurEvenement) {
+    // L'etat a change mais l'historique n'a pas suivi : on remet la demande
+    // a sa valeur precedente plutot que de laisser un dossier qui pretend
+    // qu'une action a eu lieu. Le journal reste intact, on n'y touche pas.
+    if (Object.keys(avant).length > 0) {
+      const { error: erreurRetour } = await supabase
+        .from("agency_requests")
+        .update(avant)
+        .eq("id", demande.id);
+      if (erreurRetour) {
+        console.error("[mgs-agence] Demande non restaurée après échec du suivi.", {
+          demande: demande.id,
+          erreur: erreurRetour.message,
+        });
+      }
+    }
+    console.error("[mgs-agence] Événement de suivi non écrit.", erreurEvenement.message);
+    return { ok: false, statut: 503, raison: "suivi" };
+  }
+
+  // Une action qui ne touche pas l'etat — une note — relit la ligne qu'elle a
+  // trouvee : la relire ne changerait rien et gonflerait `updated_at` pour rien.
+  return { ok: true, ligne: relue ?? (demande as unknown as TDemande) };
 }
 
 export type ResultatAction =
@@ -640,6 +828,119 @@ export async function chargerDemandeAgent(
 }
 
 /**
+ * Message de refus quand la formule de l'espace couvre deja la prestation.
+ *
+ * Il dit ce qui bloque et ce qu'il faut faire, parce que l'agent qui se voit
+ * refuser une action qui aboutissait toujours cherchera une panne si on ne lui
+ * dit pas que la demande etait incluse depuis le debut.
+ */
+const MESSAGE_PRESTATION_INCLUSE =
+  "Cette prestation est incluse dans la formule souscrite par cet espace : elle ne peut pas être chiffrée. " +
+  "Vérifiez l’abonnement avant de facturer.";
+
+type Couverture =
+  | { ok: true; couvertes: Set<string> }
+  | { ok: false };
+
+/**
+ * Demandes du lot dont la prestation est couverte par la formule souscrite.
+ *
+ * La colonne `billing_plan_id` n'est pas dans `COLONNES_DEMANDE_AGENT` — cette
+ * liste reste celle de la migration 202609290017 pour que la file de l'agent
+ * demeure lisible sur une base ou la 202609290017 n'est pas passee. Elle est
+ * donc relue ici, sur les seules prestations du lot.
+ *
+ * Les deux lectures sont en parallele : le lot etant petit, les faire l'une
+ * apres l'autre coutait deux allers-retours pour une operation qui bloque une
+ * facture.
+ *
+ * Les identifiants de prestation viennent des demandes, deja filtrees par la
+ * portee de l'agent : on ne reapplique donc pas le filtre de catalogue
+ * d'espace, qui servirait ici a cacher une prestation au lieu de la proteger.
+ *
+ * Deux echecs n'ont pas le meme sens :
+ *
+ *  - `billing_plan_id` illisible signifie une base pas a jour. La regle est
+ *    alors neutralisee, avec un avertissement au journal : c'est la degradation
+ *    deja assumee par la couche de lecture, et une migration en attente ne doit
+ *    pas interdire de chiffrer quoi que ce soit.
+ *  - un abonnement illisible, lui, signifie qu'on ne peut pas etablir la
+ *    couverture. Autoriser la facture reviendrait a facturer au hasard, donc on
+ *    echoue franchement : mieux vaut un 503 a l'agent qu'une facture que rien ne
+ *    previent.
+ */
+async function couvertureDuLot(
+  supabase: SupabaseClient,
+  demandes: LigneDemande[],
+  maintenant: string,
+): Promise<Couverture> {
+  const identifiantsPrestation = [
+    ...new Set(
+      demandes
+        .map((demande) => demande.service_id)
+        .filter((id): id is string => typeof id === "string" && id !== ""),
+    ),
+  ];
+  if (identifiantsPrestation.length === 0) return { ok: true, couvertes: new Set() };
+
+  const identifiantsEspace = [...new Set(demandes.map((demande) => demande.tenant_id))];
+
+  const [prestations, abonnements] = await Promise.all([
+    supabase
+      .from("agency_services")
+      .select("id,billing_plan_id")
+      .in("id", identifiantsPrestation),
+    supabase
+      .from("billing_subscriptions")
+      .select(COLONNES_ABONNEMENT_ET_PLAN)
+      .in("tenant_id", identifiantsEspace),
+  ]);
+
+  if (prestations.error) {
+    const basePasAJour = ["42P01", "42703", "PGRST204"].includes(prestations.error.code ?? "");
+    console.warn(
+      "[mgs-agence] Couverture par abonnement non verifiable, regle neutralisee.",
+      prestations.error.code ?? "",
+      prestations.error.message,
+    );
+    if (basePasAJour) return { ok: true, couvertes: new Set() };
+    return { ok: false };
+  }
+  if (abonnements.error) {
+    console.error("[mgs-agence] Abonnements illisibles.", abonnements.error.message);
+    return { ok: false };
+  }
+
+  const formuleParPrestation = new Map<string, string | null>(
+    ((prestations.data ?? []) as unknown as { id: string; billing_plan_id: string | null }[]).map(
+      (prestation) => [prestation.id, prestation.billing_plan_id ?? null],
+    ),
+  );
+  const abonnementParEspace = new Map<string, LigneAbonnement>(
+    ((abonnements.data ?? []) as unknown as LigneAbonnement[]).map((abonnement) => [
+      abonnement.tenant_id,
+      abonnement,
+    ]),
+  );
+
+  const couvertes = new Set<string>();
+  for (const demande of demandes) {
+    if (typeof demande.service_id !== "string" || demande.service_id === "") continue;
+    const prestation = { billing_plan_id: formuleParPrestation.get(demande.service_id) ?? null };
+    if (
+      estPrestationCouverte(
+        prestation,
+        abonnementParEspace.get(demande.tenant_id) ?? null,
+        maintenant,
+      )
+    ) {
+      couvertes.add(demande.id);
+    }
+  }
+  return { ok: true, couvertes };
+}
+
+/**
  * Applique une action d'agent a un lot de demandes.
  *
  * Le lot est valide entierement avant d'etre ecrit : si une seule demande est
@@ -699,6 +1000,27 @@ export async function appliquerActions(
     }
   }
 
+  // Un seul instant pour toute l'operation : la couverture et l'ecriture doivent
+  // se juger sur le meme abonnement, sinon une periode qui expire entre les deux
+  // ferait diverger ce que l'agent a verifie et ce qu'il a enregistre.
+  const maintenant = new Date().toISOString();
+
+  if (charge.action === "chiffrer" && refus.length === 0) {
+    const couverture = await couvertureDuLot(supabase, demandes, maintenant);
+    if (!couverture.ok) {
+      return {
+        ok: false,
+        statut: 503,
+        message: "L’abonnement de cet espace est momentanément illisible : la facture n’a pas pu être vérifiée.",
+        ids: uniques,
+      };
+    }
+    for (const demande of demandes) {
+      if (!couverture.couvertes.has(demande.id)) continue;
+      refus.push({ id: demande.id, message: MESSAGE_PRESTATION_INCLUSE });
+    }
+  }
+
   if (charge.action === "livrer" && refus.length === 0) {
     const verifications = await Promise.all(demandes.map((demande) => cloturable(supabase, demande)));
     verifications.forEach((verification, index) => {
@@ -718,84 +1040,162 @@ export async function appliquerActions(
     };
   }
 
-  const maintenant = new Date().toISOString();
   const maj: LigneDemande[] = [];
 
   for (const demande of demandes) {
-    const detail = detailPour(charge, demande);
-    const { avant, apres } = valeursPour(charge, demande, maintenant);
-
-    let enregistree: LigneDemande | null = demande;
-    if (Object.keys(apres).length > 0) {
-      // La mise a jour est conditionnee a l'etat observe : si un autre agent a
-      // change la demande entre-temps, aucune ligne n'est touchee et on le
-      // dit, plutot que d'ecraser son travail.
-      let requete = supabase
-        .from("agency_requests")
-        .update(apres)
-        .eq("id", demande.id)
-        .eq("status", demande.status)
-        .select(COLONNES_DEMANDE_AGENT);
-      if (charge.action === "marquer_payee") {
-        requete = requete.eq("is_paid", false);
-      }
-      const { data, error } = await requete.maybeSingle();
-      if (error) {
-        console.error("[mgs-agence] Mise à jour de la demande impossible.", error.message);
-        return {
-          ok: false,
-          statut: 503,
-          message: "La demande n’a pas pu être modifiée.",
-          ids: [demande.id],
-        };
-      }
-      if (!data) {
-        return {
-          ok: false,
-          statut: 409,
-          message: "La demande a été modifiée entre-temps. Rechargez-la avant de réessayer.",
-          ids: [demande.id],
-        };
-      }
-      enregistree = data as unknown as LigneDemande;
-    }
-
-    const { error: erreurEvenement } = await supabase.from("agency_request_events").insert({
-      request_id: demande.id,
-      actor_type: "agent",
-      actor_id: agent.userId,
-      actor_label: agent.libelle,
-      event_type: TRANSITIONS[charge.action].evenement,
-      detail,
-    });
-
-    if (erreurEvenement) {
-      // L'etat a change mais l'historique n'a pas suivi : on remet la demande
-      // a sa valeur precedente plutot que de laisser un dossier qui pretend
-      // qu'une action a eu lieu. Le journal reste intact, on n'y touche pas.
-      if (Object.keys(avant).length > 0) {
-        const { error: erreurRetour } = await supabase
-          .from("agency_requests")
-          .update(avant)
-          .eq("id", demande.id);
-        if (erreurRetour) {
-          console.error("[mgs-agence] Demande non restaurée après échec du suivi.", {
-            demande: demande.id,
-            erreur: erreurRetour.message,
-          });
-        }
-      }
-      console.error("[mgs-agence] Evénement de suivi non écrit.", erreurEvenement.message);
+    const ecrit = await ecrireTransition<LigneDemande>(
+      supabase,
+      demande,
+      { type: "agent", id: agent.userId, libelle: agent.libelle },
+      {
+        ...valeursPour(charge, demande, maintenant),
+        evenement: TRANSITIONS[charge.action].evenement,
+        detail: detailPour(charge, demande),
+        colonnes: COLONNES_DEMANDE_AGENT,
+        // Un reglement ne s'enregistre que sur une demande encore impayee.
+        controles:
+          charge.action === "marquer_payee" ? [{ colonne: "is_paid", valeur: false }] : undefined,
+      },
+    );
+    if (!ecrit.ok) {
       return {
         ok: false,
-        statut: 503,
-        message: "Le suivi de la demande n’a pas pu être écrit : l’action a été annulée.",
+        statut: ecrit.statut,
+        message: MESSAGE_ACTION_AGENT[ecrit.raison],
         ids: [demande.id],
       };
     }
-
-    maj.push(enregistree);
+    maj.push(ecrit.ligne);
   }
 
   return { ok: true, demandes: maj };
+}
+
+/**
+ * Messages d'echec d'une action d'agent, raison par raison.
+ *
+ * « La demande a ete modifiee entre-temps » n'est pas une panne : c'est un acces
+ * concurrent, et l'agent doit recharger pour voir l'etat que l'autre a laisse.
+ * C'est aussi pourquoi le suivi manquant se dit comme une action annulee : rien
+ * n'a ete fait, et c'est vrai.
+ */
+const MESSAGE_ACTION_AGENT: Record<EchecEcriture, string> = {
+  maj: "La demande n’a pas pu être modifiée.",
+  concurrent: "La demande a été modifiée entre-temps. Rechargez-la avant de réessayer.",
+  suivi: "Le suivi de la demande n’a pas pu être écrit : l’action a été annulée.",
+};
+
+/**
+ * Messages d'echec d'une reponse de client, raison par raison.
+ *
+ * Meme mecanisme que pour l'agent, autre ton : le client n'a pas de dossier a
+ * rouvrir, il a appuye sur un bouton. Un suivi qui n'a pas pu etre ecrit doit
+ * donc dire que SA reponse n'a pas ete enregistree — c'est vrai, le statut a
+ * ete remis — et non lui laisser croire qu'elle a ete prise en compte.
+ */
+const MESSAGE_REPONSE_CLIENT: Record<EchecEcriture, string> = {
+  maj: "Votre réponse n’a pas pu être enregistrée. Réessayez dans un instant.",
+  concurrent: "Cette demande vient d’être modifiée. Rechargez-la pour voir où elle en est.",
+  suivi: "Le suivi de la demande n’a pas pu être écrit : votre réponse n’a pas été enregistrée.",
+};
+
+/** Reponse d'un client a un devis : `accepte` ou `refuse`. */
+export type ReponseClient = "accepte" | "refuse";
+
+/** Action d'agent a laquelle equivaut chaque reponse possible d'un client. */
+const ACTION_REPONSE: Record<ReponseClient, Action> = {
+  accepte: "accepter",
+  refuse: "refuser",
+};
+
+export type ResultatReponseClient =
+  | { ok: true; demande: LigneDemandeContrat }
+  | { ok: false; statut: 404 | 409 | 503; message: string };
+
+/**
+ * Enregistre la reponse d'un client a une demande : il accepte le devis, ou il
+ * le refuse.
+ *
+ * Un point l'en rapproche d'une action d'agent, et trois la separent.
+ *
+ * Ce qui l'en rapproche : la transition vient de `TRANSITIONS`, l'ecriture et
+ * son retour arriere de `ecrireTransition`. Un client qui accepte et un agent qui
+ * accepte pour lui aboutissent au meme statut et au meme evenement, donc personne
+ * ne peut les distinguer dans le dossier — ce qui est bien le but.
+ *
+ * Ce qui la separe :
+ *
+ *  - la lecture porte sur l'espace ET sur la boutique. Une demande d'un autre
+ *    espace, ou d'une autre boutique du meme espace, n'existe pas pour cet
+ *    appelant : la reponse est la meme que pour un identifiant fabrique, parce
+ *    qu'elle ne doit pas laisser deviner qu'une autre existe. La cle de site
+ *    n'ouvre aucun acces au metier agent, c'est la seule porte possible ici ;
+ *  - l'acteur enregistre est le client. `actor_id` reste `null`, parce qu'une cle
+ *    de site identifie une boutique et non une personne, et `actor_label` prend
+ *    le nom porte par la demande — dont la base garantit qu'il fait au moins un
+ *    caractere et au plus cent vingt, la colonne l'exigeant aussi ;
+ *  - le `detail` est le motif du client, tel qu'il l'a ecrit, ou rien. Aucune
+ *    phrase d'agent ne vient le completer : « Devis accepte » ecrit par
+ *    l'agence sur une reponse du client ne serait pas vrai.
+ */
+export async function appliquerReponseClient(
+  supabase: SupabaseClient,
+  tenantId: string,
+  siteId: string,
+  id: string,
+  reponse: ReponseClient,
+  motif: string | null,
+): Promise<ResultatReponseClient> {
+  const { data, error } = await supabase
+    .from("agency_requests")
+    .select(COLONNES_DEMANDE)
+    .eq("id", id)
+    .eq("tenant_id", tenantId)
+    .eq("site_id", siteId)
+    .maybeSingle();
+  if (error) {
+    console.error("[mgs-api] Demande illisible.", error.message);
+    return {
+      ok: false,
+      statut: 503,
+      message: "Votre demande est momentanément indisponible.",
+    };
+  }
+  if (!data) return { ok: false, statut: 404, message: "Demande introuvable." };
+
+  // La ligne est relue avec les colonnes de la boutique, et non avec celles de la
+  // file de l'agent : cette route se serialise comme la liste des demandes du
+  // client, donc c'est cette forme-ligne qui doit revenir.
+  const demande = data as unknown as LigneDemandeContrat;
+
+  const action = ACTION_REPONSE[reponse];
+  const transition = TRANSITIONS[action];
+  // Le refus se dit avec le libelle que le CLIENT lit pour cet etat, et non avec
+  // celui de l'agent : « En attente du client » ne parle a personne du cote d'une
+  // boutique. Le refus vient de la table, donc il ne peut pas dire autre chose que
+  // ce qu'elle autorise.
+  if (!transition.depuis.includes(demande.status)) {
+    return {
+      ok: false,
+      statut: 409,
+      message: transition.impossible(libelleStatut(demande.status, "client")),
+    };
+  }
+
+  const ecrit = await ecrireTransition<LigneDemandeContrat>(
+    supabase,
+    demande,
+    { type: "client", id: null, libelle: demande.requester_name },
+    {
+      ...valeursDeStatut(action, demande),
+      evenement: transition.evenement,
+      detail: motif,
+      colonnes: COLONNES_DEMANDE,
+    },
+  );
+  if (!ecrit.ok) {
+    return { ok: false, statut: ecrit.statut, message: MESSAGE_REPONSE_CLIENT[ecrit.raison] };
+  }
+
+  return { ok: true, demande: ecrit.ligne };
 }

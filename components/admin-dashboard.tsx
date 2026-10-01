@@ -1,249 +1,281 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AdminBillingPanel, type Facturation } from "./admin-billing";
-import { AdminAgencyPanel, type AgencyOffer } from "./admin-agency";
+import { Confirmation, FileMessages } from "@/components/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-// L'onglet agence vit dans son propre fichier. Ces re-exports gardent
-// l'import unique pour les rares appelants qui cherchaient ces types ici.
-// `AgencySettings` a disparu : l'identite de l'agence n'est plus lue que
-// par `/api/admin/agency/config`, qui en est aussi le seul ecrivain.
+import styles from "./admin-dashboard.module.css";
+import { AdminAgencyPanel } from "./admin-agency";
+import { AdminJournal } from "./admin-journal";
+import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
+import { AdminRegistre } from "./admin-registre";
+import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
+import { CHAMP_RECHERCHE_GLOBALE, useRaccourciRecherche } from "./admin/clavier";
+import {
+  FILTRES_ESPACES_DEFAUT,
+  FILTRES_SITES_DEFAUT,
+  KINDS_CREATION_UNIQUE,
+  SECTIONS_PAR_KIND,
+  SECTIONS_PAR_ONGLET,
+  TOUTES_SECTIONS,
+  type Dashboard,
+  type EtatFacturation,
+  type Section,
+  type Tab,
+} from "./admin/contrat";
+import { bornerPage, demanderSections, type FiltresEcran } from "./admin/donnees";
+import { patcherFiltres, useConfirmation, useFileMessages } from "./admin/etats";
+import { NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
+import { PanneauAdmins } from "./admin/registre-admins";
+import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
+import { PanneauCommerce } from "./admin/panneau-commerce";
+import { PanneauDemandes } from "./admin/panneau-demandes";
+import { PanneauFacturation } from "./admin/panneau-facturation";
+import { PanneauSites } from "./admin/tableau-sites";
+
+// Ces re-exports gardent l'import unique pour les rares appelants qui cherchaient
+// ces types ici. `AgencySettings` a disparu : l'identite de l'agence n'est plus
+// lue que par `/api/admin/agency/config`, qui en est aussi le seul ecrivain.
 export type { AgencyOffer, AgencyOfferDraft } from "./admin-agency";
 
-type Tenant = { id: string; slug: string; name: string; status: "active" | "suspended"; created_at: string };
-// `joignable` et `actif` viennent tous deux de l'API, qui execute le test. Le
-// navigateur ne recalcule rien : une deuxieme regle ici finirait par diverger de
-// celle du serveur, et c'est precisement ce qui faisait dire « hors ligne » a une
-// boutique fonctionnelle.
-type Site = {
-  id: string; name: string; tenant_id: string; key_id: string | null;
-  template_version: string; last_seen_at: string | null;
-  // Deux mesures distinctes : `joignable` vient d'un test reel de l'adresse
-  // publique, `actif` d'un appel recent a l'API. Les confondre faisait
-  // announcee hors ligne des boutiques sans visite.
-  url: string | null; probed_at: string | null;
-  joignable: "joignable" | "injoignable" | "inconnu"; actif: boolean;
-};
-type Lead = { id: string; name: string; email: string; phone: string | null; message: string; status: string; created_at: string };
-type Ticket = {
-  id: string; site_id: string; site_name: string; requester_name: string;
-  requester_email: string; category: string; subject: string; message: string; status: string; created_at: string;
-};
-type Announcement = {
-  id: string; title: string; body: string; severity: "info" | "warning" | "critical";
-  target_site_ids: string[] | null; starts_at: string; ends_at: string | null;
-};
-type RosterEntry = {
-  tenant_id: string; slug: string; tenant_name: string; tenant_status: string;
-  user_id: string | null; email: string | null; role: string | null;
-  confirmed: boolean | null; joined_at: string | null;
-};
-type Dashboard = {
-  admin_email: string; tenants: Tenant[]; sites: Site[]; leads: Lead[]; tickets: Ticket[];
-  announcements: Announcement[];
-  offres: AgencyOffer[] | null;
-  commerce: { tenant_id: string; slug: string; products: number; orders: number }[];
-  admins: RosterEntry[];
-  billing: Facturation | null;
-  metrics: { active_tenants: number; live_sites: number; open_leads: number; open_tickets: number };
-  billing_configured: boolean;
-};
-type Tab = "sites" | "commerce" | "support" | "announcements" | "agency" | "admins" | "billing";
-
-const tabs: { id: Tab; label: string }[] = [
-  { id: "sites", label: "Clients & sites" },
-  // L'agence vient aussitot apres les clients : c'est la vitrine que le
-  // proprietaire vend, pas un reglage de plus. Elle etait empilee en dernier,
-  // ou personne ne la trouvait.
-  { id: "agency", label: "Mon agence" },
-  { id: "commerce", label: "Boutiques" },
-  { id: "support", label: "Demandes" },
-  { id: "announcements", label: "Annonces" },
-  { id: "billing", label: "Facturation" },
-  { id: "admins", label: "Administrateurs" },
-];
-
 /**
- * Kinds que le serveur n'accepte qu'en POST : ils n'apparaissent que dans
- * `createSchema`. Tout le reste est une modification, y compris `billing_settings`
- * et `agency`, qui n'ont pas d'identifiant propre.
+ * Le centre de controle.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI CE FICHIER N'EST PLUS QU'UN ASSEMBLAGE
+ * ---------------------------------------------------------------------------
+ * Il faisait 1 475 lignes, dont sept colonnes de sept onglets, deux listes
+ * paginees, sept confirmations, quatre bandeaux de mesures et les regles de tri
+ * et de raccourcis. Ce qui restait ici apres le decoupage tient en une liste :
+ *
+ *   - l'etat des DEUX listes paginees, partage par quatre onglets ;
+ *   - le choix de l'onglet, et le moment ou ses sections sont lues ;
+ *   - les mutations, avec la liste des sections a relire apres chacune ;
+ *   - la session : expiration et deconnexion.
+ *
+ * Tout le reste a une regle de nommage unique, un etat unique ou un contrat
+ * serveur : `contrat.ts` pour les types et les bornes, `affichage.tsx` pour la
+ * maniere de nommer une valeur, `donnees.ts` pour l'URL et l'annulation,
+ * `etats.ts` pour la file de messages et les confirmations, `clavier.ts` pour le
+ * raccourci, et un module par panneau.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUI EST DELIBEREMENT ABSENT
+ * ---------------------------------------------------------------------------
+ * Les devis et les tickets ne sont pas pagines — l'API les limite a cinquante
+ * lignes et ne renvoie aucun total de fenetre. Le tableau de bord ne pretendra
+ * donc pas les paginer : il affiche le compte exact des mesures, dit combien de
+ * lignes la fenetre montre, et explique que la fenetre glisse quand on traite ce
+ * qu'elle contient. Voir `panneau-demandes.tsx`.
  */
-const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
-
-function displayDate(value: string | null) {
-  return value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Jamais";
-}
-
-/**
- * Etat d'une boutique, en trois mots et non deux.
- *
- * L'ancien badge disait « hors ligne » pour une boutique qui n'avait pas eu de
- * visite depuis deux heures alors que son site répondait parfaitement. C'est le
- * genre d'etat qui fait perdre confiance dans une console pour rien, et qui
- * finit par ne plus etre lu du tout.
- *
- *   Joignable  l'adresse repond, la boutique est en service.
- *   Sans visite  repond, mais personne ne s'y connecte depuis un moment.
- *   Injoignable  l'adresse ne repond plus. La, c'est une panne.
- *   Inconnu     aucune adresse enregistree : on ne peut pas conclure.
- */
-function etatSiteBadge(site: Site) {
-  if (site.joignable === "injoignable") return <span className="badge danger">Ne repond pas</span>;
-  if (site.joignable === "inconnu") return <span className="badge muted-badge">Adresse inconnue</span>;
-  // Le site repond, c'est ce qui compte pour un client qui essaie d'y aller.
-  // Le silence de l'API est une information, pas une alerte : on l'affiche dans
-  // la colonne voisine, avec sa date, plutot que dans le verdict.
-  return <span className="badge good">En service</span>;
-}
-
-/**
- * Nomination des administrateurs, espace par espace.
- *
- * Deux Portee distinctes, et il ne faut pas les confondre :
- *
- *  - la nomination ci-dessous donne l'acces a UN espace. Elle n'ouvre rien
- *    dans les autres ;
- *  - l'administrateur MGS (vous) garde l'ac partout, par le registre de la
- *    plateforme, et ce registre n'est pas modifiable depuis cet onglet. En
- *    retirer quelqu'un d'ici ne vous retire donc rien.
- */
-function AdminPanel({
-  rows,
-  adminEmail,
-  busy,
-  onNomme,
-  onRetire,
-}: {
-  rows: RosterEntry[];
-  adminEmail: string;
-  busy: boolean;
-  onNomme: (tenantId: string, email: string, role: "admin" | "customer") => Promise<boolean>;
-  onRetire: (tenantId: string, userId: string) => Promise<boolean>;
-}) {
-  const [email, setEmail] = useState<Record<string, string>>({});
-  const [role, setRole] = useState<Record<string, "admin" | "customer">>({});
-
-  // Un espace sans aucun administrateur se signale de lui-meme : la ligne
-  // existe, mais vide. Sans cela, un espace sans personne se ferait oublier.
-  const espaces = Array.from(
-    rows.reduce((acc, row) => acc.set(row.tenant_id, { id: row.tenant_id, slug: row.slug, nom: row.tenant_name, statut: row.tenant_status }), new Map<string, { id: string; slug: string; nom: string; statut: string }>()).values(),
-  );
-
-  return (
-    <section className="support-grid">
-      <article className="panel">
-        <h2>Qui peut administrer</h2>
-        <p className="muted">
-          Vous ({adminEmail}) restez administrateur de tous les espaces, quoi que
-          vous retiriez d’ici. Les personnes nommées ici n’accèdent qu’à l’espace
-          indiqué.
-        </p>
-        <p className="notice">
-          Nommer quelqu’un qui n’a pas encore de compte en crée un. La personne
-          devra ouvrir un lien de connexion une première fois pour l’activer.
-        </p>
-      </article>
-
-      {espaces.map((espace) => {
-        const membres = rows.filter((row) => row.tenant_id === espace.id && row.user_id);
-        const key = `${espace.id}|${espace.slug}`;
-        return (
-          <article className="panel" key={espace.id}>
-            <h2>{espace.nom} <span className="badge muted-badge">{membres.length} membre(s)</span></h2>
-            {espace.statut !== "active" && <p className="notice warning">Cet espace est suspendu.</p>}
-
-            {membres.length ? (
-              <div className="actions" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
-                {membres.map((membre) => (
-                  <div key={membre.user_id!} className="actions" style={{ justifyContent: "space-between" }}>
-                    <span>
-                      {membre.email}
-                      {" · "}
-                      {membre.role === "admin" ? "administrateur" : "client"}
-                      {membre.confirmed ? "" : " · compte non activé"}
-                    </span>
-                    <button
-                      className="text-button danger"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(`Retirer ${membre.email} de ${espace.nom} ?`)) {
-                          void onRetire(espace.id, membre.user_id!);
-                        }
-                      }}>
-                      Retirer
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="muted">Personne pour l’instant. L’administrateur MGS reste seul à y accéder.</p>
-            )}
-
-            <form
-              className="stack"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const adresse = (email[key] ?? "").trim();
-                if (!adresse) return;
-                void onNomme(espace.id, adresse, role[key] ?? "admin");
-                setEmail((current) => ({ ...current, [key]: "" }));
-              }}>
-              <label htmlFor={`email-${key}`}>Nommer quelqu’un</label>
-              <input
-                id={`email-${key}`}
-                type="email"
-                required
-                maxLength={254}
-                placeholder="prenom.nom@exemple.com"
-                value={email[key] ?? ""}
-                onChange={(event) => setEmail((current) => ({ ...current, [key]: event.target.value }))}
-              />
-              <label htmlFor={`role-${key}`}>Droit</label>
-              <select
-                id={`role-${key}`}
-                value={role[key] ?? "admin"}
-                onChange={(event) => setRole((current) => ({ ...current, [key]: event.target.value as "admin" | "customer" }))}>
-                <option value="admin">Administrateur de l’espace</option>
-                <option value="customer">Client</option>
-              </select>
-              <button type="submit" disabled={busy}>Nommer</button>
-            </form>
-          </article>
-        );
-      })}
-    </section>
-  );
-}
 
 export function AdminDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [charge, setCharge] = useState(true);
   const [expiree, setExpiree] = useState(false);
   const [tab, setTab] = useState<Tab>("sites");
-  const [notice, setNotice] = useState("");
+  const [rafraichit, setRafraichit] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [announcementTitle, setAnnouncementTitle] = useState("");
-  const [announcementBody, setAnnouncementBody] = useState("");
-  const [announcementSeverity, setAnnouncementSeverity] = useState<Announcement["severity"]>("info");
 
-  // La session vit dans un cookie `httpOnly` : le navigateur ne la lit pas et
-  // n'a donc aucun jeton a envoyer. `/api/admin` lit le cookie et le navigateur
-  // le joint automatiquement a la requete. C'est ce qui rend la session
-  // insensible au vol par un script injecte dans la page.
-  const loadDashboard = useCallback(async () => {
-    const response = await fetch("/api/admin", { cache: "no-store" });
-    const result = await response.json().catch(() => null);
+  /**
+   * Les deux listes paginees, et leur etat de tri.
+   *
+   * Le tri vit dans le meme objet que la pagination et la recherche, donc il
+   * change de page comme eux et survit au changement d'onglet : une liste triee
+   * par « Dernier appel » qui se remettrait par ordre de nom au passage sur un
+   * autre onglet serait un bug d'etat, pas un detail d'affichage.
+   */
+  const [filtresSites, setFiltresSites] = useState(FILTRES_SITES_DEFAUT);
+  const [filtresEspaces, setFiltresEspaces] = useState(FILTRES_ESPACES_DEFAUT);
 
-    if (response.status === 401) {
-      setExpiree(true);
-      setDashboard(null);
-      return;
-    }
-    if (!response.ok) throw new Error(result?.error ?? "Impossible de charger le tableau de bord.");
-    setExpiree(false);
-    setDashboard(result as Dashboard);
+  /** Recherche des demandes et des tickets : deux fenetres de l'API, pas deux files. */
+  const [rechercheDemandes, setRechercheDemandes] = useState("");
+
+  /**
+   * Sections deja lues, pour ne pas les redemander a chaque aller-retour.
+   *
+   * La page arrive avec `sites`, `tenants` et `metrics` — le contenu de l'onglet
+   * ouvert. Les six autres sections sont demandees la premiere fois que leur
+   * onglet s'ouvre : `support` ramene cinquante devis et cinquante tickets, que
+   * personne ne regarde pendant qu'on cherche une boutique.
+   */
+  const [lues, setLues] = useState<Set<Section>>(new Set());
+
+  /*
+   * Les mesures du bandeau, ou rien.
+   *
+   * Elles font partie de l'entete et ne dependent d'aucun onglet : elles sont
+   * lues avec la page d'arrivee, puis reprises par chaque relecture. `null` n'est
+   * donc pas une panne, c'est l'etat d'avant la reponse — et le bandeau affiche
+   * des « — » plutot que de disparaitre, pour que l'entete ne fasse pas sauter
+   * d'une rangee tout ce qui se trouve dessous.
+   */
+  const mesures = dashboard?.metrics ?? null;
+
+  const { messages, ajouter, retirer } = useFileMessages();
+  const { demande, enCours, demander, fermer, confirmer } = useConfirmation();
+
+  /**
+   * Numero de sequence des relectures.
+   *
+   * Deux pages demandees coup sur coup peuvent revenir dans l'ordre inverse.
+   * Sans ce garde, la reponse la plus lente ecraserait la plus recente, et
+   * l'administrateur verrait la page 1 alors qu'il a demande la page 3.
+   *
+   * Il accompagne `AbortController` sans le remplacer : une reponse deja
+   * livree par le navigateur n'est plus annulable, et seul ce numero dit si elle
+   * est encore celle qu'on attendait.
+   */
+  const sequence = useRef(0);
+  const annulation = useRef<AbortController | null>(null);
+
+  /**
+   * La lecture courante, exposee a l'effet de changement d'onglet.
+   *
+   * L'effet ne doit se redeclencher que sur un changement d'onglet, mais il a
+   * besoin de la fonction la plus recente : la garder dans une reference evite
+   * de la mettre en dependance, ce qui ferait relire les sections d'un onglet a
+   * chaque frappe dans un filtre. Elle est posee dans un effet, declare AVANT
+   * celui qui s'en sert : les effets de rendu dans l'ordre de declaration.
+   */
+  const lireRef = useRef<((sections?: Section[]) => Promise<void>) | null>(null);
+
+  /**
+   * L'onglet « Facturation » disparait quand la section a repondu que les tables
+   * de facturation n'existent pas dans cette base.
+   *
+   * Tant que la section n'est pas lue, l'onglet reste visible : le cacher
+   * pendant la lecture ferait disparaitre puis revenir un onglet sous le curseur,
+   * et l'operateur enverrait un message sur un panneau qu'il n'a jamais ouvert.
+   */
+  const etatFacturation: EtatFacturation =
+    !dashboard || !lues.has("billing")
+      ? "inconnue"
+      : dashboard.billing === null
+        ? "absente"
+        : "configuree";
+
+  /**
+   * L'onglet reellement affiche.
+   *
+   * L'onglet choisi peut etre celui de la facturation quand la section finit par
+   * dire que les tables n'existent pas : on afficherait alors un panneau vide
+   * sous une navigation qui ne montre aucun onglet actif. La correction est
+   * DERIVEE et non ecrite dans un etat — corriger l'onglet dans un effet
+   * provoquerait un second rendu, et le contenu clignoterait entre les deux.
+   *
+   * La meme regle couvre le registre : un compte sans le niveau requis ne voit
+   * pas l'onglet, donc ne peut pas y rester. `tab` reste intact dans les deux
+   * cas : si la facturation redevient lisible ou si le role change, l'onglet
+   * choisi revient la ou l'operateur l'avait mis.
+   */
+  const role = dashboard?.admin_role ?? "lecture";
+  const visibles = ongletsVisibles(etatFacturation, role);
+  const onglet = visibles.some((item) => item.id === tab) ? tab : "sites";
+
+  /**
+   * Un resultat de recherche globale est un onglet a ouvrir.
+   *
+   * Le composant de recherche ne connait pas la console et ne change donc aucun
+   * onglet : il rend le resultat, la console decide. Le focus suit le changement,
+   * sans quoi un resultat choisi au clavier deposerait la personne sur un panneau
+   * qu'elle voit mais dans lequel elle n'est pas — elle devrait alors tabuler
+   * depuis le bandeau pour retrouver sa place.
+   */
+  const ouvrirDepuisRecherche = useCallback((resultat: ResultatRecherche) => {
+    setTab(resultat.onglet);
+    requestAnimationFrame(() => {
+      document.getElementById(`panneau-${resultat.onglet}`)?.focus();
+    });
   }, []);
+
+  useRaccourciRecherche(onglet);
+
+  /**
+   * Lire des sections, ou l'ecran entier.
+   *
+   * La session vit dans un cookie `httpOnly` : le navigateur ne la lit pas et n'a
+   * donc aucun jeton a envoyer. `/api/admin` lit le cookie et le navigateur le
+   * joint automatiquement a la requete. C'est ce qui rend la session insensible au
+   * vol par un script injecte dans la page.
+   */
+  const lire = useCallback(
+    async (sections?: Section[]) => {
+      const maSequence = (sequence.current += 1);
+      // La lecture precedente est abandonnee : dix mille sites filtres par
+      // douze fois pendant qu'on tape feraient douze requetes, dont onze pour un
+      // resultat que personne ne verra.
+      annulation.current?.abort();
+      const controleur = new AbortController();
+      annulation.current = controleur;
+      setRafraichit(true);
+      try {
+        const filtres: FiltresEcran = { sites: filtresSites, espaces: filtresEspaces };
+        const reponse = await demanderSections(filtres, sections, controleur.signal);
+        // Une reponse perimee ne touche pas l'ecran : voir `sequence`.
+        if (maSequence !== sequence.current) return;
+
+        if (!reponse.ok) {
+          if (reponse.sessionExpiree) {
+            setExpiree(true);
+            setDashboard(null);
+          } else {
+            ajouter("rouge", reponse.message);
+          }
+          return;
+        }
+
+        setExpiree(false);
+        setDashboard((actuel) => {
+          // Une lecture ciblee ne renvoie que les sections qu'elle a relues : le
+          // reste de l'ecran est conserve tel quel, donc passer un ticket a
+          // « resolu » ne fait pas clignoter la liste des boutiques.
+          if (!actuel) return reponse.corps as Dashboard;
+          return { ...actuel, ...reponse.corps };
+        });
+        setLues((actuelles) => {
+          const reunies = new Set(actuelles);
+          for (const section of sections ?? TOUTES_SECTIONS) reunies.add(section);
+          return reunies;
+        });
+
+        /*
+         * Une page hors des bornes n'est pas une erreur cote serveur : elle
+         * revient vide, et l'enveloppe renvoie la page telle qu'elle a ete
+         * demandee. L'ecran la ramene donc a la derniere page qui existe — une
+         * relecture de plus, puis la liste est juste. Sans cela, une liste qui a
+         * retreci entre deux lectures afficherait un tableau vide sous une
+         * pagination a la page 87 de 3.
+         */
+        const sitesRecus = reponse.corps.sites?.pagination;
+        if (sitesRecus && sitesRecus.page > sitesRecus.pages) {
+          const page = bornerPage(sitesRecus.page, sitesRecus.pages);
+          setFiltresSites((actuels) => ({ ...actuels, page }));
+        }
+        const espacesRecus = reponse.corps.tenants?.pagination;
+        if (espacesRecus && espacesRecus.page > espacesRecus.pages) {
+          const page = bornerPage(espacesRecus.page, espacesRecus.pages);
+          setFiltresEspaces((actuels) => ({ ...actuels, page }));
+        }
+      } catch (erreur) {
+        // Une annulation n'est pas une erreur : la lecture qu'elle a interrompue
+        // est celle d'un filtre plus recent, dont le resultat va la remplacer.
+        if (erreur instanceof DOMException && erreur.name === "AbortError") return;
+        ajouter("rouge", erreur instanceof Error ? erreur.message : "Chargement impossible.");
+      } finally {
+        if (maSequence === sequence.current) setRafraichit(false);
+      }
+    },
+    [ajouter, filtresEspaces, filtresSites],
+  );
+
+  useEffect(() => {
+    lireRef.current = lire;
+  }, [lire]);
+
+  // La lecture est interrompue au demontage : sans cela, la reponse arriverait
+  // apres le remplacement de `/` par la page de connexion et tenterait de
+  // poser un etat sur un composant qui n'existe plus.
+  useEffect(() => () => annulation.current?.abort(), []);
 
   useEffect(() => {
     let active = true;
@@ -251,9 +283,7 @@ export function AdminDashboard() {
     // qu'apres la reponse du reseau, jamais pendant le rendu de l'effet.
     const charger = async () => {
       try {
-        await loadDashboard();
-      } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "Chargement impossible.");
+        await lire(["metrics", ...SECTIONS_PAR_ONGLET.sites]);
       } finally {
         if (active) setCharge(false);
       }
@@ -262,69 +292,143 @@ export function AdminDashboard() {
     return () => {
       active = false;
     };
-  }, [loadDashboard]);
+  }, [lire]);
 
-  async function apiRequest(method: "PATCH" | "POST" | "DELETE", body: Record<string, unknown>) {
-    setBusy(true);
-    setNotice("");
-    try {
-      const response = await fetch("/api/admin", {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const result = await response.json().catch(() => null);
-      if (response.status === 401) {
-        setExpiree(true);
-        throw new Error("Session expirée. Reconnectez-vous.");
+  /**
+   * Un onglet n'est demande qu'une fois.
+   *
+   * L'effet ne depend que de l'onglet et des sections lues : les deux autres
+   * entrees entraineraient une lecture par frappe dans un filtre — c'est
+   * exactement ce que la reference evite. Le garde des sections lues empeche
+   * surtout la boucle : lire declare les sections lues, ce qui redeclenche
+   * l'effet, qui relirait donc la page entiere apres chaque onglet ouvert.
+   */
+  useEffect(() => {
+    const lire_ = lireRef.current;
+    if (!lire_) return;
+    const sections = SECTIONS_PAR_ONGLET[onglet].filter((section) => !lues.has(section));
+    if (sections.length) void lire_(sections);
+  }, [lues, onglet]);
+
+  /** Un filtre pose ramene a la premiere page : la page 5 d'une liste filtree est vide. */
+  function patcherSites(patch: Partial<typeof filtresSites>) {
+    setFiltresSites((actuels) => patcherFiltres(actuels, patch));
+  }
+
+  /** Le meme patch sur la liste des espaces, partagee par quatre onglets. */
+  function patcherEspaces(patch: Partial<typeof filtresEspaces>) {
+    setFiltresEspaces((actuels) => patcherFiltres(actuels, patch));
+  }
+
+  /**
+   * Une ecriture, puis la relecture de ce qu'elle a change.
+   *
+   * `sections` dit ce qui doit revenir. Sans elle, chaque clic relisait toute la
+   * plateforme, et dix tickets corriges relisaient dix fois la base entiere.
+   * Avec elle, l'administrateur voit quand meme le resultat de son action : on
+   * recharge sa liste, pas seulement l'onglet courant, et la ligne qu'il vient
+   * de modifier est donc celle qu'il voit.
+   *
+   * Elle rend `true` ou `false`, comme avant : c'est la forme que testes dix
+   * appels sur douze. Une ecriture rend EN OUTRE un corps utile — le numero
+   * d'une facture emise, par exemple — et ce second chemin ne sert qu'ici.
+   */
+  const ecrire = useCallback(
+    async (
+      methode: "PATCH" | "POST" | "DELETE",
+      corps: Record<string, unknown>,
+      sections: Section[],
+    ): Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }> => {
+      setBusy(true);
+      try {
+        const response = await fetch("/api/admin", {
+          method: methode,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(corps),
+        });
+        const resultat = await response.json().catch(() => null);
+        if (response.status === 401) {
+          setExpiree(true);
+          throw new Error("Session expirée. Reconnectez-vous.");
+        }
+        if (!response.ok) throw new Error(resultat?.error ?? "Opération non effectuée.");
+        await lire(sections);
+        return {
+          ok: true,
+          corps:
+            resultat && typeof resultat === "object" && !Array.isArray(resultat)
+              ? (resultat as Record<string, unknown>)
+              : null,
+        };
+      } catch (erreur) {
+        ajouter("rouge", erreur instanceof Error ? erreur.message : "Opération non effectuée.");
+        return { ok: false, corps: null };
+      } finally {
+        setBusy(false);
       }
-      if (!response.ok) throw new Error(result?.error ?? "Opération non effectuée.");
-      await loadDashboard();
-      return true;
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Opération non effectuée.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    },
+    [ajouter, lire],
+  );
+
+  /** Ecriture dont la seule information utile est « c'est fait ». */
+  const ecrireSimple = useCallback(
+    async (methode: "PATCH" | "POST" | "DELETE", corps: Record<string, unknown>, sections: Section[], succes?: string) => {
+      const reponse = await ecrire(methode, corps, sections);
+      if (reponse.ok && succes) ajouter("vert", succes);
+      return reponse.ok;
+    },
+    [ajouter, ecrire],
+  );
+
+  /**
+   * Le choix de la methode ne se deduit PAS de la presence d'un `id` : c'est le
+   * `kind` qui le dit. Le deduire de l'identifiant rendait le reglage de
+   * facturation injoignable : il n'a pas d'identifiant propre, donc il partait en
+   * POST, alors que le serveur ne l'accepte qu'en PATCH. Le bouton etait refuse a
+   * chaque clic, sans message.
+   *
+   * La regle est deduite des schemas serveur eux-memes : `announcement` et
+   * `site_admin` n'existent que dans `createSchema`. `offer` existe dans les
+   * deux, et se distingue alors par son `id`. Les autres kinds sont des
+   * modifications, avec ou sans identifiant.
+   */
+  function methodeDe(corps: Record<string, unknown>): "POST" | "PATCH" {
+    const kind = String(corps.kind ?? "");
+    return KINDS_CREATION_UNIQUE.has(kind) || (kind === "offer" && !corps.id) ? "POST" : "PATCH";
   }
 
-
-  async function createAnnouncement(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!dashboard) return;
-    const created = await apiRequest("POST", {
-      kind: "announcement",
-      title: announcementTitle,
-      body: announcementBody,
-      severity: announcementSeverity,
-      target_site_ids: null,
-      ends_at: null,
-    });
-    if (created) {
-      setAnnouncementTitle("");
-      setAnnouncementBody("");
-    }
+  /** Sections a relire apres une ecriture de ce `kind`. */
+  function sectionsDe(corps: Record<string, unknown>): Section[] {
+    return SECTIONS_PAR_KIND[String(corps.kind ?? "")] ?? TOUTES_SECTIONS;
   }
 
-  async function nommerAdmin(tenantId: string, email: string, role: "admin" | "customer") {
-    const reussi = await apiRequest("POST", { kind: "site_admin", tenant_id: tenantId, email, role });
-    if (reussi) setNotice(`${email} a été nommé sur cet espace.`);
-    return reussi;
+  /** Sections reellement necessaires au contenu de l'onglet ouvert. */
+  function sectionsOuvertes(): Section[] {
+    return SECTIONS_PAR_ONGLET[onglet].filter((section) => !lues.has(section));
   }
 
-  async function retirerAdmin(tenantId: string, userId: string) {
-    return apiRequest("DELETE", { kind: "site_admin", tenant_id: tenantId, user_id: userId });
+  /** Relire tout ce que l'onglet ouvert montre, mesures comprises. */
+  function rafraichir() {
+    void lire([...SECTIONS_PAR_ONGLET[onglet], "metrics"]);
   }
 
-  // La session est un cookie `httpOnly` : seule la route serveur peut
-  // l'effacer. `replace` et non `push` pour que le bouton « précédent » ne
-  // ramene pas au tableau de bord sur une session morte.
-  async function signOut() {
+  // La session est un cookie `httpOnly` : seule la route serveur peut l'effacer.
+  // `replace` et non `push` pour que le bouton « precedent » ne ramene pas au
+  // tableau de bord sur une session morte.
+  async function deconnexion() {
     setBusy(true);
     await fetch("/api/admin/deconnexion", { method: "POST" }).catch(() => null);
     window.location.replace("/connexion");
   }
+
+/**
+   * Un onglet qui disparait sous les doigts ne laisse pas l'ecran vide.
+   *
+   * L'onglet choisi peut etre celui de la facturation quand la section finit par
+   * dire que les tables n'existent pas : il faut alors revenir a un onglet qui
+   * existe, sinon le contenu reste vide et la navigation ne montre plus aucun
+   * onglet actif.
+   */
 
   // La garde porte sur `dashboard` et non sur une combinaison : c'est ce qui
   // permet a TypeScript de savoir que les donnees existent plus bas, sans
@@ -342,7 +446,6 @@ export function AdminDashboard() {
                 ? "Chargement du tableau de bord…"
                 : "Connexion requise."}
           </p>
-          {notice && <p className="notice" role="alert">{notice}</p>}
           {(expiree || !charge) && (
             /* Le formulaire de connexion vit sur sa propre page : `/connexion`.
                Le dupliquer ici obligerait le composant a manipuler la session
@@ -351,105 +454,325 @@ export function AdminDashboard() {
               <a className="button-secondary" href="/connexion">Recevoir mon lien de connexion</a>
             </p>
           )}
+          <FileMessages messages={messages} onEffacer={retirer} />
           <p className="auth-bas">Accès réservé à l’administrateur</p>
         </section>
       </main>
     );
   }
 
+  const espaces = dashboard.tenants;
+  const sites = dashboard.sites;
+  const facturation = dashboard.billing;
+  // Un onglet dont les sections n'ont pas ete lues affiche un squelette, pas un
+  // tableau vide : une liste sans ligne se lit comme un resultat, pas comme une
+  // lecture en cours.
+  const chargement = rafraichit && sectionsOuvertes().length > 0;
+
   return (
     <main className="dashboard">
-      <header className="topbar">
-        <div className="topbar-titre">
-          <span className="marque-pastille" aria-hidden="true">M</span>
-          <div><p className="eyebrow">MINDGRAPHIXSOLUTION</p><h1>Centre de contrôle</h1></div>
+      {/*
+        UN SEUL conteneur collant pour le bandeau ET les onglets.
+
+        Les deux avaient besoin d'etre collants : le bandeau porte le titre et la
+        deconnexion, les onglets portent la navigation. Les rendre collants
+        separement obligerait a empiler deux `top`, donc a connaitre la hauteur du
+        premier — une valeur qui depend de la taille de police du navigateur,
+        donc impossible a ecrire une fois pour toutes en CSS. Un conteneur unique
+        rend la question sans objet : rien ne se chevauche, et l'ordre de lecture
+        reste titre puis navigation, comme il est a l'ecran.
+      */}
+      <div className="entete-collante">
+        <header className="topbar">
+          <div className="topbar-titre">
+            <span className="marque-pastille" aria-hidden="true">M</span>
+            <div>
+              <p className="eyebrow">MINDGRAPHIXSOLUTION</p>
+              <h1>Centre de contrôle</h1>
+            </div>
+          </div>
+          <div className="account">
+            <span>{dashboard.admin_email}</span>
+            <button
+              className={styles.boutonSecondaire}
+              type="button"
+              onClick={deconnexion}
+              disabled={busy}>
+              Déconnexion
+            </button>
+          </div>
+        </header>
+
+        {/*
+          La recherche globale est dans l'entete collante, et pas dans un onglet.
+
+          Elle est le seul moyen de trouver un client sans savoir dans quel onglet
+          il est : les six familles qu'elle interroge sont celle de la plateforme,
+          pas d'un panneau. Elle est ici plutot que dans un onglet pour deux
+          raisons — elle reste atteignable sans changer d'onglet, et `/` peut
+          toujours y revenir (voir `CHAMP_RECHERCHE_GLOBALE`), ce qui n'aurait pas
+          ete possible si elle avait disparu avec le contenu d'un onglet.
+
+          Le conteneur porte `data-champ-recherche` : c'est le contrat que le
+          raccourci cherche, et il n'a pas d'autre moyen de la viser puisque la
+          primitive d'interface genere son propre `id`.
+        */}
+        <div className={styles.barreRecherche} data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
+          {/*
+            `raccourci={false}` : le crochet `useRaccourciRecherche` est deja pose
+            et couvre tous les onglets, repli compris. Laissons les deux
+            ecouteurs, c'est la touche qui:focus deux fois sur la meme chose.
+          */}
+          <AdminRecherche onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
         </div>
-        <div className="account"><span>{dashboard.admin_email}</span><button className="button-secondary" onClick={signOut}>Déconnexion</button></div>
-      </header>
-      {notice && <p className="notice" role="status">{notice}</p>}
-      <section className="metrics">
-        <article className="metric"><span>Clients actifs</span><strong>{dashboard.metrics.active_tenants}</strong></article>
-        <article className="metric"><span>Sites en ligne</span><strong>{dashboard.metrics.live_sites}/{dashboard.sites.length}</strong></article>
-        <article className="metric"><span>Devis à traiter</span><strong>{dashboard.metrics.open_leads}</strong></article>
-        <article className="metric"><span>Tickets ouverts</span><strong>{dashboard.metrics.open_tickets}</strong></article>
-      </section>
-      {!dashboard.billing_configured && <p className="notice warning">La facturation et les abonnements ne sont pas encore paramétrés dans la base.</p>}
-      <nav className="tabs" aria-label="Sections du tableau de bord">
-        {tabs.map((item) => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}
-      </nav>
 
-      {tab === "sites" && (
-        <section className="panel">
-          <div className="panel-heading"><div><h2>Clients et sites</h2><p className="muted">État de liaison, activité récente et accès des boutiques.</p></div><button className="button-secondary" disabled={busy} onClick={() => void loadDashboard()}>Actualiser</button></div>
-          <div className="table-wrap"><table><thead><tr><th>Boutique</th><th>État</th><th>Adresse publique</th><th>Dernier appel</th><th>Version</th><th>Accès</th></tr></thead><tbody>
-            {dashboard.sites.map((site) => {
-              const tenant = dashboard.tenants.find((item) => item.id === site.tenant_id);
-              return <tr key={site.id}><td><strong>{site.name}</strong><small>{tenant?.name ?? "Client"} · {tenant?.slug ?? ""}</small></td><td>{etatSiteBadge(site)}</td><td>{site.url ? <a href={site.url} target="_blank" rel="noreferrer noopener">{site.url.replace(/^https?:\/\//, "")}</a> : <span className="muted">Adresse inconnue</span>}</td><td><span className={site.actif ? "" : "muted"}>{site.actif ? "Active" : "En attente de visite"}</span><small>Dernier appel {displayDate(site.last_seen_at)}</small></td><td>{site.template_version}</td><td><button className="text-button" disabled={busy} onClick={() => { const name = window.prompt("Nom affiché du site", site.name); if (name?.trim()) void apiRequest("PATCH", { kind: "site", id: site.id, name }); }}>Renommer</button></td></tr>;
-            })}
-            {!dashboard.sites.length && <tr><td colSpan={6}>Aucun site enregistré.</td></tr>}
-          </tbody></table></div>
-          <div className="tenant-list"><h3>Accès aux clients</h3>{dashboard.tenants.map((tenant) => <div className="tenant-row" key={tenant.id}><span><strong>{tenant.name}</strong><small>{tenant.slug}</small></span><span className={`badge ${tenant.status === "active" ? "good" : "muted-badge"}`}>{tenant.status === "active" ? "Actif" : "Suspendu"}</span><button className="text-button" disabled={busy} onClick={() => void apiRequest("PATCH", { kind: "tenant", id: tenant.id, status: tenant.status === "active" ? "suspended" : "active" })}>{tenant.status === "active" ? "Suspendre" : "Réactiver"}</button></div>)}</div>
-        </section>
+        <div className={styles.ligneOnglets}>
+          <NavigationOnglets
+            onglet={onglet}
+            facturation={etatFacturation}
+            role={role}
+            onChange={setTab}
+          />
+          {/*
+            Le rafraichissement est un BOUTON et pas seulement un `aria-busy`.
+            L'ecran relit ses sections a chaque filtre et chaque changement de
+            page, donc l'administrateur n'a pas de moyen de forcer une relecture
+            quand il soupconne que l'ecran ment — par exemple apres une panne
+            reseau qui aurait laisse une liste vide. Le libelle dit ce qui va se
+            passer, et l'etat `aria-busy` reste pose sur le panneau qu'il relit.
+          */}
+          <button
+            className={styles.boutonSecondaire}
+            type="button"
+            onClick={rafraichir}
+            disabled={rafraichit}
+            aria-busy={rafraichit}>
+            {rafraichit ? "Actualisation…" : "Actualiser"}
+          </button>
+        </div>
+      </div>
+
+      <FileMessages messages={messages} onEffacer={retirer} />
+
+      <BandeauMesures mesures={mesures} />
+      {mesuresIncompletes(mesures) && (
+        <p className="notice warning" role="alert">
+          Certaines mesures n’ont pas pu être comptées et s’affichent « — ». C’est une lecture
+          impossible, pas une plateforme vide : rechargez avant d’en tirer une conclusion.
+        </p>
       )}
-
-      {tab === "commerce" && (
-        <section className="panel">
-          <div className="panel-heading"><div><h2>Activité des boutiques</h2><p className="muted">Vue consolidée des catalogues et commandes du backend partagé.</p></div></div>
-          <div className="commerce-grid">{dashboard.commerce.map((shop) => <article className="commerce-card" key={shop.tenant_id}><p className="eyebrow">{shop.slug}</p><h3>{dashboard.tenants.find((tenant) => tenant.id === shop.tenant_id)?.name ?? shop.slug}</h3><div className="commerce-stats"><span><strong>{shop.products}</strong> produits</span><span><strong>{shop.orders}</strong> commandes</span></div><p className="muted">Pour modifier produits et commandes, utilisez l’administration de la boutique.</p></article>)}</div>
-        </section>
-      )}
-
-      {tab === "support" && (
-        <section className="support-grid">
-          <article className="panel"><h2>Devis du site vitrine</h2>{dashboard.leads.map((lead) => <div className="record" key={lead.id}><div className="record-title"><strong>{lead.name}</strong><span className="badge">{lead.status}</span></div><a href={`mailto:${lead.email}`}>{lead.email}</a>{lead.phone && <a className="record-phone" href={`tel:${lead.phone.replace(/[ .-]/g, "")}`}>{lead.phone}</a>}<p>{lead.message}</p><small>{displayDate(lead.created_at)}</small><select value={lead.status} disabled={busy} aria-label={`Statut du devis de ${lead.name}`} onChange={(event) => void apiRequest("PATCH", { kind: "lead", id: lead.id, status: event.target.value })}><option value="nouveau">Nouveau</option><option value="contacte">Contacté</option><option value="termine">Terminé</option></select></div>)}{!dashboard.leads.length && <p className="muted">Aucune demande de devis.</p>}</article>
-          <article className="panel"><h2>Tickets clients</h2>{dashboard.tickets.map((ticket) => <div className="record" key={ticket.id}><div className="record-title"><strong>{ticket.subject}</strong><span className="badge">{ticket.status}</span></div><p>{ticket.site_name} · {ticket.category}</p><a href={`mailto:${ticket.requester_email}`}>{ticket.requester_name}</a><p>{ticket.message}</p><small>{displayDate(ticket.created_at)}</small><select value={ticket.status} disabled={busy} aria-label={`Statut du ticket ${ticket.subject}`} onChange={(event) => void apiRequest("PATCH", { kind: "ticket", id: ticket.id, status: event.target.value })}><option value="ouvert">Ouvert</option><option value="en_cours">En cours</option><option value="resolu">Résolu</option></select></div>)}{!dashboard.tickets.length && <p className="muted">Aucun ticket client.</p>}</article>
-        </section>
+      {!dashboard.billing_configured && (
+        <p className="notice warning">La facturation et les abonnements ne sont pas encore paramétrés dans la base.</p>
       )}
 
-      {tab === "announcements" && (
-        <section className="support-grid">
-          <article className="panel"><h2>Publier une annonce</h2><p className="muted">L’annonce sera visible par les deux boutiques connectées.</p><form className="stack" onSubmit={createAnnouncement}><label htmlFor="announcement-title">Titre</label><input id="announcement-title" required minLength={3} maxLength={160} value={announcementTitle} onChange={(event) => setAnnouncementTitle(event.target.value)} /><label htmlFor="announcement-body">Message</label><textarea id="announcement-body" required minLength={3} maxLength={4000} rows={5} value={announcementBody} onChange={(event) => setAnnouncementBody(event.target.value)} /><label htmlFor="announcement-severity">Importance</label><select id="announcement-severity" value={announcementSeverity} onChange={(event) => setAnnouncementSeverity(event.target.value as Announcement["severity"])}><option value="info">Information</option><option value="warning">À surveiller</option><option value="critical">Urgent</option></select><button disabled={busy} type="submit">Publier aux boutiques</button></form></article>
-          <article className="panel"><h2>Annonces publiées</h2>{dashboard.announcements.map((announcement) => <div className="record" key={announcement.id}><div className="record-title"><strong>{announcement.title}</strong><span className="badge">{announcement.severity}</span></div><p>{announcement.body}</p><small>{displayDate(announcement.starts_at)}{announcement.ends_at ? ` · Fin ${displayDate(announcement.ends_at)}` : ""}</small><button className="text-button danger" disabled={busy} onClick={() => { if (window.confirm(`Supprimer l’annonce « ${announcement.title} » ?`)) void apiRequest("DELETE", { kind: "announcement", id: announcement.id }); }}>Supprimer</button></div>)}{!dashboard.announcements.length && <p className="muted">Aucune annonce publiée.</p>}</article>
-        </section>
-      )}
-      {tab === "admins" && (
-        <AdminPanel
-          rows={dashboard.admins ?? []}
-          adminEmail={dashboard.admin_email}
-          busy={busy}
-          onNomme={nommerAdmin}
-          onRetire={retirerAdmin}
-        />
-      )}
-
-      {tab === "billing" && dashboard.billing && (
-        <AdminBillingPanel
-          billing={dashboard.billing}
-          espaces={dashboard.tenants.map((t) => ({ id: t.id, name: t.name }))}
-          busy={busy}
-          onAction={(body) => {
-            // Le choix de la methode ne se deduit PAS de la presence d'un `id` :
-            // c'est le `kind` qui le dit. Le deduire de l'identifiant rendait le
-            // reglage de facturation injoignable : il n'a pas d'identifiant
-            // propre, donc il partait en POST, alors que le serveur ne l'accepte
-            // qu'en PATCH. Le bouton etait rejete a chaque clic, sans message.
-            //
-            // La regle est deduite des schemas serveur eux-memes : `announcement`
-            // et `site_admin` n'existent que dans `createSchema`. `offer` existe
-            // dans les deux, et se distingue alors par son `id`. Les autres kinds
-            // sont des modifications, avec ou sans identifiant.
-            const kind = String(body.kind ?? "");
-            return apiRequest(
-              KINDS_CREATION_UNIQUE.has(kind) || (kind === "offer" && !body.id) ? "POST" : "PATCH",
-              body,
-            );
-          }}
-        />
+      {onglet === "sites" && (
+        <PanneauOnglet id="sites" occupe={rafraichit}>
+          <PanneauSites
+            sites={sites.lignes}
+            pagination={sites.pagination}
+            filtres={filtresSites}
+            onFiltres={patcherSites}
+            espaces={espaces.lignes}
+            paginationEspaces={espaces.pagination}
+            filtresEspaces={filtresEspaces}
+            onFiltresEspaces={patcherEspaces}
+            busy={busy || rafraichit}
+            chargement={chargement}
+            onRenommer={(site, name) =>
+              ecrireSimple("PATCH", { kind: "site", id: site.id, name }, sectionsDe({ kind: "site" }), `« ${name} » renommé.`)
+            }
+            onStatutEspace={(espace, statut) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "tenant", id: espace.id, status: statut },
+                sectionsDe({ kind: "tenant" }),
+                statut === "suspended" ? `Espace « ${espace.name} » suspendu.` : `Espace « ${espace.name} » réactivé.`,
+              )
+            }
+            confirmer={demander}
+          />
+        </PanneauOnglet>
       )}
 
-      {tab === "agency" && (
-        <AdminAgencyPanel offres={dashboard.offres} busy={busy} onAction={apiRequest} onMessage={setNotice} />
+      {onglet === "commerce" && (
+        <PanneauOnglet id="commerce" occupe={rafraichit}>
+          <PanneauCommerce
+            boutiques={dashboard.commerce}
+            espaces={espaces.lignes}
+            pagination={espaces.pagination}
+            filtres={filtresEspaces}
+            onFiltres={patcherEspaces}
+            chargement={chargement}
+            busy={busy || rafraichit}
+          />
+        </PanneauOnglet>
       )}
+
+      {onglet === "support" && (
+        <PanneauOnglet id="support" occupe={rafraichit}>
+          <PanneauDemandes
+            devis={dashboard.leads}
+            tickets={dashboard.tickets}
+            openLeads={mesures?.open_leads ?? null}
+            openTickets={mesures?.open_tickets ?? null}
+            chargement={chargement}
+            recherche={rechercheDemandes}
+            onRecherche={setRechercheDemandes}
+            busy={busy}
+            onStatutDevis={(devis, statut) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "lead", id: devis.id, status: statut },
+                sectionsDe({ kind: "lead" }),
+                `Demande de ${devis.name} passée à « ${statut} ».`,
+              )
+            }
+            onStatutTicket={(ticket, statut) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "ticket", id: ticket.id, status: statut },
+                sectionsDe({ kind: "ticket" }),
+                `Ticket « ${ticket.subject} » passé à « ${statut} ».`,
+              )
+            }
+          />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "announcements" && (
+        <PanneauOnglet id="announcements" occupe={rafraichit}>
+          <PanneauAnnonces
+            annonces={dashboard.announcements}
+            chargement={chargement}
+            busy={busy}
+            onPublier={async (brouillon: BrouillonAnnonce) =>
+              ecrireSimple(
+                "POST",
+                {
+                  kind: "announcement",
+                  title: brouillon.titre,
+                  body: brouillon.corps,
+                  severity: brouillon.importance,
+                  target_site_ids: null,
+                  ends_at: null,
+                },
+                sectionsDe({ kind: "announcement" }),
+                `Annonce « ${brouillon.titre} » publiée.`,
+              )
+            }
+            onSupprimer={(annonce) =>
+              ecrireSimple(
+                "DELETE",
+                { kind: "announcement", id: annonce.id },
+                sectionsDe({ kind: "announcement" }),
+                `Annonce « ${annonce.title} » supprimée.`,
+              )
+            }
+            confirmer={demander}
+          />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "agency" && (
+        <PanneauOnglet id="agency" occupe={rafraichit}>
+          <AdminAgencyPanel
+            offres={dashboard.offres}
+            busy={busy}
+            onAction={(methode, corps) => ecrireSimple(methode, corps, sectionsDe(corps))}
+            onMessage={(texte) => ajouter("neutre", texte)}
+            confirmer={demander}
+          />
+        </PanneauOnglet>
+      )}
+
+      {/*
+        L'onglet se rend meme quand la section n'est pas encore revenue : le
+        panneau affiche alors son seul etat possible — « chargement ». Le
+        retirer laisserait un panneau vide sous un onglet actif, ce qui se lit
+        comme une panne de la facturation plutot que comme une lecture en cours.
+      */}
+      {onglet === "billing" && (
+        <PanneauOnglet id="billing" occupe={rafraichit}>
+          <PanneauFacturation
+            facturation={facturation ?? null}
+            espaces={espaces.lignes}
+            pagination={espaces.pagination}
+            filtres={filtresEspaces}
+            onFiltres={patcherEspaces}
+            busy={busy}
+            onAction={(corps) => ecrireSimple(methodeDe(corps), corps, sectionsDe(corps))}
+            onActionCorps={(corps) => ecrire(methodeDe(corps), corps, sectionsDe(corps))}
+          />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "admins" && (
+        <PanneauOnglet id="admins" occupe={rafraichit}>
+          <PanneauAdmins
+            espaces={espaces.lignes}
+            membres={dashboard.admins}
+            pagination={espaces.pagination}
+            filtres={filtresEspaces}
+            onFiltres={patcherEspaces}
+            adminEmail={dashboard.admin_email}
+            chargement={chargement}
+            busy={busy}
+            onNomme={(tenantId, email, role) =>
+              ecrireSimple(
+                "POST",
+                { kind: "site_admin", tenant_id: tenantId, email, role },
+                sectionsDe({ kind: "site_admin" }),
+                `${email} a été nommé sur cet espace.`,
+              )
+            }
+            onRetire={(membre) =>
+              ecrireSimple(
+                "DELETE",
+                { kind: "site_admin", tenant_id: membre.tenant_id, user_id: membre.user_id },
+                sectionsDe({ kind: "site_admin" }),
+                `${membre.email ?? "Cette personne"} a été retirée de l’espace.`,
+              )
+            }
+            confirmer={demander}
+          />
+        </PanneauOnglet>
+      )}
+
+      {/*
+        Le journal et le registre ne demandent AUCUNE section a `/api/admin` :
+        ils ont leur propre route et leur propre pagination. Les inscrire dans
+        `SECTIONS_PAR_ONGLET` les ferait relire la plateforme entiere pour
+        ouvrir un panneau qui ne s'en sert pas.
+      */}
+      {onglet === "journal" && (
+        <PanneauOnglet id="journal" occupe={false}>
+          <AdminJournal />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "registre" && (
+        <PanneauOnglet id="registre" occupe={false}>
+          <AdminRegistre />
+        </PanneauOnglet>
+      )}
+
+      {/*
+        La boite vit HORS des panneaux : elle est posee par un panneau, mais elle
+        doit survivre au changement d'onglet — une confirmation qui disparaitrait
+        au clic suivant annulerait silencieusement l'action qu'on etait en train de
+        confirmer. Elle rend aussi le focus au declencheur, qui existe encore pour
+        cette raison.
+      */}
+      <Confirmation
+        ouvert={demande !== null}
+        titre={demande?.titre ?? ""}
+        description={demande?.description}
+        libelleConfirmer={demande?.libelleConfirmer}
+        ton={demande?.ton}
+        enCours={enCours}
+        onConfirmer={() => void confirmer()}
+        onAnnuler={fermer}
+      />
 
       <footer className="dashboard-footer">Console d’administration MindGraphixSolution</footer>
     </main>

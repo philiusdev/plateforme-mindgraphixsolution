@@ -1,0 +1,96 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * Journal des modifications d'etat de la console d'administration.
+ *
+ * ---------------------------------------------------------------------------
+ * LE MANQUE QUE CE MODULE COMBLE
+ * ---------------------------------------------------------------------------
+ * Suspendre un espace, encaisser une facture, renommer un site ou nommer un
+ * membre ne laissait aucune trace : la reponse a « qui a fait cela ? » etait
+ * « personne ne sait ». Le seul journal ecrit en base couvrait les demandes de
+ * prestations de l'agence, et rien d'autre. Une console d'exploitation qui
+ * modifie des abonnements et des encaissements doit pouvoir repondre six mois
+ * plus tard ; c'est une piece comptable, pas une ease de debogage.
+ *
+ * ---------------------------------------------------------------------------
+ * UNE SEULE PORTE D'ECRITURE
+ * ---------------------------------------------------------------------------
+ * La table `admin_audit_log` n'est jamais inseree directement : elle passe par
+ * `journaliser_action()`. Une table d'audit dont l'application ecrit librement
+ * se remplit de lignes a moitie vides au premier bug de construction d'appel,
+ * et un journal plein de faux evenements ne vaut pas mieux que pas de journal.
+ * La fonction est `security definer`, `revoke`ee a `anon` et `authenticated` :
+ * elle n'ajoute donc aucun droit a ce que la cle de service avait deja.
+ *
+ * ---------------------------------------------------------------------------
+ * UN ECHEC DE JOURNAL NE DOIT JAMAIS ANNULER UNE ECRITURE METIER
+ * ---------------------------------------------------------------------------
+ * C'est le choix le plus discutable du module, et il est volontaire. Une
+ * suspension de client, un encaissement et une radiation sont des actes
+ * reels : les executer, puis echouer a les tracer, vaut infiniment mieux que
+ * les annuler parce que le journal etait indisponible. Une trace perdue est
+ * regrettable ; un client qui n'a pas ete suspendu ne l'est pas. L'echec part
+ * donc dans le journal du serveur, ou il se voit, et la reponse HTTP reste
+ * celle de l'ecriture reussie.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUI N'Y FIGURE PAS
+ * ---------------------------------------------------------------------------
+ * Des lectures. Une trace ne dit rien d'un `GET`, et un journal rempli de
+ * lectures cesse d'etre lisible le jour ou l'on a besoin de le lire.
+ */
+
+/** Une ligne de journal, avant d'etre confiee a `journaliser_action`. */
+export type EntreeAudit = {
+  /** Verbe explicite, en francais, sans accents : `facture_payee`, `espace_suspendu`. */
+  action: string;
+  /** Table concernee, ou domaine logique : `tenants`, `billing_invoices`, `reglages_facturation`. */
+  cible: string;
+  /** Cle de la ligne modifiee. `null` quand la cible n'a pas d'identifiant. */
+  cible_id?: string | null;
+  /** Etat de la ligne avant l'ecriture, lu AVANT. `null` pour une creation. */
+  avant?: unknown;
+  /** Etat de la ligne apres l'ecriture. `null` pour une suppression. */
+  apres?: unknown;
+  /** Precision libre : nom du site renomme, periode facturee, code du service. */
+  detail?: Record<string, unknown> | null;
+};
+
+/**
+ * Ecrit une ligne du journal d'administration, sans jamais faire echouer
+ * l'appelant.
+ *
+ * L'exception est absorbee ici et non laissee remonter : une route dont l'ecriture
+ * metier a reussi doit repondre « enregistre », meme si la trace n'a pas pu
+ * etre posee. C'est aussi pour cela que la fonction ne renvoie rien et ne
+ * transforme aucun code de reponse.
+ *
+ * L'appel n'attend pas non plus la reponse quand l'ecriture metier vient de
+ * reussir : l'operateur a attendu le resultat de son action, pas la trace de
+ * celle-ci. Le journal part en arriere-plan et l'echec est signale quand il
+ * survient. Une ecriture annulee pour cause de journal indisponible est une
+ * ecriture qui n'a pas eu lieu.
+ */
+export async function journaliserAction(
+  supabase: SupabaseClient<any, any, any>,
+  acteur: string,
+  entree: EntreeAudit,
+): Promise<void> {
+  try {
+    const { error } = await supabase.rpc("journaliser_action", {
+      p_acteur: acteur,
+      p_action: entree.action,
+      p_cible: entree.cible,
+      p_cible_id: entree.cible_id ?? null,
+      p_avant: entree.avant ?? null,
+      p_apres: entree.apres ?? null,
+      p_detail: entree.detail ?? null,
+    });
+    if (error) {
+      console.error("[mgs-admin] Journalisation impossible.", { action: entree.action, erreur: error.message });
+    }
+  } catch (erreur) {
+    console.error("[mgs-admin] Journalisation impossible.", { action: entree.action, erreur });
+  }
+}

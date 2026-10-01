@@ -215,16 +215,44 @@ Faso Mode.
 Faso Mode ne propose que le téléphone aujourd'hui. Le compte MGS est prêt à
 accueillir l'email, l'interface n'a pas été faite.
 
-### 4. Le contrat partagé n'est pas encore recopié dans le connecteur
+### 4. Le contrat partagé est recopié, mais toujours à la main
 
-`lib/agency-shared-contract.ts` est la source unique du vocabulaire entre la
-plateforme, les sites et le connecteur MGS. Le connecteur en a une copie
-manuelle : toute modification faite ici doit être reportée là-bas, sinon la
-plateforme et le connecteur répondront sur deux contrats différents. La copie
-n'a pas encore été refaite depuis la consolidation (statuts de demande,
-colonnes lues, libellé de prix, règle de couverture d'abonnement).
+**Ce point n'est plus bloquant.** La copie a été refaite, et l'écart est nul.
 
-À faire, et à vérifier en comparant les deux fichiers, pas en le supposant.
+`lib/agency-shared-contract.ts` est bien la source unique du vocabulaire entre
+la plateforme, les sites et le connecteur MGS. Elle est recopiée **verbatim**
+dans les trois dépôts clients, à `lib/agency/contrat-partage.ts` : un bandeau de
+21 lignes, puis l'original au caractère près. Le bandeau lui-même donne la
+procédure (`sed -n '1,21p'` puis concaténation de l'original).
+
+Vérifié sur les quatre fichiers, ce jour :
+
+| Fichier | Lignes | Écart avec l'original |
+|---|---|---|
+| `mgs-agency-connector/lib/agency/contrat-partage.ts` | 2011 | **0** |
+| `template-boutique-mgs/lib/agency/contrat-partage.ts` | 2011 | **0** |
+| `site-vitrine-mindgraphixsolution/lib/agency/contrat-partage.ts` | 2011 | **0** |
+| `lib/agency-shared-contract.ts` (l'original) | 1990 | — |
+
+```bash
+# depuis la racine d'un dépôt client
+diff <(tail -n +22 lib/agency/contrat-partage.ts) \
+  ../plateforme-mindgraphixsolution/lib/agency-shared-contract.ts
+```
+
+Les quatre points de la consolidation sont bien présents dans l'original, donc
+aussi dans les trois copies : statuts de demande (`STATUTS_DEMANDE`,
+l.141) ; colonnes lues et statut inconnu signalé (`DemandeAffiche`,
+l.655-665) ; libellés de prix (`LIBELLE_PRIX_INCLUS`, l.88) ; règle de
+couverture d'abonnement, formule contre formule et jamais « un abonnement
+actif couvre tout » (`LIBELLE_PRESTATION_COUVERTE`, l.109, et l'en-tête
+l.27-31).
+
+Ce qui reste vrai, et qui ne s'arrangera pas tout seul : la recopie est
+manuelle. Rien ne la déclenche, et le `README.md:47` le dit. Toute
+modification de l'original doit donc être suivie de la recopie dans les trois
+dépôts, sinon la plateforme et les sites répondront sur deux contrats
+différents. Le `diff` ci-dessus est le seul contrôle ; il n'est pas dans la CI.
 
 ### 5. L'écran de configuration de l'agence est trop gros pour être sûr
 
