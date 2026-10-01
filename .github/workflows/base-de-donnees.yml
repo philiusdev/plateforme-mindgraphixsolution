@@ -334,8 +334,10 @@ jobs:
 
           if jq -e '.. | strings | select(test("sending confirmation email"; "i"))' \
                "$RUNNER_TEMP/otp.json" > /dev/null 2>&1; then
-            echo "::error::L'inscription passe mais l'envoi du email de confirmation echoue."
-            jq . "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::L'inscription passe mais l'envoi du email de confirmation echoue (HTTP $CODE)."
+            echo "Detail de la reponse :"
+            jq -c . "$RUNNER_TEMP/otp.json" 2>/dev/null || cat "$RUNNER_TEMP/otp.json"
+            jq . "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || cat "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
