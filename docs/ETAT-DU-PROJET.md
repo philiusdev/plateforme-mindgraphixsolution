@@ -8,12 +8,13 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 
 | Système | Où | État |
 |---|---|---|
-| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 22 migrations sur le disque, dernier état connu enregistré jusqu'à `202609290017` |
+| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 27 migrations sur le disque, de `202609280001` à `202610020002`. **Les cinq dernières ne sont pas appliquées** : l'appliquer demande le secret de connexion. `npm run migrations:verifier` confirme que la sonde et le dossier concordent, pas que la base est à jour — c'est `/api/health` qui le dit au serveur. |
 | MGS Account (Système B) | même projet | tables, RLS, déclencheurs appliqués et testés |
 | Espace client | site vitrine, `/espace-client` | **fonctionnel en développement et en production** (SMTP Gmail en place) |
 | Connecteur agence (Système A) | dépôt à part | installé dans le template et Royal Shop, contrat à recopier (voir plus bas) |
 | Agence commune | même projet, onglet « Mon agence » | identité, bouton flottant, prestations et offres administrables depuis le tableau de bord |
 | Design streetwear | site vitrine + cerveau | poussé |
+| Console d'administration | onglets « Centre de contrôle » | **refaite pour l'échelle** : tri et pagination sur toutes les listes, recherche globale, journal d'administration, registre des comptes, écritures transactionnelles. Le découpage est dans `components/admin/` et `components/ui/` |
 
 ### Migrations, dans l'ordre d'application
 

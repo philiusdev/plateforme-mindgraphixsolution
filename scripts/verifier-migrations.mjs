@@ -33,6 +33,28 @@ const fichierSonde = join(racine, "app", "api", "health", "route.ts");
 
 const ATTENDUE = /DERNIERE_MIGRATION_ATTENDUE\s*=\s*"(\d+)"/;
 
+/**
+ * Numerots reserves : des trous dont la raison est etablie.
+ *
+ * Un trou declare ici cesse d'etre une question posee a chaque build. Le motif
+ * est obligatoire dans la valeur : un trou sans raison redonne exactement le
+ * travail que la liste est censee eviter, et le debut de la phrase doit dire ce
+ * qui a ete verifie, pas ce qu'on suppose.
+ *
+ * `202609290009` n'a jamais existe. `git log --all --diff-filter=AD --name-only`
+ * ne trouve aucun fichier ajoute ni supprime sous ce numero, sur aucune branche :
+ * la migration a ete preparee puis abandonnee avant d'etre commitee, et
+ * `202609290008_site_admins.sql` a ete livree juste apres. Le trou est donc
+ * definitif, pas un fichier manquant.
+ *
+ * Ajouter un numero ici se fait quand la raison est verifiable — pas pour faire
+ * disparaitre un avertissement.
+ */
+const NUMEROTS_RESERVES = {
+  202609290009:
+    "migration preparee puis abandonnee avant livraison ; aucun fichier ajoute ni supprime sous ce numero, sur aucune branche (`git log --all --diff-filter=AD`). Le suivant est 202609290008_site_admins.sql.",
+};
+
 function lireVersions() {
   const fichiers = readdirSync(dossierMigrations).filter((nom) => nom.endsWith(".sql"));
   const versions = fichiers
@@ -111,11 +133,21 @@ console.log(`${versions.length} migrations, de ${versions[0].version} a ${dernie
 console.log(`La sonde attend bien ${attendue}, qui est la derniere migration livree.`);
 
 const trous = trouverTrous(versions);
-if (trous.length > 0) {
+const inexpliques = trous.filter((trou) => !NUMEROTS_RESERVES[trou]);
+const expliques = trous.filter((trou) => NUMEROTS_RESERVES[trou]);
+
+if (expliques.length > 0) {
+  console.log("");
+  console.log("Numerotation discontinue, ecart confirme :");
+  for (const trou of expliques) console.log(`  ${trou} : ${NUMEROTS_RESERVES[trou]}`);
+}
+
+if (inexpliques.length > 0) {
   console.warn("");
   console.warn("Numerotation discontinue — a confirmer, pas a corriger automatiquement :");
-  for (const trou of trous) console.warn(`  ${trou} : aucun fichier, aucune migration livree sous ce numero.`);
+  for (const trou of inexpliques) console.warn(`  ${trou} : aucun fichier, aucune migration livree sous ce numero.`);
   console.warn("Si ces migrations ont ete livrees puis retirees, ignorez ce message.");
+  console.warn("Une fois la raison etablie, ajoutez le numero a NUMEROTS_RESERVES plutot que d'inventer un fichier.");
 }
 
 process.exit(0);
