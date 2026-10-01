@@ -270,7 +270,7 @@ jobs:
           # le seul constat qui compte : `mailer_settings` est null tant que le
           # SMTP externe n'est pas pris en compte par GoTrue, et c'est
           # exactement cet etat qui bloque les inscriptions.
-          ATTENDU=$(curl -sS "$PROJECT_REF.supabase.co/auth/v1/settings" \
+          ATTENDU=$(curl -sS --fail-with-body "https://$PROJECT_REF.supabase.co/auth/v1/settings" \
             -H "apikey: $SUPABASE_ACCESS_TOKEN")
 
           if [ "$(printf '%s' "$ATTENDU" | jq -r '.mailer_settings.smtp_user // "null"')" = "null" ]; then
