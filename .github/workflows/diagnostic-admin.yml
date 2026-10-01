@@ -1,0 +1,76 @@
+name: Diagnostic administrateur
+
+# Workflow jetable : repond a une seule question, "le compte de
+# l'administrateur existe-t-il deja dans Supabase Auth". Elle decide si la
+# connexion par mot de passe peut fonctionner, ou s'il faut d'abord creer le
+# compte : un mot de passe ne peut pas ouvrir une session qui n'a pas de
+# compte derriere.
+#
+# Il n'affiche aucun secret : uniquement des adresses, des roles et des
+# indicateurs de confirmation.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  etat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verifier la configuration
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] || { echo "::error::SUPABASE_ACCESS_TOKEN absent."; exit 1; }
+          [ -n "${SUPABASE_DB_PASSWORD:-}" ] || { echo "::error::SUPABASE_DB_PASSWORD absent."; exit 1; }
+          echo "Cible : $PROJECT_REF"
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Interroger les comptes et le registre
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" >/dev/null
+
+          POOLER_URL="$(cat supabase/.temp/pooler-url 2>/dev/null || true)"
+          if [ -z "$POOLER_URL" ]; then
+            echo "::error::URL du pooler absente."
+            exit 1
+          fi
+          export PGHOST="$(printf '%s' "$POOLER_URL" | sed -E 's#^[^@]*@([^:]*):.*#\1#')"
+          export PGUSER="$(printf '%s' "$POOLER_URL" | sed -E 's#^postgresql://([^@]*)@.*#\1#')"
+          export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+          v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
+          [ -n "$v4" ] && export PGHOSTADDR="$v4"
+
+          psql -v ON_ERROR_STOP=1 -q <<'SQL' | tee "$RUNNER_TEMP/etat.txt"
+          \pset pager off
+          \echo '--- registre platform_admins ---'
+          select email, role from public.platform_admins order by email;
+          \echo '--- comptes Supabase Auth ---'
+          select email,
+                 (email_confirmed_at is not null) as confirme,
+                 (created_at)::date as cree
+            from auth.users order by email;
+          \echo '--- adresse recherchee ---'
+          select 'mgsweb.services@gmail.com' as adresse,
+                 exists (select 1 from auth.users u where u.email = 'mgsweb.services@gmail.com') as compte_existe,
+                 exists (select 1 from public.platform_admins a where a.email = 'mgsweb.services@gmail.com') as est_admin;
+          SQL
+
+          {
+            echo "### Etat des comptes administrateur"
+            echo '```'
+            cat "$RUNNER_TEMP/etat.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
