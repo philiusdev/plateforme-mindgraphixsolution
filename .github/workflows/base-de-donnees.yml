@@ -286,23 +286,29 @@ jobs:
         run: |
           set -euo pipefail
 
-          # On interroge le projet lui-meme, et non la reponse du PATCH. C'est
-          # le seul constat qui compte : `mailer_settings` est null tant que le
-          # SMTP externe n'est pas pris en compte par GoTrue, et c'est
-          # exactement cet etat qui bloque les inscriptions.
-          ATTENDU=$(curl -sS --fail-with-body "https://$PROJECT_REF.supabase.co/auth/v1/settings" \
-            -H "apikey: $SUPABASE_ANON_KEY")
+          # On relit la configuration du projet, et non la reponse du PATCH.
+          #
+          # `/auth/v1/settings` ne peut pas servir de temoin : selon la
+          # version de GoTrue, `mailer_settings` n'y est pas expose du tout et
+          # vaut `null` meme quand le SMTP externe fonctionne. Un controle sur
+          # ce champ echouerait donc toujours, ou — pire — passerait a tort
+          # chez qui ne l'expose pas. La lecture se fait sur l'API de gestion,
+          # seule source qui decrit l'etat configure.
+          ATTENDU=$(curl -sS --fail-with-body \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN")
 
-          if [ "$(printf '%s' "$ATTENDU" | jq -r '.mailer_settings.smtp_user // "null"')" = "null" ]; then
-            echo "::error::Le projet n'a pas de SMTP externe actif (mailer_settings null). Les emails restent plafonnes a quelques envois par heure."
-            echo "::error::Verifie que SUPABASE_ACCESS_TOKEN a les droits sur le projet, et que le secret SMTP n'est pas vide."
+          ACTIVE=$(printf '%s' "$ATTENDU" | jq -r '.external_email_enabled')
+          HOTE=$(printf '%s' "$ATTENDU" | jq -r '.smtp_host // ""')
+          if [ "$ACTIVE" != "true" ] || [ -z "$HOTE" ]; then
+            echo "::error::SMTP externe inactif sur le projet (external_email_enabled=$ACTIVE, smtp_host vide=$([ -z "$HOTE" ] && echo oui || echo non)). Les emails restent plafonnes a quelques envois par heure."
             exit 1
           fi
 
           {
-            echo "### SMTP actif, verifie sur le projet"
+            echo "### SMTP actif, relu sur le projet"
             echo '```'
-            printf '%s' "$ATTENDU" | jq '{smtp_user: .mailer_settings.smtp_user, smtp_admin: .mailer_settings.smtp_admin_email, autoconfirm: .mailer_autoconfirm}'
+            printf '%s' "$ATTENDU" | jq '{external_email_enabled, smtp_host, smtp_port, smtp_user, smtp_admin_email}'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
