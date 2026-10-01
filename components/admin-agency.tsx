@@ -4,22 +4,24 @@ import { useState } from "react";
 
 import type { DemandeConfirmation } from "./admin/etats";
 import { AdminAgencyRequests } from "./admin-agency-requests";
+import { AdminAgencyDevis } from "./admin-agency-devis";
 import { AdminAgencyConfig } from "./admin-agency-config";
 import { AdminAgencyAbonnements } from "./admin-agency-abonnements";
 
 /**
  * Onglet « Mon agence ».
  *
- * Il tient quatre choses de nature differente, dans cet ordre :
+ * Il tient cinq choses de nature differente, dans cet ordre :
  *
  *   1. la file de traitement des demandes, qui est du travail qui attend
  *      l'agent et doit s'ouvrir avant toute mise en page ;
- *   2. la configuration de l'agence — identite, bouton flottant, catalogue des
+ *   2. les devis, contrats et factures, montes par `AdminAgencyDevis` ;
+ *   3. la configuration de l'agence — identite, bouton flottant, catalogue des
  *      prestations — montree par `AdminAgencyConfig` ;
- *   3. la couverture des formules, montree par `AdminAgencyAbonnements` : le
+ *   4. la couverture des formules, montree par `AdminAgencyAbonnements` : le
  *      seul endroit ou se lit le lien entre une prestation du catalogue et la
  *      formule qui la couvre, et ou se voit qui porte chaque formule ;
- *   4. les offres marketing, qui repondent a une autre table et restent donc
+ *   5. les offres marketing, qui repondent a une autre table et restent donc
  *      leur propre panneau.
  *
  * Meme contrat que la facturation : le navigateur n'ecrit rien par lui-meme pour
@@ -388,6 +390,17 @@ export function AdminAgencyPanel({
           traitement en bas d'un onglet de reglages est une file qu'on ne
           traite pas. */}
       <AdminAgencyRequests />
+
+      {/* Les devis, contrats et factures : ce que l'agence a propose et ce
+          qu'elle a encaisse. Vient apres la file des demandes et avant la
+          configuration, parce qu'on ne chiffre pas avant d'avoir lu la
+          demande, et parce qu'un montant affiche sans la prestation qui le
+          justifie n'a pas de sens a l'ecran. Ce panneau lit sa propre API :
+          une panne de lecture doit y rester visible au lieu d'etre absorbee
+          par le retour global du panneau. */}
+      <div className="support-grid pleine-largeur">
+        <AdminAgencyDevis />
+      </div>
 
       {/* La configuration de l'agence : un seul ecrivain pour l'identite, le
           bouton flottant et le catalogue des prestations. Ce panneau lit sa

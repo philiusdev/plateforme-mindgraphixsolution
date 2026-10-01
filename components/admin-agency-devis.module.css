@@ -1,0 +1,68 @@
+.liste,
+.champ,
+.filtres,
+.stats,
+.periode {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/**
+ * Detail d'un devis.
+ *
+ * `position: sticky` sur l'en-tete : le devis porte un total et un contrat, on
+ * ne doit pas avoir a remonter dans la page pour relire le montant qu'on est
+ * en train d'approuver. Le motif est purement `no-print` : un devis imprime
+ * doit commencer par son numero.
+ */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border: 1px solid var(--mgs-bordure, rgb(0 0 0 / 0.12));
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.detailEntete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.detailTotal {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/**
+ * Zone de saisie d'une decision.
+ *
+ * La raison du refus est obligatoire des que le refus est choisi, mais elle
+ * n'est pas exigee pour une acceptation. C'est volontaire : l'agent enregistre
+ * une decision qu'il a entendue, il ne la redige pas a la place du client.
+ * Un refus sans motif, en revanche, laisse un dossier inexpliquable six mois
+ * plus tard.
+ */
+.decision {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-left: 3px solid var(--mgs-bordure, rgb(0 0 0 / 0.12));
+  padding-left: 0.75rem;
+}
+
+.erreurs {
+  margin: 0;
+  padding-left: 1.1rem;
+}
