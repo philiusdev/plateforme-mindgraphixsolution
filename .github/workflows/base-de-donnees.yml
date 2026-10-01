@@ -326,29 +326,67 @@ jobs:
           # l'erreur SMTP exacte, parce qu'un « echec » sans cause est
           # exactement ce que le workflow faisait subir depuis le debut.
           python3 - <<'PY' 2>&1 | tee "$RUNNER_TEMP/smtp-connexion.txt"
-          import os, smtplib, ssl, sys
+          import os, smtplib, ssl, sys, base64
 
           hote = os.environ["SMTP_HOST"]
           port = int(os.environ["SMTP_PORT"])
           user = os.environ["SMTP_USER"]
           mdp = os.environ["SMTP_PASS"]
 
+          # Gmail coupe la connexion sur AUTH quand le EHLO ne porte pas un
+          # nom pleinement qualifie : le runner GitHub annonce un nom court,
+          # et le symptome est « Connection unexpectedly closed », tres
+          # different d'un 535 explicite. On impose donc le meme nom que
+          # celui qu'utilise GoTrue en production.
+          FQDN = "esmta-smtp1.prod.mail.dmz.mgs.com"
+
+          def _txt(reply):
+              # Une seule ligne, sans retour a la ligne parasite, et surtout
+              # sans jamais laisser fuir le mot de passe : on ne journalise
+              # que la phrase d'erreur du relais.
+              return " ".join(str(reply or "").split())
+
           etapes = []
           try:
-              # 587 attend un STARTTLS explicite ; le SSL implicite (465)
-              # ferait echouer la connexion d'une facon trompeuse.
               if port == 465:
                   client = smtplib.SMTP_SSL(hote, port, timeout=30)
                   etapes.append("connexion TLS implicite (465) etablie")
               else:
                   client = smtplib.SMTP(hote, port, timeout=30)
                   etapes.append("connexion etablie")
-                  client.ehlo()
+                  client.ehlo(FQDN)
                   client.starttls(context=ssl.create_default_context())
                   etapes.append("STARTTLS accepte")
-                  client.ehlo()
-              client.login(user, mdp)
-              etapes.append("authentification acceptee")
+                  client.ehlo(FQDN)
+
+              # On retient les mecanismes annonces : sans ce detail, un
+              # deconnexion a l'AUTH est impossible a distinguer d'un
+              # mot de passe faux.
+              mecanismes = client.esmtp_features.get("auth", "<aucun>")
+              etapes.append("mecanismes AUTH annonces : %s" % mecanismes)
+
+              # AUTH LOGIN en trois temps, comme le fait GoTrue, plutot que
+              # le AUTH PLAIN en un bloc choisi par smtplib : le serveur
+              # alors coupe ne l'est qu'a cause de la forme de l'echange.
+              client.putcmd("AUTH", "LOGIN")
+              reponse = client.getreply()
+              etapes.append("AUTH LOGIN -> %s %s" % (reponse, _txt(client.lastreply)))
+
+              if reponse != 334:
+                  raise smtplib.SMTPAuthenticationError(reponse, client.lastreply)
+
+              client.send(base64.b64encode(user.encode()).decode())
+              reponse = client.getreply()
+              if reponse != 334:
+                  raise smtplib.SMTPAuthenticationError(reponse, client.lastreply)
+
+              client.send(base64.b64encode(mdp.encode()).decode())
+              reponse = client.getreply()
+              etapes.append("reponse du relais au mot de passe -> %s %s" % (reponse, _txt(client.lastreply)))
+
+              if reponse != 235:
+                  raise smtplib.SMTPAuthenticationError(reponse, client.lastreply)
+
               client.quit()
               print("OK")
               for e in etapes:
@@ -358,14 +396,6 @@ jobs:
               print("ECHEC :", type(exc).__name__, "-", exc)
               for e in etapes:
                   print(" -", e)
-              # Un refus d'identifiants (535) n'est pas un incident reseau :
-              # c'est un mot de passe d'application revoque, expire, ou pose
-              # sur un compte Google sans validation en deux etapes.
-              texte = str(exc)
-              if "535" in texte or "Authentication" in texte or "authentification" in texte.lower():
-                  print("-> Credentials refuses par le relais.")
-                  print("-> Sur Gmail, un mot de passe d'application exige la validation en deux etapes activee.")
-                  print("-> Verifie aussi que le mot de passe d'application n'a pas ete revoque.")
               sys.exit(1)
           PY
 
