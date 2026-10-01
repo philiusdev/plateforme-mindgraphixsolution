@@ -369,23 +369,24 @@ jobs:
               # le AUTH PLAIN en un bloc choisi par smtplib : le serveur
               # alors coupe ne l'est qu'a cause de la forme de l'echange.
               client.putcmd("AUTH", "LOGIN")
-              reponse = client.getreply()
-              etapes.append("AUTH LOGIN -> %s %s" % (reponse, _txt(client.lastreply)))
+              code, msg = client.getreply()
+              etapes.append("AUTH LOGIN -> %s %s" % (code, _txt(msg)))
 
-              if reponse != 334:
-                  raise smtplib.SMTPAuthenticationError(reponse, client.lastreply)
+              if code != 334:
+                  raise smtplib.SMTPAuthenticationError(code, msg)
 
               client.send(base64.b64encode(user.encode()).decode())
-              reponse = client.getreply()
-              if reponse != 334:
-                  raise smtplib.SMTPAuthenticationError(reponse, client.lastreply)
+              code, msg = client.getreply()
+              etapes.append("suite sur le login -> %s %s" % (code, _txt(msg)))
+              if code != 334:
+                  raise smtplib.SMTPAuthenticationError(code, msg)
 
               client.send(base64.b64encode(mdp.encode()).decode())
-              reponse = client.getreply()
-              etapes.append("reponse du relais au mot de passe -> %s %s" % (reponse, _txt(client.lastreply)))
+              code, msg = client.getreply()
+              etapes.append("reponse du relais au mot de passe -> %s %s" % (code, _txt(msg)))
 
-              if reponse != 235:
-                  raise smtplib.SMTPAuthenticationError(reponse, client.lastreply)
+              if code != 235:
+                  raise smtplib.SMTPAuthenticationError(code, msg)
 
               client.quit()
               print("OK")
