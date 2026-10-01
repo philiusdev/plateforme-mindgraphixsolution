@@ -200,7 +200,17 @@ jobs:
         if: steps.smtp.outputs.disponible == 'true'
         run: |
           set -euo pipefail
-          curl -sS -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+
+          # `curl -sS` ne sort pas en erreur sur un HTTP 400 ou 403 : sans
+          # `--fail-with-body`, un PATCH refuse par l'API de gestion etait
+          # suivi d'un `jq` sur une reponse d'erreur, qui rendait null sur
+          # tous les champs. L'etape passait au vert, le resume annoncait
+          # « SMTP active », et aucun email n'etait envoye. Le projet est
+          # alors reste sur le SMTP interne de Supabase, plafonne a quelques
+          # messages par heure : l'inscription et le lien de connexion
+          # echouaient, ce que personne ne reliait a cette etape.
+          HTTP=$(curl -sS --fail-with-body -o "$RUNNER_TEMP/smtp.json" -w '%{http_code}' \
+            -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
             -d "$(jq -n \
@@ -209,25 +219,78 @@ jobs:
               --arg user "$SMTP_USER" \
               --arg pass "$SMTP_PASS" \
               --arg email "$SMTP_ADMIN_EMAIL" \
-              '{smtp_enabled: true, smtp_host: $host, smtp_port: ($port|tonumber), smtp_user: $user, smtp_pass: $pass, smtp_admin_email: $email}')" \
-            | jq '{host: .smtp_host, port: .smtp_port, user: .smtp_user, admin: .smtp_admin_email, enabled: .smtp_enabled}'
-          echo "### SMTP active" >> "$GITHUB_STEP_SUMMARY"
+              '{smtp_enabled: true, smtp_host: $host, smtp_port: ($port|tonumber), smtp_user: $user, smtp_pass: $pass, smtp_admin_email: $email}')")
+
+          # La reponse est relue, pas supposee. On verifie que le serveur a
+          # bien accepte les valeurs, en particulier que `smtp_pass` n'est pas
+          # revenu vide : c'est le symptome d'un secret mal pose, qui
+          # laissait le projet sur son SMTP interne sans lever d'alarme.
+          jq -e '.smtp_enabled == true and .smtp_admin_email != null and .smtp_pass != null' \
+            "$RUNNER_TEMP/smtp.json" > /dev/null
+
+          {
+            echo "### SMTP"
+            echo '```'
+            jq '{host: .smtp_host, port: .smtp_port, user: .smtp_user, admin: .smtp_admin_email, enabled: .smtp_enabled}' "$RUNNER_TEMP/smtp.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verifier que le SMTP est reellement actif
+        if: steps.smtp.outputs.disponible == 'true'
+        run: |
+          set -euo pipefail
+
+          # On interroge le projet lui-meme, et non la reponse du PATCH. C'est
+          # le seul constat qui compte : `mailer_settings` est null tant que le
+          # SMTP externe n'est pas pris en compte par GoTrue, et c'est
+          # exactement cet etat qui bloque les inscriptions.
+          ATTENDU=$(curl -sS "$PROJECT_REF.supabase.co/auth/v1/settings" \
+            -H "apikey: $SUPABASE_ACCESS_TOKEN")
+
+          if [ "$(printf '%s' "$ATTENDU" | jq -r '.mailer_settings.smtp_user // "null"')" = "null" ]; then
+            echo "::error::Le projet n'a pas de SMTP externe actif (mailer_settings null). Les emails restent plafonnes a quelques envois par heure."
+            echo "::error::Verifie que SUPABASE_ACCESS_TOKEN a les droits sur le projet, et que le secret SMTP n'est pas vide."
+            exit 1
+          fi
+
+          {
+            echo "### SMTP actif, verifie sur le projet"
+            echo '```'
+            printf '%s' "$ATTENDU" | jq '{smtp_user: .mailer_settings.smtp_user, smtp_admin: .mailer_settings.smtp_admin_email, autoconfirm: .mailer_autoconfirm}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verifier que l'inscription fonctionne
         if: steps.smtp.outputs.disponible == 'true'
         run: |
           set -euo pipefail
+
           # Une inscription de sonde : c'est exactement l'etape qui echouait
           # avant, avec "Error sending confirmation email".
+          #
+          # Le test ne doit pas se contenter du code HTTP. Inscription
+          # acceptee ne veut pas dire email envoye : c'etait precisement le
+          # piege ici, un 200 pouvant cacher un refus d'envoi cote SMTP. On
+          # exige donc l'absence du message d'erreur que GoTrue renvoie quand
+          # l'envoi echoue.
           EMAIL="verif-$(date +%s)@exemple.test"
-          CODE=$(curl -sS -o $RUNNER_TEMP/otp.json -w '%{http_code}' \
+          CODE=$(curl -sS -o "$RUNNER_TEMP/otp.json" -w '%{http_code}' \
             -X POST "https://$PROJECT_REF.supabase.co/auth/v1/signup" \
             -H "apikey: $SUPABASE_ACCESS_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"email\":\"$EMAIL\",\"password\":\"Verification123!x\"}")
+
+          if jq -e '.. | strings | select(test("sending confirmation email"; "i"))' \
+               "$RUNNER_TEMP/otp.json" > /dev/null 2>&1; then
+            echo "::error::L'inscription passe mais l'envoi du email de confirmation echoue."
+            jq . "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
           if [ "$CODE" = "200" ] || [ "$CODE" = "422" ]; then
-            echo "### Inscription de verification : OK (HTTP $CODE)" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Inscription de verification : OK (HTTP $CODE, aucun refus d'envoi)" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "::warning::L'inscription de verification echoue encore (HTTP $CODE). SMTP a confirmer."
-            cat $RUNNER_TEMP/otp.json >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::L'inscription de verification echoue (HTTP $CODE)."
+            jq . "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
