@@ -77,7 +77,11 @@ jobs:
       - name: Installer la CLI Supabase
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Version epinglee, pas `latest` : l'action doit interroger l'API
+          # GitHub pour resoudre la derniere version, et echoue alors sur un
+          # « rate limit exceeded » — ce qui faisait tomber les migrations
+          # avant meme leur premier log, sans rapport avec leur contenu.
+          version: 2.119.0
 
       - name: Lister les migrations en attente
         id: pending
