@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 /** Codes courts produits par `/connexion/termine` vers des messages lisibles. */
 const MESSAGES: Record<string, string> = {
@@ -13,43 +13,66 @@ const MESSAGES: Record<string, string> = {
   "echec-connexion": "La connexion n’a pas abouti. Demande un nouveau lien.",
 };
 
+type Mode = "lien" | "mot-de-passe";
+
 export function AdminLoginForm() {
+  const [mode, setMode] = useState<Mode>("lien");
   const [email, setEmail] = useState("");
+  const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
-  const [occupé, setOccupé] = useState(false);
+  const [occupe, setOccupe] = useState(false);
+  const router = useRouter();
 
   // Le lien renvoie vers `/connexion?erreur=…` quand il n'a pas pu etre
-  // utilise. Sans cette lecture, la page se réafficherait sans rien dire, et le
+  // utilise. Sans cette lecture, la page se reafficherait sans rien dire, et le
   // clic semblerait encore sans effet.
   const codeErreur = useSearchParams().get("erreur");
   const erreurInitiale = codeErreur ? (MESSAGES[codeErreur] ?? MESSAGES["echec-connexion"]) : null;
 
   async function soumettre(evenement: React.FormEvent) {
     evenement.preventDefault();
-    if (occupé) return;
-    setOccupé(true);
+    if (occupe) return;
+    setOccupe(true);
     setErreur(null);
 
     try {
-      const reponse = await fetch("/api/admin/connexion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const resultat = await reponse.json().catch(() => null) as { error?: string } | null;
+      const parMotDePasse = mode === "mot-de-passe";
+      const reponse = await fetch(
+        parMotDePasse ? "/api/admin/connexion/mot-de-passe" : "/api/admin/connexion",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            parMotDePasse ? { email, password: motDePasse } : { email },
+          ),
+        },
+      );
+      const resultat = (await reponse.json().catch(() => null)) as { error?: string } | null;
 
       if (!reponse.ok) {
         // 429 : le message de GoTrue est déjà clair (« laissez passer N
         // secondes »), on l'affiche tel quel plutôt qu'un échec générique.
-        setErreur(resultat?.error ?? "Le lien n’a pas pu être envoyé.");
+        setErreur(resultat?.error ?? "La connexion n'a pas abouti.");
         return;
       }
+
+      if (parMotDePasse) {
+        // La session est posee en cookie par la route, et la racine se lit
+        // cote serveur : il faut donc refaire relire cette page pour que la
+        // garde voicla session. `replace` puis `refresh` : le premier va a la
+        // racine, le second vide le cache de routage pour que la garde ne
+        // republie pas le rendu d'avant la connexion, qui la renverrait ici.
+        router.replace("/");
+        router.refresh();
+        return;
+      }
+
       setEnvoye(true);
     } catch {
       setErreur("Connexion impossible. Vérifiez votre internet et réessayez.");
     } finally {
-      setOccupé(false);
+      setOccupe(false);
     }
   }
 
@@ -71,6 +94,7 @@ export function AdminLoginForm() {
   return (
     <form className="stack" onSubmit={soumettre}>
       {erreurInitiale && <p className="notice" role="alert">{erreurInitiale}</p>}
+
       <label>
         Adresse e-mail
         <input
@@ -83,13 +107,67 @@ export function AdminLoginForm() {
           onChange={(event) => setEmail(event.target.value)}
         />
       </label>
+
+      {mode === "mot-de-passe" ? (
+        <label>
+          Mot de passe
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            value={motDePasse}
+            onChange={(event) => setMotDePasse(event.target.value)}
+          />
+        </label>
+      ) : null}
+
       {erreur && <p className="notice" role="alert">{erreur}</p>}
-      <button type="submit" disabled={occupé}>
-        {occupé ? "Envoi…" : "Recevoir mon lien de connexion"}
+
+      <button type="submit" disabled={occupe}>
+        {occupe
+          ? "Envoi…"
+          : mode === "mot-de-passe"
+            ? "Se connecter"
+            : "Recevoir mon lien de connexion"}
       </button>
-      <p className="muted" style={{ marginBottom: 0 }}>
-        Aucun mot de passe à retenir : vous recevez un lien à usage unique qui expire en quelques minutes.
-      </p>
+
+      {/*
+        Le repli n'est pas propose par defaut : le lien reste le chemin le plus
+        sur, et une personne qui a perdu son mot de passe ne doit pas decouvrir
+        l'ecran en echouant. Il est donc deroulable, et n'est propose qu'a
+        ceux qui l'ouvrent volontairement.
+      */}
+      {mode === "lien" ? (
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Aucun mot de passe à retenir : vous recevez un lien à usage unique qui expire en quelques minutes.{" "}
+          <button
+            type="button"
+            className="ui-lien"
+            onClick={() => {
+              setMode("mot-de-passe");
+              setErreur(null);
+            }}
+          >
+            Utiliser un mot de passe
+          </button>
+        </p>
+      ) : (
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Le lien par email reste disponible.{" "}
+          <button
+            type="button"
+            className="ui-lien"
+            onClick={() => {
+              setMode("lien");
+              setErreur(null);
+              setMotDePasse("");
+            }}
+          >
+            Recevoir un lien
+          </button>
+        </p>
+      )}
     </form>
   );
 }
