@@ -443,6 +443,8 @@ const champsPrestation = {
     .nullable(),
   tenant_id: z.string({ error: "Espace inconnu." }).uuid("Espace inconnu.").nullable(),
   billing_plan_id: z.string({ error: "Offre inconnue." }).uuid("Offre inconnue.").nullable(),
+  is_site_creation: z.boolean({ error: "Indiquez si cette prestation correspond à la création d’un site." }),
+  is_training: z.boolean({ error: "Indiquez si cette prestation est une formation." }),
 };
 
 /**
@@ -458,7 +460,13 @@ const champsPrestation = {
  * contrainte que personne ne lit.
  */
 /** Les trois champs dont depend la coherence gratuit / prix / abonnement. */
-type Coherence = { gratuit: boolean; prix_cents: number | null; billing_plan_id: string | null };
+type Coherence = {
+  gratuit: boolean;
+  prix_cents: number | null;
+  billing_plan_id: string | null;
+  is_site_creation: boolean;
+  is_training: boolean;
+};
 
 function verifierCoherence(valeurs: Coherence, signaler: (champ: string, message: string) => void) {
   if (valeurs.gratuit && valeurs.prix_cents !== null) {
@@ -478,6 +486,15 @@ function verifierCoherence(valeurs: Coherence, signaler: (champ: string, message
       "billing_plan_id",
       "Seule une prestation payante peut être couverte par un abonnement : une prestation gratuite l’est déjà pour tout le monde.",
     );
+  }
+  if (valeurs.is_site_creation && valeurs.is_training) {
+    signaler("is_training", "Une prestation ne peut pas être à la fois la création du site et la formation.");
+  }
+  if ((valeurs.is_site_creation || valeurs.is_training) && valeurs.gratuit) {
+    signaler("prix_cents", "La création du site et la formation doivent porter leur tarif payant.");
+  }
+  if ((valeurs.is_site_creation || valeurs.is_training) && valeurs.billing_plan_id !== null) {
+    signaler("billing_plan_id", "La création du site et la formation se facturent à l’unité, hors abonnement.");
   }
 }
 
@@ -618,6 +635,13 @@ function refusDeLaBase(erreur: ErreurBase, parDefaut: string): { statut: number;
         statut: 409,
         message: "Seule une prestation payante peut être couverte par un abonnement.",
         champ: "billing_plan_id",
+      };
+    }
+    if (detail.includes("agency_service_training_type_coherent")) {
+      return {
+        statut: 409,
+        message: "La création du site et la formation doivent être payantes, distinctes et facturées hors abonnement.",
+        champ: "is_training",
       };
     }
     if (detail.includes("agency_service_code_format")) {
@@ -998,7 +1022,9 @@ function valeursPrestation(charge: ChargePrestation) {
     currency: DEVISE_PAR_DEFAUT,
     turnaround_hours: charge.turnaround_hours,
     tenant_id: charge.tenant_id,
-    billing_plan_id: charge.gratuit ? null : charge.billing_plan_id,
+    billing_plan_id: charge.gratuit || charge.is_site_creation || charge.is_training ? null : charge.billing_plan_id,
+    is_site_creation: charge.is_site_creation,
+    is_training: charge.is_training,
   };
 }
 

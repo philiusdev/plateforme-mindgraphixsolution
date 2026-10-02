@@ -129,6 +129,8 @@ type Brouillon = {
   turnaround: string;
   tenant_id: string;
   billing_plan_id: string;
+  is_site_creation: boolean;
+  is_training: boolean;
 };
 
 const BROUILLON_VIDE: Brouillon = {
@@ -141,6 +143,8 @@ const BROUILLON_VIDE: Brouillon = {
   turnaround: "",
   tenant_id: "",
   billing_plan_id: "",
+  is_site_creation: false,
+  is_training: false,
 };
 
 /** Un brouillon d'edition reprend la ligne telle qu'elle est en base. */
@@ -155,6 +159,8 @@ function brouillonDepuis(ligne: LigneService): Brouillon {
     turnaround: ligne.turnaround_hours === null || ligne.turnaround_hours === undefined ? "" : String(ligne.turnaround_hours),
     tenant_id: ligne.tenant_id ?? "",
     billing_plan_id: ligne.billing_plan_id ?? "",
+    is_site_creation: ligne.is_site_creation === true,
+    is_training: ligne.is_training === true,
   };
 }
 
@@ -266,6 +272,8 @@ function lireConfig(brut: unknown): { config: Configuration } | { erreur: string
       currency: texte(service.currency, "XOF"),
       is_free: service.is_free === true,
       billing_plan_id: texte(service.billing_plan_id) || null,
+      is_site_creation: service.is_site_creation === true,
+      is_training: service.is_training === true,
       turnaround_hours: nombre(service.turnaround_hours),
       is_active: service.is_active !== false,
       sort_order: nombre(service.sort_order) ?? 0,
@@ -549,7 +557,7 @@ function FormulairePrestation({
       />
 
       <label className="switch">
-        <input type="checkbox" checked={brouillon.gratuit} disabled={occupe} onChange={(event) => onChange({ gratuit: event.target.checked, billing_plan_id: event.target.checked ? "" : brouillon.billing_plan_id })} />
+        <input type="checkbox" checked={brouillon.gratuit} disabled={occupe} onChange={(event) => onChange({ gratuit: event.target.checked, billing_plan_id: event.target.checked ? "" : brouillon.billing_plan_id, is_site_creation: event.target.checked ? false : brouillon.is_site_creation, is_training: event.target.checked ? false : brouillon.is_training })} />
         Prestation gratuite
       </label>
 
@@ -579,6 +587,45 @@ function FormulairePrestation({
         </p>
       ) : null}
       {erreur("prix_cents")}
+
+      <fieldset className={styles.groupeRegles}>
+        <legend>Règles liées à l’achat du site</legend>
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={brouillon.is_site_creation}
+            disabled={occupe || brouillon.gratuit}
+            onChange={(event) =>
+              onChange({
+                is_site_creation: event.target.checked,
+                is_training: event.target.checked ? false : brouillon.is_training,
+                billing_plan_id: event.target.checked ? "" : brouillon.billing_plan_id,
+              })
+            }
+          />
+          Cette prestation correspond à la création payante d’un site
+        </label>
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={brouillon.is_training}
+            disabled={occupe || brouillon.gratuit}
+            onChange={(event) =>
+              onChange({
+                is_training: event.target.checked,
+                is_site_creation: event.target.checked ? false : brouillon.is_site_creation,
+                billing_plan_id: event.target.checked ? "" : brouillon.billing_plan_id,
+              })
+            }
+          />
+          Cette prestation est une formation à la gestion du site
+        </label>
+        <p className={`muted ${styles.note}`}>
+          La première formation est incluse une seule fois après paiement d’une prestation
+          de création pour le même site. Les formations suivantes restent facturées au tarif
+          de renouvellement ci-dessus.
+        </p>
+      </fieldset>
 
       <label htmlFor="prestation-delai">Délai indicatif en heures (facultatif)</label>
       <input
@@ -630,7 +677,7 @@ function FormulairePrestation({
       <select
         id="prestation-abonnement"
         value={brouillon.billing_plan_id}
-        disabled={occupe || brouillon.gratuit || formules.length === 0}
+        disabled={occupe || brouillon.gratuit || brouillon.is_site_creation || brouillon.is_training || formules.length === 0}
         aria-describedby="aide-abonnement"
         aria-invalid={Boolean(erreurs.billing_plan_id)}
         onChange={(event) => onChange({ billing_plan_id: event.target.value })}
@@ -646,7 +693,9 @@ function FormulairePrestation({
       <p className={`muted ${styles.note}`} id="aide-abonnement">
         {brouillon.gratuit
           ? "Seule une prestation payante peut être couverte par un abonnement : une prestation gratuite l’est déjà pour tout le monde."
-          : formules.length === 0
+          : brouillon.is_site_creation || brouillon.is_training
+            ? "La création de site et la formation sont des prestations payantes à l’unité ; elles ne sont pas couvertes par un abonnement."
+            : formules.length === 0
             ? "Aucune formule d’abonnement n’est enregistrée : la prestation sera facturée séparément."
             : formuleChoisie && !formuleChoisie.is_active
               ? "Cette formule n’est plus proposée à la vente. Réactivez-la dans l’onglet Facturation avant de l’enregistrer."
@@ -1193,7 +1242,9 @@ export function AdminAgencyConfig() {
                           prix_cents: courant.gratuit ? null : prixEnCents(courant.prix),
                           turnaround_hours: delaiHeures(courant.turnaround),
                           tenant_id: courant.tenant_id || null,
-                          billing_plan_id: courant.gratuit ? null : courant.billing_plan_id || null,
+                          billing_plan_id: courant.gratuit || courant.is_site_creation || courant.is_training ? null : courant.billing_plan_id || null,
+                          is_site_creation: courant.is_site_creation,
+                          is_training: courant.is_training,
                         },
                         "prestation",
                         () => "Prestation ajoutée au catalogue. Elle est proposée aux clients immédiatement.",
@@ -1210,7 +1261,9 @@ export function AdminAgencyConfig() {
                           prix_cents: courant.gratuit ? null : prixEnCents(courant.prix),
                           turnaround_hours: delaiHeures(courant.turnaround),
                           tenant_id: courant.tenant_id || null,
-                          billing_plan_id: courant.gratuit ? null : courant.billing_plan_id || null,
+                          billing_plan_id: courant.gratuit || courant.is_site_creation || courant.is_training ? null : courant.billing_plan_id || null,
+                          is_site_creation: courant.is_site_creation,
+                          is_training: courant.is_training,
                         },
                         "prestation",
                         () => "Prestation enregistrée.",
@@ -1240,6 +1293,8 @@ export function AdminAgencyConfig() {
                           {fiche.active ? <Badge ton="vert">Active</Badge> : <Badge>Désactivée</Badge>}
                           {fiche.gratuit ? <Badge ton="bleu">Gratuite</Badge> : <Badge>{fiche.prix.libelle}</Badge>}
                           {fiche.couverte_par_abonnement ? <Badge ton="orange">Abonnement</Badge> : null}
+                          {service.is_site_creation ? <Badge ton="bleu">Création de site</Badge> : null}
+                          {service.is_training ? <Badge ton="orange">Formation · renouvellement</Badge> : null}
                         </span>
                       </div>
 

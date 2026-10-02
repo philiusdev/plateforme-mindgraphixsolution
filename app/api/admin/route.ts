@@ -19,7 +19,17 @@ const updateSchema = z.discriminatedUnion("kind", [
   // `/api/admin/agency/config`, qui en est le seul lecteur et le seul
   // ecrivain. Une table, un lecteur, un ecrivain : c'est ce qui permet de
   // dire ce que les sites clients afficheront.
-  z.object({ kind: z.literal("offer"), id: z.string().uuid(), title: z.string().trim().min(3).max(120).optional(), description: z.string().trim().min(3).max(280).optional(), whatsapp_message: z.string().trim().max(500).optional(), active: z.boolean().optional(), display_order: z.number().int().min(0).max(999).optional() }),
+  z.object({
+    kind: z.literal("offer"),
+    id: z.string().uuid(),
+    title: z.string().trim().min(3).max(120).optional(),
+    description: z.string().trim().min(3).max(280).optional(),
+    whatsapp_message: z.string().trim().max(500).optional(),
+    billing_mode: z.enum(["quote", "fixed_once", "initial_included_then_paid"]).optional(),
+    price_cents: z.number().int().min(1).max(100_000_000).nullable().optional(),
+    active: z.boolean().optional(),
+    display_order: z.number().int().min(0).max(999).optional(),
+  }),
   z.object({ kind: z.literal("billing_settings"), require_active_subscription: z.boolean() }),
   z.object({ kind: z.literal("billing_subscription"), id: z.string().uuid(), status: z.enum(["trialing", "active", "past_due", "canceled", "unpaid", "incomplete"]), current_period_end: z.string().datetime().nullable(), cancel_at_period_end: z.boolean().optional() }),
   z.object({ kind: z.literal("billing_invoice"), id: z.string().uuid(), status: z.enum(["draft", "open", "paid", "void", "uncollectible"]), paid_at: z.string().datetime().nullable() }),
@@ -724,7 +734,7 @@ async function lireAnnonces(supabase: SupabaseClient<any, any, any>) {
 async function lireOffres(supabase: SupabaseClient<any, any, any>) {
   const { data, error, count } = await supabase
     .from("agency_offers")
-    .select("id,title,description,whatsapp_message,active,display_order", { count: "exact" })
+    .select("id,title,description,whatsapp_message,price_cents,billing_mode,active,display_order", { count: "exact" })
     .order("display_order")
     .limit(PLAFOND_CATALOGUE);
   if (error) {
@@ -1161,6 +1171,58 @@ export async function PATCH(request: Request) {
 
   const supabase = getAdminClient();
   const payload = parsed.data;
+
+  if (payload.kind === "offer") {
+    const { data: actuelle, error: erreurLecture } = await supabase
+      .from("agency_offers")
+      .select("id,title,description,whatsapp_message,price_cents,billing_mode,active,display_order")
+      .eq("id", payload.id)
+      .maybeSingle();
+    if (erreurLecture) {
+      console.error("[mgs-admin] Offer read before update failed.", erreurLecture.message);
+      return NextResponse.json({ error: "Offre momentanément indisponible." }, { status: 503 });
+    }
+    if (!actuelle) return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+
+    const billingMode = payload.billing_mode ?? actuelle.billing_mode;
+    const priceCents = payload.price_cents === undefined ? actuelle.price_cents : payload.price_cents;
+    if (billingMode !== "quote" && priceCents === null) {
+      return NextResponse.json(
+        { error: "Saisissez le tarif avant de choisir ce mode de facturation." },
+        { status: 400 },
+      );
+    }
+
+    const modifications = {
+      ...(payload.title === undefined ? {} : { title: payload.title }),
+      ...(payload.description === undefined ? {} : { description: payload.description }),
+      ...(payload.whatsapp_message === undefined ? {} : { whatsapp_message: payload.whatsapp_message }),
+      ...(payload.billing_mode === undefined ? {} : { billing_mode: payload.billing_mode }),
+      ...(payload.price_cents === undefined ? {} : { price_cents: payload.price_cents }),
+      ...(payload.active === undefined ? {} : { active: payload.active }),
+      ...(payload.display_order === undefined ? {} : { display_order: payload.display_order }),
+    };
+    const { data: miseAJour, error } = await supabase
+      .from("agency_offers")
+      .update(modifications)
+      .eq("id", payload.id)
+      .select("id,title,description,whatsapp_message,price_cents,billing_mode,active,display_order")
+      .maybeSingle();
+    if (error) {
+      console.error("[mgs-admin] Offer update failed.", error.message);
+      return NextResponse.json({ error: "Offre non enregistrée." }, { status: 503 });
+    }
+    if (!miseAJour) return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+    await journaliserAction(supabase, authorization.email, {
+      action: "offre_modifiee",
+      cible: "agency_offer",
+      cible_id: payload.id,
+      avant: actuelle,
+      apres: miseAJour,
+      detail: null,
+    });
+    return NextResponse.json({ ok: true });
+  }
 
   // `agency_settings` n'a plus d'ecrivain ici. L'identite de l'agence est
   // enregistree par `/api/admin/agency/config`, qui normalise le numero en

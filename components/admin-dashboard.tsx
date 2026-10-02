@@ -170,7 +170,7 @@ export function AdminDashboard() {
    */
   const role = dashboard?.admin_role ?? "lecture";
   const visibles = ongletsVisibles(etatFacturation, role);
-  const onglet = visibles.some((item) => item.id === tab) ? tab : "sites";
+  const onglet = tab === "agency" || visibles.some((item) => item.id === tab) ? tab : "sites";
 
   /**
    * Un resultat de recherche globale est un onglet a ouvrir.
@@ -701,7 +701,13 @@ export function AdminDashboard() {
       )}
 
       {onglet === "agency" && (
-        <PanneauOnglet id="agency" occupe={rafraichit}>
+        <section
+          className="panneau"
+          id="panneau-agency"
+          aria-labelledby="onglet-agency"
+          aria-busy={rafraichit}
+          tabIndex={0}>
+          <div className="panel-contenu">
           <AdminAgencyPanel
             offres={dashboard.offres}
             busy={busy}
@@ -709,7 +715,8 @@ export function AdminDashboard() {
             onMessage={(texte) => ajouter("neutre", texte)}
             confirmer={demander}
           />
-        </PanneauOnglet>
+          </div>
+        </section>
       )}
 
       {/*
@@ -800,6 +807,16 @@ export function AdminDashboard() {
         onConfirmer={() => void confirmer()}
         onAnnuler={fermer}
       />
+
+      <button
+        id="onglet-agency"
+        className={styles.agencyFloatingButton}
+        type="button"
+        aria-controls="panneau-agency"
+        aria-pressed={onglet === "agency"}
+        onClick={() => setTab((current) => (current === "agency" ? "sites" : "agency"))}>
+        Mon agence
+      </button>
 
       <footer className="dashboard-footer">Console d’administration MindGraphixSolution</footer>
     </main>

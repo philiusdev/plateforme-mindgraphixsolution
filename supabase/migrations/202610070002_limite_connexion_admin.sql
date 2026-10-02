@@ -57,11 +57,16 @@ security definer
 set search_path = public
 as $$
   select p_email is not null
-     and (bloque_jusqua is not null and bloque_jusqua <= now());
+     and exists (
+       select 1
+         from public.admin_login_attempts
+        where email = lower(btrim(p_email))
+          and bloque_jusqua > now()
+     );
 $$;
 
 comment on function public.admin_tentatives_reinitialisees(text) is
-  'Vrai quand le blocage de ce email est ecoule : la tentative autorisee a reinitialiser le compteur.';
+  'Vrai si cette adresse est encore bloquee ; un blocage expire est leve lors de la prochaine tentative.';
 
 -- Incremente le compteur et renvoie le nombre de tentatives restantes avant
 -- blocage. Une transaction par appel : deux requetes simultanees sur le meme
@@ -83,8 +88,24 @@ as $$
     lower(btrim(p_email)), 1, now(), now()
   )
   on conflict (email) do update
-    set tentatives = t.tentatives + 1,
-        derniere_tentative_at = now()
+    set tentatives = case
+          when t.bloque_jusqua is not null and t.bloque_jusqua <= now() then 1
+          else t.tentatives + 1
+        end,
+        premiere_tentative_at = case
+          when t.bloque_jusqua is not null and t.bloque_jusqua <= now() then now()
+          else coalesce(t.premiere_tentative_at, now())
+        end,
+        derniere_tentative_at = now(),
+        bloque_jusqua = case
+          when t.bloque_jusqua > now() then t.bloque_jusqua
+          when (case
+            when t.bloque_jusqua is not null and t.bloque_jusqua <= now() then 1
+            else t.tentatives + 1
+          end) >= p_max
+            then now() + make_interval(mins => p_bloque_minutes)
+          else null
+        end
   returning greatest(p_max - tentatives, 0);
 $$;
 

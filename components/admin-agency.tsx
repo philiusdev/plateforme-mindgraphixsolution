@@ -72,9 +72,17 @@ import { AdminAgencyAbonnements } from "./admin-agency-abonnements";
 
 export type AgencyOffer = {
   id: string; title: string; description: string; whatsapp_message: string;
+  price_cents: number | null;
+  billing_mode: "quote" | "fixed_once" | "initial_included_then_paid";
   active: boolean; display_order: number;
 };
-export type AgencyOfferDraft = { title: string; description: string; whatsappMessage: string };
+export type AgencyOfferDraft = {
+  title: string;
+  description: string;
+  whatsappMessage: string;
+  billingMode: AgencyOffer["billing_mode"];
+  price: string;
+};
 
 type ActionAgence = (methode: "POST" | "PATCH" | "DELETE", body: Record<string, unknown>) => Promise<boolean>;
 
@@ -118,13 +126,28 @@ function AgencyOfferEditor({
     title: offer.title,
     description: offer.description,
     whatsappMessage: offer.whatsapp_message,
+    billingMode: offer.billing_mode,
+    price: offer.price_cents === null ? "" : String(offer.price_cents / 100),
   });
   const [open, setOpen] = useState(false);
 
   const title = draft.title.trim();
   const description = draft.description.trim();
-  const changed = title !== offer.title || description !== offer.description || draft.whatsappMessage !== offer.whatsapp_message;
-  const valid = title.length >= 3 && title.length <= 120 && description.length >= 3 && description.length <= 280 && draft.whatsappMessage.length <= 500;
+  const price = Number(draft.price);
+  const priceRequired = draft.billingMode !== "quote";
+  const priceValid = priceRequired
+    ? draft.price.trim() !== "" && Number.isInteger(price) && price > 0 && price <= 1_000_000
+    : draft.price.trim() === "" || (Number.isInteger(price) && price > 0 && price <= 1_000_000);
+  const changed =
+    title !== offer.title ||
+    description !== offer.description ||
+    draft.whatsappMessage !== offer.whatsapp_message ||
+    draft.billingMode !== offer.billing_mode ||
+    (draft.price.trim() === "" ? null : Math.round(price * 100)) !== offer.price_cents;
+  const valid =
+    title.length >= 3 && title.length <= 120 &&
+    description.length >= 3 && description.length <= 280 &&
+    draft.whatsappMessage.length <= 500 && priceValid;
 
   const update = (patch: Partial<AgencyOfferDraft>) => setDraft((current) => ({ ...current, ...patch }));
 
@@ -138,6 +161,13 @@ function AgencyOfferEditor({
         </span>
       </div>
       <p>{offer.description}</p>
+      <small>
+        {offer.billing_mode === "initial_included_then_paid"
+          ? `Formation initiale incluse après paiement de la création du site · renouvellement${offer.price_cents === null ? " sur devis" : ` : ${new Intl.NumberFormat("fr-FR").format(offer.price_cents / 100)} F CFA`}`
+          : offer.billing_mode === "fixed_once" && offer.price_cents !== null
+            ? `${new Intl.NumberFormat("fr-FR").format(offer.price_cents / 100)} F CFA par demande`
+            : "Prestation payante · sur devis"}
+      </small>
       <small>{offer.whatsapp_message ? `Message WhatsApp : ${offer.whatsapp_message}` : "Aucun message enregistré : le commerçant reçoit une phrase construite à partir du titre."}</small>
       {open ? (
         <form
@@ -174,7 +204,35 @@ function AgencyOfferEditor({
             value={draft.whatsappMessage}
             onChange={(event) => update({ whatsappMessage: event.target.value })}
           />
-          {!valid ? <p className="notice warning">Titre : 3 à 120 caractères. Description : 3 à 280 caractères. Message : 500 caractères maximum.</p> : null}
+          <label htmlFor={`offer-billing-mode-${offer.id}`}>Règle de facturation</label>
+          <select
+            id={`offer-billing-mode-${offer.id}`}
+            value={draft.billingMode}
+            onChange={(event) => {
+              const billingMode = event.target.value as AgencyOfferDraft["billingMode"];
+              update({ billingMode, ...(billingMode === "quote" ? { price: "" } : {}) });
+            }}
+          >
+            <option value="quote">Payant — tarif sur devis</option>
+            <option value="fixed_once">Payant — tarif fixe par demande</option>
+            <option value="initial_included_then_paid">Formation incluse après paiement du site, renouvellement payant</option>
+          </select>
+          <label htmlFor={`offer-price-${offer.id}`}>
+            {draft.billingMode === "initial_included_then_paid" ? "Tarif du renouvellement (F CFA)" : "Tarif (F CFA)"}
+          </label>
+          <input
+            id={`offer-price-${offer.id}`}
+            type="number"
+            min={1}
+            max={1_000_000}
+            step={1}
+            required={priceRequired}
+            value={draft.price}
+            onChange={(event) => update({ price: event.target.value })}
+            disabled={draft.billingMode === "quote"}
+            placeholder={draft.billingMode === "quote" ? "Déterminé lors du devis" : undefined}
+          />
+          {!valid ? <p className="notice warning">Titre : 3 à 120 caractères. Description : 3 à 280 caractères. Message : 500 caractères maximum. Un tarif entier est requis pour un prix fixe ou un renouvellement.</p> : null}
           <div className="tenant-row">
             <button disabled={busy || !valid || !changed} type="submit">Enregistrer</button>
             <button
@@ -182,7 +240,13 @@ function AgencyOfferEditor({
               type="button"
               disabled={busy}
               onClick={() => {
-                setDraft({ title: offer.title, description: offer.description, whatsappMessage: offer.whatsapp_message });
+                setDraft({
+                  title: offer.title,
+                  description: offer.description,
+                  whatsappMessage: offer.whatsapp_message,
+                  billingMode: offer.billing_mode,
+                  price: offer.price_cents === null ? "" : String(offer.price_cents / 100),
+                });
                 setOpen(false);
               }}>
               Annuler
@@ -263,6 +327,8 @@ function ReglagesAgence({
       title: values.title.trim(),
       description: values.description.trim(),
       whatsapp_message: values.whatsappMessage.trim(),
+      billing_mode: values.billingMode,
+      price_cents: values.price.trim() === "" ? null : Math.round(Number(values.price) * 100),
     });
     if (saved) onMessage("Offre mise à jour. Elle s’affiche déjà dans l’onglet « Mon agence » des boutiques clientes.");
     return saved;

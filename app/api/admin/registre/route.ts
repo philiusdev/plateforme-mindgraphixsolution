@@ -39,10 +39,8 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * LA PROTECTION CONTRE LE VERROUILLAGE, ET POURQUOI ELLE EST DANS LA ROUTE
  * ---------------------------------------------------------------------------
  * Un registre dont on peut retirer le dernier `superadmin` est une bombe : le
- * clic suivant rend la console inaccessible a tout le monde, et le filet de
- * secours `MGS_ADMIN_EMAIL` devient la seule sortie, ce qui veut dire un acces
- * en production a une adresse personnelle. Deux interdits, tous deux en 409 avec
- * une phrase qui dit quoi faire :
+ * clic suivant rend la console inaccessible a tout le monde. Deux interdits,
+ * tous deux en 409 avec une phrase qui dit quoi faire :
  *
  *   1. on ne retire pas le DERNIER `superadmin` de la liste ;
  *   2. on ne retire pas SOI-MEME si l'on est ce dernier — c'est le cas

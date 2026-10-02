@@ -1,130 +1,103 @@
-import { NextRequest, NextResponse } from "next/server";
-import { creerClientServeur } from "@/lib/supabase/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 
-const schema = z.object({
-  contenu: z
-    .string()
-    .trim()
-    .min(1, "Le message ne peut pas être vide")
-    .max(2000, "Le message est trop long"),
+import { authenticateSite } from "@/lib/site-auth";
+
+const UUID = z.string().uuid("Identifiant de demande invalide.");
+const schemaMessage = z.object({
+  contenu: z.string().trim().min(1, "Le message ne peut pas être vide.").max(2000, "Le message est trop long."),
 });
 
-function jsonErreur(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status });
-}
+type Contexte = { params: Promise<{ id: string }> };
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const authHeader = req.headers.get("authorization");
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-
-  const supabase = await creerClientServeur();
-  let tenantId: string | null = null;
-  let siteId: string | null = null;
-
-  if (token) {
-    const { data: authData } = await supabase.auth.getUser(token);
-    const userId = authData.user?.id;
-    if (userId) {
-      const { data: membre } = await supabase
-        .from("membres")
-        .select("tenant_id,site_id")
-        .eq("user_id", userId)
-        .eq("actif", true)
-        .maybeSingle();
-      if (membre) {
-        tenantId = membre.tenant_id;
-        siteId = membre.site_id;
-      }
-    }
+async function contexteDemande(request: Request, contexte: Contexte) {
+  const auth = await authenticateSite(request);
+  if ("error" in auth) {
+    return { reponse: NextResponse.json({ error: auth.error }, { status: auth.status }) } as const;
   }
 
-  let query = supabase
+  const { id } = await contexte.params;
+  if (!UUID.safeParse(id).success) {
+    return { reponse: NextResponse.json({ error: "Identifiant de demande invalide." }, { status: 400 }) } as const;
+  }
+
+  const { data: demande, error } = await auth.supabase
+    .from("agency_requests")
+    .select("id")
+    .eq("id", id)
+    .eq("tenant_id", auth.tenantId)
+    .eq("site_id", auth.siteId)
+    .maybeSingle();
+  if (error) {
+    console.error("[mgs-api] Portée de la demande illisible.", error.message);
+    return { reponse: NextResponse.json({ error: "Les messages sont momentanément indisponibles." }, { status: 503 }) } as const;
+  }
+  if (!demande) {
+    return { reponse: NextResponse.json({ error: "Demande introuvable." }, { status: 404 }) } as const;
+  }
+
+  return { supabase: auth.supabase, id, tenantId: auth.tenantId, siteId: auth.siteId } as const;
+}
+
+export async function GET(request: Request, contexte: Contexte) {
+  const acces = await contexteDemande(request, contexte);
+  if ("reponse" in acces) return acces.reponse;
+
+  const { data, error } = await acces.supabase
     .from("agency_request_messages")
     .select("id,auteur,contenu,lu,created_at,updated_at")
-    .eq("request_id", id)
+    .eq("request_id", acces.id)
+    .eq("tenant_id", acces.tenantId)
+    .eq("site_id", acces.siteId)
     .order("created_at", { ascending: true });
-
-  if (tenantId && siteId) {
-    query = query.eq("tenant_id", tenantId).eq("site_id", siteId);
-  }
-
-  const { data, error } = await query;
   if (error) {
-    return jsonErreur("Impossible de lire les messages.", 503);
-  }
-  return NextResponse.json({ messages: data ?? [] });
-}
-
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const body = await req.json().catch(() => ({}));
-  const parsed = schema.safeParse(body);
-  if (!parsed.success) {
-    return jsonErreur(parsed.error.issues[0]?.message ?? "Données invalides.", 422);
+    console.error("[mgs-api] Messages de la demande illisibles.", error.message);
+    return NextResponse.json({ error: "Impossible de lire les messages." }, { status: 503 });
   }
 
-  const authHeader = req.headers.get("authorization");
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-  const supabase = await creerClientServeur();
-
-  let tenantId: string | null = null;
-  let siteId: string | null = null;
-  if (token) {
-    const { data: authData } = await supabase.auth.getUser(token);
-    const userId = authData.user?.id;
-    if (userId) {
-      const { data: membre } = await supabase
-        .from("membres")
-        .select("tenant_id,site_id")
-        .eq("user_id", userId)
-        .eq("actif", true)
-        .maybeSingle();
-      if (membre) {
-        tenantId = membre.tenant_id;
-        siteId = membre.site_id;
-      }
+  const messages = data ?? [];
+  const idsNonLus = messages.filter((message) => message.auteur === "agent" && !message.lu).map((message) => message.id);
+  if (idsNonLus.length > 0) {
+    const { error: erreurLecture } = await acces.supabase
+      .from("agency_request_messages")
+      .update({ lu: true })
+      .in("id", idsNonLus)
+      .eq("request_id", acces.id)
+      .eq("tenant_id", acces.tenantId)
+      .eq("site_id", acces.siteId);
+    if (erreurLecture) {
+      console.error("[mgs-api] Statut de lecture des messages non enregistré.", erreurLecture.message);
+      return NextResponse.json({ error: "Les messages ont été lus, mais leur statut n’a pas pu être enregistré." }, { status: 503 });
+    }
+    for (const message of messages) {
+      if (idsNonLus.includes(message.id)) message.lu = true;
     }
   }
 
-  const { data: demande, error: dErr } = await supabase
-    .from("agency_requests")
-    .select("id,tenant_id,site_id")
-    .eq("id", id)
-    .maybeSingle();
-  if (dErr || !demande) {
-    return jsonErreur("Demande introuvable.", 404);
+  return NextResponse.json({ messages }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: Request, contexte: Contexte) {
+  const acces = await contexteDemande(request, contexte);
+  if ("reponse" in acces) return acces.reponse;
+
+  const parsed = schemaMessage.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Message invalide." }, { status: 422 });
   }
 
-  if (tenantId && siteId && (tenantId !== demande.tenant_id || siteId !== demande.site_id)) {
-    return jsonErreur("Accès non autorisé à cette demande.", 403);
-  }
-
-  const { data, error } = await supabase
-    .from("agency_request_messages")
-    .insert({
-      request_id: id,
-      tenant_id: demande.tenant_id,
-      site_id: demande.site_id,
-      auteur: "client",
-      contenu: parsed.data.contenu,
-      lu: false,
-    })
-    .select("id,auteur,contenu,lu,created_at")
-    .single();
-
-  if (error || !data) {
-    return jsonErreur("L'envoi du message a échoué.", 503);
-  }
-
-  await supabase.from("agency_request_events").insert({
-    request_id: id,
-    tenant_id: demande.tenant_id,
-    site_id: demande.site_id,
-    event_type: "message",
-    message: "[Client] message envoyé",
+  const { data, error } = await acces.supabase.rpc("agency_request_message_send", {
+    p_request_id: acces.id,
+    p_tenant_id: acces.tenantId,
+    p_site_id: acces.siteId,
+    p_auteur: "client",
+    p_contenu: parsed.data.contenu,
   });
+  const message = Array.isArray(data) ? data[0] : null;
+  if (error || !message) {
+    console.error("[mgs-api] Envoi du message impossible.", error?.message);
+    return NextResponse.json({ error: "L’envoi du message a échoué." }, { status: 503 });
+  }
 
-  return NextResponse.json({ message: data }, { status: 201 });
+  return NextResponse.json({ message, suivi_indisponible: false }, { status: 201 });
 }

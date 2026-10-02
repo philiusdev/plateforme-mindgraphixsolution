@@ -8,9 +8,9 @@
  * sans personne n'a aucune ligne dans un registre d'appartenances, donc une
  * liste construite depuis le registre ferait disparaitre les espaces vides — les
  * premiers interessants quand on cherche qui n'a pas ete nomme. La liste vient
- * donc des ESPACES affiches, et le registre alimente seulement la carte de
- * chacun : c'est la seule facon de voir « cet espace n'a personne » comme un
- * etat plutot que comme une absence.
+ * donc des ESPACES affiches. Le registre alimente le detail de l'espace choisi :
+ * l'operateur peut ainsi reperer « cet espace n'a personne » sans empiler une
+ * carte et un formulaire pour chaque client.
  *
  * Deux portees distinctes, a ne pas confondre :
  *
@@ -80,6 +80,8 @@ export function PanneauAdmins({
   // l'ecran un etat qui n'a de sens que dans ce panneau.
   const [saisies, setSaisies] = useState<Record<string, string>>({});
   const [droits, setDroits] = useState<Record<string, Droit>>({});
+  const [espaceSelectionne, setEspaceSelectionne] = useState<string | null>(null);
+  const [rechercheMembres, setRechercheMembres] = useState("");
 
   /**
    * Les membres, groupes par espace, UNE fois.
@@ -98,6 +100,23 @@ export function PanneauAdmins({
     }
     return index;
   }, [membres]);
+
+  const espaceActifId = espaces.find((espace) => espace.id === espaceSelectionne)?.id
+    ?? espaces[0]?.id
+    ?? null;
+  const espaceActif = espaces.find((espace) => espace.id === espaceActifId) ?? null;
+  const membresActifs = useMemo(
+    () => espaceActif ? membresParEspace.get(espaceActif.id) ?? [] : [],
+    [espaceActif, membresParEspace],
+  );
+  const membresFiltres = useMemo(() => {
+    const terme = rechercheMembres.trim().toLowerCase();
+    if (!terme) return membresActifs;
+    return membresActifs.filter((membre) =>
+      [membre.email, droitMembre(membre), libelleMembre(membre).principal]
+        .some((valeur) => valeur?.toLowerCase().includes(terme)),
+    );
+  }, [membresActifs, rechercheMembres]);
 
   /** Retirer quelqu'un demande confirmation : l'acces disparait, la personne ne le saura pas. */
   function demanderRetrait(espace: Tenant, membre: Membre) {
@@ -139,6 +158,22 @@ export function PanneauAdmins({
       },
       aligne: "droite",
     },
+    {
+      cle: "gestion",
+      titre: "Gestion",
+      rendu: (espace) => (
+        <button
+          className="text-button"
+          type="button"
+          aria-pressed={espace.id === espaceActifId}
+          onClick={() => {
+            setEspaceSelectionne(espace.id);
+            setRechercheMembres("");
+          }}>
+          {espace.id === espaceActifId ? "Sélectionné" : "Gérer"}
+        </button>
+      ),
+    },
   ];
 
   return (
@@ -158,8 +193,8 @@ export function PanneauAdmins({
       <section className="panel">
         <h2>Espaces affichés</h2>
         <p className="muted">
-          Le registre porte sur les espaces affichés ci-dessous : chaque personne nommée apparaît dans
-          la carte de son espace, et l’espace sans personne reste visible.
+          Choisissez un espace pour consulter ses membres et gérer ses accès. Un seul registre est
+          affiché à la fois, même lorsque la liste des boutiques grandit.
         </p>
 
         {chargement ? (
@@ -189,104 +224,122 @@ export function PanneauAdmins({
         />
       </section>
 
-      {/*
-        Les formulaires de nomination sont groupes ici, et non dans la carte du
-        tableau : a vingt espaces affiches, vingt champs ouverts d'un coup
-        occuperaient toute la page, alors qu'un seul nommage a la fois est
-        l'usage reel. Le tableau ci-dessus sert a choisir l'espace.
-      */}
-      <section className="support-grid">
-        {espaces.map((espace) => {
-          // Un espace sans aucun administrateur se signale de lui-meme : la carte
-          // existe, mais vide. Sans cela, un espace sans personne se ferait
-          // oublier.
-          const presents = membresParEspace.get(espace.id) ?? [];
-          const cle = espace.id;
-          return (
-            <article className="panel" key={espace.id}>
-              <h2>
-                {espace.name} <span className="badge muted-badge">{nombre(presents.length)} membre(s)</span>
-              </h2>
-              {espace.status !== "active" && (
-                <p className="notice warning">
-                  Cet espace est suspendu : son administration est coupée, et une nomination n’y
-                  redonnera pas l’accès.
-                </p>
-              )}
-
-              {presents.length ? (
-                <div className={styles.cartesMembres}>
-                  {presents.map((membre) => {
-                    const identite = libelleMembre(membre);
-                    const precision = precisionMembre(membre);
-                    return (
-                      <div key={membre.user_id} className={styles.carteMembre}>
-                        <div className={styles.carteMembreTexte}>
-                          {/* Une identite non lue ne se presente pas comme une
-                              adresse vide : elle porte le ton qui dit pourquoi. */}
-                          <strong>{identite.principal}</strong>{" "}
-                          <Badge ton={identite.ton}>{droitMembre(membre)}</Badge>
-                          {precision ? <small>{precision}</small> : null}
-                          <small>Depuis le {displayDate(membre.joined_at)}</small>
-                          {identite.detail ? <small className="muted">{identite.detail}</small> : null}
-                        </div>
-                        <button
-                          className="text-button danger"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => demanderRetrait(espace, membre)}>
-                          Retirer
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="muted">Personne pour l’instant. L’administrateur MGS reste seul à y accéder.</p>
-              )}
-
-              <form
-                className={`stack ${styles.pileEtroite}`}
-                onSubmit={(evenement) => {
-                  evenement.preventDefault();
-                  const adresse = (saisies[cle] ?? "").trim();
-                  if (!adresse) return;
-                  void onNomme(espace.id, adresse, droits[cle] ?? "admin").then((reussi) => {
-                    // Idem : le champ ne se vide qu'une fois l'ecriture acceptee.
-                    if (reussi) setSaisies((actuelles) => ({ ...actuelles, [cle]: "" }));
-                  });
+      {espaceActif ? (
+        <section className="panel">
+          <div className={styles.enteteEspace}>
+            <div>
+              <h2>{espaceActif.name}</h2>
+              <p className="muted">
+                {espaceActif.slug} · {nombre(membresActifs.length)} membre(s)
+              </p>
+            </div>
+            <label className={styles.selecteurEspace}>
+              Espace à gérer
+              <select
+                value={espaceActif.id}
+                onChange={(evenement) => {
+                  setEspaceSelectionne(evenement.target.value);
+                  setRechercheMembres("");
                 }}>
-                <label htmlFor={`email-${cle}`}>Nommer quelqu’un</label>
-                <input
-                  id={`email-${cle}`}
-                  type="email"
-                  required
-                  maxLength={254}
-                  placeholder="prenom.nom@exemple.com"
-                  value={saisies[cle] ?? ""}
-                  onChange={(evenement) =>
-                    setSaisies((actuelles) => ({ ...actuelles, [cle]: evenement.target.value }))
-                  }
-                />
-                <label htmlFor={`role-${cle}`}>Droit</label>
-                <select
-                  id={`role-${cle}`}
-                  value={droits[cle] ?? "admin"}
-                  onChange={(evenement) =>
-                    setDroits((actuelles) => ({ ...actuelles, [cle]: evenement.target.value as Droit }))
-                  }>
-                  {DROITS.map((droit) => (
-                    <option key={droit.valeur} value={droit.valeur}>
-                      {droit.libelle}
-                    </option>
-                  ))}
-                </select>
-                <button type="submit" disabled={busy}>Nommer</button>
-              </form>
-            </article>
-          );
-        })}
-      </section>
+                {espaces.map((espace) => (
+                  <option key={espace.id} value={espace.id}>
+                    {espace.name} · {nombre(membresParEspace.get(espace.id)?.length ?? 0)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {espaceActif.status !== "active" && (
+            <p className="notice warning">
+              Cet espace est suspendu : son administration est coupée, et une nomination n’y
+              redonnera pas l’accès.
+            </p>
+          )}
+
+          {membresActifs.length > 5 && (
+            <label className={`stack ${styles.rechercheMembres}`}>
+              Rechercher dans les membres
+              <input
+                type="search"
+                value={rechercheMembres}
+                onChange={(evenement) => setRechercheMembres(evenement.target.value)}
+                placeholder="E-mail ou droit"
+              />
+            </label>
+          )}
+
+          {membresActifs.length ? (
+            <div
+              className={styles.listeMembres}
+              role="region"
+              aria-label={`Membres de ${espaceActif.name}`}>
+              {membresFiltres.map((membre) => {
+                const identite = libelleMembre(membre);
+                const precision = precisionMembre(membre);
+                return (
+                  <div key={membre.user_id} className={styles.carteMembre}>
+                    <div className={styles.carteMembreTexte}>
+                      <strong>{identite.principal}</strong>{" "}
+                      <Badge ton={identite.ton}>{droitMembre(membre)}</Badge>
+                      {precision ? <small>{precision}</small> : null}
+                      <small>Depuis le {displayDate(membre.joined_at)}</small>
+                      {identite.detail ? <small className="muted">{identite.detail}</small> : null}
+                    </div>
+                    <button
+                      className="text-button danger"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => demanderRetrait(espaceActif, membre)}>
+                      Retirer
+                    </button>
+                  </div>
+                );
+              })}
+              {membresFiltres.length === 0 && <p className="muted">Aucun membre ne correspond.</p>}
+            </div>
+          ) : (
+            <p className="muted">Personne pour l’instant. L’administrateur MGS reste seul à y accéder.</p>
+          )}
+
+          <form
+            className={`stack ${styles.pileEtroite}`}
+            onSubmit={(evenement) => {
+              evenement.preventDefault();
+              const adresse = (saisies[espaceActif.id] ?? "").trim();
+              if (!adresse) return;
+              void onNomme(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
+                if (reussi) setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
+              });
+            }}>
+            <label htmlFor={`email-${espaceActif.id}`}>Nommer quelqu’un dans cet espace</label>
+            <input
+              id={`email-${espaceActif.id}`}
+              type="email"
+              required
+              maxLength={254}
+              placeholder="prenom.nom@exemple.com"
+              value={saisies[espaceActif.id] ?? ""}
+              onChange={(evenement) =>
+                setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }))
+              }
+            />
+            <label htmlFor={`role-${espaceActif.id}`}>Droit</label>
+            <select
+              id={`role-${espaceActif.id}`}
+              value={droits[espaceActif.id] ?? "admin"}
+              onChange={(evenement) =>
+                setDroits((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value as Droit }))
+              }>
+              {DROITS.map((droit) => (
+                <option key={droit.valeur} value={droit.valeur}>
+                  {droit.libelle}
+                </option>
+              ))}
+            </select>
+            <button type="submit" disabled={busy}>Nommer</button>
+          </form>
+        </section>
+      ) : null}
     </>
   );
 }

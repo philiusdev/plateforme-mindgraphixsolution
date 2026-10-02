@@ -133,3 +133,66 @@
   outline-offset: 6px;
   border-radius: var(--rayon);
 }
+
+.messages {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.messagesPanel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: var(--surface-2);
+}
+
+.messagesListe {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  max-width: min(90%, 560px);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.message p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message small { color: var(--muted); }
+.message_client { justify-self: start; }
+.message_agent { justify-self: end; }
+.message_system { justify-self: center; }
+
+.messagesFormulaire {
+  display: grid;
+  gap: 8px;
+}
+
+.messagesFormulaire textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.messagesFormulaire textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}

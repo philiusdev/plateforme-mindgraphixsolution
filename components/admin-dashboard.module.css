@@ -156,12 +156,73 @@
   background: var(--surface-2);
 }
 
+.agencyFloatingButton {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 20;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 800;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
+  cursor: pointer;
+}
+
+.agencyFloatingButton:hover {
+  filter: brightness(1.08);
+}
+
+.agencyFloatingButton:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
 /* ---------- Registre des personnes nommees ---------- */
 
 .cartesMembres {
   display: grid;
   gap: 8px;
   margin-bottom: 14px;
+}
+
+.enteteEspace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.selecteurEspace {
+  display: grid;
+  flex: 0 1 320px;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.selecteurEspace select {
+  min-width: 0;
+}
+
+.rechercheMembres {
+  max-width: 420px;
+  margin-top: 16px;
+}
+
+.listeMembres {
+  display: grid;
+  gap: 8px;
+  max-height: min(52vh, 440px);
+  margin: 14px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
 }
 
 /* Une carte porte une colonne de texte et une action. `justify-content:

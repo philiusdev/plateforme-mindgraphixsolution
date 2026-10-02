@@ -5,11 +5,9 @@ import { useEffect, useRef, useState } from "react";
 /**
  * Point d'arrivee du lien de connexion administrateur.
  *
- * Le lien ramene ici avec les jetons dans le fragment — la partie de l'URL apres
- * le `#`, que le navigateur n'envoie jamais au serveur. Ce composant est le seul
- * endroit de la plateforme qui la lit. Il confie les jetons a
- * `/api/admin/session`, qui les pose en cookies, puis renvoie vers la racine ou
- * la garde serveur reconnaitra la session.
+ * Supabase PKCE renvoie un code dans la query string. Les anciens liens peuvent
+ * encore porter leurs jetons dans le fragment : les deux formes sont echangees
+ * sur le serveur via `/api/admin/session`, qui pose les cookies de session.
  *
  * Les messages de Supabase sont traduits en identifiants courts : rien de ce que
  * renvoie le fournisseur n'est affiche tel quel.
@@ -25,12 +23,49 @@ export default function Page() {
     if (parti.current) return;
     parti.current = true;
 
+    const query = new URLSearchParams(window.location.search);
+    const code = query.get("code");
+    const queryError = query.get("error_code") ?? query.get("error_description") ?? query.get("error");
+    if (queryError) {
+      nettoyerAdresse();
+      window.location.replace(`/connexion?erreur=${traduire(queryError)}`);
+      return;
+    }
+
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
 
     const erreur = hash.get("error_code") ?? hash.get("error_description") ?? hash.get("error");
     if (erreur) {
       effacerLeFragment();
       window.location.replace(`/connexion?erreur=${traduire(erreur)}`);
+      return;
+    }
+
+    if (code) {
+      nettoyerAdresse();
+      fetch("/api/admin/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      })
+        .then(async (reponse) => {
+          if (!reponse.ok) {
+            const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
+            throw new Error(
+              typeof corps?.error === "string" && corps.error.trim()
+                ? corps.error
+                : "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
+            );
+          }
+          window.location.replace("/");
+        })
+        .catch((erreur: unknown) => {
+          setMessage(
+            erreur instanceof Error && erreur.message
+              ? erreur.message
+              : "La connexion n’a pas pu être vérifiée. Vérifiez votre connexion puis demandez un nouveau lien.",
+          );
+        });
       return;
     }
 
@@ -55,9 +90,16 @@ export default function Page() {
       body: JSON.stringify({ access_token: accessToken, refresh_token: refreshToken }),
     })
       .then(async (reponse) => {
-        if (!reponse.ok) throw new Error();
-        // `replace` et non `push` : le fragment portait les jetons, il ne doit
-        // ni rester dans l'historique, ni revenir au bouton « precedent ».
+        if (!reponse.ok) {
+          const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
+          throw new Error(
+            typeof corps?.error === "string"
+              ? corps.error
+              : "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
+          );
+        }
+        // Le fragment portait des jetons de session : ils ne doivent pas rester
+        // dans l'historique ni revenir au bouton « précédent ».
         window.location.replace("/");
       })
       .catch(() => {
@@ -78,14 +120,19 @@ export default function Page() {
   );
 }
 
-/** Retire le fragment de l'adresse sans recharger la page. */
+/** Retire code PKCE et jetons de l'adresse avant tout appel réseau. */
+function nettoyerAdresse() {
+  window.history.replaceState(null, "", window.location.pathname);
+}
+
+/** Retire le fragment historique sans recharger la page. */
 function effacerLeFragment() {
-  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  nettoyerAdresse();
 }
 
 /** Codes de GoTrue vers identifiants courts, repris par la page de connexion. */
 function traduire(source: string): string {
-  const texte = decodeURIComponent(source).toLowerCase();
+  const texte = source.toLowerCase();
   if (texte.includes("expired")) return "lien-expire";
   if (texte.includes("access_denied")) return "acces-refuse";
   if (texte.includes("email") && texte.includes("change")) return "email-modifie";

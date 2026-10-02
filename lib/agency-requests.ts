@@ -123,6 +123,8 @@ export type LigneDemande = {
   is_paid: boolean;
   due_at: string | null;
   paid_at: string | null;
+  site_creation_purchase: boolean;
+  formation_initiale_incluse: boolean;
   created_at: string;
   updated_at: string;
   service: ServiceLie | ServiceLie[] | null;
@@ -234,6 +236,8 @@ export function presenterDemandeAgent(
     currency: demande.currency,
     prix: prixDemande(demande),
     is_paid: demande.is_paid,
+    site_creation_purchase: demande.site_creation_purchase,
+    formation_initiale_incluse: demande.formation_initiale_incluse,
     paid_at: demande.paid_at,
     due_at: demande.due_at,
     paiement: {

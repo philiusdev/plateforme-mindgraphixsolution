@@ -9,6 +9,7 @@ import {
   type NiveauAdministration,
 } from "@/lib/niveaux-administration";
 import { creerClientServeur } from "@/lib/supabase/server";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * La porte unique de l'administration de la plateforme : qui a le droit
@@ -58,9 +59,6 @@ export {
  */
 export const NIVEAU_ADMIN_PAR_DEFAUT: NiveauAdministration = "admin";
 
-/** Role accorde par `MGS_ADMIN_EMAIL`, seule voie qui ne passe pas par le registre. */
-const NIVEAU_DU_FILET_SECOURS: NiveauAdministration = "superadmin";
-
 /**
  * Resultat de la garde : `{ email, role }` quand la personne a le niveau
  * demande, `{ response }` sinon, response etant deja prete a etre renvoyee.
@@ -71,13 +69,11 @@ export type ResultatGarde =
   | { readonly email: string; readonly role: NiveauAdministration }
   | { readonly response: NextResponse };
 
-/** Un compte est administrateur de la plateforme s'il a un role, quel qu'il soit.
+/**
+ * Verifie qu'une adresse authentifiee a un role dans le registre.
  *
- * Elle leve quand le registre est illisible ET que l'adresse n'est pas
- * `MGS_ADMIN_EMAIL` : les deux appelants qui l'utilisent — la garde de la page
- * d'accueil et la resolution d'agent de `lib/agency-requests.ts` — respondaient
- * 503 dans ce cas, et une absence d'inscription qu'on n'a pas reussi a verifier
- * n'a pas a leur etre servie comme un droit refuse.
+ * Une adresse absente n'a aucun acces. Si le registre est illisible, l'erreur
+ * remonte afin que la garde refuse l'acces plutot que d'accorder un secours.
  */
 export async function estAdministrateurPlateforme(
   supabase: SupabaseClient,
@@ -96,11 +92,8 @@ export async function estAdministrateurPlateforme(
  * `service_role`, et la garde n'a pas a la possessionner pour lire la seule
  * ligne que l'administrateur a le droit de lire.
  *
- * L'ordre est deliberement inverse de celui de la migration 202609290007 : le
- * registre passe en premier, y compris quand il ne connait pas l'adresse. Le
- * filet de secours sert quand la base est muette ou vide, pas pour corriger
- * une reponse du registre — sinon un registre a jour n'aurait aucun effet, et
- * retirer une adresse du registre serait sans consequence.
+ * Le registre est la seule source de droits. Une adresse absente n'est jamais
+ * autorisee par une variable d'environnement ou par un compte Supabase seul.
  *
  * Une valeur de role illisible — colonne absente, valeur hors liste — ne vaut
  * pas superadmin : elle retombe sur le defaut de la colonne, `admin`, qui est
@@ -126,27 +119,32 @@ export async function roleAdministrationPlateforme(
       .maybeSingle();
     if (error) throw error;
     // Le registre a repondu et connait l'adresse : son role fait foi, meme
-    // s'il vaut `lecture`. Le filet ne doit jamais rehausser un compte, sinon
-    // une inscription restreinte au registre serait sans effet.
+    // s'il vaut `lecture`.
     if (data) return niveauLisible(data.role);
   } catch (erreur) {
-    // Choix explicite : la base muette ne doit pas fermer la console a
-    // l'administrateur en service. On tente le filet ; si l'adresse n'y est
-    // pas, l'erreur est remontee pour que l'appelant reponde 503 «
-    // temporairement indisponible » plutot que 403, qui affirmerait au demandeur
-    // une absence d'inscription qu'on n'a pas reussi a verifier. C'est aussi le
-    // comportement d'avant cette refonte, donc aucun appelant ne change de
-    // comportement sur une panne.
-    console.warn("[mgs-admin] Registre des administrateurs illisible :", erreur);
-    if (!estAdresseDuFilet(adresse)) throw erreur;
+    console.error("[mgs-admin] Registre des administrateurs illisible :", erreur);
+    throw erreur;
   }
 
-  if (!estAdresseDuFilet(adresse)) return null;
-  console.warn(
-    "[mgs-admin] MGS_ADMIN_EMAIL accorde un role sans ligne au registre :",
-    NIVEAU_DU_FILET_SECOURS,
-  );
-  return NIVEAU_DU_FILET_SECOURS;
+  return null;
+}
+
+/**
+ * Verifie l'inscription d'une adresse avant d'envoyer un lien. Cette lecture
+ * cote serveur rend le refus independant de l'existence d'un utilisateur
+ * Supabase et interdit toute inscription implicite.
+ */
+export async function emailInscritAuRegistre(email: string | null | undefined): Promise<boolean> {
+  const adresse = email?.trim().toLowerCase();
+  if (!adresse) return false;
+
+  const { data, error } = await getAdminClient()
+    .from("platform_admins")
+    .select("email")
+    .eq("email", adresse)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
 }
 
 /** Configuration Supabase du deploiement, ou `null` si elle manque. */
@@ -154,11 +152,6 @@ function configuration() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const cleAnonyme = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   return url && cleAnonyme ? { url, cleAnonyme } : null;
-}
-
-/** `MGS_ADMIN_EMAIL` existe pour qu'un registre vide ou muet ne bloque personne. */
-function estAdresseDuFilet(adresse: string): boolean {
-  return adresse === process.env.MGS_ADMIN_EMAIL?.trim().toLowerCase();
 }
 
 /** Traduit la valeur de la colonne en un niveau du code, sans jamais l'inventer. */

@@ -21,6 +21,7 @@ import { bornerRecherche, TAILLES_PAGE } from "./admin/contrat";
 import { bornerPage } from "./admin/donnees";
 import { useConfirmation, useFileMessages } from "./admin/etats";
 import { montant } from "./admin-billing";
+import { MessagesDemandeAdmin } from "./admin-agency-messages";
 import styles from "./admin-agency-requests.module.css";
 
 /**
@@ -505,6 +506,8 @@ type Demande = {
   quoted_price_cents: number | null;
   currency: string;
   is_paid: boolean;
+  site_creation_purchase: boolean;
+  formation_initiale_incluse: boolean;
   /** L'API a-t-elle reellement renvoye l'etat de paiement ? */
   paiement_renseigne: boolean;
   paid_at: string | null;
@@ -591,6 +594,8 @@ function normaliser(ligne: Record<string, unknown>): Demande | null {
     quoted_price_cents: centimes(ligne.quoted_price_cents),
     currency: texte(ligne.currency, "XOF"),
     is_paid: paye === true,
+    site_creation_purchase: ligne.site_creation_purchase === true,
+    formation_initiale_incluse: ligne.formation_initiale_incluse === true,
     paiement_renseigne: paye !== null,
     paid_at: texte(ligne.paid_at, "") || null,
     due_at: texte(ligne.due_at, "") || null,
@@ -762,6 +767,15 @@ const NOTE_OBLIGATOIRE = new Set<Action>(["refuser"]);
  */
 function LignePrix({ demande }: { demande: Demande }) {
   const cents = demande.quoted_price_cents;
+
+  if (demande.formation_initiale_incluse) {
+    return (
+      <>
+        <Badge ton="vert">Formation initiale incluse</Badge>
+        <small>Achat du site payé ; droit initial consommé. Ne pas facturer cette demande.</small>
+      </>
+    );
+  }
 
   if (cents === null) {
     return (
@@ -1705,7 +1719,7 @@ export function AdminAgencyRequests() {
                 ) : (
                   <div className="actions">
                     {close ? <span className="muted">Demande close : plus aucune transition possible.</span> : null}
-                    {demande.status === "nouvelle" || demande.status === "en_attente_client" ? (
+                    {(demande.status === "nouvelle" || demande.status === "en_attente_client") && !demande.formation_initiale_incluse ? (
                       <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "chiffrer")}>
                         {demande.quoted_price_cents === null ? "Chiffrer" : "Modifier le devis"}
                       </button>
@@ -1788,6 +1802,8 @@ export function AdminAgencyRequests() {
                     />
                   </div>
                 ) : null}
+
+                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} />
               </div>
             );
           })

@@ -2,22 +2,18 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import { emailInscritAuRegistre } from "@/lib/platform-admin-auth";
+
 const schema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
 });
 
 /**
- * Connexion de l'administrateur par lien a usage unique.
+ * Connexion de l'administrateur par lien à usage unique uniquement.
  *
- * Choix delibere : l'administrateur n'a pas de mot de passe. Un mot de passe
- * d'administration est un secret de long terme a stocker, a faire
- * tourner et a perdre ; un lien a usage unique expire en quelques minutes et
- * ne peut pas etre reutilise. C'est aussi la meme mecanique que l'espace
- * client, donc un seul reflexe a apprendre.
- *
- * `shouldCreateUser: false` : la page de connexion ne doit pas creer de
- * compte. Un email inconnu ne doit pas non plus etre distingue d'un email
- * connu, sinon le formulaire permettrait d'enumerer les administrateurs.
+ * `shouldCreateUser: false` interdit la creation d'un compte Supabase.
+ * L'adresse est d'abord exigee dans `platform_admins` : aucun lien ne part
+ * vers un compte qui n'a pas ete inscrit par un administrateur.
  */
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
@@ -34,6 +30,21 @@ export async function POST(request: Request) {
     );
   }
 
+  try {
+    if (!(await emailInscritAuRegistre(parsed.data.email))) {
+      return NextResponse.json(
+        { error: "Cette adresse e-mail n’est pas inscrite au registre des administrateurs." },
+        { status: 401 },
+      );
+    }
+  } catch (erreur) {
+    console.error("[mgs-admin] Verification du registre avant connexion impossible.", erreur);
+    return NextResponse.json(
+      { error: "Connexion temporairement indisponible. Réessayez dans un instant." },
+      { status: 503 },
+    );
+  }
+
   const origine = new URL(request.url).origin;
   const supabase = createClient(url, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -43,17 +54,12 @@ export async function POST(request: Request) {
     email: parsed.data.email,
     options: {
       shouldCreateUser: false,
-      // Le lien doit revenir sur une page qui LIT le fragment : il porte les
-      // jetons apres le `#`, partie de l'URL que le serveur ne recoit jamais.
-      // Revenir a la racine fonctionnait mais la garde serveur ne trouvait
-      // aucun cookie et renvoyait vers la connexion — le clic « ne faisait
-      // rien ». `/connexion/termine` pose les cookies puis redirige vers `/`.
+      // Le projet utilise PKCE : Supabase renvoie un code a la page de retour,
+      // qui l'echange cote serveur et pose les cookies avant d'ouvrir la console.
       emailRedirectTo: `${origine}/connexion/termine`,
     },
   });
 
-  // Un compte inconnu renvoie une erreur de GoTrue. On repond quand meme
-  // « ok » : la reponse ne doit rien reveler sur les comptes existants.
   if (error) {
     const secondes = error.message.match(/after (\d+) seconds?/i)?.[1];
     if (error.code === "over_email_send_rate_limit" || /rate limit/i.test(error.message)) {

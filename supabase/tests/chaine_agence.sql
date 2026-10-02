@@ -20,6 +20,8 @@ declare
   v_devis uuid;
   v_contrat uuid;
   v_facture uuid;
+  v_refus_demande uuid;
+  v_refus_devis uuid;
   v_refus int := 0;
 begin
   -- On cree un espace jetable. Le tenant est un vrai espace : le rollback
@@ -88,7 +90,21 @@ begin
     raise exception 'La facture est payee mais la demande reste impayee.';
   end if;
 
-  -- 6. Les garde-fous. Chacun doit lever : un garde-fou qui ne leve pas est
+  -- 6. Un devis refuse ferme la demande comme « refusee ». Le remettre en
+  --    « nouvelle » la ferait reapparaitre dans la file des demandes recentes.
+  insert into public.agency_requests (tenant_id, status, requester_name, requester_email, subject)
+  values (v_tenant, 'nouvelle', 'Verification', 'verification@mgs.local', 'Verification refus devis')
+  returning id into v_refus_demande;
+  perform public.agency_devis_creer(v_refus_demande,
+    '[{"label":"Flyers","quantity":1,"unit_price_cents":250000,"sort_order":0}]'::jsonb, 14);
+  select id into v_refus_devis from public.agency_quotes where request_id = v_refus_demande;
+  perform public.agency_devis_envoyer(v_refus_devis);
+  perform public.agency_devis_decider(v_refus_devis, false, null, 'Budget non disponible');
+  if (select status from public.agency_requests where id = v_refus_demande) <> 'refusee' then
+    raise exception 'Une demande avec devis refuse doit etre close comme refusee.';
+  end if;
+
+  -- 7. Les garde-fous. Chacun doit lever : un garde-fou qui ne leve pas est
   --    un garde-fou absent, et le laisser passer serait pire que de ne pas
   --    l'avoir ecrit.
 

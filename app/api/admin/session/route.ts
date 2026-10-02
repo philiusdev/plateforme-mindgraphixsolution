@@ -1,34 +1,61 @@
 import { NextResponse } from "next/server";
 
+import { emailInscritAuRegistre } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 
 /**
- * Adoption d'une session arrivee dans le fragment de l'URL.
+ * Adoption d'une session issue du lien magique.
  *
- * Pourquoi cette route existe : un lien de connexion renvoie les jetons apres le
- * `#` — `#access_token=…`. Le fragment n'est JAMAIS transmis au serveur, ni par
- * le navigateur, ni par une redirection. Un Server Component ne peut donc pas le
- * lire, et la garde de la racine ne voit aucun cookie : c'est exactement ce qui
- * faisait que le clic renvoyait a la page de connexion.
+ * Supabase PKCE renvoie un parametre `code` dans la query string, pas les jetons
+ * dans le fragment. Le callback l'echange donc cote serveur pour que les cookies
+ * httpOnly soient poses avant le retour au tableau de bord. Le format historique
+ * du fragment reste accepte pour les liens deja emis.
  *
- * Il n'existe qu'un seul endroit ou le fragment est lisible : la page qui s'y
- * trouve. Elle appelle cette route, qui pose les jetons en cookies apres les
- * avoir valides aupres de Supabase — un jeton invente est refuse avant d'etre
- * ecrit. Les pages suivantes n'ont plus qu'a lire les cookies.
+ * Le code PKCE et les jetons sont valides par Supabase avant que la session soit
+ * ecrite. Le navigateur ne recoit jamais les cookies de session en JavaScript.
  */
 export async function POST(request: Request) {
-  const { access_token, refresh_token } = (await request.json().catch(() => null)) ?? {};
+  const body: unknown = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
+  }
 
-  if (typeof access_token !== "string" || typeof refresh_token !== "string") {
-    return NextResponse.json({ error: "Jetons absents." }, { status: 400 });
+  const charge = body as Record<string, unknown>;
+  const code = typeof charge.code === "string" ? charge.code.trim() : "";
+  const accessToken = typeof charge.access_token === "string" ? charge.access_token : "";
+  const refreshToken = typeof charge.refresh_token === "string" ? charge.refresh_token : "";
+  if ((!code || code.length > 2048) && (!accessToken || !refreshToken)) {
+    return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
 
   const supabase = await creerClientServeur();
-  const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
+  const { data, error } = code
+    ? await supabase.auth.exchangeCodeForSession(code)
+    : await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
 
   if (error || !data.session) {
     console.error("[mgs-admin] session refusee :", error?.message);
     return NextResponse.json({ error: "Lien invalide ou expire." }, { status: 401 });
+  }
+
+  try {
+    if (!(await emailInscritAuRegistre(data.session.user.email))) {
+      await supabase.auth.signOut();
+      return NextResponse.json(
+        { error: "Cette adresse n’est plus inscrite au registre des administrateurs." },
+        { status: 403 },
+      );
+    }
+  } catch (erreur) {
+    await supabase.auth.signOut();
+    console.error("[mgs-admin] verification du registre apres connexion impossible.", erreur);
+    return NextResponse.json(
+      { error: "Connexion temporairement indisponible. Réessayez dans un instant." },
+      { status: 503 },
+    );
   }
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });

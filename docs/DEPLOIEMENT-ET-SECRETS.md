@@ -72,7 +72,6 @@ colonne « Lue par » nomme le fichier qui la lit.
 | `NEXT_PUBLIC_SUPABASE_URL` | `lib/supabase-admin.ts`, `lib/supabase/server.ts`, `lib/platform-admin-auth.ts`, `lib/agency-requests.ts`, `app/api/admin/route.ts`, `app/api/admin/connexion/route.ts`, `scripts/create-site-credential.mjs` | Vercel, `.env.local` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `lib/supabase/server.ts`, `lib/platform-admin-auth.ts`, `lib/agency-requests.ts`, `app/api/admin/connexion/route.ts` | Vercel, `.env.local` |
 | `SUPABASE_SERVICE_ROLE_KEY` | `lib/supabase-admin.ts`, `app/api/admin/route.ts`, `scripts/create-site-credential.mjs` | Vercel, `.env.local` (serveur uniquement) |
-| `MGS_ADMIN_EMAIL` | `lib/platform-admin-auth.ts` | Vercel |
 | `CRON_SECRET` | `app/api/v1/maintenance/route.ts` | Vercel |
 | `MGS_BILLING_PROVIDER` | `lib/billing/provider.ts` | Vercel |
 | `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET` | `lib/billing/wave.ts` | Vercel |
@@ -84,8 +83,7 @@ colonne « Lue par » nomme le fichier qui la lit.
 Forme des placeholders, à ne jamais remplir dans un document :
 `NEXT_PUBLIC_SUPABASE_ANON_KEY=<cle-anonyme-supabase>`,
 `SUPABASE_SERVICE_ROLE_KEY=<secret-service-role-supabase>`,
-`CRON_SECRET=<secret-aleatoire-32-octets>` (`openssl rand -hex 32`),
-`MGS_ADMIN_EMAIL=<adresse-admin@exemple>`.
+`CRON_SECRET=<secret-aleatoire-32-octets>` (`openssl rand -hex 32`).
 
 ### 2.2 Piège à ne pas reproduire
 
@@ -200,12 +198,13 @@ côté Supabase (SMTP), pas dans ce dépôt.
 ### 3.5 Adresse administrateur (ce n'est pas un secret)
 
 Il n'existe **pas de « clé d'administration »** dans ce dépôt. L'accès au tableau
-de bord se fait par lien magique Supabase, et la source de vérité est la table
-`public.platform_admins` (`lib/platform-admin-auth.ts`). `MGS_ADMIN_EMAIL` n'est
-qu'un **secours** si le registre est vide ou inaccessible.
+de bord se fait uniquement par lien envoyé par e-mail, et la seule source de
+vérité est `public.platform_admins` (`lib/platform-admin-auth.ts`). Une adresse
+absente de ce registre est refusée avant l'envoi du lien. Si le registre est
+inaccessible, la connexion échoue fermée avec une erreur temporaire.
 
-Pour changer d'administrateur : ajouter l'adresse dans `public.platform_admins`.
-Pour changer le secours : modifier `MGS_ADMIN_EMAIL` dans Vercel et redéployer.
+Pour ajouter ou retirer un administrateur : utiliser l'onglet « Registre » du
+centre de contrôle. Aucune variable d'environnement ne peut accorder un accès.
 
 ---
 

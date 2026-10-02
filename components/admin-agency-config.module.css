@@ -145,6 +145,21 @@
   margin: 0;
 }
 
+.groupeRegles {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+}
+
+.groupeRegles legend {
+  padding: 0 5px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* Une respiration entre deux sections du meme panneau. Utilisee sur les
    sections bouton et catalogue ; l'identite, qui ouvre le panneau, n'en a pas
    besoin. */

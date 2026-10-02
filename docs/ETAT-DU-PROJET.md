@@ -8,7 +8,9 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 
 | Système | Où | État |
 |---|---|---|
-| Squelette plateforme | Supabase `cfzkeffycmwcigznmjgj` | 29 migrations sur le disque, de `202609280001` à `202610030002`. **Les 27 premières sont appliquées** sur la base commune, jusqu'à `202610020002` selon le dernier état vérifié. `202610030001` et `202610030002` sont locales et en attente d'application; aucun SQL n'a été exécuté à distance pour ce travail. `npm run migrations:verifier` confirme que la sonde et le dossier concordent, pas que la base est à jour — c'est `/api/health` qui le dit au serveur. |
+| Plateforme MGS | Supabase `cfzkeffycmwcigznmjgj` et Vercel | Migration `202610070010` appliquée et testée ; le déploiement attend cette version et `/api/health` répond `ok`. |
+| Site vitrine MGS | `site-vitrine-mindgraphixsolution.vercel.app` | Déployé après ajout de la messagerie agence ↔ client ; `/api/health` répond `ok`. |
+| Royal Shop | `friperie-app.vercel.app` | Déployé après ajout de la messagerie agence ↔ client ; `/api/health` répond `ok`. |
 | MGS Account (Système B) | même projet | tables, RLS, déclencheurs appliqués et testés |
 | Espace client | site vitrine, `/espace-client` | **fonctionnel en développement et en production** (SMTP Gmail en place) |
 | Connecteur agence (Système A) | dépôt à part | installé dans le template et Royal Shop, contrat à recopier (voir plus bas) |
@@ -44,8 +46,14 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 | `202609290017` | `agence_commune_et_bouton_flottant` | catalogue commun par tenant, bouton flottant |
 | `202610020001` | `admin_entreprise_et_passage_a_l_echelle` | journaux, pagination et mesures de console |
 | `202610020002` | `ecritures_atomiques_de_la_console` | création transactionnelle des factures et offres |
-| `202610030001` | `renouvellement_des_abonnements` | moteur périodique et route cron; **en attente sur la base** |
-| `202610030002` | `portail_des_abonnements` | démarrage idempotent d'un forfait et activation après règlement; **en attente sur la base** |
+| `202610030001` | `renouvellement_des_abonnements` | moteur périodique et route cron |
+| `202610030002` | `portail_des_abonnements` | démarrage idempotent d'un forfait et activation après règlement |
+| `202610070005` | `clore_demande_apres_refus_devis` | une demande refusée reste clôturée |
+| `202610070006` | `offres_abonnement_fcfa_accessibles` | forfaits accessibles à 2 500 et 5 000 F CFA |
+| `202610070007` | `tarifer_offres_agence` | tarif et mode de facturation des services mis en avant |
+| `202610070008` | `messagerie_agence_atomique` | message et événement enregistrés dans une même transaction |
+| `202610070009` | `agence_messages_historique` | autorise les événements de messagerie dans l'historique |
+| `202610070010` | `formation_initiale_apres_creation_payee` | une création de site payée ouvre un droit unique de formation initiale sur ce site |
 
 **`202609290009` n'existe pas.** Aucun fichier ne porte ce numéro, et rien dans
 l'historique ne dit s'il a été annulé avant livraison ou s'il manque. Il n'a
@@ -60,8 +68,8 @@ npm run migrations:verifier
 
 Le script échoue si `DERNIERE_MIGRATION_ATTENDUE`, dans
 `app/api/health/route.ts`, ne correspond pas à la dernière migration livrée.
-Elle vaut maintenant `202610030002`; la sonde restera rouge sur la base
-commune tant que les deux migrations d'octobre ne seront pas appliquées.
+Elle vaut maintenant `202610070010`. La migration est appliquée en production
+et `/api/health` confirme son alignement après le déploiement.
 
 Ce qui est réellement enregistré dans la base demande la base, et n'a pas été
 vérifié ici :
@@ -214,10 +222,25 @@ Zéro commande, zéro client en base. Le rattachement automatique y est install�
 mais n'a pas tourné une seule fois. Les commandes de la base sont toutes à
 Faso Mode.
 
-### 3. Double entrée téléphone ou email à coder
+### 3. Connexion par e-mail
 
-Faso Mode ne propose que le téléphone aujourd'hui. Le compte MGS est prêt à
-accueillir l'email, l'interface n'a pas été faite.
+Le modèle de connexion MGS est livré dans
+`supabase/templates/magic_link.html`, avec son sujet dans `supabase/config.toml`.
+Il est publié sur le projet commun `cfzkeffycmwcigznmjgj` et contient le lien à
+usage unique ainsi que le code OTP. La réception d'un vrai courriel reste à
+confirmer. Faso Mode utilise aussi ce backend commun : Supabase Auth n'a qu'un
+modèle Magic Link par projet, donc son modèle Faso Mode ne peut pas être activé
+indépendamment sans un mécanisme d'envoi dédié ou un projet Auth séparé.
+
+Faso Mode utilise maintenant l'e-mail uniquement : le client reçoit le code OTP
+et le lien de connexion dans le même message, sans parcours de connexion par
+téléphone ou WhatsApp. `shouldCreateUser: false` interdit la création d'un
+compte au moment de la connexion.
+
+La console MGS accepte uniquement le lien par e-mail, et l'adresse doit d'abord
+être inscrite dans `public.platform_admins`. Toute adresse absente du registre
+est refusée ; une panne du registre échoue fermée, sans compte de secours par
+variable d'environnement.
 
 ### 4. Le contrat partagé est recopié, mais toujours à la main
 
@@ -326,3 +349,84 @@ Restent en suspens, sans être des pannes :
 | Gmail | envoi d'email **en cours**, via le SMTP du projet | mot de passe d'application, dans les secrets |
 | Resend | envoi d'email **cible**, en attente d'un domaine vérifié | `RESEND_API_KEY` |
 | Vercel | hébergement | lié par projet, pas de secret ici |
+
+## TODO — demandes du 2 octobre 2026
+
+Les cases cochées correspondent aux changements implémentés. Les points non
+cochés restent des travaux à réaliser ; la messagerie est déployée sur la
+plateforme MGS, la vitrine et Royal Shop, mais son échange complet avec des
+comptes réels reste à vérifier.
+
+### Authentification
+
+- [x] Faso Mode : connexion et récupération par e-mail, OTP ou lien, sans
+  méthode de connexion par téléphone/WhatsApp ; refuser les comptes inconnus.
+- [x] MGS : connexion administrateur uniquement par lien e-mail et refus des
+  adresses absentes du registre, sans création implicite.
+- [x] Traiter le retour PKCE du lien MGS côté serveur et afficher les erreurs
+  de retour au lieu de laisser une page de connexion sans explication.
+- [ ] Valider un vrai lien MGS avec une adresse autorisée en production ; un
+  changement de callback ne confirme pas à lui seul que le lien reçu fonctionne.
+- [x] Déployer `auth-email-start` et les réponses HTTP 410 des anciennes routes
+  de connexion Faso Mode. Le refus d’une adresse non inscrite et les réponses
+  410 ont été vérifiés sur Supabase.
+- [ ] Confirmer la réception d’un OTP/lien avec une adresse Faso Mode inscrite ;
+  le contrôle de production n’a pas envoyé de courriel réel.
+- [x] Créer des modèles de connexion dédiés et personnalisés pour Faso Mode,
+  Royal Shop et la Plateforme MGS ; ils restent à appliquer manuellement dans
+  les réglages Supabase de chaque projet.
+- [ ] Diagnostiquer les URLs de redirection Supabase Auth et la configuration
+  Expo de Faso Mode sur web et mobile ; vérifier le retour OTP/lien en production.
+- [x] Corriger le retour de lien Faso Mode : l'Edge Function utilise un client
+  serveur sans stockage PKCE partagé ; le callback accepte maintenant les jetons
+  de session du fragment comme les retours PKCE.
+- [ ] Confirmer avec un nouveau lien Faso Mode sur web et mobile après le
+  déploiement. Les anciens liens déjà ouverts peuvent rester invalides.
+
+### Espace client et offres
+
+- [x] Corriger l'état d'authentification de l'espace client : une personne déjà
+  connectée ne doit pas être renvoyée vers « créer un compte » ou « se connecter ».
+- [x] Ajouter au catalogue les forfaits mensuels Lancement (2 500 F CFA) et
+  Croissance (5 000 F CFA). Le centre de contrôle permet de les modifier, et
+  l'espace client lit les forfaits actifs depuis le même catalogue.
+- [x] Appliquer les migrations `202610070006` et `202610070007` sur la base distante ;
+  `/api/health` confirme leur alignement et l'état opérationnel de la plateforme.
+- [x] Ajouter des règles de tarif administrables aux services mis en avant :
+  sur devis, prix fixe, ou formation initiale incluse avec renouvellement payant.
+  Les tarifs s'affichent dynamiquement dans « Mon agence » sur les boutiques.
+- [x] Rattacher la formation initiale au paiement d'une prestation configurée
+  comme création de site ; une seule demande incluse est accordée par site,
+  les renouvellements gardent le tarif payant configuré.
+- [x] Appliquer et tester la migration `202610070010`.
+- [ ] Créer ou marquer dans « Mon agence » les prestations de création et de
+  formation ; le catalogue `agency_services` est encore vide en production,
+  donc aucun client n'a encore de droit automatique.
+- [ ] Harmoniser le catalogue marketing et les demandes de prestations
+  `agency_services` : ils restent deux catalogues distincts.
+
+### Agence, console et cohérence
+
+- [ ] Faire pointer le bouton flottant « Nous contacter » des espaces
+  administrateur/agent vers l'Agence MGS et y présenter les options de contact
+  et les services disponibles.
+- [x] Déployer le libellé « Mon agence » dans les espaces administrateur de
+  la vitrine MGS et de Royal Shop. Le template porte aussi le changement, mais
+  n'a pas de projet Vercel à déployer.
+- [x] Ajouter la migration `202610070005` : le refus d'un devis clôt désormais
+  la demande en `refusee`, au lieu de la remettre dans la file `nouvelle`.
+- [x] Appliquer la migration `202610070005` sur la base distante ; le refus
+  d'un devis clôt la demande en `refusee`.
+- [x] Aligner la version attendue par `/api/health` sur la dernière migration
+  (`202610070010`) et vérifier la sonde après déploiement.
+- [ ] Améliorer le centre de contrôle : cohérence des données, navigation,
+  états de chargement/erreur et gestion de bout en bout des offres/services.
+- [x] Ajouter et déployer la conversation agence ↔ client dans la file des
+  demandes du centre de contrôle et dans les sites connectés. Les routes
+  vérifient la portée, les messages sont validés et leur écriture est atomique
+  avec l'événement de suivi.
+- [x] Appliquer les migrations de messagerie atomique et d'historique ; le test
+  transactionnel distant vérifie la portée et la cohérence avec le suivi.
+- [ ] Vérifier un échange complet avec une session réelle de site et un agent.
+- [x] Redéployer la plateforme et les sites connectés pour activer en production
+  le droit de formation.

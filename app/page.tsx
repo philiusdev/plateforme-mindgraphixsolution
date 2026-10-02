@@ -16,8 +16,8 @@ async function adminConnecte(): Promise<string | null> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user?.email) return null;
 
-  // Meme regle que `/api/admin` : le registre `public.platform_admins`, avec
-  // `MGS_ADMIN_EMAIL` en secours.
+  // Meme regle que `/api/admin` : seul le registre `public.platform_admins`
+  // accorde un acces administrateur.
   const autorise = await estAdministrateurPlateforme(supabase, data.user.email);
   return autorise ? data.user.email.trim().toLowerCase() : null;
 }

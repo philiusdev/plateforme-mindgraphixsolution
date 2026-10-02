@@ -207,11 +207,8 @@ export type Tab =
   | "admins" | "billing" | "journal" | "registre";
 
 /**
- * Les onglets, dans l'ordre d'affichage.
- *
- * L'agence vient aussitot apres les clients : c'est la vitrine que le
- * proprietaire vend, pas un reglage de plus. Elle etait empilee en dernier,
- * ou personne ne la trouvait.
+ * Les onglets principaux, dans l'ordre d'affichage. La configuration de
+ * l'agence reste accessible par le bouton flottant, pas dans cette rangée.
  *
  * `journal` et `registre` sont en fin de liste parce qu'ils ne servent pas a
  * traiter la plateforme mais a la surveiller : le journal dit ce qui a ete fait,
@@ -220,7 +217,6 @@ export type Tab =
  */
 export const TABS: { id: Tab; label: string }[] = [
   { id: "sites", label: "Clients & sites" },
-  { id: "agency", label: "Mon agence" },
   { id: "commerce", label: "Boutiques" },
   { id: "support", label: "Demandes" },
   { id: "announcements", label: "Annonces" },
