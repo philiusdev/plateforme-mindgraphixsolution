@@ -140,7 +140,7 @@ export function AdminLoginForm() {
       */}
       {mode === "lien" ? (
         <p className="muted" style={{ marginBottom: 0 }}>
-          Aucun mot de passe à retenir : vous recevez un lien à usage unique qui expire en quelques minutes.{" "}
+          Connexion par e-mail uniquement : vous recevez un code OTP ou un lien à usage unique par e-mail.{" "}
           <button
             type="button"
             className="ui-lien"
@@ -154,7 +154,7 @@ export function AdminLoginForm() {
         </p>
       ) : (
         <p className="muted" style={{ marginBottom: 0 }}>
-          Le lien par email reste disponible.{" "}
+          Connexion par e-mail disponible.{" "}
           <button
             type="button"
             className="ui-lien"
@@ -164,7 +164,7 @@ export function AdminLoginForm() {
               setMotDePasse("");
             }}
           >
-            Recevoir un lien
+            Recevoir un lien ou un OTP par e-mail
           </button>
         </p>
       )}
