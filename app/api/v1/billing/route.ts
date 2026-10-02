@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
   const { data: site, error: erreurSite } = await supabase
     .from("sites")
-    .select("id,name")
+    .select("id,name,site_type")
     .eq("id", siteId)
     .maybeSingle();
 
@@ -28,10 +28,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Site introuvable" }, { status: 404 });
   }
 
+  const { data: tenantSites, error: erreurTypes } = await supabase
+    .from("sites")
+    .select("site_type")
+    .eq("tenant_id", tenantId);
+  if (erreurTypes || !tenantSites?.length) {
+    console.error("[mgs-api] Types des sites du client illisibles.", erreurTypes?.message);
+    return NextResponse.json({ error: "Service momentanement indisponible" }, { status: 503 });
+  }
+  const typesClient = [...new Set(tenantSites.map((ligne) => ligne.site_type))];
+
   // Un espace cree avant la mise en place de la facturation ne doit pas voir
   // son espace client casser : on degrade proprement au lieu de renvoyer 500.
   const indisponible = {
     site_name: site.name,
+    site_type: site.site_type,
     subscription: null,
     plans: [],
     plans_truncated: false,
@@ -48,14 +59,15 @@ export async function GET(request: Request) {
     supabase
       .from("billing_subscriptions")
       .select(
-        "id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at)",
+        "id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at,compatible_site_types)",
       )
       .eq("tenant_id", tenantId)
       .maybeSingle(),
     supabase
       .from("billing_plans")
-      .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at")
+      .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at,compatible_site_types")
       .eq("is_active", true)
+      .contains("compatible_site_types", typesClient)
       .order("sort_order", { ascending: true })
       .order("code", { ascending: true })
       .limit(101),
@@ -103,6 +115,7 @@ export async function GET(request: Request) {
       billing_interval: plan.billing_interval,
       features: lireCaracteristiques(plan),
       trial_days: plan.trial_days,
+      compatible_site_types: plan.compatible_site_types,
     };
   });
 
@@ -110,6 +123,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     site_name: site.name,
+    site_type: site.site_type,
     subscription: abonnements
       ? (() => {
           const planBrut = Array.isArray(abonnements.plan) ? abonnements.plan[0] : abonnements.plan;
@@ -132,6 +146,7 @@ export async function GET(request: Request) {
                   billing_interval: plan.billing_interval,
                   features: lireCaracteristiques(plan),
                   trial_days: plan.trial_days,
+                  compatible_site_types: plan.compatible_site_types,
                 }
               : null,
           };

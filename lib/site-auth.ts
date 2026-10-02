@@ -81,7 +81,7 @@ export async function authenticateSite(request: Request) {
 
   const { data: site, error: siteError } = await supabase
     .from("sites")
-    .select("tenant_id")
+    .select("tenant_id,tenant:tenants(status)")
     .eq("id", credential.site_id)
     .maybeSingle();
   if (siteError) {
@@ -90,6 +90,10 @@ export async function authenticateSite(request: Request) {
   }
   if (!site?.tenant_id) {
     return { error: "Boutique non rattachée au backend commun", status: 409 } as const;
+  }
+  const tenant = Array.isArray(site.tenant) ? site.tenant[0] : site.tenant;
+  if (tenant?.status === "suspended") {
+    return { error: "Espace client suspendu", status: 403 } as const;
   }
 
   const endpoint = requestUrl.pathname;

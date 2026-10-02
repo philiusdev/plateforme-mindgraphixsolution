@@ -104,6 +104,7 @@ export async function POST(request: Request) {
     p_tenant_id: auth.tenantId,
     p_plan_id: parsed.data.plan_id,
     p_jours_echeance: 15,
+    p_site_id: auth.siteId,
   });
 
   if (error) {
@@ -120,6 +121,12 @@ export async function POST(request: Request) {
   const resultat = ((Array.isArray(data) ? data[0] : data) ?? {}) as ResultatDemarrage;
   if (resultat.resultat === "forfait_indisponible") {
     return NextResponse.json({ error: "Ce forfait n’est plus proposé. Choisissez un forfait actif." }, { status: 404 });
+  }
+  if (resultat.resultat === "type_site_incompatible") {
+    return NextResponse.json({ error: "Ce forfait n’est pas compatible avec le type de votre site." }, { status: 409 });
+  }
+  if (resultat.resultat === "site_indisponible") {
+    return NextResponse.json({ error: "Le site authentifié n’est plus associé à cet espace." }, { status: 409 });
   }
   if (resultat.resultat === "abonnement_existant") {
     return NextResponse.json(

@@ -1,0 +1,135 @@
+import { createHash, randomBytes } from "node:crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { TYPES_SITE } from "@/lib/agency-shared-contract";
+import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { getAdminClient } from "@/lib/supabase-admin";
+import { journaliserAction } from "@/lib/admin-journal";
+
+const schema = z.object({
+  name: z.string().trim().min(2).max(120),
+  slug: z.string().trim().toLowerCase().min(2).max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  site_name: z.string().trim().min(2).max(120),
+  site_type: z.enum(TYPES_SITE),
+  url: z.union([z.string().trim().max(2048), z.literal("")]).optional()
+    .refine((value) => !value || /^https?:\/\/[^/\s]+/i.test(value), "L’adresse doit commencer par http:// ou https://."),
+  plan_id: z.string().uuid().optional().or(z.literal("")),
+});
+
+type ProvisionResult = { tenant_id?: string; site_id?: string };
+type SubscriptionResult = { resultat?: string; abonnement_id?: string; statut?: string; facture_id?: string | null };
+
+export async function GET(request: Request) {
+  const authorization = await requirePlatformAdmin(request, "lecture");
+  if ("response" in authorization) return authorization.response;
+
+  const { data, error } = await getAdminClient()
+    .from("billing_plans")
+    .select("id,name,price_cents,currency,billing_interval,compatible_site_types")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true });
+  if (error) {
+    console.error("[mgs-admin-provision] Catalogue illisible.", error.message);
+    return NextResponse.json({ error: "Le catalogue des forfaits est momentanément indisponible." }, { status: 503 });
+  }
+
+  return NextResponse.json({
+    types: [
+      { id: "boutique", label: "Boutique e-commerce" },
+      { id: "vitrine", label: "Site vitrine" },
+      { id: "application", label: "Application / mobile" },
+      { id: "custom", label: "Plateforme / site personnalisé" },
+    ],
+    plans: data ?? [],
+  });
+}
+
+export async function POST(request: Request) {
+  const authorization = await requirePlatformAdmin(request, "admin");
+  if ("response" in authorization) return authorization.response;
+
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Informations de site invalides." }, { status: 400 });
+  }
+
+  const input = parsed.data;
+  const admin = getAdminClient();
+  const keyId = `mgs_${randomBytes(18).toString("base64url")}`;
+  const secret = randomBytes(32).toString("base64url");
+  const secretHash = createHash("sha256").update(secret).digest("hex");
+
+  const { data, error } = await admin.rpc("provisionner_site_client", {
+    p_tenant_name: input.name,
+    p_tenant_slug: input.slug,
+    p_site_name: input.site_name,
+    p_site_url: input.url || null,
+    p_site_type: input.site_type,
+    p_key_id: keyId,
+    p_secret_hash: secretHash,
+  });
+  if (error) {
+    if (error.code === "23505") {
+      return NextResponse.json({ error: "Cet identifiant client existe déjà. Choisissez un autre identifiant." }, { status: 409 });
+    }
+    console.error("[mgs-admin-provision] Création du site refusée.", error.message);
+    return NextResponse.json({ error: "Le site n’a pas pu être provisionné." }, { status: 503 });
+  }
+
+  const provision = (Array.isArray(data) ? data[0] : data) as ProvisionResult | null;
+  if (!provision?.tenant_id || !provision.site_id) {
+    console.error("[mgs-admin-provision] La base n’a pas confirmé la création.");
+    return NextResponse.json({ error: "La création du site n’a pas été confirmée." }, { status: 503 });
+  }
+
+  let subscription: { id: string; status: string; invoice_id: string | null } | null = null;
+  if (input.plan_id) {
+    const { data: started, error: startError } = await admin.rpc("demarrer_abonnement", {
+      p_tenant_id: provision.tenant_id,
+      p_plan_id: input.plan_id,
+      p_jours_echeance: 15,
+      p_site_id: provision.site_id,
+    });
+    const result = (Array.isArray(started) ? started[0] : started) as SubscriptionResult | null;
+    if (startError || !result?.abonnement_id || !result.statut || !["cree", "existant"].includes(result.resultat ?? "")) {
+      const { error: cleanupError } = await admin.from("tenants").delete().eq("id", provision.tenant_id);
+      if (cleanupError) console.error("[mgs-admin-provision] Nettoyage incomplet du site.", { tenant_id: provision.tenant_id, site_id: provision.site_id });
+      const code = (result as { resultat?: string } | null)?.resultat;
+      return NextResponse.json(
+        { error: cleanupError
+          ? "Le provisionnement n’a pas abouti et nécessite une vérification administrateur avant tout nouvel essai."
+          : code === "type_site_incompatible"
+            ? "Ce forfait n’est pas compatible avec le type du site. Aucun site n’a été créé."
+            : "Le provisionnement n’a pas abouti. Réessayez." },
+        { status: code === "type_site_incompatible" ? 409 : 503 },
+      );
+    }
+    subscription = { id: result.abonnement_id, status: result.statut, invoice_id: result.facture_id ?? null };
+  }
+
+  await journaliserAction(admin, authorization.email, {
+    action: "site_client_provisionne",
+    cible: "sites",
+    cible_id: provision.site_id,
+    avant: null,
+    apres: {
+      tenant_id: provision.tenant_id,
+      site_id: provision.site_id,
+      name: input.site_name,
+      site_type: input.site_type,
+      url: input.url || null,
+      subscription_id: subscription?.id ?? null,
+      subscription_status: subscription?.status ?? null,
+    },
+    detail: { tenant_slug: input.slug, plan_id: input.plan_id || null },
+  });
+
+  return NextResponse.json({
+    ok: true,
+    tenant_id: provision.tenant_id,
+    site_id: provision.site_id,
+    subscription,
+    credential: { key: keyId, secret },
+  }, { status: 201, headers: { "cache-control": "no-store, private" } });
+}

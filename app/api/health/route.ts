@@ -34,7 +34,7 @@ import {
  *
  * Derniere migration du depot : 202610070007_tarifer_offres_agence.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202610070010";
+const DERNIERE_MIGRATION_ATTENDUE = "202610080001";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.

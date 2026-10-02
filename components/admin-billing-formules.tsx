@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Badge, Confirmation, EtatVide, Squelette } from "@/components/ui";
-import { decrireStatutAbonnement, formaterTarif, type LignePlan } from "@/lib/agency-shared-contract";
+import {
+  decrireStatutAbonnement,
+  formaterTarif,
+  LIBELLES_TYPES_SITE,
+  TYPES_SITE,
+  type LignePlan,
+  type TypeSite,
+} from "@/lib/agency-shared-contract";
 import styles from "./admin-billing-formules.module.css";
 
 /**
@@ -40,6 +47,7 @@ type Formulaire = {
   periode: "month" | "year";
   jours_essai: string;
   caracteristiques: string;
+  compatible_site_types: TypeSite[];
 };
 
 const VIDE: Formulaire = {
@@ -51,6 +59,7 @@ const VIDE: Formulaire = {
   periode: "month",
   jours_essai: "0",
   caracteristiques: "",
+  compatible_site_types: [...TYPES_SITE],
 };
 
 function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
@@ -83,6 +92,9 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
       is_active: ligne.is_active === true,
       sort_order: typeof ligne.sort_order === "number" ? ligne.sort_order : 0,
       created_at: typeof ligne.created_at === "string" ? ligne.created_at : "",
+      compatible_site_types: Array.isArray(ligne.compatible_site_types)
+        ? ligne.compatible_site_types.filter((value): value is TypeSite => TYPES_SITE.includes(value as TypeSite))
+        : [...TYPES_SITE],
     };
     lignes.push({
       ...plan,
@@ -125,6 +137,7 @@ function brouillonDepuis(formule: Formule): Formulaire {
     periode: formule.billing_interval,
     jours_essai: String(formule.trial_days),
     caracteristiques: formule.features.join("\n"),
+    compatible_site_types: formule.compatible_site_types ?? [...TYPES_SITE],
   };
 }
 
@@ -194,6 +207,7 @@ export function AdminBillingFormules() {
       billing_interval: formulaire.periode,
       trial_days: jours,
       caracteristiques,
+      compatible_site_types: formulaire.compatible_site_types,
     };
     if (formulaire.id) corps.id = formulaire.id;
 
@@ -351,6 +365,26 @@ export function AdminBillingFormules() {
                 onChange={(event) => setFormulaire({ ...formulaire, caracteristiques: event.target.value })}
               />
             </label>
+            <fieldset className={styles.large}>
+              <legend>Types de sites compatibles</legend>
+              <p className="muted">Les anciens forfaits restent compatibles avec tous les types tant que vous ne modifiez pas ce choix.</p>
+              {TYPES_SITE.map((type) => (
+                <label key={type}>
+                  <input
+                    type="checkbox"
+                    checked={formulaire.compatible_site_types.includes(type)}
+                    disabled={ecriture}
+                    onChange={(event) => setFormulaire({
+                      ...formulaire,
+                      compatible_site_types: event.target.checked
+                        ? [...formulaire.compatible_site_types, type]
+                        : formulaire.compatible_site_types.filter((item) => item !== type),
+                    })}
+                  />
+                  {LIBELLES_TYPES_SITE[type]}
+                </label>
+              ))}
+            </fieldset>
           </div>
           <div className="actions">
             <button type="submit" disabled={ecriture}>{ecriture ? "Enregistrement…" : "Enregistrer le forfait"}</button>
@@ -387,6 +421,7 @@ export function AdminBillingFormules() {
                   </div>
                   <code>{formule.code}</code>
                   {formule.description ? <p>{formule.description}</p> : null}
+                  <p className="muted">Sites compatibles : {(formule.compatible_site_types ?? TYPES_SITE).map((type) => LIBELLES_TYPES_SITE[type]).join(", ")}</p>
                   <p className={styles.prix}>
                     {/* `formaterTarif` porte le montant, la devise et la
                         periode, et dit « Inclus » pour une formule gratuite au

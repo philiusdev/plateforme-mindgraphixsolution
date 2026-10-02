@@ -16,10 +16,12 @@
  * peut donc pas etre redefinie ici.
  */
 
+import { useState } from "react";
 import { ChampRecherche, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, etatSiteBadge } from "./affichage";
+import { ProvisionnerSite } from "./provisionner-site";
 import {
   bornerRecherche,
   ETATS_SITE,
@@ -47,6 +49,9 @@ export type PropsPanneauSites = {
   /** Premiere lecture des sections de cet onglet : le tableau est un squelette. */
   chargement: boolean;
   onRenommer: (site: Site, name: string) => void;
+  onAdresse: (site: Site, url: string) => void;
+  onTypeSite: (site: Site, type: Site["site_type"]) => void;
+  onProvisioned: () => void;
   onStatutEspace: (espace: Tenant, statut: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
 };
@@ -77,10 +82,40 @@ export function PanneauSites({
   busy,
   chargement,
   onRenommer,
+  onAdresse,
+  onTypeSite,
+  onProvisioned,
   onStatutEspace,
   confirmer,
 }: PropsPanneauSites) {
+  const [identifiantsRenouveles, setIdentifiantsRenouveles] = useState<{ nom: string; key: string; secret: string } | null>(null);
+  const [rotationEnCours, setRotationEnCours] = useState<string | null>(null);
+  const [erreurRotation, setErreurRotation] = useState<string | null>(null);
   const filtre = filtres.saisie || filtres.etat;
+
+  async function renouvelerIdentifiants(site: Site) {
+    if (!window.confirm(`Renouveler les identifiants de « ${site.name} » ? Les anciennes clés seront révoquées immédiatement.`)) return;
+    setRotationEnCours(site.id);
+    setErreurRotation(null);
+    setIdentifiantsRenouveles(null);
+    try {
+      const response = await fetch("/api/admin/sites/credential", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ site_id: site.id }),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.credential?.key !== "string" || typeof data.credential.secret !== "string") {
+        throw new Error(typeof data?.error === "string" ? data.error : "Les identifiants n’ont pas été renouvelés.");
+      }
+      setIdentifiantsRenouveles({ nom: site.name, key: data.credential.key, secret: data.credential.secret });
+    } catch (cause) {
+      setErreurRotation(cause instanceof Error ? cause.message : "Les identifiants n’ont pas été renouvelés.");
+    } finally {
+      setRotationEnCours(null);
+    }
+  }
 
   const colonnes: ColonneTableau<Site>[] = [
     {
@@ -126,9 +161,27 @@ export function PanneauSites({
     },
     { cle: "version", titre: "Version", rendu: (site) => site.template_version },
     {
+      cle: "type",
+      titre: "Type de site",
+      rendu: (site) => (
+        <select
+          aria-label={`Type du site ${site.name}`}
+          value={site.site_type}
+          disabled={busy}
+          onChange={(event) => onTypeSite(site, event.target.value as Site["site_type"])}
+        >
+          <option value="boutique">Boutique e-commerce</option>
+          <option value="vitrine">Site vitrine</option>
+          <option value="application">Application / mobile</option>
+          <option value="custom">Plateforme / personnalisé</option>
+        </select>
+      ),
+    },
+    {
       cle: "acces",
       titre: "Accès",
       rendu: (site) => (
+        <>
         <button
           className="text-button"
           type="button"
@@ -139,6 +192,26 @@ export function PanneauSites({
           }}>
           Renommer
         </button>
+        <button
+            className="text-button"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              const url = window.prompt("Adresse publique du site (laisser vide pour effacer)", site.url ?? "");
+              if (url !== null) onAdresse(site, url.trim());
+            }}
+          >
+            Modifier l’adresse
+          </button>
+          <button
+          className="text-button"
+          type="button"
+          disabled={busy || rotationEnCours !== null}
+          onClick={() => void renouvelerIdentifiants(site)}
+        >
+          {rotationEnCours === site.id ? "Renouvellement…" : "Renouveler les clés"}
+        </button>
+        </>
       ),
     },
   ];
@@ -171,7 +244,7 @@ export function PanneauSites({
       </div>
 
       {chargement ? (
-        <Squelette lignes={filtres.taille > 20 ? 10 : 6} colonnes={6} />
+        <Squelette lignes={filtres.taille > 20 ? 10 : 6} colonnes={7} />
       ) : (
         <TableauDonnees colonnes={colonnes} lignes={sites} cleLigne={(site) => site.id} resume="boutiques affichées">
           <EtatVide
@@ -185,6 +258,20 @@ export function PanneauSites({
           </EtatVide>
         </TableauDonnees>
       )}
+      {erreurRotation ? <p className="notice warning" role="alert">{erreurRotation}</p> : null}
+      {identifiantsRenouveles ? (
+        <div className="notice warning" role="status">
+          <strong>Nouvelle clé de « {identifiantsRenouveles.nom} » — copiez-la maintenant.</strong>
+          <p>Les identifiants précédents ont été révoqués.</p>
+          <textarea
+            readOnly
+            rows={3}
+            value={`MGS_SITE_KEY=${identifiantsRenouveles.key}\nMGS_SITE_SECRET=${identifiantsRenouveles.secret}`}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </div>
+      ) : null}
+      <ProvisionnerSite onProvisioned={onProvisioned} />
 
       <Pagination
         page={pagination.page}

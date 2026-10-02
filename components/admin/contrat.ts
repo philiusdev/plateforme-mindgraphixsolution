@@ -51,6 +51,7 @@ export type Site = {
   name: string;
   tenant: { name: string; slug: string } | null;
   url: string | null;
+  site_type: "boutique" | "vitrine" | "application" | "custom";
   last_seen_at: string | null;
   template_version: string;
   joignable: "joignable" | "injoignable" | "inconnu";

@@ -608,6 +608,23 @@ export function AdminDashboard() {
             onRenommer={(site, name) =>
               ecrireSimple("PATCH", { kind: "site", id: site.id, name }, sectionsDe({ kind: "site" }), `« ${name} » renommé.`)
             }
+            onAdresse={(site, url) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "site", id: site.id, url },
+                sectionsDe({ kind: "site" }),
+                url ? `Adresse de « ${site.name} » modifiée.` : `Adresse de « ${site.name} » effacée.`,
+              )
+            }
+            onTypeSite={(site, site_type) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "site", id: site.id, site_type },
+                sectionsDe({ kind: "site" }),
+                `Type de « ${site.name} » modifié.`,
+              )
+            }
+            onProvisioned={() => void lire(["sites", "tenants", "metrics"])}
             onStatutEspace={(espace, statut) =>
               ecrireSimple(
                 "PATCH",

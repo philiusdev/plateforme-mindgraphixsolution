@@ -74,6 +74,7 @@ type PlanFacturation = {
   trial_days: number;
   is_active: boolean;
   sort_order: number;
+  compatible_site_types: ("boutique" | "vitrine" | "application" | "custom")[];
 };
 
 type Abonnement = {
@@ -1169,7 +1170,7 @@ export function AdminBillingPanel({
             <option value="">—</option>
             {offres.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} — {montant(p.price_cents, p.currency)}
+                {p.name} — {montant(p.price_cents, p.currency)} ({p.compatible_site_types?.join(", ") ?? "tous les types"})
               </option>
             ))}
           </select>

@@ -7,9 +7,22 @@ import { situationFacturation } from "@/lib/billing/provider";
 import { enregistrerProbes, siteEstActif, FENETRE_ACTIVITE_MS } from "@/lib/site-availability";
 import { journaliserAction } from "@/lib/admin-journal";
 import { resoudreIdentites, type EtatIdentite } from "@/lib/admin-membres-cache";
+import { TYPES_SITE } from "@/lib/agency-shared-contract";
 
 const updateSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("site"), id: z.string().uuid(), name: z.string().trim().min(2).max(120) }),
+  z.object({
+    kind: z.literal("site"),
+    id: z.string().uuid(),
+    name: z.string().trim().min(2).max(120).optional(),
+    site_type: z.enum(TYPES_SITE).optional(),
+    url: z.union([
+      z.string().trim().url().max(2048).refine((value) => {
+        const protocol = new URL(value).protocol;
+        return protocol === "http:" || protocol === "https:";
+      }, "L’adresse publique doit utiliser http ou https."),
+      z.literal(""),
+    ]).optional(),
+  }),
   z.object({ kind: z.literal("tenant"), id: z.string().uuid(), status: z.enum(["active", "suspended"]) }),
   z.object({ kind: z.literal("lead"), id: z.string().uuid(), status: z.enum(["nouveau", "contacte", "termine"]) }),
   z.object({ kind: z.literal("ticket"), id: z.string().uuid(), status: z.enum(["ouvert", "en_cours", "resolu"]) }),
@@ -334,6 +347,7 @@ type LigneSite = {
   id: string;
   name: string;
   url: string | null;
+  site_type: (typeof TYPES_SITE)[number];
   last_seen_at: string | null;
   template_version: string;
   probed_at: string | null;
@@ -491,7 +505,7 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
 
   let requete = supabase
     .from("sites")
-    .select("id,name,url,last_seen_at,template_version,probed_at,reachable,tenant:tenants(name,slug)", { count: "exact" });
+    .select("id,name,url,site_type,last_seen_at,template_version,probed_at,reachable,tenant:tenants(name,slug)", { count: "exact" });
   if (filtres.q) {
     const motif = `%${echapperRecherche(filtres.q)}%`;
     requete = requete.or(`name.ilike.${motif},url.ilike.${motif}`);
@@ -555,6 +569,7 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     name: site.name,
     tenant: joint(site.tenant),
     url: site.url,
+    site_type: site.site_type,
     last_seen_at: site.last_seen_at,
     template_version: site.template_version,
     joignable: etatsParSite.get(site.id) ?? "inconnu",
@@ -972,7 +987,7 @@ async function lireFacturation(
 
     supabase
       .from("billing_plans")
-      .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order", { count: "exact" })
+      .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,compatible_site_types", { count: "exact" })
       .order("sort_order", { ascending: true })
       .limit(PLAFOND_CATALOGUE),
   ]);
@@ -1398,7 +1413,11 @@ export async function PATCH(request: Request) {
 
   const { kind, id, ...values } = payload;
   const table = kind === "site" ? "sites" : kind === "tenant" ? "tenants" : kind === "lead" ? "leads" : kind === "ticket" ? "tickets" : "agency_offers";
-  const cleanValues = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
+  const cleanValues = Object.fromEntries(
+    Object.entries(values)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, key === "url" && value === "" ? null : value]),
+  );
   if (!Object.keys(cleanValues).length) return NextResponse.json({ error: "Modification invalide." }, { status: 400 });
 
   // Ces cinq cibles sont toutes filtrees par une cle primaire, donc le
@@ -1420,6 +1439,39 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404 });
   }
 
+  if (kind === "site" && typeof cleanValues.site_type === "string" && cleanValues.site_type !== avant.site_type) {
+    const admin = getAdminClient();
+    const { data: abonnement, error: erreurAbonnement } = await admin
+      .from("billing_subscriptions")
+      .select("status,plan:billing_plans(compatible_site_types)")
+      .eq("tenant_id", avant.tenant_id)
+      .maybeSingle();
+    if (erreurAbonnement) {
+      console.error("[mgs-admin] Compatibilité du forfait illisible.", erreurAbonnement.message);
+      return NextResponse.json({ error: "La compatibilité du forfait est momentanément indisponible." }, { status: 503 });
+    }
+    if (abonnement && abonnement.status !== "canceled") {
+      const { data: sites, error: erreurSites } = await admin
+        .from("sites")
+        .select("id,site_type")
+        .eq("tenant_id", avant.tenant_id);
+      if (erreurSites || !sites) {
+        console.error("[mgs-admin] Types des sites illisibles.", erreurSites?.message);
+        return NextResponse.json({ error: "Les types de sites du client sont momentanément indisponibles." }, { status: 503 });
+      }
+      const plan = Array.isArray(abonnement.plan) ? abonnement.plan[0] : abonnement.plan;
+      const typesCompatibles = plan?.compatible_site_types;
+      if (!Array.isArray(typesCompatibles) || sites.some((site) =>
+        !typesCompatibles.includes(site.id === id ? cleanValues.site_type : site.site_type)
+      )) {
+        return NextResponse.json(
+          { error: "Ce changement rendrait le forfait actuel incompatible. Changez d’abord le forfait ou choisissez un autre type de site." },
+          { status: 409 },
+        );
+      }
+    }
+  }
+
   const { data: apres, error } = await supabase
     .from(table)
     .update(cleanValues)
@@ -1435,7 +1487,13 @@ export async function PATCH(request: Request) {
   }
 
   await journaliserAction(supabase, authorization.email, {
-    action: kind === "tenant" ? actionEspace(String(cleanValues.status)) : (actions[kind] ?? "enregistrement_modifie"),
+    action: kind === "tenant"
+      ? actionEspace(String(cleanValues.status))
+      : kind === "site" && cleanValues.site_type !== undefined
+        ? "site_type_modifie"
+        : kind === "site" && cleanValues.url !== undefined
+          ? "site_url_modifie"
+          : (actions[kind] ?? "enregistrement_modifie"),
     cible: table,
     cible_id: id,
     avant,
@@ -1516,7 +1574,7 @@ export async function POST(request: Request) {
     const admin = getAdminClient();
     const { data: plan, error: erreurPlan } = await admin
       .from("billing_plans")
-      .select("id,code,name,price_cents,currency,billing_interval,trial_days,is_active")
+      .select("id,code,name,price_cents,currency,billing_interval,trial_days,is_active,compatible_site_types")
       .eq("id", payload.plan_id)
       .maybeSingle();
     if (erreurPlan) {
@@ -1533,6 +1591,21 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: `L'offre « ${plan.name} » n'est plus proposee. Reactivez-la avant d'y inscrire un espace.` },
         { status: 400 },
+      );
+    }
+
+    const { data: sites, error: erreurSites } = await admin
+      .from("sites")
+      .select("id,site_type")
+      .eq("tenant_id", payload.tenant_id);
+    if (erreurSites) {
+      console.error("[mgs-admin] Types des sites illisibles.", erreurSites.message);
+      return NextResponse.json({ error: "Les types de sites du client sont momentanément indisponibles." }, { status: 503 });
+    }
+    if (sites?.some((site) => !plan.compatible_site_types?.includes(site.site_type))) {
+      return NextResponse.json(
+        { error: "Cette formule n’est pas compatible avec tous les sites de cet espace." },
+        { status: 409 },
       );
     }
 

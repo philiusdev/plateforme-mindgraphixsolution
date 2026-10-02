@@ -5,6 +5,8 @@ import {
   COLONNES_PLAN,
   DEVISE_PAR_DEFAUT,
   PERIODES_FACTURATION,
+  TYPES_SITE,
+  type TypeSite,
   lireCaracteristiques,
   type LignePlan,
 } from "@/lib/agency-shared-contract";
@@ -206,6 +208,9 @@ function lireFormule(brut: unknown): LigneFormule | null {
     is_active: ligne.is_active === true,
     sort_order: typeof ligne.sort_order === "number" ? ligne.sort_order : 0,
     created_at: typeof ligne.created_at === "string" ? ligne.created_at : "",
+    compatible_site_types: Array.isArray(ligne.compatible_site_types)
+      ? ligne.compatible_site_types.filter((value): value is TypeSite => TYPES_SITE.includes(value as TypeSite))
+      : [...TYPES_SITE],
   };
 }
 
@@ -392,6 +397,7 @@ const champsFormule = {
   caracteristiques: z
     .array(texteSaisi(1, 160, "Une caractéristique de la formule"))
     .max(20, "Une formule ne peut pas porter plus de 20 caractéristiques."),
+  compatible_site_types: z.array(z.enum(TYPES_SITE)).min(1, "Choisissez au moins un type de site."),
 };
 
 /**
@@ -467,6 +473,7 @@ function valeursFormule(charge: ChargeFormule) {
     price_cents: charge.price_cents,
     billing_interval: charge.billing_interval,
     features: charge.caracteristiques,
+    compatible_site_types: charge.compatible_site_types,
     trial_days: charge.trial_days,
     currency: DEVISE_PAR_DEFAUT,
   };
