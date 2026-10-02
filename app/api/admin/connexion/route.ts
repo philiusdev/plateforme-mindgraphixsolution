@@ -55,14 +55,6 @@ export async function POST(request: Request) {
   // Un compte inconnu renvoie une erreur de GoTrue. On repond quand meme
   // « ok » : la reponse ne doit rien reveler sur les comptes existants.
   if (error) {
-    const compteInexistant =
-      error.code === "otp_expired" ||
-      error.code === "user_not_found" ||
-      /signups not allowed|not found/i.test(error.message);
-
-    // GoTrue applique cette limite AVANT de regarder si le compte existe :
-    // la signaler ne revele donc rien, et evite un message d'echec trompeur
-    // quand on a simplement clique deux fois.
     const secondes = error.message.match(/after (\d+) seconds?/i)?.[1];
     if (error.code === "over_email_send_rate_limit" || /rate limit/i.test(error.message)) {
       return NextResponse.json(
@@ -75,13 +67,11 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!compteInexistant) {
-      console.error("[mgs-admin] Envoi du lien impossible.", error.message);
-      return NextResponse.json(
-        { error: "Le lien n’a pas pu être envoyé. Réessayez dans un instant." },
-        { status: 502 },
-      );
-    }
+    console.error("[mgs-admin] Envoi du lien impossible.", error.code, error.message);
+    return NextResponse.json(
+      { error: "Cet e-mail n'est pas enregistré ou ne dispose pas des droits administrateur." },
+      { status: 401 },
+    );
   }
 
   return NextResponse.json({ ok: true });
