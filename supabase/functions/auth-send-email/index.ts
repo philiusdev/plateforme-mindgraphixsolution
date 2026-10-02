@@ -88,7 +88,10 @@ function brandFor(redirectTo: string): Brand | null {
   if (scheme === "fasomode:") key = "FASOMODE";
   else if (hostsFor("FASOMODE").includes(host)) key = "FASOMODE";
   else if (hostsFor("FRIPERIE").includes(host)) key = "FRIPERIE";
-  else if (hostsFor("MGS").includes(host)) key = "MGS";
+  // Les projets clients ont chacun un sous-domaine Vercel exact, ajoute a
+  // l'allow-list Auth lors du provisionnement. Supabase n'appelle ce hook
+  // qu'apres validation de redirect_to contre cette allow-list.
+  else if (hostsFor("MGS").includes(host) || host.endsWith(".vercel.app")) key = "MGS";
   if (!key) return null;
 
   const definitions: Record<typeof key, Omit<Brand, "from">> = {

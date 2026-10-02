@@ -6,7 +6,6 @@ import { getAdminClient } from "@/lib/supabase-admin";
 import { situationFacturation } from "@/lib/billing/provider";
 import { enregistrerProbes, siteEstActif, FENETRE_ACTIVITE_MS } from "@/lib/site-availability";
 import { journaliserAction } from "@/lib/admin-journal";
-import { resoudreIdentites, type EtatIdentite } from "@/lib/admin-membres-cache";
 import { TYPES_SITE } from "@/lib/agency-shared-contract";
 
 const updateSchema = z.discriminatedUnion("kind", [
@@ -136,9 +135,10 @@ function clientTenant(schema: string) {
  *   - `billing_subscriptions` et `billing_invoices` etaient lus en entier,
  *     avec deux jointures imbriquees, pour produire un resume et une liste de
  *     factures impayees ;
- *   - `admin_roster()` faisait un `LEFT JOIN` de tous les tenants sur
- *     `auth.users`, sans limite, et le client le reparcourait une fois par
- *     tenant.
+ *   - le registre des membres chargeait les lignes de tous les espaces
+ *     affiches, avec un plafond global qui rendait certains totaux inexacts.
+ *     Il vit maintenant dans `/api/admin/membres`, qui ne lit qu'un espace et
+ *     une page a la fois.
  *
  * La reponse est donc decoupee en SECTIONS. Chacune est bornee, les deux
  * listes longues sont paginees cote serveur, et `?sections=` permet de ne
@@ -178,7 +178,7 @@ function clientTenant(schema: string) {
  * ========================================================================= */
 
 /** Sections que le GET sait produire. Cette liste fait autorite : `?sections=`. */
-const SECTIONS = ["metrics", "sites", "tenants", "commerce", "leads", "tickets", "announcements", "offres", "admins", "billing"] as const;
+const SECTIONS = ["metrics", "sites", "tenants", "commerce", "leads", "tickets", "announcements", "offres", "billing"] as const;
 type Section = (typeof SECTIONS)[number];
 
 /**
@@ -355,25 +355,6 @@ type LigneSite = {
   tenant: { name: string; slug: string } | { name: string; slug: string }[] | null;
 };
 
-type Membre = {
-  tenant_id: string;
-  user_id: string;
-  email: string | null;
-  role: string | null;
-  confirmed: boolean | null;
-  joined_at: string | null;
-  /**
-   * Etat de l'identite, dit explicitement.
-   *
-   * `connue` : l'adresse est connue, `confirmed` dit si le compte est actif ;
-   * `inconnue` : l'API d'authentification repond que ce compte n'existe pas ;
-   * `non_resolue` : la lecture n'a pas abouti (plafond atteint, table de cache
-   * absente, reseau en panne). C'est le seul etat qui se voit : l'ecran peut
-   * alors distinguer « on ne sait pas » de « il n'y a pas de compte ».
-   */
-  identite: EtatIdentite;
-};
-
 /** Parametre d'URL non vide, ou `undefined` pour laisser la valeur par defaut. */
 function parametre(url: URL, cle: string): string | undefined {
   const valeur = url.searchParams.get(cle)?.trim();
@@ -455,10 +436,8 @@ function enveloppe(page: number, taille: number, total: number | null, affichees
 /**
  * Les espaces, une page.
  *
- * Cette lecture alimente quatre sections : la liste des sites a besoin de ses
- * noms pour nommer son client, `commerce` pour ses compteurs de boutique,
- * `admins` pour son registre, `billing` pour ses abonnements. Une seule
- * requete les sert toutes : c'est elle qui borne le cout de l'ensemble.
+ * Cette lecture alimente les sites, `commerce` et `billing` : ces sections
+ * s'appuient sur les espaces de la page courante.
  */
 async function lireTenants(supabase: SupabaseClient<any, any, any>, filtres: FiltresTenants) {
   let requete = supabase.from("tenants").select("id,slug,name,status,created_at", { count: "exact" });
@@ -797,92 +776,6 @@ async function lireCommerce(tenants: { lignes: LigneTenant[] } | null) {
 }
 
 /**
- * Registre des appartenances, groupe par espace — et borne aux espaces de la
- * page courante.
- *
- * L'onglet affichait chaque espace, avec ses membres, meme ceux qui n'ont
- * personne. Il recoit donc la liste des espaces (qui porte les espaces vides) a
- * part du registre des appartenances : c'est ce qui permet de signaler un
- * espace sans administrateur, que le seul registre ne peut plus montrer, et ce
- * qui evite au navigateur de reparcourir le registre une fois par espace.
- *
- * ---------------------------------------------------------------------------
- * LE PLAFOND EST GLOBAL, ET IL COMPTE LES LIGNES ET NON LES ESPACES
- * ---------------------------------------------------------------------------
- * L'ancien plafond etait `nbEspaces x 200`, ce qui veut dire qu'il VALAIT
- * 40 000 lignes pour une page pleine de cent espaces. Ce n'etait pas une borne
- * de securite, c'etait une formule : plus la page grossissait, plus le plafond
- * grossissait avec elle. Un plafond qui s'ouvre quand la charge monte ne borne
- * rien — il ne fait que rendre le pire cas plus evident.
- *
- * Mille lignes est le nouveau plafond, et il ne depend ni du nombre
- * d'espaces affiches ni de leur nombre de membres. A raison d'une colonne
- * `email` et d'un UUID par ligne, mille lignes font quelques centaines de
- * kilo-octets : la reponse tient dans le budget d'un aller simple, et
- * l'llustrer cote navigateur reste jouable.
- *
- * Le nombre exact reste demande (`count: "exact"`) meme quand la reponse est
- * tronquee, pour que l'ecran puisse dire « 3 412 membres, 1 000 affiches »
- * au lieu de laisser croire qu'il n'y en a que mille. Une liste bornee qui ne
- * dit pas qu'elle est bornee est une liste fausse.
- */
-const PLAFOND_MEMBRES_TOTAL = 1000;
-
-async function lireRegistreAdmins(
-  supabase: SupabaseClient<any, any, any>,
-  idsTenants: string[],
-): Promise<Membre[]> {
-  if (!idsTenants.length) return [];
-  const { data, error, count } = await supabase
-    .from("tenant_memberships")
-    .select("tenant_id,user_id,role,created_at", { count: "exact" })
-    .in("tenant_id", idsTenants)
-    .order("tenant_id")
-    .order("role")
-    .limit(PLAFOND_MEMBRES_TOTAL);
-  if (error) {
-    console.error("[mgs-admin] Registre des administrateurs indisponible.", error.message);
-    return [];
-  }
-  const total = count ?? 0;
-  if (total > PLAFOND_MEMBRES_TOTAL) {
-    console.error("[mgs-admin] Registre des administrateurs tronque.", { total, renvoys: PLAFOND_MEMBRES_TOTAL });
-  }
-
-  const membres = (data ?? []) as {
-    tenant_id: string;
-    user_id: string;
-    role: string | null;
-    created_at: string;
-  }[];
-
-  // Une seule lecture de cache pour toute la page, puis autant d'appels
-  // d'authentification que d'identites absentes — et chaque reussite est
-  // memorisee, donc le cout est paye une fois. Voir `lib/admin-membres-cache`.
-  const identites = await resoudreIdentites(supabase, membres.map((membre) => membre.user_id));
-
-  // Le slug, le nom et le statut de l'espace ne sont pas recopies : la liste
-  // des espaces affichee les porte deja, et les renvoyer une seconde fois
-  // doublerait la charge du navigateur sans rien ajouter.
-  return membres.map((membre) => {
-    const identite = identites.get(membre.user_id);
-    return {
-      tenant_id: membre.tenant_id,
-      user_id: membre.user_id,
-      email: identite?.email ?? null,
-      role: membre.role,
-      confirmed: identite?.confirmed ?? null,
-      joined_at: membre.created_at,
-      // Une identite absente de la carte est une resolution qui n'a pas abouti :
-      // c'est ce `non_resolue` qui distingue « on n'a pas su » de « il n'y a pas
-      // de compte ». `email` et `confirmed` valent alors `null`, jamais une
-      // valeur inventee.
-      identite: identite?.etat ?? ("non_resolue" as EtatIdentite),
-    };
-  });
-}
-
-/**
  * Facturation : resume et registre des impayes.
  *
  * ---------------------------------------------------------------------------
@@ -1108,10 +1001,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: messageErreur(filtresFacturation.error, "Pagination des factures invalide.") }, { status: 400 });
     }
 
-    // `tenants` alimente la liste des espaces, mais aussi `commerce`, `admins` et
-    // `billing` : c'est elle qui donne les identifiants sur lesquels ces trois
-    // sections se bornent. Elle est donc demandee des que l'une d'elles l'est.
-    const veutTenants = veut("tenants") || veut("commerce") || veut("admins") || veut("billing");
+    // `tenants` alimente la liste des espaces, `commerce` et `billing` : c'est
+    // elle qui donne les identifiants sur lesquels ces sections se bornent.
+    const veutTenants = veut("tenants") || veut("commerce") || veut("billing");
 
     const [tenantsPage, sitesPage, mesures, devis, tickets, annonces, offres] = await Promise.all([
       veutTenants ? lireTenants(supabase, tenants.data) : null,
@@ -1133,9 +1025,8 @@ export async function GET(request: Request) {
     if (veut("announcements") && !annonces) throw new Error("ANNONCES_ILLISIBLES");
 
     const idsTenants = tenantsPage?.lignes.map((tenant) => tenant.id) ?? [];
-    const [commerce, membres, facturation] = await Promise.all([
+    const [commerce, facturation] = await Promise.all([
       veut("commerce") ? lireCommerce(tenantsPage) : null,
-      veut("admins") ? lireRegistreAdmins(supabase, idsTenants) : null,
       veut("billing") ? lireFacturation(supabase, idsTenants, filtresFacturation.data) : null,
     ]);
 
@@ -1164,7 +1055,6 @@ export async function GET(request: Request) {
     // le client garderait les offres d'avant au lieu d'apprendre qu'elles sont
     // illisibles. La cle est donc posee des que la section est demandee.
     if (veut("offres")) corps.offres = offres;
-    if (membres) corps.admins = membres;
     if (facturation) {
       corps.billing = facturation;
       // Etat reel : l'API a-t-elle reussi a lire les tables de facturation ?

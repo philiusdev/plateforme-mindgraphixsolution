@@ -22,7 +22,7 @@
  */
 
 import { Badge, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
@@ -51,7 +51,6 @@ function droitMembre(membre: Membre): string {
 
 export function PanneauAdmins({
   espaces,
-  membres,
   pagination,
   filtres,
   onFiltres,
@@ -63,7 +62,6 @@ export function PanneauAdmins({
   confirmer,
 }: {
   espaces: Tenant[];
-  membres: Membre[];
   pagination: Page;
   filtres: FiltresEspaces;
   onFiltres: (patch: Partial<FiltresEspaces>) => void;
@@ -82,33 +80,90 @@ export function PanneauAdmins({
   const [droits, setDroits] = useState<Record<string, Droit>>({});
   const [espaceSelectionne, setEspaceSelectionne] = useState<string | null>(null);
   const [rechercheMembres, setRechercheMembres] = useState("");
-
-  /**
-   * Les membres, groupes par espace, UNE fois.
-   *
-   * Le code d'avant faisait `membres.filter(...)` a l'interieur de la boucle des
-   * espaces : a dix mille espaces, cela voulait dire cent millions de comparaisons
-   * a chaque rendu, dans le navigateur, avant meme d'afficher la premiere ligne.
-   * Un `Map` se construit en un parcours.
-   */
-  const membresParEspace = useMemo(() => {
-    const index = new Map<string, Membre[]>();
-    for (const membre of membres) {
-      const liste = index.get(membre.tenant_id);
-      if (liste) liste.push(membre);
-      else index.set(membre.tenant_id, [membre]);
-    }
-    return index;
-  }, [membres]);
+  const [pageMembres, setPageMembres] = useState(1);
+  const [taillePageMembres, setTaillePageMembres] = useState(20);
+  const [actualisationMembres, setActualisationMembres] = useState(0);
+  const [registre, setRegistre] = useState<{
+    cle: string;
+    page: number;
+    membres: Membre[];
+    pagination: Page;
+  } | null>(null);
+  const [erreurMembres, setErreurMembres] = useState<{ cle: string; message: string } | null>(null);
+  const sequenceMembres = useRef(0);
 
   const espaceActifId = espaces.find((espace) => espace.id === espaceSelectionne)?.id
     ?? espaces[0]?.id
     ?? null;
   const espaceActif = espaces.find((espace) => espace.id === espaceActifId) ?? null;
+  const cleRequeteMembres = `${espaceActifId ?? ""}:${pageMembres}:${taillePageMembres}:${actualisationMembres}`;
+  const chargementMembres =
+    Boolean(espaceActifId)
+    && registre?.cle !== cleRequeteMembres
+    && erreurMembres?.cle !== cleRequeteMembres;
+  const messageErreurMembres = erreurMembres?.cle === cleRequeteMembres ? erreurMembres.message : null;
+  useEffect(() => {
+    if (!espaceActifId) return;
+
+    const sequence = ++sequenceMembres.current;
+    const controleur = new AbortController();
+    let actif = true;
+    const cle = cleRequeteMembres;
+
+    const parametres = new URLSearchParams({
+      tenant_id: espaceActifId,
+      page: String(pageMembres),
+      taille: String(taillePageMembres),
+    });
+    void fetch(`/api/admin/membres?${parametres.toString()}`, {
+      cache: "no-store",
+      signal: controleur.signal,
+    })
+      .then(async (reponse) => {
+        const corps = await reponse.json().catch(() => null);
+        if (!reponse.ok) {
+          throw new Error(typeof corps?.error === "string" ? corps.error : "Impossible de charger les membres.");
+        }
+        const paginationRecue = corps?.pagination;
+        if (
+          !Array.isArray(corps?.membres)
+          || !paginationRecue
+          || typeof paginationRecue.page !== "number"
+          || typeof paginationRecue.taille !== "number"
+          || typeof paginationRecue.total !== "number"
+          || typeof paginationRecue.pages !== "number"
+        ) {
+          throw new Error("Réponse invalide lors du chargement des membres.");
+        }
+        if (!actif || sequence !== sequenceMembres.current) return;
+        setRegistre({
+          cle,
+          page: paginationRecue.page,
+          membres: corps.membres as Membre[],
+          pagination: paginationRecue as Page,
+        });
+        if (paginationRecue.page !== pageMembres) setPageMembres(paginationRecue.page);
+      })
+      .catch((erreur: unknown) => {
+        if (!actif || controleur.signal.aborted || sequence !== sequenceMembres.current) return;
+        setErreurMembres({
+          cle,
+          message: erreur instanceof Error ? erreur.message : "Impossible de charger les membres.",
+        });
+      });
+
+    return () => {
+      actif = false;
+      controleur.abort();
+    };
+  }, [espaceActifId, pageMembres, taillePageMembres, actualisationMembres, cleRequeteMembres]);
+
   const membresActifs = useMemo(
-    () => espaceActif ? membresParEspace.get(espaceActif.id) ?? [] : [],
-    [espaceActif, membresParEspace],
+    () => registre?.cle === cleRequeteMembres ? registre.membres : [],
+    [registre, cleRequeteMembres],
   );
+  const paginationMembres =
+    registre?.cle === cleRequeteMembres ? registre.pagination : null;
   const membresFiltres = useMemo(() => {
     const terme = rechercheMembres.trim().toLowerCase();
     if (!terme) return membresActifs;
@@ -127,7 +182,11 @@ export function PanneauAdmins({
         "Cette personne perdra l’accès à cet espace et à son administration. Elle garde les autres espaces où elle est nommée, et vous gardez le vôtre partout.",
       libelleConfirmer: "Retirer",
       ton: "orange",
-      action: () => onRetire(membre),
+      action: async () => {
+        const reussi = await onRetire(membre);
+        if (reussi) setActualisationMembres((valeur) => valeur + 1);
+        return reussi;
+      },
     });
   }
 
@@ -150,15 +209,6 @@ export function PanneauAdmins({
       ),
     },
     {
-      cle: "membres",
-      titre: "Personnes nommées",
-      rendu: (espace) => {
-        const presents = membresParEspace.get(espace.id) ?? [];
-        return <strong>{nombre(presents.length)}</strong>;
-      },
-      aligne: "droite",
-    },
-    {
       cle: "gestion",
       titre: "Gestion",
       rendu: (espace) => (
@@ -169,6 +219,7 @@ export function PanneauAdmins({
           onClick={() => {
             setEspaceSelectionne(espace.id);
             setRechercheMembres("");
+            setPageMembres(1);
           }}>
           {espace.id === espaceActifId ? "Sélectionné" : "Gérer"}
         </button>
@@ -194,7 +245,8 @@ export function PanneauAdmins({
         <h2>Espaces affichés</h2>
         <p className="muted">
           Choisissez un espace pour consulter ses membres et gérer ses accès. Un seul registre est
-          affiché à la fois, même lorsque la liste des boutiques grandit.
+          affiché à la fois, même lorsque la liste des boutiques grandit. Le total exact n’est demandé
+          que pour l’espace sélectionné ; le tableau n’affiche pas de comptes partiels.
         </p>
 
         {chargement ? (
@@ -230,7 +282,12 @@ export function PanneauAdmins({
             <div>
               <h2>{espaceActif.name}</h2>
               <p className="muted">
-                {espaceActif.slug} · {nombre(membresActifs.length)} membre(s)
+                {espaceActif.slug} ·{" "}
+                {paginationMembres
+                  ? `${nombre(paginationMembres.total)} membre(s)`
+                  : chargementMembres
+                    ? "Comptage des membres…"
+                    : "Total des membres indisponible"}
               </p>
             </div>
             <label className={styles.selecteurEspace}>
@@ -240,10 +297,11 @@ export function PanneauAdmins({
                 onChange={(evenement) => {
                   setEspaceSelectionne(evenement.target.value);
                   setRechercheMembres("");
+                  setPageMembres(1);
                 }}>
                 {espaces.map((espace) => (
                   <option key={espace.id} value={espace.id}>
-                    {espace.name} · {nombre(membresParEspace.get(espace.id)?.length ?? 0)}
+                    {espace.name}
                   </option>
                 ))}
               </select>
@@ -256,9 +314,9 @@ export function PanneauAdmins({
             </p>
           )}
 
-          {membresActifs.length > 5 && (
+          {(paginationMembres?.total ?? 0) > 5 && (
             <label className={`stack ${styles.rechercheMembres}`}>
-              Rechercher dans les membres
+              Rechercher dans cette page de membres
               <input
                 type="search"
                 value={rechercheMembres}
@@ -268,7 +326,19 @@ export function PanneauAdmins({
             </label>
           )}
 
-          {membresActifs.length ? (
+          {chargementMembres ? (
+            <p className="muted" role="status">Chargement des membres…</p>
+          ) : messageErreurMembres ? (
+            <div className="notice warning" role="alert">
+              <p>{messageErreurMembres}</p>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setActualisationMembres((valeur) => valeur + 1)}>
+                Réessayer
+              </button>
+            </div>
+          ) : membresActifs.length ? (
             <div
               className={styles.listeMembres}
               role="region"
@@ -298,8 +368,27 @@ export function PanneauAdmins({
               {membresFiltres.length === 0 && <p className="muted">Aucun membre ne correspond.</p>}
             </div>
           ) : (
-            <p className="muted">Personne pour l’instant. L’administrateur MGS reste seul à y accéder.</p>
+            <p className="muted">
+              {paginationMembres?.total === 0
+                ? "Personne pour l’instant. L’administrateur MGS reste seul à y accéder."
+                : "Aucun membre ne correspond à cette recherche."}
+            </p>
           )}
+          {paginationMembres && paginationMembres.total > 0 ? (
+            <Pagination
+              page={paginationMembres.page}
+              pages={paginationMembres.pages}
+              total={paginationMembres.total}
+              taille={paginationMembres.taille}
+              libelle="membres"
+              onPage={setPageMembres}
+              onTaille={(taille) => {
+                setTaillePageMembres(taille);
+                setPageMembres(1);
+              }}
+              tailles={TAILLES_PAGE}
+            />
+          ) : null}
 
           <form
             className={`stack ${styles.pileEtroite}`}
@@ -308,7 +397,10 @@ export function PanneauAdmins({
               const adresse = (saisies[espaceActif.id] ?? "").trim();
               if (!adresse) return;
               void onNomme(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
-                if (reussi) setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
+                if (reussi) {
+                  setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
+                  setActualisationMembres((valeur) => valeur + 1);
+                }
               });
             }}>
             <label htmlFor={`email-${espaceActif.id}`}>Nommer quelqu’un dans cet espace</label>

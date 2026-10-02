@@ -761,7 +761,6 @@ export function AdminDashboard() {
         <PanneauOnglet id="admins" occupe={rafraichit}>
           <PanneauAdmins
             espaces={espaces.lignes}
-            membres={dashboard.admins}
             pagination={espaces.pagination}
             filtres={filtresEspaces}
             onFiltres={patcherEspaces}

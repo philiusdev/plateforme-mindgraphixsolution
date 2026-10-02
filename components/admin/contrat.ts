@@ -142,7 +142,6 @@ export type Dashboard = {
   announcements: Announcement[];
   offres: AgencyOffer[] | null;
   commerce: Commerce[];
-  admins: Membre[];
   billing: Facturation | null;
   metrics: Mesures;
   billing_configured: boolean;
@@ -163,10 +162,10 @@ export type Dashboard = {
  */
 export type Section =
   | "metrics" | "sites" | "tenants" | "commerce" | "leads" | "tickets"
-  | "announcements" | "offres" | "admins" | "billing";
+  | "announcements" | "offres" | "billing";
 
 export const TOUTES_SECTIONS: Section[] = [
-  "metrics", "sites", "tenants", "commerce", "leads", "tickets", "announcements", "offres", "admins", "billing",
+  "metrics", "sites", "tenants", "commerce", "leads", "tickets", "announcements", "offres", "billing",
 ];
 
 /**
@@ -186,7 +185,7 @@ export const SECTIONS_PAR_KIND: Record<string, Section[]> = {
   ticket: ["tickets", "metrics"],
   announcement: ["announcements"],
   offer: ["offres"],
-  site_admin: ["admins"],
+  site_admin: ["tenants"],
   billing_settings: ["billing"],
   billing_subscription: ["billing"],
   billing_invoice: ["billing"],
@@ -262,7 +261,7 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   support: ["leads", "tickets"],
   announcements: ["announcements"],
   billing: ["tenants", "billing"],
-  admins: ["tenants", "admins"],
+  admins: ["tenants"],
   // `journal` et `registre` n'ont AUCUNE section : ils ne lisent pas
   // `/api/admin`, ils ont leur propre route (`/api/admin/journal`,
   // `/api/admin/registre`) et donc leur propre pagination. Les inscrire ici
