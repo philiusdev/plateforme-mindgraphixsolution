@@ -23,14 +23,13 @@ function configuration() {
   const githubOwner = process.env.MGS_GITHUB_OWNER?.trim();
   const templateRepo = process.env.MGS_GITHUB_TEMPLATE_REPO?.trim();
   const vercelToken = process.env.MGS_VERCEL_TOKEN?.trim();
-  const supabaseAccessToken = process.env.SUPABASE_ACCESS_TOKEN?.trim();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const templateParts = templateRepo?.split("/");
   const ready = Boolean(
     githubToken && githubOwner && templateParts?.length === 2 &&
-    templateParts.every(Boolean) && vercelToken && supabaseAccessToken &&
+    templateParts.every(Boolean) && vercelToken &&
     supabaseUrl && supabaseAnonKey && serviceRoleKey,
   );
   return {
@@ -40,7 +39,6 @@ function configuration() {
     templateName: templateParts?.[1],
     vercelToken,
     vercelTeamId: process.env.MGS_VERCEL_TEAM_ID?.trim(),
-    supabaseAccessToken,
     supabaseUrl,
     supabaseAnonKey,
     serviceRoleKey,
@@ -100,38 +98,6 @@ async function vercelRequest<T>(
   return data as T;
 }
 
-async function ajouterRetourAuth(
-  accessToken: string,
-  supabaseUrl: string,
-  siteUrl: string,
-): Promise<void> {
-  const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
-  if (!/^[a-z]{20}$/.test(projectRef)) {
-    throw new Error("L’adresse Supabase partagée ne permet pas d’identifier le projet Auth.");
-  }
-  const endpoint = `${"https://api.supabase.com"}/v1/projects/${projectRef}/config/auth`;
-  const headers = { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" };
-  const read = await fetch(endpoint, { headers, cache: "no-store" });
-  const authConfig = await read.json().catch(() => null) as { uri_allow_list?: unknown } | null;
-  if (!read.ok || typeof authConfig?.uri_allow_list !== "string") {
-    console.error("[mgs-project-deploy] Cannot read Supabase Auth redirect configuration.", read.status);
-    throw new Error("La liste des URL de retour Auth Supabase ne peut pas être lue.");
-  }
-  const exactRedirect = `${siteUrl}/**`;
-  const current = authConfig.uri_allow_list.split(",").map((item) => item.trim()).filter(Boolean);
-  if (current.includes(exactRedirect)) return;
-  const update = await fetch(endpoint, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify({ uri_allow_list: [...current, exactRedirect].join(",") }),
-    cache: "no-store",
-  });
-  if (!update.ok) {
-    console.error("[mgs-project-deploy] Cannot add Supabase Auth redirect.", update.status);
-    throw new Error("Supabase Auth a refusé l’ajout de l’adresse exacte du nouveau site.");
-  }
-}
-
 export async function GET(request: Request) {
   const authorization = await requirePlatformAdmin(request, "lecture");
   if ("response" in authorization) return authorization.response;
@@ -143,8 +109,8 @@ export async function GET(request: Request) {
       github_owner: Boolean(config.githubOwner),
       github_template: Boolean(config.templateOwner && config.templateName),
       vercel_token: Boolean(config.vercelToken),
-      supabase_management_token: Boolean(config.supabaseAccessToken),
       shared_supabase_auth: Boolean(config.supabaseUrl && config.supabaseAnonKey && config.serviceRoleKey),
+      shared_auth_callback: true,
     },
   }, { headers: { "cache-control": "no-store" } });
 }
@@ -159,10 +125,9 @@ export async function POST(request: Request) {
   const config = configuration();
   if (!config.ready || !config.githubToken || !config.githubOwner ||
     !config.templateOwner || !config.templateName || !config.vercelToken ||
-    !config.supabaseAccessToken || !config.supabaseUrl ||
-    !config.supabaseAnonKey || !config.serviceRoleKey) {
+    !config.supabaseUrl || !config.supabaseAnonKey || !config.serviceRoleKey) {
     return NextResponse.json(
-      { error: "La création automatique n’est pas configurée. Ajoutez les secrets GitHub, Vercel et Supabase Management sur le déploiement de la plateforme." },
+      { error: "La création automatique n’est pas configurée. Ajoutez les secrets GitHub et Vercel sur le déploiement de la plateforme." },
       { status: 503 },
     );
   }
@@ -237,11 +202,11 @@ export async function POST(request: Request) {
     const sharedTargets = ["production", "preview", "development"];
     const environmentVariables = [
       ["MGS_PLATFORM_URL", PLATEFORME_URL, "plain"],
+      ["MGS_SITE_ID", input.site_id, "plain"],
       ["MGS_SITE_KEY", input.site_key, "encrypted"],
       ["MGS_SITE_SECRET", input.site_secret, "encrypted"],
       ["MGS_SITE_ADMIN_EMAILS", input.admin_email, "encrypted"],
       ["MGS_WEBSITE_URL", websiteUrl, "plain"],
-      ["NEXT_PUBLIC_SITE_URL", websiteUrl, "plain"],
       ["MGS_TEMPLATE_VERSION", "1.0.0", "plain"],
       ["NEXT_PUBLIC_SUPABASE_URL", config.supabaseUrl, "plain"],
       ["NEXT_PUBLIC_SUPABASE_ANON_KEY", config.supabaseAnonKey, "encrypted"],
@@ -284,36 +249,8 @@ export async function POST(request: Request) {
     }
     conserverRessources = true;
 
-    try {
-      await ajouterRetourAuth(config.supabaseAccessToken, config.supabaseUrl, websiteUrl);
-    } catch (error) {
-      const { error: erreurStatut } = await admin.from("sites")
-        .update({ deployment_status: "error" })
-        .eq("id", input.site_id);
-      if (erreurStatut) {
-        console.error("[mgs-project-deploy] Cannot save Auth redirect error status.", erreurStatut.message);
-      }
-      await journaliserAction(admin, authorization.email, {
-        action: "projet_client_auth_a_configurer",
-        cible: "sites",
-        cible_id: input.site_id,
-        avant: { deployment_status: "queued" },
-        apres: { deployment_status: "error", github_repository: githubRepository, vercel_project_id: project.id },
-        detail: { site_url: websiteUrl },
-      });
-      return NextResponse.json({
-        ok: true,
-        github_repository: `https://github.com/${githubRepository}`,
-        vercel_project: `https://vercel.com/dashboard/projects/${project.id}`,
-        website_url: websiteUrl,
-        invitation_sent: false,
-        auth_redirect_configured: false,
-        warning: error instanceof Error ? error.message : "Le domaine doit être ajouté aux URL de retour Auth Supabase.",
-      }, { status: 201, headers: { "cache-control": "no-store, private" } });
-    }
-
     const { error: invitationError } = await admin.auth.admin.inviteUserByEmail(input.admin_email, {
-      redirectTo: `${websiteUrl}/auth/callback?next=%2Fadmin`,
+      redirectTo: `${PLATEFORME_URL}/auth/site-callback?site_id=${encodeURIComponent(input.site_id)}`,
     });
     const invitationSent = !invitationError;
     if (invitationError && !/already registered|already exists|already been registered/i.test(invitationError.message)) {
@@ -335,7 +272,6 @@ export async function POST(request: Request) {
       vercel_project: `https://vercel.com/dashboard/projects/${project.id}`,
       website_url: websiteUrl,
       invitation_sent: invitationSent,
-      auth_redirect_configured: true,
     }, { status: 201, headers: { "cache-control": "no-store, private" } });
   } catch (error) {
     if (vercelProjectId && !conserverRessources) {

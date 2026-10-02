@@ -3,7 +3,9 @@
 La section **Clients et sites** peut provisionner un espace et un site MGS.
 Pour automatiser aussi la creation du depot, le projet Vercel, ses variables
 serveur et l'invitation de l'administrateur, configurer les acces suivants sur
-le deploiement serveur de la plateforme.
+le deploiement serveur de la plateforme. L'authentification des nouveaux sites
+utilise un relais fixe heberge par MGS; aucun jeton Supabase Management n'est
+necessaire.
 
 ## Secrets serveur requis
 
@@ -14,7 +16,6 @@ le deploiement serveur de la plateforme.
 | `MGS_GITHUB_TEMPLATE_REPO` | Depot modele au format `proprietaire/depot`; ce depot doit etre marque comme template |
 | `MGS_VERCEL_TOKEN` | Jeton Vercel autorise a creer les projets et variables d'environnement |
 | `MGS_VERCEL_TEAM_ID` | Identifiant de l'equipe Vercel si le compte est une equipe |
-| `SUPABASE_ACCESS_TOKEN` | Jeton Supabase Management autorise a lire et modifier la configuration Auth du projet partage |
 
 Les variables Supabase publiques et `SUPABASE_SERVICE_ROLE_KEY` sont aussi
 requises par l'application MGS. Aucun jeton GitHub, Vercel, Management ou cle de
@@ -38,11 +39,12 @@ prives crees.
    preexistante n'est requise.
 3. La plateforme cree le depot prive depuis le modele, cree le projet Vercel
    avec son dossier racine `templates/next-generic`, et installe les variables
-   serveur du connecteur, l'URL Supabase partagee, la cle anonyme et l'email
-   d'administration.
-4. Elle ajoute le domaine exact du nouveau projet a l'allow-list Auth Supabase,
-   puis invite le premier administrateur. Les OTP et liens sont envoyes par le
-   fournisseur Auth configure.
+   serveur du connecteur, l'identifiant du site, l'URL Supabase partagee, la cle
+   anonyme et l'email d'administration.
+4. La plateforme invite le premier administrateur. L'OTP ou le lien arrive
+   d'abord sur le callback fixe de MGS; celui-ci retrouve l'URL HTTPS depuis
+   l'enregistrement du site et y transmet le code. Aucun domaine Vercel client
+   n'est ajoute dynamiquement a la liste Auth.
 5. Vercel lance le build depuis le depot. Le premier deploiement doit atteindre
    l'etat **Ready** dans Vercel avant que l'administrateur puisse ouvrir le
    site. Copier les liens fournis dans le resultat de la console.
@@ -51,8 +53,9 @@ Le depot contient un site vitrine generique, pas un site personnalise termine.
 Le contenu, les images, les produits et les regles metier du client sont a
 adapter dans son depot. Le domaine `.vercel.app` est cree automatiquement ;
 un domaine propre au client se rattache ensuite dans les reglages Vercel, puis
-l'URL exacte doit etre ajoutee a Auth Supabase avant d'utiliser ce domaine pour
-les liens de connexion.
+le domaine doit etre inscrit dans `sites.url` avant de l'utiliser pour les
+liens de connexion. Le callback central lit cette valeur en base et n'accepte
+jamais une URL de retour fournie par le navigateur.
 
 Les sites de type **application/mobile** ne peuvent pas utiliser le gabarit
 Next.js : le parcours n'active pas la generation Vercel pour cette categorie.
@@ -65,12 +68,12 @@ sans renvoyer leurs valeurs. Si elle signale une configuration incomplete,
 la console conserve le provisionnement simple du client/site et des identifiants
 MGS, mais la creation GitHub/Vercel reste desactivee.
 
-Une collision de nom est refusee, pas contournee silencieusement. Si le depot et
-le projet sont crees mais que l'enregistrement d'Auth Supabase echoue, la
-console conserve les ressources et montre l'erreur : ne pas supprimer le projet
-Vercel ou le depot GitHub tant que le domaine figure dans l'allow-list Auth.
-L'administrateur doit corriger les droits Management puis terminer la
-configuration.
+Une collision de nom est refusee, pas contournee silencieusement. Le callback
+recherche le site par UUID dans la base et n'utilise jamais une destination
+fournie par le navigateur; le domaine d'arrivee doit etre HTTPS. Le callback
+MGS fixe doit rester autorise dans la configuration Auth Supabase (`site_url`
+ou `additional_redirect_urls`). Les changements a cette allow-list sont geres
+une fois dans la configuration Supabase, pas site par site.
 
 Les identifiants MGS bruts ne sont jamais conserves dans les tables. Ils sont
 transmis au projet Vercel comme variables protegees et le depot GitHub ne les

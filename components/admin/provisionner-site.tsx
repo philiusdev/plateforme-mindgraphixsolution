@@ -21,8 +21,6 @@ type Deploiement = {
   vercel_project: string;
   website_url: string;
   invitation_sent: boolean;
-  auth_redirect_configured: boolean;
-  warning?: string;
 };
 
 const NOM_PROJET_MAX = 50;
@@ -264,14 +262,8 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           ) : null}
           {deploiement ? (
             <p>{deploiement.invitation_sent
-              ? `Invitation envoyée à ${adminEmail}.`
+              ? `Invitation envoyée à ${adminEmail}. Le lien de connexion passera par le relais sécurisé MGS.`
               : `Le site est prêt. Si ${adminEmail} possède déjà un compte partagé, il peut demander un code e-mail; sinon vérifiez l’invitation Supabase.`}</p>
-          ) : null}
-          {deploiement && !deploiement.auth_redirect_configured ? (
-            <p className="notice warning" role="alert">
-              Auth Supabase n’a pas accepté le domaine de retour. Le dépôt et le projet Vercel sont conservés ; corrigez l’accès Management avant d’envoyer l’invitation.
-              {deploiement.warning ? ` ${deploiement.warning}` : ""}
-            </p>
           ) : null}
           <label>Configuration privée du projet client
             <textarea readOnly rows={3} value={`MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`} onFocus={(event) => event.currentTarget.select()} />
