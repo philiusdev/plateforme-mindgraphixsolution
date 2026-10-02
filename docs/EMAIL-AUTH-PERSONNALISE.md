@@ -12,26 +12,38 @@ liens et codes générés par Supabase, mais remet chaque email avec son identit
 de marque via Resend. Les trois routes reconnues sont FasoMode, Royal
 Shop/Friperie et MGS. Le template HTML Royal Shop est aussi conservé dans
 `friperie-app/supabase/templates/magic_link.html` pour l'ancien projet dédié.
+Les sites clients créés par MGS utilisent le callback fixe de la plateforme :
+leurs emails sont donc personnalisés comme MGS, sans wildcard Vercel.
+
+## Parcours OTP et lien
+
+| Plateforme | Ce que reçoit l’utilisateur | Vérification |
+| --- | --- | --- |
+| Faso Mode | Un code à 8 chiffres et un lien | L’application vérifie le code OTP ou ouvre le lien dans le callback Faso Mode. L’email n’est pas créé implicitement. |
+| Royal Shop / Friperie | Un code à 8 chiffres et un lien | Le formulaire permet de choisir le code ou le lien ; les deux sont envoyés par le même appel Supabase. |
+| MGS et sites clients | Un code à 8 chiffres et un lien | Le lien fonctionne déjà. Le formulaire administrateur MGS accepte aussi maintenant le code et vérifie l’adresse dans le registre avant d’ouvrir la session. |
+
+La durée d’expiration reste celle du projet Auth partagé (`otp_expiry = 3600`,
+soit une heure). Elle s’applique aux liens et OTP tant que cette valeur n’est
+pas modifiée dans la configuration Auth.
 
 ## Configuration avant activation
 
 Ne pas activer le hook tant que les prérequis suivants ne sont pas en place :
 
-1. Vérifier un domaine d’envoi auprès de Resend. Chaque valeur `AUTH_EMAIL_FROM_*`
-   doit utiliser une adresse d’expéditeur vérifiée par Resend.
+1. Vérifier que `EMAIL_FROM` utilise une adresse autorisée par Resend. Cette
+   adresse existante sert de repli, avec le nom de marque adapté. Pour utiliser
+   des adresses distinctes, définir aussi les remplacements facultatifs
+   `AUTH_EMAIL_FROM_FASOMODE`, `AUTH_EMAIL_FROM_MGS` et
+   `AUTH_EMAIL_FROM_FRIPERIE`, chacun avec un expéditeur vérifié par Resend.
 2. Dans les secrets Edge Functions du projet Supabase, définir :
    - `RESEND_API_KEY`
    - `SEND_EMAIL_HOOK_SECRET` (le secret `v1,whsec_...` généré dans Auth →
      Hooks ; garder la valeur complète)
-   - `AUTH_EMAIL_FROM_FASOMODE`, par exemple
-     `Faso Mode <auth@domaine-verifie.bf>`
-   - `AUTH_EMAIL_FROM_MGS`, par exemple
-     `MindGraphix Solution <auth@domaine-verifie.bf>`
-   - `AUTH_EMAIL_FROM_FRIPERIE`, par exemple
-     `Royal Shop <auth@domaine-verifie.bf>`
 3. Vérifier les domaines de retour réellement utilisés. Les valeurs par défaut
-   couvrent les domaines Vercel du dépôt et `fasomode://`. Pour des domaines
-   personnalisés, définir `AUTH_EMAIL_HOST_FASOMODE`, `AUTH_EMAIL_HOST_MGS` ou
+   couvrent les domaines Faso Mode, Royal Shop et MGS ainsi que le schéma
+   `fasomode://`. Pour des domaines personnalisés, définir
+   `AUTH_EMAIL_HOST_FASOMODE`, `AUTH_EMAIL_HOST_MGS` ou
    `AUTH_EMAIL_HOST_FRIPERIE` comme une liste séparée par des virgules.
 4. Déployer la fonction sur le projet partagé :
 
@@ -52,6 +64,15 @@ Le hook refuse un domaine non reconnu ou un expéditeur manquant plutôt que
 d’envoyer un email sous la mauvaise marque. L’activation du hook désactive
 l’envoi SMTP intégré pour les emails Auth de ce projet ; les secrets fournisseur
 doivent donc être vérifiés avant l’activation.
+
+## État de production vérifié
+
+Au 2 octobre 2026, `auth-send-email` n’apparaît pas dans les fonctions déployées
+du projet partagé. Les secrets `RESEND_API_KEY` et `EMAIL_FROM` sont configurés,
+mais le secret du hook et les remplacements d’expéditeur par marque ne le sont
+pas. L’activation du hook doit donc encore être faite dans le tableau de bord
+Supabase après avoir généré et configuré son secret. En attendant, Supabase
+utilise son modèle Auth global, pas les variantes Faso Mode / Royal Shop.
 
 ## Royal Shop / Friperie
 

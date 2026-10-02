@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 /** Codes courts produits par `/connexion/termine` vers des messages lisibles. */
 const MESSAGES: Record<string, string> = {
@@ -14,7 +14,9 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function AdminLoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const [occupe, setOccupe] = useState(false);
@@ -53,14 +55,60 @@ export function AdminLoginForm() {
     }
   }
 
+  async function verifierCode(evenement: React.FormEvent) {
+    evenement.preventDefault();
+    if (occupe) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      const reponse = await fetch("/api/admin/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, token: code }),
+      });
+      const resultat = (await reponse.json().catch(() => null)) as { error?: string } | null;
+      if (!reponse.ok) {
+        setErreur(resultat?.error ?? "Le code n'a pas pu être vérifié.");
+        return;
+      }
+      router.replace("/");
+    } catch {
+      setErreur("Vérification impossible. Vérifiez votre internet et réessayez.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+
   if (envoye) {
     return (
-      <div className="notice">
+      <div className="stack">
         <p style={{ margin: 0 }}>
-          Un lien de connexion vient d’être envoyé à cette adresse. Ouvrez-le dans ce navigateur pour accéder au centre de contrôle.
+          Un lien et un code de connexion à 8 chiffres viennent d’être envoyés à {email}. Ouvrez le lien dans ce navigateur ou saisissez le code ci-dessous.
         </p>
+        <form className="stack" onSubmit={verifierCode}>
+          <label>
+            Code reçu par e-mail
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{8}"
+              maxLength={8}
+              required
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
+            />
+          </label>
+          {erreur && <p className="notice" role="alert">{erreur}</p>}
+          <button type="submit" disabled={occupe || code.length !== 8}>
+            {occupe ? "Vérification…" : "Vérifier le code"}
+          </button>
+        </form>
+        <button type="button" className="text-button" onClick={() => { setEnvoye(false); setCode(""); setErreur(null); }}>
+          Renvoyer un lien ou utiliser une autre adresse
+        </button>
         <p className="muted" style={{ marginBottom: 0 }}>
-          Le lien est à usage unique et expire rapidement. Seules les adresses inscrites dans le registre MGS peuvent se connecter.
+          Le lien et le code sont à usage unique. Seules les adresses inscrites dans le registre MGS peuvent se connecter.
         </p>
       </div>
     );

@@ -73,6 +73,17 @@ function hostsFor(key: keyof typeof DEFAULT_HOSTS): string[] {
     .filter(Boolean);
 }
 
+function senderFor(key: "FASOMODE" | "FRIPERIE" | "MGS", brandName: string): string | null {
+  const configured = Deno.env.get(`AUTH_EMAIL_FROM_${key}`)?.trim();
+  if (configured) return configured;
+
+  const shared = Deno.env.get("EMAIL_FROM")?.trim();
+  const address = shared?.match(/<([^<>]+)>/)?.[1] ??
+    (shared && !/[<>]/.test(shared) ? shared : "");
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address)) return null;
+  return `${brandName} <${address}>`;
+}
+
 function brandFor(redirectTo: string): Brand | null {
   let url: URL;
   try {
@@ -88,10 +99,9 @@ function brandFor(redirectTo: string): Brand | null {
   if (scheme === "fasomode:") key = "FASOMODE";
   else if (hostsFor("FASOMODE").includes(host)) key = "FASOMODE";
   else if (hostsFor("FRIPERIE").includes(host)) key = "FRIPERIE";
-  // Les projets clients ont chacun un sous-domaine Vercel exact, ajoute a
-  // l'allow-list Auth lors du provisionnement. Supabase n'appelle ce hook
-  // qu'apres validation de redirect_to contre cette allow-list.
-  else if (hostsFor("MGS").includes(host) || host.endsWith(".vercel.app")) key = "MGS";
+  // Les sites clients passent par le callback MGS fixe ; leur sous-domaine
+  // client n'est donc pas utilise pour choisir la marque du courriel.
+  else if (hostsFor("MGS").includes(host)) key = "MGS";
   if (!key) return null;
 
   const definitions: Record<typeof key, Omit<Brand, "from">> = {
@@ -120,7 +130,7 @@ function brandFor(redirectTo: string): Brand | null {
       accent: "#d6aa57",
     },
   };
-  const from = Deno.env.get(`AUTH_EMAIL_FROM_${key}`)?.trim();
+  const from = senderFor(key, definitions[key].name);
   if (!from) return null;
   return { ...definitions[key], from };
 }

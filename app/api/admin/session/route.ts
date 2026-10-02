@@ -4,7 +4,7 @@ import { emailInscritAuRegistre } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 
 /**
- * Adoption d'une session issue du lien magique.
+ * Adoption d'une session issue d'un lien magique ou validation d'un OTP.
  *
  * Supabase PKCE renvoie un parametre `code` dans la query string, pas les jetons
  * dans le fragment. Le callback l'echange donc cote serveur pour que les cookies
@@ -24,21 +24,49 @@ export async function POST(request: Request) {
   const code = typeof charge.code === "string" ? charge.code.trim() : "";
   const accessToken = typeof charge.access_token === "string" ? charge.access_token : "";
   const refreshToken = typeof charge.refresh_token === "string" ? charge.refresh_token : "";
-  if ((!code || code.length > 2048) && (!accessToken || !refreshToken)) {
+  const email = typeof charge.email === "string" ? charge.email.trim().toLowerCase() : "";
+  const token = typeof charge.token === "string" ? charge.token.trim() : "";
+  const otpRequest = Boolean(email || token);
+  if (otpRequest && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8}$/.test(token))) {
+    return NextResponse.json({ error: "Adresse e-mail ou code invalide." }, { status: 400 });
+  }
+  if (!otpRequest && ((!code || code.length > 2048) && (!accessToken || !refreshToken))) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
 
+  if (otpRequest) {
+    try {
+      if (!(await emailInscritAuRegistre(email))) {
+        return NextResponse.json(
+          { error: "Cette adresse n’est plus inscrite au registre des administrateurs." },
+          { status: 403 },
+        );
+      }
+    } catch (erreur) {
+      console.error("[mgs-admin] verification du registre avant OTP impossible.", erreur);
+      return NextResponse.json(
+        { error: "Connexion temporairement indisponible. Réessayez dans un instant." },
+        { status: 503 },
+      );
+    }
+  }
+
   const supabase = await creerClientServeur();
-  const { data, error } = code
-    ? await supabase.auth.exchangeCodeForSession(code)
-    : await supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken,
-      });
+  const { data, error } = otpRequest
+    ? await supabase.auth.verifyOtp({ email, token, type: "email" })
+    : code
+      ? await supabase.auth.exchangeCodeForSession(code)
+      : await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
 
   if (error || !data.session) {
-    console.error("[mgs-admin] session refusee :", error?.message);
-    return NextResponse.json({ error: "Lien invalide ou expire." }, { status: 401 });
+    console.error(`[mgs-admin] ${otpRequest ? "OTP" : "session"} refuse(e) :`, error?.message);
+    return NextResponse.json(
+      { error: otpRequest ? "Code invalide ou expiré." : "Lien invalide ou expiré." },
+      { status: 401 },
+    );
   }
 
   try {

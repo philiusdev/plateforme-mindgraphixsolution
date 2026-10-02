@@ -9,7 +9,7 @@ const schema = z.object({
 });
 
 /**
- * Connexion de l'administrateur par lien à usage unique uniquement.
+ * Demande d'un lien et d'un OTP à usage unique pour l'administrateur.
  *
  * `shouldCreateUser: false` interdit la creation d'un compte Supabase.
  * L'adresse est d'abord exigee dans `platform_admins` : aucun lien ne part
@@ -54,8 +54,8 @@ export async function POST(request: Request) {
     email: parsed.data.email,
     options: {
       shouldCreateUser: false,
-      // Le projet utilise PKCE : Supabase renvoie un code a la page de retour,
-      // qui l'echange cote serveur et pose les cookies avant d'ouvrir la console.
+      // Le projet utilise PKCE : le lien renvoie un code a la page de retour,
+      // qui l'echange cote serveur. L'OTP suit la meme verification serveur.
       emailRedirectTo: `${origine}/connexion/termine`,
     },
   });
