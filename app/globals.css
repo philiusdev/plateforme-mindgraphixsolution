@@ -625,6 +625,9 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-stat { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface); }
 .ui-stat-libelle { margin: 0; color: var(--muted); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 .ui-stat-valeur { margin: 0; color: var(--primary); font-size: 30px; line-height: 1; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; }
+.ui-stat-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ui-stat-action:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 2px; }
 .ui-stat[data-ton="vert"] .ui-stat-valeur { color: var(--success); }
 .ui-stat[data-ton="orange"] .ui-stat-valeur { color: var(--warning); }
 .ui-stat[data-ton="rouge"] .ui-stat-valeur { color: var(--danger); }

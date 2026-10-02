@@ -181,12 +181,15 @@ export function AdminDashboard() {
    * qu'elle voit mais dans lequel elle n'est pas — elle devrait alors tabuler
    * depuis le bandeau pour retrouver sa place.
    */
-  const ouvrirDepuisRecherche = useCallback((resultat: ResultatRecherche) => {
-    setTab(resultat.onglet);
+  const naviguerVersOnglet = useCallback((cible: Tab) => {
+    setTab(cible);
     requestAnimationFrame(() => {
-      document.getElementById(`panneau-${resultat.onglet}`)?.focus();
+      document.getElementById(`panneau-${cible}`)?.focus();
     });
   }, []);
+  const ouvrirDepuisRecherche = useCallback((resultat: ResultatRecherche) => {
+    naviguerVersOnglet(resultat.onglet);
+  }, [naviguerVersOnglet]);
 
   useRaccourciRecherche(onglet);
 
@@ -571,7 +574,7 @@ export function AdminDashboard() {
 
       <FileMessages messages={messages} onEffacer={retirer} />
 
-      <BandeauMesures mesures={mesures} />
+      <BandeauMesures mesures={mesures} onNaviguer={naviguerVersOnglet} />
       {mesuresIncompletes(mesures) && (
         <p className="notice warning" role="alert">
           Certaines mesures n’ont pas pu être comptées et s’affichent « — ». C’est une lecture
@@ -697,7 +700,7 @@ export function AdminDashboard() {
                   title: brouillon.titre,
                   body: brouillon.corps,
                   severity: brouillon.importance,
-                  target_site_ids: null,
+                  target_site_ids: brouillon.target_site_ids,
                   ends_at: null,
                 },
                 sectionsDe({ kind: "announcement" }),

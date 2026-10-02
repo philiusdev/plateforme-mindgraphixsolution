@@ -15,7 +15,7 @@
 import { Statistique } from "@/components/ui";
 
 import { nombre, sitesEnLigne } from "./affichage";
-import type { Mesures } from "./contrat";
+import type { Mesures, Tab } from "./contrat";
 
 /**
  * Les quatre mesures du bandeau.
@@ -30,7 +30,13 @@ import type { Mesures } from "./contrat";
  * valeur ne se lit pas seule. Les trois autres sont des comptes, et un compte
  * n'a pas besoin d'etre annonce deux fois.
  */
-export function BandeauMesures({ mesures }: { mesures: Mesures | null }) {
+export function BandeauMesures({
+  mesures,
+  onNaviguer,
+}: {
+  mesures: Mesures | null;
+  onNaviguer: (onglet: Tab) => void;
+}) {
   /*
    * Les mesures sont lues AVEC l'onglet d'arrivee, jamais apres : le bandeau
    * fait partie de l'entete, il ne depend d'aucun onglet. Mais tant qu'elles
@@ -52,14 +58,27 @@ export function BandeauMesures({ mesures }: { mesures: Mesures | null }) {
 
   return (
     <section className="metrics" aria-label="Mesures de la plateforme">
-      <Statistique libelle="Clients actifs" valeur={nombre(lues.active_tenants)} />
+      <Statistique
+        libelle="Clients actifs"
+        valeur={nombre(lues.active_tenants)}
+        action={{ libelle: "Voir les clients", declencher: () => onNaviguer("sites") }}
+      />
       <Statistique
         libelle="Sites en ligne"
         valeur={sitesEnLigne(lues)}
         precision={lues.total_sites === null ? undefined : "joignables / enregistrés"}
+        action={{ libelle: "Voir les sites", declencher: () => onNaviguer("sites") }}
       />
-      <Statistique libelle="Devis à traiter" valeur={nombre(lues.open_leads)} />
-      <Statistique libelle="Tickets ouverts" valeur={nombre(lues.open_tickets)} />
+      <Statistique
+        libelle="Devis à traiter"
+        valeur={nombre(lues.open_leads)}
+        action={{ libelle: "Traiter les demandes", declencher: () => onNaviguer("support") }}
+      />
+      <Statistique
+        libelle="Tickets ouverts"
+        valeur={nombre(lues.open_tickets)}
+        action={{ libelle: "Voir les tickets", declencher: () => onNaviguer("support") }}
+      />
     </section>
   );
 }

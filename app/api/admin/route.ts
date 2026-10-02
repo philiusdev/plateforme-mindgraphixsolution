@@ -53,7 +53,10 @@ const createSchema = z.discriminatedUnion("kind", [
     title: z.string().trim().min(3).max(160),
     body: z.string().trim().min(3).max(4000),
     severity: z.enum(["info", "warning", "critical"]),
-    target_site_ids: z.array(z.string().uuid()).nullable(),
+    target_site_ids: z.array(z.string().uuid()).min(1, "Choisissez au moins un site ou diffusez à tous.")
+      .max(100, "Une annonce peut cibler au maximum 100 sites.")
+      .refine((ids) => new Set(ids).size === ids.length, "Les sites destinataires doivent être uniques.")
+      .nullable(),
     ends_at: z.string().datetime().nullable(),
   }),
   z.object({
@@ -702,7 +705,7 @@ async function lireTickets(supabase: SupabaseClient<any, any, any>) {
 async function lireAnnonces(supabase: SupabaseClient<any, any, any>) {
   const { data, error } = await supabase
     .from("announcements")
-    .select("id,title,body,severity,starts_at,ends_at")
+    .select("id,title,body,severity,starts_at,ends_at,target_site_ids")
     .order("starts_at", { ascending: false })
     .limit(20);
   if (error) {
@@ -1660,6 +1663,21 @@ export async function POST(request: Request) {
 
   const { kind: _kind, ...announcement } = payload;
   const admin = getAdminClient();
+  if (announcement.target_site_ids) {
+    const { data: sitesCibles, error: erreurSitesCibles } = await admin
+      .from("sites")
+      .select("id")
+      .in("id", announcement.target_site_ids);
+    if (erreurSitesCibles) {
+      console.error("[mgs-admin] Announcement targets could not be verified.", erreurSitesCibles.message);
+      return NextResponse.json({ error: "Les sites destinataires ne peuvent pas être vérifiés." }, { status: 503 });
+    }
+    if (sitesCibles?.length !== announcement.target_site_ids.length) {
+      return NextResponse.json({
+        error: "Un site sélectionné n’existe plus. Actualisez la sélection avant de publier.",
+      }, { status: 409 });
+    }
+  }
   const { data: creee, error } = await admin.from("announcements").insert(announcement).select("id,title").maybeSingle();
   if (error) {
     console.error("[mgs-admin] Announcement creation failed.", error);

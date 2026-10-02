@@ -18,14 +18,30 @@
  */
 
 import { Badge, EtatVide } from "@/components/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { displayDate } from "./affichage";
 import { ETIQUETTE_IMPORTANCE, type Announcement } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 
-/** Ce que le formulaire transmet. Les trois champs, rien de plus. */
-export type BrouillonAnnonce = { titre: string; corps: string; importance: Announcement["severity"] };
+type SiteCible = { id: string; name: string; url: string | null; tenant_name: string | null };
+
+function estSiteCible(valeur: unknown): valeur is SiteCible {
+  if (!valeur || typeof valeur !== "object") return false;
+  const site = valeur as Record<string, unknown>;
+  return typeof site.id === "string" &&
+    typeof site.name === "string" &&
+    (site.url === null || typeof site.url === "string") &&
+    (site.tenant_name === null || typeof site.tenant_name === "string");
+}
+
+/** Ce que le formulaire transmet. */
+export type BrouillonAnnonce = {
+  titre: string;
+  corps: string;
+  importance: Announcement["severity"];
+  target_site_ids: string[] | null;
+};
 
 export function PanneauAnnonces({
   annonces,
@@ -46,6 +62,64 @@ export function PanneauAnnonces({
   const [titre, setTitre] = useState("");
   const [corps, setCorps] = useState("");
   const [importance, setImportance] = useState<Announcement["severity"]>("info");
+  const [portee, setPortee] = useState<"all" | "selection">("all");
+  const [rechercheSites, setRechercheSites] = useState("");
+  const [rechercheAppliquee, setRechercheAppliquee] = useState("");
+  const [pageSites, setPageSites] = useState(1);
+  const [sites, setSites] = useState<SiteCible[]>([]);
+  const [totalSites, setTotalSites] = useState(0);
+  const [pagesSites, setPagesSites] = useState(1);
+  const [chargementSites, setChargementSites] = useState(false);
+  const [erreurSites, setErreurSites] = useState<string | null>(null);
+  const [reessaiSites, setReessaiSites] = useState(0);
+  const [cibles, setCibles] = useState<Map<string, SiteCible>>(new Map());
+
+  useEffect(() => {
+    if (portee !== "selection") return;
+    const controller = new AbortController();
+
+    const query = new URLSearchParams({ page: String(pageSites) });
+    if (rechercheAppliquee) query.set("q", rechercheAppliquee);
+    void fetch(`/api/admin/annonces/sites?${query}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(typeof data?.error === "string" ? data.error : "Impossible de charger les sites.");
+        }
+        if (!Array.isArray(data?.sites) || !data.sites.every(estSiteCible) ||
+          !Number.isInteger(data?.pagination?.total) ||
+          !Number.isInteger(data?.pagination?.pages) || !Number.isInteger(data?.pagination?.page)) {
+          throw new Error("La liste des sites reçue est invalide.");
+        }
+        setSites(data.sites);
+        setTotalSites(data.pagination.total);
+        setPagesSites(data.pagination.pages);
+        if (data.pagination.page !== pageSites) setPageSites(data.pagination.page);
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) {
+          setErreurSites(cause instanceof Error ? cause.message : "Impossible de charger les sites.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setChargementSites(false);
+      });
+
+    return () => controller.abort();
+  }, [pageSites, portee, rechercheAppliquee, reessaiSites]);
+
+  function basculerCible(site: SiteCible, selectionnee: boolean) {
+    setCibles((actuelles) => {
+      const prochaines = new Map(actuelles);
+      if (selectionnee) {
+        if (prochaines.size >= 100) return actuelles;
+        prochaines.set(site.id, site);
+      } else {
+        prochaines.delete(site.id);
+      }
+      return prochaines;
+    });
+  }
 
   /**
    * Supprimer passe par la boite, qui execute.
@@ -57,8 +131,9 @@ export function PanneauAnnonces({
   function demanderSuppression(annonce: Announcement) {
     confirmer({
       titre: `Supprimer l’annonce « ${annonce.title} » ?`,
-      description:
-        "Elle disparaît pour tous les clients connectés, et son retrait ne peut pas s’annoncer lui-même.",
+      description: annonce.target_site_ids
+        ? `Elle disparaît des ${annonce.target_site_ids.length} site(s) ciblé(s). Cette action ne peut pas être annulée.`
+        : "Elle disparaît de tous les sites de la plateforme. Cette action ne peut pas être annulée.",
       libelleConfirmer: "Supprimer",
       ton: "rouge",
       action: () => onSupprimer(annonce),
@@ -69,18 +144,26 @@ export function PanneauAnnonces({
     <section className="support-grid">
       <article className="panel">
         <h2>Publier une annonce</h2>
-        <p className="muted">L’annonce sera visible par les deux boutiques connectées.</p>
+        <p className="muted">Diffusez une information à tous les sites ou limitez-la à un groupe ciblé.</p>
         <form
           className="stack"
           onSubmit={(evenement) => {
             evenement.preventDefault();
-            void onPublier({ titre, corps, importance }).then((publiee) => {
+            if (portee === "selection" && cibles.size === 0) return;
+            void onPublier({
+              titre,
+              corps,
+              importance,
+              target_site_ids: portee === "all" ? null : [...cibles.keys()],
+            }).then((publiee) => {
               // Le formulaire ne se vide qu'une fois l'ecriture acceptee : le vider
               // avant reviendrait a perdre un texte retape apres une erreur.
               if (!publiee) return;
               setTitre("");
               setCorps("");
               setImportance("info");
+              setPortee("all");
+              setCibles(new Map());
             });
           }}>
           <label htmlFor="annonce-titre">Titre</label>
@@ -111,7 +194,135 @@ export function PanneauAnnonces({
             <option value="warning">À surveiller</option>
             <option value="critical">Urgent</option>
           </select>
-          <button disabled={busy} type="submit">Publier aux boutiques</button>
+          <label htmlFor="annonce-portee">Destinataires</label>
+          <select
+            id="annonce-portee"
+            value={portee}
+            disabled={busy}
+            onChange={(evenement) => {
+              const prochainePortee = evenement.target.value as "all" | "selection";
+              setPortee(prochainePortee);
+              if (prochainePortee === "selection") {
+                setChargementSites(true);
+                setErreurSites(null);
+              }
+            }}>
+            <option value="all">Tous les sites de la plateforme</option>
+            <option value="selection">Choisir des sites précis</option>
+          </select>
+          {portee === "selection" ? (
+            <div className="stack" aria-label="Sélection des sites destinataires">
+              <p className="muted">
+                {cibles.size}/100 sites sélectionnés. La recherche porte sur le nom du site ou son adresse.
+              </p>
+              <div className="stack">
+                <label htmlFor="recherche-sites-annonce">Rechercher des sites</label>
+                <input
+                  id="recherche-sites-annonce"
+                  value={rechercheSites}
+                  maxLength={120}
+                  onChange={(evenement) => setRechercheSites(evenement.target.value)}
+                  placeholder="Nom du site ou adresse"
+                />
+                <button
+                  className="button-secondary"
+                  type="button"
+                  disabled={chargementSites}
+                  onClick={() => {
+                    setChargementSites(true);
+                    setErreurSites(null);
+                    setRechercheAppliquee(rechercheSites.trim());
+                    setPageSites(1);
+                    setReessaiSites((valeur) => valeur + 1);
+                  }}>
+                  Rechercher
+                </button>
+              </div>
+              {erreurSites ? (
+                <p className="notice warning" role="alert">
+                  {erreurSites}{" "}
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() => {
+                      setChargementSites(true);
+                      setErreurSites(null);
+                      setReessaiSites((valeur) => valeur + 1);
+                    }}>
+                    Réessayer
+                  </button>
+                </p>
+              ) : null}
+              {chargementSites ? <p className="muted" role="status">Chargement des sites…</p> : null}
+              {!chargementSites && !erreurSites ? (
+                <>
+                  <p className="muted" role="status">
+                    {totalSites} résultat(s) · page {pageSites} sur {pagesSites}
+                  </p>
+                  {sites.map((site) => (
+                    <label className="record" key={site.id}>
+                      <input
+                        type="checkbox"
+                        checked={cibles.has(site.id)}
+                        disabled={busy || (!cibles.has(site.id) && cibles.size >= 100)}
+                        onChange={(evenement) => basculerCible(site, evenement.target.checked)}
+                      />
+                      <span>
+                        <strong>{site.name}</strong>
+                        <small>{site.tenant_name ?? "Client"}{site.url ? ` · ${site.url}` : ""}</small>
+                      </span>
+                    </label>
+                  ))}
+                  {!sites.length ? <p className="muted">Aucun site ne correspond à cette recherche.</p> : null}
+                  <div className="panel-heading">
+                    <button
+                      className="button-secondary"
+                      type="button"
+                      disabled={pageSites <= 1 || chargementSites}
+                      onClick={() => {
+                        setChargementSites(true);
+                        setPageSites((page) => Math.max(1, page - 1));
+                      }}>
+                      Précédent
+                    </button>
+                    <button
+                      className="button-secondary"
+                      type="button"
+                      disabled={pageSites >= pagesSites || chargementSites}
+                      onClick={() => {
+                        setChargementSites(true);
+                        setPageSites((page) => Math.min(pagesSites, page + 1));
+                      }}>
+                      Suivant
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {cibles.size ? (
+                <div className="record">
+                  <strong>Destinataires retenus</strong>
+                  <button className="text-button danger" type="button" onClick={() => setCibles(new Map())}>
+                    Tout retirer
+                  </button>
+                  {Array.from(cibles.values()).map((site) => (
+                    <span key={site.id}>
+                      {site.name}{" "}
+                      <button
+                        className="text-button danger"
+                        type="button"
+                        aria-label={`Retirer ${site.name} des destinataires`}
+                        onClick={() => basculerCible(site, false)}>
+                        Retirer
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          <button disabled={busy || (portee === "selection" && cibles.size === 0)} type="submit">
+            {portee === "all" ? "Publier sur tous les sites" : `Publier aux ${cibles.size} sites sélectionnés`}
+          </button>
         </form>
       </article>
 
@@ -133,6 +344,10 @@ export function PanneauAnnonces({
               <small>
                 {displayDate(annonce.starts_at)}
                 {annonce.ends_at ? ` · Fin ${displayDate(annonce.ends_at)}` : ""}
+                {" · "}
+                {annonce.target_site_ids
+                  ? `Ciblée sur ${annonce.target_site_ids.length} site(s)`
+                  : "Tous les sites"}
               </small>
               <button
                 className="text-button danger"
@@ -147,7 +362,7 @@ export function PanneauAnnonces({
         {!chargement && !annonces.length ? (
           <EtatVide
             titre="Aucune annonce publiée."
-            description="Les boutiques connectées ne voient que les annonces publiées ici.">
+            description="Les sites destinataires voient les annonces pendant leur période de publication.">
             <a className="button-secondary" href="#annonce-titre">Écrire la première annonce</a>
           </EtatVide>
         ) : null}

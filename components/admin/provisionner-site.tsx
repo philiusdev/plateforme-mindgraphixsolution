@@ -55,6 +55,7 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [formulaireOuvert, setFormulaireOuvert] = useState(false);
 
   useEffect(() => {
     let actif = true;
@@ -98,6 +99,7 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
 
   async function provisionner(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFormulaireOuvert(true);
     setBusy(true);
     setError(null);
     setCredential(null);
@@ -175,10 +177,26 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
 
   return (
     <article className="panel">
-      <h2>Provisionner un client et son site</h2>
-      <p className="muted">
-        Crée un nouvel espace, un dépôt GitHub privé et un projet Vercel générique avec le connecteur, l’authentification partagée et les variables serveur. Le secret est affiché une fois; il ne peut pas être récupéré ensuite.
-      </p>
+      <div className="panel-heading">
+        <div>
+          <h2>Provisionner un client et son site</h2>
+          <p className="muted">
+            Créer un espace client, associer un forfait et, si configuré, générer son projet web.
+          </p>
+        </div>
+        <button
+          className="button-secondary"
+          type="button"
+          aria-expanded={formulaireOuvert}
+          aria-controls="formulaire-provisionner-site"
+          onClick={() => setFormulaireOuvert((ouvert) => !ouvert)}>
+          {formulaireOuvert ? "Masquer" : "Nouveau client"}
+        </button>
+      </div>
+      <div id="formulaire-provisionner-site" hidden={!formulaireOuvert}>
+        <p className="muted">
+          Le secret technique sera affiché une seule fois; copiez-le avant de quitter cet écran.
+        </p>
       {!deploiementPret ? (
         <p className="notice warning" role="status">
           La création automatique GitHub/Vercel n’est pas encore prête sur MGS. Le mode provisionnement crée l’espace technique ; activez les secrets indiqués dans le guide d’installation pour ajouter la création du dépôt et le déploiement.
@@ -259,9 +277,10 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
             <textarea readOnly rows={3} value={`MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`} onFocus={(event) => event.currentTarget.select()} />
           </label>
           <button type="button" onClick={() => void copier()}>{copied ? "Copié" : "Copier les identifiants"}</button>
-          <p>Ne placez jamais ces valeurs dans le navigateur, le dépôt Git ou des journaux publics. Le mot de passe du site ne peut pas être récupéré après fermeture de cette page ; utilisez « Renouveler les clés » si nécessaire.</p>
+          <p>Ne placez jamais ces valeurs dans le navigateur, le dépôt Git ou des journaux publics. La clé secrète ne peut pas être récupérée après fermeture de cette page ; utilisez « Renouveler les clés » si nécessaire.</p>
         </section>
       ) : null}
+      </div>
     </article>
   );
 }

@@ -71,7 +71,7 @@ export type Ticket = {
 
 export type Announcement = {
   id: string; title: string; body: string; severity: "info" | "warning" | "critical";
-  starts_at: string; ends_at: string | null;
+  starts_at: string; ends_at: string | null; target_site_ids: string[] | null;
 };
 
 /**

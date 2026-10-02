@@ -20,17 +20,24 @@ export function Statistique({
   valeur,
   precision,
   ton = "neutre",
+  action,
 }: {
   libelle: string;
   valeur: ReactNode;
   precision?: string;
   ton?: Ton;
+  action?: { libelle: string; declencher: () => void };
 }): ReactElement {
   return (
     <div className="ui-stat" data-ton={ton}>
       <p className="ui-stat-libelle">{libelle}</p>
       <p className="ui-stat-valeur">{valeur}</p>
       {precision ? <p className="ui-stat-precision">{precision}</p> : null}
+      {action ? (
+        <button className="ui-stat-action" type="button" onClick={action.declencher}>
+          {action.libelle}
+        </button>
+      ) : null}
     </div>
   );
 }
