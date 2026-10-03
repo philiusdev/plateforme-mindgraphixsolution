@@ -238,10 +238,14 @@ Deno.serve(async (request) => {
       email,
       options: { redirectTo },
     });
+    if (error) {
+      console.error("[auth-email-start] Supabase could not generate a sign-in link.", error.message);
+      return json({ error: "Impossible de générer le code et le lien de connexion." }, 503);
+    }
     const tokenHash = data.properties?.hashed_token;
     const otp = data.properties?.email_otp;
-    if (error || !tokenHash || !otp) {
-      console.error("[auth-email-start] Supabase could not generate a sign-in link.", error?.message);
+    if (!tokenHash || !otp) {
+      console.error("[auth-email-start] Supabase generated an incomplete sign-in link.");
       return json({ error: "Impossible de générer le code et le lien de connexion." }, 503);
     }
     const link = new URL(redirectTo);
