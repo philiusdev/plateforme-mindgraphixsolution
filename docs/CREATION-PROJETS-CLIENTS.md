@@ -55,6 +55,19 @@ prives crees.
    l'etat **Ready** dans Vercel avant que l'administrateur puisse ouvrir le
    site. Copier les liens fournis dans le resultat de la console.
 
+Si le provisionnement de l'espace reussit mais que GitHub ou Vercel est
+momentanement indisponible, la console conserve les identifiants techniques et
+propose **Réessayer la création du projet** sans recréer le client. La requête
+de reprise réutilise le nom du site et l'adresse administrateur saisis lors du
+premier essai. Si le projet était déjà lié en base, la reprise renvoie ses liens
+existants au lieu de créer un second dépôt ou projet. Vérifier l'invitation
+initiale avant d'en demander une autre.
+
+Le bouton de création est désactivé après le premier provisionnement pour
+éviter de créer un doublon et de perdre l'affichage unique du secret. Copier et
+enregistrer les identifiants immédiatement dans le gestionnaire de secrets du
+projet client; ne pas compter sur la console pour les afficher à nouveau.
+
 Le depot contient un site vitrine generique, pas un site personnalise termine.
 Le contenu, les images, les produits et les regles metier du client sont a
 adapter dans son depot. Le domaine `.vercel.app` est cree automatiquement ;

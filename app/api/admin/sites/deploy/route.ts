@@ -137,7 +137,7 @@ export async function POST(request: Request) {
   const admin = getAdminClient();
   const { data: credential, error: credentialError } = await admin
     .from("site_credentials")
-    .select("secret_hash,site:sites(site_type,tenant:tenants(status))")
+    .select("secret_hash,site:sites(site_type,url,github_repository,vercel_project_id,deployment_status,tenant:tenants(status))")
     .eq("site_id", input.site_id)
     .eq("key_id", input.site_key)
     .is("revoked_at", null)
@@ -172,6 +172,20 @@ export async function POST(request: Request) {
   const repoName = normalized;
   const websiteUrl = `https://${repoName}.vercel.app`;
   const githubRepository = `${config.githubOwner}/${repoName}`;
+  if (
+    linkedSite.github_repository === githubRepository &&
+    typeof linkedSite.vercel_project_id === "string" &&
+    linkedSite.url === websiteUrl
+  ) {
+    return NextResponse.json({
+      ok: true,
+      already_configured: true,
+      github_repository: `https://github.com/${githubRepository}`,
+      vercel_project: `https://vercel.com/dashboard/projects/${linkedSite.vercel_project_id}`,
+      website_url: websiteUrl,
+      invitation_sent: false,
+    }, { headers: { "cache-control": "no-store, private" } });
+  }
   let repoCreated = false;
   let vercelProjectId: string | null = null;
   let conserverRessources = false;

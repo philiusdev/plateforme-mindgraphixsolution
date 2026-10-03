@@ -22,7 +22,9 @@ type Deploiement = {
   vercel_project: string;
   website_url: string;
   invitation_sent: boolean;
+  already_configured?: boolean;
 };
+type ParametresDeploiement = { site_name: string; admin_email: string };
 
 type VerificationDeploiement = {
   github_token: boolean;
@@ -58,6 +60,8 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
   const [plans, setPlans] = useState<Plan[]>([]);
   const [credential, setCredential] = useState<Credential | null>(null);
   const [deploiement, setDeploiement] = useState<Deploiement | null>(null);
+  const [deploiementAReprendre, setDeploiementAReprendre] = useState(false);
+  const [parametresDeploiement, setParametresDeploiement] = useState<ParametresDeploiement | null>(null);
   const [deploiementPret, setDeploiementPret] = useState(false);
   const [deploiementVerifie, setDeploiementVerifie] = useState(false);
   const [verificationDeploiement, setVerificationDeploiement] = useState<VerificationDeploiement | null>(null);
@@ -117,6 +121,65 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
   const nomProjet = nomProjetSite(siteName);
   const urlVercelPrevue = nomProjet ? `https://${nomProjet}.vercel.app` : null;
 
+  async function envoyerDeploiement(
+    currentCredential: Credential,
+    parameters: ParametresDeploiement,
+  ): Promise<Deploiement> {
+    if (!currentCredential.site_id) {
+      throw new Error("L’identifiant du site manque; le projet ne peut pas être relancé.");
+    }
+    const response = await fetch("/api/admin/sites/deploy", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        site_id: currentCredential.site_id,
+        site_key: currentCredential.key,
+        site_secret: currentCredential.secret,
+        site_name: parameters.site_name,
+        admin_email: parameters.admin_email,
+      }),
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(typeof data?.error === "string"
+        ? data.error
+        : "Le projet GitHub/Vercel n’a pas pu être configuré.");
+    }
+    if (
+      typeof data?.github_repository !== "string" ||
+      typeof data?.vercel_project !== "string" ||
+      typeof data?.website_url !== "string" ||
+      typeof data?.invitation_sent !== "boolean"
+    ) {
+      throw new Error("Le projet est peut-être créé, mais la réponse est incomplète. Vérifiez le tableau de bord avant de réessayer.");
+    }
+    return {
+      github_repository: data.github_repository,
+      vercel_project: data.vercel_project,
+      website_url: data.website_url,
+      invitation_sent: data.invitation_sent,
+      already_configured: data.already_configured === true,
+    };
+  }
+
+  async function reprendreDeploiement() {
+    if (!credential || !parametresDeploiement || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setDeploiement(await envoyerDeploiement(credential, parametresDeploiement));
+      setDeploiementAReprendre(false);
+      onProvisioned();
+    } catch (cause) {
+      setError(cause instanceof Error
+        ? `Espace créé, automatisation incomplète : ${cause.message}`
+        : "Espace créé, mais le projet GitHub/Vercel n’a pas pu être configuré.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function modifierNom(value: string) {
     setName(value);
     if (!siteName || siteName === name) setSiteName(value);
@@ -128,7 +191,6 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
     setFormulaireOuvert(true);
     setBusy(true);
     setError(null);
-    setCredential(null);
     setDeploiement(null);
     setSubscriptionLabel("");
     if (creerProjet && !adminEmail.trim()) {
@@ -153,35 +215,31 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
       if (typeof data?.credential?.key !== "string" || typeof data?.credential?.secret !== "string") {
         throw new Error("Le site est créé, mais les identifiants n’ont pas été renvoyés. Vérifiez le journal d’administration.");
       }
-      setCredential(data.credential);
+      const nouvelleCredential: Credential = {
+        ...data.credential,
+        site_id: data.site_id,
+      };
+      setCredential(nouvelleCredential);
+      const parametres = {
+        site_name: siteName.trim(),
+        admin_email: adminEmail.trim().toLowerCase(),
+      };
+      setParametresDeploiement(parametres);
       setSubscriptionLabel(data.subscription
         ? `Forfait associé · statut ${data.subscription.status}${data.subscription.invoice_id ? ` · facture ${data.subscription.invoice_id}` : ""}`
         : "Aucun abonnement associé.");
+      setDeploiementAReprendre(creerProjet && deploiementWebAutorise);
       onProvisioned();
       if (creerProjet && deploiementWebAutorise) {
-        const deployResponse = await fetch("/api/admin/sites/deploy", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            site_id: data.site_id,
-            site_key: data.credential.key,
-            site_secret: data.credential.secret,
-            site_name: siteName.trim(),
-            admin_email: adminEmail.trim().toLowerCase(),
-          }),
-          cache: "no-store",
-        });
-        const deploymentData = await deployResponse.json().catch(() => null);
-        if (!deployResponse.ok) {
-          throw new Error(typeof deploymentData?.error === "string"
-            ? `Espace créé, automatisation incomplète : ${deploymentData.error}`
+        try {
+          setDeploiement(await envoyerDeploiement(nouvelleCredential, parametres));
+          setDeploiementAReprendre(false);
+          onProvisioned();
+        } catch (cause) {
+          setError(cause instanceof Error
+            ? `Espace créé, automatisation incomplète : ${cause.message}`
             : "Espace créé, mais le projet GitHub/Vercel n’a pas pu être configuré.");
         }
-        setDeploiement(deploymentData as Deploiement);
-        setCredential({ ...data.credential, site_id: data.site_id });
-        onProvisioned();
-      } else {
-        setCredential({ ...data.credential, site_id: data.site_id });
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Le site n’a pas pu être créé.");
@@ -307,14 +365,24 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           </select>
           {plans.length > 0 && plansCompatibles.length === 0 ? <small>Aucun forfait actif compatible avec ce type de site.</small> : null}
         </label>
-        <button type="submit" disabled={busy || !deploiementVerifie}>
-          {busy ? "Création…" : !deploiementVerifie ? "Vérification de la configuration…" : "Créer le client et le site"}
+        <button type="submit" disabled={busy || !deploiementVerifie || credential !== null}>
+          {credential ? "Client déjà créé" : busy ? "Création…" : !deploiementVerifie ? "Vérification de la configuration…" : "Créer le client et le site"}
         </button>
       </form>
       {credential ? (
         <section className="notice success" aria-labelledby="site-credential-title">
-          <h3 id="site-credential-title">{deploiement ? "Projet créé et déploiement lancé" : "Site créé — copiez ces secrets maintenant"}</h3>
+          <h3 id="site-credential-title">{deploiement ? "Projet créé et déploiement lancé" : deploiementAReprendre ? "Espace créé — configuration du projet à terminer" : "Site créé — copiez ces secrets maintenant"}</h3>
           <p>{subscriptionLabel}</p>
+          {deploiementAReprendre ? (
+            <p>
+              Le client et son site existent déjà. Ne relancez pas le provisionnement; utilisez le bouton ci-dessous pour reprendre la création du projet avec les identifiants affichés.
+            </p>
+          ) : null}
+          {deploiementAReprendre ? (
+            <button type="button" onClick={() => void reprendreDeploiement()} disabled={busy}>
+              {busy ? "Reprise du déploiement…" : "Réessayer la création du projet"}
+            </button>
+          ) : null}
           {deploiement ? (
             <p>
               <a href={deploiement.github_repository} target="_blank" rel="noreferrer">Dépôt GitHub</a>
@@ -325,7 +393,9 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
             </p>
           ) : null}
           {deploiement ? (
-            <p>{deploiement.invitation_sent
+            <p>{deploiement.already_configured
+              ? "Le projet était déjà configuré. Vérifiez si l’invitation a été reçue lors de la première tentative."
+              : deploiement.invitation_sent
               ? `Invitation envoyée à ${adminEmail}. Le lien de connexion passera par le relais sécurisé MGS.`
               : `Le site est prêt. Si ${adminEmail} possède déjà un compte partagé, il peut demander un code e-mail; sinon vérifiez l’invitation Supabase.`}</p>
           ) : null}

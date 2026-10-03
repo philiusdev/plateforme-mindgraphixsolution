@@ -34,15 +34,18 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Le catalogue des forfaits est momentanément indisponible." }, { status: 503 });
   }
 
-  return NextResponse.json({
-    types: [
-      { id: "boutique", label: "Boutique e-commerce" },
-      { id: "vitrine", label: "Site vitrine" },
-      { id: "application", label: "Application / mobile" },
-      { id: "custom", label: "Plateforme / site personnalisé" },
-    ],
-    plans: data ?? [],
-  });
+  return NextResponse.json(
+    {
+      types: [
+        { id: "boutique", label: "Boutique e-commerce" },
+        { id: "vitrine", label: "Site vitrine" },
+        { id: "application", label: "Application / mobile" },
+        { id: "custom", label: "Plateforme / site personnalisé" },
+      ],
+      plans: data ?? [],
+    },
+    { headers: { "cache-control": "no-store" } },
+  );
 }
 
 export async function POST(request: Request) {
