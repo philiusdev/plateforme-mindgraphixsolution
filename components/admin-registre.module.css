@@ -234,6 +234,12 @@
   max-width: 320px;
 }
 
+.actionRole {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+
 /*
  * La raison du blocage : au-dessus du bouton, dans la meme colonne, alignee a
  * droite comme lui. Elle est en texte et non en icone, parce qu'elle doit
@@ -268,6 +274,10 @@
 
   .action {
     max-width: none;
+    justify-items: start;
+  }
+
+  .actionRole {
     justify-items: start;
   }
 

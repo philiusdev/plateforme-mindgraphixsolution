@@ -28,8 +28,8 @@ import styles from "./admin-registre.module.css";
  * l'interdit qui compte n'est pas dans la table : on ne peut pas retirer le
  * dernier compte de super-administration, sinon plus personne ne pourrait
  * administrer la plateforme. Cette regle vit dans
- * `app/api/admin/registre/route.ts`, qui refuse et compense si une course la
- * contourne.
+ * `app/api/admin/registre/route.ts`, qui compare les dates d'inscription et
+ * applique chaque changement dans une transaction SQL verrouillée.
  *
  * Un refus qui n'apparait qu'apres le clic est un refus qu'un operateur
  * d'astreinte peut ne pas voir venir. C'est pourquoi le compte de
@@ -66,9 +66,14 @@ import styles from "./admin-registre.module.css";
  *            -> 201 { administrateur: { email, role, created_at } }
  *   DELETE /api/admin/registre { email }
  *            -> 400 { error }   404 { error }     adresse inconnue
- *            -> 409 { error }                     dernier super-administrateur, ou course compensee
+ *            -> 403 { error }                     compte antérieur à l'acteur
+ *            -> 409 { error }                     dernier super-administrateur
  *            -> 503 { error }                     ecriture impossible
  *            -> 200 { ok: true, retire: string }
+ *   PATCH  /api/admin/registre { email, role }
+ *            -> 403 { error }                     compte antérieur à l'acteur
+ *            -> 409 { error }                     dernier super-administrateur
+ *            -> 200 { ok: true, administrateur }
  */
 
 const URL_REGISTRE = "/api/admin/registre";
@@ -105,6 +110,7 @@ type Registre = {
   administrateurs: Administrateur[];
   superadmins: number;
   moi: string;
+  moiInscritLe: string | null;
 };
 
 type Niveau = (typeof NIVEAUX)[number];
@@ -121,6 +127,12 @@ function dateFr(value: string): string {
 
 function nombreFr(valeur: number): string {
   return valeur.toLocaleString("fr-FR");
+}
+
+function roleInferieur(role: string): Niveau | null {
+  if (role === "superadmin") return NIVEAUX[1];
+  if (role === "admin") return NIVEAUX[2];
+  return null;
 }
 
 /**
@@ -160,6 +172,7 @@ function lireRegistre(corps: unknown): Registre | null {
     administrateurs,
     superadmins: typeof enveloppe.superadmins === "number" ? enveloppe.superadmins : 0,
     moi: typeof enveloppe.moi === "string" ? enveloppe.moi : "",
+    moiInscritLe: typeof enveloppe.moiInscritLe === "string" ? enveloppe.moiInscritLe : null,
   };
 }
 
@@ -183,6 +196,8 @@ export function AdminRegistre() {
 
   const [aRetirer, setARetirer] = useState<Administrateur | null>(null);
   const [retraitEnCours, setRetraitEnCours] = useState(false);
+  const [aRetrograder, setARetrograder] = useState<{ administrateur: Administrateur; niveau: Niveau } | null>(null);
+  const [retrogradationEnCours, setRetrogradationEnCours] = useState(false);
 
   const idFormulaire = useId();
 
@@ -296,6 +311,39 @@ export function AdminRegistre() {
     }
   }, [aRetirer, recharger, retraitEnCours]);
 
+  const retrograder = useCallback(async () => {
+    if (!aRetrograder || retrogradationEnCours) return;
+    setRetrogradationEnCours(true);
+    setAlerte(null);
+    try {
+      const { administrateur, niveau } = aRetrograder;
+      const reponse = await fetch(URL_REGISTRE, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: administrateur.email, role: niveau.valeur }),
+      });
+      const corps = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        const message =
+          corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).error === "string"
+            ? ((corps as Record<string, unknown>).error as string)
+            : "Le rôle n’a pas été modifié.";
+        setAlerte(message);
+        return;
+      }
+      setMessages((courants) => [
+        { id: Date.now(), ton: "vert", texte: `${administrateur.email} a maintenant le niveau « ${niveau.libelle} ».` },
+        ...courants,
+      ]);
+      setARetrograder(null);
+      await recharger();
+    } catch (erreur) {
+      setAlerte(raisonDe(erreur));
+    } finally {
+      setRetrogradationEnCours(false);
+    }
+  }, [aRetrograder, recharger, retrogradationEnCours]);
+
   const effacerMessage = useCallback((id: number) => {
     setMessages((courants) => courants.filter((message) => message.id !== id));
   }, []);
@@ -303,22 +351,51 @@ export function AdminRegistre() {
   const administrateurs = registre?.administrateurs ?? [];
   const superadmins = registre?.superadmins ?? 0;
 
-  /**
-   * Le bouton de retrait du dernier super-administrateur est desactive, et le
-   * reste de l'ecran ne fait QUE cette discrimination : un seul compte, un
-   * seul cas refuse. Tout le reste — la verification en base, la compensation
-   * apres une course — appartient a la route.
-   */
+  /** L'ecran explique et anticipe les refus; la base reste l'autorite finale. */
   function retraitBloque(administrateur: Administrateur): boolean {
-    return administrateur.role === "superadmin" && superadmins <= 1;
+    return (
+      (administrateur.role === "superadmin" && superadmins <= 1) ||
+      comptePlusAncien(administrateur) ||
+      !administrateur.created_at ||
+      !registre?.moiInscritLe
+    );
+  }
+
+  function comptePlusAncien(administrateur: Administrateur): boolean {
+    if (!administrateur.created_at || !registre?.moiInscritLe) return false;
+    const dateCible = Date.parse(administrateur.created_at);
+    const dateActeur = Date.parse(registre.moiInscritLe);
+    return Number.isFinite(dateCible) && Number.isFinite(dateActeur) && dateCible < dateActeur;
+  }
+
+  function actionRoleBloquee(administrateur: Administrateur): boolean {
+    return (
+      !roleInferieur(administrateur.role) ||
+      administrateur.role === "superadmin" && superadmins <= 1 ||
+      administrateur.email === registre?.moi ||
+      comptePlusAncien(administrateur) ||
+      !administrateur.created_at ||
+      !registre?.moiInscritLe
+    );
   }
 
   function raisonDuBlocage(administrateur: Administrateur): string {
-    if (!retraitBloque(administrateur)) return "";
+    if (comptePlusAncien(administrateur)) return "Inscrit avant vous : retrait et changement de rôle interdits.";
+    if (!administrateur.created_at || !registre?.moiInscritLe) return "Ancienneté inconnue : action interdite par prudence.";
+    if (!(administrateur.role === "superadmin" && superadmins <= 1)) return "";
     const soi = administrateur.email === registre?.moi;
     return soi
       ? "Vous êtes le dernier compte de super-administration : ajoutez un autre super-administrateur avant de pouvoir retirer votre accès."
       : "Dernier compte de super-administration : son retrait est refusé tant qu’un autre super-administrateur n’est pas inscrit.";
+  }
+
+  function raisonDuBlocageRole(administrateur: Administrateur): string {
+    if (comptePlusAncien(administrateur)) return "Inscrit avant vous : changement de rôle interdit.";
+    if (!administrateur.created_at || !registre?.moiInscritLe) return "Ancienneté inconnue : rétrogradation interdite par prudence.";
+    if (administrateur.email === registre?.moi) return "Vous ne pouvez pas modifier votre propre rôle.";
+    if (!roleInferieur(administrateur.role)) return "Ce compte ne peut pas être rétrogradé davantage.";
+    if (administrateur.role === "superadmin" && superadmins <= 1) return "Impossible de rétrograder le dernier super-administrateur.";
+    return "";
   }
 
   const colonnes: ColonneTableau<Administrateur>[] = [
@@ -358,6 +435,8 @@ export function AdminRegistre() {
       aligne: "droite",
       rendu: (administrateur) => {
         const bloque = retraitBloque(administrateur);
+        const niveauInferieur = roleInferieur(administrateur.role);
+        const roleBloque = actionRoleBloquee(administrateur);
         return (
           <span className={styles.action}>
             {bloque ? (
@@ -377,6 +456,23 @@ export function AdminRegistre() {
               onClick={() => setARetirer(administrateur)}>
               Retirer
             </button>
+            {niveauInferieur ? (
+              <span className={styles.actionRole}>
+                {roleBloque ? (
+                  <span className={styles.bloque} id={`${idFormulaire}-role-blocage-${administrateur.email}`}>
+                    {raisonDuBlocageRole(administrateur)}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className={`ui-bouton-fantome ${styles.bouton}`}
+                  disabled={roleBloque || retrogradationEnCours}
+                  aria-describedby={roleBloque ? `${idFormulaire}-role-blocage-${administrateur.email}` : undefined}
+                  onClick={() => setARetrograder({ administrateur, niveau: niveauInferieur })}>
+                  Rétrograder
+                </button>
+              </span>
+            ) : null}
           </span>
         );
       },
@@ -398,11 +494,10 @@ export function AdminRegistre() {
         </p>
       ) : null}
 
-      {superadmins <= 1 ? (
+      {registre && superadmins <= 1 ? (
         <p className={styles.vigilance} role="status">
-          Un seul compte de super-administration est inscrit. Son retrait est refusé : tant qu’un second
-          super-administrateur n’est pas inscrit, personne ne peut plus administrer la plateforme — et personne ne
-          pourra inscrire ce second compte non plus.
+          Un seul compte de super-administration est inscrit. Son retrait ou sa rétrogradation est refusé. Inscrivez
+          d’abord un second super-administrateur pour pouvoir ensuite retirer ou rétrograder l’un des deux.
         </p>
       ) : null}
 
@@ -411,10 +506,14 @@ export function AdminRegistre() {
         <Statistique
           libelle="Super-administrateurs"
           valeur={nombreFr(superadmins)}
-          precision={superadmins <= 1 ? "dernier compte : retrait bloqué" : "peuvent se retirer mutuellement"}
+          precision={superadmins <= 1 ? "dernier compte : retrait et rétrogradation bloqués" : "protégés par ancienneté"}
           ton={superadmins <= 1 ? "rouge" : "neutre"}
         />
       </div>
+      <p className={styles.precision}>
+        Un super-administrateur peut retirer ou rétrograder uniquement les comptes inscrits à la même date ou après
+        lui. Les comptes dont l’ancienneté ne peut pas être vérifiée restent protégés.
+      </p>
 
       <form className={styles.ajout} onSubmit={ajouter}>
         <h2 className={styles.titreSection}>Inscrire un compte</h2>
@@ -481,6 +580,20 @@ export function AdminRegistre() {
         enCours={retraitEnCours}
         onConfirmer={retirer}
         onAnnuler={() => setARetirer(null)}
+      />
+      <Confirmation
+        ouvert={aRetrograder !== null}
+        titre={aRetrograder ? `Rétrograder ${aRetrograder.administrateur.email} ?` : "Rétrograder ce compte ?"}
+        description={
+          aRetrograder
+            ? `Son niveau passera de « ${niveauConnu(aRetrograder.administrateur.role)?.libelle ?? aRetrograder.administrateur.role} » à « ${aRetrograder.niveau.libelle} ». Les permissions correspondantes changent immédiatement, sans supprimer son compte ni ses données.`
+            : undefined
+        }
+        libelleConfirmer="Confirmer la rétrogradation"
+        ton="orange"
+        enCours={retrogradationEnCours}
+        onConfirmer={retrograder}
+        onAnnuler={() => setARetrograder(null)}
       />
     </section>
   );

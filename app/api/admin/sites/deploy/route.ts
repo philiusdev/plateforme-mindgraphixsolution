@@ -99,6 +99,31 @@ async function vercelRequest<T>(
   return data as T;
 }
 
+async function verifierModeleConnecteur(owner: string, repo: string, token: string) {
+  type EntreeGitHub = { name: string; type: "dir" | "file" };
+  const [racine, routes, composants, bibliotheques, pageAdmin] = await Promise.all([
+    githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic`, token),
+    githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/api/agency`, token),
+    githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic/components/agency`, token),
+    githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic/lib/agency`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/admin/page.tsx`, token),
+  ]);
+
+  const racineValide = Array.isArray(racine) &&
+    ["app", "components", "lib", "package.json"].every((nom) => racine.some((entree) => entree.name === nom));
+  if (
+    !racineValide ||
+    !Array.isArray(routes) || routes.length === 0 ||
+    !Array.isArray(composants) || composants.length === 0 ||
+    !Array.isArray(bibliotheques) || bibliotheques.length === 0 ||
+    pageAdmin?.type !== "file"
+  ) {
+    throw new Error(
+      "Le dépôt modèle ne contient pas le connecteur d’agence complet (API, interface et page d’administration). Synchronisez templates/next-generic puis réessayez.",
+    );
+  }
+}
+
 export async function GET(request: Request) {
   const authorization = await requirePlatformAdmin(request, "lecture");
   if ("response" in authorization) return authorization.response;
@@ -191,6 +216,7 @@ export async function POST(request: Request) {
   let conserverRessources = false;
 
   try {
+    await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
     await githubRequest(
       `/repos/${config.templateOwner}/${config.templateName}`,
       config.githubToken,

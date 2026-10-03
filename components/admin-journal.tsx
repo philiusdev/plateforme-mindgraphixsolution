@@ -157,6 +157,7 @@ const LIBELLES_ACTION: Record<string, string> = {
   membre_nomme_avec_compte_cree: "Membre nommé, compte créé",
   membre_retire: "Membre retiré",
   administrateur_ajoute: "Administrateur ajouté au registre",
+  administrateur_role_modifie: "Rôle d’administrateur rétrogradé",
   administrateur_retire: "Administrateur retiré du registre",
 };
 

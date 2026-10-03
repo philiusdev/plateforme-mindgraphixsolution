@@ -80,6 +80,9 @@ const schemaRetrait = z.object({
     .email({ error: "Adresse e-mail invalide." })
     .max(254, "Adresse e-mail trop longue."),
 });
+const schemaRole = schemaRetrait.extend({
+  role: z.enum(NIVEAUX_ADMINISTRATION, { error: "Rôle inconnu." }),
+});
 
 /** Code Postgres d'une violation d'unicite : `platform_admins_pkey`. */
 const CODE_UNICITE = "23505";
@@ -89,6 +92,89 @@ type Administrateur = {
   role: string;
   created_at: string;
 };
+type ResultatMutation = {
+  outcome?: string;
+  previous_role?: string;
+  new_role?: string;
+  target_created_at?: string;
+};
+type AutorisationMutation = { email: string; role: NiveauAdministration };
+
+async function modifierRegistre(
+  request: Request,
+  email: string,
+  operation: "delete" | "set_role",
+  newRole?: NiveauAdministration,
+  preautorisation?: AutorisationMutation,
+) {
+  const garde = preautorisation ?? await requirePlatformAdmin(request, "superadmin");
+  if ("response" in garde) return { response: garde.response } as const;
+  const authorization = garde;
+
+  const supabase = getAdminClient();
+  const { data, error } = await supabase.rpc("modifier_registre_admin", {
+    p_acteur_email: authorization.email,
+    p_cible_email: email,
+    p_operation: operation,
+    p_nouveau_role: newRole ?? null,
+  });
+  if (error) {
+    console.error("[mgs-admin] Mutation atomique du registre impossible.", error.message);
+    return {
+      response: NextResponse.json(
+        { error: "Le registre des administrateurs est momentanément indisponible." },
+        { status: 503 },
+      ),
+    } as const;
+  }
+
+  const result = data as ResultatMutation | null;
+  switch (result?.outcome) {
+    case "deleted":
+    case "role_updated":
+    case "unchanged":
+      return { authorization, result, supabase } as const;
+    case "actor_not_superadmin":
+      return {
+        response: NextResponse.json({ error: "Votre rôle ne permet plus cette modification." }, { status: 403 }),
+      } as const;
+    case "target_missing":
+      return {
+        response: NextResponse.json({ error: "Cette adresse n’est pas au registre." }, { status: 404 }),
+      } as const;
+    case "senior_target":
+      return {
+        response: NextResponse.json(
+          { error: "Action refusée : vous ne pouvez pas modifier le rôle ni retirer un administrateur inscrit avant vous." },
+          { status: 403 },
+        ),
+      } as const;
+    case "last_superadmin":
+      return {
+        response: NextResponse.json(
+          { error: "Impossible de retirer ou rétrograder le dernier super-administrateur." },
+          { status: 409 },
+        ),
+      } as const;
+    case "self_change_forbidden":
+      return {
+        response: NextResponse.json(
+          { error: "Vous ne pouvez pas modifier votre propre rôle. Demandez à un autre super-administrateur." },
+          { status: 409 },
+        ),
+      } as const;
+    case "invalid_role":
+    case "invalid_operation":
+      return {
+        response: NextResponse.json({ error: "La rétrogradation demandée n’est pas autorisée." }, { status: 400 }),
+      } as const;
+    default:
+      console.error("[mgs-admin] Mutation du registre refusée par la base.", result?.outcome);
+      return {
+        response: NextResponse.json({ error: "La modification du registre a été refusée." }, { status: 400 }),
+      } as const;
+  }
+}
 
 export async function GET(request: Request) {
   const authorization = await requirePlatformAdmin(request, "superadmin");
@@ -126,6 +212,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     administrateurs,
     superadmins: superadmins.count ?? 0,
+    moiInscritLe: administrateurs.find((admin) => admin.email === authorization.email)?.created_at ?? null,
     // L'adresse de la personne connectee, pour que l'ecran sache quelle ligne
     // est la sienne : retirer son propre acces est un cas distinct du retrait
     // d'un autre, et c'est legerement plus grave.
@@ -206,118 +293,52 @@ export async function DELETE(request: Request) {
   }
   const email = parsed.data.email;
 
-  const supabase = getAdminClient();
+  const mutation = await modifierRegistre(request, email, "delete", undefined, authorization);
+  if ("response" in mutation) return mutation.response;
 
-  // L'etat anterieur est lu AVANT l'ecriture, et il sert a deux choses : dire ce
-  // qui est retire dans le journal, et ne pas retirer une ligne qui n'existe
-  // pas. `.select()` + `maybeSingle` : la cle primaire est `email`, donc au plus
-  // une ligne.
-  const { data: avant, error: erreurLecture } = await supabase
-    .from("platform_admins")
-    .select("email,role")
-    .eq("email", email)
-    .maybeSingle();
-  if (erreurLecture) {
-    console.error("[mgs-admin] Registre illisible avant retrait.", erreurLecture.message);
-    return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
-  }
-  if (!avant) {
-    return NextResponse.json({ error: "Cette adresse n’est pas au registre." }, { status: 404 });
-  }
-
-  if (avant.role === "superadmin") {
-    const { count, error: erreurCompte } = await supabase
-      .from("platform_admins")
-      .select("email", { count: "exact", head: true })
-      .eq("role", "superadmin");
-    if (erreurCompte) {
-      console.error("[mgs-admin] Comptage des super-administrateurs impossible.", erreurCompte.message);
-      // Refuser par prudence plutot que de deviner : la regle porte sur un
-      // compte, un compte illisible ne vaut pas autorisation de le changer.
-      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
-    }
-
-    if ((count ?? 0) <= 1) {
-      // Les deux interdits tiennent dans le meme etat : retirer le dernier
-      // super-administrateur, que ce soit soi-meme ou quelqu'un d'autre. Le
-      // message distingue les deux cas parce que la question que l'operateur se
-      // pose n'est pas la meme (« qui d'autre ? » contre « comment je fais ? »).
-      const soi = email === authorization.email;
-      return NextResponse.json(
-        {
-          error: soi
-            ? "Vous êtes le dernier compte de super-administration : ajoutez d’abord un autre super-administrateur, ou faites retirer votre accès par un autre compte."
-            : "Ce compte est le dernier de super-administration : ajoutez d’abord un autre super-administrateur avant de le retirer.",
-        },
-        { status: 409 },
-      );
-    }
-  }
-
-  const { error } = await supabase.from("platform_admins").delete().eq("email", email);
-  if (error) {
-    console.error("[mgs-admin] Retrait du registre impossible.", error.message);
-    return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
-  }
-
-  // ---------------------------------------------------------------------------
-  // VERIFICATION APRES ECRITURE : LA REGLE EST REVERIFIEE, PAS SUPPOSEE
-  // ---------------------------------------------------------------------------
-  // Le controle d'avant lecture est exact dans le cas courant, mais deux
-  // retraits simultanes de deux super-administrateurs DIFFERENTS peuvent tous
-  // les deux passer : chacun a vu deux super-administrateurs avant l'ecriture.
-  // Il n'y a pas de transaction : cette route parle a PostgREST, et poser une
-  // fonction SQL serait une migration, hors de ce lot.
-  //
-  // La compensation est donc la seule parade disponible sans migration : on
-  // recompte, et si la porte s'est fermee, on remet la ligne et on repond 409.
-  // L'etat rendu est alors celui d'avant le clic — un retrait refuse vaut un
-  // retrait non fait — et la console n'est jamais fermee au defaut.
-  const { count: restant, error: erreurRecompte } = await supabase
-    .from("platform_admins")
-    .select("email", { count: "exact", head: true })
-    .eq("role", "superadmin");
-  if (erreurRecompte) {
-    // Le recompte a echoue : on ne peut ni confirmer le retrait ni l'annuler.
-    // Le retrait a reussi en base, donc on le dit reussi et on trace l'incertitude.
-    console.error("[mgs-admin] Recompte des super-administrateurs impossible apres retrait.", erreurRecompte.message);
-  } else if (avant.role === "superadmin" && (restant ?? 0) < 1) {
-    const { error: erreurRestitution } = await supabase
-      .from("platform_admins")
-      .insert({ email: avant.email, role: "superadmin" });
-    if (erreurRestitution) {
-      // C'est le seul cas ou l'on ne peut pas rendre l'etat. Il faut alors le
-      // dire fort : une trace perdue se rattrape, un registre ferme non.
-      console.error("[mgs-admin] REGISTRE RESTAURE IMPOSSIBLE — intervention requise.", {
-        email: avant.email,
-        erreur: erreurRestitution.message,
-      });
-      return NextResponse.json(
-        { error: "Retrait refusé : la console n’a plus de super-administrateur. Réinscrivez cette adresse immédiatement." },
-        { status: 409 },
-      );
-    }
-    return NextResponse.json(
-      {
-        error: "Retrait refusé : il ne restait qu’un compte de super-administration et un autre retrait était en cours.",
-      },
-      { status: 409 },
-    );
-  }
-
-  // `avant` porte l'etat retire, `apres: null` parce qu'il n'y a plus rien. La
-  // trace dit donc exactement ce qui a disparu, ce que `avant: null` seul
-  // rendrait impossible.
-  await journaliserAction(supabase, authorization.email, {
+  await journaliserAction(mutation.supabase, mutation.authorization.email, {
     action: "administrateur_retire",
     cible: "platform_admins",
     cible_id: email,
-    avant: { email: avant.email, role: avant.role },
+    avant: { email, role: mutation.result.previous_role },
     apres: null,
     detail: null,
   });
 
   return NextResponse.json({ ok: true, retire: email });
+}
+
+export async function PATCH(request: Request) {
+  const origine = verifierOrigineMutation(request);
+  if (!origine.autorise) return reponseOrigineRefusee(origine.motif);
+
+  const authorization = await requirePlatformAdmin(request, "superadmin");
+  if ("response" in authorization) return authorization.response;
+
+  const parsed = schemaRole.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Modification de rôle invalide." }, { status: 400 });
+  }
+
+  const { email, role } = parsed.data;
+  const mutation = await modifierRegistre(request, email, "set_role", role, authorization);
+  if ("response" in mutation) return mutation.response;
+
+  if (mutation.result.outcome === "role_updated") {
+    await journaliserAction(mutation.supabase, mutation.authorization.email, {
+      action: "administrateur_role_modifie",
+      cible: "platform_admins",
+      cible_id: email,
+      avant: { email, role: mutation.result.previous_role },
+      apres: { email, role: mutation.result.new_role },
+      detail: null,
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    administrateur: { email, role: mutation.result.new_role ?? role },
+  });
 }
 
 /**
