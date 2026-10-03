@@ -58,8 +58,8 @@ export async function POST(request: Request) {
   }
 
   const supabase = await creerClientServeur();
-  const { data, error } = otpRequest
-    ? await supabase.auth.verifyOtp({ email, token, type: "magiclink" })
+  let result = otpRequest
+    ? await supabase.auth.verifyOtp({ email, token, type: "email" })
     : hashRequest
       ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" })
       : code
@@ -68,6 +68,10 @@ export async function POST(request: Request) {
             access_token: accessToken,
             refresh_token: refreshToken,
           });
+  if (otpRequest && result.error) {
+    result = await supabase.auth.verifyOtp({ email, token, type: "magiclink" });
+  }
+  const { data, error } = result;
 
   if (error || !data.session) {
     console.error(`[mgs-admin] ${otpRequest ? "OTP" : "session"} refuse(e) :`, error?.message);

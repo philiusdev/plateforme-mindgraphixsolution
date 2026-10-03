@@ -1,85 +1,80 @@
-# Emails de connexion personnalisés par plateforme
+# Courriels de connexion du backend partagé
 
-Faso Mode, Royal Shop et MindGraphix Solution conservent le même projet
-Supabase Auth (`cfzkeffycmwcigznmjgj`). Le modèle Auth natif est global au
-projet; il ne peut donc pas choisir une marque par application. Le parcours de
-connexion utilise désormais une fonction serveur partagée qui prépare le
-message, puis l'envoie avec Resend sans Send Email Hook.
+Faso Mode, Royal Shop, MindGraphix Solution et les sites clients utilisent le
+même projet Supabase Auth (`cfzkeffycmwcigznmjgj`). Pour éviter d'exiger un
+domaine Resend vérifié, l'envoi passe par le SMTP Gmail déjà configuré dans
+Supabase Auth. Ce choix utilise un modèle d'e-mail commun, sans personnalisation
+visuelle par plateforme.
 
-## Fonctionnement
+## Parcours de connexion
 
-1. Le client envoie son adresse, sa marque et une URL de retour.
-2. `auth-email-start` vérifie que l'adresse est inscrite pour la plateforme,
-   que le compte Auth existe déjà, que l'URL de retour est autorisée et que la
-   limite d'envoi n'est pas dépassée.
-3. Supabase `auth.admin.generateLink({ type: "magiclink" })` génère un lien
-   vérifiable (`hashed_token`) et un OTP à 8 chiffres. Cette API ne transmet
-   pas elle-même de courriel.
-4. La fonction construit un courriel portant le nom et le style de la marque,
-   puis l'envoie par l'API Resend depuis l'adresse existante `EMAIL_FROM`.
-5. Le code et le lien sont tous deux vérifiés par Supabase avec le type
-   `magiclink`. L'adresse n'est jamais créée implicitement par le parcours
-   de connexion.
+1. Le navigateur envoie l'adresse, la plateforme et son callback autorisé à
+   `auth-email-start`.
+2. La fonction vérifie l'inscription existante (profil ou registre admin),
+   l'identité Auth, le site actif pour les clients MGS et le limiteur d'envoi.
+   Elle ne crée pas de compte et ne génère pas de jeton.
+3. Les clients actuels déclarent `clientSendsEmail: true`; après autorisation,
+   le navigateur appelle `signInWithOtp` avec `shouldCreateUser: false`. Cet
+   appel navigateur garde le vérificateur PKCE sur l'appareil qui ouvrira le
+   lien. Les anciennes versions qui omettent ce champ reçoivent l'e-mail via
+   un appel serveur Supabase Auth, toujours avec `shouldCreateUser: false`.
+4. Supabase Auth remet le modèle global via son SMTP Gmail : code à 8 chiffres
+   et lien. L'OTP se vérifie avec `type: "email"`; les callbacks acceptent aussi
+   les codes historiques `magiclink` pendant la transition.
 
-Les demandes sont limitées à cinq par adresse et par période de quinze minutes
-et vingt par IP sur la même période, via le limiteur SQL partagé
-`royal_shop.consume_auth_rate_limit`. La vérification de l'existence d'un
-compte MGS utilise une fonction SQL qui ne peut être appelée que par
-`service_role`.
+Les demandes sont limitées à cinq par adresse et vingt par IP sur quinze
+minutes, via `royal_shop.consume_auth_rate_limit`. Les inscriptions sont
+vérifiées dans le registre avant l'envoi et la création implicite reste
+désactivée par `shouldCreateUser: false`.
 
-| Marque | Contenu délivré | Callback |
+| Plateforme | Callback | Vérification OTP |
 | --- | --- | --- |
-| Faso Mode | Un OTP à 8 chiffres et un lien | Callback web ou `fasomode://auth/callback` |
-| Royal Shop | Un OTP à 8 chiffres et un lien | `/auth/callback` du site |
-| MGS | Un OTP à 8 chiffres et un lien | `/connexion/termine` ou relais central vers le site client |
+| Faso Mode | Web ou `fasomode://auth/callback` | `type: "email"` |
+| Royal Shop | `/auth/callback` | `type: "email"` |
+| MGS admin et sites clients | Callback MGS ou relais central | `type: "email"` |
 
-Le projet Supabase partagé expire les OTP et liens après dix minutes
-(`otp_expiry = 600`). Les invitations initiales d'administrateurs sont un
-parcours distinct : MGS utilise encore `inviteUserByEmail` pour créer et
-inviter explicitement le premier compte d'un nouveau site.
+Les OTP et liens expirent après dix minutes (`otp_expiry = 600`). Les invitations
+initiales d'administrateurs MGS restent distinctes : elles créent explicitement
+le premier compte d'un site.
 
-## Déploiement
+## Ordre de déploiement
 
-La source de référence de la fonction partagée est
-`supabase/functions/auth-email-start/index.ts` dans ce dépôt. Le projet
-Supabase doit d'abord appliquer la migration
-`202610090001_auth_user_lookup_for_email_delivery.sql`, puis déployer la
-fonction :
+Les nouvelles interfaces déclarent `clientSendsEmail: true` et n'appellent
+`signInWithOtp` que si la fonction renvoie `delivery: "supabase_auth_smtp"`.
+Une réponse réussie sans `delivery` indique que le courriel a déjà été envoyé.
+La nouvelle fonction conserve cette compatibilité : les anciennes versions
+mobiles qui omettent le champ reçoivent leur courriel par SMTP côté serveur.
+Les clients web peuvent donc être publiés avant ou après la fonction.
+
+## Modèle Auth partagé
+
+Le sujet et le modèle global sont définis par
+`supabase/config.toml` et `supabase/templates/magic_link.html`. Ne pousse pas
+depuis les dépôts clients leurs fichiers Auth locaux vers le backend commun :
+cela remplacerait le modèle utilisé par toutes les plateformes.
+
+Pour synchroniser une modification du modèle avec le projet partagé, inspecte
+d'abord le diff, puis confirme le changement :
 
 ```bash
-npx supabase db push --project-ref cfzkeffycmwcigznmjgj
+npx supabase config diff --project-ref cfzkeffycmwcigznmjgj
+npx supabase config push --project-ref cfzkeffycmwcigznmjgj
+```
+
+La seule fonction partagée est la garde d'autorisation et de limitation
+`supabase/functions/auth-email-start/index.ts` :
+
+```bash
 npx supabase functions deploy auth-email-start \
   --project-ref cfzkeffycmwcigznmjgj \
   --no-verify-jwt
 ```
 
-`RESEND_API_KEY` et `EMAIL_FROM` sont nécessaires, mais ne suffisent pas seuls :
-le domaine de l'adresse `EMAIL_FROM` doit être vérifié dans Resend. Sans domaine
-enregistré et vérifié, Resend refuse l'envoi, même si la clé API est présente.
-Un domaine vérifié peut servir les trois marques; leur nom et leur style sont
-appliqués au contenu de chaque message. N'utilise pas un domaine Vercel
-`.vercel.app` comme expéditeur. Les erreurs de l'Edge Function journalisent
-maintenant l'étape en échec (`verification_compte`, `limite_envoi`,
-`generation_lien` ou `livraison_resend`) sans écrire l'adresse du destinataire.
+`RESEND_API_KEY`, `EMAIL_FROM`, un domaine Resend et un Send Email Hook ne sont
+pas utilisés par ce parcours. Le SMTP Gmail Auth est un réglage partagé du
+projet Supabase et conserve les limites d'envoi et de délivrabilité propres à
+Gmail.
 
-Pour préparer l'expéditeur :
-
-1. Enregistrer un domaine que tu contrôles auprès d'un registrar.
-2. Ajouter ce domaine à Resend et publier les enregistrements DNS que Resend
-   fournit.
-3. Attendre que son statut soit `verified`, puis configurer `EMAIL_FROM` avec
-   une adresse de ce domaine et vérifier `RESEND_API_KEY`.
-4. Déployer la fonction et faire un test autorisé de réception et d'échange OTP
-   ou lien.
-
-Aucun `SEND_EMAIL_HOOK_SECRET` ni Send Email Hook n'est requis. Au 3 octobre
-2026, les domaines documentés `mindgraphix.bf`, `mindgraphixsolution.com` et
-`fasomode.sn` n'existent pas dans le DNS; les courriels Resend ne peuvent donc
-pas être confirmés en production tant qu'un domaine contrôlé et vérifié n'est
-pas configuré. Les paramètres SMTP Gmail de Supabase sont distincts et ne
-configurent pas l'API Resend utilisée ici.
-
-Le tableau de bord de production ne bascule sur le nouvel envoi qu'après le
-déploiement de la migration et de la fonction. Tester ensuite un OTP et un lien
-depuis chaque plateforme; les tests de compilation ne remplacent pas l'envoi
-réel et l'échange avec Supabase Auth.
+Les tests de compilation ne remplacent pas un test autorisé de réception, de
+validation OTP et d'échange PKCE. Ne lance pas de test d'e-mail réel sans
+autorisation explicite.

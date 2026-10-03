@@ -28,7 +28,7 @@ enroll_enabled = true
 verify_enabled = true
 
 [auth.email.template.magic_link]
-subject = "MindGraphix Solution : votre accès sécurisé"
+subject = "Votre code et lien de connexion sécurisés"
 content_path = "./supabase/templates/magic_link.html"
 
 [storage.vector]

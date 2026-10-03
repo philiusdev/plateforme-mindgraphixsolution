@@ -1,5 +1,6 @@
 "use client";
 
+import { createBrowserClient } from "@supabase/ssr";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -38,7 +39,7 @@ export function AdminLoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      const resultat = (await reponse.json().catch(() => null)) as { error?: string } | null;
+      const resultat = (await reponse.json().catch(() => null)) as { ok?: boolean; error?: string; delivery?: string } | null;
 
       if (!reponse.ok) {
         // 429 : le message de GoTrue est déjà clair (« laissez passer N
@@ -46,7 +47,26 @@ export function AdminLoginForm() {
         setErreur(resultat?.error ?? "La connexion n'a pas abouti.");
         return;
       }
+      if (resultat?.ok !== true) {
+        throw new Error("Le service de connexion a renvoyé une réponse inattendue.");
+      }
 
+      if (resultat?.delivery === "supabase_auth_smtp") {
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        if (!url || !key) throw new Error("La connexion n’est pas configurée sur ce déploiement.");
+        const supabase = createBrowserClient(url, key);
+        const { error } = await supabase.auth.signInWithOtp({
+          email: email.trim().toLowerCase(),
+          options: {
+            shouldCreateUser: false,
+            emailRedirectTo: "https://plateforme-mindgraphixsolution.vercel.app/connexion/termine",
+          },
+        });
+        if (error) throw error;
+      } else if (resultat?.delivery !== undefined) {
+        throw new Error("Le service de connexion a renvoyé une réponse inattendue.");
+      }
       setEnvoye(true);
     } catch {
       setErreur("Connexion impossible. Vérifiez votre internet et réessayez.");

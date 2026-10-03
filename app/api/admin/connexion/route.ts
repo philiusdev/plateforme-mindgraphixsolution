@@ -49,13 +49,14 @@ export async function POST(request: Request) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>(
+  const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string; delivery?: string }>(
     "auth-email-start",
     {
       body: {
         brand: "mgs",
         email: parsed.data.email,
         emailRedirectTo: "https://plateforme-mindgraphixsolution.vercel.app/connexion/termine",
+        clientSendsEmail: true,
       },
     },
   );
@@ -89,5 +90,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Le code et le lien de connexion n’ont pas pu être envoyés." }, { status: 503 });
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, delivery: data.delivery });
 }
