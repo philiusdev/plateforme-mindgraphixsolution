@@ -3,8 +3,9 @@
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Supabase SMTP n'accepte qu'un seul
 modèle et un seul expéditeur par projet; il ne peut donc pas appliquer des
-modèles différents selon la plateforme. L'envoi Gmail personnalisé passe par
-le Send Email Hook Supabase et l'API Gmail, avec le même compte d'envoi actuel.
+modèles différents selon la plateforme. L'envoi personnalisé passe par le Send
+Email Hook Supabase et l'API Resend, qui utilise les modèles enregistrés dans le
+centre de contrôle.
 
 ## Personnalisation dans le centre de contrôle
 
@@ -26,22 +27,22 @@ rôles `anon` et `authenticated`. Seules les routes serveur MGS avec la clé
 `service_role` peuvent les lire ou les modifier. Les valeurs de modèle sont du
 texte échappé; le HTML arbitraire n'est jamais accepté.
 
-## Activation de Gmail API
+## Activation de l'envoi personnalisé avec Resend
 
 L'éditeur peut être utilisé avant l'activation. Tant que le Send Email Hook
 n'est pas configuré, Supabase continue d'envoyer avec l'ancien modèle global.
 Une fois le hook activé, Supabase SMTP n'est plus utilisé pour les messages
-d'authentification : une configuration Gmail API invalide ferait échouer
+d'authentification : une configuration Resend invalide ferait échouer
 l'envoi, il faut donc suivre et vérifier toutes les étapes avant de l'activer.
 
-1. Créer/configurer un client OAuth Google pour la boîte Gmail d'expédition et
-   obtenir un refresh token hors ligne avec le scope minimal
-   `https://www.googleapis.com/auth/gmail.send`. La boîte doit correspondre à
-   l'adresse expéditrice déjà utilisée dans Supabase SMTP.
-2. Dans **Supabase Dashboard → Edge Functions → Secrets**, enregistrer sans les
-   committer :
-   `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` et
-   `GMAIL_SENDER_EMAIL`.
+1. Vérifier le domaine d'envoi dans Resend. Le domaine doit être validé par les
+   enregistrements DNS (SPF/DKIM) et l'adresse d'expédition doit appartenir à ce
+   domaine. Le dépôt contient `scripts/configurer-resend.mjs` pour préparer le
+   domaine `mindgraphix.bf`; ne pas envoyer les clés dans le chat.
+2. Dans **Supabase Dashboard → Edge Functions → Secrets**, enregistrer :
+   `RESEND_API_KEY` et `RESEND_SENDER_EMAIL` (une adresse du domaine vérifié).
+   L'Edge Function utilise cette clé pour les e-mails Auth; elle ne remplace pas
+   et ne doit pas être copiée dans les modèles.
 3. Générer une clé symétrique Standard Webhooks au format
    `v1,whsec_<secret-base64>`. Enregistrer la même valeur dans les secrets de la
    fonction sous `SEND_EMAIL_HOOK_SECRETS`.
@@ -65,16 +66,18 @@ l'envoi, il faut donc suivre et vérifier toutes les étapes avant de l'activer.
 Le hook classe la marque depuis le callback Auth signé; pour les sites clients,
 il lit `site_id` dans le callback central et sélectionne la variante du tenant.
 Il transmet le jeton et l'OTP reçus de Supabase sans les écrire dans les logs.
-Le nom affiché peut varier; l'adresse d'envoi reste la boîte Gmail autorisée.
+Les envois utilisent l'identifiant signé du webhook comme clé d'idempotence
+Resend : une nouvelle tentative du même événement ne renvoie pas un second OTP.
+L'appel Resend expire après dix secondes; une erreur reste explicite côté Auth.
+Le nom affiché peut varier; l'adresse d'envoi reste celle du domaine vérifié
+dans Resend.
 
 ## Limite d'envoi
 
-L'API Gmail utilise les limites du compte Google. Un compte Gmail personnel est
-limité à environ 500 messages envoyés par jour selon la documentation Google.
-Cela convient aux premiers essais, mais pas nécessairement à 10 000 clients
-actifs. Si le volume quotidien approche cette limite, il faudra migrer vers un
-fournisseur transactionnel et vérifier un domaine d'envoi avant d'activer le
-nouveau chemin.
+Resend est conçu pour les envois transactionnels et évite de dépendre d'un
+compte Gmail personnel, de son OAuth et de ses quotas quotidiens. Le plan
+Resend choisi doit néanmoins couvrir le volume réel; surveiller les quotas et
+la délivrabilité depuis son tableau de bord.
 
 ## Flux d'authentification conservé
 

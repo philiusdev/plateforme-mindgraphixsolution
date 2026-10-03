@@ -33,8 +33,8 @@ type IdentiteEmail = {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const GMAIL_SENDER_EMAIL = Deno.env.get("GMAIL_SENDER_EMAIL");
-let cachedToken: { accessToken: string; expiresAt: number } | null = null;
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+const RESEND_SENDER_EMAIL = Deno.env.get("RESEND_SENDER_EMAIL");
 
 function reply(status: number, body: Record<string, string> = {}): Response {
   return Response.json(body, { status });
@@ -136,23 +136,6 @@ function escapeHtml(value: string): string {
       '"': "&quot;",
       "'": "&#39;",
     })[character]!);
-}
-
-function encodeBase64(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  return btoa(binary);
-}
-
-function wrapBase64(value: string): string {
-  return value.match(/.{1,76}/g)?.join("\r\n") ?? "";
-}
-
-function encodeHeader(value: string): string {
-  return `=?UTF-8?B?${encodeBase64(value)}?=`;
 }
 
 function linkForToken(
@@ -264,59 +247,20 @@ function messagePourAction(
   return { ...branding, ...selected };
 }
 
-async function accessToken(): Promise<string> {
-  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) {
-    return cachedToken.accessToken;
-  }
-
-  const clientId = Deno.env.get("GMAIL_CLIENT_ID");
-  const clientSecret = Deno.env.get("GMAIL_CLIENT_SECRET");
-  const refreshToken = Deno.env.get("GMAIL_REFRESH_TOKEN");
-  if (!clientId || !clientSecret || !refreshToken) {
-    throw new Error("Gmail API OAuth is not configured.");
-  }
-
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    }),
-  });
-  const data = await response.json().catch(() => null) as {
-    access_token?: string;
-    expires_in?: number;
-  } | null;
-  if (!response.ok || !data?.access_token || !data.expires_in) {
-    console.error(
-      "[auth-send-email] Gmail OAuth token exchange failed.",
-      response.status,
-    );
-    throw new Error("Gmail API authorization failed.");
-  }
-  cachedToken = {
-    accessToken: data.access_token,
-    expiresAt: Date.now() + data.expires_in * 1000,
-  };
-  return data.access_token;
-}
-
 async function envoyerCourriel(
   destination: string,
   branding: IdentiteEmail,
   otp: string,
   actionLink: string,
+  idempotencyKey: string,
 ): Promise<void> {
   if (
-    !GMAIL_SENDER_EMAIL ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(GMAIL_SENDER_EMAIL)
+    !RESEND_API_KEY ||
+    !RESEND_SENDER_EMAIL ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(RESEND_SENDER_EMAIL)
   ) {
-    throw new Error("Gmail sender is not configured.");
+    throw new Error("Resend email delivery is not configured.");
   }
-  const boundary = `mgs_${crypto.randomUUID().replaceAll("-", "")}`;
   const plain = [
     branding.heading,
     "",
@@ -326,50 +270,29 @@ async function envoyerCourriel(
     "",
     branding.footer_text,
   ].filter((line, index) => line !== "" || index === 1).join("\r\n");
-  const html = htmlMessage(branding, otp, actionLink);
-  const headers = [
-    `From: ${encodeHeader(branding.sender_name)} <${GMAIL_SENDER_EMAIL}>`,
-    `To: <${destination}>`,
-    `Subject: ${encodeHeader(branding.subject)}`,
-    ...(branding.reply_to_email
-      ? [`Reply-To: <${branding.reply_to_email}>`]
-      : []),
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    "",
-    `--${boundary}`,
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    wrapBase64(encodeBase64(plain)),
-    `--${boundary}`,
-    "Content-Type: text/html; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    wrapBase64(encodeBase64(html)),
-    `--${boundary}--`,
-  ];
-  const raw = encodeBase64(headers.join("\r\n")).replace(/\+/g, "-").replace(
-    /\//g,
-    "_",
-  ).replace(/=+$/g, "");
-  const response = await fetch(
-    "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${await accessToken()}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ raw }),
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${RESEND_API_KEY}`,
+      "content-type": "application/json",
+      "idempotency-key": idempotencyKey,
     },
-  );
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({
+      from: `${branding.sender_name} <${RESEND_SENDER_EMAIL}>`,
+      to: [destination],
+      subject: branding.subject,
+      html: htmlMessage(branding, otp, actionLink),
+      text: plain,
+      ...(branding.reply_to_email ? { reply_to: branding.reply_to_email } : {}),
+    }),
+  });
   if (!response.ok) {
     console.error(
-      "[auth-send-email] Gmail message send failed.",
+      "[auth-send-email] Resend message send failed.",
       response.status,
     );
-    throw new Error("Gmail could not send the authentication email.");
+    throw new Error("Resend could not send the authentication email.");
   }
 }
 
@@ -390,6 +313,11 @@ Deno.serve(async (request) => {
     return reply(503, { error: "Email delivery is not configured." });
   }
   if (!event) return reply(401, { error: "Invalid Auth hook signature." });
+
+  const webhookId = request.headers.get("webhook-id")?.trim() ?? "";
+  if (!webhookId || webhookId.length > 200 || /[\r\n]/.test(webhookId)) {
+    return reply(400, { error: "Invalid Auth hook event identifier." });
+  }
 
   const email = event.user?.email?.trim().toLowerCase() ?? "";
   const emailData = event.email_data;
@@ -417,6 +345,7 @@ Deno.serve(async (request) => {
           branding,
           emailData.token,
           linkForToken(redirectTo, emailData.token_hash_new, actionType),
+          `${webhookId}:old-email`,
         );
         const newLink = emailData.token_hash
           ? linkForToken(redirectTo, emailData.token_hash, actionType)
@@ -426,6 +355,7 @@ Deno.serve(async (request) => {
           branding,
           emailData.token_new ?? "",
           newLink,
+          `${webhookId}:new-email`,
         );
       } else {
         const token = emailData.token_new || emailData.token || "";
@@ -436,6 +366,7 @@ Deno.serve(async (request) => {
           branding,
           token,
           tokenHash ? linkForToken(redirectTo, tokenHash, actionType) : "",
+          `${webhookId}:new-email`,
         );
       }
       return reply(200);
@@ -454,7 +385,7 @@ Deno.serve(async (request) => {
         ].includes(actionType)
       ? linkForToken(redirectTo, tokenHash, actionType)
       : "";
-    await envoyerCourriel(email, branding, token, link);
+    await envoyerCourriel(email, branding, token, link, `${webhookId}:auth`);
     return reply(200);
   } catch (error) {
     console.error(

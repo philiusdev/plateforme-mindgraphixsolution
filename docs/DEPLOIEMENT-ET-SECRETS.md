@@ -78,7 +78,7 @@ colonne « Lue par » nomme le fichier qui la lit.
 | `WAVE_API_BASE_URL`, `WAVE_CHECKOUT_PATH`, `WAVE_DIVISEUR_MONTANT`, `WAVE_DELAI_MS` | `lib/billing/wave.ts` | Vercel (facultatives, valeurs par défaut dans le code) |
 | `ORANGE_MONEY_MERCHANT_KEY`, `ORANGE_MONEY_CLIENT_SECRET`, `ORANGE_MONEY_URL_NOTIFICATION`, `ORANGE_MONEY_NOTIFICATION_SECRET` | `lib/billing/orange-money.ts` | Vercel |
 | `ORANGE_MONEY_API_BASE_URL`, `ORANGE_MONEY_PAIEMENT_PATH`, `ORANGE_MONEY_SCHEMA_SIGNATURE`, `ORANGE_MONEY_ENTETE_SIGNATURE`, `ORANGE_MONEY_DIVISEUR_MONTANT`, `ORANGE_MONEY_LANGUE` | `lib/billing/orange-money.ts` | Vercel (facultatives, valeurs par défaut dans le code) |
-| `RESEND_API_KEY` | `scripts/configurer-resend.mjs` uniquement | Vercel (non lue par l'application), `.env.local` pour le script |
+| `RESEND_API_KEY` | `scripts/configurer-resend.mjs`, `supabase/functions/auth-send-email/index.ts` | `.env.local` pour le script; Supabase Edge Function Secrets pour les e-mails Auth |
 
 Forme des placeholders, à ne jamais remplir dans un document :
 `NEXT_PUBLIC_SUPABASE_ANON_KEY=<cle-anonyme-supabase>`,
@@ -87,21 +87,20 @@ Forme des placeholders, à ne jamais remplir dans un document :
 
 ### Envoi des e-mails Auth personnalisés (Supabase Edge Function)
 
-Ces valeurs vont uniquement dans **Supabase Dashboard → Edge Functions →
-Secrets**, jamais dans Vercel ni dans les dépôts :
+Pour l'envoi Auth personnalisé, ces valeurs doivent être définies dans
+**Supabase Dashboard → Edge Functions → Secrets** :
 
 | Secret | Usage |
 |---|---|
-| `GMAIL_CLIENT_ID` | Client OAuth Gmail |
-| `GMAIL_CLIENT_SECRET` | Secret OAuth Gmail |
-| `GMAIL_REFRESH_TOKEN` | Autorisation hors ligne limitée au scope `gmail.send` |
-| `GMAIL_SENDER_EMAIL` | Adresse de la boîte Gmail autorisée à envoyer |
+| `RESEND_API_KEY` | Clé d'API Resend utilisée par l'Edge Function pour l'envoi transactionnel |
+| `RESEND_SENDER_EMAIL` | Adresse expéditrice appartenant au domaine vérifié dans Resend |
 | `SEND_EMAIL_HOOK_SECRETS` | Clé Standard Webhooks partagée avec le hook Auth |
 
 L'Edge Function `auth-send-email` et le Send Email Hook Auth doivent tous deux
 être déployés/configurés avant l'activation. Voir
 `docs/EMAIL-AUTH-PERSONNALISE.md`; Supabase SMTP reste le chemin actif avant
-l'activation du hook.
+l'activation du hook. Garder les clés dans les gestionnaires de secrets, jamais
+dans le code ou dans Vercel.
 
 ### 2.2 Piège à ne pas reproduire
 
@@ -209,9 +208,13 @@ Procédure : mettre à jour les variables dans Vercel, redéployer. Une rotation
 temporairement les notifications : l'URL de notification doit être réenregistrée
 côté prestataire avec le nouveau secret.
 
-`RESEND_API_KEY` n'est lue que par `scripts/configurer-resend.mjs`. La rotation
-se fait dans Resend, puis relance du script. L'adresse d'expédition se configure
-côté Supabase (SMTP), pas dans ce dépôt.
+`RESEND_API_KEY` sert à préparer le domaine via
+`scripts/configurer-resend.mjs` et, si l'envoi Auth personnalisé est activé, à
+envoyer via l'Edge Function Supabase. Pour la rotation, créer la nouvelle clé
+dans Resend, mettre à jour les secrets GitHub nécessaires au script ainsi que
+**Supabase Edge Function Secrets**, puis révoquer l'ancienne clé. Le nom
+d'expéditeur Auth se personnalise dans le centre de contrôle; l'adresse
+`RESEND_SENDER_EMAIL` doit rester sur un domaine vérifié.
 
 ### 3.5 Adresse administrateur (ce n'est pas un secret)
 

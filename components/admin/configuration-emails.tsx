@@ -194,7 +194,7 @@ export function ConfigurationEmails({ autorise }: { autorise: boolean }) {
         autorise ? (
           <div className="stack">
             <p className="notice warning" role="status">
-              Les modèles sont enregistrés sans exposer de jeton. Ils prennent effet après configuration OAuth Gmail et activation du Send Email Hook; jusque-là, l’envoi conserve le modèle natif Supabase.
+              Les modèles sont enregistrés sans exposer de secret. Ils prennent effet après configuration de Resend et activation du Send Email Hook; jusque-là, l’envoi conserve le modèle natif Supabase.
             </p>
             {!tenant ? (
               <label>Plateforme
@@ -259,7 +259,7 @@ export function ConfigurationEmails({ autorise }: { autorise: boolean }) {
                 </label>
                 <label>Nom d’expéditeur
                   <input required minLength={2} maxLength={80} value={branding.sender_name} onChange={(event) => modifier("sender_name", event.target.value)} />
-                  <small>L’adresse Gmail reste la même; seul le nom affiché est personnalisé.</small>
+                  <small>L’adresse d’envoi reste celle du domaine vérifié dans Resend; le nom affiché est personnalisé.</small>
                 </label>
                 <label>Adresse de réponse (facultative)
                   <input type="email" maxLength={254} value={branding.reply_to_email} onChange={(event) => modifier("reply_to_email", event.target.value)} />
