@@ -53,9 +53,31 @@ npx supabase functions deploy auth-email-start \
   --no-verify-jwt
 ```
 
-Les secrets déjà présents `RESEND_API_KEY` et `EMAIL_FROM` suffisent. Aucun
-`SEND_EMAIL_HOOK_SECRET`, accès au tableau de bord Auth ou nouveau secret
-fournisseur n'est requis. N'active pas de Send Email Hook pour cette solution.
+`RESEND_API_KEY` et `EMAIL_FROM` sont nécessaires, mais ne suffisent pas seuls :
+le domaine de l'adresse `EMAIL_FROM` doit être vérifié dans Resend. Sans domaine
+enregistré et vérifié, Resend refuse l'envoi, même si la clé API est présente.
+Un domaine vérifié peut servir les trois marques; leur nom et leur style sont
+appliqués au contenu de chaque message. N'utilise pas un domaine Vercel
+`.vercel.app` comme expéditeur. Les erreurs de l'Edge Function journalisent
+maintenant l'étape en échec (`verification_compte`, `limite_envoi`,
+`generation_lien` ou `livraison_resend`) sans écrire l'adresse du destinataire.
+
+Pour préparer l'expéditeur :
+
+1. Enregistrer un domaine que tu contrôles auprès d'un registrar.
+2. Ajouter ce domaine à Resend et publier les enregistrements DNS que Resend
+   fournit.
+3. Attendre que son statut soit `verified`, puis configurer `EMAIL_FROM` avec
+   une adresse de ce domaine et vérifier `RESEND_API_KEY`.
+4. Déployer la fonction et faire un test autorisé de réception et d'échange OTP
+   ou lien.
+
+Aucun `SEND_EMAIL_HOOK_SECRET` ni Send Email Hook n'est requis. Au 3 octobre
+2026, les domaines documentés `mindgraphix.bf`, `mindgraphixsolution.com` et
+`fasomode.sn` n'existent pas dans le DNS; les courriels Resend ne peuvent donc
+pas être confirmés en production tant qu'un domaine contrôlé et vérifié n'est
+pas configuré. Les paramètres SMTP Gmail de Supabase sont distincts et ne
+configurent pas l'API Resend utilisée ici.
 
 Le tableau de bord de production ne bascule sur le nouvel envoi qu'après le
 déploiement de la migration et de la fonction. Tester ensuite un OTP et un lien

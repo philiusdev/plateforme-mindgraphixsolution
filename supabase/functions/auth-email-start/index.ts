@@ -208,9 +208,11 @@ Deno.serve(async (request) => {
     return json({ error: "Adresse de retour non autorisée." }, 400);
   }
 
+  let etape = "configuration";
   let admin: SupabaseClient;
   try {
     admin = getServiceClient();
+    etape = "verification_compte";
     if (!(await registeredAccount(admin, selectedBrand, email, siteId))) {
       return json({
         error: selectedBrand === "fasomode"
@@ -219,6 +221,7 @@ Deno.serve(async (request) => {
       }, 401);
     }
 
+    etape = "limite_envoi";
     const emailHash = await sha256(email);
     const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     const clientIp = forwardedFor || request.headers.get("x-real-ip")?.trim() || "unknown";
@@ -233,6 +236,7 @@ Deno.serve(async (request) => {
       return json({ error: "Trop de demandes. Réessayez dans 15 minutes." }, 429);
     }
 
+    etape = "generation_lien";
     const { data, error } = await admin.auth.admin.generateLink({
       type: "magiclink",
       email,
@@ -252,10 +256,12 @@ Deno.serve(async (request) => {
     link.searchParams.set("token_hash", tokenHash);
     link.searchParams.set("type", "magiclink");
     const actionLink = link.toString();
+    etape = "livraison_resend";
     await sendEmail(email, selectedBrand, actionLink, otp);
     return json({ ok: true });
   } catch (error) {
-    console.error("[auth-email-start] Sign-in email request failed.", error);
+    const detail = error instanceof Error ? error.message.replaceAll(email, "[email]") : "Unknown error.";
+    console.error("[auth-email-start] Sign-in email request failed.", { etape, detail });
     return json({ error: "Connexion impossible. Vérifiez votre compte et réessayez." }, 503);
   }
 });
