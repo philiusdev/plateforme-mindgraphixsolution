@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 
 type TypeSite = "boutique" | "vitrine" | "application" | "custom";
 type Plan = {
@@ -23,7 +24,14 @@ type Deploiement = {
   invitation_sent: boolean;
 };
 
-const NOM_PROJET_MAX = 50;
+type VerificationDeploiement = {
+  github_token: boolean;
+  github_owner: boolean;
+  github_template: boolean;
+  vercel_token: boolean;
+  shared_supabase_auth: boolean;
+  shared_auth_callback: boolean;
+};
 
 const LIBELLES: Record<TypeSite, string> = {
   boutique: "Boutique e-commerce",
@@ -32,10 +40,14 @@ const LIBELLES: Record<TypeSite, string> = {
   custom: "Plateforme / site personnalisé",
 };
 
-function slugifier(value: string) {
-  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
-}
+const LIBELLES_VERIFICATION: Record<keyof VerificationDeploiement, string> = {
+  github_token: "Jeton GitHub",
+  github_owner: "Propriétaire GitHub",
+  github_template: "Dépôt modèle GitHub",
+  vercel_token: "Jeton Vercel",
+  shared_supabase_auth: "Connexion au backend partagé",
+  shared_auth_callback: "Relais d’authentification",
+};
 
 export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void }) {
   const [name, setName] = useState("");
@@ -47,6 +59,9 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
   const [credential, setCredential] = useState<Credential | null>(null);
   const [deploiement, setDeploiement] = useState<Deploiement | null>(null);
   const [deploiementPret, setDeploiementPret] = useState(false);
+  const [deploiementVerifie, setDeploiementVerifie] = useState(false);
+  const [verificationDeploiement, setVerificationDeploiement] = useState<VerificationDeploiement | null>(null);
+  const [erreurVerificationDeploiement, setErreurVerificationDeploiement] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState("");
   const [creerProjet, setCreerProjet] = useState(false);
   const [subscriptionLabel, setSubscriptionLabel] = useState("");
@@ -73,10 +88,23 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           const pret = data?.ready === true;
           setDeploiementPret(pret);
           setCreerProjet(pret);
+          const checks = data?.checks;
+          const cles = Object.keys(LIBELLES_VERIFICATION) as (keyof VerificationDeploiement)[];
+          if (checks && cles.every((cle) => typeof checks[cle] === "boolean")) {
+            setVerificationDeploiement(checks as VerificationDeploiement);
+          }
+        } else if (actif) {
+          setErreurVerificationDeploiement("L’état de configuration GitHub/Vercel n’a pas pu être vérifié.");
         }
       })
       .catch(() => {
-        if (actif) setDeploiementPret(false);
+        if (actif) {
+          setDeploiementPret(false);
+          setErreurVerificationDeploiement("L’état de configuration GitHub/Vercel n’a pas pu être vérifié.");
+        }
+      })
+      .finally(() => {
+        if (actif) setDeploiementVerifie(true);
       });
     return () => { actif = false; };
   }, []);
@@ -86,13 +114,13 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
     [plans, siteType],
   );
   const deploiementWebAutorise = siteType !== "application";
-  const nomProjet = slugifier(siteName).slice(0, NOM_PROJET_MAX).replace(/-+$/g, "") || "mon-site";
-  const urlVercelPrevue = `https://${nomProjet}.vercel.app`;
+  const nomProjet = nomProjetSite(siteName);
+  const urlVercelPrevue = nomProjet ? `https://${nomProjet}.vercel.app` : null;
 
   function modifierNom(value: string) {
     setName(value);
     if (!siteName || siteName === name) setSiteName(value);
-    if (!slug || slug === slugifier(name)) setSlug(slugifier(value));
+    if (!slug || slug === slugifierSite(name)) setSlug(slugifierSite(value));
   }
 
   async function provisionner(event: FormEvent<HTMLFormElement>) {
@@ -200,12 +228,24 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           La création automatique GitHub/Vercel n’est pas encore prête sur MGS. Le mode provisionnement crée l’espace technique ; activez les secrets indiqués dans le guide d’installation pour ajouter la création du dépôt et le déploiement.
         </p>
       ) : null}
+      {erreurVerificationDeploiement ? <p className="notice warning" role="status">{erreurVerificationDeploiement}</p> : null}
       {error ? <p className="notice warning" role="alert">{error}</p> : null}
       <form className="stack" onSubmit={(event) => void provisionner(event)}>
         <label>Nom du client
           <input required minLength={2} maxLength={120} value={name} onChange={(event) => modifierNom(event.target.value)} />
         </label>
-        <p className="muted">Identifiant client généré automatiquement : <code>{slug || "nom-du-client"}</code>. Il doit être unique dans la plateforme.</p>
+        <label>Identifiant client
+          <input
+            required
+            minLength={2}
+            maxLength={80}
+            pattern="[a-z0-9]+(-[a-z0-9]+)*"
+            value={slug}
+            onChange={(event) => setSlug(slugifierSite(event.target.value))}
+            aria-describedby="aide-identifiant-client"
+          />
+          <small id="aide-identifiant-client">Généré depuis le nom du client, modifiable si nécessaire. Lettres minuscules, chiffres et tirets; il doit être unique.</small>
+        </label>
         <label>Nom du site
           <input required minLength={2} maxLength={120} value={siteName} onChange={(event) => setSiteName(event.target.value)} />
         </label>
@@ -217,11 +257,17 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
             {Object.entries(LIBELLES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <p className="muted">Adresse créée automatiquement depuis le nom du site : <strong>{urlVercelPrevue}</strong>. Vous pourrez ajouter un domaine personnalisé dans Vercel après la création.</p>
-        <label>Administrateur du nouveau site
-          <input type="email" autoComplete="email" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} placeholder="admin@exemple.com" />
-          <small>Une invitation Supabase sera envoyée. Cette adresse sera la seule autorisée sur l’espace agence du site.</small>
-        </label>
+        {siteType === "application" ? (
+          <p className="muted">Aucune adresse web n’est générée : le gabarit mobile n’est pas encore disponible.</p>
+        ) : creerProjet && deploiementPret && urlVercelPrevue ? (
+          <p className="muted">
+            Domaine Vercel prévu : <strong>{urlVercelPrevue}</strong>.
+            {slugifierSite(siteName) !== nomProjet ? " Le nom est normalisé et limité à 50 caractères pour GitHub/Vercel." : ""}
+            {" "}Il ne sera attribué qu’après création réussie du projet; un domaine personnalisé pourra être ajouté ensuite.
+          </p>
+        ) : (
+          <p className="muted">Aucun domaine n’est réservé. Activez la création GitHub/Vercel pour générer une adresse `.vercel.app` depuis le nom du site.</p>
+        )}
         <label>
           <input
             type="checkbox"
@@ -231,6 +277,22 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           />
           Créer le dépôt GitHub et le projet Vercel, configurer les accès, puis lancer le déploiement générique
         </label>
+        {creerProjet && deploiementWebAutorise ? (
+          <label>Administrateur du nouveau site
+            <input type="email" autoComplete="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} placeholder="admin@exemple.com" />
+            <small>Une invitation sera envoyée après la création. Cette adresse sera autorisée sur l’espace agence du site.</small>
+          </label>
+        ) : null}
+        {!deploiementPret && verificationDeploiement ? (
+          <div className="notice warning" role="status">
+            <strong>Prérequis du déploiement automatique</strong>
+            <ul>
+              {(Object.keys(LIBELLES_VERIFICATION) as (keyof VerificationDeploiement)[]).map((cle) => (
+                <li key={cle}>{verificationDeploiement[cle] ? "Prêt" : "À configurer"} · {LIBELLES_VERIFICATION[cle]}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {siteType === "application" ? (
           <small>Ce parcours crée un site Next.js, pas une application mobile. Le provisionnement MGS reste possible ; le gabarit mobile devra être ajouté séparément.</small>
         ) : null}
@@ -245,7 +307,9 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           </select>
           {plans.length > 0 && plansCompatibles.length === 0 ? <small>Aucun forfait actif compatible avec ce type de site.</small> : null}
         </label>
-        <button type="submit" disabled={busy}>{busy ? "Création…" : "Créer le client et le site"}</button>
+        <button type="submit" disabled={busy || !deploiementVerifie}>
+          {busy ? "Création…" : !deploiementVerifie ? "Vérification de la configuration…" : "Créer le client et le site"}
+        </button>
       </form>
       {credential ? (
         <section className="notice success" aria-labelledby="site-credential-title">

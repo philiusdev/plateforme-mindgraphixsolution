@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
+import { nomProjetSite } from "@/lib/site-naming";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -164,9 +165,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const normalized = input.site_name.normalize("NFKD").replace(/\p{M}/gu, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
-    .replace(/-+$/g, "").slice(0, 50);
+  const normalized = nomProjetSite(input.site_name);
   if (!normalized) {
     return NextResponse.json({ error: "Le nom du site doit contenir au moins une lettre ou un chiffre." }, { status: 400 });
   }

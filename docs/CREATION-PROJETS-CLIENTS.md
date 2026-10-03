@@ -30,22 +30,28 @@ prives crees.
 
 ## Parcours de creation
 
-1. Dans la console MGS, ouvrir **Clients et sites**, choisir le client, le nom
-   du site et son type, indiquer l'email de son premier administrateur et
-   selectionner un forfait compatible si necessaire.
-2. Le nom du site est normalise en nom de depot, de projet Vercel et en domaine
-   `https://<nom>.vercel.app`. Le nom doit etre unique chez GitHub et Vercel ;
-   s'il existe deja, choisir un nom de site distinct. Aucune URL publique
-   preexistante n'est requise.
-3. La plateforme cree le depot prive depuis le modele, cree le projet Vercel
+1. Dans la console MGS, ouvrir **Clients et sites**, choisir le client, son
+   identifiant, le nom et le type du site, puis selectionner un forfait
+   compatible si necessaire. L'identifiant client est propose depuis le nom,
+   reste modifiable et doit etre unique dans MGS.
+2. Pour un site web, lorsque les prerequis GitHub/Vercel sont prets et que la
+   creation automatique est activee, le nom du site est normalise en nom de
+   depot, de projet Vercel et en domaine `https://<nom>.vercel.app`. Le nom de
+   projet est limite a 50 caracteres; la console affiche le domaine prevu mais
+   ne le reserve pas avant confirmation de la creation Vercel. Le nom doit etre
+   unique chez GitHub et Vercel ; s'il existe deja, choisir un autre nom de
+   site. Aucune URL publique preexistante n'est requise.
+3. L'email de l'administrateur devient requis uniquement si la creation
+   automatique est activee. Il reçoit l'invitation apres la creation du projet.
+4. La plateforme cree le depot prive depuis le modele, cree le projet Vercel
    avec son dossier racine `templates/next-generic`, et installe les variables
    serveur du connecteur, l'identifiant du site, l'URL Supabase partagee, la cle
    anonyme et l'email d'administration.
-4. La plateforme invite le premier administrateur. L'OTP ou le lien arrive
+5. La plateforme invite le premier administrateur. L'OTP ou le lien arrive
    d'abord sur le callback fixe de MGS; celui-ci retrouve l'URL HTTPS depuis
    l'enregistrement du site et y transmet le code. Aucun domaine Vercel client
    n'est ajoute dynamiquement a la liste Auth.
-5. Vercel lance le build depuis le depot. Le premier deploiement doit atteindre
+6. Vercel lance le build depuis le depot. Le premier deploiement doit atteindre
    l'etat **Ready** dans Vercel avant que l'administrateur puisse ouvrir le
    site. Copier les liens fournis dans le resultat de la console.
 
