@@ -16,7 +16,7 @@
  * peut donc pas etre redefinie ici.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChampRecherche, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
 
 import styles from "../admin-dashboard.module.css";
@@ -49,8 +49,8 @@ export type PropsPanneauSites = {
   busy: boolean;
   /** Premiere lecture des sections de cet onglet : le tableau est un squelette. */
   chargement: boolean;
-  onRenommer: (site: Site, name: string) => void;
-  onAdresse: (site: Site, url: string) => void;
+  onRenommer: (site: Site, name: string) => Promise<boolean>;
+  onAdresse: (site: Site, url: string) => Promise<boolean>;
   onTypeSite: (site: Site, type: Site["site_type"]) => void;
   onProvisioned: () => void;
   peutConfigurerEmails: boolean;
@@ -94,10 +94,43 @@ export function PanneauSites({
   const [identifiantsRenouveles, setIdentifiantsRenouveles] = useState<{ nom: string; key: string; secret: string } | null>(null);
   const [rotationEnCours, setRotationEnCours] = useState<string | null>(null);
   const [erreurRotation, setErreurRotation] = useState<string | null>(null);
+  const [edition, setEdition] = useState<{ site: Site; champ: "nom" | "adresse"; valeur: string } | null>(null);
+  const [sauvegardeEdition, setSauvegardeEdition] = useState(false);
+  const [erreurEdition, setErreurEdition] = useState<string | null>(null);
+  const dialogueEdition = useRef<HTMLDialogElement>(null);
   const filtre = filtres.saisie || filtres.etat;
 
+  useEffect(() => {
+    const dialogue = dialogueEdition.current;
+    if (edition && dialogue && !dialogue.open) dialogue.showModal();
+  }, [edition]);
+
+  function fermerEdition() {
+    dialogueEdition.current?.close();
+    setEdition(null);
+    setSauvegardeEdition(false);
+    setErreurEdition(null);
+  }
+
+  async function enregistrerEdition(evenement: FormEvent<HTMLFormElement>) {
+    evenement.preventDefault();
+    if (!edition || sauvegardeEdition) return;
+    setSauvegardeEdition(true);
+    setErreurEdition(null);
+    try {
+      const enregistre =
+        edition.champ === "nom"
+          ? await onRenommer(edition.site, edition.valeur.trim())
+          : await onAdresse(edition.site, edition.valeur.trim());
+      if (enregistre) fermerEdition();
+    } catch (cause) {
+      setErreurEdition(cause instanceof Error ? cause.message : "La modification n’a pas été enregistrée.");
+    } finally {
+      setSauvegardeEdition(false);
+    }
+  }
+
   async function renouvelerIdentifiants(site: Site) {
-    if (!window.confirm(`Renouveler les identifiants de « ${site.name} » ? Les anciennes clés seront révoquées immédiatement.`)) return;
     setRotationEnCours(site.id);
     setErreurRotation(null);
     setIdentifiantsRenouveles(null);
@@ -189,20 +222,14 @@ export function PanneauSites({
           className="text-button"
           type="button"
           disabled={busy}
-          onClick={() => {
-            const name = window.prompt("Nom affiché du site", site.name);
-            if (name?.trim()) onRenommer(site, name.trim());
-          }}>
+          onClick={() => setEdition({ site, champ: "nom", valeur: site.name })}>
           Renommer
         </button>
         <button
             className="text-button"
             type="button"
             disabled={busy}
-            onClick={() => {
-              const url = window.prompt("Adresse publique du site (laisser vide pour effacer)", site.url ?? "");
-              if (url !== null) onAdresse(site, url.trim());
-            }}
+            onClick={() => setEdition({ site, champ: "adresse", valeur: site.url ?? "" })}
           >
             Modifier l’adresse
           </button>
@@ -210,7 +237,13 @@ export function PanneauSites({
           className="text-button"
           type="button"
           disabled={busy || rotationEnCours !== null}
-          onClick={() => void renouvelerIdentifiants(site)}
+          onClick={() => confirmer({
+            titre: `Renouveler les identifiants de « ${site.name} » ?`,
+            description: "Les anciennes clés seront révoquées immédiatement. Vous devrez mettre à jour le site avec les nouvelles clés affichées ensuite.",
+            libelleConfirmer: "Renouveler les clés",
+            ton: "rouge",
+            action: () => renouvelerIdentifiants(site),
+          })}
         >
           {rotationEnCours === site.id ? "Renouvellement…" : "Renouveler les clés"}
         </button>
@@ -274,6 +307,57 @@ export function PanneauSites({
           />
         </div>
       ) : null}
+      <dialog
+        ref={dialogueEdition}
+        className={styles.editionSite}
+        aria-labelledby="edition-site-titre"
+        onClose={() => {
+          setEdition(null);
+          setSauvegardeEdition(false);
+          setErreurEdition(null);
+        }}
+        onCancel={(evenement) => {
+          if (sauvegardeEdition) evenement.preventDefault();
+        }}>
+        {edition ? (
+          <form className={styles.formulaireEdition} onSubmit={(evenement) => void enregistrerEdition(evenement)}>
+            <h2 id="edition-site-titre">
+              {edition.champ === "nom" ? "Renommer le site" : "Modifier l’adresse publique"}
+            </h2>
+            <p className="muted">{edition.site.name} · {edition.site.tenant?.name ?? "Client"}</p>
+            <label htmlFor="edition-site-valeur">
+              {edition.champ === "nom" ? "Nom affiché" : "Adresse publique"}
+            </label>
+            <input
+              autoFocus
+              id="edition-site-valeur"
+              type={edition.champ === "nom" ? "text" : "url"}
+              required={edition.champ === "nom"}
+              minLength={edition.champ === "nom" ? 2 : undefined}
+              maxLength={edition.champ === "nom" ? 120 : 2048}
+              placeholder={edition.champ === "adresse" ? "https://exemple.com (laisser vide pour effacer)" : undefined}
+              value={edition.valeur}
+              onChange={(evenement) => {
+                setEdition({ ...edition, valeur: evenement.target.value });
+                setErreurEdition(null);
+              }}
+              disabled={sauvegardeEdition}
+            />
+            {erreurEdition ? <p className="notice warning" role="alert">{erreurEdition}</p> : null}
+            {edition.champ === "adresse" ? (
+              <p className="muted">Utilisez une adresse HTTP ou HTTPS. Laissez le champ vide pour retirer l’adresse.</p>
+            ) : null}
+            <div className={styles.actionsEdition}>
+              <button className="ui-bouton-fantome" type="button" onClick={fermerEdition} disabled={sauvegardeEdition}>
+                Annuler
+              </button>
+              <button className="ui-bouton" type="submit" disabled={sauvegardeEdition} aria-busy={sauvegardeEdition}>
+                {sauvegardeEdition ? "Enregistrement…" : "Enregistrer"}
+              </button>
+            </div>
+          </form>
+        ) : null}
+      </dialog>
       <ProvisionnerSite onProvisioned={onProvisioned} />
       <ConfigurationEmails autorise={peutConfigurerEmails} />
 

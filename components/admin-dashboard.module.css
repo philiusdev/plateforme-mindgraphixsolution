@@ -18,6 +18,8 @@
        un droit et un detail d'identite ne se comparent pas ligne a ligne, et la
        comparaison lineaire etait ce qui faisait lire « retrait » comme une
        colonne de plus ;
+     - `.editionSite`, le dialogue natif de renommage et d'adresse publique,
+       qui remplace les boites de saisie du navigateur et garde le meme theme ;
      - `.boutonSecondaire`, le bouton d'actualisation et de deconnexion, qui
        herite de l'anneau de focus global.
 
@@ -258,6 +260,73 @@
 .carteMembreTexte > small {
   font-size: 12px;
   color: var(--muted);
+}
+
+.editionSite {
+  width: min(100% - 32px, 480px);
+  max-width: 480px;
+  max-height: min(90dvh, 680px);
+  padding: 0;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--ombre-forte);
+}
+
+.editionSite::backdrop {
+  background: rgb(17 18 24 / 76%);
+  backdrop-filter: blur(4px);
+}
+
+.formulaireEdition {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+}
+
+.formulaireEdition h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.formulaireEdition p { margin: 0; }
+
+.formulaireEdition label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.formulaireEdition input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--ink);
+}
+
+.formulaireEdition input:focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.actionsEdition {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+@media (max-width: 480px) {
+  .formulaireEdition { padding: 18px; }
+  .actionsEdition > button { flex: 1 1 130px; }
 }
 
 /* ---------- Pile de formulaires ---------- */

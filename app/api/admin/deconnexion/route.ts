@@ -16,11 +16,20 @@ import { creerClientServeur } from "@/lib/supabase/server";
 export async function POST() {
   try {
     const supabase = await creerClientServeur();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.error("[mgs-admin] Deconnexion non confirmee par Supabase.", error);
+      return NextResponse.json(
+        { ok: false, error: "La déconnexion n’a pas pu être confirmée. Réessayez." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
   } catch (erreur) {
-    // Meme en cas d'echec, on retire les cookies : une session cassee vaut mieux
-    // qu'un cookie conserve. `signOut` signe la liste des cookies a effacer.
-    console.error("[mgs-admin] Deconnexion partielle.", erreur);
+    console.error("[mgs-admin] Echec de la deconnexion.", erreur);
+    return NextResponse.json(
+      { ok: false, error: "La déconnexion n’a pas abouti. Vérifiez votre connexion puis réessayez." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
