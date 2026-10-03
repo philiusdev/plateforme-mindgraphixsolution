@@ -48,11 +48,19 @@ l'envoi, il faut donc suivre et vérifier toutes les étapes avant de l'activer.
    fonction sous `SEND_EMAIL_HOOK_SECRETS`.
 4. Déployer le récepteur :
 
+   Le workflow GitHub **Déployer le hook d’e-mail Auth** le déploie à chaque
+   changement de `supabase/functions/auth-send-email/` sur `master`. Il exige
+   `SUPABASE_ACCESS_TOKEN` et vérifie le projet cible. À défaut, lancer la
+   commande suivante avec la CLI Supabase authentifiée :
+
    ```bash
-   npx supabase functions deploy auth-send-email \
+   supabase functions deploy auth-send-email \
      --project-ref cfzkeffycmwcigznmjgj \
      --no-verify-jwt
    ```
+
+   Ce déploiement ne configure pas les secrets et n’active pas le hook Auth;
+   Supabase SMTP reste donc le chemin actif.
 
 5. Dans **Supabase Dashboard → Authentication → Hooks → Send Email**, activer le
    hook HTTP vers

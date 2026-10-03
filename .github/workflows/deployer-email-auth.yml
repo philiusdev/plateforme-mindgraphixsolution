@@ -1,0 +1,53 @@
+name: Déployer le hook d’e-mail Auth
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - "supabase/functions/auth-send-email/**"
+      - ".github/workflows/deployer-email-auth.yml"
+
+concurrency:
+  group: deploy-auth-email-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Déployer auth-send-email
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la cible
+        env:
+          EXPECTED_REF: cfzkeffycmwcigznmjgj
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Le secret SUPABASE_ACCESS_TOKEN est requis pour déployer la fonction."
+            exit 1
+          fi
+          if [ "$PROJECT_REF" != "$EXPECTED_REF" ]; then
+            echo "::error::La cible Supabase est absente ou inattendue. Déploiement annulé."
+            exit 1
+          fi
+
+      - name: Installer la CLI Supabase
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+
+      - name: Déployer le hook
+        run: |
+          set -euo pipefail
+          supabase functions deploy auth-send-email \
+            --project-ref "$PROJECT_REF" \
+            --no-verify-jwt
