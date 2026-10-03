@@ -67,21 +67,8 @@ begin
         'new_role', v_cible.role
       );
     end if;
-    if
-      case p_nouveau_role
-        when 'lecture' then 1
-        when 'admin' then 2
-        when 'superadmin' then 3
-        else 0
-      end
-      >=
-      case v_cible.role
-        when 'lecture' then 1
-        when 'admin' then 2
-        when 'superadmin' then 3
-        else 0
-      end
-    then
+    if p_nouveau_role = 'superadmin'
+      or (v_cible.role = 'lecture' and p_nouveau_role = 'admin') then
       return pg_catalog.jsonb_build_object('outcome', 'invalid_role');
     end if;
   end if;
