@@ -46,6 +46,30 @@ jobs:
           for (const item of domains) {
             console.log(`Domaine Resend configuré : ${item.name} (${item.status ?? "inconnu"})`);
           }
+          for (const name of ["mindgraphix.bf", "fasomode.sn"]) {
+            const item = domains.find((entry) => entry.name?.toLowerCase() === name);
+            if (!item || item.status === "verified") continue;
+            const detailResponse = await fetch(`https://api.resend.com/domains/${item.id}`, {
+              headers: { authorization: `Bearer ${apiKey}` },
+              signal: AbortSignal.timeout(10000),
+            });
+            if (!detailResponse.ok) {
+              console.log(`Enregistrements DNS ${name} : indisponibles (HTTP ${detailResponse.status})`);
+              continue;
+            }
+            const detailPayload = await detailResponse.json();
+            const detail = detailPayload.data?.records ? detailPayload.data : detailPayload;
+            const records = Array.isArray(detail.records) ? detail.records : [];
+            console.log(`Enregistrements DNS requis pour ${name} :`);
+            for (const record of records) {
+              console.log([
+                record.type,
+                record.name,
+                record.value,
+                record.priority == null ? "" : `priority=${record.priority}`,
+              ].filter(Boolean).join(" "));
+            }
+          }
           if (!domain) {
             console.log("Configuration : expéditeur non rattaché à un domaine Resend.");
             console.log("Expéditeur SMTP actuellement configuré et utilisable via Resend : non");
