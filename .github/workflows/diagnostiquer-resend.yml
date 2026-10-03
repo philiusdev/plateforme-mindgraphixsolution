@@ -41,11 +41,16 @@ jobs:
           const payload = await response.json();
           const domains = Array.isArray(payload.data) ? payload.data : [];
           const domain = domains.find((item) => item.name?.toLowerCase() === senderDomain);
+          const verifiedDomains = domains.filter((item) => item.status === "verified");
+          console.log(`Nombre de domaines Resend vérifiés : ${verifiedDomains.length}`);
+          for (const item of verifiedDomains) {
+            console.log(`Domaine expéditeur disponible : ${item.name}`);
+          }
           if (!domain) {
             console.log("Configuration : expéditeur non rattaché à un domaine Resend.");
-            console.log("Domaine d'expédition vérifié : non");
+            console.log("Expéditeur SMTP actuellement configuré et utilisable via Resend : non");
             process.exit(0);
           }
           console.log(`État du domaine d'expédition : ${domain.status ?? "inconnu"}`);
-          console.log(`Domaine prêt pour envoi Auth : ${domain.status === "verified" ? "oui" : "non"}`);
+          console.log(`Expéditeur SMTP actuellement configuré et utilisable via Resend : ${domain.status === "verified" ? "oui" : "non"}`);
           NODE
