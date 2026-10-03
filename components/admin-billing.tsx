@@ -194,7 +194,7 @@ const ACTIF = new Set(["active", "trialing"]);
  * Couleur d'un statut.
  *
  * Le MOT porte l'information, jamais la pastille : une couleur seule est
- * illisible pour qui distingue mal le citron du gris, et l'ecran ne demande
+ * illisible pour qui distingue mal les couleurs, et l'ecran ne demande
  * jamais a une couleur de dire « active ».
  */
 const TON_STATUT: Record<string, Ton> = {

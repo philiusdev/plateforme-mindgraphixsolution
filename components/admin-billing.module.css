@@ -41,7 +41,7 @@
 }
 
 /* Un bouton de choix, pas un bouton d'action : aucune majuscule a 10 px, pas de
-   fond citron au survol, et un liseré citron a la place — c'est la ligne
+   fond d'accent au survol, et un liseré d'accent a la place — c'est la ligne
    choisie qui est mise en avant, pas celle que la souris traverse. */
 .ligne {
   display: grid;

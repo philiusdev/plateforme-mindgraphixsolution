@@ -133,7 +133,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 /* ---------- Boutons ---------- */
 
 /* `.text-button` est exclu : un lien d'action placé dans un formulaire garderait
-   sinon le fond citron du bouton principal, plus fort que lui. */
+   sinon la couleur d'accent du bouton principal, plus forte que lui. */
 .stack button:not(.text-button), .account button, .panel-heading button, .tenant-row button:not(.text-button) {
   min-height: 42px; padding: 0 16px;
   border: 1px solid transparent; border-radius: var(--rayon);
