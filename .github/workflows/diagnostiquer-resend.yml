@@ -43,8 +43,8 @@ jobs:
           const domain = domains.find((item) => item.name?.toLowerCase() === senderDomain);
           const verifiedDomains = domains.filter((item) => item.status === "verified");
           console.log(`Nombre de domaines Resend vérifiés : ${verifiedDomains.length}`);
-          for (const item of verifiedDomains) {
-            console.log(`Domaine expéditeur disponible : ${item.name}`);
+          for (const item of domains) {
+            console.log(`Domaine Resend configuré : ${item.name} (${item.status ?? "inconnu"})`);
           }
           if (!domain) {
             console.log("Configuration : expéditeur non rattaché à un domaine Resend.");
