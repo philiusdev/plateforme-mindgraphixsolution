@@ -77,7 +77,7 @@
   border: 1px solid var(--primary);
   border-left-width: 3px;
   border-radius: var(--rayon);
-  background: rgba(201, 250, 70, 0.08);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -96,7 +96,7 @@
   border: 1px solid var(--primary);
   border-left-width: 3px;
   border-radius: var(--rayon);
-  background: rgba(201, 250, 70, 0.1);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
 }
 .annonce p { margin: 0 0 6px; }
 .annonce small { color: var(--ink-doux); }

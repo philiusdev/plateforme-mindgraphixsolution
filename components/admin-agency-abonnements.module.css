@@ -56,9 +56,8 @@
   gap: 10px;
   flex-wrap: wrap;
   margin: 0 0 6px;
-  font: 800 19px / 1.15 Arial, Helvetica, sans-serif;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
+  font: 700 19px / 1.15 var(--font-sans);
+  letter-spacing: -0.035em;
 }
 
 .entete p {
@@ -101,9 +100,8 @@
 
 .formuleEntete h3 {
   margin: 0;
-  font: 800 15px / 1.2 Arial, Helvetica, sans-serif;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
+  font: 700 15px / 1.2 var(--font-sans);
+  letter-spacing: -0.025em;
 }
 
 .formuleEntete p {
@@ -147,7 +145,7 @@
   flex-wrap: wrap;
   gap: 8px;
   margin: 0;
-  font: 700 11px / 1.3 Arial, Helvetica, sans-serif;
+  font: 700 11px / 1.3 var(--font-sans);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);

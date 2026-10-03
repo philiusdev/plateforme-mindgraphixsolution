@@ -166,7 +166,7 @@
   border: 1px solid var(--primary);
   border-radius: 999px;
   background: var(--primary);
-  color: var(--surface);
+  color: var(--noir);
   font: inherit;
   font-weight: 800;
   box-shadow: 0 8px 28px rgb(0 0 0 / 28%);

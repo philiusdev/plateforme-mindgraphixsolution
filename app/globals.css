@@ -1,67 +1,58 @@
 /* ==========================================================================
-   Back-office MindGraphixSolution — direction artistique streetwear
-   Même palette et même rythme que le site vitrine et que la boutique Royal
-   Shop livrée aux clients : fond anthracite, accent citron, corail en
-   contrepoint, angles francs, titres Arial 800 en capitales. L'administrateur
-   retrouve ainsi exactement l'identité qu'il vend.
+   Back-office MindGraphixSolution — studio digital expressif
+   Même palette, typographie et rythme que le nouveau site vitrine : fond
+   profond, accent corail, lavande en contrepoint et surfaces tactiles.
    Aucune police distante n'est chargée : la pile système garantit un rendu
    identique sur chaque machine.
    ========================================================================== */
 
 :root {
   /* Fonds */
-  --fond: #171916;
-  --surface: #20231e;
-  --surface-2: #282d24;
-  --surface-3: #343a2e;
+  --fond: #111218;
+  --surface: #191a22;
+  --surface-2: #22242e;
+  --surface-3: #2d303c;
 
   /* Texte
    *
-   * `--muted` est le texte secondaire le plus utilise de l'interface -- c'est
-   * lui qui porte les legendes, les dates et les valeurs « Jamais ». Sa valeur
-   * precedente (#979b90) tombait a 4.14:1 sur `--surface-3`, le fond des pastilles
-   * : sous le seuil de 4.5:1 du texte normal, sur la ou la lisibilite se joue
-   * le plus -- une pastille dans une liste dense de statuts. Elle est remontee a
-   * #a9ad9f, qui tient 5.12:1 sur ce meme fond. Verification faite sur les trois
-   * surfaces, pas seulement sur la plus claire.
+   * Le texte secondaire reste suffisamment clair sur les trois surfaces pour
+   * les libelles, dates et valeurs de statut.
    */
-  --ink: #f6f3e9;
-  --ink-doux: #b7baaf;
-  --muted: #a9ad9f;
+  --ink: #f6f4f0;
+  --ink-doux: #b7b8c2;
+  --muted: #b7b8c2;
 
   /* Bordures */
-  --line: #393c35;
-  --line-fort: #51554b;
+  --line: #30323d;
+  --line-fort: #4c4f5d;
 
   /* Accents
    *
-   * Meme correction pour `--danger` : #e85d5d ne tenait que 3.44:1 sur
-   * `--surface-3`, et c'est precisement la ou il sert -- le texte d'action
-   * « Supprimer » d'une annonce, pose sur la carte la plus claire. #f28f8f
-   * remonte a 5.08:1 sur ce fond, tout en restant dans la meme famille de rose
-   * que la precedente : le rouge d'alerte ne devient pas un orange de valeur.
+   * Les couleurs de succes, d'alerte et d'erreur restent distinctes de l'accent
+   * de marque afin de conserver une lecture immediate des etats.
    */
-  --primary: #c9fa46;
-  --primary-vif: #d9ff7a;
-  --corail: #f06b49;
-  --noir: #171916;
-  --success: #7dd83f;
-  --warning: #e8b93a;
-  --danger: #f28f8f;
+  --primary: #ff7058;
+  --primary-vif: #ff9b7d;
+  --corail: #9d91ff;
+  --noir: #111218;
+  --success: #79d8a2;
+  --warning: #e7b95a;
+  --danger: #ff786f;
 
-  /* Forme — angles francs, cohérents avec le template client */
-  --rayon: 2px;
-  --rayon-lg: 4px;
+  /* Forme tactile, cohérente avec le site vitrine */
+  --rayon: 8px;
+  --rayon-lg: 16px;
   --puce: 999px;
 
   /* Élévation et mouvement */
-  --ombre: 0 8px 24px rgba(0, 0, 0, 0.28);
-  --ombre-forte: 0 18px 44px -24px rgba(0, 0, 0, 0.9);
-  --lueur: 0 0 0 1px rgba(201, 250, 70, 0.5), 0 6px 26px -10px rgba(201, 250, 70, 0.4);
+  --ombre: 0 18px 55px rgba(0, 0, 0, 0.22);
+  --ombre-forte: 0 35px 90px -42px rgba(0, 0, 0, 0.85);
+  --lueur: 0 0 0 1px rgba(255, 112, 88, 0.35), 0 18px 50px -22px rgba(255, 112, 88, 0.24);
   --transition: 200ms;
   --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
 
-  --largeur: 1280px;
+  --largeur: 1200px;
+  --font-sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -70,7 +61,7 @@ body {
   margin: 0;
   background: var(--fond);
   color: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -111,9 +102,9 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 .auth-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .auth-card { width: min(100%, 460px); padding: 34px 30px; border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface); box-shadow: var(--ombre-forte); }
-.auth-card h1 { margin: 0 0 12px; font: 800 clamp(28px, 5vw, 40px) / 1.05 Arial, Helvetica, sans-serif; letter-spacing: -0.045em; text-transform: uppercase; }
+.auth-card h1 { margin: 0 0 12px; font: 700 clamp(28px, 5vw, 40px) / 1.05 var(--font-sans); letter-spacing: -0.055em; }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
-   propre couleur : sur-titre citron, notice d'état, mention de bas de carte. */
+   propre couleur : sur-titre, notice d'état, mention de bas de carte. */
 .auth-card > p { margin: 0 0 8px; }
 .auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) { color: var(--ink-doux); line-height: 1.65; }
 .auth-card .auth-titre { margin-bottom: 6px; color: var(--primary); }
@@ -135,7 +126,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 .stack textarea { resize: vertical; }
 .stack input::placeholder, .stack textarea::placeholder { color: var(--muted); }
 .stack input:focus, .stack textarea:focus, .stack select:focus, .record select:focus {
-  outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(201, 250, 70, 0.14);
+  outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
 }
 .stack select option, .record select option { background: var(--surface); color: var(--ink); }
 
@@ -183,12 +174,18 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 /* ---------- Ossature du tableau de bord ---------- */
 
-.dashboard { display: grid; gap: 18px; }
+.dashboard {
+  display: grid;
+  gap: 18px;
+  background:
+    radial-gradient(ellipse at 12% 4%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 90% 26%, color-mix(in srgb, var(--corail) 6%, transparent), transparent 32rem);
+}
 
 .entete-collante {
   position: sticky; top: 0; z-index: 20;
   padding-bottom: 8px;
-  background: var(--fond);
+  background: color-mix(in srgb, var(--fond) 94%, transparent);
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .entete-collante { background: color-mix(in srgb, var(--fond) 88%, transparent); backdrop-filter: blur(10px); }
@@ -198,7 +195,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding-bottom: 18px; border-bottom: 1px solid var(--line);
 }
-.topbar h1 { margin: 0; font: 800 clamp(26px, 3.6vw, 36px) / 1.05 Arial, Helvetica, sans-serif; letter-spacing: -0.045em; text-transform: uppercase; }
+.topbar h1 { margin: 0; font: 700 clamp(26px, 3.6vw, 36px) / 1.05 var(--font-sans); letter-spacing: -0.055em; }
 .topbar-titre { display: flex; align-items: center; gap: 13px; min-width: 0; }
 .marque-pastille {
   display: grid; place-items: center; flex: none;
@@ -273,8 +270,8 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 .panneau .panel-contenu { display: grid; gap: 14px; min-width: 0; }
 
 .panel { min-width: 0; animation: rise-in 0.5s var(--ease) both; }
-.panel h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 6px; font: 800 19px / 1.15 Arial, Helvetica, sans-serif; letter-spacing: -0.02em; text-transform: uppercase; }
-.panel h3 { font: 800 15px / 1.2 Arial, Helvetica, sans-serif; letter-spacing: -0.01em; text-transform: uppercase; }
+.panel h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 6px; font: 700 19px / 1.15 var(--font-sans); letter-spacing: -0.035em; }
+.panel h3 { font: 700 15px / 1.2 var(--font-sans); letter-spacing: -0.025em; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .panel-heading p { margin: 5px 0 0; font-size: 12.5px; }
 
@@ -297,16 +294,11 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   background: var(--surface-2); color: var(--ink-doux);
   font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
 }
-.badge.good { background: var(--primary); color: var(--noir); }
+.badge.good { background: var(--success); color: var(--noir); }
 /* Panne reelle : l'adresse de la boutique ne repond plus. Ce qui etait
    annonce « hors ligne » sans que rien ne soit casse.
    *
-   * Le texte est SOMBRE sur le rose, et non blanc. En blanc, la pastille
-   tenant 3.41:1 avec l'ancienne couleur et 2.31:1 avec la nouvelle -- les deux
-   sous le seuil de 4.5:1, et pour du texte de 9.5 px majuscules. Un rose
-   lumineux ne peut donc pas porter du blanc : il porte du `#171916`, a 7.67:1.
-   C'est le meme traitement que `.badge.good`, qui pose deja du sombre sur un
-   fond clair, et c'est coherent.
+   * Le texte sombre garde un contraste eleve sur le fond rouge lumineux.
    */
 .badge.danger { background: var(--danger); color: var(--noir); }
 .muted-badge { background: var(--surface-3); color: var(--muted); }
@@ -314,7 +306,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 /* ---------- Accès aux clients ---------- */
 
 .tenant-list { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
-.tenant-list h3 { margin: 0 0 4px; font: 800 15px / 1.2 Arial, Helvetica, sans-serif; letter-spacing: -0.01em; text-transform: uppercase; }
+.tenant-list h3 { margin: 0 0 4px; font: 700 15px / 1.2 var(--font-sans); letter-spacing: -0.025em; }
 .tenant-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--line); }
 .tenant-row:first-of-type { border-top: 0; }
 .tenant-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -515,7 +507,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
 .ui-recherche input::placeholder { color: var(--muted); }
-.ui-recherche input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(201, 250, 70, 0.14); }
+.ui-recherche input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
 /* Le navigateur ajoute sa propre croix dans un `type="search"` : deux boutons
    d'effacement pour la meme action, dont un que le style du site ne maitrise
    pas. On garde le notre, il a un nom accessible. */
@@ -562,7 +554,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
    ton avec le fond le plus sombre du theme — assez fonce pour que le texte du
    ton tienne 4.5:1 quel que soit le panneau qui porte la pastille. */
 .ui-badge--neutre { background: var(--surface-3); color: var(--muted); }
-.ui-badge--vert { background: var(--primary); color: var(--noir); }
+.ui-badge--vert { background: var(--success); color: var(--noir); }
 .ui-badge--orange { background: color-mix(in srgb, var(--warning) 18%, var(--noir)); color: var(--warning); }
 .ui-badge--rouge { background: var(--danger); color: var(--noir); }
 .ui-badge--bleu { background: color-mix(in srgb, var(--corail) 12%, var(--noir)); color: var(--corail); }
@@ -602,7 +594,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-voile {
   position: fixed; inset: 0; z-index: 90;
   display: grid; place-items: center; padding: 20px;
-  background: rgba(23, 25, 22, 0.74);
+  background: rgba(17, 18, 24, 0.74);
 }
 .ui-boite {
   width: min(100%, 460px);
@@ -613,7 +605,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   animation: notice-enter 0.22s var(--ease) both;
 }
 .ui-boite:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.ui-boite-titre { margin: 0; font: 800 18px / 1.2 Arial, Helvetica, sans-serif; letter-spacing: -0.02em; text-transform: uppercase; }
+.ui-boite-titre { margin: 0; font: 700 18px / 1.2 var(--font-sans); letter-spacing: -0.035em; }
 /* Le titre d'une suppression porte la couleur de l'action, pas une couleur
    d'alerte : l'alerte, c'est la confirmation d'un ton « rouge ». */
 .ui-voile:has(.ui-bouton-danger) .ui-boite-titre { color: var(--danger); }
