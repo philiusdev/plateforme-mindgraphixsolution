@@ -45,39 +45,48 @@ export async function POST(request: Request) {
     );
   }
 
-  const origine = new URL(request.url).origin;
   const supabase = createClient(url, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data.email,
-    options: {
-      shouldCreateUser: false,
-      // Le projet utilise PKCE : le lien renvoie un code a la page de retour,
-      // qui l'echange cote serveur. L'OTP suit la meme verification serveur.
-      emailRedirectTo: `${origine}/connexion/termine`,
+  const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>(
+    "auth-email-start",
+    {
+      body: {
+        brand: "mgs",
+        email: parsed.data.email,
+        emailRedirectTo: "https://plateforme-mindgraphixsolution.vercel.app/connexion/termine",
+      },
     },
-  });
+  );
 
   if (error) {
-    const secondes = error.message.match(/after (\d+) seconds?/i)?.[1];
-    if (error.code === "over_email_send_rate_limit" || /rate limit/i.test(error.message)) {
+    const contexte = error.context;
+    let erreurFonction: { error?: string } | null = null;
+    if (contexte instanceof Response) {
+      erreurFonction = await contexte.clone().json().catch(() => null) as { error?: string } | null;
+    }
+    if (contexte instanceof Response && contexte.status === 429) {
       return NextResponse.json(
-        {
-          error: secondes
-            ? `Un lien a deja ete demande. Laissez passer ${secondes} secondes avant de reessayer.`
-            : "Un lien a deja ete demande. Attendez quelques secondes avant de reessayer.",
-        },
+        { error: erreurFonction?.error ?? "Trop de demandes. Réessayez dans 15 minutes." },
         { status: 429 },
       );
     }
-
-    console.error("[mgs-admin] Envoi du lien impossible.", error.code, error.message);
+    if (contexte instanceof Response && contexte.status === 401) {
+      return NextResponse.json(
+        { error: "Cet e-mail n'est pas enregistré ou ne dispose pas des droits administrateur." },
+        { status: 401 },
+      );
+    }
+    console.error("[mgs-admin] Envoi du lien impossible.", error.message);
     return NextResponse.json(
-      { error: "Cet e-mail n'est pas enregistré ou ne dispose pas des droits administrateur." },
-      { status: 401 },
+      { error: "Le code et le lien de connexion n’ont pas pu être envoyés." },
+      { status: 503 },
     );
+  }
+  if (!data?.ok) {
+    console.error("[mgs-admin] Le service d'envoi n'a pas confirmé le message.");
+    return NextResponse.json({ error: "Le code et le lien de connexion n’ont pas pu être envoyés." }, { status: 503 });
   }
 
   return NextResponse.json({ ok: true });

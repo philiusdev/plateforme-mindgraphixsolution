@@ -25,6 +25,8 @@ export default function Page() {
 
     const query = new URLSearchParams(window.location.search);
     const code = query.get("code");
+    const tokenHash = query.get("token_hash");
+    const tokenType = query.get("type");
     const queryError = query.get("error_code") ?? query.get("error_description") ?? query.get("error");
     if (queryError) {
       nettoyerAdresse();
@@ -41,12 +43,12 @@ export default function Page() {
       return;
     }
 
-    if (code) {
+    if (code || (tokenHash && tokenType === "magiclink")) {
       nettoyerAdresse();
       fetch("/api/admin/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify(code ? { code } : { token_hash: tokenHash, type: tokenType }),
       })
         .then(async (reponse) => {
           if (!reponse.ok) {

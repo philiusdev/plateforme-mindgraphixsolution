@@ -1,97 +1,63 @@
-# Emails d’authentification personnalisés par plateforme
+# Emails de connexion personnalisés par plateforme
 
-## Pourquoi il faut un Send Email Hook
+Faso Mode, Royal Shop et MindGraphix Solution conservent le même projet
+Supabase Auth (`cfzkeffycmwcigznmjgj`). Le modèle Auth natif est global au
+projet; il ne peut donc pas choisir une marque par application. Le parcours de
+connexion utilise désormais une fonction serveur partagée qui prépare le
+message, puis l'envoie avec Resend sans Send Email Hook.
 
-FasoMode et MindGraphix Solution utilisent le même projet Auth Supabase
-(`cfzkeffycmwcigznmjgj`). Les modèles intégrés à Supabase sont globaux au
-projet : un modèle FasoMode publié directement remplacerait celui de MGS.
+## Fonctionnement
 
-La fonction `supabase/functions/auth-send-email` sélectionne le nom, le sujet,
-les couleurs et l’expéditeur depuis le domaine de `redirect_to`. Elle garde les
-liens et codes générés par Supabase, mais remet chaque email avec son identité
-de marque via Resend. Les trois routes reconnues sont FasoMode, Royal
-Shop/Friperie et MGS. Le template HTML Royal Shop est aussi conservé dans
-`friperie-app/supabase/templates/magic_link.html` pour l'ancien projet dédié.
-Les sites clients créés par MGS utilisent le callback fixe de la plateforme :
-leurs emails sont donc personnalisés comme MGS, sans wildcard Vercel.
+1. Le client envoie son adresse, sa marque et une URL de retour.
+2. `auth-email-start` vérifie que l'adresse est inscrite pour la plateforme,
+   que le compte Auth existe déjà, que l'URL de retour est autorisée et que la
+   limite d'envoi n'est pas dépassée.
+3. Supabase `auth.admin.generateLink({ type: "magiclink" })` génère un lien
+   vérifiable (`hashed_token`) et un OTP à 8 chiffres. Cette API ne transmet
+   pas elle-même de courriel.
+4. La fonction construit un courriel portant le nom et le style de la marque,
+   puis l'envoie par l'API Resend depuis l'adresse existante `EMAIL_FROM`.
+5. Le code et le lien sont tous deux vérifiés par Supabase avec le type
+   `magiclink`. L'adresse n'est jamais créée implicitement par le parcours
+   de connexion.
 
-## Parcours OTP et lien
+Les demandes sont limitées à cinq par adresse et par période de quinze minutes
+et vingt par IP sur la même période, via le limiteur SQL partagé
+`royal_shop.consume_auth_rate_limit`. La vérification de l'existence d'un
+compte MGS utilise une fonction SQL qui ne peut être appelée que par
+`service_role`.
 
-| Plateforme | Ce que reçoit l’utilisateur | Vérification |
+| Marque | Contenu délivré | Callback |
 | --- | --- | --- |
-| Faso Mode | Un code à 8 chiffres et un lien | L’application vérifie le code OTP ou ouvre le lien dans le callback Faso Mode. L’email n’est pas créé implicitement. |
-| Royal Shop / Friperie | Un code à 8 chiffres et un lien | Le formulaire permet de choisir le code ou le lien ; les deux sont envoyés par le même appel Supabase. |
-| MGS et sites clients | Un code à 8 chiffres et un lien | Le lien fonctionne déjà. Le formulaire administrateur MGS accepte aussi maintenant le code et vérifie l’adresse dans le registre avant d’ouvrir la session. |
+| Faso Mode | Un OTP à 8 chiffres et un lien | Callback web ou `fasomode://auth/callback` |
+| Royal Shop | Un OTP à 8 chiffres et un lien | `/auth/callback` du site |
+| MGS | Un OTP à 8 chiffres et un lien | `/connexion/termine` ou relais central vers le site client |
 
-La durée d’expiration reste celle du projet Auth partagé (`otp_expiry = 3600`,
-soit une heure). Elle s’applique aux liens et OTP tant que cette valeur n’est
-pas modifiée dans la configuration Auth.
+Les expirations restent définies par le projet Supabase partagé
+(`otp_expiry = 3600`). Les invitations initiales d'administrateurs sont un
+parcours distinct : MGS utilise encore `inviteUserByEmail` pour créer et
+inviter explicitement le premier compte d'un nouveau site.
 
-## Configuration avant activation
+## Déploiement
 
-Ne pas activer le hook tant que les prérequis suivants ne sont pas en place :
-
-1. Vérifier que `EMAIL_FROM` utilise une adresse autorisée par Resend. Cette
-   adresse existante sert de repli, avec le nom de marque adapté. Pour utiliser
-   des adresses distinctes, définir aussi les remplacements facultatifs
-   `AUTH_EMAIL_FROM_FASOMODE`, `AUTH_EMAIL_FROM_MGS` et
-   `AUTH_EMAIL_FROM_FRIPERIE`, chacun avec un expéditeur vérifié par Resend.
-2. Dans les secrets Edge Functions du projet Supabase, définir :
-   - `RESEND_API_KEY`
-   - `SEND_EMAIL_HOOK_SECRET` (le secret `v1,whsec_...` généré dans Auth →
-     Hooks ; garder la valeur complète)
-3. Vérifier les domaines de retour réellement utilisés. Les valeurs par défaut
-   couvrent les domaines Faso Mode, Royal Shop et MGS ainsi que le schéma
-   `fasomode://`. Pour des domaines personnalisés, définir
-   `AUTH_EMAIL_HOST_FASOMODE`, `AUTH_EMAIL_HOST_MGS` ou
-   `AUTH_EMAIL_HOST_FRIPERIE` comme une liste séparée par des virgules.
-4. Déployer la fonction sur le projet partagé :
-
-   ```bash
-   npx supabase functions deploy auth-send-email \
-     --project-ref cfzkeffycmwcigznmjgj \
-     --no-verify-jwt
-   ```
-
-5. Dans Supabase → Authentication → Hooks, activer **Send Email Hook** et
-   utiliser l’URL `https://cfzkeffycmwcigznmjgj.supabase.co/functions/v1/auth-send-email`
-   avec le même secret.
-6. Tester une demande réelle depuis FasoMode et MGS. Vérifier le sujet, le nom,
-   le lien et le code, puis désactiver le hook si un seul test échoue : sans le
-   hook, l’envoi SMTP Supabase reprend.
-
-Le hook refuse un domaine non reconnu ou un expéditeur manquant plutôt que
-d’envoyer un email sous la mauvaise marque. L’activation du hook désactive
-l’envoi SMTP intégré pour les emails Auth de ce projet ; les secrets fournisseur
-doivent donc être vérifiés avant l’activation.
-
-## État de production vérifié
-
-Au 2 octobre 2026, `auth-send-email` n’apparaît pas dans les fonctions déployées
-du projet partagé. Les secrets `RESEND_API_KEY` et `EMAIL_FROM` sont configurés,
-mais le secret du hook et les remplacements d’expéditeur par marque ne le sont
-pas. L’activation du hook doit donc encore être faite dans le tableau de bord
-Supabase après avoir généré et configuré son secret. En attendant, Supabase
-utilise son modèle Auth global, pas les variantes Faso Mode / Royal Shop.
-
-## Royal Shop / Friperie
-
-Le fichier `friperie-app/supabase/config.toml` référence encore
-`dowjkoowwocwvmqiowrm`, qui est en pause. L’environnement local observé pointe
-sur le backend commun et utilise le schéma `royal_shop`; le formulaire et le
-backend commun sont alignés sur un code à 8 chiffres. Vérifier l’environnement
-Vercel de production séparément : un ancien build ou un schéma explicitement
-réglé sur `public` peut encore produire un parcours incohérent.
-
-Si l'ancien projet dédié est réactivé, son modèle et son paramètre OTP sont
-indépendants du backend commun. Publier sa configuration seulement sur ce
-projet :
+La source de référence de la fonction partagée est
+`supabase/functions/auth-email-start/index.ts` dans ce dépôt. Le projet
+Supabase doit d'abord appliquer la migration
+`202610090001_auth_user_lookup_for_email_delivery.sql`, puis déployer la
+fonction :
 
 ```bash
-cd friperie-app
-npx supabase config push --project-ref dowjkoowwocwvmqiowrm
+npx supabase db push --project-ref cfzkeffycmwcigznmjgj
+npx supabase functions deploy auth-email-start \
+  --project-ref cfzkeffycmwcigznmjgj \
+  --no-verify-jwt
 ```
 
-Ne pas publier le modèle FasoMode sur le projet partagé : il est réservé à
-FasoMode, tandis que le modèle intégré partagé reste celui de MGS jusqu’à
-l’activation vérifiée du hook.
+Les secrets déjà présents `RESEND_API_KEY` et `EMAIL_FROM` suffisent. Aucun
+`SEND_EMAIL_HOOK_SECRET`, accès au tableau de bord Auth ou nouveau secret
+fournisseur n'est requis. N'active pas de Send Email Hook pour cette solution.
+
+Le tableau de bord de production ne bascule sur le nouvel envoi qu'après le
+déploiement de la migration et de la fonction. Tester ensuite un OTP et un lien
+depuis chaque plateforme; les tests de compilation ne remplacent pas l'envoi
+réel et l'échange avec Supabase Auth.

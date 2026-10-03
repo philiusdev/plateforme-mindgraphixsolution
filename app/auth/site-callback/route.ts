@@ -7,11 +7,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 /**
  * Relais des liens Auth vers un site client deja enregistre.
  *
- * Supabase n'accepte qu'une liste finie d'URL de retour pour le projet partage.
- * Le gabarit demande donc toujours le lien a cette URL MGS fixe. Le site de
- * destination est retrouve dans la base par son UUID, jamais pris dans une URL
- * libre; le code PKCE revient ensuite dans le navigateur du site qui detient le
- * cookie de verification.
+ * Le site de destination est retrouvé dans la base par son UUID, jamais pris
+ * dans une URL libre. Les liens émis par MGS transportent un token_hash, que le
+ * callback du site échange dans le navigateur d'origine; les anciens liens
+ * PKCE restent acceptés.
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -47,8 +46,18 @@ export async function GET(request: Request) {
 
   const destination = new URL("/auth/callback", origin.origin);
   const code = url.searchParams.get("code");
+  const tokenHash = url.searchParams.get("token_hash");
+  const tokenType = url.searchParams.get("type");
   if (code && code.length <= 4096) {
     destination.searchParams.set("code", code);
+    destination.searchParams.set("next", "/admin");
+  } else if (
+    tokenHash && tokenHash.length <= 256 &&
+    /^[A-Za-z0-9_-]+$/.test(tokenHash) &&
+    tokenType === "magiclink"
+  ) {
+    destination.searchParams.set("token_hash", tokenHash);
+    destination.searchParams.set("type", tokenType);
     destination.searchParams.set("next", "/admin");
   } else {
     destination.pathname = "/connexion";

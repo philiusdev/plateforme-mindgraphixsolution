@@ -26,11 +26,17 @@ export async function POST(request: Request) {
   const refreshToken = typeof charge.refresh_token === "string" ? charge.refresh_token : "";
   const email = typeof charge.email === "string" ? charge.email.trim().toLowerCase() : "";
   const token = typeof charge.token === "string" ? charge.token.trim() : "";
+  const tokenHash = typeof charge.token_hash === "string" ? charge.token_hash.trim() : "";
+  const tokenType = charge.type;
+  const hashRequest = Boolean(tokenHash || tokenType);
   const otpRequest = Boolean(email || token);
   if (otpRequest && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8}$/.test(token))) {
     return NextResponse.json({ error: "Adresse e-mail ou code invalide." }, { status: 400 });
   }
-  if (!otpRequest && ((!code || code.length > 2048) && (!accessToken || !refreshToken))) {
+  if (hashRequest && (tokenHash.length < 32 || tokenHash.length > 256 || tokenType !== "magiclink")) {
+    return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
+  }
+  if (!otpRequest && !hashRequest && ((!code || code.length > 2048) && (!accessToken || !refreshToken))) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
 
@@ -53,13 +59,15 @@ export async function POST(request: Request) {
 
   const supabase = await creerClientServeur();
   const { data, error } = otpRequest
-    ? await supabase.auth.verifyOtp({ email, token, type: "email" })
-    : code
-      ? await supabase.auth.exchangeCodeForSession(code)
-      : await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
+    ? await supabase.auth.verifyOtp({ email, token, type: "magiclink" })
+    : hashRequest
+      ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" })
+      : code
+        ? await supabase.auth.exchangeCodeForSession(code)
+        : await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
 
   if (error || !data.session) {
     console.error(`[mgs-admin] ${otpRequest ? "OTP" : "session"} refuse(e) :`, error?.message);
