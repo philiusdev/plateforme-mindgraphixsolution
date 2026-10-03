@@ -33,8 +33,8 @@ compte MGS utilise une fonction SQL qui ne peut être appelée que par
 | Royal Shop | Un OTP à 8 chiffres et un lien | `/auth/callback` du site |
 | MGS | Un OTP à 8 chiffres et un lien | `/connexion/termine` ou relais central vers le site client |
 
-Les expirations restent définies par le projet Supabase partagé
-(`otp_expiry = 3600`). Les invitations initiales d'administrateurs sont un
+Le projet Supabase partagé expire les OTP et liens après dix minutes
+(`otp_expiry = 600`). Les invitations initiales d'administrateurs sont un
 parcours distinct : MGS utilise encore `inviteUserByEmail` pour créer et
 inviter explicitement le premier compte d'un nouveau site.
 

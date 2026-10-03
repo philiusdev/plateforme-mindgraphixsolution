@@ -21,7 +21,7 @@ enable_confirmations = true
 secure_password_change = false
 max_frequency = "1m0s"
 otp_length = 8
-otp_expiry = 3600
+otp_expiry = 600
 
 [auth.mfa.totp]
 enroll_enabled = true
