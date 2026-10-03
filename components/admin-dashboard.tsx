@@ -352,6 +352,7 @@ export function AdminDashboard() {
         const resultat = await response.json().catch(() => null);
         if (response.status === 401) {
           setExpiree(true);
+          setDashboard(null);
           throw new Error("Session expirée. Reconnectez-vous.");
         }
         if (!response.ok) throw new Error(resultat?.error ?? "Opération non effectuée.");
@@ -420,8 +421,26 @@ export function AdminDashboard() {
   // tableau de bord sur une session morte.
   async function deconnexion() {
     setBusy(true);
-    await fetch("/api/admin/deconnexion", { method: "POST" }).catch(() => null);
-    window.location.replace("/connexion");
+    try {
+      const response = await fetch("/api/admin/deconnexion", { method: "POST" });
+      const resultat = await response.json().catch(() => null);
+      if (!response.ok || resultat?.ok !== true) {
+        throw new Error(
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "La déconnexion n’a pas été confirmée. Vérifiez votre connexion puis réessayez.",
+        );
+      }
+      window.location.replace("/connexion");
+    } catch (erreur) {
+      ajouter(
+        "rouge",
+        erreur instanceof Error
+          ? erreur.message
+          : "La déconnexion n’a pas abouti. Vérifiez votre connexion puis réessayez.",
+      );
+      setBusy(false);
+    }
   }
 
 /**
