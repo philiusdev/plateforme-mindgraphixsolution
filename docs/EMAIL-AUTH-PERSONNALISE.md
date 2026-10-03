@@ -1,80 +1,90 @@
-# Courriels de connexion du backend partagé
+# E-mails d'authentification personnalisables
 
-Faso Mode, Royal Shop, MindGraphix Solution et les sites clients utilisent le
-même projet Supabase Auth (`cfzkeffycmwcigznmjgj`). Pour éviter d'exiger un
-domaine Resend vérifié, l'envoi passe par le SMTP Gmail déjà configuré dans
-Supabase Auth. Ce choix utilise un modèle d'e-mail commun, sans personnalisation
-visuelle par plateforme.
+Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
+projet Supabase Auth `cfzkeffycmwcigznmjgj`. Supabase SMTP n'accepte qu'un seul
+modèle et un seul expéditeur par projet; il ne peut donc pas appliquer des
+modèles différents selon la plateforme. L'envoi Gmail personnalisé passe par
+le Send Email Hook Supabase et l'API Gmail, avec le même compte d'envoi actuel.
 
-## Parcours de connexion
+## Personnalisation dans le centre de contrôle
 
-1. Le navigateur envoie l'adresse, la plateforme et son callback autorisé à
-   `auth-email-start`.
-2. La fonction vérifie l'inscription existante (profil ou registre admin),
-   l'identité Auth, le site actif pour les clients MGS et le limiteur d'envoi.
-   Elle ne crée pas de compte et ne génère pas de jeton.
-3. Les clients actuels déclarent `clientSendsEmail: true`; après autorisation,
-   le navigateur appelle `signInWithOtp` avec `shouldCreateUser: false`. Cet
-   appel navigateur garde le vérificateur PKCE sur l'appareil qui ouvrira le
-   lien. Les anciennes versions qui omettent ce champ reçoivent l'e-mail via
-   un appel serveur Supabase Auth, toujours avec `shouldCreateUser: false`.
-4. Supabase Auth remet le modèle global via son SMTP Gmail : code à 8 chiffres
-   et lien. L'OTP se vérifie avec `type: "email"`; les callbacks acceptent aussi
-   les codes historiques `magiclink` pendant la transition.
+Dans **Clients & sites → Personnaliser les e-mails de connexion**, un
+administrateur peut régler pour Faso Mode, Royal Shop et MGS :
 
-Les demandes sont limitées à cinq par adresse et vingt par IP sur quinze
-minutes, via `royal_shop.consume_auth_rate_limit`. Les inscriptions sont
-vérifiées dans le registre avant l'envoi et la création implicite reste
-désactivée par `shouldCreateUser: false`.
+- le nom de marque et le nom d'expéditeur affiché;
+- l'adresse de réponse, l'objet, le titre, le texte du message et le pied de
+  page;
+- un logo public HTTPS, la couleur principale et la couleur d'accent.
 
-| Plateforme | Callback | Vérification OTP |
-| --- | --- | --- |
-| Faso Mode | Web ou `fasomode://auth/callback` | `type: "email"` |
-| Royal Shop | `/auth/callback` | `type: "email"` |
-| MGS admin et sites clients | Callback MGS ou relais central | `type: "email"` |
+Chaque client MGS peut avoir une variante propre; sinon il hérite du modèle MGS.
+La recherche client s'effectue par préfixe de l'identifiant indexé et ne charge
+pas les 10 000 clients dans le navigateur. Le bouton **Rétablir le modèle MGS**
+supprime la variante et réactive l'héritage.
 
-Les OTP et liens expirent après dix minutes (`otp_expiry = 600`). Les invitations
-initiales d'administrateurs MGS restent distinctes : elles créent explicitement
-le premier compte d'un site.
+Les modèles sont stockés dans `public.auth_email_branding`, inaccessible aux
+rôles `anon` et `authenticated`. Seules les routes serveur MGS avec la clé
+`service_role` peuvent les lire ou les modifier. Les valeurs de modèle sont du
+texte échappé; le HTML arbitraire n'est jamais accepté.
 
-## Ordre de déploiement
+## Activation de Gmail API
 
-Les nouvelles interfaces déclarent `clientSendsEmail: true` et n'appellent
-`signInWithOtp` que si la fonction renvoie `delivery: "supabase_auth_smtp"`.
-Une réponse réussie sans `delivery` indique que le courriel a déjà été envoyé.
-La nouvelle fonction conserve cette compatibilité : les anciennes versions
-mobiles qui omettent le champ reçoivent leur courriel par SMTP côté serveur.
-Les clients web peuvent donc être publiés avant ou après la fonction.
+L'éditeur peut être utilisé avant l'activation. Tant que le Send Email Hook
+n'est pas configuré, Supabase continue d'envoyer avec l'ancien modèle global.
+Une fois le hook activé, Supabase SMTP n'est plus utilisé pour les messages
+d'authentification : une configuration Gmail API invalide ferait échouer
+l'envoi, il faut donc suivre et vérifier toutes les étapes avant de l'activer.
 
-## Modèle Auth partagé
+1. Créer/configurer un client OAuth Google pour la boîte Gmail d'expédition et
+   obtenir un refresh token hors ligne avec le scope minimal
+   `https://www.googleapis.com/auth/gmail.send`. La boîte doit correspondre à
+   l'adresse expéditrice déjà utilisée dans Supabase SMTP.
+2. Dans **Supabase Dashboard → Edge Functions → Secrets**, enregistrer sans les
+   committer :
+   `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` et
+   `GMAIL_SENDER_EMAIL`.
+3. Générer une clé symétrique Standard Webhooks au format
+   `v1,whsec_<secret-base64>`. Enregistrer la même valeur dans les secrets de la
+   fonction sous `SEND_EMAIL_HOOK_SECRETS`.
+4. Déployer le récepteur :
 
-Le sujet et le modèle global sont définis par
-`supabase/config.toml` et `supabase/templates/magic_link.html`. Ne pousse pas
-depuis les dépôts clients leurs fichiers Auth locaux vers le backend commun :
-cela remplacerait le modèle utilisé par toutes les plateformes.
+   ```bash
+   npx supabase functions deploy auth-send-email \
+     --project-ref cfzkeffycmwcigznmjgj \
+     --no-verify-jwt
+   ```
 
-Pour synchroniser une modification du modèle avec le projet partagé, inspecte
-d'abord le diff, puis confirme le changement :
+5. Dans **Supabase Dashboard → Authentication → Hooks → Send Email**, activer le
+   hook HTTP vers
+   `https://cfzkeffycmwcigznmjgj.supabase.co/functions/v1/auth-send-email`,
+   avec la même clé Standard Webhooks. Ne pas désactiver le fournisseur email
+   Auth.
+6. Vérifier la signature, un code OTP, un lien PKCE web, le lien de
+   l'application Faso Mode et l'héritage d'un client MGS avant d'annoncer
+   l'activation. N'envoyer aucun message réel sans accord explicite.
 
-```bash
-npx supabase config diff --project-ref cfzkeffycmwcigznmjgj
-npx supabase config push --project-ref cfzkeffycmwcigznmjgj
-```
+Le hook classe la marque depuis le callback Auth signé; pour les sites clients,
+il lit `site_id` dans le callback central et sélectionne la variante du tenant.
+Il transmet le jeton et l'OTP reçus de Supabase sans les écrire dans les logs.
+Le nom affiché peut varier; l'adresse d'envoi reste la boîte Gmail autorisée.
 
-La seule fonction partagée est la garde d'autorisation et de limitation
-`supabase/functions/auth-email-start/index.ts` :
+## Limite d'envoi
 
-```bash
-npx supabase functions deploy auth-email-start \
-  --project-ref cfzkeffycmwcigznmjgj \
-  --no-verify-jwt
-```
+L'API Gmail utilise les limites du compte Google. Un compte Gmail personnel est
+limité à environ 500 messages envoyés par jour selon la documentation Google.
+Cela convient aux premiers essais, mais pas nécessairement à 10 000 clients
+actifs. Si le volume quotidien approche cette limite, il faudra migrer vers un
+fournisseur transactionnel et vérifier un domaine d'envoi avant d'activer le
+nouveau chemin.
 
-`RESEND_API_KEY`, `EMAIL_FROM`, un domaine Resend et un Send Email Hook ne sont
-pas utilisés par ce parcours. Le SMTP Gmail Auth est un réglage partagé du
-projet Supabase et conserve les limites d'envoi et de délivrabilité propres à
-Gmail.
+## Flux d'authentification conservé
 
-Les tests de compilation ne remplacent pas un test autorisé de réception, de
-validation OTP et d'échange PKCE. Ne lance pas de test d'e-mail réel sans
-autorisation explicite.
+La fonction `auth-email-start` continue de refuser les adresses non inscrites,
+de vérifier les callbacks et d'appliquer les limites de tentatives. La
+connexion appelle `signInWithOtp` avec `shouldCreateUser: false`. Les OTP
+expirent après dix minutes; les callbacks conservent la compatibilité avec les
+OTP et liens PKCE. L'invitation initiale d'un administrateur de site reste une
+création explicite, séparée de la connexion normale.
+
+Le hook est une nouvelle étape de livraison d'e-mail; il ne modifie ni
+l'autorisation du compte ni la session PKCE. Les anciens gabarits natifs restent
+en place comme modèle de secours avant activation.

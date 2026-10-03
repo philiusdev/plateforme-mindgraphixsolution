@@ -34,7 +34,7 @@ import {
  *
  * Derniere migration du depot : 202610090001_auth_user_lookup_for_email_delivery.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202610090001";
+const DERNIERE_MIGRATION_ATTENDUE = "202610100001";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.

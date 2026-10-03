@@ -628,6 +628,7 @@ export function AdminDashboard() {
               )
             }
             onProvisioned={() => void lire(["sites", "tenants", "metrics"])}
+            peutConfigurerEmails={role !== "lecture"}
             onStatutEspace={(espace, statut) =>
               ecrireSimple(
                 "PATCH",

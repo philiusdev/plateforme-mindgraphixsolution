@@ -21,6 +21,7 @@ import { ChampRecherche, EtatVide, Pagination, Squelette, TableauDonnees, type C
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, etatSiteBadge } from "./affichage";
+import { ConfigurationEmails } from "./configuration-emails";
 import { ProvisionnerSite } from "./provisionner-site";
 import {
   bornerRecherche,
@@ -52,6 +53,7 @@ export type PropsPanneauSites = {
   onAdresse: (site: Site, url: string) => void;
   onTypeSite: (site: Site, type: Site["site_type"]) => void;
   onProvisioned: () => void;
+  peutConfigurerEmails: boolean;
   onStatutEspace: (espace: Tenant, statut: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
 };
@@ -85,6 +87,7 @@ export function PanneauSites({
   onAdresse,
   onTypeSite,
   onProvisioned,
+  peutConfigurerEmails,
   onStatutEspace,
   confirmer,
 }: PropsPanneauSites) {
@@ -272,6 +275,7 @@ export function PanneauSites({
         </div>
       ) : null}
       <ProvisionnerSite onProvisioned={onProvisioned} />
+      <ConfigurationEmails autorise={peutConfigurerEmails} />
 
       <Pagination
         page={pagination.page}

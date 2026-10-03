@@ -85,6 +85,24 @@ Forme des placeholders, à ne jamais remplir dans un document :
 `SUPABASE_SERVICE_ROLE_KEY=<secret-service-role-supabase>`,
 `CRON_SECRET=<secret-aleatoire-32-octets>` (`openssl rand -hex 32`).
 
+### Envoi des e-mails Auth personnalisés (Supabase Edge Function)
+
+Ces valeurs vont uniquement dans **Supabase Dashboard → Edge Functions →
+Secrets**, jamais dans Vercel ni dans les dépôts :
+
+| Secret | Usage |
+|---|---|
+| `GMAIL_CLIENT_ID` | Client OAuth Gmail |
+| `GMAIL_CLIENT_SECRET` | Secret OAuth Gmail |
+| `GMAIL_REFRESH_TOKEN` | Autorisation hors ligne limitée au scope `gmail.send` |
+| `GMAIL_SENDER_EMAIL` | Adresse de la boîte Gmail autorisée à envoyer |
+| `SEND_EMAIL_HOOK_SECRETS` | Clé Standard Webhooks partagée avec le hook Auth |
+
+L'Edge Function `auth-send-email` et le Send Email Hook Auth doivent tous deux
+être déployés/configurés avant l'activation. Voir
+`docs/EMAIL-AUTH-PERSONNALISE.md`; Supabase SMTP reste le chemin actif avant
+l'activation du hook.
+
 ### 2.2 Piège à ne pas reproduire
 
 `MGS_LATEST_TEMPLATE_VERSION` figure en ligne active dans `.env.example` mais
