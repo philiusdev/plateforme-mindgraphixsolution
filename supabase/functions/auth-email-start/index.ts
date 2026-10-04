@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 
 type Brand = "fasomode" | "royalshop" | "mgs";
+type AuthIntent = "login" | "signup";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -99,6 +100,51 @@ async function registeredAccount(
   return data === true;
 }
 
+async function findAuthUserByEmail(admin: SupabaseClient, email: string) {
+  const perPage = 1000;
+  for (let page = 1; page <= 100; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error) throw error;
+    const match = data.users.find((user) => user.email?.trim().toLowerCase() === email);
+    if (match) return match;
+    if (data.users.length < perPage) break;
+  }
+  return null;
+}
+
+async function createFasoModeProfileForSignup(
+  admin: SupabaseClient,
+  email: string,
+): Promise<void> {
+  const authUser = await findAuthUserByEmail(admin, email);
+  let userId = authUser?.id;
+
+  if (authUser) {
+    const { data: profile, error: profileError } = await admin.schema("faso_mode")
+      .from("profiles").select("id").eq("id", authUser.id).maybeSingle();
+    if (profileError) throw profileError;
+    if (profile) {
+      throw new Error("Cette adresse e-mail est déjà enregistrée dans FasoMode.");
+    }
+  } else {
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      email_confirm: false,
+      user_metadata: { tenant: "faso_mode", name: "Client" },
+    });
+    if (error) throw error;
+    if (!data.user) throw new Error("La création du compte FasoMode a échoué.");
+    userId = data.user.id;
+  }
+
+  if (!userId) throw new Error("Identifiant du compte FasoMode manquant.");
+  const { error } = await admin.schema("faso_mode").from("profiles").upsert(
+    { id: userId, email, name: "Client", role: "CLIENT" },
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (error) throw error;
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -113,10 +159,14 @@ Deno.serve(async (request) => {
   const siteId = typeof body.siteId === "string" ? body.siteId.trim() : "";
   const clientSendsEmail = body.clientSendsEmail === true;
   const brand = body.brand;
+  const intent: AuthIntent = body.intent === "signup" ? "signup" : "login";
   if (!emailValide(email) || !["fasomode", "royalshop", "mgs"].includes(String(brand))) {
     return json({ error: "Adresse e-mail ou plateforme invalide." }, 400);
   }
   const selectedBrand = brand as Brand;
+  if (intent === "signup" && selectedBrand !== "fasomode") {
+    return json({ error: "La création de compte n’est pas disponible pour cette plateforme." }, 400);
+  }
   if (!redirectAutorise(selectedBrand, redirectTo, siteId)) {
     return json({ error: "Adresse de retour non autorisée." }, 400);
   }
@@ -125,15 +175,6 @@ Deno.serve(async (request) => {
   let admin: SupabaseClient;
   try {
     admin = getServiceClient();
-    etape = "verification_compte";
-    if (!(await registeredAccount(admin, selectedBrand, email, siteId))) {
-      return json({
-        error: selectedBrand === "fasomode"
-          ? "Cette adresse e-mail n’est pas enregistrée dans FasoMode."
-          : "Cette adresse e-mail n’est pas autorisée pour cette plateforme.",
-      }, 401);
-    }
-
     etape = "limite_envoi";
     const emailHash = await sha256(email);
     const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
@@ -147,6 +188,26 @@ Deno.serve(async (request) => {
     }
     if (allowed !== true) {
       return json({ error: "Trop de demandes. Réessayez dans 15 minutes." }, 429);
+    }
+
+    etape = "verification_compte";
+    let registered = await registeredAccount(admin, selectedBrand, email, siteId);
+    if (intent === "signup" && selectedBrand === "fasomode") {
+      if (registered) {
+        return json({ error: "Cette adresse e-mail est déjà enregistrée. Connectez-vous plutôt." }, 409);
+      }
+      etape = "creation_compte";
+      await createFasoModeProfileForSignup(admin, email);
+      registered = true;
+      if (clientSendsEmail) return json({ ok: true, delivery: "supabase_auth_smtp" });
+    }
+
+    if (!registered) {
+      return json({
+        error: selectedBrand === "fasomode"
+          ? "Cette adresse e-mail n’est pas enregistrée dans FasoMode."
+          : "Cette adresse e-mail n’est pas autorisée pour cette plateforme.",
+      }, 401);
     }
 
     if (clientSendsEmail) {

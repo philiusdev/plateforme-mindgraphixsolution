@@ -11,6 +11,7 @@ import { AdminRegistre } from "./admin-registre";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
 import { CHAMP_RECHERCHE_GLOBALE, useRaccourciRecherche } from "./admin/clavier";
 import {
+  FILTRES_DEMANDES_DEFAUT,
   FILTRES_ESPACES_DEFAUT,
   FILTRES_SITES_DEFAUT,
   KINDS_CREATION_UNIQUE,
@@ -22,7 +23,7 @@ import {
   type Section,
   type Tab,
 } from "./admin/contrat";
-import { bornerPage, demanderSections, type FiltresEcran } from "./admin/donnees";
+import { bornerPage, demanderSections } from "./admin/donnees";
 import { patcherFiltres, useConfirmation, useFileMessages } from "./admin/etats";
 import { NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
 import { PanneauAdmins } from "./admin/registre-admins";
@@ -47,7 +48,7 @@ export type { AgencyOffer, AgencyOfferDraft } from "./admin-agency";
  * paginees, sept confirmations, quatre bandeaux de mesures et les regles de tri
  * et de raccourcis. Ce qui restait ici apres le decoupage tient en une liste :
  *
- *   - l'etat des DEUX listes paginees, partage par quatre onglets ;
+ *   - l'etat des listes paginees, partage par les onglets ;
  *   - le choix de l'onglet, et le moment ou ses sections sont lues ;
  *   - les mutations, avec la liste des sections a relire apres chacune ;
  *   - la session : expiration et deconnexion.
@@ -61,11 +62,8 @@ export type { AgencyOffer, AgencyOfferDraft } from "./admin-agency";
  * ---------------------------------------------------------------------------
  * CE QUI EST DELIBEREMENT ABSENT
  * ---------------------------------------------------------------------------
- * Les devis et les tickets ne sont pas pagines — l'API les limite a cinquante
- * lignes et ne renvoie aucun total de fenetre. Le tableau de bord ne pretendra
- * donc pas les paginer : il affiche le compte exact des mesures, dit combien de
- * lignes la fenetre montre, et explique que la fenetre glisse quand on traite ce
- * qu'elle contient. Voir `panneau-demandes.tsx`.
+ * Les devis et tickets disposent chacun d'une pagination serveur independante.
+ * La recherche locale ne filtre que les lignes de la page courante.
  */
 
 export function AdminDashboard() {
@@ -86,8 +84,13 @@ export function AdminDashboard() {
    */
   const [filtresSites, setFiltresSites] = useState(FILTRES_SITES_DEFAUT);
   const [filtresEspaces, setFiltresEspaces] = useState(FILTRES_ESPACES_DEFAUT);
+  const filtresActuels = useRef({
+    sites: filtresSites,
+    espaces: filtresEspaces,
+    ...FILTRES_DEMANDES_DEFAUT,
+  });
 
-  /** Recherche des demandes et des tickets : deux fenetres de l'API, pas deux files. */
+  /** Recherche locale des lignes visibles dans les deux files paginees. */
   const [rechercheDemandes, setRechercheDemandes] = useState("");
 
   /**
@@ -95,8 +98,7 @@ export function AdminDashboard() {
    *
    * La page arrive avec `sites`, `tenants` et `metrics` — le contenu de l'onglet
    * ouvert. Les six autres sections sont demandees la premiere fois que leur
-   * onglet s'ouvre : `support` ramene cinquante devis et cinquante tickets, que
-   * personne ne regarde pendant qu'on cherche une boutique.
+   * onglet s'ouvre.
    */
   const [lues, setLues] = useState<Set<Section>>(new Set());
 
@@ -137,7 +139,7 @@ export function AdminDashboard() {
    * chaque frappe dans un filtre. Elle est posee dans un effet, declare AVANT
    * celui qui s'en sert : les effets de rendu dans l'ordre de declaration.
    */
-  const lireRef = useRef<((sections?: Section[]) => Promise<void>) | null>(null);
+  const lireRef = useRef<((sections?: Section[]) => Promise<boolean>) | null>(null);
 
   /**
    * L'onglet « Facturation » disparait quand la section a repondu que les tables
@@ -212,10 +214,9 @@ export function AdminDashboard() {
       annulation.current = controleur;
       setRafraichit(true);
       try {
-        const filtres: FiltresEcran = { sites: filtresSites, espaces: filtresEspaces };
-        const reponse = await demanderSections(filtres, sections, controleur.signal);
+        const reponse = await demanderSections(filtresActuels.current, sections, controleur.signal);
         // Une reponse perimee ne touche pas l'ecran : voir `sequence`.
-        if (maSequence !== sequence.current) return;
+        if (maSequence !== sequence.current) return true;
 
         if (!reponse.ok) {
           if (reponse.sessionExpiree) {
@@ -224,7 +225,7 @@ export function AdminDashboard() {
           } else {
             ajouter("rouge", reponse.message);
           }
-          return;
+          return false;
         }
 
         setExpiree(false);
@@ -252,23 +253,41 @@ export function AdminDashboard() {
         const sitesRecus = reponse.corps.sites?.pagination;
         if (sitesRecus && sitesRecus.page > sitesRecus.pages) {
           const page = bornerPage(sitesRecus.page, sitesRecus.pages);
-          setFiltresSites((actuels) => ({ ...actuels, page }));
+          const filtres = { ...filtresActuels.current.sites, page };
+          filtresActuels.current = { ...filtresActuels.current, sites: filtres };
+          setFiltresSites(filtres);
         }
         const espacesRecus = reponse.corps.tenants?.pagination;
         if (espacesRecus && espacesRecus.page > espacesRecus.pages) {
           const page = bornerPage(espacesRecus.page, espacesRecus.pages);
-          setFiltresEspaces((actuels) => ({ ...actuels, page }));
+          const filtres = { ...filtresActuels.current.espaces, page };
+          filtresActuels.current = { ...filtresActuels.current, espaces: filtres };
+          setFiltresEspaces(filtres);
         }
+        const filesARelire: ("leads" | "tickets")[] = [];
+        for (const liste of ["leads", "tickets"] as const) {
+          const pagination = reponse.corps[liste]?.pagination;
+          if (pagination && pagination.page > pagination.pages) {
+            filtresActuels.current[liste] = {
+              ...filtresActuels.current[liste],
+              page: bornerPage(pagination.page, pagination.pages),
+            };
+            filesARelire.push(liste);
+          }
+        }
+        if (filesARelire.length) void lireRef.current?.(filesARelire);
+        return true;
       } catch (erreur) {
         // Une annulation n'est pas une erreur : la lecture qu'elle a interrompue
         // est celle d'un filtre plus recent, dont le resultat va la remplacer.
-        if (erreur instanceof DOMException && erreur.name === "AbortError") return;
+        if (erreur instanceof DOMException && erreur.name === "AbortError") return true;
         ajouter("rouge", erreur instanceof Error ? erreur.message : "Chargement impossible.");
+        return false;
       } finally {
         if (maSequence === sequence.current) setRafraichit(false);
       }
     },
-    [ajouter, filtresEspaces, filtresSites],
+    [ajouter],
   );
 
   useEffect(() => {
@@ -315,12 +334,46 @@ export function AdminDashboard() {
 
   /** Un filtre pose ramene a la premiere page : la page 5 d'une liste filtree est vide. */
   function patcherSites(patch: Partial<typeof filtresSites>) {
-    setFiltresSites((actuels) => patcherFiltres(actuels, patch));
+    const filtres = patcherFiltres(filtresSites, patch);
+    filtresActuels.current = { ...filtresActuels.current, sites: filtres };
+    setFiltresSites(filtres);
+    void relireApresFiltre("sites");
   }
 
   /** Le meme patch sur la liste des espaces, partagee par quatre onglets. */
   function patcherEspaces(patch: Partial<typeof filtresEspaces>) {
-    setFiltresEspaces((actuels) => patcherFiltres(actuels, patch));
+    const filtres = patcherFiltres(filtresEspaces, patch);
+    filtresActuels.current = { ...filtresActuels.current, espaces: filtres };
+    setFiltresEspaces(filtres);
+    void relireApresFiltre("tenants");
+  }
+
+  function pageDemandes(liste: "leads" | "tickets", page: number, taille?: number) {
+    filtresActuels.current[liste] = {
+      ...filtresActuels.current[liste],
+      page,
+      ...(taille === undefined ? {} : { taille }),
+    };
+    void lire([liste]);
+  }
+
+  function relireApresFiltre(liste: "sites" | "tenants") {
+    const sections = new Set<Section>();
+    if (charge) {
+      sections.add("metrics");
+      sections.add("sites");
+      sections.add("tenants");
+    } else if (liste === "sites" && lues.has("sites")) {
+      sections.add("sites");
+    } else if (liste === "tenants" && lues.has("tenants")) {
+      sections.add("tenants");
+    }
+
+    if (liste === "tenants") {
+      if (lues.has("commerce")) sections.add("commerce");
+      if (lues.has("billing")) sections.add("billing");
+    }
+    if (sections.size) void lire([...sections]);
   }
 
   /**
@@ -341,7 +394,10 @@ export function AdminDashboard() {
       methode: "PATCH" | "POST" | "DELETE",
       corps: Record<string, unknown>,
       sections: Section[],
-    ): Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }> => {
+    ): Promise<
+      | { ok: true; corps: Record<string, unknown> | null; rafraichie: boolean }
+      | { ok: false; corps: null; rafraichie: false }
+    > => {
       setBusy(true);
       try {
         const response = await fetch("/api/admin", {
@@ -356,9 +412,10 @@ export function AdminDashboard() {
           throw new Error("Session expirée. Reconnectez-vous.");
         }
         if (!response.ok) throw new Error(resultat?.error ?? "Opération non effectuée.");
-        await lire(sections);
+        const rafraichie = await lire(sections);
         return {
           ok: true,
+          rafraichie,
           corps:
             resultat && typeof resultat === "object" && !Array.isArray(resultat)
               ? (resultat as Record<string, unknown>)
@@ -366,7 +423,7 @@ export function AdminDashboard() {
         };
       } catch (erreur) {
         ajouter("rouge", erreur instanceof Error ? erreur.message : "Opération non effectuée.");
-        return { ok: false, corps: null };
+        return { ok: false, corps: null, rafraichie: false };
       } finally {
         setBusy(false);
       }
@@ -378,7 +435,14 @@ export function AdminDashboard() {
   const ecrireSimple = useCallback(
     async (methode: "PATCH" | "POST" | "DELETE", corps: Record<string, unknown>, sections: Section[], succes?: string) => {
       const reponse = await ecrire(methode, corps, sections);
-      if (reponse.ok && succes) ajouter("vert", succes);
+      if (reponse.ok && succes) {
+        ajouter(
+          reponse.rafraichie ? "vert" : "orange",
+          reponse.rafraichie
+            ? succes
+            : `${succes} L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+        );
+      }
       return reponse.ok;
     },
     [ajouter, ecrire],
@@ -647,7 +711,6 @@ export function AdminDashboard() {
               )
             }
             onProvisioned={() => void lire(["sites", "tenants", "metrics"])}
-            peutConfigurerEmails={role !== "lecture"}
             onStatutEspace={(espace, statut) =>
               ecrireSimple(
                 "PATCH",
@@ -678,8 +741,10 @@ export function AdminDashboard() {
       {onglet === "support" && pret("support") && (
         <PanneauOnglet id="support" occupe={rafraichit}>
           <PanneauDemandes
-            devis={dashboard.leads}
-            tickets={dashboard.tickets}
+            devis={dashboard.leads.lignes}
+            tickets={dashboard.tickets.lignes}
+            devisPagination={dashboard.leads.pagination}
+            ticketsPagination={dashboard.tickets.pagination}
             openLeads={mesures?.open_leads ?? null}
             openTickets={mesures?.open_tickets ?? null}
             chargement={chargement}
@@ -702,6 +767,8 @@ export function AdminDashboard() {
                 `Ticket « ${ticket.subject} » passé à « ${statut} ».`,
               )
             }
+            onPageDevis={(page, taille) => pageDemandes("leads", page, taille)}
+            onPageTickets={(page, taille) => pageDemandes("tickets", page, taille)}
           />
         </PanneauOnglet>
       )}

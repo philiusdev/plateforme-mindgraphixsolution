@@ -13,7 +13,7 @@ as $$
 $$;
 
 comment on function public.auth_user_exists_by_email(text) is
-  'Server-only existence check before generating a custom-delivered magic link; never creates an Auth user.';
+  'Server-only account existence check for email login delivery; never creates an Auth user.';
 
 revoke all on function public.auth_user_exists_by_email(text) from public, anon, authenticated;
 grant execute on function public.auth_user_exists_by_email(text) to service_role;

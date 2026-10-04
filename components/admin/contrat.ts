@@ -123,6 +123,8 @@ export type Page = { page: number; taille: number; total: number; pages: number 
 
 export type SitesLues = { lignes: Site[]; pagination: Page };
 export type EspacesLus = { lignes: Tenant[]; pagination: Page };
+export type LeadsLus = { lignes: Lead[]; pagination: Page };
+export type TicketsLus = { lignes: Ticket[]; pagination: Page };
 
 /**
  * La facturation, telle que le serveur la renvoie.
@@ -137,8 +139,8 @@ export type Dashboard = {
   admin_role: NiveauAdministration;
   tenants: EspacesLus;
   sites: SitesLues;
-  leads: Lead[];
-  tickets: Ticket[];
+  leads: LeadsLus;
+  tickets: TicketsLus;
   announcements: Announcement[];
   offres: AgencyOffer[] | null;
   commerce: Commerce[];
@@ -156,9 +158,9 @@ export type Dashboard = {
  *
  * Cette liste est la copie cliente de celle du serveur : apres une action, on
  * ne redemande que ce que l'action a reellement change. Renommer un site relit
- * la page des sites ; passer un devis de « nouveau » a « contacte » relit les
- * cinquante devis et les mesures, pas les dix mille boutiques. Sans cela,
- * corriger dix tickets relisait dix fois toute la plateforme.
+ * la page des sites ; passer un devis de « nouveau » a « contacte » relit sa
+ * page et les mesures, pas les dix mille boutiques. Sans cela, corriger dix
+ * tickets relisait dix fois toute la plateforme.
  */
 export type Section =
   | "metrics" | "sites" | "tenants" | "commerce" | "leads" | "tickets"
@@ -247,7 +249,7 @@ export const NIVEAU_PAR_ONGLET: Partial<Record<Tab, NiveauAdministration>> = {
  * C'est le meme decoupage que `SECTIONS_PAR_KIND`, mais en lecture : la barre
  * de mesures se lit une fois, et un onglet ne demande que ses propres sections
  * la premiere fois qu'il s'ouvre. Un `sites` relit `sites` et `tenants`, jamais
- * les cinquante tickets d'un onglet que personne ne regarde.
+ * les demandes d'un onglet que personne ne regarde.
  *
  * `tenants` est requis partout ou les espaces sont listes : c'est cette
  * section qui donne les identifiants sur lesquels `commerce`, `admins` et
@@ -297,15 +299,9 @@ export const RECHERCHE_MAX = 120;
 export const DELAI_RECHERCHE_MS = 300;
 
 /**
- * Lignes renvoyees par l'API pour les devis et les tickets.
- *
- * Ces deux sections ne sont PAS paginees : `lireLeads` et `lireTickets` font un
- * `limit(50)` et renvoient les cinquante plus recentes, tous statuts confondus.
- * L'ecran ne peut donc pas paginer une fenetre qu'il ne controle pas — il peut
- * seulement dire ce qu'elle ne montre pas. Cette constante sert a le dire en
- * toutes lettres plutot qu'a laisser croire que la liste est complete.
+ * Tailles communes aux listes paginees du tableau de bord.
  */
-export const PLAFOND_FILE = 50;
+export const TAILLES_PAGE_DEMANDES = TAILLES_PAGE;
 
 /* ========================================================================= *
  * LE TRI
@@ -380,6 +376,11 @@ export const FILTRES_SITES_DEFAUT: FiltresSites = {
 
 export const FILTRES_ESPACES_DEFAUT: FiltresEspaces = {
   saisie: "", etat: "", page: 1, taille: TAILLE_PAGE_DEFAUT, tri: TRI_DEFAUT_ESPACES, sens: "asc",
+};
+
+export const FILTRES_DEMANDES_DEFAUT = {
+  leads: { page: 1, taille: TAILLE_PAGE_DEFAUT },
+  tickets: { page: 1, taille: TAILLE_PAGE_DEFAUT },
 };
 
 /** Les deux listes, nommees comme elles le sont dans l'URL de l'API. */

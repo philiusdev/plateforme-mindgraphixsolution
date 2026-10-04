@@ -7,6 +7,7 @@ import { situationFacturation } from "@/lib/billing/provider";
 import { enregistrerProbes, siteEstActif, FENETRE_ACTIVITE_MS } from "@/lib/site-availability";
 import { journaliserAction } from "@/lib/admin-journal";
 import { TYPES_SITE } from "@/lib/agency-shared-contract";
+import { addBillingInterval } from "@/lib/billing/dates";
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -319,9 +320,17 @@ const paginationFacturation = z.object({
     .default(TAILLE_PAGE_PAR_DEFAUT),
 });
 
+const paginationDemandes = z.object({
+  leads_page: z.coerce.number().int().min(1).max(PAGE_MAX).default(1),
+  leads_taille: z.coerce.number().int().min(1).max(TAILLE_PAGE_MAX).default(TAILLE_PAGE_PAR_DEFAUT),
+  tickets_page: z.coerce.number().int().min(1).max(PAGE_MAX).default(1),
+  tickets_taille: z.coerce.number().int().min(1).max(TAILLE_PAGE_MAX).default(TAILLE_PAGE_PAR_DEFAUT),
+});
+
 type FiltresSites = z.infer<typeof filtresSites>;
 type FiltresTenants = z.infer<typeof filtresTenants>;
 type FiltresFacturation = z.infer<typeof paginationFacturation>;
+type FiltresDemandes = z.infer<typeof paginationDemandes>;
 
 /** Enveloppe de page : une liste ne ment pas sur ce qu'elle ne montre pas. */
 type Pagination = { page: number; taille: number; total: number; pages: number };
@@ -650,18 +659,24 @@ async function lireMesures(supabase: SupabaseClient<any, any, any>): Promise<Mes
   };
 }
 
-/** Les cinquante devis les plus recents : une file de travail, pas un archive. */
-async function lireLeads(supabase: SupabaseClient<any, any, any>) {
-  const { data, error } = await supabase
+/** Une page de devis, avec son compte exact pour parcourir toute la file. */
+async function lireLeads(supabase: SupabaseClient<any, any, any>, filtres: FiltresDemandes) {
+  const debut = (filtres.leads_page - 1) * filtres.leads_taille;
+  const { data, error, count } = await supabase
     .from("leads")
-    .select("id,name,email,phone,message,status,created_at")
+    .select("id,name,email,phone,message,status,created_at", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(50);
+    .order("id", { ascending: true })
+    .range(debut, debut + filtres.leads_taille - 1);
   if (error) {
     console.error("[mgs-admin] Demandes de devis illisibles.", error.message);
     throw new Error("DEVIS_ILLISIBLES");
   }
-  return data ?? [];
+  const lignes = data ?? [];
+  return {
+    lignes,
+    pagination: enveloppe(filtres.leads_page, filtres.leads_taille, count, lignes.length),
+  };
 }
 
 type LigneTicket = {
@@ -678,19 +693,21 @@ type LigneTicket = {
 };
 
 /**
- * Les cinquante tickets les plus recents, avec le nom de leur boutique.
+ * Une page de tickets, avec le nom de leur boutique.
  *
  * Le nom vient de la jointure, et non d'une table de correspondance batie sur
  * la page des sites : les deux listes sont paginees, un ticket peut concerner
  * une boutique qui n'est pas sur la page courante, et il resterait alors sans
  * nom — ou porterait celui d'une autre.
  */
-async function lireTickets(supabase: SupabaseClient<any, any, any>) {
-  const { data, error } = await supabase
+async function lireTickets(supabase: SupabaseClient<any, any, any>, filtres: FiltresDemandes) {
+  const debut = (filtres.tickets_page - 1) * filtres.tickets_taille;
+  const { data, error, count } = await supabase
     .from("tickets")
-    .select("id,site_id,requester_name,requester_email,category,subject,message,status,created_at,site:sites(name)")
+    .select("id,site_id,requester_name,requester_email,category,subject,message,status,created_at,site:sites(name)", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(50);
+    .order("id", { ascending: true })
+    .range(debut, debut + filtres.tickets_taille - 1);
   if (error) {
     console.error("[mgs-admin] Tickets illisibles.", error.message);
     throw new Error("TICKETS_ILLISIBLES");
@@ -698,7 +715,10 @@ async function lireTickets(supabase: SupabaseClient<any, any, any>) {
   const lignes = (data ?? []) as unknown as (Omit<LigneTicket, "site_name"> & {
     site: { name: string } | { name: string }[] | null;
   })[];
-  return lignes.map((ticket) => ({ ...ticket, site_name: joint(ticket.site)?.name ?? "Site inconnu" }));
+  return {
+    lignes: lignes.map((ticket) => ({ ...ticket, site_name: joint(ticket.site)?.name ?? "Site inconnu" })),
+    pagination: enveloppe(filtres.tickets_page, filtres.tickets_taille, count, lignes.length),
+  };
 }
 
 /** Les dernieres annonces : la liste de travail, pas l'historique. */
@@ -1003,6 +1023,15 @@ export async function GET(request: Request) {
     if (!filtresFacturation.success) {
       return NextResponse.json({ error: messageErreur(filtresFacturation.error, "Pagination des factures invalide.") }, { status: 400 });
     }
+    const filtresDemandes = paginationDemandes.safeParse({
+      leads_page: parametre(url, "leads_page"),
+      leads_taille: parametre(url, "leads_taille"),
+      tickets_page: parametre(url, "tickets_page"),
+      tickets_taille: parametre(url, "tickets_taille"),
+    });
+    if (!filtresDemandes.success) {
+      return NextResponse.json({ error: messageErreur(filtresDemandes.error, "Pagination des demandes invalide.") }, { status: 400 });
+    }
 
     // `tenants` alimente la liste des espaces, `commerce` et `billing` : c'est
     // elle qui donne les identifiants sur lesquels ces sections se bornent.
@@ -1012,8 +1041,8 @@ export async function GET(request: Request) {
       veutTenants ? lireTenants(supabase, tenants.data) : null,
       veut("sites") ? lireSites(supabase, sites.data) : null,
       veut("metrics") ? lireMesures(supabase) : null,
-      veut("leads") ? lireLeads(supabase) : null,
-      veut("tickets") ? lireTickets(supabase) : null,
+      veut("leads") ? lireLeads(supabase, filtresDemandes.data) : null,
+      veut("tickets") ? lireTickets(supabase, filtresDemandes.data) : null,
       veut("announcements") ? lireAnnonces(supabase) : null,
       veut("offres") ? lireOffres(supabase) : null,
     ]);
@@ -1174,17 +1203,13 @@ export async function PATCH(request: Request) {
     const valeurs: Record<string, unknown> = { status: payload.status };
     if (payload.current_period_end) {
       valeurs.current_period_end = payload.current_period_end;
-    } else if (payload.status === "active" || payload.status === "trialing") {
-      const debut = new Date();
-      valeurs.current_period_start = debut.toISOString();
-      valeurs.current_period_end = new Date(debut.getTime() + 31 * 86_400_000).toISOString();
     }
     if (payload.cancel_at_period_end !== undefined) valeurs.cancel_at_period_end = payload.cancel_at_period_end;
     if (payload.status === "canceled") valeurs.canceled_at = new Date().toISOString();
 
     const { data: avant, error: erreurLecture } = await supabase
       .from("billing_subscriptions")
-      .select("id,tenant_id,status,current_period_end,cancel_at_period_end,canceled_at")
+      .select("id,tenant_id,status,current_period_end,cancel_at_period_end,canceled_at,plan:billing_plans(billing_interval)")
       .eq("id", payload.id)
       .maybeSingle();
     if (erreurLecture) {
@@ -1193,6 +1218,21 @@ export async function PATCH(request: Request) {
     }
     if (!avant) {
       return NextResponse.json({ error: "Abonnement introuvable." }, { status: 404 });
+    }
+    if (
+      payload.current_period_end === null &&
+      (payload.status === "active" || payload.status === "trialing")
+    ) {
+      const intervalle = avant.plan?.[0]?.billing_interval;
+      if (intervalle !== "month" && intervalle !== "year") {
+        return NextResponse.json(
+          { error: "Impossible de réactiver cet abonnement : son offre de facturation est introuvable." },
+          { status: 409 },
+        );
+      }
+      const debut = new Date();
+      valeurs.current_period_start = debut.toISOString();
+      valeurs.current_period_end = addBillingInterval(debut, intervalle).toISOString();
     }
 
     const { data: apres, error } = await supabase
@@ -1505,9 +1545,7 @@ export async function POST(request: Request) {
     const debut = new Date();
     const jours = payload.status === "trialing" && plan.trial_days > 0 ? plan.trial_days : 0;
     const debutEffectif = new Date(debut.getTime() + jours * 86_400_000);
-    const fin = new Date(debutEffectif);
-    if (plan.billing_interval === "year") fin.setFullYear(fin.getFullYear() + 1);
-    else fin.setMonth(fin.getMonth() + 1);
+    const fin = addBillingInterval(debutEffectif, plan.billing_interval);
 
     // Un espace ne peut avoir qu'un abonnement : on remplace plutot que
     // d'echouer sur la contrainte, pour ne pas coincer l'utilisateur.

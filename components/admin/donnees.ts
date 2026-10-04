@@ -23,6 +23,8 @@ import type { Dashboard, FiltresListe, Section, TriEspaces, TriSites } from "./c
 export type FiltresEcran = {
   sites: FiltresListe<TriSites>;
   espaces: FiltresListe<TriEspaces>;
+  leads: { page: number; taille: number };
+  tickets: { page: number; taille: number };
 };
 
 /**
@@ -34,7 +36,7 @@ export type FiltresEcran = {
  * ordre par defaut au changement d'onglet serait un bug d'etat, pas un detail
  * d'affichage.
  */
-export function construireParametres({ sites, espaces }: FiltresEcran): URLSearchParams {
+export function construireParametres({ sites, espaces, leads, tickets }: FiltresEcran): URLSearchParams {
   const parametres = new URLSearchParams();
   parametres.set("sites_page", String(sites.page));
   parametres.set("sites_taille", String(sites.taille));
@@ -48,6 +50,10 @@ export function construireParametres({ sites, espaces }: FiltresEcran): URLSearc
   if (espaces.etat) parametres.set("tenants_statut", espaces.etat);
   parametres.set("tenants_tri", espaces.tri);
   parametres.set("tenants_sens", espaces.sens);
+  parametres.set("leads_page", String(leads.page));
+  parametres.set("leads_taille", String(leads.taille));
+  parametres.set("tickets_page", String(tickets.page));
+  parametres.set("tickets_taille", String(tickets.taille));
   return parametres;
 }
 

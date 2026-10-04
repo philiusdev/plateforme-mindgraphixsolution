@@ -4,31 +4,11 @@
  * ---------------------------------------------------------------------------
  * LA SITUATION, ET CE QU'ON PEUT EN FAIRE
  * ---------------------------------------------------------------------------
- * Les sections `leads` et `tickets` ne sont PAS paginees cote serveur :
- * `lireLeads` et `lireTickets` font un `limit(50)` et renvoient les cinquante
- * plus recentes, tous statuts confondus. Le fichier serveur appartient a un autre
- * agent, donc cet ecran ne peut pas demander une page de plus — et il ne peut
- * surtout pas inventer une pagination sur une fenetre qu'il ne controle pas :
- * « page 3 sur 12 » au-dessus de cinquante lignes serait un bouton qui ne fait
- * rien, c'est-a-dire une panne presentee comme une fonctionnalite.
- *
- * Restent deux choses honnetes, et cet onglet les fait toutes les deux :
- *
- *   1. le compte exact. La section `metrics` porte `open_leads` et
- *      `open_tickets`, calcules par la base sur la table entiere. Il n'a aucune
- *      limite : c'est le nombre de travail, affiche tel quel, y compris quand il
- *      depasse de loin la fenetre ;
- *   2. l'ecart, nomme. Ce qui n'est pas dans la fenetre est compte et dit, avec
- *      la consequence — la fenetre glisse a chaque demande traitee, donc le reste
- *      de la file se traite sans jamais pretendre qu'on peut le parcourir d'un
- *      coup.
- *
- * C'est aussi pourquoi la recherche de cet onglet filtre les lignes AFFICHEES et
- * dit qu'elle le fait : promis sur la file entiere, elle manquerait de resultat
- * sans jamais l'annoncer.
+ * Les deux files sont paginees cote serveur avec un total exact. La recherche
+ * reste un filtre local de la page affichee et son libelle le precise.
  */
 
-import { ChampRecherche, EtatVide } from "@/components/ui";
+import { ChampRecherche, EtatVide, Pagination } from "@/components/ui";
 import type { ReactNode } from "react";
 
 import styles from "../admin-dashboard.module.css";
@@ -38,69 +18,35 @@ import {
   ETIQUETTE_CATEGORIE_TICKET,
   ETIQUETTE_STATUT_DEVIS,
   ETIQUETTE_STATUT_TICKET,
-  PLAFOND_FILE,
+  TAILLES_PAGE_DEMANDES,
   type Lead,
+  type Page,
   type Ticket,
 } from "./contrat";
 
-/**
- * L'en-tete honnete d'une file bornee par le serveur.
- *
- * Trois nombres, trois roles, et un avertissement qui n'apparait que lorsqu'il
- * reste du travail hors de la fenetre :
- *
- *   - `total`      le compte exact de la base (`metrics`), jamais la longueur du
- *                  tableau affiche ;
- *   - `recues`     ce que l'API a renvoye, donc au plus `PLAFOND_FILE` ;
- *   - `dansFenetre` ce qui reste a traiter parmi ces lignes-la.
- *
- * `mouvement` nomme l'action qui fait avancer la file. C'est le renvoi utile :
- * il n'existe pas d'autre ecran qui affiche le reste de la file, et la seule
- * maniere d'y acceder est de traiter ce qu'on a sous les yeux.
- */
-function FileLimitee({
+function ResumeFile({
   total,
-  recues,
-  dansFenetre,
+  ouvertes,
   libelleTotal,
-  mouvement,
   chargement,
 }: {
-  total: number | null;
-  recues: number;
-  dansFenetre: number;
+  total: number;
+  ouvertes: number | null;
   libelleTotal: string;
-  mouvement: string;
   chargement: boolean;
 }) {
-  const horsFenetre = total === null ? null : Math.max(0, total - dansFenetre);
-
   return (
     <div className={styles.enteteFile}>
       <p className="muted" role="status">
         {chargement ? (
           <>Chargement des {libelleTotal}…</>
-        ) : total === null ? (
-          <>
-            Le nombre de {libelleTotal} n’a pas pu être compté : la mesure reste « — », et cette
-            liste ne dit rien du reste de la file.
-          </>
         ) : (
           <>
-            <strong>{nombre(total)}</strong> {libelleTotal} en attente sur toute la base. L’API n’en
-            renvoie que les {PLAFOND_FILE} plus récentes : la liste ci-dessous montre {recues}{" "}
-            ligne(s), dont <strong>{nombre(dansFenetre)}</strong> encore à traiter.
+            <strong>{nombre(total)}</strong> {libelleTotal} au total
+            {ouvertes === null ? "." : <> ; <strong>{nombre(ouvertes)}</strong> en attente.</>}
           </>
         )}
       </p>
-
-      {horsFenetre !== null && horsFenetre > 0 ? (
-        <p className="notice warning" role="status">
-          <strong>{nombre(horsFenetre)}</strong> {libelleTotal} attend(nt) hors de cette fenêtre :
-          l’API ne les renvoie pas, donc cet écran ne peut pas les afficher.{mouvement} Il n’existe
-          pas d’autre écran qui montre le reste de la file.
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -127,6 +73,8 @@ function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: React
 export function PanneauDemandes({
   devis,
   tickets,
+  devisPagination,
+  ticketsPagination,
   openLeads,
   openTickets,
   chargement,
@@ -134,10 +82,14 @@ export function PanneauDemandes({
   onRecherche,
   onStatutDevis,
   onStatutTicket,
+  onPageDevis,
+  onPageTickets,
   busy,
 }: {
   devis: Lead[];
   tickets: Ticket[];
+  devisPagination: Page;
+  ticketsPagination: Page;
   openLeads: number | null;
   openTickets: number | null;
   /** Premiere lecture des deux files : aucune ne s'annonce encore. */
@@ -146,6 +98,8 @@ export function PanneauDemandes({
   onRecherche: (valeur: string) => void;
   onStatutDevis: (devis: Lead, statut: string) => void;
   onStatutTicket: (ticket: Ticket, statut: string) => void;
+  onPageDevis: (page: number, taille?: number) => void;
+  onPageTickets: (page: number, taille?: number) => void;
   busy: boolean;
 }) {
   const texte = recherche.trim().toLocaleLowerCase("fr-FR");
@@ -173,21 +127,19 @@ export function PanneauDemandes({
           />
         </div>
         <p className="muted">
-          La recherche porte sur les lignes affichées des deux files, pas sur leur total : chaque
-          liste est une fenêtre des {PLAFOND_FILE} plus récentes.
+          La recherche porte sur les lignes affichées de la page courante. Utilisez la pagination
+          de chaque file pour parcourir les autres demandes.
         </p>
       </div>
 
       <CarteFile
         titre="Devis du site vitrine"
         fenetre={
-          <FileLimitee
-            total={openLeads}
-            recues={devis.length}
-            dansFenetre={devis.filter((ligne) => ligne.status === "nouveau").length}
+          <ResumeFile
+            total={devisPagination.total}
+            ouvertes={openLeads}
             chargement={chargement}
-            libelleTotal="demandes « nouveau »"
-            mouvement=" Chaque demande passée à « Contacté » ou « Terminé » fait entrer la suivante dans la fenêtre."
+            libelleTotal="demandes de devis"
           />
         }>
         {devisAffiches.map((devis) => (
@@ -225,18 +177,28 @@ export function PanneauDemandes({
             ) : null}
           </EtatVide>
         )}
+        {!chargement && devisPagination.pages > 1 ? (
+          <Pagination
+            page={devisPagination.page}
+            pages={devisPagination.pages}
+            total={devisPagination.total}
+            taille={devisPagination.taille}
+            libelle="demandes"
+            onPage={(page) => onPageDevis(page)}
+            onTaille={(taille) => onPageDevis(1, taille)}
+            tailles={TAILLES_PAGE_DEMANDES}
+          />
+        ) : null}
       </CarteFile>
 
       <CarteFile
         titre="Tickets clients"
         fenetre={
-          <FileLimitee
-            total={openTickets}
-            recues={tickets.length}
-            dansFenetre={tickets.filter((ligne) => ligne.status === "ouvert").length}
+          <ResumeFile
+            total={ticketsPagination.total}
+            ouvertes={openTickets}
             chargement={chargement}
-            libelleTotal="tickets « ouvert »"
-            mouvement=" Chaque ticket passé à « En cours » ou « Résolu » fait entrer le suivant dans la fenêtre."
+            libelleTotal="tickets clients"
           />
         }>
         {ticketsAffiches.map((ticket) => (
@@ -272,6 +234,18 @@ export function PanneauDemandes({
             ) : null}
           </EtatVide>
         )}
+        {!chargement && ticketsPagination.pages > 1 ? (
+          <Pagination
+            page={ticketsPagination.page}
+            pages={ticketsPagination.pages}
+            total={ticketsPagination.total}
+            taille={ticketsPagination.taille}
+            libelle="tickets"
+            onPage={(page) => onPageTickets(page)}
+            onTaille={(taille) => onPageTickets(1, taille)}
+            tailles={TAILLES_PAGE_DEMANDES}
+          />
+        ) : null}
       </CarteFile>
     </section>
   );

@@ -17,6 +17,7 @@ import {
 import styles from "./admin-billing.module.css";
 import { AdminBillingFormules } from "./admin-billing-formules";
 import { formaterMontant } from "@/lib/agency-shared-contract";
+import { addCalendarMonth, dateInputValue } from "@/lib/billing/dates";
 
 /**
  * Onglet « Facturation ».
@@ -247,13 +248,11 @@ function date(value: string | null) {
 }
 
 function aujourdhui() {
-  return new Date().toISOString().slice(0, 10);
+  return dateInputValue(new Date());
 }
 
 function dansUnMois() {
-  const d = new Date();
-  d.setMonth(d.getMonth() + 1);
-  return d.toISOString().slice(0, 10);
+  return dateInputValue(addCalendarMonth(new Date()));
 }
 
 function perimetre(value: string | null) {

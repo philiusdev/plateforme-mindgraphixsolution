@@ -7,20 +7,12 @@ modèles différents selon la plateforme. L'envoi personnalisé passe par le Sen
 Email Hook Supabase et l'API Resend, qui utilise les modèles enregistrés dans le
 centre de contrôle.
 
-## Personnalisation dans le centre de contrôle
+## Gestion des modèles
 
-Dans **Clients & sites → Personnaliser les e-mails de connexion**, un
-administrateur peut régler pour Faso Mode, Royal Shop et MGS :
-
-- le nom de marque et le nom d'expéditeur affiché;
-- l'adresse de réponse, l'objet, le titre, le texte du message et le pied de
-  page;
-- un logo public HTTPS, la couleur principale et la couleur d'accent.
-
-Chaque client MGS peut avoir une variante propre; sinon il hérite du modèle MGS.
-La recherche client s'effectue par préfixe de l'identifiant indexé et ne charge
-pas les 10 000 clients dans le navigateur. Le bouton **Rétablir le modèle MGS**
-supprime la variante et réactive l'héritage.
+L'éditeur de modèles a été retiré du centre de contrôle. Les modèles déjà
+enregistrés restent dans `public.auth_email_branding` et peuvent toujours être
+lus par le hook d'envoi; leur gestion n'est plus disponible dans l'interface
+administrateur.
 
 Les modèles sont stockés dans `public.auth_email_branding`, inaccessible aux
 rôles `anon` et `authenticated`. Seules les routes serveur MGS avec la clé
@@ -89,12 +81,15 @@ la délivrabilité depuis son tableau de bord.
 
 ## Flux d'authentification conservé
 
-La fonction `auth-email-start` continue de refuser les adresses non inscrites,
-de vérifier les callbacks et d'appliquer les limites de tentatives. La
-connexion appelle `signInWithOtp` avec `shouldCreateUser: false`. Les OTP
-expirent après dix minutes; les callbacks conservent la compatibilité avec les
-OTP et liens PKCE. L'invitation initiale d'un administrateur de site reste une
-création explicite, séparée de la connexion normale.
+La fonction `auth-email-start` refuse toujours les adresses non inscrites sur
+le parcours de connexion, vérifie les callbacks et applique les limites de
+tentatives. FasoMode dispose d'une intention d'inscription explicite, distincte
+de la connexion : elle crée un compte client puis demande la confirmation de
+l'adresse. Le client envoie ensuite le message avec
+`signInWithOtp({ shouldCreateUser: false })`. Les OTP expirent après dix
+minutes; les callbacks conservent la compatibilité avec les OTP et liens PKCE.
+L'invitation initiale d'un administrateur de site reste une création explicite,
+séparée de la connexion normale.
 
 Le hook est une nouvelle étape de livraison d'e-mail; il ne modifie ni
 l'autorisation du compte ni la session PKCE. Les anciens gabarits natifs restent
