@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { authenticateSite } from "@/lib/site-auth";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 const TAILLE_CATALOGUE_MAX = 100;
 const TYPES_SITE_PUBLICS = ["boutique", "vitrine"];
@@ -8,17 +8,14 @@ const TYPES_SITE_PUBLICS = ["boutique", "vitrine"];
 /**
  * Catalogue public des prix de creation et d'entretien.
  *
- * Le site agence ne doit pas emprunter le catalogue prive d'un client : cette
- * route ne renvoie que les formules explicitement publiees avec un prix unique
- * de creation, jamais d'abonnement, de facture ou de donnee de tenant.
+ * Seules les formules actives avec un prix de creation et compatibles avec les
+ * sites publics sont exposees. Aucun abonnement, facture ou tenant n'est lu.
  */
-export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
+export const dynamic = "force-dynamic";
 
-  const { data, error } = await auth.supabase
+export async function GET() {
+  const supabase = getAdminClient();
+  const { data, error } = await supabase
     .from("billing_plans")
     .select(
       "id,code,name,description,setup_price_cents,price_cents,currency,billing_interval,features,compatible_site_types",
@@ -33,12 +30,18 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error("[mgs-api] Catalogue public des tarifs illisible.", error.message);
-    return NextResponse.json({ error: "Catalogue momentanement indisponible" }, { status: 503 });
+    return NextResponse.json(
+      { error: "Catalogue momentanement indisponible" },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   const lignes = Array.isArray(data) ? data : [];
-  return NextResponse.json({
-    plans: lignes.slice(0, TAILLE_CATALOGUE_MAX),
-    plans_truncated: lignes.length > TAILLE_CATALOGUE_MAX,
-  });
+  return NextResponse.json(
+    {
+      plans: lignes.slice(0, TAILLE_CATALOGUE_MAX),
+      plans_truncated: lignes.length > TAILLE_CATALOGUE_MAX,
+    },
+    { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
+  );
 }
