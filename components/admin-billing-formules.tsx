@@ -62,13 +62,13 @@ const VIDE: Formulaire = {
   compatible_site_types: [...TYPES_SITE],
 };
 
-function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
-  if (!brut || typeof brut !== "object") return { lignes: [], tronque: false };
+function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | null {
+  if (!brut || typeof brut !== "object") return null;
   const resultat = brut as { formules?: unknown; catalogue_tronque?: unknown };
-  if (!Array.isArray(resultat.formules)) return { lignes: [], tronque: resultat.catalogue_tronque === true };
+  if (!Array.isArray(resultat.formules)) return null;
   const lignes: Formule[] = [];
   for (const element of resultat.formules) {
-    if (!element || typeof element !== "object") continue;
+    if (!element || typeof element !== "object") return null;
     const ligne = element as Record<string, unknown>;
     if (
       typeof ligne.id !== "string" ||
@@ -77,7 +77,7 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } {
       typeof ligne.price_cents !== "number" ||
       (ligne.billing_interval !== "month" && ligne.billing_interval !== "year")
     ) {
-      continue;
+      return null;
     }
     const plan: LignePlan = {
       id: ligne.id,
@@ -151,6 +151,8 @@ export function AdminBillingFormules() {
   const [confirmation, setConfirmation] = useState<Formule | null>(null);
 
   const relire = useCallback(async () => {
+    setChargement(true);
+    setErreur(null);
     try {
       const reponse = await fetch("/api/admin/agency/formules", { cache: "no-store" });
       const corps = await reponse.json().catch(() => null);
@@ -159,6 +161,10 @@ export function AdminBillingFormules() {
         return;
       }
       const catalogue = lireFormules(corps);
+      if (!catalogue) {
+        setErreur("Le catalogue des forfaits a renvoyé une réponse illisible.");
+        return;
+      }
       setFormules(catalogue.lignes);
       setTronque(catalogue.tronque);
     } catch {
@@ -265,13 +271,23 @@ export function AdminBillingFormules() {
             Les changements de tarif s’appliquent aux prochaines factures. Les factures émises gardent leur montant d’origine.
           </p>
         </div>
-        <button
-          type="button"
-          disabled={ecriture}
-          onClick={() => setFormulaire(formulaire ? null : { ...VIDE })}
-        >
-          {formulaire ? "Fermer" : "Créer un forfait"}
-        </button>
+        <div className={styles.actions}>
+          <button
+            className="button-secondary"
+            type="button"
+            disabled={chargement || ecriture}
+            onClick={() => void relire()}
+          >
+            {chargement ? "Actualisation…" : "Actualiser"}
+          </button>
+          <button
+            type="button"
+            disabled={chargement || ecriture}
+            onClick={() => setFormulaire(formulaire ? null : { ...VIDE })}
+          >
+            {formulaire ? "Fermer" : "Créer un forfait"}
+          </button>
+        </div>
       </div>
 
       {erreur ? <p className="notice warning" role="alert">{erreur}</p> : null}
@@ -396,7 +412,7 @@ export function AdminBillingFormules() {
       ) : null}
 
       {chargement && formules.length === 0 ? <Squelette lignes={4} colonnes={3} /> : null}
-      {!chargement && formules.length === 0 ? (
+      {!chargement && !erreur && formules.length === 0 ? (
         <EtatVide
           titre="Aucun forfait enregistré."
           description="Créez un forfait avec les tarifs et caractéristiques décidés par l’agence. Aucun tarif d’exemple n’est prérempli."
