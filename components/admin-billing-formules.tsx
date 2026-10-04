@@ -44,6 +44,7 @@ type Formulaire = {
   name: string;
   description: string;
   prix: string;
+  prixCreation: string;
   periode: "month" | "year";
   jours_essai: string;
   caracteristiques: string;
@@ -56,6 +57,7 @@ const VIDE: Formulaire = {
   name: "",
   description: "",
   prix: "",
+  prixCreation: "",
   periode: "month",
   jours_essai: "0",
   caracteristiques: "",
@@ -86,6 +88,10 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | 
       description: typeof ligne.description === "string" ? ligne.description : null,
       price_cents: ligne.price_cents,
       currency: typeof ligne.currency === "string" ? ligne.currency : "XOF",
+      setup_price_cents:
+        typeof ligne.setup_price_cents === "number" && Number.isSafeInteger(ligne.setup_price_cents)
+          ? ligne.setup_price_cents
+          : null,
       billing_interval: ligne.billing_interval,
       features: Array.isArray(ligne.features) ? ligne.features.filter((feature): feature is string => typeof feature === "string") : [],
       trial_days: typeof ligne.trial_days === "number" ? ligne.trial_days : 0,
@@ -134,6 +140,7 @@ function brouillonDepuis(formule: Formule): Formulaire {
     name: formule.name,
     description: formule.description ?? "",
     prix: String(formule.price_cents / 100),
+    prixCreation: formule.setup_price_cents == null ? "" : String(formule.setup_price_cents / 100),
     periode: formule.billing_interval,
     jours_essai: String(formule.trial_days),
     caracteristiques: formule.features.join("\n"),
@@ -187,14 +194,22 @@ export function AdminBillingFormules() {
     const nom = formulaire.name.trim();
     const code = formulaire.code.trim().toLowerCase();
     const prix = Number(formulaire.prix);
+    const prixCreation = formulaire.prixCreation.trim() === "" ? null : Number(formulaire.prixCreation);
     const jours = Number(formulaire.jours_essai);
     const caracteristiques = formulaire.caracteristiques
       .split(/\r?\n/)
       .map((ligne) => ligne.trim())
       .filter(Boolean);
 
-    if (!nom || !Number.isFinite(prix) || prix < 0 || !Number.isInteger(prix) || !Number.isInteger(jours)) {
-      setErreur("Vérifiez le nom, le prix entier en F CFA et le nombre de jours d’essai.");
+    if (
+      !nom ||
+      !Number.isFinite(prix) ||
+      prix < 0 ||
+      !Number.isInteger(prix) ||
+      (prixCreation !== null && (!Number.isFinite(prixCreation) || prixCreation < 0 || !Number.isInteger(prixCreation))) ||
+      !Number.isInteger(jours)
+    ) {
+      setErreur("Vérifiez le nom, les prix entiers en F CFA et le nombre de jours d’essai.");
       setEcriture(false);
       return;
     }
@@ -209,6 +224,7 @@ export function AdminBillingFormules() {
       code,
       name: nom,
       description: formulaire.description.trim(),
+      setup_price_cents: prixCreation === null ? null : Math.round(prixCreation * 100),
       price_cents: Math.round(prix * 100),
       billing_interval: formulaire.periode,
       trial_days: jours,
@@ -268,7 +284,7 @@ export function AdminBillingFormules() {
         <div>
           <h2>Forfaits de l’agence</h2>
           <p className="muted">
-            Les changements de tarif s’appliquent aux prochaines factures. Les factures émises gardent leur montant d’origine.
+            Les frais de création sont ponctuels et confirmés au devis; le prix par période est l’entretien récurrent. Les changements d’abonnement s’appliquent aux prochaines factures.
           </p>
         </div>
         <div className={styles.actions}>
@@ -326,7 +342,7 @@ export function AdminBillingFormules() {
               />
             </label>
             <label>
-              Prix par période (F CFA)
+              Entretien par période (F CFA)
               <input
                 required
                 type="number"
@@ -337,6 +353,20 @@ export function AdminBillingFormules() {
                 disabled={ecriture}
                 onChange={(event) => setFormulaire({ ...formulaire, prix: event.target.value })}
               />
+            </label>
+            <label>
+              Création du site, une fois (F CFA)
+              <input
+                type="number"
+                min={0}
+                max={1000000}
+                step={1}
+                value={formulaire.prixCreation}
+                disabled={ecriture}
+                onChange={(event) => setFormulaire({ ...formulaire, prixCreation: event.target.value })}
+                placeholder="Facultatif"
+              />
+              <small>Prix de référence ponctuel, confirmé au devis. Vide si aucun frais de création n’est publié.</small>
             </label>
             <label>
               Période
@@ -438,6 +468,11 @@ export function AdminBillingFormules() {
                   <code>{formule.code}</code>
                   {formule.description ? <p>{formule.description}</p> : null}
                   <p className="muted">Sites compatibles : {(formule.compatible_site_types ?? TYPES_SITE).map((type) => LIBELLES_TYPES_SITE[type]).join(", ")}</p>
+                  <p className="muted">
+                    Création du site : {formule.setup_price_cents == null
+                      ? "aucun frais publié"
+                      : `${new Intl.NumberFormat("fr-FR").format(formule.setup_price_cents / 100)} F CFA, une fois`}
+                  </p>
                   <p className={styles.prix}>
                     {/* `formaterTarif` porte le montant, la devise et la
                         periode, et dit « Inclus » pour une formule gratuite au

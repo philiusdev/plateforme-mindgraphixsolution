@@ -9,7 +9,7 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 | Système | Où | État |
 |---|---|---|
 | Plateforme MGS | Supabase `cfzkeffycmwcigznmjgj` et Vercel | Migration `202610070010` appliquée et testée ; le déploiement attend cette version et `/api/health` répond `ok`. |
-| Site vitrine MGS | `site-vitrine-mindgraphixsolution.vercel.app` | Déployé après ajout de la messagerie agence ↔ client ; `/api/health` répond `ok`. |
+| Site public MGS | `mindgraphixsolution.vercel.app` | Nom demandé; l'alias Vercel doit encore être rattaché au projet. L'ancien hôte `site-vitrine-mindgraphixsolution.vercel.app` reste le domaine actif pendant la transition. |
 | Royal Shop | `friperie-app.vercel.app` | Déployé après ajout de la messagerie agence ↔ client ; `/api/health` répond `ok`. |
 | MGS Account (Système B) | même projet | tables, RLS, déclencheurs appliqués et testés |
 | Espace client | site vitrine, `/espace-client` | **fonctionnel en développement et en production** (SMTP Gmail en place) |

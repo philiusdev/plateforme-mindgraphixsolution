@@ -179,7 +179,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Verifier la chaine devis, contrat, facture
+      - name: Verifier le catalogue public et la chaine de facturation
         run: |
           set -euo pipefail
 
@@ -206,6 +206,7 @@ jobs:
           # ce controle echoue donc si le job n'a rien deploye, ce qui est
           # correct — une chaine absente ne fonctionne pas.
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/chaine_agence.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/tarifs_creation_et_entretien.sql
 
   smtp:
     name: Configurer l'envoi d'emails

@@ -133,7 +133,7 @@ function refusDeLaBase(erreur: ErreurBase, parDefaut: string): { statut: number;
     return {
       statut: 503,
       message:
-        "La base ne permet pas encore de gérer les formules : la migration 202609290010_billing.sql doit être appliquée.",
+        "La base de facturation n’est pas à jour : appliquez les migrations de facturation, dont 202610110001_tarifs_creation_et_entretien.sql.",
       champ: null,
     };
   }
@@ -200,6 +200,10 @@ function lireFormule(brut: unknown): LigneFormule | null {
     code: ligne.code,
     name: ligne.name,
     description: typeof ligne.description === "string" && ligne.description ? ligne.description : null,
+    setup_price_cents:
+      typeof ligne.setup_price_cents === "number" && Number.isInteger(ligne.setup_price_cents)
+        ? ligne.setup_price_cents
+        : null,
     price_cents: ligne.price_cents,
     currency: typeof ligne.currency === "string" ? ligne.currency : DEVISE_PAR_DEFAUT,
     billing_interval: ligne.billing_interval,
@@ -379,6 +383,13 @@ const champsFormule = {
     ),
   name: texteSaisi(3, 120, "Le nom de la formule"),
   description: videCommeNull(texteSaisi(0, 2000, "La description de la formule", true)),
+  setup_price_cents: z
+    .number({ error: "Les frais de création doivent être un nombre." })
+    .int("Les frais de création doivent être un nombre entier de centimes.")
+    .min(0, "Les frais de création ne peuvent pas être négatifs.")
+    .max(PRIX_MAX_CENTS, "Frais de création trop élevés.")
+    .nullable()
+    .optional(),
   /**
    * Prix de liste, en centimes. Zero est admis : la base l'autorise et
    * `formaterTarif` l'affiche « Inclus » plutot que « 0 F CFA ».
@@ -470,6 +481,7 @@ function valeursFormule(charge: ChargeFormule) {
     code: charge.code,
     name: charge.name,
     description: charge.description,
+    setup_price_cents: charge.setup_price_cents ?? null,
     price_cents: charge.price_cents,
     billing_interval: charge.billing_interval,
     features: charge.caracteristiques,
@@ -560,7 +572,12 @@ export async function PATCH(request: Request) {
       cible_id: (creee as { id: string }).id,
       avant: null,
       apres: { ...valeurs, is_active: true, sort_order },
-      detail: { code: charge.code, prix_cents: charge.price_cents, periode: charge.billing_interval },
+      detail: {
+        code: charge.code,
+        frais_creation_cents: charge.setup_price_cents ?? null,
+        prix_cents: charge.price_cents,
+        periode: charge.billing_interval,
+      },
     });
     return NextResponse.json({ ok: true }, { status: 201 });
   }
@@ -600,7 +617,12 @@ export async function PATCH(request: Request) {
       // trace doit se lire sans aller chercher le reste de la ligne, et
       // `apres - avant` doit etre exactement ce qui a bouge.
       apres: { ...avant, ...valeurs },
-      detail: { code: charge.code, prix_cents: charge.price_cents, periode: charge.billing_interval },
+      detail: {
+        code: charge.code,
+        frais_creation_cents: charge.setup_price_cents ?? null,
+        prix_cents: charge.price_cents,
+        periode: charge.billing_interval,
+      },
     });
     return NextResponse.json({ ok: true });
   }

@@ -59,13 +59,13 @@ export async function GET(request: Request) {
     supabase
       .from("billing_subscriptions")
       .select(
-        "id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at,compatible_site_types)",
+        "id,status,provider,current_period_start,current_period_end,cancel_at_period_end,plan:billing_plans(id,code,name,description,setup_price_cents,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at,compatible_site_types)",
       )
       .eq("tenant_id", tenantId)
       .maybeSingle(),
     supabase
       .from("billing_plans")
-      .select("id,code,name,description,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at,compatible_site_types")
+      .select("id,code,name,description,setup_price_cents,price_cents,currency,billing_interval,features,trial_days,is_active,sort_order,created_at,compatible_site_types")
       .eq("is_active", true)
       .contains("compatible_site_types", typesClient)
       .order("sort_order", { ascending: true })
@@ -110,6 +110,7 @@ export async function GET(request: Request) {
       code: plan.code,
       name: plan.name,
       description: plan.description,
+      setup_price_cents: plan.setup_price_cents ?? null,
       price_cents: plan.price_cents,
       currency: plan.currency,
       billing_interval: plan.billing_interval,
@@ -141,6 +142,7 @@ export async function GET(request: Request) {
                   code: plan.code,
                   name: plan.name,
                   description: plan.description,
+                  setup_price_cents: plan.setup_price_cents ?? null,
                   price_cents: plan.price_cents,
                   currency: plan.currency,
                   billing_interval: plan.billing_interval,
