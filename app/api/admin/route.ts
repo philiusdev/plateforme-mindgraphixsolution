@@ -1236,6 +1236,32 @@ export async function PATCH(request: Request) {
     if (!avant) {
       return NextResponse.json({ error: "Abonnement introuvable." }, { status: 404 });
     }
+    if (payload.status === "active" || payload.status === "trialing") {
+      const { data: factureImpayee, error: erreurFacture } = await supabase
+        .from("billing_invoices")
+        .select("id,number")
+        .eq("tenant_id", avant.tenant_id)
+        .in("status", ["open", "uncollectible"])
+        .limit(1)
+        .maybeSingle();
+      if (erreurFacture) {
+        console.error("[mgs-admin] Factures impayees illisibles avant activation.", erreurFacture.message);
+        return NextResponse.json(
+          { error: "Impossible de vérifier les factures impayées de cet espace." },
+          { status: 503 },
+        );
+      }
+      if (factureImpayee) {
+        return NextResponse.json(
+          {
+            error: `Impossible d’activer l’abonnement : la facture ${factureImpayee.number} doit d’abord être réglée ou annulée.`,
+          },
+          { status: 409 },
+        );
+      }
+      valeurs.canceled_at = null;
+      valeurs.cancel_at_period_end = false;
+    }
     if (
       payload.current_period_end === null &&
       (payload.status === "active" || payload.status === "trialing")

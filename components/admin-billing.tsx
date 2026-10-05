@@ -905,7 +905,7 @@ export function AdminBillingPanel({
           <TableauDonnees
             lignes={abonnements}
             cleLigne={(a) => a.id}
-            resume={`${abonnements.length} abonnement(s) sur les espaces affichés.`}
+            resume={abonnements.length === 1 ? "abonnement sur les espaces affichés" : "abonnements sur les espaces affichés"}
             colonnes={[
               {
                 cle: "espace",
@@ -999,7 +999,7 @@ export function AdminBillingPanel({
                   const nom = a.tenant?.name ?? nomDe(a.tenant_id);
                   return (
                     <div className="actions">
-                      {a.status !== "active" && a.status !== "trialing" ? (
+                      {a.status !== "active" && a.status !== "trialing" && a.status !== "incomplete" ? (
                         <button
                           disabled={busy}
                           onClick={() =>
@@ -1013,6 +1013,9 @@ export function AdminBillingPanel({
                         >
                           Réactiver
                         </button>
+                      ) : null}
+                      {a.status === "incomplete" ? (
+                        <span className="muted">En attente du règlement initial</span>
                       ) : null}
                       {a.status !== "canceled" ? (
                         <button
