@@ -12,13 +12,34 @@ const schema = z.object({
   slug: z.string().trim().toLowerCase().min(2).max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
   site_name: z.string().trim().min(2).max(120),
   site_type: z.enum(TYPES_SITE),
+  admin_email: z.string().trim().toLowerCase().email().max(254),
   url: z.union([z.string().trim().max(2048), z.literal("")]).optional()
-    .refine((value) => !value || /^https?:\/\/[^/\s]+/i.test(value), "L’adresse doit commencer par http:// ou https://."),
+    .refine((value) => {
+      if (!value) return true;
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && !url.username && !url.password;
+      } catch {
+        return false;
+      }
+    }, "L’adresse existante doit être une URL HTTPS valide."),
   plan_id: z.string().uuid().optional().or(z.literal("")),
 });
 
 type ProvisionResult = { tenant_id?: string; site_id?: string };
 type SubscriptionResult = { resultat?: string; abonnement_id?: string; statut?: string; facture_id?: string | null };
+
+async function supprimerEspaceIncomplet(
+  admin: ReturnType<typeof getAdminClient>,
+  tenantId: string,
+): Promise<boolean> {
+  const { error } = await admin.from("tenants").delete().eq("id", tenantId);
+  if (error) {
+    console.error("[mgs-admin-provision] Nettoyage incomplet du site.", { tenant_id: tenantId });
+    return false;
+  }
+  return true;
+}
 
 export async function GET(request: Request) {
   const authorization = await requirePlatformAdmin(request, "lecture");
@@ -26,7 +47,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await getAdminClient()
     .from("billing_plans")
-    .select("id,name,price_cents,currency,billing_interval,compatible_site_types")
+    .select("id,name,setup_price_cents,price_cents,currency,billing_interval,compatible_site_types")
     .eq("is_active", true)
     .order("sort_order", { ascending: true });
   if (error) {
@@ -96,11 +117,10 @@ export async function POST(request: Request) {
     });
     const result = (Array.isArray(started) ? started[0] : started) as SubscriptionResult | null;
     if (startError || !result?.abonnement_id || !result.statut || !["cree", "existant"].includes(result.resultat ?? "")) {
-      const { error: cleanupError } = await admin.from("tenants").delete().eq("id", provision.tenant_id);
-      if (cleanupError) console.error("[mgs-admin-provision] Nettoyage incomplet du site.", { tenant_id: provision.tenant_id, site_id: provision.site_id });
+      const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
       const code = (result as { resultat?: string } | null)?.resultat;
       return NextResponse.json(
-        { error: cleanupError
+        { error: !nettoyageReussi
           ? "Le provisionnement n’a pas abouti et nécessite une vérification administrateur avant tout nouvel essai."
           : code === "type_site_incompatible"
             ? "Ce forfait n’est pas compatible avec le type du site. Aucun site n’a été créé."
@@ -109,6 +129,100 @@ export async function POST(request: Request) {
       );
     }
     subscription = { id: result.abonnement_id, status: result.statut, invoice_id: result.facture_id ?? null };
+  }
+
+  const { data: utilisateurExistant, error: erreurRecherche } = await admin.rpc("user_id_par_email", {
+    p_email: input.admin_email,
+  });
+  if (erreurRecherche) {
+    console.error("[mgs-admin-provision] Recherche du compte responsable impossible.", erreurRecherche.message);
+    const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
+    return NextResponse.json(
+      { error: nettoyageReussi
+        ? "Le compte responsable n’a pas pu être vérifié. Aucun client n’a été créé."
+        : "La vérification du responsable a échoué et le site nécessite une vérification administrateur." },
+      { status: 503 },
+    );
+  }
+
+  let userId: string | null = typeof utilisateurExistant === "string" ? utilisateurExistant : null;
+  let existingAccount = userId !== null;
+  let invitationSent = false;
+  if (!userId) {
+    const invitation = input.url
+      ? await admin.auth.admin.inviteUserByEmail(input.admin_email, {
+          redirectTo: `https://plateforme-mindgraphixsolution.vercel.app/auth/site-callback?site_id=${encodeURIComponent(provision.site_id)}`,
+        })
+      : null;
+    if (!invitation || invitation.error) {
+      if (invitation?.error) {
+        console.error("[mgs-admin-provision] Invitation du responsable impossible.", invitation.error.message);
+      }
+      const { data: utilisateurConcurrent, error: erreurNouvelleRecherche } = await admin.rpc("user_id_par_email", {
+        p_email: input.admin_email,
+      });
+      if (erreurNouvelleRecherche) {
+        console.error("[mgs-admin-provision] Nouvelle recherche du compte responsable impossible.", erreurNouvelleRecherche.message);
+        const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
+        return NextResponse.json(
+          { error: nettoyageReussi
+            ? "Le compte responsable n’a pas pu être vérifié. Aucun client n’a été conservé."
+            : "Le compte responsable n’a pas pu être vérifié et le site nécessite une vérification administrateur." },
+          { status: 503 },
+        );
+      }
+      if (typeof utilisateurConcurrent === "string") {
+        userId = utilisateurConcurrent;
+        existingAccount = true;
+      } else {
+        const { data: cree, error: erreurCreation } = await admin.auth.admin.createUser({
+          email: input.admin_email,
+          email_confirm: false,
+        });
+        if (erreurCreation || !cree.user) {
+          console.error("[mgs-admin-provision] Création du compte responsable impossible.", erreurCreation?.message);
+          const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
+          return NextResponse.json(
+            { error: nettoyageReussi
+              ? "Le compte responsable n’a pas pu être créé. Aucun client n’a été conservé."
+              : "Le compte responsable n’a pas pu être créé et le site nécessite une vérification administrateur." },
+            { status: 503 },
+          );
+        }
+        userId = cree.user.id;
+      }
+    } else {
+      userId = invitation.data.user?.id ?? null;
+      invitationSent = userId !== null;
+    }
+  }
+
+  if (!userId) {
+    console.error("[mgs-admin-provision] L’authentification n’a pas renvoyé l’identifiant du responsable.");
+    const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
+    return NextResponse.json(
+      { error: nettoyageReussi
+        ? "Le compte responsable n’a pas pu être relié. Aucun client n’a été conservé."
+        : "Le compte responsable n’a pas pu être relié et le site nécessite une vérification administrateur." },
+      { status: 503 },
+    );
+  }
+
+  const { error: erreurRattachement } = await admin
+    .from("tenant_memberships")
+    .upsert(
+      { tenant_id: provision.tenant_id, user_id: userId, role: "admin" },
+      { onConflict: "tenant_id,user_id" },
+    );
+  if (erreurRattachement) {
+    console.error("[mgs-admin-provision] Rattachement du responsable impossible.", erreurRattachement.message);
+    const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
+    return NextResponse.json(
+      { error: nettoyageReussi
+        ? "Le responsable n’a pas pu être relié au client. Aucun site n’a été conservé."
+        : "Le responsable n’a pas pu être relié et le site nécessite une vérification administrateur." },
+      { status: 503 },
+    );
   }
 
   await journaliserAction(admin, authorization.email, {
@@ -125,7 +239,14 @@ export async function POST(request: Request) {
       subscription_id: subscription?.id ?? null,
       subscription_status: subscription?.status ?? null,
     },
-    detail: { tenant_slug: input.slug, plan_id: input.plan_id || null },
+    detail: {
+      tenant_slug: input.slug,
+      plan_id: input.plan_id || null,
+      admin_email: input.admin_email,
+      user_id: userId,
+      invitation_sent: invitationSent,
+      existing_account: existingAccount,
+    },
   });
 
   return NextResponse.json({
@@ -133,6 +254,11 @@ export async function POST(request: Request) {
     tenant_id: provision.tenant_id,
     site_id: provision.site_id,
     subscription,
+    client_access: {
+      email: input.admin_email,
+      invitation_sent: invitationSent,
+      existing_account: existingAccount,
+    },
     credential: { key: keyId, secret },
   }, { status: 201, headers: { "cache-control": "no-store, private" } });
 }

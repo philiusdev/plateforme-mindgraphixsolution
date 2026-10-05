@@ -924,7 +924,12 @@ export function AdminDashboard() {
         Mon agence
       </button>
 
-      <footer className="dashboard-footer">Console d’administration MindGraphixSolution</footer>
+      <footer className="dashboard-footer">
+        Console d’administration · Créé par{" "}
+        <a href="https://site-vitrine-mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
+          Mind Graphix Solution
+        </a>
+      </footer>
     </main>
   );
 }

@@ -363,6 +363,8 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .switch input:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .dashboard-footer { padding: 14px 0; color: var(--muted); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
+.dashboard-footer a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.dashboard-footer a:hover { color: var(--primary-vif); }
 
 /* ---------- Animations ---------- */
 

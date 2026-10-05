@@ -416,7 +416,7 @@ export const ETATS_SITE = [
 export const ETATS_ESPACE = [
   { valeur: "", libelle: "Tous les états" },
   { valeur: "active", libelle: "Actif" },
-  { valeur: "suspended", libelle: "Suspendu" },
+  { valeur: "suspended", libelle: "Clôturé · archivé" },
 ];
 
 /**

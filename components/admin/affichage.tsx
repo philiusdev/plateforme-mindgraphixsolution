@@ -65,7 +65,9 @@ export function etatSiteBadge(site: Site) {
 
 /** Etat d'un espace : deux valeurs, parce que la base n'en connait que deux. */
 export function etatEspaceBadge(statut: string) {
-  return statut === "active" ? <Badge ton="vert">Actif</Badge> : <Badge ton="orange">Suspendu</Badge>;
+  return statut === "active"
+    ? <Badge ton="vert">Actif</Badge>
+    : <Badge ton="orange">Clôturé · archivé</Badge>;
 }
 
 /**

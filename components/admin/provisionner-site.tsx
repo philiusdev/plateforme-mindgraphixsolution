@@ -8,6 +8,7 @@ type Plan = {
   id: string;
   name: string;
   price_cents: number;
+  setup_price_cents: number | null;
   currency: string;
   billing_interval: "month" | "year";
   compatible_site_types: TypeSite[];
@@ -25,6 +26,7 @@ type Deploiement = {
   already_configured?: boolean;
 };
 type ParametresDeploiement = { site_name: string; admin_email: string };
+type AccesClient = { email: string; invitation_sent: boolean; existing_account: boolean };
 
 type VerificationDeploiement = {
   github_token: boolean;
@@ -54,11 +56,13 @@ const LIBELLES_VERIFICATION: Record<keyof VerificationDeploiement, string> = {
 export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void }) {
   const [name, setName] = useState("");
   const [siteName, setSiteName] = useState("");
+  const [siteUrl, setSiteUrl] = useState("");
   const [slug, setSlug] = useState("");
   const [siteType, setSiteType] = useState<TypeSite>("custom");
   const [planId, setPlanId] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [credential, setCredential] = useState<Credential | null>(null);
+  const [accesClient, setAccesClient] = useState<AccesClient | null>(null);
   const [deploiement, setDeploiement] = useState<Deploiement | null>(null);
   const [deploiementAReprendre, setDeploiementAReprendre] = useState(false);
   const [parametresDeploiement, setParametresDeploiement] = useState<ParametresDeploiement | null>(null);
@@ -193,8 +197,8 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
     setError(null);
     setDeploiement(null);
     setSubscriptionLabel("");
-    if (creerProjet && !adminEmail.trim()) {
-      setError("Indiquez l’adresse e-mail de l’administrateur du nouveau site.");
+    if (!adminEmail.trim()) {
+      setError("Indiquez l’adresse e-mail du responsable client.");
       setBusy(false);
       return;
     }
@@ -206,7 +210,9 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           name: name.trim(),
           slug: slug.trim(),
           site_name: siteName.trim(),
+          url: siteUrl.trim(),
           site_type: siteType,
+          admin_email: adminEmail.trim().toLowerCase(),
           ...(planId ? { plan_id: planId } : {}),
         }),
       });
@@ -215,10 +221,18 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
       if (typeof data?.credential?.key !== "string" || typeof data?.credential?.secret !== "string") {
         throw new Error("Le site est créé, mais les identifiants n’ont pas été renvoyés. Vérifiez le journal d’administration.");
       }
+      if (
+        typeof data?.client_access?.email !== "string"
+        || typeof data.client_access.invitation_sent !== "boolean"
+        || typeof data.client_access.existing_account !== "boolean"
+      ) {
+        throw new Error("Le site existe, mais l’accès du client n’a pas été confirmé. Vérifiez le registre des membres avant de recommencer.");
+      }
       const nouvelleCredential: Credential = {
         ...data.credential,
         site_id: data.site_id,
       };
+      setAccesClient(data.client_access);
       setCredential(nouvelleCredential);
       const parametres = {
         site_name: siteName.trim(),
@@ -257,6 +271,27 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
     } catch {
       setError("Copie automatique indisponible : sélectionnez les identifiants et copiez-les manuellement.");
     }
+  }
+
+  function commencerNouveauClient() {
+    if (!credential || busy) return;
+    if (!copied && !window.confirm("Le secret ne pourra plus être récupéré après cette action. Avez-vous enregistré les identifiants du client ?")) {
+      return;
+    }
+    setName("");
+    setSiteName("");
+    setSiteUrl("");
+    setSlug("");
+    setSiteType("custom");
+    setPlanId("");
+    setCredential(null);
+    setAccesClient(null);
+    setDeploiement(null);
+    setDeploiementAReprendre(false);
+    setParametresDeploiement(null);
+    setSubscriptionLabel("");
+    setError(null);
+    setCopied(false);
   }
 
   return (
@@ -307,6 +342,10 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
         <label>Nom du site
           <input required minLength={2} maxLength={120} value={siteName} onChange={(event) => setSiteName(event.target.value)} />
         </label>
+        <label>Adresse publique existante (facultatif)
+          <input type="url" inputMode="url" value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://exemple.com" />
+          <small>Indiquez uniquement une adresse HTTPS déjà en ligne. Laissez vide pour un nouveau projet ou un site encore en préparation.</small>
+        </label>
         <label>Type de site
           <select value={siteType} onChange={(event) => {
             setSiteType(event.target.value as TypeSite);
@@ -335,12 +374,10 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           />
           Créer le dépôt GitHub et le projet Vercel, configurer les accès, puis lancer le déploiement générique
         </label>
-        {creerProjet && deploiementWebAutorise ? (
-          <label>Administrateur du nouveau site
-            <input type="email" autoComplete="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} placeholder="admin@exemple.com" />
-            <small>Une invitation sera envoyée après la création. Cette adresse sera autorisée sur l’espace agence du site.</small>
-          </label>
-        ) : null}
+        <label>Adresse e-mail du responsable client
+          <input type="email" autoComplete="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} placeholder="responsable@exemple.com" />
+          <small>Cette adresse est reliée à l’espace client avec le rôle administrateur. Une invitation de connexion est envoyée si aucun compte n’existe encore.</small>
+        </label>
         {!deploiementPret && verificationDeploiement ? (
           <div className="notice warning" role="status">
             <strong>Prérequis du déploiement automatique</strong>
@@ -359,7 +396,14 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
             <option value="">Ne pas associer de forfait</option>
             {plansCompatibles.map((plan) => (
               <option key={plan.id} value={plan.id}>
-                {plan.name} · {new Intl.NumberFormat("fr-FR", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price_cents / 100)} / {plan.billing_interval === "month" ? "mois" : "an"}
+                {plan.name} · {plan.setup_price_cents === null
+                  ? "création sur devis"
+                  : plan.setup_price_cents === 0
+                    ? "création incluse"
+                    : `${new Intl.NumberFormat("fr-FR", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.setup_price_cents / 100)} création`}
+                {" · "}
+                {new Intl.NumberFormat("fr-FR", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price_cents / 100)}
+                {" / "}{plan.billing_interval === "month" ? "mois" : "an"}
               </option>
             ))}
           </select>
@@ -373,6 +417,14 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
         <section className="notice success" aria-labelledby="site-credential-title">
           <h3 id="site-credential-title">{deploiement ? "Projet créé et déploiement lancé" : deploiementAReprendre ? "Espace créé — configuration du projet à terminer" : "Site créé — copiez ces secrets maintenant"}</h3>
           <p>{subscriptionLabel}</p>
+          {accesClient ? (
+            <p>
+              Accès client relié à {accesClient.email}.{" "}
+              {accesClient.invitation_sent
+                ? "Invitation de connexion envoyée."
+                : "Compte client rattaché. Le responsable pourra se connecter depuis le site avec son lien e-mail habituel."}
+            </p>
+          ) : null}
           {deploiementAReprendre ? (
             <p>
               Le client et son site existent déjà. Ne relancez pas le provisionnement; utilisez le bouton ci-dessous pour reprendre la création du projet avec les identifiants affichés.
@@ -393,17 +445,23 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
             </p>
           ) : null}
           {deploiement ? (
-            <p>{deploiement.already_configured
-              ? "Le projet était déjà configuré. Vérifiez si l’invitation a été reçue lors de la première tentative."
-              : deploiement.invitation_sent
-              ? `Invitation envoyée à ${adminEmail}. Le lien de connexion passera par le relais sécurisé MGS.`
-              : `Le site est prêt. Si ${adminEmail} possède déjà un compte partagé, il peut demander un code e-mail; sinon vérifiez l’invitation Supabase.`}</p>
+            <p>
+              {deploiement.already_configured
+                ? "Le projet était déjà configuré."
+                : "Le projet est prêt et son premier déploiement est lancé."}{" "}
+              {accesClient?.invitation_sent
+                ? `L’invitation de connexion a été envoyée à ${adminEmail}.`
+                : `Le compte ${adminEmail} est déjà rattaché; son responsable peut se connecter avec son lien e-mail habituel.`}
+            </p>
           ) : null}
           <label>Configuration privée du projet client
             <textarea readOnly rows={3} value={`MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`} onFocus={(event) => event.currentTarget.select()} />
           </label>
           <button type="button" onClick={() => void copier()}>{copied ? "Copié" : "Copier les identifiants"}</button>
           <p>Ne placez jamais ces valeurs dans le navigateur, le dépôt Git ou des journaux publics. La clé secrète ne peut pas être récupérée après fermeture de cette page ; utilisez « Renouveler les clés » si nécessaire.</p>
+          <button className="button-secondary" type="button" onClick={commencerNouveauClient}>
+            Effacer ce secret et créer un autre client
+          </button>
         </section>
       ) : null}
       </div>

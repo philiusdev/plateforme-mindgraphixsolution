@@ -205,7 +205,7 @@ export function PanneauAdmins({
       cle: "etat",
       titre: "État",
       rendu: (espace) => (
-        espace.status === "active" ? <Badge ton="vert">Actif</Badge> : <Badge ton="orange">Suspendu</Badge>
+        espace.status === "active" ? <Badge ton="vert">Actif</Badge> : <Badge ton="orange">Clôturé · archivé</Badge>
       ),
     },
     {
