@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase-admin";
-import { siteEstActif, FENETRE_ACTIVITE_MS, DUREE_VALIDITE_PROBE_MS } from "@/lib/site-availability";
+import {
+  siteEstActif,
+  urlEstTestable,
+  FENETRE_ACTIVITE_MS,
+  DUREE_VALIDITE_PROBE_MS,
+} from "@/lib/site-availability";
 import {
   statutSante,
   codeHttpSante,
@@ -508,7 +513,7 @@ export async function GET() {
     // Au journal, jamais dans la reponse : la route est publique (voir en tete).
     console.error("[mgs-sante] Comptage des boutiques indisponible.", comptage.error.message);
   }
-  // Ce qui suit (`injoignables`, `sans_adresse`, `tests_perimes`, `inactives`)
+  // Ce qui suit (`injoignables`, `sans_adresse`, `non_verifies`, `tests_perimes`, `inactives`)
   // se lit sur l'echantillon de 200 lignes, donc sur un echantillon et non sur
   // la totalite des boutiques. Le plafond le dit ici plutot que de le laisser
   // croire : ces quatre nombres sont exacts, mais parmi 200 boutiques, et
@@ -516,7 +521,10 @@ export async function GET() {
   const liste = sites ?? [];
   const maintenant = Date.now();
   const injoignables = liste.filter((site) => site.reachable === false).length;
-  const inconnus = liste.filter((site) => site.reachable === null).length;
+  const sansAdresse = liste.filter((site) => !urlEstTestable(site.url)).length;
+  const nonVerifies = liste.filter(
+    (site) => site.reachable === null && urlEstTestable(site.url),
+  ).length;
   // Un test de joignabilite non renouvele ne rend pas le chiffre faux, il le
   // rend ancien. On le compte donc comme une mesure de la freshness, sans le
   // confondre avec une panne : les probes sont rafraichies par la console a
@@ -534,15 +542,16 @@ export async function GET() {
     // ne dit rien de l'etat de la plateforme, qui continue de repondre : c'est
     // ce qui la distingue d'une panne, et la raison pour laquelle le statut
     // s'arrete a « degrade ».
-    ok: erreurSites ? false : injoignables === 0 && inconnus === 0,
+    ok: erreurSites ? false : injoignables === 0 && sansAdresse === 0 && nonVerifies === 0,
     severite: "a_surveiller",
     detail: erreurSites
       ? "lecture impossible"
-      : injoignables || inconnus
+      : injoignables || sansAdresse || nonVerifies
         ? [
             injoignables ? `${injoignables} injoignable(s)` : null,
-            inconnus ? `${inconnus} sans adresse connue` : null,
-            testsPerimes ? "test a renouveler" : null,
+            sansAdresse ? `${sansAdresse} sans adresse publique testable` : null,
+            nonVerifies ? `${nonVerifies} sans mesure de joignabilité` : null,
+            testsPerimes ? `${testsPerimes} test(s) de joignabilité à renouveler` : null,
           ]
             .filter(Boolean)
             .join(", ")
@@ -579,7 +588,7 @@ export async function GET() {
       // d'effet sur le statut.
       sites: erreurSites
         ? null
-        : { total, injoignables, sans_adresse: inconnus, tests_perimes: testsPerimes },
+        : { total, injoignables, sans_adresse: sansAdresse, non_verifies: nonVerifies, tests_perimes: testsPerimes },
       activite:
         inactives === null
           ? null
