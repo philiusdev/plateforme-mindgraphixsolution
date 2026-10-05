@@ -5,6 +5,7 @@ import {
   urlEstTestable,
   FENETRE_ACTIVITE_MS,
   DUREE_VALIDITE_PROBE_MS,
+  enregistrerProbes,
 } from "@/lib/site-availability";
 import {
   statutSante,
@@ -195,6 +196,7 @@ const TABLES_ROYAL_SHOP = [
 // nombres d'inactifs ne peuvent pas diverger.
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 15;
 
 const FENETRE_ACTIVITE_MINUTES = Math.round(FENETRE_ACTIVITE_MS / 60_000);
 
@@ -479,10 +481,9 @@ export async function GET() {
 
   // 5. Les boutiques repondent-elles reellement ?
   //
-  // La sonde ne lance pas de test : un test peut mettre 8 secondes par boutique,
-  // et une page d'etat qui met 16 secondes a repondre ne sert a rien pendant un
-  // incident. Elle lit le resultat du dernier test enregistre par la console
-  // (migration 202609290013), et se contente de dire quand il est trop vieux.
+  // La sonde actualise elle-meme ses mesures. Sinon les sites sans visite
+  // recente restent « inconnus » tant que personne n'ouvre le tableau de bord,
+  // ce qui degrade artificiellement l'etat de la plateforme.
   //
   // Elle ne confond plus activite et disponibilite : `joignable` vient du test de
   // l'adresse publique, `inactif` d'une absence d'appel recent. Une boutique
@@ -503,7 +504,7 @@ export async function GET() {
     supabase.from("sites").select("id,url,probed_at,reachable,last_seen_at").limit(200),
     supabase.from("sites").select("id", { count: "exact", head: true }),
   ]);
-  const sites = echantillon.data;
+  let sites = echantillon.data;
   const erreurSites = echantillon.error;
   // Un total illisible se dit `null`, comme le reste de la reponse le fait deja
   // pour ses mesures : mieux vaut absent que faux. Reprendre `liste.length`
@@ -519,10 +520,37 @@ export async function GET() {
   // croire : ces quatre nombres sont exacts, mais parmi 200 boutiques, et
   // 10 000 boutiques en font 200 fois plus. Seul `total` est un compte exact.
   const liste = sites ?? [];
+  let erreurProbe: string | null = null;
+  if (!erreurSites && liste.length > 0) {
+    try {
+      const probes = await enregistrerProbes(
+        liste.map((site) => ({
+          id: site.id,
+          url: site.url,
+          probed_at: site.probed_at,
+          reachable: site.reachable,
+        })),
+      );
+      const parSite = new Map(probes.map((probe) => [probe.siteId, probe]));
+      sites = liste.map((site) => {
+        const probe = parSite.get(site.id);
+        if (!probe) return site;
+        return {
+          ...site,
+          probed_at: probe.testeAt,
+          reachable: probe.etat === "joignable" ? true : probe.etat === "injoignable" ? false : null,
+        };
+      });
+    } catch (erreur) {
+      erreurProbe = erreur instanceof Error ? erreur.message : "erreur inconnue";
+      console.error("[mgs-sante] Actualisation des probes impossible.", erreurProbe);
+    }
+  }
+  const sitesMesures = sites ?? [];
   const maintenant = Date.now();
-  const injoignables = liste.filter((site) => site.reachable === false).length;
-  const sansAdresse = liste.filter((site) => !urlEstTestable(site.url)).length;
-  const nonVerifies = liste.filter(
+  const injoignables = sitesMesures.filter((site) => site.reachable === false).length;
+  const sansAdresse = sitesMesures.filter((site) => !urlEstTestable(site.url)).length;
+  const nonVerifies = sitesMesures.filter(
     (site) => site.reachable === null && urlEstTestable(site.url),
   ).length;
   // Un test de joignabilite non renouvele ne rend pas le chiffre faux, il le
@@ -531,7 +559,7 @@ export async function GET() {
   // chaque ouverture, et la sonde refuse deliberement de tester (voir ci-dessus).
   // En faire un « degrade » recreerait l'alarme que cette route corrige, pour une
   // raison qui n'est meme pas un defaut.
-  const testsPerimes = liste.filter(
+  const testsPerimes = sitesMesures.filter(
     (site) => site.url && (!site.probed_at || maintenant - Date.parse(site.probed_at) > DUREE_VALIDITE_PROBE_MS),
   ).length;
   verifications.push({
@@ -542,11 +570,15 @@ export async function GET() {
     // ne dit rien de l'etat de la plateforme, qui continue de repondre : c'est
     // ce qui la distingue d'une panne, et la raison pour laquelle le statut
     // s'arrete a « degrade ».
-    ok: erreurSites ? false : injoignables === 0 && sansAdresse === 0 && nonVerifies === 0,
+    ok: erreurSites
+      ? false
+      : !erreurProbe && injoignables === 0 && sansAdresse === 0 && nonVerifies === 0,
     severite: "a_surveiller",
     detail: erreurSites
       ? "lecture impossible"
-      : injoignables || sansAdresse || nonVerifies
+      : erreurProbe
+        ? "actualisation des tests impossible"
+        : injoignables || sansAdresse || nonVerifies
         ? [
             injoignables ? `${injoignables} injoignable(s)` : null,
             sansAdresse ? `${sansAdresse} sans adresse publique testable` : null,
@@ -565,7 +597,7 @@ export async function GET() {
   // boutiques joignables, avec la meme definition que `idle_sites` du tableau de
   // bord (joignable ET sans appel recent), pour que les deux pages racontent la
   // meme chose.
-  const joignables = liste.filter((site) => site.reachable === true);
+  const joignables = sitesMesures.filter((site) => site.reachable === true);
   const inactives = erreurSites
     ? null
     : joignables.filter((site) => !siteEstActif(site.last_seen_at, maintenant)).length;
