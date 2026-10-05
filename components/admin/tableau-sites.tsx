@@ -195,7 +195,7 @@ export function PanneauSites({
    * ce type n'aurait jamais de projet a creer depuis cet ecran.
    */
   function projetPossible(site: Site): boolean {
-    return site.deploiement === null && site.site_type !== "application";
+    return site.deploiement === null && !site.url && site.site_type !== "application";
   }
 
   const colonnes: ColonneTableau<Site>[] = [
