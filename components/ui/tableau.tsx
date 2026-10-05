@@ -18,10 +18,9 @@ import type { ReactElement, ReactNode } from "react";
  * `scope="col"` relie chaque cellule a son en-tete quand le tableau n'a pas
  * d'en-tete de ligne.
  *
- * Le resume est annonce deux fois, et c'est volontaire : une fois comme nom
- * accessible du tableau (legende), une fois dans une region `role="status"`
- * montee des le premier rendu. Une region montee apres coup ne dit rien a un
- * lecteur d'ecran ; il faut qu'elle soit deja la quand la liste change.
+ * La legende nomme le tableau et son contenu. La region `role="status"` annonce
+ * seulement le nombre de lignes, afin que le changement de liste soit annonce
+ * sans repeter le resume entier.
  */
 
 /** Les quatre tons de la palette MGS, plus le neutre des pastilles. */
@@ -61,9 +60,7 @@ export function TableauDonnees<Ligne>({
   resume?: string;
   children?: ReactNode; // rendu quand lignes.length === 0
 }): ReactElement {
-  const compte = resume
-    ? `${lignes.length} ${resume}.`
-    : `${lignes.length} ligne${lignes.length > 1 ? "s" : ""}.`;
+  const compte = `${lignes.length} ligne${lignes.length === 1 ? "" : "s"} affichée${lignes.length === 1 ? "" : "s"}.`;
 
   return (
     <div className="ui-tableau">

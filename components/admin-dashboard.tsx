@@ -516,20 +516,22 @@ export function AdminDashboard() {
   );
 
   /**
-   * Le choix de la methode ne se deduit PAS de la presence d'un `id` : c'est le
-   * `kind` qui le dit. Le deduire de l'identifiant rendait le reglage de
-   * facturation injoignable : il n'a pas d'identifiant propre, donc il partait en
-   * POST, alors que le serveur ne l'accepte qu'en PATCH. Le bouton etait refuse a
-   * chaque clic, sans message.
+   * Les kinds a creation unique sont des POST. Les autres sont des PATCH, sauf
+   * les offres et abonnements qui utilisent le meme kind a la creation et a la
+   * modification : leur presence d'un identifiant distingue les deux schemas.
    *
-   * La regle est deduite des schemas serveur eux-memes : `announcement` et
-   * `site_admin` n'existent que dans `createSchema`. `offer` existe dans les
-   * deux, et se distingue alors par son `id`. Les autres kinds sont des
-   * modifications, avec ou sans identifiant.
+   * Le schema serveur reste la source de verite : `billing_subscription` sans
+   * `id` contient `tenant_id` et `plan_id`, donc doit passer par createSchema.
    */
   function methodeDe(corps: Record<string, unknown>): "POST" | "PATCH" {
     const kind = String(corps.kind ?? "");
-    return KINDS_CREATION_UNIQUE.has(kind) || (kind === "offer" && !corps.id) ? "POST" : "PATCH";
+    return (
+      KINDS_CREATION_UNIQUE.has(kind) ||
+      (kind === "offer" && !corps.id) ||
+      (kind === "billing_subscription" && !corps.id)
+    )
+      ? "POST"
+      : "PATCH";
   }
 
   /** Sections a relire apres une ecriture de ce `kind`. */

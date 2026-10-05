@@ -760,18 +760,12 @@ export function AdminBillingPanel({
   /**
    * Une ecriture, son resultat, et rien de plus.
    *
-   * `onAction` repond vrai ou faux et le tableau de bord affiche deja le mot du
-   * serveur, mot pour mot, dans son bandeau de messages. L'echec est donc
-   * annonce ici comme un echec — avec l'operation nommee — plutot que masque :
-   * un panneau qui Pretend avoir emis une facture quand l'ecriture a echoue est
-   * le pire des deux.
+   * `onAction` affiche deja le motif serveur dans le bandeau global. Ne pas
+   * repeter un deuxieme message local : plusieurs alertes identiques masquent
+   * l'erreur utile au lieu de la clarifier.
    */
-  async function ecrire(body: Record<string, unknown>, libelle: string) {
-    const ok = await onAction(body);
-    if (!ok) {
-      avertir(`${libelle} n’a pas abouti. Le motif renvoyé par le serveur est affiché en haut de la console.`, "rouge");
-    }
-    return ok;
+  async function ecrire(body: Record<string, unknown>) {
+    return onAction(body);
   }
 
   /** Remplace un choix d'espace par un autre, et se montre si personne ne le voit. */
@@ -823,32 +817,23 @@ export function AdminBillingPanel({
     setEnCours(true);
     try {
       if (operation.genre === "resilier") {
-        await ecrire(
-          {
-            kind: "billing_subscription",
-            id: operation.id,
-            status: "canceled",
-            current_period_end: null,
-          },
-          `La résiliation de l’abonnement de ${operation.nom}`,
-        );
+        await ecrire({
+          kind: "billing_subscription",
+          id: operation.id,
+          status: "canceled",
+          current_period_end: null,
+        });
       }
       if (operation.genre === "encaisser") {
-        await ecrire(
-          {
-            kind: "billing_invoice",
-            id: operation.id,
-            status: "paid",
-            paid_at: new Date().toISOString(),
-          },
-          `L’encaissement de la facture ${operation.numero}`,
-        );
+        await ecrire({
+          kind: "billing_invoice",
+          id: operation.id,
+          status: "paid",
+          paid_at: new Date().toISOString(),
+        });
       }
       if (operation.genre === "couper_acces") {
-        await ecrire(
-          { kind: "billing_settings", id: ID_LIGNE_REGLAGES, require_active_subscription: true },
-          "L’activation de la coupure d’accès",
-        );
+        await ecrire({ kind: "billing_settings", id: ID_LIGNE_REGLAGES, require_active_subscription: true });
       }
     } finally {
       setEnCours(false);
@@ -905,7 +890,7 @@ export function AdminBillingPanel({
           <TableauDonnees
             lignes={abonnements}
             cleLigne={(a) => a.id}
-            resume={abonnements.length === 1 ? "abonnement sur les espaces affichés" : "abonnements sur les espaces affichés"}
+            resume={`${abonnements.length} ${abonnements.length === 1 ? "abonnement" : "abonnements"} sur les espaces affichés`}
             colonnes={[
               {
                 cle: "espace",
@@ -1130,16 +1115,13 @@ export function AdminBillingPanel({
               avertir("Choisissez un espace et une offre.");
               return;
             }
-            const ok = await ecrire(
-              {
-                kind: "billing_subscription",
-                tenant_id: espaceChoisi.id,
-                plan_id: planId,
-                grace_days: Number(grace) || 0,
-                status: "active",
-              },
-              "La création de l’abonnement",
-            );
+            const ok = await ecrire({
+              kind: "billing_subscription",
+              tenant_id: espaceChoisi.id,
+              plan_id: planId,
+              grace_days: Number(grace) || 0,
+              status: "active",
+            });
             if (ok) {
               setPlanId("");
               setGrace("0");

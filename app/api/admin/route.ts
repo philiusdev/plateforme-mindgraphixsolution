@@ -1266,7 +1266,8 @@ export async function PATCH(request: Request) {
       payload.current_period_end === null &&
       (payload.status === "active" || payload.status === "trialing")
     ) {
-      const intervalle = avant.plan?.[0]?.billing_interval;
+      const plan = Array.isArray(avant.plan) ? avant.plan[0] : avant.plan;
+      const intervalle = plan?.billing_interval;
       if (intervalle !== "month" && intervalle !== "year") {
         return NextResponse.json(
           { error: "Impossible de réactiver cet abonnement : son offre de facturation est introuvable." },
