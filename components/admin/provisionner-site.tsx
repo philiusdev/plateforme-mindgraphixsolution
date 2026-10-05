@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
+
+import type { DemandeConfirmation } from "./etats";
 
 type TypeSite = "boutique" | "vitrine" | "application" | "custom";
 type Plan = {
@@ -37,6 +39,12 @@ type VerificationDeploiement = {
   shared_auth_callback: boolean;
 };
 
+type Props = {
+  onProvisioned: () => void;
+  /** La boite de confirmation de l'ecran, pas `window.confirm`. */
+  confirmer: (demande: DemandeConfirmation) => void;
+};
+
 const LIBELLES: Record<TypeSite, string> = {
   boutique: "Boutique e-commerce",
   vitrine: "Site vitrine",
@@ -53,7 +61,7 @@ const LIBELLES_VERIFICATION: Record<keyof VerificationDeploiement, string> = {
   shared_auth_callback: "Relais d’authentification",
 };
 
-export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void }) {
+export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
   const [name, setName] = useState("");
   const [siteName, setSiteName] = useState("");
   const [siteUrl, setSiteUrl] = useState("");
@@ -66,56 +74,73 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
   const [deploiement, setDeploiement] = useState<Deploiement | null>(null);
   const [deploiementAReprendre, setDeploiementAReprendre] = useState(false);
   const [parametresDeploiement, setParametresDeploiement] = useState<ParametresDeploiement | null>(null);
+  const [subscriptionLabel, setSubscriptionLabel] = useState("");
   const [deploiementPret, setDeploiementPret] = useState(false);
-  const [deploiementVerifie, setDeploiementVerifie] = useState(false);
-  const [verificationDeploiement, setVerificationDeploiement] = useState<VerificationDeploiement | null>(null);
-  const [erreurVerificationDeploiement, setErreurVerificationDeploiement] = useState<string | null>(null);
+  const [verification, setVerification] = useState<VerificationDeploiement | null>(null);
+  const [erreurVerification, setErreurVerification] = useState<string | null>(null);
+  const [lectureVerifiee, setLectureVerifiee] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
   const [creerProjet, setCreerProjet] = useState(false);
-  const [subscriptionLabel, setSubscriptionLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [formulaireOuvert, setFormulaireOuvert] = useState(false);
+  // Une seule lecture par session de panneau, declenchee a la premiere ouverture.
+  const lu = useRef(false);
 
+  /**
+   * Les forfaits et l'etat de la creation GitHub/Vercel.
+   *
+   * ---------------------------------------------------------------------------
+   * POURQUOI A LA PREMIERE OUVERTURE, ET NON AU MONTAGE
+   * ---------------------------------------------------------------------------
+   * Ce panneau est monte a chaque ouverture de l'onglet « Clients & sites » : il
+   * interrogeait donc `/provision` et `/deploy` a chaque visite, pour un
+   * formulaire le plus souvent replie. Les deux lectures partent a la premiere
+   * ouverture et ne repartent pas ensuite.
+   *
+   * Elles partagent un `catch` : chacune peut repondre, un seul etat d'erreur
+   * est donc montre, et l'onglet n'affiche pas deux fois le meme probleme de
+   * configuration.
+   */
   useEffect(() => {
+    if (!formulaireOuvert || lu.current) return;
+    lu.current = true;
     let actif = true;
-    void fetch("/api/admin/sites/provision", { cache: "no-store" })
-      .then(async (response) => {
+    void Promise.all([
+      fetch("/api/admin/sites/provision", { cache: "no-store" }).then(async (response) => {
         const data = await response.json().catch(() => null);
         if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Forfaits indisponibles.");
-        if (actif && Array.isArray(data?.plans)) setPlans(data.plans);
-      })
-      .catch((cause) => {
-        if (actif) setError(cause instanceof Error ? cause.message : "Forfaits indisponibles.");
-      });
-    void fetch("/api/admin/sites/deploy", { cache: "no-store" })
-      .then(async (response) => {
+        if (actif) setPlans(Array.isArray(data?.plans) ? (data.plans as Plan[]) : []);
+      }),
+      fetch("/api/admin/sites/deploy", { cache: "no-store" }).then(async (response) => {
         const data = await response.json().catch(() => null);
-        if (actif && response.ok) {
-          const pret = data?.ready === true;
-          setDeploiementPret(pret);
-          setCreerProjet(pret);
-          const checks = data?.checks;
-          const cles = Object.keys(LIBELLES_VERIFICATION) as (keyof VerificationDeploiement)[];
-          if (checks && cles.every((cle) => typeof checks[cle] === "boolean")) {
-            setVerificationDeploiement(checks as VerificationDeploiement);
-          }
-        } else if (actif) {
-          setErreurVerificationDeploiement("L’état de configuration GitHub/Vercel n’a pas pu être vérifié.");
+        if (!actif) return;
+        if (!response.ok) {
+          setErreurVerification("L’état de configuration GitHub/Vercel n’a pas pu être vérifié.");
+          return;
         }
-      })
-      .catch(() => {
-        if (actif) {
-          setDeploiementPret(false);
-          setErreurVerificationDeploiement("L’état de configuration GitHub/Vercel n’a pas pu être vérifié.");
+        const pret = data?.ready === true;
+        setDeploiementPret(pret);
+        setCreerProjet(pret);
+        const checks = data?.checks;
+        const cles = Object.keys(LIBELLES_VERIFICATION) as (keyof VerificationDeploiement)[];
+        if (checks && cles.every((cle) => typeof checks[cle] === "boolean")) {
+          setVerification(checks as VerificationDeploiement);
         }
+      }),
+    ])
+      .catch((cause) => {
+        if (!actif) return;
+        setErreurVerification(cause instanceof Error
+          ? cause.message
+          : "L’état de configuration GitHub/Vercel n’a pas pu être vérifié.");
       })
       .finally(() => {
-        if (actif) setDeploiementVerifie(true);
+        if (actif) setLectureVerifiee(true);
       });
     return () => { actif = false; };
-  }, []);
+  }, [formulaireOuvert]);
 
   const plansCompatibles = useMemo(
     () => plans.filter((plan) => plan.compatible_site_types.includes(siteType)),
@@ -124,6 +149,41 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
   const deploiementWebAutorise = siteType !== "application";
   const nomProjet = nomProjetSite(siteName);
   const urlVercelPrevue = nomProjet ? `https://${nomProjet}.vercel.app` : null;
+
+  /**
+   * Ce que l'ecran dit du projet avant que l'administrateur nereevee.
+   *
+   * Les quatre cas sont exclusifs, et chacun dit ce qui va se passer. La copie
+   * d'avant affichait « Aucun domaine n'est reserve » sous un champ qui proposait
+   * de saisir une adresse existante : les deux phrases decrivaient des chemins
+   * incompatibles, affichees l'une sous l'autre, sans que rien ne dise laquelle
+   * s'appliquait.
+   */
+  const messageProjet = useMemo(() => {
+    if (!deploiementWebAutorise) {
+      return "Aucune adresse web n’est générée : le gabarit mobile n’est pas encore disponible.";
+    }
+    const projetDemande = creerProjet && deploiementPret;
+    if (projetDemande) {
+      const domain = urlVercelPrevue
+        ? `Domaine Vercel prévu : ${urlVercelPrevue}.${
+            slugifierSite(siteName) !== nomProjet
+              ? " Le nom est normalisé et limité à 50 caractères pour GitHub/Vercel."
+              : ""
+          } Il ne sera attribué qu’après création réussie du projet.`
+        : "Le dépôt et le projet seront créés à partir du nom du site.";
+      // Le deploiement ecrase l'adresse de la ligne : le dire vaut mieux que le
+      // laisser decouvrir dans le tableau apres coup.
+      const remplacement = siteUrl.trim()
+        ? " L’adresse saisie sera remplacée par celle du projet."
+        : "";
+      return `${domain}${remplacement}`;
+    }
+    if (siteUrl.trim()) {
+      return "L’adresse saisie sera conservée telle quelle : aucun dépôt GitHub ni projet Vercel ne sera créé.";
+    }
+    return "Aucun domaine n’est réservé. Activez la création GitHub/Vercel pour générer une adresse `.vercel.app` depuis le nom du site.";
+  }, [creerProjet, deploiementPret, deploiementWebAutorise, nomProjet, siteName, siteUrl, urlVercelPrevue]);
 
   async function envoyerDeploiement(
     currentCredential: Credential,
@@ -152,9 +212,9 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
     }
     if (
       typeof data?.github_repository !== "string" ||
-      typeof data?.vercel_project !== "string" ||
-      typeof data?.website_url !== "string" ||
-      typeof data?.invitation_sent !== "boolean"
+      typeof data.vercel_project !== "string" ||
+      typeof data.website_url !== "string" ||
+      typeof data.invitation_sent !== "boolean"
     ) {
       throw new Error("Le projet est peut-être créé, mais la réponse est incomplète. Vérifiez le tableau de bord avant de réessayer.");
     }
@@ -192,7 +252,6 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
 
   async function provisionner(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFormulaireOuvert(true);
     setBusy(true);
     setError(null);
     setDeploiement(null);
@@ -218,18 +277,26 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Le site n’a pas pu être créé.");
-      if (typeof data?.credential?.key !== "string" || typeof data?.credential?.secret !== "string") {
+      if (typeof data?.credential?.key !== "string" || typeof data.credential.secret !== "string") {
         throw new Error("Le site est créé, mais les identifiants n’ont pas été renvoyés. Vérifiez le journal d’administration.");
       }
+      // `site_id` est verifie avec le reste : c'est lui qui designe le site dans
+      // la route de deploiement. Une reponse ou il manque echouerait sur «
+      // L'identifiant du site manque », un message qui accuse l'ecran la ou le
+      // serveur a repondu incomplet.
+      if (typeof data.site_id !== "string" || !data.site_id) {
+        throw new Error("Le site est créé, mais son identifiant n’a pas été renvoyé. Utilisez « Renouveler les clés » depuis la liste des sites.");
+      }
       if (
-        typeof data?.client_access?.email !== "string"
-        || typeof data.client_access.invitation_sent !== "boolean"
-        || typeof data.client_access.existing_account !== "boolean"
+        typeof data?.client_access?.email !== "string" ||
+        typeof data.client_access.invitation_sent !== "boolean" ||
+        typeof data.client_access.existing_account !== "boolean"
       ) {
         throw new Error("Le site existe, mais l’accès du client n’a pas été confirmé. Vérifiez le registre des membres avant de recommencer.");
       }
       const nouvelleCredential: Credential = {
-        ...data.credential,
+        key: data.credential.key,
+        secret: data.credential.secret,
         site_id: data.site_id,
       };
       setAccesClient(data.client_access);
@@ -262,6 +329,7 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
     }
   }
 
+  /** Copier un couple d'identifiants, ou dire pourquoi le navigateur refuse. */
   async function copier() {
     if (!credential) return;
     const text = `MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`;
@@ -273,29 +341,51 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
     }
   }
 
-  function commencerNouveauClient() {
+  /**
+   * Effacer le secret affiche et repartir d'un client vierge.
+   *
+   * L'adresse du responsable etait conservee : le client suivant partait avec
+   * l'adresse du precedent, et l'invitation de connexion partait au mauvais
+   * contact. Rien de ce qui identifie un client ne survit desormais a cette
+   * action.
+   *
+   * La question passe par la boite de l'ecran et non par `window.confirm` : c'est
+   * la meme boite que pour une cloture d'espace, elle ne bloque pas le
+   * navigateur, et elle ne se presente pas sous une apparence etrangere au reste
+   * de la console.
+   */
+  function demanderNouveauClient() {
     if (!credential || busy) return;
-    if (!copied && !window.confirm("Le secret ne pourra plus être récupéré après cette action. Avez-vous enregistré les identifiants du client ?")) {
-      return;
-    }
-    setName("");
-    setSiteName("");
-    setSiteUrl("");
-    setSlug("");
-    setSiteType("custom");
-    setPlanId("");
-    setCredential(null);
-    setAccesClient(null);
-    setDeploiement(null);
-    setDeploiementAReprendre(false);
-    setParametresDeploiement(null);
-    setSubscriptionLabel("");
-    setError(null);
-    setCopied(false);
+    confirmer({
+      titre: "Effacer ces identifiants ?",
+      description: copied
+        ? "Le secret ne pourra plus être récupéré après cette action."
+        : "Vous ne les avez pas encore copiés. Le secret ne pourra plus être récupéré après cette action.",
+      libelleConfirmer: "Effacer et créer un autre client",
+      ton: "rouge",
+      action: () => {
+        setName("");
+        setSiteName("");
+        setSiteUrl("");
+        setSlug("");
+        setSiteType("custom");
+        setPlanId("");
+        setAdminEmail("");
+        setCreerProjet(false);
+        setCredential(null);
+        setAccesClient(null);
+        setDeploiement(null);
+        setDeploiementAReprendre(false);
+        setParametresDeploiement(null);
+        setSubscriptionLabel("");
+        setError(null);
+        setCopied(false);
+      },
+    });
   }
 
   return (
-    <article className="panel">
+    <section className="panel">
       <div className="panel-heading">
         <div>
           <h2>Provisionner un client et son site</h2>
@@ -321,7 +411,7 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           La création automatique GitHub/Vercel n’est pas encore prête sur MGS. Le mode provisionnement crée l’espace technique ; activez les secrets indiqués dans le guide d’installation pour ajouter la création du dépôt et le déploiement.
         </p>
       ) : null}
-      {erreurVerificationDeploiement ? <p className="notice warning" role="status">{erreurVerificationDeploiement}</p> : null}
+      {erreurVerification ? <p className="notice warning" role="status">{erreurVerification}</p> : null}
       {error ? <p className="notice warning" role="alert">{error}</p> : null}
       <form className="stack" onSubmit={(event) => void provisionner(event)}>
         <label>Nom du client
@@ -354,17 +444,7 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
             {Object.entries(LIBELLES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        {siteType === "application" ? (
-          <p className="muted">Aucune adresse web n’est générée : le gabarit mobile n’est pas encore disponible.</p>
-        ) : creerProjet && deploiementPret && urlVercelPrevue ? (
-          <p className="muted">
-            Domaine Vercel prévu : <strong>{urlVercelPrevue}</strong>.
-            {slugifierSite(siteName) !== nomProjet ? " Le nom est normalisé et limité à 50 caractères pour GitHub/Vercel." : ""}
-            {" "}Il ne sera attribué qu’après création réussie du projet; un domaine personnalisé pourra être ajouté ensuite.
-          </p>
-        ) : (
-          <p className="muted">Aucun domaine n’est réservé. Activez la création GitHub/Vercel pour générer une adresse `.vercel.app` depuis le nom du site.</p>
-        )}
+        <p className="muted">{messageProjet}</p>
         <label>
           <input
             type="checkbox"
@@ -372,18 +452,22 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
             disabled={!deploiementPret || !deploiementWebAutorise || busy}
             onChange={(event) => setCreerProjet(event.target.checked)}
           />
-          Créer le dépôt GitHub et le projet Vercel, configurer les accès, puis lancer le déploiement générique
+          Créer le dépôt GitHub et le projet Vercel
+          {/* La phrase explicative est dans un `small` et non dans le libelle : le
+              libelle est mis en capitales a 9,5 px, ce qui rendait la phrase de
+              quatre lignes illisible. */}
+          <small>Configure les accès du site, puis lance le premier déploiement.</small>
         </label>
         <label>Adresse e-mail du responsable client
           <input type="email" autoComplete="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} placeholder="responsable@exemple.com" />
           <small>Cette adresse est reliée à l’espace client avec le rôle administrateur. Une invitation de connexion est envoyée si aucun compte n’existe encore.</small>
         </label>
-        {!deploiementPret && verificationDeploiement ? (
+        {!deploiementPret && verification ? (
           <div className="notice warning" role="status">
             <strong>Prérequis du déploiement automatique</strong>
             <ul>
               {(Object.keys(LIBELLES_VERIFICATION) as (keyof VerificationDeploiement)[]).map((cle) => (
-                <li key={cle}>{verificationDeploiement[cle] ? "Prêt" : "À configurer"} · {LIBELLES_VERIFICATION[cle]}</li>
+                <li key={cle}>{verification[cle] ? "Prêt" : "À configurer"} · {LIBELLES_VERIFICATION[cle]}</li>
               ))}
             </ul>
           </div>
@@ -409,8 +493,8 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           </select>
           {plans.length > 0 && plansCompatibles.length === 0 ? <small>Aucun forfait actif compatible avec ce type de site.</small> : null}
         </label>
-        <button type="submit" disabled={busy || !deploiementVerifie || credential !== null}>
-          {credential ? "Client déjà créé" : busy ? "Création…" : !deploiementVerifie ? "Vérification de la configuration…" : "Créer le client et le site"}
+        <button type="submit" disabled={busy || !lectureVerifiee || credential !== null}>
+          {credential ? "Client déjà créé" : busy ? "Création…" : !lectureVerifiee ? "Vérification de la configuration…" : "Créer le client et le site"}
         </button>
       </form>
       {credential ? (
@@ -426,9 +510,14 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
             </p>
           ) : null}
           {deploiementAReprendre ? (
-            <p>
-              Le client et son site existent déjà. Ne relancez pas le provisionnement; utilisez le bouton ci-dessous pour reprendre la création du projet avec les identifiants affichés.
-            </p>
+            <>
+              <p>
+                Le client et son site existent déjà. Ne relancez pas le provisionnement; utilisez le bouton ci-dessous pour reprendre la création du projet avec les identifiants affichés.
+              </p>
+              <p>
+                Si vous quittez cet écran sans reprendre, le projet restera à créer : le bouton « Créer le projet » de la liste des sites s’en chargera et renouvellera les clés à cette occasion.
+              </p>
+            </>
           ) : null}
           {deploiementAReprendre ? (
             <button type="button" onClick={() => void reprendreDeploiement()} disabled={busy}>
@@ -457,14 +546,16 @@ export function ProvisionnerSite({ onProvisioned }: { onProvisioned: () => void 
           <label>Configuration privée du projet client
             <textarea readOnly rows={3} value={`MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`} onFocus={(event) => event.currentTarget.select()} />
           </label>
-          <button type="button" onClick={() => void copier()}>{copied ? "Copié" : "Copier les identifiants"}</button>
+          <div className="actions">
+            <button type="button" onClick={() => void copier()}>{copied ? "Copié" : "Copier les identifiants"}</button>
+            <button className="text-button" type="button" onClick={demanderNouveauClient}>
+              Effacer ce secret et créer un autre client
+            </button>
+          </div>
           <p>Ne placez jamais ces valeurs dans le navigateur, le dépôt Git ou des journaux publics. La clé secrète ne peut pas être récupérée après fermeture de cette page ; utilisez « Renouveler les clés » si nécessaire.</p>
-          <button className="button-secondary" type="button" onClick={commencerNouveauClient}>
-            Effacer ce secret et créer un autre client
-          </button>
         </section>
       ) : null}
       </div>
-    </article>
+    </section>
   );
 }

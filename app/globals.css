@@ -128,6 +128,14 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 }
 .stack textarea { resize: vertical; }
 .stack input::placeholder, .stack textarea::placeholder { color: var(--muted); }
+/* Une explication sous un contrôle n'est pas un libellé : elle se lit en phrase,
+   pas en capitales. Sans cette règle elle héritait de la casse et de la taille du
+   libelle, et une consigne de deux lignes devenait illisible. */
+.stack label small, .stack > small {
+  display: block; margin-top: 4px;
+  color: var(--muted); font-size: 11.5px; font-weight: 400;
+  letter-spacing: 0; text-transform: none;
+}
 .stack input:focus, .stack textarea:focus, .stack select:focus, .record select:focus {
   outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
 }
@@ -174,6 +182,10 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   animation: notice-enter 0.22s var(--ease) both;
 }
 .notice.warning { border-left-color: var(--warning); background: rgba(232, 185, 58, 0.1); color: var(--warning); }
+/* La réussite avait sa classe dans deux écrans et nulle part dans cette feuille :
+   le message de confirmation s'affichait donc en gris, avec le liseré neutre. */
+.notice.success { border-left-color: var(--success); background: color-mix(in srgb, var(--success) 10%, var(--surface)); }
+.notice.success strong { color: var(--ink); }
 
 /* ---------- Ossature du tableau de bord ---------- */
 

@@ -56,6 +56,20 @@ export type Site = {
   template_version: string;
   joignable: "joignable" | "injoignable" | "inconnu";
   actif: boolean;
+  /**
+   * Le depot GitHub et le projet Vercel, quand ils existent.
+   *
+   * `null` n'est pas une information manquante : c'est l'etat habituel d'un site
+   * dont le projet n'a jamais ete cree, et c'est lui qui autorise l'action
+   * « Creer le projet ». Un `statut` a `queued` dit que le premier deploiement est
+   * lance, pas qu'il a reussi — personne ne le relit depuis Vercel, donc l'ecran
+   * ne pretendra pas davantage.
+   */
+  deploiement: {
+    github_repository: string;
+    vercel_project_id: string | null;
+    statut: "queued" | "ready" | "error" | null;
+  } | null;
 };
 
 export type Lead = {

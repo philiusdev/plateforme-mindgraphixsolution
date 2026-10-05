@@ -122,6 +122,28 @@
   outline-offset: 2px;
 }
 
+/* ---------- Actions dans une cellule ---------- */
+
+/* La rangee d'actions d'une cellule de tableau.
+ *
+ * Les cellules sont en `white-space: nowrap` (`globals.css`), ce qui est juste
+ * pour une date ou une adresse mais pas pour quatre boutons : ils se collaient
+ * les uns aux autres et la colonne prenait la largeur du plus long libelle. La
+ * rangee annule donc le nowrap de la cellule et se replie, donc la colonne se
+ * resserre sur les ecrans etroits au lieu de pousser le tableau hors de l'ecran.
+ *
+ * Elle ne fixe pas de largeur : un libelle comme « Renouveler les clés » ne doit
+ * pas se retrouver dans un cadre de quarante pixels sur un poste et dans un
+ * cadre de cent sur un autre. */
+.actionsCellule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  white-space: normal;
+  min-width: 168px;
+}
+
 /* ---------- En-tete d'une file bornee par le serveur ---------- */
 
 /* Un bloc separe du contenu qu'il annonce. Il ne porte pas de bordure : sa

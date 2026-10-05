@@ -11,9 +11,15 @@
  * nulle part ailleurs, rend le reste de l'ecran difficile a relire.
  *
  * Le panneau ne fait qu'assembler : la recherche, le tri et les bornes viennent
- * du parent, il ne connait pas l'API. Il tient une chose en propre — la liste des
- * espaces, dont la barre de filtres est partagee avec trois autres onglets et ne
- * peut donc pas etre redefinie ici.
+ * du parent, il ne connait pas l'API. Les deux seules ecritures qu'il declenche
+ * passent donc par lui aussi — le renouvellement des cles et la creation d'un
+ * projet. C'etait la seule exception, et elle coutait cher : un `fetch` dans le
+ * panneau ignorait l'expiration de session et la relecture des sections, donc
+ * une session morte y affichait un echec la ou elle aurait du proposer de se
+ * reconnecter.
+ *
+ * Le provisionnement, lui, n'est pas dans ce fichier : c'est un panneau frere,
+ * monte par l'ecran. Il etait ici, entre le tableau et sa propre pagination.
  */
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -21,7 +27,6 @@ import { ChampRecherche, EtatVide, Pagination, Squelette, TableauDonnees, type C
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, etatSiteBadge } from "./affichage";
-import { ProvisionnerSite } from "./provisionner-site";
 import {
   bornerRecherche,
   ETATS_SITE,
@@ -35,6 +40,16 @@ import {
 } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
+
+/** Une paire cle/secret fraiche, et le site auquel elle appartient. */
+export type IdentifiantsRenouveles = { nom: string; key: string; secret: string };
+
+/** Ce que la route de deploiement rend une fois le projet cree. */
+export type ProjetCree = {
+  github_repository: string;
+  vercel_project: string;
+  website_url: string;
+};
 
 export type PropsPanneauSites = {
   sites: Site[];
@@ -51,7 +66,10 @@ export type PropsPanneauSites = {
   onRenommer: (site: Site, name: string) => Promise<boolean>;
   onAdresse: (site: Site, url: string) => Promise<boolean>;
   onTypeSite: (site: Site, type: Site["site_type"]) => void;
-  onProvisioned: () => void;
+  /** Renouvellement des cles : la paire rendue n'est_plus disponible apres. */
+  onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
+  /** Creation du projet d'un site qui n'en a pas, avec ses identifiants. */
+  onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
   onStatutEspace: (espace: Tenant, statut: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
 };
@@ -84,13 +102,15 @@ export function PanneauSites({
   onRenommer,
   onAdresse,
   onTypeSite,
-  onProvisioned,
+  onRenouvelerCles,
+  onCreerProjet,
   onStatutEspace,
   confirmer,
 }: PropsPanneauSites) {
-  const [identifiantsRenouveles, setIdentifiantsRenouveles] = useState<{ nom: string; key: string; secret: string } | null>(null);
-  const [rotationEnCours, setRotationEnCours] = useState<string | null>(null);
-  const [erreurRotation, setErreurRotation] = useState<string | null>(null);
+  const [identifiantsRenouveles, setIdentifiantsRenouveles] = useState<IdentifiantsRenouveles | null>(null);
+  const [projetCree, setProjetCree] = useState<{ site: Site; projet: ProjetCree } | null>(null);
+  const [copie, setCopie] = useState<"renouveles" | "projet" | null>(null);
+  const [actionEnCours, setActionEnCours] = useState<string | null>(null);
   const [edition, setEdition] = useState<{ site: Site; champ: "nom" | "adresse"; valeur: string } | null>(null);
   const [sauvegardeEdition, setSauvegardeEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
@@ -127,27 +147,55 @@ export function PanneauSites({
     }
   }
 
-  async function renouvelerIdentifiants(site: Site) {
-    setRotationEnCours(site.id);
-    setErreurRotation(null);
-    setIdentifiantsRenouveles(null);
+  /**
+   * Copier un couple d'identifiants.
+   *
+   * Le presse-papiers est refuse par le navigateur hors du geste de
+   * l'utilisateur : l'echec est donc dit, et les valeurs restent affichees, parce
+   * qu'elles ne sont plus recuperables autrement. La copie reussie rend le bouton
+   * « Copié » — l'ecran ne peut pas dire « c'est dans le presse-papiers » sans
+   * l'avoir ecrit.
+   */
+  async function copierIdentifiants(origine: "renouveles" | "projet", identifiants: IdentifiantsRenouveles) {
     try {
-      const response = await fetch("/api/admin/sites/credential", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ site_id: site.id }),
-        cache: "no-store",
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok || typeof data?.credential?.key !== "string" || typeof data.credential.secret !== "string") {
-        throw new Error(typeof data?.error === "string" ? data.error : "Les identifiants n’ont pas été renouvelés.");
-      }
-      setIdentifiantsRenouveles({ nom: site.name, key: data.credential.key, secret: data.credential.secret });
-    } catch (cause) {
-      setErreurRotation(cause instanceof Error ? cause.message : "Les identifiants n’ont pas été renouvelés.");
-    } finally {
-      setRotationEnCours(null);
+      await navigator.clipboard.writeText(`MGS_SITE_KEY=${identifiants.key}\nMGS_SITE_SECRET=${identifiants.secret}`);
+      setCopie(origine);
+    } catch {
+      setCopie(null);
     }
+  }
+
+  async function renouvelerIdentifiants(site: Site) {
+    if (actionEnCours) return;
+    setActionEnCours(site.id);
+    try {
+      setIdentifiantsRenouveles(await onRenouvelerCles(site));
+    } finally {
+      setActionEnCours(null);
+    }
+  }
+
+  async function creerProjet(site: Site) {
+    if (actionEnCours) return;
+    setActionEnCours(site.id);
+    try {
+      const resultat = await onCreerProjet(site);
+      if (resultat) {
+        setProjetCree({ site, projet: resultat.projet });
+        if (resultat.identifiants.key) setIdentifiantsRenouveles(resultat.identifiants);
+      }
+    } finally {
+      setActionEnCours(null);
+    }
+  }
+
+  /**
+   * Un site dont le projet n'a jamais ete cree, et pour lequel la creation a du
+   * sens : le gabarit Next.js ne fait pas une application mobile, donc un site de
+   * ce type n'aurait jamais de projet a creer depuis cet ecran.
+   */
+  function projetPossible(site: Site): boolean {
+    return site.deploiement === null && site.site_type !== "application";
   }
 
   const colonnes: ColonneTableau<Site>[] = [
@@ -171,9 +219,20 @@ export function PanneauSites({
       titre: "Adresse publique",
       rendu: (site) =>
         site.url ? (
-          <a href={site.url} target="_blank" rel="noreferrer noopener">
-            {site.url.replace(/^https?:\/\//, "")}
-          </a>
+          <>
+            <a href={site.url} target="_blank" rel="noreferrer noopener">
+              {site.url.replace(/^https?:\/\//, "")}
+            </a>
+            {site.deploiement ? (
+              <small>
+                <a href={`https://github.com/${site.deploiement.github_repository}`} target="_blank" rel="noreferrer noopener">
+                  Dépôt GitHub
+                </a>
+                {" · "}
+                {site.deploiement.statut === "queued" ? "premier déploiement lancé" : "projet configuré"}
+              </small>
+            ) : null}
+          </>
         ) : (
           <span className="muted">Adresse inconnue</span>
         ),
@@ -215,14 +274,38 @@ export function PanneauSites({
       titre: "Accès",
       rendu: (site) => (
         <>
-        <button
-          className="text-button"
-          type="button"
-          disabled={busy}
-          onClick={() => setEdition({ site, champ: "nom", valeur: site.name })}>
-          Renommer
-        </button>
-        <button
+        {/* `.actions` est le regroupement d'actions en ligne que le reste de la
+            console utilise. Sans lui, les boutons se collent : les cellules sont
+            en `white-space: nowrap`, et trois libelles bout a bout se lisaient
+            « RenommerModifier l'adresseRenouveler les cles ». Il rend aussi la
+            rangee pliable, la colonne ne saccadant plus sur un poste etroit. */}
+        <div className={styles.actionsCellule}>
+          {projetPossible(site) ? (
+            <button
+              className="text-button"
+              type="button"
+              disabled={busy || actionEnCours !== null}
+              onClick={() => confirmer({
+                titre: `Créer le projet GitHub/Vercel de « ${site.name} » ?`,
+                description: site.url
+                  ? `Le dépôt, le projet Vercel et ses accès seront créés à partir du nom du site. Son adresse publique sera remplacée par celle du projet Vercel, et ses clés techniques seront renouvelées.`
+                  : "Le dépôt, le projet Vercel et ses accès seront créés à partir du nom du site, et ses clés techniques seront renouvelées.",
+                libelleConfirmer: "Créer le projet",
+                action: () => creerProjet(site),
+              })}
+            >
+              {actionEnCours === site.id ? "Création du projet…" : "Créer le projet"}
+            </button>
+          ) : null}
+          <button
+            className="text-button"
+            type="button"
+            disabled={busy}
+            onClick={() => setEdition({ site, champ: "nom", valeur: site.name })}
+          >
+            Renommer
+          </button>
+          <button
             className="text-button"
             type="button"
             disabled={busy}
@@ -231,19 +314,20 @@ export function PanneauSites({
             Modifier l’adresse
           </button>
           <button
-          className="text-button"
-          type="button"
-          disabled={busy || rotationEnCours !== null}
-          onClick={() => confirmer({
-            titre: `Renouveler les identifiants de « ${site.name} » ?`,
-            description: "Les anciennes clés seront révoquées immédiatement. Vous devrez mettre à jour le site avec les nouvelles clés affichées ensuite.",
-            libelleConfirmer: "Renouveler les clés",
-            ton: "rouge",
-            action: () => renouvelerIdentifiants(site),
-          })}
-        >
-          {rotationEnCours === site.id ? "Renouvellement…" : "Renouveler les clés"}
-        </button>
+            className="text-button"
+            type="button"
+            disabled={busy || actionEnCours !== null}
+            onClick={() => confirmer({
+              titre: `Renouveler les identifiants de « ${site.name} » ?`,
+              description: "Les anciennes clés seront révoquées immédiatement. Vous devrez mettre à jour le site avec les nouvelles clés affichées ensuite.",
+              libelleConfirmer: "Renouveler les clés",
+              ton: "rouge",
+              action: () => renouvelerIdentifiants(site),
+            })}
+          >
+            {actionEnCours === site.id ? "Renouvellement…" : "Renouveler les clés"}
+          </button>
+        </div>
         </>
       ),
     },
@@ -264,7 +348,10 @@ export function PanneauSites({
           onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}
           libelle="Rechercher un site"
           placeholder="Nom de la boutique ou adresse publique"
-          onClear={() => onFiltres({ saisie: "", etat: "" })}
+          /* La croix n'efface que ce qu'elle efface. Elle effacait aussi le filtre
+             d'etat : un clic pour vider un champ effacait un filtre pose ailleurs,
+             que l'operateur ne voyait pas disparaitre. */
+          onClear={() => onFiltres({ saisie: "" })}
         />
         <div className={styles.champ}>
           <label htmlFor="etat-sites">État</label>
@@ -291,19 +378,59 @@ export function PanneauSites({
           </EtatVide>
         </TableauDonnees>
       )}
-      {erreurRotation ? <p className="notice warning" role="alert">{erreurRotation}</p> : null}
+
+      {/* La pagination suit immediatement le tableau qu'elle regit : sans elle, un
+          formulaire de provisionnement s'interposait entre le tableau et sa page,
+          et la liste ne paraissait plus rattachee a la page affichee. */}
+      <Pagination
+        page={pagination.page}
+        pages={pagination.pages}
+        total={pagination.total}
+        taille={pagination.taille}
+        libelle="sites"
+        onPage={(page) => onFiltres({ page })}
+        onTaille={(taille) => onFiltres({ taille })}
+        tailles={TAILLES_PAGE}
+      />
+
+      {projetCree ? (
+        <div className="notice success" role="status">
+          <strong>Projet créé pour « {projetCree.site.name} »</strong>
+          <p>
+            <a href={projetCree.projet.github_repository} target="_blank" rel="noreferrer">Dépôt GitHub</a>
+            {" · "}
+            <a href={projetCree.projet.vercel_project} target="_blank" rel="noreferrer">Projet Vercel</a>
+            {" · "}
+            <a href={projetCree.projet.website_url} target="_blank" rel="noreferrer">Site prévu</a>
+          </p>
+          <button className="text-button" type="button" onClick={() => setProjetCree(null)}>Fermer ce message</button>
+        </div>
+      ) : null}
+
       {identifiantsRenouveles ? (
         <div className="notice warning" role="status">
           <strong>Nouvelle clé de « {identifiantsRenouveles.nom} » — copiez-la maintenant.</strong>
-          <p>Les identifiants précédents ont été révoqués.</p>
+          <p>Les identifiants précédents ont été révoqués et ne sont plus affichables.</p>
           <textarea
             readOnly
             rows={3}
             value={`MGS_SITE_KEY=${identifiantsRenouveles.key}\nMGS_SITE_SECRET=${identifiantsRenouveles.secret}`}
             onFocus={(event) => event.currentTarget.select()}
           />
+          <div className="actions">
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => void copierIdentifiants("renouveles", identifiantsRenouveles)}>
+              {copie === "renouveles" ? "Copié" : "Copier les identifiants"}
+            </button>
+            <button className="text-button" type="button" onClick={() => setIdentifiantsRenouveles(null)}>
+              Masquer
+            </button>
+          </div>
         </div>
       ) : null}
+
       <dialog
         ref={dialogueEdition}
         className={styles.editionSite}
@@ -355,18 +482,6 @@ export function PanneauSites({
           </form>
         ) : null}
       </dialog>
-      <ProvisionnerSite onProvisioned={onProvisioned} />
-
-      <Pagination
-        page={pagination.page}
-        pages={pagination.pages}
-        total={pagination.total}
-        taille={pagination.taille}
-        libelle="sites"
-        onPage={(page) => onFiltres({ page })}
-        onTaille={(taille) => onFiltres({ taille })}
-        tailles={TAILLES_PAGE}
-      />
 
       <div className="tenant-list">
         <h3>Accès aux clients</h3>

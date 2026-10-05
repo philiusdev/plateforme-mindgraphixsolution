@@ -21,6 +21,7 @@ import {
   type Dashboard,
   type EtatFacturation,
   type Section,
+  type Site,
   type Tab,
 } from "./admin/contrat";
 import { bornerPage, demanderSections } from "./admin/donnees";
@@ -31,7 +32,8 @@ import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces
 import { PanneauCommerce } from "./admin/panneau-commerce";
 import { PanneauDemandes } from "./admin/panneau-demandes";
 import { PanneauFacturation } from "./admin/panneau-facturation";
-import { PanneauSites } from "./admin/tableau-sites";
+import { ProvisionnerSite } from "./admin/provisionner-site";
+import { PanneauSites, type IdentifiantsRenouveles, type ProjetCree } from "./admin/tableau-sites";
 
 // Ces re-exports gardent l'import unique pour les rares appelants qui cherchaient
 // ces types ici. `AgencySettings` a disparu : l'identite de l'agence n'est plus
@@ -388,19 +390,27 @@ export function AdminDashboard() {
    * Elle rend `true` ou `false`, comme avant : c'est la forme que testes dix
    * appels sur douze. Une ecriture rend EN OUTRE un corps utile — le numero
    * d'une facture emise, par exemple — et ce second chemin ne sert qu'ici.
+   *
+   * `chemin` existe parce que deux routes d'administration ne sont pas des
+   * `kind` de `/api/admin` : le renouvellement des cles d'un site et la creation
+   * de son projet. Elles passent malgre tout par ici, et non par un `fetch`
+   * dans un panneau : c'est ce qui leur donne l'expiration de session, le
+   * message d'echec et la relecture des sections, sans quoi une session morte
+   * affichait « echec » la ou elle aurait fallu proposer de se reconnecter.
    */
   const ecrire = useCallback(
     async (
       methode: "PATCH" | "POST" | "DELETE",
       corps: Record<string, unknown>,
       sections: Section[],
+      chemin = "/api/admin",
     ): Promise<
       | { ok: true; corps: Record<string, unknown> | null; rafraichie: boolean }
       | { ok: false; corps: null; rafraichie: false }
     > => {
       setBusy(true);
       try {
-        const response = await fetch("/api/admin", {
+        const response = await fetch(chemin, {
           method: methode,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(corps),
@@ -444,6 +454,62 @@ export function AdminDashboard() {
         );
       }
       return reponse.ok;
+    },
+    [ajouter, ecrire],
+  );
+
+  /**
+   * Renouveler les cles d'un site, et rendre la nouvelle paire.
+   *
+   * Les cles ne sont renvoyees qu'une fois : le panneau doit donc les recevoir
+   * pour les afficher, et il ne peut pas les redemander a la route. La reponse
+   * est donc relue champ par champ plutot que jugee sur son seul code : un
+   * `200` sans couple `key`/`secret` ne laisserait aucun moyen de transmettre
+   * les cles au client, et un secret perdu se lirait comme un echec alors qu'il
+   * vient d'etre change.
+   */
+  const renouvelerCles = useCallback(
+    async (site: Site): Promise<IdentifiantsRenouveles | null> => {
+      const reponse = await ecrire("POST", { site_id: site.id }, SECTIONS_PAR_KIND.site, "/api/admin/sites/credential");
+      if (!reponse.ok) return null;
+      const credential = reponse.corps?.credential as { key?: unknown; secret?: unknown } | undefined;
+      if (typeof credential?.key !== "string" || typeof credential.secret !== "string") {
+        ajouter("orange", "Les identifiants ont été renouvelés, mais le renvoi est incomplet. Recommencez pour les afficher.");
+        return null;
+      }
+      ajouter("vert", `Identifiants de « ${site.name} » renouvelés. Les anciennes clés sont révoquées.`);
+      return { nom: site.name, key: credential.key, secret: credential.secret };
+    },
+    [ajouter, ecrire],
+  );
+
+  /**
+   * Creer le projet GitHub/Vercel d'un site qui n'en a pas.
+   *
+   * La route renouvelle le secret elle-meme et le renvoie : la reprise n'a donc
+   * rien a lui fournir, et c'est ce qui la distingue du provisionnement. Les
+   * identifiants sont affiches au panneau parce que le client en aura besoin
+   * pour appeler la plateforme.
+   */
+  const creerProjet = useCallback(
+    async (site: Site): Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null> => {
+      const reponse = await ecrire("POST", { site_id: site.id, reprise: true }, SECTIONS_PAR_KIND.site, "/api/admin/sites/deploy");
+      const corps = reponse.corps;
+      if (!reponse.ok || !corps) return null;
+      const credential = corps.credential as { key?: unknown; secret?: unknown } | undefined;
+      const projet: ProjetCree = {
+        github_repository: String(corps.github_repository ?? ""),
+        vercel_project: String(corps.vercel_project ?? ""),
+        website_url: String(corps.website_url ?? ""),
+      };
+      if (!projet.github_repository || !projet.vercel_project || !projet.website_url) {
+        ajouter("orange", "Le projet a été créé, mais le tableau de bord n’a pas reçu ses liens. Consultez GitHub et Vercel.");
+        return { projet, identifiants: { nom: site.name, key: "", secret: "" } };
+      }
+      if (typeof credential?.key !== "string" || typeof credential.secret !== "string") {
+        return { projet, identifiants: { nom: site.name, key: "", secret: "" } };
+      }
+      return { projet, identifiants: { nom: site.name, key: credential.key, secret: credential.secret } };
     },
     [ajouter, ecrire],
   );
@@ -710,7 +776,8 @@ export function AdminDashboard() {
                 `Type de « ${site.name} » modifié.`,
               )
             }
-            onProvisioned={() => void lire(["sites", "tenants", "metrics"])}
+            onRenouvelerCles={renouvelerCles}
+            onCreerProjet={creerProjet}
             onStatutEspace={(espace, statut) =>
               ecrireSimple(
                 "PATCH",
@@ -719,6 +786,18 @@ export function AdminDashboard() {
                 statut === "suspended" ? `Espace « ${espace.name} » suspendu.` : `Espace « ${espace.name} » réactivé.`,
               )
             }
+            confirmer={demander}
+          />
+          {/*
+            Le provisionnement est un panneau FRER de la liste, dans le meme
+            panneau d'onglet. Il etait rendu DANS le panneau des sites : la liste
+            se terminait alors par un formulaire de huit champs, et sa pagination
+            se retrouvait sous ce formulaire, detachee du tableau qu'elle regit.
+            Deux panneaux distincts donnent aussi deux titres distincts, la ou un
+            seul panneau en portait deux.
+          */}
+          <ProvisionnerSite
+            onProvisioned={() => void lire(["sites", "tenants", "metrics"])}
             confirmer={demander}
           />
         </PanneauOnglet>
