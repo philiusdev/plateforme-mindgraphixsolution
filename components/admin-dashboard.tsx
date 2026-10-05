@@ -938,14 +938,30 @@ export function AdminDashboard() {
             adminEmail={dashboard.admin_email}
             chargement={chargement}
             busy={busy}
-            onNomme={(tenantId, email, role) =>
-              ecrireSimple(
+            onNomme={async (tenantId, email, role) => {
+              const resultat = await ecrire(
                 "POST",
                 { kind: "site_admin", tenant_id: tenantId, email, role },
                 sectionsDe({ kind: "site_admin" }),
-                `${email} a été nommé sur cet espace.`,
-              )
-            }
+              );
+              if (!resultat.ok) return false;
+
+              const invitationEnvoyee = resultat.corps?.invitation_envoyee === true;
+              const avertissement =
+                typeof resultat.corps?.invitation_avertissement === "string"
+                  ? resultat.corps.invitation_avertissement
+                  : "L’envoi du lien n’a pas été confirmé.";
+              const message = invitationEnvoyee
+                ? `${email} a été nommé sur cet espace. Le lien de connexion a été envoyé par e-mail.`
+                : `${email} a été nommé sur cet espace.${avertissement ? ` ${avertissement}` : ""}`;
+              ajouter(
+                resultat.rafraichie && invitationEnvoyee ? "vert" : "orange",
+                resultat.rafraichie
+                  ? message
+                  : `${message} L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+              );
+              return true;
+            }}
             onRetire={(membre) =>
               ecrireSimple(
                 "DELETE",

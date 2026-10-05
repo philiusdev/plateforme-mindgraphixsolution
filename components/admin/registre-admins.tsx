@@ -237,9 +237,9 @@ export function PanneauAdmins({
         </p>
         <p className="notice">
           Chaque nomination ne vaut que pour l’espace sélectionné : « Administrateur » donne accès à son
-          administration, « Client » donne un accès client. Un compte est créé si nécessaire, mais aucun
-          e-mail d’invitation n’est envoyé depuis cet écran. Transmettez au responsable l’adresse de son site
-          et demandez-lui d’utiliser son lien de connexion par e-mail.
+          administration, « Client » donne un accès client. Le lien de connexion est envoyé automatiquement
+          après la nomination. Le client doit avoir une adresse de site HTTPS enregistrée pour recevoir son lien.
+          Si l’envoi échoue, l’accès reste attribué et un avertissement vous indique comment réessayer.
         </p>
       </section>
 

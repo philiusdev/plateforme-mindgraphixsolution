@@ -1466,6 +1466,32 @@ export async function POST(request: Request) {
     const { tenant_id, email, role } = payload;
     const admin = getAdminClient();
 
+    const { data: sites, error: siteError } = await admin
+      .from("sites")
+      .select("id,url")
+      .eq("tenant_id", tenant_id)
+      .not("url", "is", null)
+      .limit(20);
+    if (siteError) {
+      console.error("[mgs-admin] Adresse du site client illisible.", siteError.message);
+      return NextResponse.json({ error: "L’adresse du site client ne peut pas être vérifiée." }, { status: 503 });
+    }
+    const site = (sites ?? []).find((candidate) => {
+      if (!candidate.url) return false;
+      try {
+        const url = new URL(candidate.url);
+        return url.protocol === "https:" && !url.username && !url.password;
+      } catch {
+        return false;
+      }
+    });
+    if (!site) {
+      return NextResponse.json(
+        { error: "Enregistrez d’abord une adresse HTTPS pour ce client afin de lui envoyer son lien d’accès." },
+        { status: 409 },
+      );
+    }
+
     // La colonne de rattachement est une cle etrangere vers auth.users : il faut
     // un compte. `user_id_par_email` evite de parcourir la liste des comptes.
     const { data: found, error: lookupError } = await admin.rpc("user_id_par_email", { p_email: email });
@@ -1476,6 +1502,21 @@ export async function POST(request: Request) {
 
     let userId: string | null = found ?? null;
     let cree = false;
+    let membreAvant: { tenant_id: string; user_id: string; role: string } | null = null;
+
+    if (userId) {
+      const { data: existant, error: membershipError } = await admin
+        .from("tenant_memberships")
+        .select("tenant_id,user_id,role")
+        .eq("tenant_id", tenant_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (membershipError) {
+        console.error("[mgs-admin] Accès client actuel illisible.", membershipError.message);
+        return NextResponse.json({ error: "Les droits actuels du client ne peuvent pas être vérifiés." }, { status: 503 });
+      }
+      membreAvant = existant;
+    }
 
     if (!userId) {
       // Compte absent : on le cree en « non confirme ». La personne n'a pas
@@ -1504,20 +1545,63 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503 });
     }
 
-    // Ce n'est pas une invitation. La personne ne recoit rien : elle a un compte,
-    // dont le premier lien de connexion confirmera l'adresse. Le dire dans le
-    // registre evite qu'un administrateur cherche un courriel qui n'existe pas
-    // pour expliquer une personne qui ne se connecte pas.
+    let invitationEnvoyee = false;
+    let avertissementInvitation: string | null = null;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !anonKey) {
+      avertissementInvitation = "Le service d’envoi des liens de connexion n’est pas configuré.";
+    } else {
+      const authClient = createClient(supabaseUrl, anonKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      try {
+        const { data: delivery, error: deliveryError } = await authClient.functions.invoke<{ ok?: boolean }>(
+          "auth-email-start",
+          {
+            body: {
+              brand: "mgs",
+              email,
+              siteId: site.id,
+              emailRedirectTo: `https://plateforme-mindgraphixsolution.vercel.app/auth/site-callback?site_id=${encodeURIComponent(site.id)}`,
+              clientSendsEmail: false,
+            },
+          },
+        );
+        if (deliveryError || delivery?.ok !== true) {
+          console.error("[mgs-admin] Lien d’accès client non envoyé.", deliveryError?.message ?? "Réponse sans confirmation.");
+          avertissementInvitation = "L’accès est attribué, mais le lien n’a pas pu être envoyé. Réessayez ou demandez au client de se connecter depuis son site.";
+        } else {
+          invitationEnvoyee = true;
+        }
+      } catch (erreur) {
+        console.error(
+          "[mgs-admin] Envoi du lien d’accès client impossible.",
+          erreur instanceof Error ? erreur.message : "Erreur inconnue.",
+        );
+        avertissementInvitation = "L’accès est attribué, mais le lien n’a pas pu être envoyé. Réessayez ou demandez au client de se connecter depuis son site.";
+      }
+    }
+
     await journaliserAction(admin, authorization.email, {
       action: cree ? "membre_nomme_avec_compte_cree" : "membre_nomme",
       cible: "tenant_membership",
       cible_id: userId,
-      avant: null,
+      avant: membreAvant,
       apres: { tenant_id, user_id: userId, role },
-      detail: { email, role, compte_cree: cree, email_confirme: false },
+      detail: { email, role, compte_cree: cree, email_confirme: false, invitation_envoyee: invitationEnvoyee },
     });
 
-    return NextResponse.json({ ok: true, user_id: userId, compte_cree: cree }, { status: 201 });
+    return NextResponse.json(
+      {
+        ok: true,
+        user_id: userId,
+        compte_cree: cree,
+        invitation_envoyee: invitationEnvoyee,
+        invitation_avertissement: avertissementInvitation,
+      },
+      { status: 201 },
+    );
   }
 
   if (payload.kind === "billing_subscription") {

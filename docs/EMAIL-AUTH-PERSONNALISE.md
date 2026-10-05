@@ -94,3 +94,13 @@ séparée de la connexion normale.
 Le hook est une nouvelle étape de livraison d'e-mail; il ne modifie ni
 l'autorisation du compte ni la session PKCE. Les anciens gabarits natifs restent
 en place comme modèle de secours avant activation.
+
+Depuis le centre de contrôle, nommer un administrateur ou un client à un espace
+attribue d'abord son rôle, puis demande un lien à usage unique au service
+`auth-email-start` pour ce site. Le parcours est le même pour un compte déjà
+existant et un compte créé à la nomination. L'espace doit avoir une adresse
+HTTPS enregistrée; sinon la nomination est refusée avant toute modification.
+Si l'envoi échoue après l'attribution, la console le signale explicitement et
+trace l'état d'envoi dans le journal; l'administrateur peut renvoyer le lien en
+nommant de nouveau la personne. La configuration ou le déploiement du code
+n'envoie aucun message.
