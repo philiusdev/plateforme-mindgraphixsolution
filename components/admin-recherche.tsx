@@ -385,9 +385,10 @@ export function AdminRecherche({
   const ouvrir = useCallback(
     (resultat: ResultatRecherche) => {
       setActif(-1);
+      saisir("");
       onOuvrir(resultat);
     },
-    [onOuvrir],
+    [onOuvrir, saisir],
   );
 
   // ---------------------------------------------------------------------------
