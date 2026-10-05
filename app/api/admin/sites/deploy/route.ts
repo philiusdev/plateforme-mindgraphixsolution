@@ -3,10 +3,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
+import { resoudreIdentites } from "@/lib/admin-membres-cache";
 import { nomProjetSite } from "@/lib/site-naming";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { renouvelerIdentifiantsSite } from "@/lib/site-credentials";
 
+/**
+ * Creation immediate : le provisionneur vient de creer le site et possede donc
+ * le secret en clair, qu'il renvoie avec la demande.
+ */
 const payloadSchema = z.object({
   site_id: z.string().uuid(),
   site_key: z.string().regex(/^mgs_[A-Za-z0-9_-]{16,64}$/),
@@ -14,6 +20,52 @@ const payloadSchema = z.object({
   site_name: z.string().trim().min(2).max(120),
   admin_email: z.string().trim().toLowerCase().email().max(254),
 });
+
+/**
+ * Reprise d'un deploiement interrompu.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI ELLE EXISTE
+ * ---------------------------------------------------------------------------
+ * La creation immediate ne vit que le temps d'un ecran : le secret n'est
+ * renvoye qu'une fois, et la base n'en garde que l'empreinte. Un client cree
+ * depuis un navigateur qui s'est ferme entre la provision et la creation du
+ * projet Vercel se retrouvait donc sans aucun moyen de finir — « Renouveler les
+ * cles » donnait bien de nouvelles cles, mais rien ne pouvait les passer a la
+ * route de deploiement.
+ *
+ * La reprise passe donc par la rotation : elle renouvaille les identifiants
+ * cote serveur et deploie ces cles-la. Cela ne coute un secret a personne que
+ * parce que le site n'a JAMAIS ete configure — un projet existant est refuse,
+ * sinon la reprise reecrirait les variables d'un projet deja en service.
+ */
+const repriseSchema = z.object({
+  site_id: z.string().uuid(),
+  reprise: z.literal(true),
+});
+
+/** Le site tel que la route a besoin de le lire pour deployer ou reprendre. */
+type SiteLie = {
+  id: string;
+  name: string;
+  site_type: string;
+  url: string | null;
+  github_repository: string | null;
+  vercel_project_id: string | null;
+  deployment_status: string | null;
+  tenant: { id: string; status: string } | { id: string; status: string }[] | null;
+};
+
+/** Le meme site, la jointure ramenee a une ligne. */
+type SiteTenu = Omit<SiteLie, "tenant"> & { tenant: { id: string; status: string } | null };
+
+/** Ce que la creation rend a l'ecran, quel que soit le chemin qui l'a appelee. */
+type ProjetCree = {
+  github_repository: string;
+  vercel_project: string;
+  website_url: string;
+  invitation_sent: boolean;
+};
 
 const API_GITHUB = "https://api.github.com";
 const API_VERCEL = "https://api.vercel.com";
@@ -45,6 +97,37 @@ function configuration() {
     serviceRoleKey,
     ready,
   };
+}
+
+type Configuration = ReturnType<typeof configuration>;
+
+/**
+ * La meme configuration, une fois les secrets verifies.
+ *
+ * La lecture des secrets est la seule chose qui rend la creation possible, et le
+ * controle vivait dans le `POST`. Le parametre de `creerProjet` est lui declare
+ * ailleurs, donc la preuve que le secret existe doit voyager avec lui : sans ce
+ * type, chaque appel GitHub ou Vercel porterait un `string | undefined` que rien
+ * ne garantit. `teamId` reste facultatif — Vercel l'accepte absent.
+ */
+type ConfigurationPrete = Configuration & {
+  githubToken: string;
+  githubOwner: string;
+  templateOwner: string;
+  templateName: string;
+  vercelToken: string;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  serviceRoleKey: string;
+};
+
+/** `null` des qu'un secret manque : l'ecran doit alors dire quoi ajouter. */
+function configurationPrete(config: Configuration): ConfigurationPrete | null {
+  return config.ready && config.githubToken && config.githubOwner && config.templateOwner &&
+    config.templateName && config.vercelToken && config.supabaseUrl && config.supabaseAnonKey &&
+    config.serviceRoleKey
+    ? (config as ConfigurationPrete)
+    : null;
 }
 
 async function githubRequest<T>(path: string, token: string, init?: RequestInit): Promise<T> {
@@ -124,6 +207,223 @@ async function verifierModeleConnecteur(owner: string, repo: string, token: stri
   }
 }
 
+/**
+ * Le site et son espace, lus sans passer par la table des identifiants.
+ *
+ * La jointure est ramenee a une ligne comme partout ailleurs dans la console :
+ * PostgREST renvoie un objet pour une relation many-to-one et un tableau des
+ * qu'il doute de la cardinalite.
+ */
+async function lireSiteLie(
+  admin: ReturnType<typeof getAdminClient>,
+  siteId: string,
+): Promise<SiteTenu | null> {
+  const { data, error } = await admin
+    .from("sites")
+    .select("id,name,site_type,url,github_repository,vercel_project_id,deployment_status,tenant:tenants(id,status)")
+    .eq("id", siteId)
+    .maybeSingle();
+  if (error) {
+    console.error("[mgs-project-deploy] Site illisible.", error.message);
+    return null;
+  }
+  const site = data as SiteLie | null;
+  if (!site) return null;
+  const tenant: { id: string; status: string } | null = Array.isArray(site.tenant)
+    ? site.tenant[0] ?? null
+    : site.tenant ?? null;
+  return { ...site, tenant };
+}
+
+/**
+ * L'adresse du responsable de l'espace, pour `MGS_SITE_ADMIN_EMAILS`.
+ *
+ * Elle se deduit de l'appartenance admin de l'espace, pas d'une saisie : la
+ * reprise n'a pas de formulaire, donc elle n'a pas d'e-mail a demander. Le role
+ * `admin` est cherche en premier — c'est lui qui a ete relie au provisionnement —
+ * et une appartenance quelconque sert de repli plutot que de faire echouer un
+ * deploiement sur un libelle de role.
+ */
+async function emailResponsable(
+  admin: ReturnType<typeof getAdminClient>,
+  tenantId: string,
+): Promise<string | null> {
+  const { data: admins, error: erreurAdmins } = await admin
+    .from("tenant_memberships")
+    .select("user_id")
+    .eq("tenant_id", tenantId)
+    .eq("role", "admin")
+    .limit(1);
+  if (erreurAdmins) {
+    console.error("[mgs-project-deploy] Appartenance admin illisible.", erreurAdmins.message);
+    return null;
+  }
+  const userId = (admins?.[0] as { user_id?: string } | undefined)?.user_id;
+  if (!userId) return null;
+  const identites = await resoudreIdentites(admin, [userId]);
+  return identites.get(userId)?.email ?? null;
+}
+
+type EntreesCreation = {
+  site_id: string;
+  site_name: string;
+  site_key: string;
+  site_secret: string;
+  admin_email: string;
+  /** Renseignee par la reprise : les identifiants viennent d'etre renouveles. */
+  identifiantsRenouveles?: boolean;
+};
+
+/**
+ * Le projet GitHub/Vercel, du depot au premier deploiement.
+ *
+ * Les deux chemins — creation immediate et reprise — passent par ici, donc le
+ * depot, les variables, le nettoyage en cas d'echec et l'ecriture des references
+ * n'existent qu'une fois. Une divergence entre les deux se verrait sur le client
+ * d'un site deploye par l'un et jamais par l'autre.
+ *
+ * Elle leve, elle ne repond pas : les erreurs viennent de GitHub ou de Vercel et
+ * ont chacune leur message. Le nettoyage des ressources creees est fait ici,
+ * parce que c'est le seul endroit qui sache ce qui a ete cree et quand.
+ */
+async function creerProjet(
+  admin: ReturnType<typeof getAdminClient>,
+  config: ConfigurationPrete,
+  authorization: { email: string },
+  entrees: EntreesCreation,
+): Promise<ProjetCree> {
+  const normalized = nomProjetSite(entrees.site_name);
+  if (!normalized) {
+    throw new Error("Le nom du site doit contenir au moins une lettre ou un chiffre.");
+  }
+  const repoName = normalized;
+  const websiteUrl = `https://${repoName}.vercel.app`;
+  const githubRepository = `${config.githubOwner}/${repoName}`;
+
+  let repoCreated = false;
+  let vercelProjectId: string | null = null;
+  let conserverRessources = false;
+
+  try {
+    await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
+    await githubRequest(
+      `/repos/${config.templateOwner}/${config.templateName}`,
+      config.githubToken,
+      { method: "PATCH", body: JSON.stringify({ is_template: true }) },
+    );
+    await githubRequest(
+      `/repos/${config.templateOwner}/${config.templateName}/generate`,
+      config.githubToken,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          owner: config.githubOwner,
+          name: repoName,
+          description: `Site client ${entrees.site_name} — connecteur MindGraphixSolution`,
+          private: true,
+          include_all_branches: false,
+        }),
+      },
+    );
+    repoCreated = true;
+
+    const sharedTargets = ["production", "preview", "development"];
+    const environmentVariables = [
+      ["MGS_PLATFORM_URL", PLATEFORME_URL, "plain"],
+      ["MGS_SITE_ID", entrees.site_id, "plain"],
+      ["MGS_SITE_KEY", entrees.site_key, "encrypted"],
+      ["MGS_SITE_SECRET", entrees.site_secret, "encrypted"],
+      ["MGS_SITE_ADMIN_EMAILS", entrees.admin_email, "encrypted"],
+      ["MGS_WEBSITE_URL", websiteUrl, "plain"],
+      ["MGS_TEMPLATE_VERSION", "1.0.0", "plain"],
+      ["NEXT_PUBLIC_SUPABASE_URL", config.supabaseUrl, "plain"],
+      ["NEXT_PUBLIC_SUPABASE_ANON_KEY", config.supabaseAnonKey, "encrypted"],
+    ].map(([key, value, type]) => ({ key, value, type, target: sharedTargets }));
+    const projectQuery = new URLSearchParams();
+    if (config.vercelTeamId) projectQuery.set("teamId", config.vercelTeamId);
+    const projectPath = `/v11/projects${projectQuery.size ? `?${projectQuery}` : ""}`;
+    const project = await vercelRequest<{ id?: string; name?: string }>(
+      projectPath,
+      config.vercelToken,
+      undefined,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          name: repoName,
+          framework: "nextjs",
+          rootDirectory: "templates/next-generic",
+          gitRepository: { type: "github", repo: githubRepository },
+          environmentVariables,
+        }),
+      },
+    );
+    if (!project.id) throw new Error("Vercel n’a pas confirmé l’identifiant du projet.");
+    vercelProjectId = project.id;
+
+    const { data: savedSite, error: updateError } = await admin
+      .from("sites")
+      .update({
+        url: websiteUrl,
+        github_repository: githubRepository,
+        vercel_project_id: project.id,
+        deployment_status: "queued",
+      })
+      .eq("id", entrees.site_id)
+      .select("id")
+      .maybeSingle();
+    if (updateError || !savedSite) {
+      console.error("[mgs-project-deploy] Cannot save project references.", updateError?.message);
+      throw new Error("Le projet est créé, mais ses références ne peuvent pas être enregistrées dans le tableau de bord.");
+    }
+    conserverRessources = true;
+
+    const { error: invitationError } = await admin.auth.admin.inviteUserByEmail(entrees.admin_email, {
+      redirectTo: `${PLATEFORME_URL}/auth/site-callback?site_id=${encodeURIComponent(entrees.site_id)}`,
+    });
+    const invitationSent = !invitationError;
+    if (invitationError && !/already registered|already exists|already been registered/i.test(invitationError.message)) {
+      console.error("[mgs-project-deploy] Admin invitation could not be sent.", invitationError.message);
+    }
+
+    await journaliserAction(admin, authorization.email, {
+      action: "projet_client_deploye",
+      cible: "sites",
+      cible_id: entrees.site_id,
+      avant: null,
+      apres: { github_repository: githubRepository, vercel_project_id: project.id, url: websiteUrl, deployment_status: "queued" },
+      detail: {
+        admin_email: entrees.admin_email,
+        invitation_sent: invitationSent,
+        identifiants_renouveles: entrees.identifiantsRenouveles === true,
+      },
+    });
+
+    return {
+      github_repository: `https://github.com/${githubRepository}`,
+      vercel_project: `https://vercel.com/dashboard/projects/${project.id}`,
+      website_url: websiteUrl,
+      invitation_sent: invitationSent,
+    };
+  } catch (error) {
+    if (vercelProjectId && !conserverRessources) {
+      try {
+        const projectPath = `/v9/projects/${encodeURIComponent(vercelProjectId)}`;
+        await vercelRequest(projectPath, config.vercelToken, config.vercelTeamId, { method: "DELETE" });
+      } catch (cleanupError) {
+        console.error("[mgs-project-deploy] Vercel cleanup failed after setup error.", cleanupError);
+      }
+    }
+    if (repoCreated && !conserverRessources) {
+      try {
+        await githubRequest(`/repos/${githubRepository}`, config.githubToken, { method: "DELETE" });
+      } catch (cleanupError) {
+        console.error("[mgs-project-deploy] GitHub cleanup failed after setup error.", cleanupError);
+      }
+    }
+    throw error;
+  }
+}
+
 export async function GET(request: Request) {
   const authorization = await requirePlatformAdmin(request, "lecture");
   if ("response" in authorization) return authorization.response;
@@ -141,25 +441,39 @@ export async function GET(request: Request) {
   }, { headers: { "cache-control": "no-store" } });
 }
 
+
 export async function POST(request: Request) {
   const authorization = await requirePlatformAdmin(request, "admin");
   if ("response" in authorization) return authorization.response;
-  const parsed = payloadSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Informations de site ou d’administrateur invalides." }, { status: 400 });
-  }
-  const config = configuration();
-  if (!config.ready || !config.githubToken || !config.githubOwner ||
-    !config.templateOwner || !config.templateName || !config.vercelToken ||
-    !config.supabaseUrl || !config.supabaseAnonKey || !config.serviceRoleKey) {
+  const config = configurationPrete(configuration());
+  if (!config) {
     return NextResponse.json(
       { error: "La création automatique n’est pas configurée. Ajoutez les secrets GitHub et Vercel sur le déploiement de la plateforme." },
       { status: 503 },
     );
   }
 
-  const input = parsed.data;
   const admin = getAdminClient();
+  const corps = await request.json().catch(() => null);
+
+  // Deux schemas plutot qu'un seul facultatif : `site_secret` ne peut pas etre
+  // absent du chemin de creation, ou le deploy accepterait une requete qui ne
+  // prouve rien. Le `reprise: true` est ce qui distingue les deux, jamais
+  // l'absence d'un champ.
+  if ((corps as { reprise?: unknown } | null)?.reprise === true) {
+    const parsedReprise = repriseSchema.safeParse(corps);
+    if (!parsedReprise.success) {
+      return NextResponse.json({ error: "Site invalide." }, { status: 400 });
+    }
+    return reprendre(admin, config, authorization, parsedReprise.data.site_id);
+  }
+
+  const parsed = payloadSchema.safeParse(corps);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Informations de site ou d’administrateur invalides." }, { status: 400 });
+  }
+
+  const input = parsed.data;
   const { data: credential, error: credentialError } = await admin
     .from("site_credentials")
     .select("secret_hash,site:sites(site_type,url,github_repository,vercel_project_id,deployment_status,tenant:tenants(status))")
@@ -211,124 +525,103 @@ export async function POST(request: Request) {
       invitation_sent: false,
     }, { headers: { "cache-control": "no-store, private" } });
   }
-  let repoCreated = false;
-  let vercelProjectId: string | null = null;
-  let conserverRessources = false;
 
   try {
-    await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
-    await githubRequest(
-      `/repos/${config.templateOwner}/${config.templateName}`,
-      config.githubToken,
-      { method: "PATCH", body: JSON.stringify({ is_template: true }) },
-    );
-    await githubRequest(
-      `/repos/${config.templateOwner}/${config.templateName}/generate`,
-      config.githubToken,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          owner: config.githubOwner,
-          name: repoName,
-          description: `Site client ${input.site_name} — connecteur MindGraphixSolution`,
-          private: true,
-          include_all_branches: false,
-        }),
-      },
-    );
-    repoCreated = true;
-
-    const sharedTargets = ["production", "preview", "development"];
-    const environmentVariables = [
-      ["MGS_PLATFORM_URL", PLATEFORME_URL, "plain"],
-      ["MGS_SITE_ID", input.site_id, "plain"],
-      ["MGS_SITE_KEY", input.site_key, "encrypted"],
-      ["MGS_SITE_SECRET", input.site_secret, "encrypted"],
-      ["MGS_SITE_ADMIN_EMAILS", input.admin_email, "encrypted"],
-      ["MGS_WEBSITE_URL", websiteUrl, "plain"],
-      ["MGS_TEMPLATE_VERSION", "1.0.0", "plain"],
-      ["NEXT_PUBLIC_SUPABASE_URL", config.supabaseUrl, "plain"],
-      ["NEXT_PUBLIC_SUPABASE_ANON_KEY", config.supabaseAnonKey, "encrypted"],
-    ].map(([key, value, type]) => ({ key, value, type, target: sharedTargets }));
-    const projectQuery = new URLSearchParams();
-    if (config.vercelTeamId) projectQuery.set("teamId", config.vercelTeamId);
-    const projectPath = `/v11/projects${projectQuery.size ? `?${projectQuery}` : ""}`;
-    const project = await vercelRequest<{ id?: string; name?: string }>(
-      projectPath,
-      config.vercelToken,
-      undefined,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          name: repoName,
-          framework: "nextjs",
-          rootDirectory: "templates/next-generic",
-          gitRepository: { type: "github", repo: githubRepository },
-          environmentVariables,
-        }),
-      },
-    );
-    if (!project.id) throw new Error("Vercel n’a pas confirmé l’identifiant du projet.");
-    vercelProjectId = project.id;
-
-    const { data: savedSite, error: updateError } = await admin
-      .from("sites")
-      .update({
-        url: websiteUrl,
-        github_repository: githubRepository,
-        vercel_project_id: project.id,
-        deployment_status: "queued",
-      })
-      .eq("id", input.site_id)
-      .select("id")
-      .maybeSingle();
-    if (updateError || !savedSite) {
-      console.error("[mgs-project-deploy] Cannot save project references.", updateError?.message);
-      throw new Error("Le projet est créé, mais ses références ne peuvent pas être enregistrées dans le tableau de bord.");
-    }
-    conserverRessources = true;
-
-    const { error: invitationError } = await admin.auth.admin.inviteUserByEmail(input.admin_email, {
-      redirectTo: `${PLATEFORME_URL}/auth/site-callback?site_id=${encodeURIComponent(input.site_id)}`,
+    const projet = await creerProjet(admin, config, authorization, {
+      site_id: input.site_id,
+      site_name: input.site_name,
+      site_key: input.site_key,
+      site_secret: input.site_secret,
+      admin_email: input.admin_email,
     });
-    const invitationSent = !invitationError;
-    if (invitationError && !/already registered|already exists|already been registered/i.test(invitationError.message)) {
-      console.error("[mgs-project-deploy] Admin invitation could not be sent.", invitationError.message);
-    }
-
-    await journaliserAction(admin, authorization.email, {
-      action: "projet_client_deploye",
-      cible: "sites",
-      cible_id: input.site_id,
-      avant: null,
-      apres: { github_repository: githubRepository, vercel_project_id: project.id, url: websiteUrl, deployment_status: "queued" },
-      detail: { admin_email: input.admin_email, invitation_sent: invitationSent },
-    });
-
-    return NextResponse.json({
-      ok: true,
-      github_repository: `https://github.com/${githubRepository}`,
-      vercel_project: `https://vercel.com/dashboard/projects/${project.id}`,
-      website_url: websiteUrl,
-      invitation_sent: invitationSent,
-    }, { status: 201, headers: { "cache-control": "no-store, private" } });
+    return NextResponse.json({ ok: true, ...projet }, { status: 201, headers: { "cache-control": "no-store, private" } });
   } catch (error) {
-    if (vercelProjectId && !conserverRessources) {
-      try {
-        const projectPath = `/v9/projects/${encodeURIComponent(vercelProjectId)}`;
-        await vercelRequest(projectPath, config.vercelToken, config.vercelTeamId, { method: "DELETE" });
-      } catch (cleanupError) {
-        console.error("[mgs-project-deploy] Vercel cleanup failed after setup error.", cleanupError);
-      }
-    }
-    if (repoCreated && !conserverRessources) {
-      try {
-        await githubRequest(`/repos/${githubRepository}`, config.githubToken, { method: "DELETE" });
-      } catch (cleanupError) {
-        console.error("[mgs-project-deploy] GitHub cleanup failed after setup error.", cleanupError);
-      }
-    }
     const message = error instanceof Error ? error.message : "Le nouveau projet n’a pas pu être créé.";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
+}
+
+/**
+ * Reprise d'un deploiement interrompu, sans secret a fournir.
+ *
+ * ---------------------------------------------------------------------------
+ * LES QUATRE REFUS, ET CEUR QU'ILS PROTÈGENT
+ * ---------------------------------------------------------------------------
+ *   site absent          404 — rien a deployer.
+ *   projet deja configure 409 — la reprise renouvaille les identifiants et
+ *                          reecrirait les variables d'un projet en service. Un
+ *                          site configure n'a pas besoin d'etre repris : c'est le
+ *                          bouton « Renouveler les clés » qui convient.
+ *   espace suspendu      409 — coherente avec le chemin de creation.
+ *   type « application » 409 — le gabarit Next.js ne fait pas une application
+ *                          mobile, exactement comme a la creation.
+ *
+ * L'echec de la rotation est traite avant la creation :renewer les identifiants
+ * d'un site dont on ne peut pas deployer laisserait le client avec des cles
+ * fraiches et toujours aucun projet, c'est-a-dire un etat moins Advanced qu'a la
+ * premiere tentative.
+ */
+async function reprendre(
+  admin: ReturnType<typeof getAdminClient>,
+  config: ConfigurationPrete,
+  authorization: { email: string },
+  siteId: string,
+) {
+  const site = await lireSiteLie(admin, siteId);
+  if (!site) {
+    return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
+  }
+  if (site.github_repository || site.vercel_project_id) {
+    return NextResponse.json(
+      { error: "Le projet de ce site est déjà configuré. Utilisez « Renouveler les clés » plutôt que la reprise." },
+      { status: 409 },
+    );
+  }
+  if (site.tenant?.status === "suspended") {
+    return NextResponse.json({ error: "L’espace client de ce site est suspendu." }, { status: 409 });
+  }
+  if (site.site_type === "application") {
+    return NextResponse.json(
+      { error: "Le gabarit Next.js ne crée pas une application mobile. Utilisez un gabarit mobile dédié pour ce type de site." },
+      { status: 409 },
+    );
+  }
+
+  const tenantId = site.tenant?.id;
+  const adminEmail = tenantId ? await emailResponsable(admin, tenantId) : null;
+  if (!adminEmail) {
+    return NextResponse.json(
+      { error: "Le responsable de cet espace n’est plus rattaché. Réattachez-le avant de reprendre le déploiement." },
+      { status: 409 },
+    );
+  }
+
+  const rotation = await renouvelerIdentifiantsSite(admin, siteId);
+  if (!rotation.ok) {
+    if (rotation.raison === "site_introuvable") {
+      return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
+    }
+    return NextResponse.json({ error: "Les identifiants du site n’ont pas pu être renouvelés." }, { status: 503 });
+  }
+
+  try {
+    const projet = await creerProjet(admin, config, authorization, {
+      site_id: site.id,
+      // Le nom vient de la base et non d'une saisie : la reprise n'a pas de
+      // formulaire, et un nom different de celui du site creerait un second
+      // depot plutot que de finir le premier.
+      site_name: site.name,
+      site_key: rotation.key,
+      site_secret: rotation.secret,
+      admin_email: adminEmail,
+      identifiantsRenouveles: true,
+    });
+    return NextResponse.json(
+      { ok: true, ...projet, credential: { key: rotation.key, secret: rotation.secret } },
+      { status: 201, headers: { "cache-control": "no-store, private" } },
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Le projet n’a pas pu être créé.";
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

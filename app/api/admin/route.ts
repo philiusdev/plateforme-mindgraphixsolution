@@ -364,6 +364,9 @@ type LigneSite = {
   template_version: string;
   probed_at: string | null;
   reachable: boolean | null;
+  github_repository: string | null;
+  vercel_project_id: string | null;
+  deployment_status: string | null;
   tenant: { name: string; slug: string } | { name: string; slug: string }[] | null;
 };
 
@@ -496,7 +499,11 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
 
   let requete = supabase
     .from("sites")
-    .select("id,name,url,site_type,last_seen_at,template_version,probed_at,reachable,tenant:tenants(name,slug)", { count: "exact" });
+    .select(
+      "id,name,url,site_type,last_seen_at,template_version,probed_at,reachable," +
+      "github_repository,vercel_project_id,deployment_status,tenant:tenants(name,slug)",
+      { count: "exact" },
+    );
   if (filtres.q) {
     const motif = `%${echapperRecherche(filtres.q)}%`;
     requete = requete.or(`name.ilike.${motif},url.ilike.${motif}`);
@@ -565,6 +572,16 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     template_version: site.template_version,
     joignable: etatsParSite.get(site.id) ?? "inconnu",
     actif: siteEstActif(site.last_seen_at, maintenant),
+    // Le projet n'est presente que s'il existe : son absence est ce qui distingue
+    // « site a deployer » de « site en service », et deux colonnes booleennes
+    // obligeraient l'ecran a recomposer cette distinction.
+    deploiement: site.github_repository
+      ? {
+          github_repository: site.github_repository,
+          vercel_project_id: site.vercel_project_id,
+          statut: site.deployment_status,
+        }
+      : null,
   }));
   return { lignes, pagination: enveloppe(filtres.page, filtres.taille, count, lignes.length) };
 }
