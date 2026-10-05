@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { authenticateSite } from "@/lib/site-auth";
 
 const telephone = z
   .string()
@@ -24,35 +25,29 @@ const schema = z.object({
 });
 
 /**
- * Espace auquel rattacher une demande qui ne l'a pas authentifié.
+ * Espace auquel rattacher une demande, soit depuis une boutique authentifiee,
+ * soit depuis une declaration publique.
  *
  * Ce que permet cette route, et rien de plus
  * ------------------------------------------
- * La demande vient d'un site vitrine, donc d'un visiteur : cette route est
- * publique et le reste. Aucun mecanisme du depot ne permet d'identifier
- * l'appelant sur une route non authentifiee, et il est honnete de le dire
- * plutot que de pretendre le contraire :
+ * La demande vient d'un visiteur : la route reste accessible sans compte. Un
+ * relais serveur-a-serveur peut toutefois presenter les identifiants du site;
+ * dans ce cas, l'identite provient de la cle verifiee et non du corps public.
+ * Pour une requete sans identifiants, le rattachement declare reste une
+ * indication, jamais une authentification :
  *
- *   * `authenticateSite` (lib/site-auth.ts) exige `x-site-key` ET un secret
- *     porte. Un formulaire de contact n'a ni l'un ni l'autre : c'est un
- *     visiteur, pas une boutique integree. L'appeler ici ne fonctionnerait pas,
- *     et ferait surtout pire que ne rien faire — il consommerait le quota de
- *     requetes de la boutique et la marquerait presente, alors qu'aucune
- *     requete metier ne vient d'elle.
+ *   * un navigateur ne recoit jamais `x-site-key` ni le secret Bearer; le
+ *     formulaire MGS relaie la demande depuis le serveur du site, qui peut
+ *     donc authentifier ce rattachement sans exposer de secret.
  *   * aucun autre en-tete, cookie ou parametre du depot ne porte d'identifiant
  *     de site sur une route publique ; `CIBLE_INTERDITE`
  *     (lib/site-availability.ts) sert a interdire aux sondes d'atteindre le
  *     reseau prive, pas a reconnaitre un appelant.
  *
- * La seule voie qui reste est donc la declaration : le formulaire envoie le
- * `site_id` de la boutique qui l'heberge, la route verifie que cet espace
- * existe et possede une adresse, et en derive l'espace tenant. Consequence a
- * garder en tete : `site_id` est une declaration, pas une preuve. Un appelant
- * peut declarer un autre espace, et la demande sera alors rattachee a lui.
- * C'est un UUID d'une boutique, pas une donnee sensible, et une file unique non
- * attribuee est pire que ce risque-la ; mais la route ne pretend pas
- * authentifier qui que ce soit, et elle ne doit pas non plus continuer a
- * pretendre le contraire dans son nommage.
+ * Un relais authentifie est rattache au site de ses identifiants. Sans
+ * identifiants, la route conserve la compatibilite avec les formulaires
+ * publics : le `site_id` declare est verifie en base mais n'est pas une preuve
+ * de l'origine.
  *
  * Une requete sans `site_id` reste acceptee et enregistree sans rattachement :
  * c'est le comportement d'avant, il ne doit pas disparaitre.
@@ -129,7 +124,22 @@ export async function POST(request: Request) {
     // Apres la limitation de debit, jamais avant : la resolution lit la base,
     // et un appelant qui abuse doit tomber sur le 429 sans qu'on lui offre une
     // lecture de plus. Le journal est deja ecrit, donc un rejet est trace.
-    const resolution = await resoudreSiteDeclare(supabase, parsed.data.site_id);
+    const identifiantsPresents = request.headers.has("x-site-key") || request.headers.has("authorization");
+    let siteDeclare = parsed.data.site_id;
+    if (identifiantsPresents) {
+      const authentification = await authenticateSite(request);
+      if ("error" in authentification) {
+        const { error: logStatusError } = await supabase
+          .from("api_request_log")
+          .update({ status: authentification.status })
+          .eq("id", requestLog.id);
+        if (logStatusError) console.error("[public-lead] Impossible de journaliser le refus d'authentification.");
+        return NextResponse.json({ error: authentification.error }, { status: authentification.status });
+      }
+      siteDeclare = authentification.siteId;
+    }
+
+    const resolution = await resoudreSiteDeclare(supabase, siteDeclare);
     if (!resolution.ok) {
       const { error: logStatusError } = await supabase
         .from("api_request_log")

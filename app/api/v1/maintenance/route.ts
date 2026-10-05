@@ -88,6 +88,8 @@ export const maxDuration = 60;
 
 const JOURS_CONSERVATION = 30;
 const MS_PAR_JOUR = 24 * 60 * 60 * 1000;
+// URL active de la vitrine, aussi enregistree sur son unique ligne `sites`.
+const URL_SITE_MGS = "https://site-vitrine-mindgraphixsolution.vercel.app";
 
 /** Prefixe des lignes de journal de cette tache, comme partout dans le depot. */
 const PREFIXE = "mgs-maintenance";
@@ -284,6 +286,71 @@ export async function GET(request: Request) {
     );
   }
 
+  // Les demandes sont partagees entre plusieurs espaces. La purge de 24 mois
+  // est strictement rattachee au site vitrine MGS, jamais a toute la table.
+  // Les lignes historiques sans site_id restent intactes : leur provenance
+  // est inconnue et ne doit pas etre devinee.
+  const { data: sitesMgs, error: erreurSiteMgs } = await supabase
+    .from("sites")
+    .select("id")
+    .in("url", [URL_SITE_MGS, `${URL_SITE_MGS}/`])
+    .limit(2);
+  if (erreurSiteMgs || sitesMgs?.length !== 1) {
+    console.error("[mgs-maintenance] Site MGS introuvable ou ambigu; aucune demande n'a ete purgee.", {
+      erreur: erreurSiteMgs?.message ?? null,
+      correspondances: sitesMgs?.length ?? 0,
+    });
+    return NextResponse.json(
+      {
+        error: "Le site MGS doit être identifié sans ambiguïté avant la purge des demandes.",
+        journaux_supprimes: total,
+        purge: bilan,
+      },
+      { status: 503 },
+    );
+  }
+
+  const { data: demandesPurgeeData, error: erreurPurgeDemandes } = await supabase.rpc(
+    "purger_demandes_expirees",
+    { p_site_id: sitesMgs[0].id },
+  );
+  if (erreurPurgeDemandes) {
+    console.error("[mgs-maintenance] Purge des demandes MGS impossible.", erreurPurgeDemandes.message);
+    return NextResponse.json(
+      {
+        error: "La purge des demandes MGS a échoué.",
+        journaux_supprimes: total,
+        purge: bilan,
+      },
+      { status: 503 },
+    );
+  }
+
+  const demandesPurgee = Array.isArray(demandesPurgeeData) ? demandesPurgeeData[0] : null;
+  if (
+    !demandesPurgee ||
+    typeof demandesPurgee.supprimees !== "number" ||
+    typeof demandesPurgee.reste_a_purger !== "boolean"
+  ) {
+    console.error("[mgs-maintenance] Résultat de purge des demandes MGS invalide.", demandesPurgeeData);
+    return NextResponse.json(
+      { error: "La purge des demandes MGS a renvoyé un résultat invalide.", journaux_supprimes: total },
+      { status: 503 },
+    );
+  }
+
+  if (demandesPurgee.reste_a_purger) {
+    console.warn("[mgs-maintenance] Des demandes MGS hors conservation restent à purger.", {
+      supprimees: demandesPurgee.supprimees,
+      plus_ancienne: demandesPurgee.plus_ancienne ?? null,
+    });
+  } else {
+    journaliser(PREFIXE, "Purge des demandes MGS terminee.", {
+      supprimees: demandesPurgee.supprimees,
+      retention_mois: 24,
+    });
+  }
+
   // Espaces sans identifiant de site : signale, jamais modifie. Completer cette
   // colonne est une decision de donnee metier, pas une tache de maintenance.
   //
@@ -308,6 +375,10 @@ export async function GET(request: Request) {
     journaux_supprimes: total,
     retention_jours: JOURS_CONSERVATION,
     purge: bilan,
+    demandes_mgs_supprimees: demandesPurgee.supprimees,
+    demandes_mgs_hors_conservation_restantes: demandesPurgee.reste_a_purger,
+    demandes_mgs_plus_ancienne_hors_conservation: demandesPurgee.plus_ancienne ?? null,
+    retention_demandes_mgs_mois: 24,
     sites_sans_identifiant: sitesSansIdentifiant ?? 0,
     empreinte: empreinte(String(total)),
   });

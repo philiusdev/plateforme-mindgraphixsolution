@@ -756,7 +756,9 @@ export function AdminDashboard() {
                 "PATCH",
                 { kind: "lead", id: devis.id, status: statut },
                 sectionsDe({ kind: "lead" }),
-                `Demande de ${devis.name} passée à « ${statut} ».`,
+                statut === devis.status
+                  ? `Dernier suivi de la demande de ${devis.name} enregistré.`
+                  : `Statut de la demande de ${devis.name} mis à jour.`,
               )
             }
             onStatutTicket={(ticket, statut) =>
@@ -929,6 +931,12 @@ export function AdminDashboard() {
         <a href="https://site-vitrine-mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
           Mind Graphix Solution
         </a>
+        {" · "}
+        <a href="https://site-vitrine-mindgraphixsolution.vercel.app/mentions-legales" target="_blank" rel="noopener noreferrer">Mentions légales</a>
+        {" · "}
+        <a href="https://site-vitrine-mindgraphixsolution.vercel.app/confidentialite" target="_blank" rel="noopener noreferrer">Confidentialité</a>
+        {" · "}
+        <a href="https://site-vitrine-mindgraphixsolution.vercel.app/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
       </footer>
     </main>
   );

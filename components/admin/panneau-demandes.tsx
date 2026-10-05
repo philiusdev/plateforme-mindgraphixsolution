@@ -135,13 +135,19 @@ export function PanneauDemandes({
       <CarteFile
         titre="Devis du site vitrine"
         fenetre={
-          <ResumeFile
-            total={devisPagination.total}
-            ouvertes={openLeads}
-            chargement={chargement}
-            libelleTotal="demandes de devis"
-          />
-        }>
+            <>
+              <ResumeFile
+                total={devisPagination.total}
+                ouvertes={openLeads}
+                chargement={chargement}
+                libelleTotal="demandes de devis"
+              />
+              <p className="muted">
+                Les demandes actives sont conservées jusqu’à leur clôture. Une demande clôturée sans contrat
+                est supprimée après 24 mois sans suivi enregistré; « Converti en contrat » l’exclut de cette purge.
+              </p>
+            </>
+          }>
         {devisAffiches.map((devis) => (
           <div className="record" key={devis.id}>
             <div className="record-title">
@@ -153,7 +159,9 @@ export function PanneauDemandes({
               <a className="record-phone" href={`tel:${devis.phone.replace(/[ .-]/g, "")}`}>{devis.phone}</a>
             )}
             <p>{devis.message}</p>
-            <small>{displayDate(devis.created_at)}</small>
+            <small>
+              Reçue le {displayDate(devis.created_at)} · Dernier suivi enregistré le {displayDate(devis.updated_at)}
+            </small>
             <select
               value={devis.status}
               disabled={busy}
@@ -162,7 +170,18 @@ export function PanneauDemandes({
               <option value="nouveau">Nouveau</option>
               <option value="contacte">Contacté</option>
               <option value="termine">Terminé</option>
+              <option value="converti">Converti en contrat</option>
             </select>
+            <button
+              className="text-button"
+              type="button"
+              disabled={busy}
+              onClick={() => onStatutDevis(devis, devis.status)}>
+              Enregistrer un suivi
+            </button>
+            {devis.status === "converti" && (
+              <small>Cette demande est exclue de la purge automatique des demandes non converties.</small>
+            )}
           </div>
         ))}
 

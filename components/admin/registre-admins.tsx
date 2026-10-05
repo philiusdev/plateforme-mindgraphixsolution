@@ -230,14 +230,16 @@ export function PanneauAdmins({
   return (
     <>
       <section className="panel">
-        <h2>Qui peut administrer</h2>
+        <h2>Administrer les accès de vos clients</h2>
         <p className="muted">
           Vous ({adminEmail}) restez administrateur de tous les espaces, quoi que vous retiriez d’ici. Les
           personnes nommées ici n’accèdent qu’à l’espace indiqué.
         </p>
         <p className="notice">
-          Nommer quelqu’un qui n’a pas encore de compte en crée un. La personne devra ouvrir un lien de
-          connexion une première fois pour l’activer.
+          Chaque nomination ne vaut que pour l’espace sélectionné : « Administrateur » donne accès à son
+          administration, « Client » donne un accès client. Un compte est créé si nécessaire, mais aucun
+          e-mail d’invitation n’est envoyé depuis cet écran. Transmettez au responsable l’adresse de son site
+          et demandez-lui d’utiliser son lien de connexion par e-mail.
         </p>
       </section>
 
@@ -403,7 +405,7 @@ export function PanneauAdmins({
                 }
               });
             }}>
-            <label htmlFor={`email-${espaceActif.id}`}>Nommer quelqu’un dans cet espace</label>
+            <label htmlFor={`email-${espaceActif.id}`}>Adresse e-mail de la personne à nommer</label>
             <input
               id={`email-${espaceActif.id}`}
               type="email"

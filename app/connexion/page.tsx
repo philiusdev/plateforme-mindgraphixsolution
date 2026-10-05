@@ -16,6 +16,11 @@ export default function Page() {
         <Suspense fallback={<p className="muted">Chargement…</p>}>
           <AdminLoginForm />
         </Suspense>
+        <nav className="legal-nav" aria-label="Informations légales">
+          <a href="https://site-vitrine-mindgraphixsolution.vercel.app/mentions-legales" target="_blank" rel="noopener noreferrer">Mentions légales</a>
+          <a href="https://site-vitrine-mindgraphixsolution.vercel.app/confidentialite" target="_blank" rel="noopener noreferrer">Confidentialité</a>
+          <a href="https://site-vitrine-mindgraphixsolution.vercel.app/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
+        </nav>
       </section>
     </main>
   );

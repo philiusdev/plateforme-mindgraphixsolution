@@ -60,7 +60,7 @@ export type Site = {
 
 export type Lead = {
   id: string; name: string; email: string; phone: string | null;
-  message: string; status: string; created_at: string;
+  message: string; status: string; created_at: string; updated_at: string;
 };
 
 export type Ticket = {
@@ -223,7 +223,7 @@ export const TABS: { id: Tab; label: string }[] = [
   { id: "support", label: "Demandes" },
   { id: "announcements", label: "Annonces" },
   { id: "billing", label: "Facturation" },
-  { id: "admins", label: "Administrateurs" },
+  { id: "admins", label: "Admins des clients" },
   { id: "journal", label: "Journal" },
   { id: "registre", label: "Registre" },
 ];
@@ -432,6 +432,7 @@ export const ETIQUETTE_STATUT_DEVIS: Record<string, string> = {
   nouveau: "Nouveau",
   contacte: "Contacté",
   termine: "Terminé",
+  converti: "Converti en contrat",
 };
 
 export const ETIQUETTE_STATUT_TICKET: Record<string, string> = {

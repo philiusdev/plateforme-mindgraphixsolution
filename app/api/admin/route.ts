@@ -24,7 +24,7 @@ const updateSchema = z.discriminatedUnion("kind", [
     ]).optional(),
   }),
   z.object({ kind: z.literal("tenant"), id: z.string().uuid(), status: z.enum(["active", "suspended"]) }),
-  z.object({ kind: z.literal("lead"), id: z.string().uuid(), status: z.enum(["nouveau", "contacte", "termine"]) }),
+  z.object({ kind: z.literal("lead"), id: z.string().uuid(), status: z.enum(["nouveau", "contacte", "termine", "converti"]) }),
   z.object({ kind: z.literal("ticket"), id: z.string().uuid(), status: z.enum(["ouvert", "en_cours", "resolu"]) }),
   // Les offres restent gerees ici, et ici seulement : `agency_offers` n'a pas
   // d'autre ecrivain. Le reste de la configuration de l'agence — identite,
@@ -664,7 +664,7 @@ async function lireLeads(supabase: SupabaseClient<any, any, any>, filtres: Filtr
   const debut = (filtres.leads_page - 1) * filtres.leads_taille;
   const { data, error, count } = await supabase
     .from("leads")
-    .select("id,name,email,phone,message,status,created_at", { count: "exact" })
+    .select("id,name,email,phone,message,status,created_at,updated_at", { count: "exact" })
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
     .range(debut, debut + filtres.leads_taille - 1);

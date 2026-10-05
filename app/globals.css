@@ -112,6 +112,9 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--line);
   color: var(--muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
 }
+.legal-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 22px; font-size: 11px; }
+.legal-nav a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.legal-nav a:hover { color: var(--primary-vif); }
 
 /* ---------- Formulaires ---------- */
 
