@@ -68,6 +68,9 @@ clients. C'est vérifiable et volontaire : sur `supabase/migrations/` comme sur
   existent et sont explicites : `v1/maintenance` est un cron Vercel protégé par
   `CRON_SECRET` en comparaison constante, `v1/billing/notification` est le
   webhook d'un prestataire et valide sa signature via `analyserNotification()`.
+  `v1/site-content` est une lecture publique, limitée au contenu destiné à la
+  vitrine. Les routes de facturation authentifient toujours le site mais
+  conservent l'accès au paiement après suspension.
   Une troisième exception serait la route qui l'omit : elle serait alors publique.
 - **Les secrets ne sont pas des variables publiques.** `SUPABASE_SERVICE_ROLE_KEY`,
   `WAVE_*`, `ORANGE_MONEY_*`, `CRON_SECRET`, `RESEND_API_KEY` se lisent côté

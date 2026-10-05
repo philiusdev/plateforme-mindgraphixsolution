@@ -1,0 +1,99 @@
+.conteneur {
+  display: grid;
+  gap: 18px;
+}
+
+.entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.entete h2 {
+  margin: 0 0 6px;
+}
+
+.entete p {
+  max-width: 760px;
+  margin: 0;
+  color: var(--muted);
+}
+
+.actions,
+.pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.source {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.media {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.media label,
+.editeur {
+  display: grid;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.media small,
+.editeur small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.urlImage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.urlImage label {
+  grid-column: 1 / -1;
+}
+
+.urlImage input {
+  min-width: 0;
+}
+
+.editeur textarea {
+  width: 100%;
+  min-height: 500px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+  tab-size: 2;
+}
+
+.pied {
+  justify-content: flex-end;
+}
+
+@media (max-width: 760px) {
+  .entete {
+    flex-direction: column;
+  }
+
+  .urlImage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .urlImage label {
+    grid-column: auto;
+  }
+}

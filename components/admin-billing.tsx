@@ -807,8 +807,6 @@ export function AdminBillingPanel({
   // on ne souscrit ni ne facture jamais une offre sortie du catalogue.
   const offreChoisie = billing.plans.find((p) => p.id === planId) ?? null;
   const offreObsolete = planId !== "" && (!offreChoisie || !offreChoisie.is_active);
-  const couponInactif =
-    billing.reglage?.require_active_subscription === true && sansAbonnement.length > 0;
 
   const factures = pageCourante.lignes;
   const premiere = pageCourante.total ? (pageCourante.page - 1) * pageCourante.taille + 1 : 0;
@@ -1085,9 +1083,9 @@ export function AdminBillingPanel({
       <article className="panel">
         <h2>Coupure d’accès</h2>
         <p className="muted">
-          Tant que ce réglage est désactivé, un espace reste accessible même sans
-          abonnement. Activez-le quand vous acceptez qu’un espace non réglé
-          perde l’accès à ses données.
+          Si ce réglage est activé, les routes métier sont suspendues uniquement
+          après l’échéance d’une facture impayée. Une facture encore dans son
+          délai de règlement ne coupe pas l’accès.
         </p>
         <label className="switch">
           <input
@@ -1107,16 +1105,8 @@ export function AdminBillingPanel({
               void onAction({ kind: "billing_settings", id: ID_LIGNE_REGLAGES, require_active_subscription: false });
             }}
           />
-          Bloquer l’accès des espaces sans abonnement actif
+          Suspendre les espaces après une facture échue impayée
         </label>
-        {couponInactif ? (
-          <p className="notice warning">
-            {sansAbonnement.length} espace(s) affiché(s) n’ont pas d’abonnement actif. Activer
-            la coupure d’accès leur fera perdre l’accès à leurs données, et c’est
-            pourquoi le serveur vérifie qu’un abonnement actif existe avant de les
-            laisser entrer.
-          </p>
-        ) : null}
       </article>
 
       <article className="panel">

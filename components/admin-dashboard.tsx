@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import styles from "./admin-dashboard.module.css";
 import { AdminAgencyPanel } from "./admin-agency";
+import { AdminVitrine } from "./admin-vitrine";
 import { AdminJournal } from "./admin-journal";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
@@ -885,6 +886,12 @@ export function AdminDashboard() {
             }
             confirmer={demander}
           />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "vitrine" && (
+        <PanneauOnglet id="vitrine" occupe={false}>
+          <AdminVitrine />
         </PanneauOnglet>
       )}
 

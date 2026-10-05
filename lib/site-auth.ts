@@ -53,7 +53,10 @@ import { noterPresenceSite } from "./site-presence";
  * inconnue avant de toucher a quoi que ce soit, et qui ne revele pas l'espace
  * d'une boutique dont le secret est faux.
  */
-export async function authenticateSite(request: Request) {
+export async function authenticateSite(
+  request: Request,
+  options: { autoriserFacturation?: boolean } = {},
+) {
   const requestUrl = new URL(request.url);
   if (requestUrl.protocol !== "https:" && requestUrl.hostname !== "localhost") {
     return { error: "Connexion sécurisée requise", status: 400 } as const;
@@ -94,6 +97,26 @@ export async function authenticateSite(request: Request) {
   const tenant = Array.isArray(site.tenant) ? site.tenant[0] : site.tenant;
   if (tenant?.status === "suspended") {
     return { error: "Espace client suspendu", status: 403 } as const;
+  }
+
+  if (!options.autoriserFacturation) {
+    const { data: accesBloque, error: erreurAcces } = await supabase.rpc("tenant_access_blocked", {
+      p_tenant_id: site.tenant_id,
+    });
+    if (erreurAcces) {
+      console.error("[mgs-api] Impossible de verifier le droit d'acces lie a la facturation.", erreurAcces.message);
+      return { error: "Service momentanément indisponible", status: 503 } as const;
+    }
+    if (accesBloque === true) {
+      return {
+        error: "Accès suspendu : une facture a dépassé son échéance. Réglez-la ou contactez l’agence pour rétablir l’espace.",
+        status: 402,
+      } as const;
+    }
+    if (accesBloque !== false) {
+      console.error("[mgs-api] La base a renvoye un statut d'acces illisible.", accesBloque);
+      return { error: "Service momentanément indisponible", status: 503 } as const;
+    }
   }
 
   const endpoint = requestUrl.pathname;

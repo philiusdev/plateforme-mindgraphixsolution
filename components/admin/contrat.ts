@@ -219,7 +219,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
  * ========================================================================= */
 
 export type Tab =
-  | "sites" | "commerce" | "support" | "announcements" | "agency"
+  | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "journal" | "registre";
 
 /**
@@ -232,14 +232,15 @@ export type Tab =
  * « Demandes » les ferait prendre pour deux files de travail de plus.
  */
 export const TABS: { id: Tab; label: string }[] = [
-  { id: "sites", label: "Clients & sites" },
-  { id: "commerce", label: "Boutiques" },
-  { id: "support", label: "Demandes" },
-  { id: "announcements", label: "Annonces" },
-  { id: "billing", label: "Facturation" },
-  { id: "admins", label: "Admins des clients" },
-  { id: "journal", label: "Journal" },
-  { id: "registre", label: "Registre" },
+  { id: "sites", label: "Opérations · Sites" },
+  { id: "support", label: "Opérations · Demandes" },
+  { id: "commerce", label: "Clients · Boutiques" },
+  { id: "vitrine", label: "Agence · Vitrine" },
+  { id: "announcements", label: "Communication · Annonces" },
+  { id: "billing", label: "Finance · Facturation" },
+  { id: "admins", label: "Administration · Accès clients" },
+  { id: "journal", label: "Suivi · Journal" },
+  { id: "registre", label: "Sécurité · Registre" },
 ];
 
 /**
@@ -254,6 +255,7 @@ export const TABS: { id: Tab; label: string }[] = [
  * passe, y compris ce que les autres ont fait. C'est meme sa raison d'etre.
  */
 export const NIVEAU_PAR_ONGLET: Partial<Record<Tab, NiveauAdministration>> = {
+  vitrine: "admin",
   registre: "superadmin",
 };
 
@@ -272,12 +274,13 @@ export const NIVEAU_PAR_ONGLET: Partial<Record<Tab, NiveauAdministration>> = {
  */
 export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   sites: ["sites", "tenants"],
-  agency: ["offres"],
-  commerce: ["tenants", "commerce"],
   support: ["leads", "tickets"],
+  commerce: ["tenants", "commerce"],
+  vitrine: [],
   announcements: ["announcements"],
   billing: ["tenants", "billing"],
   admins: ["tenants"],
+  agency: ["offres"],
   // `journal` et `registre` n'ont AUCUNE section : ils ne lisent pas
   // `/api/admin`, ils ont leur propre route (`/api/admin/journal`,
   // `/api/admin/registre`) et donc leur propre pagination. Les inscrire ici

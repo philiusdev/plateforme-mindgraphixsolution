@@ -89,7 +89,7 @@ function lirePlan(resultat: ResultatDemarrage): LignePlanPublique | null {
 }
 
 export async function POST(request: Request) {
-  const auth = await authenticateSite(request);
+  const auth = await authenticateSite(request, { autoriserFacturation: true });
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

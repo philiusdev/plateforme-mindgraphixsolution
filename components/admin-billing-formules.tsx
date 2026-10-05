@@ -59,7 +59,7 @@ const VIDE: Formulaire = {
   prix: "",
   prixCreation: "",
   periode: "month",
-  jours_essai: "0",
+  jours_essai: "5",
   caracteristiques: "",
   compatible_site_types: [...TYPES_SITE],
 };
@@ -391,6 +391,7 @@ export function AdminBillingFormules() {
                 disabled={ecriture}
                 onChange={(event) => setFormulaire({ ...formulaire, jours_essai: event.target.value })}
               />
+              <small>5 jours par défaut pour les nouvelles formules. Changer cette valeur ne modifie pas les essais déjà commencés.</small>
             </label>
             <label className={styles.large}>
               Description

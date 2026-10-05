@@ -7,7 +7,7 @@ import { situationFacturation } from "@/lib/billing/provider";
 // renvoie deja le client `service_role`, qui contourne la RLS : c'est le seul
 // chemin d'acces, les tables etant-fermees a la cle anonyme.
 export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
+  const auth = await authenticateSite(request, { autoriserFacturation: true });
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
