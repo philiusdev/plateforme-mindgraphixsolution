@@ -12,9 +12,10 @@ import {
 /**
  * Les devis d'un espace.
  *
- * `GET` liste ce qui est chiffré, du plus récent au plus ancien. La liste
- * porte le total et la validite, mais pas les lignes : ouvrir un devis pour
- * savoir s'il est envoye ne doit pas coûter le chargement de toutes ses lignes.
+ * `GET` liste ce qui est chiffre, du plus recent au plus ancien, par pages.
+ * Un plafond fixe masquerait les anciens devis sans dire qu'ils manquent.
+ * La liste porte le total et la validite, mais pas les lignes : ouvrir un devis
+ * pour savoir s'il est envoye ne doit pas couter le chargement de toutes ses lignes.
  *
  * `POST` chiffre une demande. Le client n'envoie pas de total, et cette route
  * n'en a pas de champ : il n'existe qu'une façon de chiffrer, celle qui laisse
@@ -41,23 +42,51 @@ const schemaCreation = z.object({
   notes: z.string().trim().max(2000).nullish(),
 });
 
+const schemaPagination = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  taille: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 export async function GET(request: Request) {
   const acces = await exigerEspaceAdmin(request);
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 
-  const portee =
-    agent.portee === null
-      ? agent.supabase.from("agency_quotes").select("*")
-      : agent.supabase.from("agency_quotes").select("*").in("tenant_id", agent.portee);
+  const url = new URL(request.url);
+  const filtres = schemaPagination.safeParse({
+    page: url.searchParams.get("page") ?? undefined,
+    taille: url.searchParams.get("taille") ?? undefined,
+  });
+  if (!filtres.success) {
+    return NextResponse.json(
+      { error: filtres.error.issues[0]?.message ?? "Pagination invalide." },
+      { status: 400 },
+    );
+  }
 
-  const { data, error } = await portee
+  const construireRequete = () => {
+    const requete = agent.supabase
+      .from("agency_quotes")
+      .select("*", { count: "exact" });
+    return agent.portee === null ? requete : requete.in("tenant_id", agent.portee);
+  };
+
+  const debut = (filtres.data.page - 1) * filtres.data.taille;
+  const { data, error, count } = await construireRequete()
     .order("created_at", { ascending: false })
-    .limit(200);
+    .order("id", { ascending: false })
+    .range(debut, debut + filtres.data.taille - 1);
   if (error) {
     console.error("[mgs-api] Devis illisibles.", error.message);
     return NextResponse.json(
       { error: "Les devis sont momentanément indisponibles." },
+      { status: 503 },
+    );
+  }
+  if (count === null) {
+    console.error("[mgs-api] Nombre de devis illisible.");
+    return NextResponse.json(
+      { error: "Le nombre de devis est momentanément indisponible." },
       { status: 503 },
     );
   }
@@ -67,6 +96,12 @@ export async function GET(request: Request) {
       ...devis,
       total_lisible: montantLisible(devis.total_cents, devis.currency),
     })),
+    pagination: {
+      page: filtres.data.page,
+      taille: filtres.data.taille,
+      total: count,
+      pages: Math.max(1, Math.ceil(count / filtres.data.taille)),
+    },
   });
 }
 

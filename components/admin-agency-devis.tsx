@@ -5,7 +5,7 @@
    calcul de rendu. La regle React Compiler ne distingue pas les deux, et
    signale ce motif d'initialisation comme un changement sync d'etat. */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 import {
@@ -13,6 +13,7 @@ import {
   Confirmation,
   EtatVide,
   FileMessages,
+  Pagination,
   Squelette,
   TableauDonnees,
   type ColonneTableau,
@@ -82,6 +83,15 @@ type Detail = {
   factures: Facture[];
 };
 
+type PaginationDevis = {
+  page: number;
+  taille: number;
+  total: number;
+  pages: number;
+};
+
+const TAILLE_DEFAUT = 20;
+
 /** Ton d'un etat de devis. Un refus et une expiration se lisent differemment. */
 const TON: Record<StatutDevis, Ton> = {
   brouillon: "neutre",
@@ -117,37 +127,106 @@ function jour(valeur: string | null): string {
 
 export function AdminAgencyDevis() {
   const [devis, setDevis] = useState<Devis[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [taille, setTaille] = useState(TAILLE_DEFAUT);
+  const [pagination, setPagination] = useState<PaginationDevis>({
+    page: 1,
+    taille: TAILLE_DEFAUT,
+    total: 0,
+    pages: 1,
+  });
+  const [chargement, setChargement] = useState(true);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const { messages, ajouter, retirer } = useFileMessages();
+  const sequence = useRef(0);
+  const annulation = useRef<AbortController | null>(null);
+  const pageLue = useRef(1);
+
+  const signalerErreur = useCallback((raison: unknown) => {
+    if (raison instanceof DOMException && raison.name === "AbortError") return;
+    ajouter(
+      "rouge",
+      raison instanceof Error ? raison.message : "Les devis sont momentanément indisponibles.",
+    );
+  }, [ajouter]);
 
   const charger = useCallback(async () => {
-    const reponse = await fetch("/api/admin/agency/devis", { cache: "no-store" });
-    if (!reponse.ok) {
-      throw new Error("Les devis sont momentanément indisponibles.");
+    annulation.current?.abort();
+    const controleur = new AbortController();
+    annulation.current = controleur;
+    const maSequence = ++sequence.current;
+    setChargement(true);
+    try {
+      const parametres = new URLSearchParams({
+        page: String(page),
+        taille: String(taille),
+      });
+      const reponse = await fetch(`/api/admin/agency/devis?${parametres}`, {
+        cache: "no-store",
+        signal: controleur.signal,
+      });
+      const corps: unknown = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        const erreur = corps && typeof corps === "object" ? (corps as Record<string, unknown>).error : null;
+        throw new Error(typeof erreur === "string" ? erreur : "Les devis sont momentanément indisponibles.");
+      }
+      if (!corps || typeof corps !== "object") {
+        throw new Error("La liste des devis a renvoyé une réponse illisible.");
+      }
+      const resultat = corps as Record<string, unknown>;
+      const paginationRecue =
+        resultat.pagination && typeof resultat.pagination === "object"
+          ? (resultat.pagination as Record<string, unknown>)
+          : null;
+      const pageRecue = paginationRecue?.page;
+      const tailleRecue = paginationRecue?.taille;
+      const totalRecu = paginationRecue?.total;
+      const pagesRecues = paginationRecue?.pages;
+      if (
+        !Array.isArray(resultat.devis) ||
+        typeof pageRecue !== "number" ||
+        !Number.isInteger(pageRecue) ||
+        typeof tailleRecue !== "number" ||
+        !Number.isInteger(tailleRecue) ||
+        typeof totalRecu !== "number" ||
+        !Number.isInteger(totalRecu) ||
+        typeof pagesRecues !== "number" ||
+        !Number.isInteger(pagesRecues)
+      ) {
+        throw new Error("La liste des devis n’a pas renvoyé de pagination exploitable.");
+      }
+      const paginationValide: PaginationDevis = {
+        page: pageRecue,
+        taille: tailleRecue,
+        total: totalRecu,
+        pages: pagesRecues,
+      };
+      if (maSequence !== sequence.current) return;
+      setDevis(resultat.devis as Devis[]);
+      setPagination(paginationValide);
+      pageLue.current = paginationValide.page;
+      if (page > paginationValide.pages) setPage(paginationValide.pages);
+    } catch (erreur) {
+      if (maSequence === sequence.current) {
+        setDevis(null);
+        setPage(pageLue.current);
+      }
+      throw erreur;
+    } finally {
+      if (maSequence === sequence.current) setChargement(false);
     }
-    const corps = (await reponse.json()) as { devis?: Devis[] };
-    setDevis(corps.devis ?? []);
-  }, []);
+  }, [page, taille]);
 
   useEffect(() => {
-    void charger().catch((raison: unknown) =>
-      ajouter(
-        "rouge",
-        raison instanceof Error ? raison.message : "Les devis sont momentanément indisponibles.",
-      ),
-    );
-  }, [charger, ajouter]);
+    void charger().catch(signalerErreur);
+    return () => {
+      annulation.current?.abort();
+    };
+  }, [charger, signalerErreur]);
 
-  if (devis === null) return <Squelette lignes={5} />;
-
-  if (devis.length === 0) {
-    return (
-      <EtatVide
-        titre="Aucun devis émis"
-        description="Un devis apparaît ici dès qu'une demande est chiffrée en lignes depuis la file des demandes."
-      />
-    );
-  }
+  const reessayer = () => {
+    void charger().catch(signalerErreur);
+  };
 
   const colonnes: ColonneTableau<Devis>[] = [
     { cle: "number", titre: "Numéro", rendu: (l) => <strong>{l.number}</strong> },
@@ -172,9 +251,48 @@ export function AdminAgencyDevis() {
   ];
 
   return (
-    <div className={styles.liste}>
+    <article className={`panel ${styles.liste}`}>
+      <header className="panel-heading">
+        <div>
+          <p className="eyebrow">SUIVI COMMERCIAL</p>
+          <h2>Devis, contrats et factures</h2>
+        </div>
+        <button className="button-secondary" type="button" onClick={reessayer} disabled={chargement}>
+          {chargement ? "Actualisation…" : "Actualiser"}
+        </button>
+      </header>
       <FileMessages messages={messages} onEffacer={retirer} />
-      <TableauDonnees colonnes={colonnes} lignes={devis} cleLigne={(l) => l.id} />
+      {devis === null || chargement ? (
+        chargement ? (
+          <Squelette lignes={5} />
+        ) : (
+          <div className="stack">
+            <p className="muted">La liste des devis est inconnue : la dernière lecture a échoué.</p>
+            <button type="button" onClick={reessayer}>Réessayer</button>
+          </div>
+        )
+      ) : devis.length === 0 ? (
+        <EtatVide
+          titre="Aucun devis émis"
+          description="Un devis apparaît ici dès qu'une demande est chiffrée en lignes depuis la file des demandes."
+        />
+      ) : (
+        <>
+          <TableauDonnees colonnes={colonnes} lignes={devis} cleLigne={(l) => l.id} />
+          <Pagination
+            page={pagination.page}
+            pages={pagination.pages}
+            total={pagination.total}
+            taille={taille}
+            libelle="devis"
+            onPage={setPage}
+            onTaille={(nouvelleTaille) => {
+              setPage(1);
+              setTaille(nouvelleTaille);
+            }}
+          />
+        </>
+      )}
       {ouvert ? (
         <DevisDetail
           devisId={ouvert}
@@ -184,7 +302,7 @@ export function AdminAgencyDevis() {
           onFermer={() => setOuvert(null)}
         />
       ) : null}
-    </div>
+    </article>
   );
 }
 
@@ -213,6 +331,7 @@ function DevisDetail({
   const [signataire, setSignataire] = useState("");
   const [motif, setMotif] = useState("");
   const [fauteDecision, setFauteDecision] = useState<string | null>(null);
+  const [lecturePerimee, setLecturePerimee] = useState(false);
 
   const relire = useCallback(async () => {
     const reponse = await fetch(`/api/admin/agency/devis/${devisId}`, { cache: "no-store" });
@@ -238,26 +357,57 @@ function DevisDetail({
     clef: string,
   ): Promise<boolean> {
     setOccupe(clef);
+    let reponse: Response;
     try {
-      const reponse = await fetch(chemin, {
+      reponse = await fetch(chemin, {
         method: methode,
         headers: { "Content-Type": "application/json" },
         body: corps === undefined ? undefined : JSON.stringify(corps),
       });
-      if (!reponse.ok) {
-        const { error } = (await reponse.json().catch(() => ({}))) as { error?: string };
-        ajouter("rouge", error ?? "L'opération n'a pas abouti.");
-        return false;
-      }
+    } catch {
+      setLecturePerimee(true);
+      ajouter("orange", "La réponse du serveur n’a pas été reçue. Actualisez le devis avant de réessayer : l’opération a peut-être été enregistrée.");
+      setOccupe(null);
+      setConfirmer(null);
+      return false;
+    }
+    if (!reponse.ok) {
+      const { error } = (await reponse.json().catch(() => ({}))) as { error?: string };
+      ajouter("rouge", error ?? "L'opération n'a pas abouti.");
+      setOccupe(null);
+      setConfirmer(null);
+      return false;
+    }
+    try {
       await relire();
       await onRappele();
-      return true;
+      setLecturePerimee(false);
     } catch {
-      ajouter("rouge", "La connexion a été interrompue.");
-      return false;
+      setLecturePerimee(true);
+      ajouter("orange", "L’opération est confirmée, mais les données affichées n’ont pas pu être actualisées. Fermez puis rouvrez le devis avant toute nouvelle action.");
     } finally {
       setOccupe(null);
       setConfirmer(null);
+    }
+    return true;
+  }
+
+  async function actualiserDetail() {
+    setOccupe("actualisation");
+    try {
+      await relire();
+      await onRappele();
+      setLecturePerimee(false);
+    } catch (erreur) {
+      setLecturePerimee(true);
+      ajouter(
+        "orange",
+        erreur instanceof Error
+          ? `Actualisation impossible : ${erreur.message}`
+          : "Actualisation impossible. Réessayez avant toute nouvelle action.",
+      );
+    } finally {
+      setOccupe(null);
     }
   }
 
@@ -266,7 +416,9 @@ function DevisDetail({
       return (
         <>
           <FileMessages messages={messages} onEffacer={retirer} />
-          <button type="button" onClick={() => void relire().catch(() => undefined)}>
+          <button type="button" onClick={() => void relire().catch((raison: unknown) =>
+            ajouter("rouge", raison instanceof Error ? raison.message : "Ce devis est momentanément indisponible."),
+          )}>
             Réessayer
           </button>
         </>
@@ -359,12 +511,21 @@ function DevisDetail({
       ) : null}
 
       <FileMessages messages={messages} onEffacer={retirer} />
+      {lecturePerimee ? (
+        <p className="notice warning" role="alert">
+          Les données de ce devis ne sont peut-être plus à jour. Aucune autre action n’est autorisée avant actualisation.
+          {" "}
+          <button type="button" disabled={occupe !== null} onClick={() => void actualiserDetail()}>
+            {occupe === "actualisation" ? "Actualisation…" : "Actualiser le devis"}
+          </button>
+        </p>
+      ) : null}
 
       <div className={styles.actions}>
         {devis.status === "brouillon" ? (
           <button
             type="button"
-            disabled={lignes.length === 0 || occupe !== null}
+            disabled={lignes.length === 0 || occupe !== null || lecturePerimee}
             onClick={() => setConfirmer("envoyer")}
           >
             Envoyer au client
@@ -373,7 +534,7 @@ function DevisDetail({
 
         {devis.status === "envoye" ? (
           <>
-            <button type="button" disabled={occupe !== null} onClick={() => setConfirmer("encaisser")} className="ui-lien">
+            <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")} className="ui-lien">
               {confirmer === "encaisser" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
             </button>
           </>
@@ -382,7 +543,7 @@ function DevisDetail({
         {devis.status === "accepte" && contrat && !factureEmise ? (
           <button
             type="button"
-            disabled={occupe !== null}
+            disabled={occupe !== null || lecturePerimee}
             onClick={async () => {
               await appeler(`/api/admin/agency/contrats/${contrat.id}/facture`, "POST", { jours_echeance: 15 }, "facture");
             }}
@@ -392,7 +553,7 @@ function DevisDetail({
         ) : null}
 
         {factureEmise && factureEmise.status === "emise" ? (
-          <button type="button" disabled={occupe !== null} onClick={() => setConfirmer("encaisser")}>
+          <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")}>
             {occupe === "encaisser" ? "Enregistrement…" : "Enregistrer l’encaissement"}
           </button>
         ) : null}
