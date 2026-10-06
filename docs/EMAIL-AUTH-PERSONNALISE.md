@@ -2,10 +2,11 @@
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Supabase SMTP n'accepte qu'un seul
-modèle et un seul expéditeur par projet; il ne peut donc pas appliquer des
-modèles différents selon la plateforme. L'envoi personnalisé passe par le Send
-Email Hook Supabase et l'API Resend, qui utilise les modèles enregistrés dans le
-centre de contrôle.
+modèle et un seul expéditeur par projet. Le Send Email Hook choisit le modèle
+de la plateforme, puis envoie par le compte Gmail SMTP existant sur TLS (port
+465). Chaque plateforme a une adresse d'expédition « envoyer en tant que »
+vérifiée dans le compte Google. Les sites clients héritent de l'adresse MGS,
+avec leur propre nom d'expéditeur et modèle si celui-ci est défini.
 
 ## Gestion des modèles
 
@@ -19,31 +20,60 @@ rôles `anon` et `authenticated`. Seules les routes serveur MGS avec la clé
 `service_role` peuvent les lire ou les modifier. Les valeurs de modèle sont du
 texte échappé; le HTML arbitraire n'est jamais accepté.
 
-## Activation de l'envoi personnalisé avec Resend
+## SMTP Gmail et alias d'expédition
 
-L'éditeur peut être utilisé avant l'activation. Tant que le Send Email Hook
-n'est pas configuré, Supabase continue d'envoyer avec l'ancien modèle global.
-Une fois le hook activé, Supabase SMTP n'est plus utilisé pour les messages
-d'authentification : une configuration Resend invalide ferait échouer
-l'envoi, il faut donc suivre et vérifier toutes les étapes avant de l'activer.
+Le transport SMTP Gmail est déployé, mais le hook Auth ne doit être activé
+qu'après un test d'envoi réussi. Le workflow de déploiement copie le compte et
+le mot de passe depuis les secrets GitHub Actions `SUPABASE_SMTP_USER` et
+`SUPABASE_SMTP_PASS` vers les secrets de l'Edge Function; il vérifie aussi que
+l'hôte, le port et le compte correspondent à la configuration Gmail attendue.
+Pour revenir au transport Auth natif après une activation, désactiver le hook
+dans Supabase; le hook ne bascule pas automatiquement vers ce fournisseur en cas
+d'échec SMTP.
 
-1. Vérifier le domaine d'envoi dans Resend. Le domaine doit être validé par les
-   enregistrements DNS (SPF/DKIM) et l'adresse d'expédition doit appartenir à ce
-   domaine. Le dépôt contient `scripts/configurer-resend.mjs` pour préparer le
-   domaine `mindgraphix.bf`; ne pas envoyer les clés dans le chat.
-2. Dans **Supabase Dashboard → Edge Functions → Secrets**, enregistrer :
-   `RESEND_API_KEY` et `RESEND_SENDER_EMAIL` (une adresse du domaine vérifié).
-   L'Edge Function utilise cette clé pour les e-mails Auth; elle ne remplace pas
-   et ne doit pas être copiée dans les modèles.
-3. Générer une clé symétrique Standard Webhooks au format
+Le hook se connecte à `smtp.gmail.com:465` avec TLS implicite. Supabase bloque
+les ports sortants 25 et 587 des Edge Functions; le port 465 est utilisé pour
+rester compatible avec ces restrictions. Le compte Google doit autoriser
+l'envoi pour chacune des trois adresses configurées : un alias Gmail ou une
+adresse « Envoyer des e-mails en tant que » vérifiée. Sans cette validation,
+Gmail peut réécrire l'expéditeur, rejeter le message ou afficher un expéditeur
+non souhaité.
+
+Le workflow configure ces deux secrets SMTP depuis les secrets GitHub déjà
+utilisés par le transport Auth natif; ne pas les recopier dans le dépôt, une
+variable `NEXT_PUBLIC_*` ou un message :
+
+| Secret | Valeur |
+| --- | --- |
+| `AUTH_EMAIL_SMTP_USER` | Adresse complète du compte Google utilisé pour le SMTP |
+| `AUTH_EMAIL_SMTP_PASS` | Mot de passe d'application Google, jamais le mot de passe de connexion |
+
+L'adresse `mgsweb.services@gmail.com` est déjà configurée comme expéditeur par
+défaut des trois plateformes; aucun alias supplémentaire n'est requis si c'est
+bien l'adresse du compte Google authentifié. Le nom affiché vient du modèle de
+la plateforme (Faso Mode, Royal Shop ou MGS), même si l'adresse d'envoi reste
+commune. Les sites clients héritent de l'expéditeur MGS. Si un alias vérifié
+doit être utilisé ultérieurement pour une plateforme, l'ajouter dans le secret
+optionnel `AUTH_EMAIL_FROM_FASOMODE`, `AUTH_EMAIL_FROM_ROYALSHOP` ou
+`AUTH_EMAIL_FROM_MGS` (adresse seule, sans nom ni chevrons).
+
+Le mot de passe utilisé est celui du secret `SUPABASE_SMTP_PASS`, et non le mot
+de passe de connexion Google. Le révoquer ou le remplacer exige de mettre à jour
+ce secret GitHub puis de redéployer la fonction.
+
+## Activer ou mettre à jour le hook
+
+1. Générer une clé symétrique Standard Webhooks au format
    `v1,whsec_<secret-base64>`. Enregistrer la même valeur dans les secrets de la
    fonction sous `SEND_EMAIL_HOOK_SECRETS`.
-4. Déployer le récepteur :
+2. Déployer le récepteur et synchroniser les identifiants Gmail :
 
    Le workflow GitHub **Déployer le hook d’e-mail Auth** le déploie à chaque
-   changement de `supabase/functions/auth-send-email/` sur `master`. Il exige
-   `SUPABASE_ACCESS_TOKEN` et vérifie le projet cible. À défaut, lancer la
-   commande suivante avec la CLI Supabase authentifiée :
+   changement de `supabase/functions/auth-send-email/` sur `master`. Il exécute
+   le contrôle TypeScript et les tests SMTP, vérifie la cible et les secrets
+   Gmail, configure les secrets de l’Edge Function puis déploie le récepteur.
+   À défaut, déployer la fonction avec la CLI Supabase authentifiée et
+   configurer les deux secrets SMTP depuis un fichier `.env` non commité :
 
    ```bash
    supabase functions deploy auth-send-email \
@@ -51,33 +81,35 @@ l'envoi, il faut donc suivre et vérifier toutes les étapes avant de l'activer.
      --no-verify-jwt
    ```
 
-   Ce déploiement ne configure pas les secrets et n’active pas le hook Auth;
-   Supabase SMTP reste donc le chemin actif.
+   Ce déploiement ne configure aucun secret et n’active pas le hook Auth.
 
-5. Dans **Supabase Dashboard → Authentication → Hooks → Send Email**, activer le
+3. Dans **Supabase Dashboard → Authentication → Hooks → Send Email**, activer le
    hook HTTP vers
    `https://cfzkeffycmwcigznmjgj.supabase.co/functions/v1/auth-send-email`,
    avec la même clé Standard Webhooks. Ne pas désactiver le fournisseur email
-   Auth.
-6. Vérifier la signature, un code OTP, un lien PKCE web, le lien de
-   l'application Faso Mode et l'héritage d'un client MGS avant d'annoncer
-   l'activation. N'envoyer aucun message réel sans accord explicite.
+   Auth : les modèles natifs sont remplacés par le hook uniquement après son
+   activation.
+4. Envoyer un message de test vers une boîte contrôlée pour chaque alias et
+   plateforme, puis vérifier le code OTP, le lien PKCE web, le callback mobile
+   Faso Mode et l'héritage d'un client MGS. Un test réel envoie un e-mail et
+   doit être expressément autorisé.
 
 Le hook classe la marque depuis le callback Auth signé; pour les sites clients,
 il lit `site_id` dans le callback central et sélectionne la variante du tenant.
 Il transmet le jeton et l'OTP reçus de Supabase sans les écrire dans les logs.
-Les envois utilisent l'identifiant signé du webhook comme clé d'idempotence
-Resend : une nouvelle tentative du même événement ne renvoie pas un second OTP.
-L'appel Resend expire après dix secondes; une erreur reste explicite côté Auth.
-Le nom affiché peut varier; l'adresse d'envoi reste celle du domaine vérifié
-dans Resend.
+Le message porte un `Message-ID` stable dérivé de l'identifiant signé du
+webhook. Le protocole SMTP ne fournit pas de clé d'idempotence : une reprise
+après une coupure survenue juste après l'acceptation Gmail peut produire un
+doublon. Le délai d'envoi est limité à dix secondes; les échecs restent
+explicites côté Auth.
 
 ## Limite d'envoi
 
-Resend est conçu pour les envois transactionnels et évite de dépendre d'un
-compte Gmail personnel, de son OAuth et de ses quotas quotidiens. Le plan
-Resend choisi doit néanmoins couvrir le volume réel; surveiller les quotas et
-la délivrabilité depuis son tableau de bord.
+Gmail est un compte grand public, pas un service transactionnel. Les quotas
+quotidiens, les limites anti-abus et la délivrabilité de Google s'appliquent;
+l'envoi d'e-mails d'authentification peut être suspendu si ces limites sont
+atteintes. Suivre les erreurs des Edge Functions et tester les trois alias
+avant la mise en production.
 
 ## Flux d'authentification conservé
 

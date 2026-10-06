@@ -1,0 +1,25 @@
+{
+  "version": "5",
+  "remote": {
+    "https://esm.sh/@supabase/supabase-js@2.117.2": "6da4477d96ad4392b5a8be8f423384a3812cdd651df483e433ba422a69ff879b",
+    "https://esm.sh/standardwebhooks@1.0.0": "b8cafcb7e9a890c14c0eb74cb093f36333000122e2276cc204818f6a680c8ba9"
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@supabase/ssr@~0.12.7",
+        "npm:@supabase/supabase-js@^2.117.2",
+        "npm:@types/node@20",
+        "npm:@types/react-dom@19",
+        "npm:@types/react@19",
+        "npm:eslint-config-next@16.3.6",
+        "npm:eslint@9",
+        "npm:next@16.3.6",
+        "npm:react-dom@19.2.8",
+        "npm:react@19.2.8",
+        "npm:typescript@5",
+        "npm:zod@^4.6.5"
+      ]
+    }
+  }
+}

@@ -23,7 +23,7 @@ ni autorisation, ni avis juridique.
 |---|---|---|---|---|
 | Demandes de contact/devis MGS | Nom, e-mail, téléphone facultatif, message, site et espace auxquels la demande est rattachée | Répondre à la demande et assurer le suivi commercial | Vercel (site vitrine); API de la plateforme MGS hébergée sur Vercel; Supabase (base) | Demandes actives conservées jusqu'à leur clôture; demandes clôturées sans contrat supprimées après 24 mois sans suivi enregistré; demandes converties en contrat exclues de cette purge |
 | Formulaire public anti-abus | Adresse IP transformée en empreinte SHA-256, date, résultat du contrôle, endpoint | Limiter les envois abusifs | Vercel; Supabase | La route de maintenance demande une purge au-delà de 30 jours; son état réel doit rester surveillé |
-| Comptes et accès client | E-mail, identifiant Auth, nom facultatif à l’inscription, appartenance aux espaces, rôle, confirmation du compte et session | Créer et fournir les espaces client MGS | Vercel; Supabase Auth et base; SMTP Supabase ou Resend selon la configuration active | Pas de durée maximale ni de purge générale vérifiée |
+| Comptes et accès client | E-mail, identifiant Auth, nom facultatif à l’inscription, appartenance aux espaces, rôle, confirmation du compte et session | Créer et fournir les espaces client MGS | Vercel; Supabase Auth et base; SMTP de Supabase, puis transport Gmail SMTP si le Send Email Hook est activé et configuré | Pas de durée maximale ni de purge générale vérifiée |
 | Administration et traçabilité | E-mail de l’administrateur, opération, cible, valeurs avant/après et détails de mutation | Sécuriser et retracer les actions d’administration | Vercel; Supabase | Le journal d’audit n’a pas de purge automatique actuellement |
 
 Les opérations réelles en base, les champs des schémas clients et les journaux
@@ -51,8 +51,9 @@ MGS clôturées et rattachées au site MGS, par lots de 1 000. Les lignes sans
 - La région principale du projet Supabase commun n’a pas été confirmée par
   l’exploitant. Supabase indique que le choix de région détermine le stockage
   primaire; vérifier le projet, les sous-traitants, sauvegardes et accès.
-- Le fournisseur d’e-mail réellement actif (SMTP Supabase ou Resend) ainsi que
-  son accord de traitement et ses sous-traitants doivent être confirmés.
+- Le fournisseur d’e-mail réellement actif (SMTP Auth natif ou hook Gmail SMTP)
+  ainsi que les modalités Google, la région de traitement, ses sous-traitants et
+  les journaux de livraison doivent être confirmés avant activation.
 - Le contrat, les clauses de confidentialité, la restitution/suppression des
   données en fin de service, les mesures de sécurité et le mécanisme de transfert
   doivent être vérifiés pour chaque prestataire.

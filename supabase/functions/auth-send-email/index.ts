@@ -3,6 +3,7 @@ import {
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
+import { sendGmailSmtp, type GmailSmtpConfig } from "./smtp.ts";
 
 type Marque = "fasomode" | "royalshop" | "mgs";
 type EvenementAuth = {
@@ -33,8 +34,19 @@ type IdentiteEmail = {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const RESEND_SENDER_EMAIL = Deno.env.get("RESEND_SENDER_EMAIL");
+const DEFAULT_AUTH_EMAIL_SENDER = "mgsweb.services@gmail.com";
+const SMTP_CONFIG: GmailSmtpConfig = {
+  username: Deno.env.get("AUTH_EMAIL_SMTP_USER")?.trim() ?? "",
+  password: Deno.env.get("AUTH_EMAIL_SMTP_PASS") ?? "",
+  senders: {
+    fasomode: Deno.env.get("AUTH_EMAIL_FROM_FASOMODE")?.trim() ||
+      DEFAULT_AUTH_EMAIL_SENDER,
+    royalshop: Deno.env.get("AUTH_EMAIL_FROM_ROYALSHOP")?.trim() ||
+      DEFAULT_AUTH_EMAIL_SENDER,
+    mgs: Deno.env.get("AUTH_EMAIL_FROM_MGS")?.trim() ||
+      DEFAULT_AUTH_EMAIL_SENDER,
+  },
+};
 
 function reply(status: number, body: Record<string, string> = {}): Response {
   return Response.json(body, { status });
@@ -252,15 +264,11 @@ async function envoyerCourriel(
   branding: IdentiteEmail,
   otp: string,
   actionLink: string,
-  idempotencyKey: string,
+  brand: Marque,
+  eventId: string,
 ): Promise<void> {
-  if (
-    !RESEND_API_KEY ||
-    !RESEND_SENDER_EMAIL ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(RESEND_SENDER_EMAIL)
-  ) {
-    throw new Error("Resend email delivery is not configured.");
-  }
+  const from = SMTP_CONFIG.senders[brand];
+  if (!from) throw new Error(`SMTP sender is not configured for ${brand}.`);
   const plain = [
     branding.heading,
     "",
@@ -270,30 +278,23 @@ async function envoyerCourriel(
     "",
     branding.footer_text,
   ].filter((line, index) => line !== "" || index === 1).join("\r\n");
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${RESEND_API_KEY}`,
-      "content-type": "application/json",
-      "idempotency-key": idempotencyKey,
-    },
-    signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({
-      from: `${branding.sender_name} <${RESEND_SENDER_EMAIL}>`,
-      to: [destination],
-      subject: branding.subject,
-      html: htmlMessage(branding, otp, actionLink),
-      text: plain,
-      ...(branding.reply_to_email ? { reply_to: branding.reply_to_email } : {}),
-    }),
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${eventId}:${destination}`),
+  );
+  const messageId = [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  await sendGmailSmtp(SMTP_CONFIG, {
+    from,
+    fromName: branding.sender_name,
+    to: destination,
+    subject: branding.subject,
+    html: htmlMessage(branding, otp, actionLink),
+    text: plain,
+    replyTo: branding.reply_to_email,
+    messageId: `${messageId}@${from.split("@")[1]}`,
   });
-  if (!response.ok) {
-    console.error(
-      "[auth-send-email] Resend message send failed.",
-      response.status,
-    );
-    throw new Error("Resend could not send the authentication email.");
-  }
 }
 
 Deno.serve(async (request) => {
@@ -345,6 +346,7 @@ Deno.serve(async (request) => {
           branding,
           emailData.token,
           linkForToken(redirectTo, emailData.token_hash_new, actionType),
+          brand,
           `${webhookId}:old-email`,
         );
         const newLink = emailData.token_hash
@@ -355,6 +357,7 @@ Deno.serve(async (request) => {
           branding,
           emailData.token_new ?? "",
           newLink,
+          brand,
           `${webhookId}:new-email`,
         );
       } else {
@@ -366,6 +369,7 @@ Deno.serve(async (request) => {
           branding,
           token,
           tokenHash ? linkForToken(redirectTo, tokenHash, actionType) : "",
+          brand,
           `${webhookId}:new-email`,
         );
       }
@@ -385,7 +389,14 @@ Deno.serve(async (request) => {
         ].includes(actionType)
       ? linkForToken(redirectTo, tokenHash, actionType)
       : "";
-    await envoyerCourriel(email, branding, token, link, `${webhookId}:auth`);
+    await envoyerCourriel(
+      email,
+      branding,
+      token,
+      link,
+      brand,
+      `${webhookId}:auth`,
+    );
     return reply(200);
   } catch (error) {
     console.error(

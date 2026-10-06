@@ -48,15 +48,19 @@ réappliquée dans le désordre peut annuler une correction (voir
 
 ## 2. Variables d'environnement
 
-Deux emplacements seulement :
+Trois emplacements selon le composant :
 
 - **Vercel** → *Project → Settings → Environment Variables* : variables lues par
   l'application au runtime. Une modification ne prend effet qu'au **prochain
   déploiement** (comportement Vercel, non vérifiable depuis ce dépôt).
 - **GitHub Actions** → *Settings → Secrets and variables → Actions* : secrets du
   workflow de migrations (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`) et
-  variable `SUPABASE_PROJECT_REF`. Détail dans
+  du déploiement e-mail (`SUPABASE_SMTP_HOST`, `SUPABASE_SMTP_PORT`,
+  `SUPABASE_SMTP_USER`, `SUPABASE_SMTP_PASS`), ainsi que la variable
+  `SUPABASE_PROJECT_REF`. Détail dans
   [`APPLIQUER-MGS-ACCOUNT.md`](APPLIQUER-MGS-ACCOUNT.md).
+- **Supabase** → *Edge Functions → Secrets* : identifiants SMTP et signature
+  du hook d'e-mail Auth (`AUTH_EMAIL_*`, `SEND_EMAIL_HOOK_SECRETS`).
 
 `.env.local` ne sert qu'au développement et aux scripts locaux. Il est ignoré par
 Git (`.gitignore` couvre `.env`, `.env.local`, `.env.production` et leurs
@@ -78,7 +82,7 @@ colonne « Lue par » nomme le fichier qui la lit.
 | `WAVE_API_BASE_URL`, `WAVE_CHECKOUT_PATH`, `WAVE_DIVISEUR_MONTANT`, `WAVE_DELAI_MS` | `lib/billing/wave.ts` | Vercel (facultatives, valeurs par défaut dans le code) |
 | `ORANGE_MONEY_MERCHANT_KEY`, `ORANGE_MONEY_CLIENT_SECRET`, `ORANGE_MONEY_URL_NOTIFICATION`, `ORANGE_MONEY_NOTIFICATION_SECRET` | `lib/billing/orange-money.ts` | Vercel |
 | `ORANGE_MONEY_API_BASE_URL`, `ORANGE_MONEY_PAIEMENT_PATH`, `ORANGE_MONEY_SCHEMA_SIGNATURE`, `ORANGE_MONEY_ENTETE_SIGNATURE`, `ORANGE_MONEY_DIVISEUR_MONTANT`, `ORANGE_MONEY_LANGUE` | `lib/billing/orange-money.ts` | Vercel (facultatives, valeurs par défaut dans le code) |
-| `RESEND_API_KEY` | `scripts/configurer-resend.mjs`, `supabase/functions/auth-send-email/index.ts` | `.env.local` pour le script; Supabase Edge Function Secrets pour les e-mails Auth |
+| `RESEND_API_KEY` | `scripts/configurer-resend.mjs`, `.github/workflows/diagnostiquer-resend.yml` | `.env.local` ou secret GitHub pour les outils historiques Resend; plus utilisé par le hook Auth |
 
 Forme des placeholders, à ne jamais remplir dans un document :
 `NEXT_PUBLIC_SUPABASE_ANON_KEY=<cle-anonyme-supabase>`,
@@ -87,19 +91,32 @@ Forme des placeholders, à ne jamais remplir dans un document :
 
 ### Envoi des e-mails Auth personnalisés (Supabase Edge Function)
 
-Pour l'envoi Auth personnalisé, ces valeurs doivent être définies dans
+Le transport SMTP Gmail est implémenté et vérifié dans le code. Son workflow
+copie les identifiants Gmail des secrets GitHub vers l'Edge Function avant le
+déploiement; le hook Auth reste indépendant et n'est activé qu'après un test
+d'envoi réussi.
+
+Pour le transport Gmail du hook Auth personnalisé, ces valeurs doivent être définies dans
 **Supabase Dashboard → Edge Functions → Secrets** :
 
 | Secret | Usage |
 |---|---|
-| `RESEND_API_KEY` | Clé d'API Resend utilisée par l'Edge Function pour l'envoi transactionnel |
-| `RESEND_SENDER_EMAIL` | Adresse expéditrice appartenant au domaine vérifié dans Resend |
+| `AUTH_EMAIL_SMTP_USER` | Compte Google utilisé pour l'authentification SMTP |
+| `AUTH_EMAIL_SMTP_PASS` | Mot de passe d'application Google |
 | `SEND_EMAIL_HOOK_SECRETS` | Clé Standard Webhooks partagée avec le hook Auth |
+
+`mgsweb.services@gmail.com` est l'expéditeur commun par défaut; le workflow
+utilise les secrets SMTP natifs existants et refuse une cible SMTP inattendue.
+Les variables
+`AUTH_EMAIL_FROM_FASOMODE`, `AUTH_EMAIL_FROM_ROYALSHOP` et `AUTH_EMAIL_FROM_MGS`
+sont des remplacements facultatifs qui exigent des alias vérifiés dans Google.
 
 L'Edge Function `auth-send-email` et le Send Email Hook Auth doivent tous deux
 être déployés/configurés avant l'activation. Voir
-`docs/EMAIL-AUTH-PERSONNALISE.md`; Supabase SMTP reste le chemin actif avant
-l'activation du hook. Garder les clés dans les gestionnaires de secrets, jamais
+`docs/EMAIL-AUTH-PERSONNALISE.md`; le fournisseur SMTP natif reste le chemin
+actif jusqu'à l'activation du hook. Le script `scripts/configurer-resend.mjs`
+et les outils Resend historiques restent distincts et ne configurent pas le
+transport SMTP de cette Edge Function. Garder les secrets dans Supabase, jamais
 dans le code ou dans Vercel.
 
 ### 2.2 Piège à ne pas reproduire
@@ -208,13 +225,13 @@ Procédure : mettre à jour les variables dans Vercel, redéployer. Une rotation
 temporairement les notifications : l'URL de notification doit être réenregistrée
 côté prestataire avec le nouveau secret.
 
-`RESEND_API_KEY` sert à préparer le domaine via
-`scripts/configurer-resend.mjs` et, si l'envoi Auth personnalisé est activé, à
-envoyer via l'Edge Function Supabase. Pour la rotation, créer la nouvelle clé
-dans Resend, mettre à jour les secrets GitHub nécessaires au script ainsi que
-**Supabase Edge Function Secrets**, puis révoquer l'ancienne clé. Le nom
-d'expéditeur Auth se personnalise dans le centre de contrôle; l'adresse
-`RESEND_SENDER_EMAIL` doit rester sur un domaine vérifié.
+`RESEND_API_KEY` reste réservé au script et au workflow historiques qui
+diagnostiquent/configurent Resend; le hook Auth personnalisé utilise le compte
+Gmail configuré dans les secrets Edge Function décrits ci-dessus. Pour tourner
+un mot de passe d'application Google, créer le nouveau mot de passe chez Google,
+mettre à jour `AUTH_EMAIL_SMTP_PASS` dans Supabase, puis révoquer l'ancien
+mot de passe. Les alias doivent rester vérifiés et autorisés dans le compte
+Google. Aucun de ces secrets n'est requis par l'application Next.js sur Vercel.
 
 ### 3.5 Adresse administrateur (ce n'est pas un secret)
 

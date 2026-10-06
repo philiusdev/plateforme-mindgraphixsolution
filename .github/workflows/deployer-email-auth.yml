@@ -26,6 +26,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Installer Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Vérifier le hook SMTP
+        run: |
+          set -euo pipefail
+          deno check --frozen supabase/functions/auth-send-email/smtp.ts \
+            supabase/functions/auth-send-email/index.ts
+          deno test --frozen supabase/functions/auth-send-email/smtp_test.ts
+
       - name: Vérifier la cible
         env:
           EXPECTED_REF: cfzkeffycmwcigznmjgj
@@ -44,6 +56,28 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 2.119.0
+
+      - name: Configurer les secrets Gmail du hook
+        env:
+          SMTP_HOST: ${{ secrets.SUPABASE_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SUPABASE_SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SUPABASE_SMTP_PASS }}
+        run: |
+          set -euo pipefail
+          if [ "$SMTP_HOST" != "smtp.gmail.com" ] ||
+            [ "$SMTP_PORT" != "587" ] ||
+            [ "$SMTP_USER" != "mgsweb.services@gmail.com" ] ||
+            [ -z "$SMTP_PASS" ]; then
+            echo "::error::Les secrets SMTP Gmail attendus sont absents ou incohérents."
+            exit 1
+          fi
+          secrets_file="$(mktemp)"
+          trap 'rm -f "$secrets_file"' EXIT
+          printf 'AUTH_EMAIL_SMTP_USER=%s\nAUTH_EMAIL_SMTP_PASS=%s\n' \
+            "$SMTP_USER" "$SMTP_PASS" > "$secrets_file"
+          supabase secrets set --project-ref "$PROJECT_REF" \
+            --env-file "$secrets_file"
 
       - name: Déployer le hook
         run: |
