@@ -398,11 +398,11 @@ export function AdminActiviteClients() {
               <dd>{resultat.statistiques.clients.toLocaleString("fr-FR")}</dd>
             </div>
             <div>
-              <dt>Commandes tracées</dt>
+              <dt>Commandes créées</dt>
               <dd>{resultat.statistiques.commandes.toLocaleString("fr-FR")}</dd>
             </div>
             <div>
-              <dt>Montant des commandes</dt>
+              <dt>Montant des commandes créées</dt>
               <dd>{montantLisible(resultat.statistiques.montant)}</dd>
             </div>
             <div>
@@ -410,6 +410,7 @@ export function AdminActiviteClients() {
               <dd>{resultat.statistiques.boutiques_actives.toLocaleString("fr-FR")}</dd>
             </div>
           </dl>
+          <p className="muted">Les montants correspondent aux commandes créées, pas uniquement aux paiements confirmés.</p>
         </>
       ) : null}
 
