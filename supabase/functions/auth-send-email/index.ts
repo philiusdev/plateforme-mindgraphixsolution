@@ -4,6 +4,10 @@ import {
 } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { sendGmailSmtp, type GmailSmtpConfig } from "./smtp.ts";
+import {
+  buildAuthEmail,
+  type AuthEmailBranding,
+} from "./templates.ts";
 
 type Marque = "fasomode" | "royalshop" | "mgs";
 type EvenementAuth = {
@@ -17,19 +21,9 @@ type EvenementAuth = {
     email_action_type?: string;
   };
 };
-type IdentiteEmail = {
+type IdentiteEmail = AuthEmailBranding & {
   scope_key: string;
   brand_key: Marque;
-  brand_name: string;
-  sender_name: string;
-  reply_to_email: string | null;
-  subject: string;
-  heading: string;
-  body_text: string;
-  footer_text: string;
-  logo_url: string | null;
-  primary_color: string;
-  accent_color: string;
 };
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
@@ -139,17 +133,6 @@ async function getBranding(
   return data as IdentiteEmail;
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) =>
-    ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    })[character]!);
-}
-
 function linkForToken(
   redirectTo: string,
   tokenHash: string,
@@ -163,105 +146,10 @@ function linkForToken(
   return verify.toString();
 }
 
-function htmlMessage(
-  branding: IdentiteEmail,
-  otp: string,
-  actionLink: string,
-): string {
-  const logo = branding.logo_url
-    ? `<img src="${escapeHtml(branding.logo_url)}" alt="${
-      escapeHtml(branding.brand_name)
-    }" style="display:block;max-width:180px;max-height:64px;margin:0 auto 20px">`
-    : "";
-  const link = actionLink
-    ? `<p style="margin:0 0 24px"><a href="${
-      escapeHtml(actionLink)
-    }" style="display:inline-block;padding:13px 20px;background:${branding.accent_color};border-radius:9px;color:#fff;text-decoration:none;font-weight:bold">Ouvrir mon espace</a></p>`
-    : "";
-  const code = otp
-    ? `<p style="margin:0 0 8px;font-size:13px;color:#556174">Code de connexion à usage unique</p><p style="margin:0 0 22px;padding:14px;border:1px dashed #b9c3d2;border-radius:9px;text-align:center;font-size:28px;letter-spacing:8px;font-weight:bold">${
-      escapeHtml(otp)
-    }</p>`
-    : "";
-  const body = escapeHtml(branding.body_text).replace(/\r?\n/g, "<br>");
-
-  return `<div style="margin:0;background:#f4f6f3;padding:32px 16px;font-family:Arial,sans-serif;color:#19352a">
-  <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #dce2ec;border-radius:16px;overflow:hidden">
-    <div style="padding:24px 28px;background:${branding.primary_color};color:#fff;text-align:center">${logo}<p style="margin:0;font-size:12px;letter-spacing:2px;font-weight:bold">${
-    escapeHtml(branding.brand_name)
-  }</p></div>
-    <div style="padding:28px"><h1 style="margin:0 0 18px;font-size:23px">${
-    escapeHtml(branding.heading)
-  }</h1><p style="margin:0 0 18px;line-height:1.6">${body}</p>${link}${code}<p style="margin:0;font-size:12px;line-height:1.6;color:#667185">Ce lien et ce code sont personnels, à usage unique et expirent dans dix minutes. Ne les transmettez à personne.</p></div>
-    <div style="padding:16px 28px;background:#f4f6f3;font-size:12px;color:#667185">${
-    escapeHtml(branding.footer_text)
-  }</div>
-  </div>
-</div>`;
-}
-
-function messagePourAction(
-  branding: IdentiteEmail,
-  actionType: string,
-): IdentiteEmail {
-  if (actionType === "magiclink" || actionType === "email") return branding;
-  const copy: Record<
-    string,
-    { subject: string; heading: string; body: string }
-  > = {
-    signup: {
-      subject: `Confirmez votre adresse · ${branding.brand_name}`,
-      heading: `Bienvenue chez ${branding.brand_name}`,
-      body:
-        "Confirmez votre adresse e-mail avec le code ou le lien sécurisé ci-dessous.",
-    },
-    invite: {
-      subject: `Votre invitation · ${branding.brand_name}`,
-      heading: `Votre espace ${branding.brand_name} vous attend`,
-      body:
-        "Utilisez le code ou le lien ci-dessous pour ouvrir l’accès qui vous a été préparé.",
-    },
-    recovery: {
-      subject: `Récupération de votre accès · ${branding.brand_name}`,
-      heading: "Réinitialisez votre accès",
-      body:
-        "Une demande de récupération de compte a été effectuée. Utilisez le code ou le lien sécurisé ci-dessous.",
-    },
-    reauthentication: {
-      subject: `Confirmez votre identité · ${branding.brand_name}`,
-      heading: "Confirmez votre identité",
-      body: "Utilisez ce code à usage unique pour confirmer votre identité.",
-    },
-    email_change: {
-      subject: `Confirmez votre adresse · ${branding.brand_name}`,
-      heading: "Confirmez le changement d’adresse",
-      body:
-        "Utilisez le code ou le lien sécurisé ci-dessous pour confirmer le changement d’adresse e-mail.",
-    },
-    password_changed_notification: {
-      subject: `Mot de passe modifié · ${branding.brand_name}`,
-      heading: "Votre mot de passe a été modifié",
-      body:
-        "Le mot de passe de votre compte vient d’être modifié. Si vous n’êtes pas à l’origine de cette action, contactez-nous.",
-    },
-    email_changed_notification: {
-      subject: `Adresse e-mail modifiée · ${branding.brand_name}`,
-      heading: "Votre adresse e-mail a été modifiée",
-      body: "L’adresse e-mail de votre compte vient d’être modifiée.",
-    },
-  };
-  const selected = copy[actionType] ?? {
-    subject: `Notification de sécurité · ${branding.brand_name}`,
-    heading: "Notification de sécurité",
-    body:
-      "Une action liée à la sécurité de votre compte vient d’être effectuée.",
-  };
-  return { ...branding, ...selected };
-}
-
 async function envoyerCourriel(
   destination: string,
   branding: IdentiteEmail,
+  actionType: string,
   otp: string,
   actionLink: string,
   brand: Marque,
@@ -269,15 +157,7 @@ async function envoyerCourriel(
 ): Promise<void> {
   const from = SMTP_CONFIG.senders[brand];
   if (!from) throw new Error(`SMTP sender is not configured for ${brand}.`);
-  const plain = [
-    branding.heading,
-    "",
-    branding.body_text,
-    otp ? `Code de connexion : ${otp}` : "",
-    actionLink ? `Lien sécurisé : ${actionLink}` : "",
-    "",
-    branding.footer_text,
-  ].filter((line, index) => line !== "" || index === 1).join("\r\n");
+  const content = buildAuthEmail(branding, actionType, otp, actionLink);
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(`${eventId}:${destination}`),
@@ -289,9 +169,9 @@ async function envoyerCourriel(
     from,
     fromName: branding.sender_name,
     to: destination,
-    subject: branding.subject,
-    html: htmlMessage(branding, otp, actionLink),
-    text: plain,
+    subject: content.subject,
+    html: content.html,
+    text: content.text,
     replyTo: branding.reply_to_email,
     messageId: `${messageId}@${from.split("@")[1]}`,
   });
@@ -331,10 +211,7 @@ Deno.serve(async (request) => {
   try {
     const supabase = getClient();
     const { brand, tenantId } = resolutionBrand(redirectTo);
-    const branding = messagePourAction(
-      await getBranding(supabase, brand, tenantId),
-      actionType,
-    );
+    const branding = await getBranding(supabase, brand, tenantId);
     if (actionType === "email_change") {
       const newEmail = event.user?.new_email?.trim().toLowerCase() ?? "";
       if (!newEmail) {
@@ -344,6 +221,7 @@ Deno.serve(async (request) => {
         await envoyerCourriel(
           email,
           branding,
+          actionType,
           emailData.token,
           linkForToken(redirectTo, emailData.token_hash_new, actionType),
           brand,
@@ -355,6 +233,7 @@ Deno.serve(async (request) => {
         await envoyerCourriel(
           newEmail,
           branding,
+          actionType,
           emailData.token_new ?? "",
           newLink,
           brand,
@@ -367,6 +246,7 @@ Deno.serve(async (request) => {
         await envoyerCourriel(
           newEmail,
           branding,
+          actionType,
           token,
           tokenHash ? linkForToken(redirectTo, tokenHash, actionType) : "",
           brand,
@@ -392,6 +272,7 @@ Deno.serve(async (request) => {
     await envoyerCourriel(
       email,
       branding,
+      actionType,
       token,
       link,
       brand,

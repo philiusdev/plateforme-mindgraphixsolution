@@ -35,8 +35,10 @@ jobs:
         run: |
           set -euo pipefail
           deno check --frozen supabase/functions/auth-send-email/smtp.ts \
+            supabase/functions/auth-send-email/templates.ts \
             supabase/functions/auth-send-email/index.ts
-          deno test --frozen supabase/functions/auth-send-email/smtp_test.ts
+          deno test --frozen supabase/functions/auth-send-email/smtp_test.ts \
+            supabase/functions/auth-send-email/templates_test.ts
 
       - name: Vérifier la cible
         env:

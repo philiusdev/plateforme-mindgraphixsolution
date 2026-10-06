@@ -59,6 +59,13 @@ prives crees.
    l'etat **Ready** dans Vercel avant que l'administrateur puisse ouvrir le
    site. Copier les liens fournis dans le resultat de la console.
 
+La création de l'espace client initialise aussi son identité e-mail : nom de la
+boutique dans l'expéditeur et les messages, identité visuelle MGS, adresse de
+réponse et couleurs par défaut. Les liens et boutons varient selon l'action
+attendue (connexion, confirmation d'adresse, invitation ou récupération du
+mot de passe); aucune configuration manuelle n'est nécessaire pour qu'un
+nouveau site ait un modèle cohérent dès sa création.
+
 Si le provisionnement de l'espace reussit mais que GitHub ou Vercel est
 momentanement indisponible, la console conserve les identifiants techniques et
 propose **Réessayer la création du projet** sans recréer le client. La requête

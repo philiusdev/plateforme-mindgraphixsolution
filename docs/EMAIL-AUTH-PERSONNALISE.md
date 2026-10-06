@@ -2,11 +2,13 @@
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Supabase SMTP n'accepte qu'un seul
-modèle et un seul expéditeur par projet. Le Send Email Hook choisit le modèle
-de la plateforme, puis envoie par le compte Gmail SMTP existant sur TLS (port
-465). Chaque plateforme a une adresse d'expédition « envoyer en tant que »
-vérifiée dans le compte Google. Les sites clients héritent de l'adresse MGS,
-avec leur propre nom d'expéditeur et modèle si celui-ci est défini.
+modèle et un seul expéditeur par projet. Le Send Email Hook choisit l'identité de
+la plateforme et le modèle adapté à l'action, puis envoie par le compte Gmail
+SMTP existant sur TLS (port 465). Chaque plateforme a une adresse d'expédition
+« envoyer en tant que » vérifiée dans le compte Google. À la création d'un
+espace client, le backend initialise automatiquement son modèle avec le nom,
+logo, couleurs et adresse de réponse MGS; les textes et boutons utilisent
+ensuite le nom de l'espace.
 
 ## Gestion des modèles
 
@@ -19,6 +21,13 @@ Les modèles sont stockés dans `public.auth_email_branding`, inaccessible aux
 rôles `anon` et `authenticated`. Seules les routes serveur MGS avec la clé
 `service_role` peuvent les lire ou les modifier. Les valeurs de modèle sont du
 texte échappé; le HTML arbitraire n'est jamais accepté.
+
+Chaque action Auth possède un objet, un texte, un libellé de code et, lorsqu'il
+y a un lien, un bouton qui nomme précisément l'action : « Me connecter à Faso
+Mode », « Confirmer mon adresse e-mail », « Accepter l'invitation à Boutique
+Faso » ou « Réinitialiser mon mot de passe ». Les notifications de sécurité
+n'affichent pas de bouton d'action hors sujet. Le corps, le code et le bouton
+sont centrés dans le HTML et disposent d'une version texte équivalente.
 
 ## SMTP Gmail et alias d'expédition
 
@@ -96,6 +105,10 @@ ce secret GitHub puis de redéployer la fonction.
 
 Le hook classe la marque depuis le callback Auth signé; pour les sites clients,
 il lit `site_id` dans le callback central et sélectionne la variante du tenant.
+Le trigger `tenants_creer_modele_email` prépare cette variante dans la même
+transaction que la création de tout nouvel espace client. Les espaces déjà
+créés sont initialisés par la migration et les identités Faso Mode/Royal Shop
+ne sont pas remplacées.
 Il transmet le jeton et l'OTP reçus de Supabase sans les écrire dans les logs.
 Le message porte un `Message-ID` stable dérivé de l'identifiant signé du
 webhook. Le protocole SMTP ne fournit pas de clé d'idempotence : une reprise
