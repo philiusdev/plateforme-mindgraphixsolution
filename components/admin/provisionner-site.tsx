@@ -408,7 +408,7 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
         </p>
       {!deploiementPret ? (
         <p className="notice warning" role="status">
-          La création automatique GitHub/Vercel n’est pas encore prête sur MGS. Le mode provisionnement crée l’espace technique ; activez les secrets indiqués dans le guide d’installation pour ajouter la création du dépôt et le déploiement.
+          La création automatique des nouveaux sites clients (dépôt GitHub et déploiement Vercel) est désactivée : une ou plusieurs connexions techniques requises ne sont pas configurées. Cette vérification concerne uniquement l’automatisation des nouveaux projets ; elle ne décrit pas l’état de la vitrine MGS déjà publiée. L’espace client peut tout de même être créé.
         </p>
       ) : null}
       {erreurVerification ? <p className="notice warning" role="status">{erreurVerification}</p> : null}
