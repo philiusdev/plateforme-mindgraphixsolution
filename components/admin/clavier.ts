@@ -51,6 +51,7 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   announcements: null,
   billing: "espaces-facturation",
   admins: "espaces-admins",
+  client_activity: null,
   // Le journal et le registre ont bien une recherche — `q`, `acteur`, `cible` —
   // mais elle vit DANS leur panneau, sur la ligne des filtres, et pas dans une
   // barre comme celle des sites. Les viser ici demanderait un second attribut

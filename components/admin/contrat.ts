@@ -220,16 +220,14 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 
 export type Tab =
   | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
-  | "admins" | "billing" | "journal" | "registre";
+  | "admins" | "billing" | "client_activity" | "journal" | "registre";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
  * l'agence reste accessible par le bouton flottant, pas dans cette rangée.
  *
- * `journal` et `registre` sont en fin de liste parce qu'ils ne servent pas a
- * traiter la plateforme mais a la surveiller : le journal dit ce qui a ete fait,
- * le registre dit qui a le droit de le faire. Les mettre au meme niveau que
- * « Demandes » les ferait prendre pour deux files de travail de plus.
+ * Les vues de suivi restent a la fin de la liste : elles servent a surveiller
+ * les clients ou les administrateurs, pas a traiter la plateforme.
  */
 export const TABS: { id: Tab; label: string }[] = [
   { id: "sites", label: "Opérations · Sites" },
@@ -239,6 +237,7 @@ export const TABS: { id: Tab; label: string }[] = [
   { id: "announcements", label: "Communication · Annonces" },
   { id: "billing", label: "Finance · Facturation" },
   { id: "admins", label: "Administration · Accès clients" },
+  { id: "client_activity", label: "Clients · Activité" },
   { id: "journal", label: "Suivi · Journal" },
   { id: "registre", label: "Sécurité · Registre" },
 ];
@@ -288,6 +287,7 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   // pas.
   journal: [],
   registre: [],
+  client_activity: [],
 };
 
 /** Etat de la facturation, tant que la section n'a pas ete lue. */
