@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202610120004_historique_achats_mgs_anciens.sql
+ * Derniere migration du depot : 202610120006_relais_activite_clients.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202610120004";
+const DERNIERE_MIGRATION_ATTENDUE = "202610120006";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -80,6 +80,10 @@ const DERNIERE_MIGRATION_ATTENDUE = "202610120004";
  * ne trouve plus personne — un resultat vide, jamais une erreur.
  *   mgs_profiles
  *
+ * Activite clients : `customer_activity` porte les connexions et actions metier
+ * des boutiques branchees sur le backend partage.
+ *   customer_activity
+ *
  * Exploitation : `api_request_log` est le journal que la sonde de debit
  * ecrit sur CHAQUE requete authentifiee (202609300002,
  * `public.api_requete_admise`). Table absente, la limite de 60 appels par
@@ -118,6 +122,7 @@ const TABLE_SANTE = [
   "api_request_log",
   "admin_audit_log",
   "membres_cache",
+  "customer_activity",
 ] as const;
 
 /**

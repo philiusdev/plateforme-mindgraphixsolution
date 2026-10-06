@@ -184,12 +184,26 @@ async function vercelRequest<T>(
 
 async function verifierModeleConnecteur(owner: string, repo: string, token: string) {
   type EntreeGitHub = { name: string; type: "dir" | "file" };
-  const [racine, routes, composants, bibliotheques, pageAdmin] = await Promise.all([
+  const [
+    racine,
+    routes,
+    composants,
+    bibliotheques,
+    pageAdmin,
+    relaisActivite,
+    helperActivite,
+    formulaireConnexion,
+    routeDeconnexion,
+  ] = await Promise.all([
     githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic`, token),
     githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/api/agency`, token),
     githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic/components/agency`, token),
     githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic/lib/agency`, token),
     githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/admin/page.tsx`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/api/client-activity/route.ts`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/lib/customer-activity.ts`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/connexion/form.tsx`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/api/deconnexion/route.ts`, token),
   ]);
 
   const racineValide = Array.isArray(racine) &&
@@ -199,10 +213,14 @@ async function verifierModeleConnecteur(owner: string, repo: string, token: stri
     !Array.isArray(routes) || routes.length === 0 ||
     !Array.isArray(composants) || composants.length === 0 ||
     !Array.isArray(bibliotheques) || bibliotheques.length === 0 ||
-    pageAdmin?.type !== "file"
+    pageAdmin?.type !== "file" ||
+    relaisActivite?.type !== "file" ||
+    helperActivite?.type !== "file" ||
+    formulaireConnexion?.type !== "file" ||
+    routeDeconnexion?.type !== "file"
   ) {
     throw new Error(
-      "Le dépôt modèle ne contient pas le connecteur d’agence complet (API, interface et page d’administration). Synchronisez templates/next-generic puis réessayez.",
+      "Le dépôt modèle ne contient pas le connecteur d’agence et le relais d’activité complets. Synchronisez templates/next-generic puis réessayez.",
     );
   }
 }

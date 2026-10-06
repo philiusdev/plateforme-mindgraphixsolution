@@ -46,7 +46,11 @@ prives crees.
 4. La plateforme cree le depot prive depuis le modele, cree le projet Vercel
    avec son dossier racine `templates/next-generic`, et installe les variables
    serveur du connecteur, l'identifiant du site, l'URL Supabase partagee, la cle
-   anonyme et l'email d'administration.
+   anonyme et l'email d'administration. Le modèle vérifié inclut aussi le relais
+   sécurisé des connexions/déconnexions vers « Clients · Activité » ; les secrets
+   MGS restent côté serveur. Le gabarit générique n'ayant pas de commandes ni de
+   paiements, ces événements métier doivent être raccordés quand ces fonctions
+   sont ajoutées au projet.
 5. La plateforme invite le premier administrateur. L'OTP ou le lien arrive
    d'abord sur le callback fixe de MGS; celui-ci retrouve l'URL HTTPS depuis
    l'enregistrement du site et y transmet le code. Aucun domaine Vercel client

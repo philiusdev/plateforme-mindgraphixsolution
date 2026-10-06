@@ -351,6 +351,43 @@ export async function GET(request: Request) {
     });
   }
 
+  const { data: activitesPurgeesData, error: erreurPurgeActivites } = await supabase.rpc(
+    "purger_activites_clients",
+    { p_jours: 90 },
+  );
+  if (erreurPurgeActivites) {
+    console.error("[mgs-maintenance] Purge des activites clients impossible.", erreurPurgeActivites.message);
+    return NextResponse.json(
+      {
+        error: "La purge des activités clients a échoué.",
+        journaux_supprimes: total,
+        purge: bilan,
+      },
+      { status: 503 },
+    );
+  }
+
+  const activitesPurgees = Array.isArray(activitesPurgeesData) ? activitesPurgeesData[0] : null;
+  if (
+    !activitesPurgees ||
+    typeof activitesPurgees.supprimees !== "number" ||
+    typeof activitesPurgees.reste_a_purger !== "boolean"
+  ) {
+    console.error("[mgs-maintenance] Resultat de purge des activites clients invalide.", activitesPurgeesData);
+    return NextResponse.json(
+      { error: "La purge des activités clients a renvoyé un résultat invalide.", journaux_supprimes: total },
+      { status: 503 },
+    );
+  }
+  if (activitesPurgees.reste_a_purger) {
+    console.warn("[mgs-maintenance] Des activites clients hors retention restent a purger.", activitesPurgees);
+  } else {
+    journaliser(PREFIXE, "Purge des activites clients terminee.", {
+      supprimees: activitesPurgees.supprimees,
+      retention_jours: 90,
+    });
+  }
+
   // Espaces sans identifiant de site : signale, jamais modifie. Completer cette
   // colonne est une decision de donnee metier, pas une tache de maintenance.
   //
@@ -379,6 +416,9 @@ export async function GET(request: Request) {
     demandes_mgs_hors_conservation_restantes: demandesPurgee.reste_a_purger,
     demandes_mgs_plus_ancienne_hors_conservation: demandesPurgee.plus_ancienne ?? null,
     retention_demandes_mgs_mois: 24,
+    activites_clients_supprimees: activitesPurgees.supprimees,
+    activites_clients_hors_retention_restantes: activitesPurgees.reste_a_purger,
+    retention_activites_clients_jours: 90,
     sites_sans_identifiant: sitesSansIdentifiant ?? 0,
     empreinte: empreinte(String(total)),
   });

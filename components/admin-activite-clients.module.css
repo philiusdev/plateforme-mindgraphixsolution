@@ -1,0 +1,89 @@
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.vues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vues button {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vues button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--noir);
+}
+
+.vues button:focus-visible,
+.boutique select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.boutique {
+  display: grid;
+  min-width: min(100%, 240px);
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.boutique select {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.contact {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.articles {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  min-width: 160px;
+  white-space: normal;
+}
+
+@media (max-width: 640px) {
+  .controles,
+  .vues {
+    width: 100%;
+  }
+
+  .vues button {
+    flex: 1 1 140px;
+  }
+
+  .boutique {
+    width: 100%;
+  }
+}

@@ -7,6 +7,7 @@ import styles from "./admin-dashboard.module.css";
 import { AdminAgencyPanel } from "./admin-agency";
 import { AdminVitrine } from "./admin-vitrine";
 import { AdminJournal } from "./admin-journal";
+import { AdminActiviteClients } from "./admin-activite-clients";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
@@ -810,6 +811,12 @@ export function AdminDashboard() {
             chargement={chargement}
             busy={busy || rafraichit}
           />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "client_activity" && (
+        <PanneauOnglet id="client_activity" occupe={false}>
+          <AdminActiviteClients />
         </PanneauOnglet>
       )}
 

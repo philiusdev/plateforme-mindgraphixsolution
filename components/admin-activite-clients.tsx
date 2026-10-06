@@ -1,0 +1,426 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { EtatVide, Pagination } from "@/components/ui";
+import styles from "./admin-activite-clients.module.css";
+
+/**
+ * Historique des achats et changements metier, distinct du journal de la console MGS.
+ */
+type Boutique = { id: string; slug: string; name: string };
+type Article = { nom: string; quantite: number };
+type Achat = {
+  tenant_id: string;
+  boutique: string;
+  commande_id: string;
+  acheteur: string;
+  contact: string | null;
+  statut: string;
+  montant: number;
+  created_at: string;
+  articles: Article[];
+};
+type Activite = {
+  id: number;
+  created_at: string;
+  tenant_id: string | null;
+  actor_label: string;
+  actor_kind: "client" | "equipe" | "systeme";
+  action: string;
+  resource: string;
+  resource_id: string | null;
+  details: Record<string, unknown>;
+};
+type Page = { page: number; taille: number; total: number; pages: number; total_exact: boolean };
+type Resultat = {
+  type: "actions" | "achats";
+  lignes: (Achat | Activite)[];
+  pagination: Page;
+  boutiques: Boutique[];
+  retention_jours?: number;
+};
+
+const TAILLE_DEFAUT = 20;
+
+function estAchat(ligne: Achat | Activite): ligne is Achat {
+  return "commande_id" in ligne;
+}
+
+function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | null {
+  if (!corps || typeof corps !== "object") return null;
+  const enveloppe = corps as Record<string, unknown>;
+  if (!Array.isArray(enveloppe.lignes) || !Array.isArray(enveloppe.boutiques)
+    || !enveloppe.pagination || typeof enveloppe.pagination !== "object") return null;
+
+  const lignes: (Achat | Activite)[] = [];
+  for (const brut of enveloppe.lignes) {
+    if (!brut || typeof brut !== "object") return null;
+    const ligne = brut as Record<string, unknown>;
+    if (type === "achats") {
+      if (
+        typeof ligne.tenant_id !== "string" || typeof ligne.boutique !== "string"
+        || typeof ligne.commande_id !== "string" || typeof ligne.acheteur !== "string"
+        || (ligne.contact !== null && typeof ligne.contact !== "string")
+        || typeof ligne.statut !== "string" || typeof ligne.montant !== "number"
+        || typeof ligne.created_at !== "string" || !Array.isArray(ligne.articles)
+      ) return null;
+      const articles: Article[] = [];
+      for (const articleBrut of ligne.articles) {
+        if (!articleBrut || typeof articleBrut !== "object") return null;
+        const article = articleBrut as Record<string, unknown>;
+        if (typeof article.nom !== "string" || typeof article.quantite !== "number") return null;
+        articles.push({ nom: article.nom, quantite: article.quantite });
+      }
+      lignes.push({
+        tenant_id: ligne.tenant_id,
+        boutique: ligne.boutique,
+        commande_id: ligne.commande_id,
+        acheteur: ligne.acheteur,
+        contact: typeof ligne.contact === "string" ? ligne.contact : null,
+        statut: ligne.statut,
+        montant: ligne.montant,
+        created_at: ligne.created_at,
+        articles,
+      });
+    } else {
+      if (
+        typeof ligne.id !== "number" || typeof ligne.created_at !== "string"
+        || typeof ligne.actor_label !== "string" || typeof ligne.action !== "string"
+        || typeof ligne.resource !== "string"
+        || (ligne.actor_kind !== "client" && ligne.actor_kind !== "equipe" && ligne.actor_kind !== "systeme")
+        || (ligne.tenant_id !== null && typeof ligne.tenant_id !== "string")
+        || (ligne.resource_id !== null && typeof ligne.resource_id !== "string")
+      ) return null;
+      const details = ligne.details && typeof ligne.details === "object" && !Array.isArray(ligne.details)
+        ? ligne.details as Record<string, unknown>
+        : {};
+      lignes.push({
+        id: ligne.id,
+        created_at: ligne.created_at,
+        tenant_id: typeof ligne.tenant_id === "string" ? ligne.tenant_id : null,
+        actor_label: ligne.actor_label,
+        actor_kind: ligne.actor_kind,
+        action: ligne.action,
+        resource: ligne.resource,
+        resource_id: typeof ligne.resource_id === "string" ? ligne.resource_id : null,
+        details,
+      });
+    }
+  }
+
+  const pagination = enveloppe.pagination as Record<string, unknown>;
+  const boutiques = enveloppe.boutiques
+    .filter((boutique): boutique is Record<string, unknown> =>
+      Boolean(boutique && typeof boutique === "object"))
+    .filter((boutique) =>
+      typeof boutique.id === "string" && typeof boutique.slug === "string" && typeof boutique.name === "string")
+    .map((boutique) => ({ id: boutique.id as string, slug: boutique.slug as string, name: boutique.name as string }));
+
+  if (
+    typeof pagination.page !== "number" || typeof pagination.taille !== "number"
+    || typeof pagination.total !== "number" || typeof pagination.pages !== "number"
+    || typeof pagination.total_exact !== "boolean"
+  ) return null;
+
+  return {
+    type,
+    lignes,
+    boutiques,
+    pagination: {
+      page: pagination.page,
+      taille: pagination.taille,
+      total: pagination.total,
+      pages: pagination.pages,
+      total_exact: pagination.total_exact,
+    },
+    ...(typeof enveloppe.retention_jours === "number" ? { retention_jours: enveloppe.retention_jours } : {}),
+  };
+}
+
+function dateLisible(valeur: string) {
+  const date = new Date(valeur);
+  return Number.isNaN(date.getTime())
+    ? valeur
+    : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function montantLisible(valeur: number) {
+  return `${valeur.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} FCFA`;
+}
+
+function libelleAction(ligne: Activite) {
+  if (ligne.action === "connexion") return "Connexion réussie";
+  if (ligne.action === "deconnexion") return "Déconnexion";
+  const noms: Record<string, Record<string, string>> = {
+    addresses: { creation: "Adresse ajoutée", modification: "Adresses modifiées", suppression: "Adresse supprimée" },
+    cart_items: { creation: "Article ajouté au panier", modification: "Panier modifié", suppression: "Article retiré du panier" },
+    messages: { creation: "Message envoyé", modification: "Message modifié", suppression: "Message supprimé" },
+    orders: { creation: "Commande créée", modification: "Commande modifiée", suppression: "Commande supprimée", paiement_envoye: "Paiement transmis" },
+    order_items: { creation: "Article acheté", modification: "Article de commande modifié", suppression: "Article retiré de la commande" },
+    payment_proofs: { paiement_envoye: "Preuve de paiement transmise" },
+    profiles: { creation: "Profil créé", modification: "Profil modifié", suppression: "Profil supprimé" },
+    rfqs: { creation: "Demande de devis créée", modification: "Demande de devis modifiée", suppression: "Demande de devis supprimée" },
+    "faso_mode.addresses": { creation: "Adresse ajoutée", modification: "Adresse modifiée", suppression: "Adresse supprimée" },
+    "faso_mode.cart_items": { creation: "Article ajouté au panier", modification: "Panier modifié", suppression: "Article retiré du panier" },
+    "faso_mode.messages": { creation: "Message envoyé", modification: "Message modifié", suppression: "Message supprimé" },
+    "faso_mode.orders": { creation: "Commande créée", modification: "Commande modifiée", suppression: "Commande supprimée" },
+    "faso_mode.order_items": { creation: "Article ajouté à la commande", modification: "Article modifié", suppression: "Article retiré de la commande" },
+    "faso_mode.profiles": { creation: "Profil client créé", modification: "Profil client modifié", suppression: "Profil client supprimé" },
+    "faso_mode.rfqs": { creation: "Demande de devis créée", modification: "Demande de devis modifiée", suppression: "Demande de devis supprimée" },
+    "royal_shop.orders": { creation: "Commande créée", modification: "Commande modifiée", suppression: "Commande supprimée" },
+    "royal_shop.order_items": { creation: "Article ajouté à la commande", modification: "Article modifié", suppression: "Article retiré de la commande" },
+    "royal_shop.payment_proofs": { creation: "Preuve de paiement transmise", modification: "Paiement vérifié", suppression: "Preuve de paiement supprimée" },
+    "royal_shop.profiles": { creation: "Profil client créé", modification: "Profil client modifié", suppression: "Profil client supprimé" },
+  };
+  return noms[ligne.resource]?.[ligne.action] ?? "Action enregistrée";
+}
+
+function texteDetail(ligne: Activite) {
+  const details = ligne.details ?? {};
+  const article = typeof details.article === "string" ? details.article : null;
+  const quantite = details.quantite;
+  const montant = details.montant;
+  const avant = details.statut_avant;
+  const apres = details.statut_apres;
+  const paiementAvant = details.paiement_avant;
+  const paiementApres = details.paiement_apres;
+  const commande = details.commande;
+  const parties = [
+    article ? `${article}${typeof quantite === "string" || typeof quantite === "number" ? ` × ${quantite}` : ""}` : null,
+    typeof montant === "string" && montant ? `${Number(montant).toLocaleString("fr-FR")} FCFA` : null,
+    typeof avant === "string" && avant && typeof apres === "string" && apres && avant !== apres
+      ? `${avant} → ${apres}`
+      : typeof apres === "string" && apres ? `Statut : ${apres}` : null,
+    typeof paiementAvant === "string" && paiementAvant
+      && typeof paiementApres === "string" && paiementApres && paiementAvant !== paiementApres
+      ? `Paiement : ${paiementAvant} → ${paiementApres}`
+      : typeof paiementApres === "string" && paiementApres ? `Paiement : ${paiementApres}` : null,
+    typeof commande === "string" && commande ? `Commande ${commande}` : null,
+  ].filter((partie): partie is string => partie !== null);
+  return parties.length ? parties.join(" · ") : ligne.resource_id ? `Référence ${ligne.resource_id}` : "Détail non conservé";
+}
+
+export function AdminActiviteClients() {
+  const [type, setType] = useState<"actions" | "achats">("achats");
+  const [tenantId, setTenantId] = useState("");
+  const [page, setPage] = useState(1);
+  const [taille, setTaille] = useState(TAILLE_DEFAUT);
+  const [revision, setRevision] = useState(0);
+  const [reponse, setReponse] = useState<{ cle: string; resultat: Resultat } | null>(null);
+  const [erreur, setErreur] = useState<{ cle: string; message: string } | null>(null);
+  const sequence = useRef(0);
+  const cleRequete = `${type}|${tenantId}|${page}|${taille}|${revision}`;
+  const resultat = reponse?.cle === cleRequete ? reponse.resultat : null;
+  const erreurActuelle = erreur?.cle === cleRequete ? erreur.message : "";
+  const charge = resultat === null && erreurActuelle === "";
+
+  useEffect(() => {
+    const numero = ++sequence.current;
+    const arret = new AbortController();
+    const cle = `${type}|${tenantId}|${page}|${taille}|${revision}`;
+    const parametres = new URLSearchParams({ type, page: String(page), taille: String(taille) });
+    if (tenantId) parametres.set("tenant_id", tenantId);
+
+    fetch(`/api/admin/activite-clients?${parametres}`, {
+      cache: "no-store",
+      signal: arret.signal,
+    })
+      .then(async (reponse) => {
+        const corps: unknown = await reponse.json().catch(() => null);
+        if (!reponse.ok) {
+          const message = corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string"
+            ? corps.error
+            : "L’activité des clients n’a pas pu être chargée.";
+          throw new Error(message);
+        }
+        const resultat = lireResultat(corps, type);
+        if (!resultat) {
+          throw new Error("Le serveur a renvoyé une réponse illisible.");
+        }
+        return resultat;
+      })
+      .then((donnees) => {
+        if (numero === sequence.current) setReponse({ cle, resultat: donnees });
+      })
+      .catch((cause: unknown) => {
+        if (numero === sequence.current && !(cause instanceof DOMException && cause.name === "AbortError")) {
+          setErreur({
+            cle,
+            message: cause instanceof Error ? cause.message : "L’activité des clients n’a pas pu être chargée.",
+          });
+        }
+      });
+
+    return () => {
+      arret.abort();
+      if (numero === sequence.current) sequence.current += 1;
+    };
+  }, [type, tenantId, page, taille, revision]);
+
+  function changerType(nouveau: "actions" | "achats") {
+    setType(nouveau);
+    setPage(1);
+  }
+
+  return (
+    <section className="panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Activité des clients</h2>
+          <p className="muted">Achats, connexions et actions métier enregistrés sur les boutiques.</p>
+        </div>
+      </div>
+
+      <div className="notice warning" role="note">
+        <strong>La couverture dépend du déploiement des connecteurs.</strong>{" "}
+        Ce tableau reçoit uniquement les événements relayés après déploiement du connecteur source et application de la
+        migration MGS. Faso Mode et Royal Shop ont des projets sources séparés et doivent donc être déployés séparément.
+        Le modèle générique prévoit les connexions et déconnexions de son administrateur, mais ne comporte pas de commandes
+        ni de paiements ; les projets personnalisés doivent raccorder chaque action métier après son enregistrement.
+        Les envois ne sont pas rejoués automatiquement en cas d’échec et les historiques absents ne peuvent pas être recréés.
+      </div>
+      <p className="muted">
+        Connexions et créations, modifications ou suppressions de comptes, adresses, paniers, commandes, paiements,
+        demandes de devis et messages sont conservées 90 jours. Les pages consultées, clics et contenus de messages
+        ou preuves de paiement ne sont pas enregistrés.
+      </p>
+
+      <div className={styles.controles}>
+        <div className={styles.vues} role="group" aria-label="Type d’activité">
+          <button type="button" aria-pressed={type === "achats"} onClick={() => changerType("achats")}>
+            Achats
+          </button>
+          <button type="button" aria-pressed={type === "actions"} onClick={() => changerType("actions")}>
+            Toutes les actions
+          </button>
+        </div>
+        <label className={styles.boutique}>
+          Boutique
+          <select
+            value={tenantId}
+            onChange={(event) => {
+              setTenantId(event.target.value);
+              setPage(1);
+            }}>
+            <option value="">Toutes les boutiques</option>
+            {(resultat?.boutiques ?? reponse?.resultat.boutiques ?? []).map((boutique) => (
+              <option key={boutique.id} value={boutique.id}>{boutique.name}</option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="button-secondary"
+          type="button"
+          onClick={() => setRevision((valeur) => valeur + 1)}
+          disabled={charge}
+          aria-busy={charge}>
+          {charge ? "Actualisation…" : "Actualiser"}
+        </button>
+      </div>
+
+      {erreurActuelle ? <p className="notice error" role="alert">{erreurActuelle}</p> : null}
+      {charge ? <p className="muted" role="status">Chargement de l’activité…</p> : null}
+
+      {resultat && type === "achats" ? (
+        resultat.lignes.filter(estAchat).length ? (
+          <div className="table-wrap">
+            <table>
+              <caption className="visually-hidden">Achats récents des clients</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Boutique</th>
+                  <th scope="col">Acheteur</th>
+                  <th scope="col">Articles</th>
+                  <th scope="col">Montant</th>
+                  <th scope="col">Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultat.lignes.filter(estAchat).map((achat) => (
+                  <tr key={`${achat.tenant_id}:${achat.commande_id}`}>
+                    <td>{dateLisible(achat.created_at)}</td>
+                    <td>{achat.boutique}</td>
+                    <td>
+                      <strong>{achat.acheteur}</strong>
+                      {achat.contact ? <small className={styles.contact}>{achat.contact}</small> : null}
+                    </td>
+                    <td>
+                      {achat.articles.length
+                        ? <ul className={styles.articles}>{achat.articles.map((article, index) => (
+                          <li key={`${article.nom}:${index}`}>{article.nom} × {article.quantite}</li>
+                        ))}</ul>
+                        : "Articles non disponibles"}
+                      <small className={styles.contact}>Commande {achat.commande_id}</small>
+                    </td>
+                    <td>{montantLisible(achat.montant)}</td>
+                    <td>{achat.statut}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EtatVide titre="Aucun achat trouvé." description="Les commandes visibles proviennent du backend MGS partagé." />
+        )
+      ) : null}
+
+      {resultat && type === "actions" ? (
+        resultat.lignes.filter((ligne): ligne is Activite => !estAchat(ligne)).length ? (
+          <div className="table-wrap">
+            <table>
+              <caption className="visually-hidden">Connexions et actions des clients</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Boutique</th>
+                  <th scope="col">Personne</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Détail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultat.lignes.filter((ligne): ligne is Activite => !estAchat(ligne)).map((ligne) => {
+                  const boutique = resultat.boutiques.find((element) => element.id === ligne.tenant_id);
+                  return (
+                    <tr key={ligne.id}>
+                      <td>{dateLisible(ligne.created_at)}</td>
+                      <td>{boutique?.name ?? (ligne.action === "connexion" ? "Compte partagé" : "Boutique inconnue")}</td>
+                      <td>
+                        <strong>{ligne.actor_label}</strong>
+                        <small className={styles.contact}>{ligne.actor_kind === "equipe" ? "Équipe boutique" : ligne.actor_kind === "systeme" ? "Automatisme / non identifié" : "Client"}</small>
+                      </td>
+                      <td>{libelleAction(ligne)}</td>
+                      <td>{texteDetail(ligne)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EtatVide
+            titre="Aucune action enregistrée sur la période."
+            description="Les connexions et changements métier futurs seront consignés après l’application de la migration."
+          />
+        )
+      ) : null}
+
+      {resultat ? (
+        <Pagination
+          page={resultat.pagination.page}
+          pages={resultat.pagination.pages}
+          total={resultat.pagination.total}
+          taille={resultat.pagination.taille}
+          libelle={type === "achats" ? "achats" : "actions"}
+          onPage={setPage}
+          onTaille={(nouvelleTaille) => {
+            setTaille(nouvelleTaille);
+            setPage(1);
+          }}
+          totalApproximatif={!resultat.pagination.total_exact}
+        />
+      ) : null}
+    </section>
+  );
+}
