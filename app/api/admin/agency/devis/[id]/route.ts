@@ -49,7 +49,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 
   // Le contrat et la facture se lient au devis ; les demander ici evite a l'agent
   // de savoir par coeur qu'un devis produit un contrat qui produit une facture.
-  const [{ data: contrats }, { data: factures }] = await Promise.all([
+  const [
+    { data: contrat, error: erreurContrat },
+    { data: factures, error: erreurFactures },
+  ] = await Promise.all([
     agent.supabase
       .from("agency_contracts")
       .select("*")
@@ -61,6 +64,18 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       .eq("request_id", devis.devis.request_id)
       .order("issued_at", { ascending: false }),
   ]);
+  if (erreurContrat || erreurFactures) {
+    if (erreurContrat) {
+      console.error("[mgs-agence] Contrat du devis illisible.", erreurContrat.message);
+    }
+    if (erreurFactures) {
+      console.error("[mgs-agence] Factures du devis illisibles.", erreurFactures.message);
+    }
+    return NextResponse.json(
+      { error: "Le contrat et les factures sont momentanément indisponibles." },
+      { status: 503 },
+    );
+  }
 
   return NextResponse.json({
     devis: {
@@ -68,7 +83,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       lignes: devis.lignes,
       total_lisible: montantLisible(devis.devis.total_cents, devis.devis.currency),
     },
-    contrat: contrats ?? null,
+    contrat: contrat ?? null,
     factures: factures ?? [],
   });
 }
