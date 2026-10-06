@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
-
 const schema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
 });
@@ -11,9 +9,9 @@ const schema = z.object({
 /**
  * Demande d'un lien et d'un OTP à usage unique pour l'administrateur.
  *
- * `shouldCreateUser: false` interdit la creation d'un compte Supabase.
- * L'adresse est d'abord exigee dans `platform_admins` : aucun lien ne part
- * vers un compte qui n'a pas ete inscrit par un administrateur.
+ * `shouldCreateUser: false` interdit la creation d'un compte Supabase. Une
+ * reponse identique pour les adresses inscrites et non inscrites evite de
+ * transformer le formulaire en annuaire des administrateurs.
  */
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
@@ -30,33 +28,18 @@ export async function POST(request: Request) {
     );
   }
 
-  try {
-    if (!(await emailInscritAuRegistre(parsed.data.email))) {
-      return NextResponse.json(
-        { error: MESSAGE_ACCES_REFUSE },
-        { status: 403 },
-      );
-    }
-  } catch (erreur) {
-    console.error("[mgs-admin] Verification du registre avant connexion impossible.", erreur);
-    return NextResponse.json(
-      { error: "Connexion temporairement indisponible. Réessayez dans un instant." },
-      { status: 503 },
-    );
-  }
-
   const supabase = createClient(url, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string; delivery?: string }>(
+  const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>(
     "auth-email-start",
     {
       body: {
         brand: "mgs",
         email: parsed.data.email,
         emailRedirectTo: "https://plateforme-mindgraphixsolution.vercel.app/connexion/termine",
-        clientSendsEmail: true,
+        clientSendsEmail: false,
       },
     },
   );
@@ -75,8 +58,8 @@ export async function POST(request: Request) {
     }
     if (contexte instanceof Response && contexte.status === 401) {
       return NextResponse.json(
-        { error: MESSAGE_ACCES_REFUSE },
-        { status: 403 },
+        { ok: true },
+        { headers: { "Cache-Control": "no-store" } },
       );
     }
     console.error("[mgs-admin] Envoi du lien impossible.", error.message);
@@ -90,5 +73,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Le code et le lien de connexion n’ont pas pu être envoyés." }, { status: 503 });
   }
 
-  return NextResponse.json({ ok: true, delivery: data.delivery });
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

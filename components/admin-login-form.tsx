@@ -1,6 +1,5 @@
 "use client";
 
-import { createBrowserClient } from "@supabase/ssr";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -39,7 +38,7 @@ export function AdminLoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      const resultat = (await reponse.json().catch(() => null)) as { ok?: boolean; error?: string; delivery?: string } | null;
+      const resultat = (await reponse.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
 
       if (!reponse.ok) {
         // 429 : le message de GoTrue est déjà clair (« laissez passer N
@@ -51,22 +50,6 @@ export function AdminLoginForm() {
         throw new Error("Le service de connexion a renvoyé une réponse inattendue.");
       }
 
-      if (resultat?.delivery === "supabase_auth_smtp") {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-        if (!url || !key) throw new Error("La connexion n’est pas configurée sur ce déploiement.");
-        const supabase = createBrowserClient(url, key);
-        const { error } = await supabase.auth.signInWithOtp({
-          email: email.trim().toLowerCase(),
-          options: {
-            shouldCreateUser: false,
-            emailRedirectTo: "https://plateforme-mindgraphixsolution.vercel.app/connexion/termine",
-          },
-        });
-        if (error) throw error;
-      } else if (resultat?.delivery !== undefined) {
-        throw new Error("Le service de connexion a renvoyé une réponse inattendue.");
-      }
       setEnvoye(true);
     } catch {
       setErreur("Connexion impossible. Vérifiez votre internet et réessayez.");
@@ -103,7 +86,7 @@ export function AdminLoginForm() {
     return (
       <div className="stack">
         <p style={{ margin: 0 }}>
-          Un lien et un code de connexion à 8 chiffres viennent d’être envoyés à {email}. Ouvrez le lien dans ce navigateur ou saisissez le code ci-dessous.
+          Si cette adresse est autorisée, un courriel avec un lien de connexion et un code à 8 chiffres vient d’être envoyé. Saisissez le code ci-dessous ou ouvrez le lien dans ce navigateur.
         </p>
         <form className="stack" onSubmit={verifierCode}>
           <label>
