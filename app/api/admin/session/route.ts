@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { emailInscritAuRegistre } from "@/lib/platform-admin-auth";
+import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 
 /**
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     try {
       if (!(await emailInscritAuRegistre(email))) {
         return NextResponse.json(
-          { error: "Cette adresse n’est plus inscrite au registre des administrateurs." },
+          { error: MESSAGE_ACCES_REFUSE },
           { status: 403 },
         );
       }
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     if (!(await emailInscritAuRegistre(data.session.user.email))) {
       await supabase.auth.signOut();
       return NextResponse.json(
-        { error: "Cette adresse n’est plus inscrite au registre des administrateurs." },
+        { error: MESSAGE_ACCES_REFUSE },
         { status: 403 },
       );
     }

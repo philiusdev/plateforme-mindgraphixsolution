@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { emailInscritAuRegistre } from "@/lib/platform-admin-auth";
+import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
@@ -33,8 +33,8 @@ export async function POST(request: Request) {
   try {
     if (!(await emailInscritAuRegistre(parsed.data.email))) {
       return NextResponse.json(
-        { error: "Cette adresse e-mail n’est pas inscrite au registre des administrateurs." },
-        { status: 401 },
+        { error: MESSAGE_ACCES_REFUSE },
+        { status: 403 },
       );
     }
   } catch (erreur) {
@@ -75,8 +75,8 @@ export async function POST(request: Request) {
     }
     if (contexte instanceof Response && contexte.status === 401) {
       return NextResponse.json(
-        { error: "Cet e-mail n'est pas enregistré ou ne dispose pas des droits administrateur." },
-        { status: 401 },
+        { error: MESSAGE_ACCES_REFUSE },
+        { status: 403 },
       );
     }
     console.error("[mgs-admin] Envoi du lien impossible.", error.message);

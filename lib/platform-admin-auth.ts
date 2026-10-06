@@ -147,6 +147,16 @@ export async function emailInscritAuRegistre(email: string | null | undefined): 
   return Boolean(data);
 }
 
+/**
+ * Reponse unique renvoyee quand le registre ne connait pas l'adresse.
+ *
+ * Elle ne dit ni que le registre existe, ni qu'une inscription y est
+ * possible : un refus d'acces qui explique la regle invite a la contourner.
+ * Le constat precis reste dans les journaux serveur.
+ */
+export const MESSAGE_ACCES_REFUSE =
+  "Accès refusé. Contactez un administrateur si vous pensez que vos accès devraient être actifs.";
+
 /** Configuration Supabase du deploiement, ou `null` si elle manque. */
 function configuration() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
