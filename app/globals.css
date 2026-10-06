@@ -191,19 +191,18 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 .dashboard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1600px;
+  min-width: 0;
   gap: 18px;
   background:
     radial-gradient(ellipse at 12% 4%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 34rem),
     radial-gradient(ellipse at 90% 26%, color-mix(in srgb, var(--corail) 6%, transparent), transparent 32rem);
 }
 
-.entete-collante {
-  position: sticky; top: 0; z-index: 20;
+.entete-console {
+  min-width: 0;
   padding-bottom: 8px;
-  background: color-mix(in srgb, var(--fond) 94%, transparent);
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .entete-collante { background: color-mix(in srgb, var(--fond) 88%, transparent); backdrop-filter: blur(10px); }
 }
 
 .topbar {
@@ -253,9 +252,8 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 /* ---------- Onglets ---------- */
 
-/* Titre et navigation sont UN SEUL bloc collant (`.entete-collante`) : voir le
-   commentaire de cette regle plus haut. Les onglets n'ont donc plus de
-   `position: sticky` propre. */
+/* La navigation reste defilable horizontalement quand les onglets ne tiennent
+   pas dans l'ecran, sans elargir le tableau de bord lui-meme. */
 .tabs {
   display: flex; gap: 6px;
   /* Le defilement horizontal est un detail d'ECRAN, pas une information : il
@@ -607,7 +605,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 /* Voile et boite sont rendus dans le flux, sans portail : la boite est en
    `position: fixed`, elle echappe donc au `overflow` d'un panneau. Le z-index
-   depasse celui de `.entete-collante` (20). */
+   depasse celui du bandeau de console (20). */
 .ui-voile {
   position: fixed; inset: 0; z-index: 90;
   display: grid; place-items: center; padding: 20px;

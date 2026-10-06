@@ -644,17 +644,10 @@ export function AdminDashboard() {
   return (
     <main className="dashboard">
       {/*
-        UN SEUL conteneur collant pour le bandeau ET les onglets.
-
-        Les deux avaient besoin d'etre collants : le bandeau porte le titre et la
-        deconnexion, les onglets portent la navigation. Les rendre collants
-        separement obligerait a empiler deux `top`, donc a connaitre la hauteur du
-        premier — une valeur qui depend de la taille de police du navigateur,
-        donc impossible a ecrire une fois pour toutes en CSS. Un conteneur unique
-        rend la question sans objet : rien ne se chevauche, et l'ordre de lecture
-        reste titre puis navigation, comme il est a l'ecran.
+        Le bandeau reste dans le flux normal : coller ensemble le titre, la
+        recherche et les onglets masquait le debut du contenu en defilant.
       */}
-      <div className="entete-collante">
+      <div className="entete-console">
         <header className="topbar">
           <div className="topbar-titre">
             <span className="marque-pastille" aria-hidden="true">M</span>
@@ -676,7 +669,7 @@ export function AdminDashboard() {
         </header>
 
         {/*
-          La recherche globale est dans l'entete collante, et pas dans un onglet.
+          La recherche globale est dans l'entete de la console, et pas dans un onglet.
 
           Elle est le seul moyen de trouver un client sans savoir dans quel onglet
           il est : les six familles qu'elle interroge sont celle de la plateforme,

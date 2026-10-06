@@ -25,7 +25,7 @@ import type { Tab } from "./contrat";
 /**
  * Champ vise par « / » quand l'onglet ouvert n'a pas le sien.
  *
- * La recherche globale est posee dans l'entete collante, donc presente sur tous
+ * La recherche globale est posee dans l'entete de la console, donc presente sur tous
  * les onglets : c'est ce qui rend le repli possible sans re-rendre quoi que ce
  * soit.
  */
