@@ -63,17 +63,17 @@ import styles from "./admin-recherche.module.css";
  *         `total_exact`, `tronque` et `resultats`, chaque resultat portant
  *         `famille`, `id`, `titre`, `detail` et `onglet`.
  *
- * Les groupes sont renvoyes dans un ordre fixe et les six sont presents, y
+ * Les groupes sont renvoyes dans un ordre fixe et les sept sont presents, y
  * quand ils sont vides : un client qui trie par famille connue n'a pas a
  * deviner ce qui manque.
  */
 
-/** Les six familles, dans l'ordre ou la route les renvoie. */
-const FAMILLES = ["sites", "espaces", "devis", "tickets", "demandes", "factures"] as const;
+/** Les sept familles, dans l'ordre ou la route les renvoie. */
+const FAMILLES = ["sites", "espaces", "activite", "devis", "tickets", "demandes", "factures"] as const;
 type Famille = (typeof FAMILLES)[number];
 
 /** Les onglets que cette recherche sait ouvrir. Les memes qu Cote serveur. */
-const ONGLETS = ["sites", "support", "agency", "billing"] as const;
+const ONGLETS = ["sites", "support", "agency", "billing", "client_activity"] as const;
 type Onglet = (typeof ONGLETS)[number];
 
 /** Un resultat, tel que l'ecran le consomme et tel qu'il est passe au parent. */
@@ -110,11 +110,11 @@ type Reponse = {
 /**
  * Nombre de groupes affiches d'un coup.
  *
- * Six groupes de six lignes feraient trente-six lignes a faire defiler sous un
+ * Sept groupes de six lignes feraient quarante-deux lignes a faire defiler sous un
  * champ, c'est-a-dire une liste ou plus rien n'est lisible. Trois groupes
  * couvrent le cas ordinaire — on cherche un client, il est dans une famille —
  * et les autres sont a un clic derriere. Ce n'est pas une limite de donnees :
- * les six familles sont toujours demandees et renvoyees.
+ * les sept familles sont toujours demandees et renvoyees.
  */
 const GROUPES_AFFICHES = 3;
 

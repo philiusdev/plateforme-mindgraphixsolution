@@ -12,8 +12,27 @@ import { getAdminClient } from "@/lib/supabase-admin";
 const filtresSchema = z.object({
   type: z.enum(["actions", "achats"]).default("actions"),
   tenant_id: z.string().uuid().optional(),
+  q: z.string().trim().max(120, "Recherche trop longue.").optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   taille: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const statistiquesSchema = z.object({
+  periode_jours: z.number().int().positive(),
+  actions: z.number().int().nonnegative(),
+  clients: z.number().int().nonnegative(),
+  commandes: z.number().int().nonnegative(),
+  montant: z.coerce.number().nonnegative(),
+  boutiques_actives: z.number().int().nonnegative(),
+  boutiques: z.array(z.object({
+    tenant_id: z.string().uuid(),
+    name: z.string(),
+    actions: z.number().int().nonnegative(),
+    clients: z.number().int().nonnegative(),
+    commandes: z.number().int().nonnegative(),
+    montant: z.coerce.number().nonnegative(),
+    identifiants_actifs: z.boolean(),
+  })),
 });
 
 const achatSchema = z.object({
@@ -36,6 +55,12 @@ const achatsReponseSchema = z.object({
   total: z.coerce.number().int().nonnegative(),
 });
 
+function echapperRecherche(valeur: string) {
+  return valeur
+    .replace(/[,()"'`\\]/g, " ")
+    .replace(/[%_]/g, (caractere) => `\\${caractere}`);
+}
+
 export async function GET(request: Request) {
   const authorization = await requirePlatformAdmin(request, "lecture");
   if ("response" in authorization) return authorization.response;
@@ -44,6 +69,7 @@ export async function GET(request: Request) {
   const parsed = filtresSchema.safeParse({
     type: url.searchParams.get("type") ?? undefined,
     tenant_id: url.searchParams.get("tenant_id") || undefined,
+    q: url.searchParams.get("q") ?? undefined,
     page: url.searchParams.get("page") ?? undefined,
     taille: url.searchParams.get("taille") ?? undefined,
   });
@@ -53,22 +79,41 @@ export async function GET(request: Request) {
 
   const filtres = parsed.data;
   const supabase = getAdminClient();
-  const { data: boutiques, error: erreurBoutiques } = await supabase
-    .from("tenants")
-    .select("id,slug,name")
-    .in("slug", ["faso-mode", "royal-shop"])
-    .order("name");
+  const [resultatBoutiques, resultatStatistiques] = await Promise.all([
+    supabase.from("tenants").select("id,slug,name").order("name"),
+    supabase.rpc("statistiques_activite_clients_admin", {
+      p_tenant_id: filtres.tenant_id ?? null,
+    }),
+  ]);
 
-  if (erreurBoutiques) {
-    console.error("[mgs-admin] Liste des boutiques illisible.", erreurBoutiques.message);
+  if (resultatBoutiques.error) {
+    console.error("[mgs-admin] Liste des boutiques illisible.", resultatBoutiques.error.message);
     return NextResponse.json({ error: "La liste des boutiques est momentanément indisponible." }, { status: 503 });
   }
+  if (resultatStatistiques.error) {
+    console.error("[mgs-admin] Statistiques d’activité illisibles.", resultatStatistiques.error.message);
+    return NextResponse.json({ error: "Les chiffres d’activité sont momentanément indisponibles." }, { status: 503 });
+  }
+  const statistiques = statistiquesSchema.safeParse(resultatStatistiques.data);
+  if (!statistiques.success) {
+    console.error("[mgs-admin] Statistiques d’activité avec une forme invalide.", statistiques.error.issues);
+    return NextResponse.json({ error: "Les chiffres d’activité ont renvoyé des données illisibles." }, { status: 503 });
+  }
+  const boutiques = (resultatBoutiques.data ?? []).map((boutique) => {
+    const activite = statistiques.data.boutiques.find((element) => element.tenant_id === boutique.id);
+    return {
+      ...boutique,
+      actions_90_jours: activite?.actions ?? 0,
+      identifiants_actifs: activite?.identifiants_actifs ?? false,
+    };
+  });
 
   if (filtres.type === "achats") {
-    const { data, error } = await supabase.rpc("lire_achats_clients_admin", {
+    const { data, error } = await supabase.rpc("rechercher_achats_clients_admin", {
       p_tenant_id: filtres.tenant_id ?? null,
       p_page: filtres.page,
       p_taille: filtres.taille,
+      p_recherche: filtres.q ?? "",
     });
     if (error) {
       console.error("[mgs-admin] Historique des achats illisible.", error.message);
@@ -91,7 +136,8 @@ export async function GET(request: Request) {
         pages: Math.min(10_000, Math.max(1, Math.ceil(reponse.data.total / filtres.taille))),
         total_exact: true,
       },
-      boutiques: boutiques ?? [],
+      boutiques,
+      statistiques: statistiques.data,
     });
   }
 
@@ -104,6 +150,12 @@ export async function GET(request: Request) {
     .gte("created_at", depuis);
 
   if (filtres.tenant_id) requete = requete.eq("tenant_id", filtres.tenant_id);
+  if (filtres.q) {
+    const motif = `%${echapperRecherche(filtres.q)}%`;
+    requete = requete.or(
+      `actor_label.ilike.${motif},action.ilike.${motif},resource.ilike.${motif},resource_id.ilike.${motif},details->>article.ilike.${motif},details->>commande.ilike.${motif},details->>statut_apres.ilike.${motif}`,
+    );
+  }
 
   const debut = (filtres.page - 1) * filtres.taille;
   const { data, error, count } = await requete
@@ -127,7 +179,8 @@ export async function GET(request: Request) {
       pages: Math.min(10_000, Math.max(1, Math.ceil(total / filtres.taille))),
       total_exact: count !== null,
     },
-    boutiques: boutiques ?? [],
+    boutiques,
+    statistiques: statistiques.data,
     retention_jours: 90,
   });
 }

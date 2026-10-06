@@ -54,8 +54,8 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * ne peut pas faire son travail.
  */
 
-/** Les six familles, dans l'ordre d'affichage de l'ecran. L'ordre fait autorite. */
-const FAMILLES = ["sites", "espaces", "devis", "tickets", "demandes", "factures"] as const;
+/** Les sept familles, dans l'ordre d'affichage de l'ecran. L'ordre fait autorite. */
+const FAMILLES = ["sites", "espaces", "activite", "devis", "tickets", "demandes", "factures"] as const;
 type Famille = (typeof FAMILLES)[number];
 
 /**
@@ -76,10 +76,11 @@ const ONGLETS: Record<Famille, OngletRecherche> = {
   tickets: "support",
   demandes: "agency",
   factures: "billing",
+  activite: "client_activity",
 };
 
 /** Les onglets que la recherche sait ouvrir. Miroir de `ONGLETS`, cote types. */
-export type OngletRecherche = "sites" | "support" | "agency" | "billing";
+export type OngletRecherche = "sites" | "support" | "agency" | "billing" | "client_activity";
 
 /** Libelle d'une famille, pour l'ecran. */
 const LIBELLES: Record<Famille, string> = {
@@ -89,6 +90,7 @@ const LIBELLES: Record<Famille, string> = {
   tickets: "Tickets",
   demandes: "Demandes d’agence",
   factures: "Factures",
+  activite: "Activité des clients",
 };
 
 /**
@@ -245,7 +247,7 @@ async function isoler(nom: Famille, lire: () => Promise<Groupe>): Promise<Groupe
  * Les lignes utiles d'une reponse PostgREST, ou l'echec leve.
  *
  * `error` n'est pas une valeur de retour mais une exception : la famille
- * entiere est perdue, et c'est volontaire — mieux vaut six familles qu'une
+ * entiere est perdue, et c'est volontaire — mieux vaut sept familles qu'une
  * famille a moitie lue.
  */
 function lignesDe<T>(resultat: { data: unknown; error: { message: string } | null }, nom: Famille): T[] {
@@ -426,6 +428,117 @@ async function lireFactures(supabase: ReturnType<typeof getAdminClient>, motif: 
   return { ...groupeVide("factures"), resultats, ...mesurer(resultats) };
 }
 
+type ActiviteTrouvee = {
+  id: number;
+  created_at: string;
+  tenant_id: string | null;
+  actor_label: string;
+  action: string;
+  resource: string;
+  resource_id: string | null;
+  details: Record<string, unknown>;
+  tenant: { name: string } | { name: string }[] | null;
+};
+
+const achatsActiviteSchema = z.object({
+  lignes: z.array(z.object({
+    tenant_id: z.string(),
+    boutique: z.string(),
+    commande_id: z.string(),
+    acheteur: z.string(),
+    montant: z.coerce.number(),
+    created_at: z.string(),
+    articles: z.array(z.object({ nom: z.string(), quantite: z.coerce.number() })),
+  })),
+  total: z.coerce.number().int().nonnegative(),
+});
+
+/** Actions clients et commandes : memes filtres dans la recherche globale et le panneau. */
+async function lireActiviteClients(
+  supabase: ReturnType<typeof getAdminClient>,
+  terme: string,
+  motif: string,
+): Promise<Groupe> {
+  const depuis = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+  const [resultatActivites, resultatAchats] = await Promise.all([
+    supabase
+      .from("customer_activity")
+      .select("id,created_at,tenant_id,actor_label,action,resource,resource_id,details,tenant:tenants(name)", { count: "exact" })
+      .gte("created_at", depuis)
+      .or(`actor_label.ilike.${motif},action.ilike.${motif},resource.ilike.${motif},resource_id.ilike.${motif},details->>article.ilike.${motif},details->>commande.ilike.${motif}`)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(LIMITE_PAR_FAMILLE),
+    supabase.rpc("rechercher_achats_clients_admin", {
+      p_tenant_id: null,
+      p_page: 1,
+      p_taille: LIMITE_PAR_FAMILLE,
+      p_recherche: terme,
+    }),
+  ]);
+  const evenements = lignesDe<ActiviteTrouvee>(resultatActivites, "activite");
+  if (resultatAchats.error) {
+    console.error("[mgs-admin] Famille « activite » illisible.", resultatAchats.error.message);
+    throw new Error(resultatAchats.error.message);
+  }
+  const achats = achatsActiviteSchema.safeParse(resultatAchats.data);
+  if (!achats.success) {
+    console.error("[mgs-admin] Achats de la recherche globale avec une forme invalide.", achats.error.issues);
+    throw new Error("Forme des achats invalide.");
+  }
+
+  const resultats = [
+    ...evenements
+      .map((evenement) => {
+        const boutique = joint(evenement.tenant)?.name;
+        return {
+          date: evenement.created_at,
+          resultat: {
+            famille: "activite" as const,
+            id: `action-${evenement.id}`,
+            titre: evenement.actor_label || "Action client",
+            detail: [
+              boutique,
+              evenement.action,
+              evenement.resource,
+              evenement.resource_id,
+              typeof evenement.details.article === "string" ? evenement.details.article : null,
+            ].filter(Boolean).join(" · "),
+            onglet: ONGLETS.activite,
+          },
+        };
+      }),
+    ...achats.data.lignes.map((achat) => ({
+      date: achat.created_at,
+      resultat: {
+        famille: "activite" as const,
+        id: `achat-${achat.tenant_id}-${achat.commande_id}`,
+        titre: `${achat.acheteur} · commande ${achat.commande_id}`,
+        detail: [
+          achat.boutique,
+          achat.articles.map((article) => `${article.nom} × ${article.quantite}`).join(", "),
+          `${achat.montant.toLocaleString("fr-FR")} FCFA`,
+        ].filter(Boolean).join(" · "),
+        onglet: ONGLETS.activite,
+      },
+    })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, LIMITE_PAR_FAMILLE)
+    .map(({ resultat }) => resultat);
+
+  const total = (resultatActivites.count ?? evenements.length) + achats.data.total;
+  return {
+    famille: "activite",
+    libelle: LIBELLES.activite,
+    lisible: true,
+    total,
+    total_exact: resultatActivites.count !== null,
+    tronque: total > resultats.length,
+    resultats,
+  };
+}
+
 export async function GET(request: Request) {
   // `lecture` et non `admin` : chercher n'est pas agir. Un compte en lecture
   // doit pouvoir retrouver un client, sinon son role consiste a ne rien faire.
@@ -443,19 +556,20 @@ export async function GET(request: Request) {
   const supabase = getAdminClient();
   const motif = `%${echapperRecherche(parsed.data.q)}%`;
 
-  // Les six lectures partent ensemble : la reponse arrive quand la DERNIERE
-  // famille a repondu. Six requetes en serie donneraient six fois le temps de
+  // Les familles partent ensemble : la reponse arrive quand la DERNIERE
+  // lecture a repondu. Des requetes en serie multiplieraient le temps de
   // la plus lente, pour un resultat identique.
-  const [sites, espaces, devis, tickets, demandes, factures] = await Promise.all([
+  const [sites, espaces, activite, devis, tickets, demandes, factures] = await Promise.all([
     isoler("sites", () => lireSites(supabase, motif)),
     isoler("espaces", () => lireEspaces(supabase, motif)),
+    isoler("activite", () => lireActiviteClients(supabase, parsed.data.q, motif)),
     isoler("devis", () => lireDevis(supabase, motif)),
     isoler("tickets", () => lireTickets(supabase, motif)),
     isoler("demandes", () => lireDemandes(supabase, motif)),
     isoler("factures", () => lireFactures(supabase, motif)),
   ]);
 
-  const groupes: Groupe[] = [sites, espaces, devis, tickets, demandes, factures];
+  const groupes: Groupe[] = [sites, espaces, activite, devis, tickets, demandes, factures];
 
   // Aucune famille lisible : la route n'a rien cherche du tout, et dire « aucun
   // resultat » serait une affirmation. C'est une panne, donc un 503.

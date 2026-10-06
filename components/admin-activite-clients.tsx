@@ -7,7 +7,13 @@ import styles from "./admin-activite-clients.module.css";
 /**
  * Historique des achats et changements metier, distinct du journal de la console MGS.
  */
-type Boutique = { id: string; slug: string; name: string };
+type Boutique = {
+  id: string;
+  slug: string;
+  name: string;
+  actions_90_jours: number;
+  identifiants_actifs: boolean;
+};
 type Article = { nom: string; quantite: number };
 type Achat = {
   tenant_id: string;
@@ -32,12 +38,21 @@ type Activite = {
   details: Record<string, unknown>;
 };
 type Page = { page: number; taille: number; total: number; pages: number; total_exact: boolean };
+type Statistiques = {
+  periode_jours: number;
+  actions: number;
+  clients: number;
+  commandes: number;
+  montant: number;
+  boutiques_actives: number;
+};
 type Resultat = {
   type: "actions" | "achats";
   lignes: (Achat | Activite)[];
   pagination: Page;
   boutiques: Boutique[];
   retention_jours?: number;
+  statistiques: Statistiques;
 };
 
 const TAILLE_DEFAUT = 20;
@@ -50,7 +65,8 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
   if (!corps || typeof corps !== "object") return null;
   const enveloppe = corps as Record<string, unknown>;
   if (!Array.isArray(enveloppe.lignes) || !Array.isArray(enveloppe.boutiques)
-    || !enveloppe.pagination || typeof enveloppe.pagination !== "object") return null;
+    || !enveloppe.pagination || typeof enveloppe.pagination !== "object"
+    || !enveloppe.statistiques || typeof enveloppe.statistiques !== "object") return null;
 
   const lignes: (Achat | Activite)[] = [];
   for (const brut of enveloppe.lignes) {
@@ -109,23 +125,44 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
   }
 
   const pagination = enveloppe.pagination as Record<string, unknown>;
+  const statistiquesBrutes = enveloppe.statistiques as Record<string, unknown>;
   const boutiques = enveloppe.boutiques
     .filter((boutique): boutique is Record<string, unknown> =>
       Boolean(boutique && typeof boutique === "object"))
     .filter((boutique) =>
       typeof boutique.id === "string" && typeof boutique.slug === "string" && typeof boutique.name === "string")
-    .map((boutique) => ({ id: boutique.id as string, slug: boutique.slug as string, name: boutique.name as string }));
+    .map((boutique) => ({
+      id: boutique.id as string,
+      slug: boutique.slug as string,
+      name: boutique.name as string,
+      actions_90_jours: typeof boutique.actions_90_jours === "number" ? boutique.actions_90_jours : 0,
+      identifiants_actifs: boutique.identifiants_actifs === true,
+    }));
 
   if (
     typeof pagination.page !== "number" || typeof pagination.taille !== "number"
     || typeof pagination.total !== "number" || typeof pagination.pages !== "number"
     || typeof pagination.total_exact !== "boolean"
+    || typeof statistiquesBrutes.periode_jours !== "number"
+    || typeof statistiquesBrutes.actions !== "number"
+    || typeof statistiquesBrutes.clients !== "number"
+    || typeof statistiquesBrutes.commandes !== "number"
+    || typeof statistiquesBrutes.montant !== "number"
+    || typeof statistiquesBrutes.boutiques_actives !== "number"
   ) return null;
 
   return {
     type,
     lignes,
     boutiques,
+    statistiques: {
+      periode_jours: statistiquesBrutes.periode_jours,
+      actions: statistiquesBrutes.actions,
+      clients: statistiquesBrutes.clients,
+      commandes: statistiquesBrutes.commandes,
+      montant: statistiquesBrutes.montant,
+      boutiques_actives: statistiquesBrutes.boutiques_actives,
+    },
     pagination: {
       page: pagination.page,
       taille: pagination.taille,
@@ -203,13 +240,15 @@ function texteDetail(ligne: Activite) {
 export function AdminActiviteClients() {
   const [type, setType] = useState<"actions" | "achats">("achats");
   const [tenantId, setTenantId] = useState("");
+  const [saisie, setSaisie] = useState("");
+  const [recherche, setRecherche] = useState("");
   const [page, setPage] = useState(1);
   const [taille, setTaille] = useState(TAILLE_DEFAUT);
   const [revision, setRevision] = useState(0);
   const [reponse, setReponse] = useState<{ cle: string; resultat: Resultat } | null>(null);
   const [erreur, setErreur] = useState<{ cle: string; message: string } | null>(null);
   const sequence = useRef(0);
-  const cleRequete = `${type}|${tenantId}|${page}|${taille}|${revision}`;
+  const cleRequete = `${type}|${tenantId}|${recherche}|${page}|${taille}|${revision}`;
   const resultat = reponse?.cle === cleRequete ? reponse.resultat : null;
   const erreurActuelle = erreur?.cle === cleRequete ? erreur.message : "";
   const charge = resultat === null && erreurActuelle === "";
@@ -217,9 +256,10 @@ export function AdminActiviteClients() {
   useEffect(() => {
     const numero = ++sequence.current;
     const arret = new AbortController();
-    const cle = `${type}|${tenantId}|${page}|${taille}|${revision}`;
+    const cle = `${type}|${tenantId}|${recherche}|${page}|${taille}|${revision}`;
     const parametres = new URLSearchParams({ type, page: String(page), taille: String(taille) });
     if (tenantId) parametres.set("tenant_id", tenantId);
+    if (recherche) parametres.set("q", recherche);
 
     fetch(`/api/admin/activite-clients?${parametres}`, {
       cache: "no-store",
@@ -255,7 +295,15 @@ export function AdminActiviteClients() {
       arret.abort();
       if (numero === sequence.current) sequence.current += 1;
     };
-  }, [type, tenantId, page, taille, revision]);
+  }, [type, tenantId, recherche, page, taille, revision]);
+
+  useEffect(() => {
+    const minuterie = window.setTimeout(() => {
+      setRecherche(saisie.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(minuterie);
+  }, [saisie]);
 
   function changerType(nouveau: "actions" | "achats") {
     setType(nouveau);
@@ -278,6 +326,7 @@ export function AdminActiviteClients() {
         Le modèle générique prévoit les connexions et déconnexions de son administrateur, mais ne comporte pas de commandes
         ni de paiements ; les projets personnalisés doivent raccorder chaque action métier après son enregistrement.
         Les envois ne sont pas rejoués automatiquement en cas d’échec et les historiques absents ne peuvent pas être recréés.
+        La présence d’identifiants actifs ne prouve pas à elle seule que le connecteur est déployé ou transmet correctement.
       </div>
       <p className="muted">
         Connexions et créations, modifications ou suppressions de comptes, adresses, paniers, commandes, paiements,
@@ -304,9 +353,24 @@ export function AdminActiviteClients() {
             }}>
             <option value="">Toutes les boutiques</option>
             {(resultat?.boutiques ?? reponse?.resultat.boutiques ?? []).map((boutique) => (
-              <option key={boutique.id} value={boutique.id}>{boutique.name}</option>
+              <option key={boutique.id} value={boutique.id}>
+                {boutique.name} · {boutique.actions_90_jours
+                  ? `${boutique.actions_90_jours} action${boutique.actions_90_jours > 1 ? "s" : ""} / 90 j`
+                  : boutique.identifiants_actifs ? "aucune activité / 90 j · identifiants actifs" : "aucun identifiant actif"}
+              </option>
             ))}
           </select>
+        </label>
+        <label className={styles.recherche}>
+          Rechercher une personne, commande ou un article
+          <input
+            type="search"
+            value={saisie}
+            onChange={(event) => setSaisie(event.target.value)}
+            placeholder="Nom, téléphone, référence, produit…"
+            maxLength={120}
+            autoComplete="off"
+          />
         </label>
         <button
           className="button-secondary"
@@ -317,6 +381,37 @@ export function AdminActiviteClients() {
           {charge ? "Actualisation…" : "Actualiser"}
         </button>
       </div>
+
+      {resultat ? (
+        <>
+          <p className="muted">
+            Chiffres sur les {resultat.statistiques.periode_jours} derniers jours
+            {tenantId ? " pour la boutique sélectionnée." : " pour toutes les boutiques."}
+          </p>
+          <dl className={styles.statistiques} aria-label={`Chiffres d’activité sur ${resultat.statistiques.periode_jours} jours`}>
+            <div>
+              <dt>Actions enregistrées</dt>
+              <dd>{resultat.statistiques.actions.toLocaleString("fr-FR")}</dd>
+            </div>
+            <div>
+              <dt>Clients identifiés</dt>
+              <dd>{resultat.statistiques.clients.toLocaleString("fr-FR")}</dd>
+            </div>
+            <div>
+              <dt>Commandes tracées</dt>
+              <dd>{resultat.statistiques.commandes.toLocaleString("fr-FR")}</dd>
+            </div>
+            <div>
+              <dt>Montant des commandes</dt>
+              <dd>{montantLisible(resultat.statistiques.montant)}</dd>
+            </div>
+            <div>
+              <dt>Boutiques avec activité</dt>
+              <dd>{resultat.statistiques.boutiques_actives.toLocaleString("fr-FR")}</dd>
+            </div>
+          </dl>
+        </>
+      ) : null}
 
       {erreurActuelle ? <p className="notice error" role="alert">{erreurActuelle}</p> : null}
       {charge ? <p className="muted" role="status">Chargement de l’activité…</p> : null}
