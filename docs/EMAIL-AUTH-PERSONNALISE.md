@@ -2,11 +2,12 @@
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le transport Gmail SMTP natif
-utilise un modèle et un expéditeur communs à ces plateformes. Le Send Email
-Hook est actif en production. Il sélectionne le texte et le nom d'expéditeur
-d'après l'URL de retour Auth, puis envoie avec le compte Gmail existant. Son HTML
-est volontairement sobre : fond blanc, texte noir/gris, un bouton gris foncé
-et aucun logo décoratif ou couleur de marque.
+utilise un modèle et un expéditeur communs à ces plateformes. Il est rétabli en
+production après que les messages issus du hook personnalisé ont été placés dans
+le spam. Les prochains e-mails utilisent le modèle natif, court et sobre. Cette
+option retire la personnalisation par plateforme, mais évite de continuer avec
+le mode de livraison récemment associé aux signalements. Aucun changement de
+transport ne peut garantir la décision du filtre Gmail.
 
 ## Gestion des modèles
 
@@ -29,12 +30,12 @@ d'une version texte équivalente.
 
 ## SMTP Gmail et alias d'expédition
 
-Le transport Gmail SMTP de Supabase Auth est configuré sur le port 587. Le
-Send Email Hook utilise le même compte par connexion TLS au port 465 et produit
-un modèle court, transactionnel et personnalisé par plateforme. Les données de
-branding servent au texte et au nom de l'expéditeur, mais les couleurs, logos et
-pieds de page enregistrés sont ignorés pour garder un rendu neutre. Modifier le
-texte seul ne garantit pas l'arrivée en boîte de réception.
+Le transport Gmail SMTP natif de Supabase Auth est configuré sur le port 587.
+Le Send Email Hook et son transport SMTP direct sur le port 465 restent déployés
+pour un éventuel diagnostic, mais le hook est désactivé en production. Les
+modèles natifs sont communs à Faso Mode, Royal Shop et MGS; le nom d'expéditeur
+est « MindGraphix Solution ». Modifier le texte seul ne garantit pas l'arrivée
+en boîte de réception.
 Recommandations de délivrabilité : [exigences Google pour les expéditeurs](https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
 
 Le workflow de déploiement copie le compte et
@@ -73,7 +74,12 @@ Le mot de passe utilisé est celui du secret `SUPABASE_SMTP_PASS`, et non le mot
 de passe de connexion Google. Le révoquer ou le remplacer exige de mettre à jour
 ce secret GitHub puis de redéployer la fonction.
 
-## Activer ou mettre à jour le hook
+## Hook personnalisé (désactivé en production)
+
+Le hook a déjà été réactivé pour tester la personnalisation par plateforme,
+mais les courriels ont ensuite été classés comme spam par Gmail. Il est donc
+désactivé; le transport Auth natif reste actif. Ne pas réactiver le hook pour
+résoudre un problème de classement en spam.
 
 1. Générer une clé symétrique Standard Webhooks au format
    `v1,whsec_<secret-base64>`. Enregistrer la même valeur dans les secrets de la
@@ -95,16 +101,11 @@ ce secret GitHub puis de redéployer la fonction.
 
    Ce déploiement ne configure aucun secret et n’active pas le hook Auth.
 
-3. Dans **Supabase Dashboard → Authentication → Hooks → Send Email**, activer le
-   hook HTTP vers
-   `https://cfzkeffycmwcigznmjgj.supabase.co/functions/v1/auth-send-email`,
-   avec la même clé Standard Webhooks. Ne pas désactiver le fournisseur email
-   Auth : les modèles natifs sont remplacés par le hook uniquement après son
-   activation.
-4. Envoyer un message de test vers une boîte contrôlée pour chaque alias et
-   plateforme, puis vérifier le code OTP, le lien PKCE web, le callback mobile
-   Faso Mode et l'héritage d'un client MGS. Un test réel envoie un e-mail et
-   doit être expressément autorisé.
+3. Le hook reste désactivé dans **Supabase Dashboard → Authentication → Hooks
+   → Send Email**. Son activation remplacerait l'envoi Auth natif par le
+   transport direct Gmail du hook.
+4. Toute réactivation nécessite une décision explicite et un test autorisé;
+   elle n'est pas une mesure anti-spam et ne garantit pas la boîte de réception.
 
 Le hook classe la marque depuis le callback Auth signé; pour les sites clients,
 il lit `site_id` dans le callback central et sélectionne la variante du tenant.
