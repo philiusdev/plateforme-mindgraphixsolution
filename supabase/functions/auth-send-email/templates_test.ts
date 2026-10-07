@@ -21,8 +21,8 @@ Deno.test("authentication emails have precise labels for each action", () => {
   const cases = [
     ["signup", "Confirmer mon adresse e-mail"],
     ["invite", "Accepter l’invitation à Boutique Faso"],
-    ["magiclink", "Me connecter à Boutique Faso"],
-    ["recovery", "Réinitialiser mon mot de passe"],
+    ["magiclink", "Lien de connexion"],
+    ["recovery", "Lien de réinitialisation"],
     ["reauthentication", "Confirmer mon identité"],
     ["email_change", "Confirmer ma nouvelle adresse"],
   ];
@@ -44,10 +44,10 @@ Deno.test("authentication email copy is brand-specific and visually restrained",
   if (email.subject !== "Votre lien de connexion à Boutique Faso") {
     throw new Error("The subject does not describe the sign-in action.");
   }
-  if (!email.html.includes("Me connecter à Boutique Faso")) {
+  if (!email.html.includes("Lien de connexion")) {
     throw new Error("The sign-in action is unclear.");
   }
-  if (!email.html.includes("color:#222222") || !email.html.includes("background:#ffffff")) {
+  if (!email.html.includes("color:#000000") || !email.html.includes("background:#ffffff")) {
     throw new Error("The email does not use the neutral theme.");
   }
   if (email.html.includes(branding.primary_color) || email.html.includes(branding.accent_color)) {
@@ -55,6 +55,12 @@ Deno.test("authentication email copy is brand-specific and visually restrained",
   }
   if (email.html.includes("<img")) {
     throw new Error("The authentication email must not include a decorative logo.");
+  }
+  if (email.html.includes("background:#333333") || email.html.includes("display:inline-block")) {
+    throw new Error("The authentication link must not be rendered as a button.");
+  }
+  if (!email.html.includes('style="color:#000000;text-decoration:underline"')) {
+    throw new Error("The authentication link must be plain black underlined text.");
   }
   if (!email.text.includes("Code de connexion : 12345678")) {
     throw new Error("The plain-text code is missing.");

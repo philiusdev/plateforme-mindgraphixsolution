@@ -24,7 +24,7 @@ const EMAIL_COPY: Record<string, EmailCopy> = {
     subject: (brand) => `Confirmez votre adresse e-mail · ${brand}`,
     heading: () => "Confirmez votre adresse e-mail",
     body: (brand) =>
-      `Finalisez la création de votre compte ${brand} en confirmant cette adresse. Saisissez le code ci-dessous ou utilisez le bouton pour confirmer.`,
+      `Confirmez votre adresse e-mail pour terminer la création de votre compte ${brand}. Utilisez le lien ou le code ci-dessous.`,
     actionLabel: () => "Confirmer mon adresse e-mail",
     codeLabel: "Code de confirmation",
   },
@@ -32,7 +32,7 @@ const EMAIL_COPY: Record<string, EmailCopy> = {
     subject: (brand) => `Votre invitation pour ${brand}`,
     heading: () => "Votre accès est prêt",
     body: (brand) =>
-      `Vous avez été invité à rejoindre ${brand}. Acceptez l’invitation avec le bouton ci-dessous ou saisissez le code pour activer votre accès.`,
+      `Vous avez été invité à rejoindre ${brand}. Utilisez le lien ou le code ci-dessous pour accepter l’invitation.`,
     actionLabel: (brand) => `Accepter l’invitation à ${brand}`,
     codeLabel: "Code d’activation",
   },
@@ -40,24 +40,24 @@ const EMAIL_COPY: Record<string, EmailCopy> = {
     subject: (brand) => `Votre lien de connexion à ${brand}`,
     heading: (brand) => `Connectez-vous à ${brand}`,
     body: (brand) =>
-      `Vous avez demandé un accès à ${brand}. Utilisez le bouton ci-dessous pour ouvrir une session, ou saisissez le code dans l’application.`,
-    actionLabel: (brand) => `Me connecter à ${brand}`,
+      `Vous avez demandé un lien de connexion à ${brand}. Utilisez le lien ou le code ci-dessous.`,
+    actionLabel: () => "Lien de connexion",
     codeLabel: "Code de connexion",
   },
   email: {
     subject: (brand) => `Votre lien de connexion à ${brand}`,
     heading: (brand) => `Connectez-vous à ${brand}`,
     body: (brand) =>
-      `Vous avez demandé un accès à ${brand}. Utilisez le bouton ci-dessous pour ouvrir une session, ou saisissez le code dans l’application.`,
-    actionLabel: (brand) => `Me connecter à ${brand}`,
+      `Vous avez demandé un lien de connexion à ${brand}. Utilisez le lien ou le code ci-dessous.`,
+    actionLabel: () => "Lien de connexion",
     codeLabel: "Code de connexion",
   },
   recovery: {
     subject: (brand) => `Réinitialisation de votre mot de passe · ${brand}`,
     heading: () => "Choisissez un nouveau mot de passe",
     body: (brand) =>
-      `Une demande de réinitialisation a été faite pour votre compte ${brand}. Utilisez le bouton ci-dessous pour définir un nouveau mot de passe.`,
-    actionLabel: () => "Réinitialiser mon mot de passe",
+      `Vous avez demandé la réinitialisation du mot de passe de votre compte ${brand}. Utilisez le lien ou le code ci-dessous.`,
+    actionLabel: () => "Lien de réinitialisation",
     codeLabel: "Code de réinitialisation",
   },
   reauthentication: {
@@ -172,10 +172,10 @@ export function buildAuthEmail(
 ): { subject: string; text: string; html: string } {
   const content = resolveAuthEmailContent(branding, actionType);
   const link = actionLink && content.actionLabel
-    ? `<p style="margin:0 0 24px"><a href="${escapeHtml(actionLink)}" style="display:inline-block;padding:11px 16px;background:#333333;border-radius:4px;color:#ffffff;text-decoration:none;font-weight:bold">${escapeHtml(content.actionLabel)}</a></p>`
+    ? `<p style="margin:0 0 24px"><a href="${escapeHtml(actionLink)}" style="color:#000000;text-decoration:underline">${escapeHtml(content.actionLabel)}</a></p>`
     : "";
   const code = otp
-    ? `<p style="margin:0 0 8px;font-size:14px;color:#444444">${escapeHtml(content.codeLabel)}</p><p style="margin:0 0 24px;font-size:26px;letter-spacing:5px;font-weight:bold;color:#222222">${escapeHtml(otp)}</p>`
+    ? `<p style="margin:0 0 8px;color:#000000">${escapeHtml(content.codeLabel)}</p><p style="margin:0 0 24px;font-size:24px;letter-spacing:4px;font-weight:bold;color:#000000">${escapeHtml(otp)}</p>`
     : "";
   const body = escapeHtml(content.body).replace(/\r?\n/g, "<br>");
   const safetyNote = otp || (actionLink && content.actionLabel)
@@ -193,12 +193,12 @@ export function buildAuthEmail(
     "",
     safetyNote,
   ].filter((line, index) => line !== "" || index === 1).join("\r\n");
-  const html = `<div style="margin:0;padding:24px 16px;font-family:Arial,sans-serif;color:#222222;background:#ffffff">
-  <div style="width:100%;max-width:480px;margin:0 auto">
-    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.35;color:#222222">${escapeHtml(content.heading)}</h1>
-    <p style="margin:0 0 20px;line-height:1.6;color:#333333">${body}</p>
+  const html = `<div style="margin:0;padding:24px 16px;font-family:Arial,sans-serif;color:#000000;background:#ffffff">
+  <div style="width:100%;max-width:480px;margin:0 auto;color:#000000">
+    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.35;color:#000000">${escapeHtml(content.heading)}</h1>
+    <p style="margin:0 0 20px;line-height:1.6;color:#000000">${body}</p>
     ${link}${code}
-    <p style="margin:0;font-size:13px;line-height:1.6;color:#555555">${escapeHtml(safetyNote)}</p>
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#000000">${escapeHtml(safetyNote)}</p>
   </div>
 </div>`;
   return { subject: content.subject, text, html };

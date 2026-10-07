@@ -1,13 +1,10 @@
 # E-mails d'authentification
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
-projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le transport Gmail SMTP natif
-utilise un modèle et un expéditeur communs à ces plateformes. Il est rétabli en
-production après que les messages issus du hook personnalisé ont été placés dans
-le spam. Les prochains e-mails utilisent le modèle natif, court et sobre. Cette
-option retire la personnalisation par plateforme, mais évite de continuer avec
-le mode de livraison récemment associé aux signalements. Aucun changement de
-transport ne peut garantir la décision du filtre Gmail.
+projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le hook d'e-mail personnalise le
+texte selon la plateforme, sans logo ni bouton : fond blanc, texte noir, lien
+souligné et code. Aucun changement de modèle ne peut garantir la décision du
+filtre Gmail.
 
 ## Gestion des modèles
 
@@ -21,21 +18,18 @@ rôles `anon` et `authenticated`. Seules les routes serveur MGS avec la clé
 `service_role` peuvent les lire ou les modifier. Les valeurs de modèle sont du
 texte échappé; le HTML arbitraire n'est jamais accepté.
 
-Chaque action Auth possède un objet, un texte, un libellé de code et, lorsqu'il
-y a un lien, un bouton qui nomme précisément l'action : « Me connecter à Faso
-Mode », « Confirmer mon adresse e-mail », « Accepter l'invitation à Boutique
-Faso » ou « Réinitialiser mon mot de passe ». Les notifications de sécurité
+Chaque action Auth possède un objet, un texte et un libellé de code; les liens
+sont du texte souligné noir, jamais des boutons. Les notifications de sécurité
 n'affichent pas de bouton d'action hors sujet. Le code et le lien disposent
 d'une version texte équivalente.
 
 ## SMTP Gmail et alias d'expédition
 
 Le transport Gmail SMTP natif de Supabase Auth est configuré sur le port 587.
-Le Send Email Hook et son transport SMTP direct sur le port 465 restent déployés
-pour un éventuel diagnostic, mais le hook est désactivé en production. Les
-modèles natifs sont communs à Faso Mode, Royal Shop et MGS; le nom d'expéditeur
-est « MindGraphix Solution ». Modifier le texte seul ne garantit pas l'arrivée
-en boîte de réception.
+Le hook utilise le même compte par connexion TLS au port 465, avec un contenu
+personnalisé selon le site. Le rendu reste limité au noir et blanc et n'utilise
+ni bouton, ni logo, ni couleur décorative. Modifier le texte seul ne garantit
+pas l'arrivée en boîte de réception.
 Recommandations de délivrabilité : [exigences Google pour les expéditeurs](https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
 
 Le workflow de déploiement copie le compte et
@@ -74,12 +68,7 @@ Le mot de passe utilisé est celui du secret `SUPABASE_SMTP_PASS`, et non le mot
 de passe de connexion Google. Le révoquer ou le remplacer exige de mettre à jour
 ce secret GitHub puis de redéployer la fonction.
 
-## Hook personnalisé (désactivé en production)
-
-Le hook a déjà été réactivé pour tester la personnalisation par plateforme,
-mais les courriels ont ensuite été classés comme spam par Gmail. Il est donc
-désactivé; le transport Auth natif reste actif. Ne pas réactiver le hook pour
-résoudre un problème de classement en spam.
+## Hook personnalisé
 
 1. Générer une clé symétrique Standard Webhooks au format
    `v1,whsec_<secret-base64>`. Enregistrer la même valeur dans les secrets de la
@@ -101,11 +90,14 @@ résoudre un problème de classement en spam.
 
    Ce déploiement ne configure aucun secret et n’active pas le hook Auth.
 
-3. Le hook reste désactivé dans **Supabase Dashboard → Authentication → Hooks
-   → Send Email**. Son activation remplacerait l'envoi Auth natif par le
-   transport direct Gmail du hook.
-4. Toute réactivation nécessite une décision explicite et un test autorisé;
-   elle n'est pas une mesure anti-spam et ne garantit pas la boîte de réception.
+3. Dans **Supabase Dashboard → Authentication → Hooks → Send Email**, activer
+   le hook HTTP vers
+   `https://cfzkeffycmwcigznmjgj.supabase.co/functions/v1/auth-send-email`
+   avec la même clé Standard Webhooks. Le hook remplace le transport d'envoi
+   natif par le transport Gmail direct de l'Edge Function.
+4. Un test réel envoie un e-mail et doit être expressément autorisé. Le modèle
+   noir et blanc ne garantit pas la boîte de réception ni n'empêche les filtres
+   anti-spam.
 
 Le hook classe la marque depuis le callback Auth signé; pour les sites clients,
 il lit `site_id` dans le callback central et sélectionne la variante du tenant.
