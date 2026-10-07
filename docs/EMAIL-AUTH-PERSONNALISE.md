@@ -2,9 +2,10 @@
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le hook d'e-mail est actif en
-production et personnalise le texte selon la plateforme, sans logo ni bouton :
-fond blanc, texte noir, code et liens sans soulignement. Le lien de confirmation
-d'inscription est bleu; les autres liens restent noirs. Aucun changement de modèle ne
+production. Il garde une identité d'expéditeur commune (« MindGraphix Solution »)
+et personnalise le sujet et le contenu par plateforme. Le message reste sobre :
+fond blanc, texte noir, code et liens sans soulignement; seul le lien de
+confirmation d'inscription est bleu. Aucun changement de modèle ne
 peut garantir la décision du filtre Gmail.
 
 ## Gestion des modèles
@@ -29,9 +30,10 @@ d'une version texte équivalente.
 
 Le transport Gmail SMTP natif de Supabase Auth est configuré sur le port 587.
 Le hook utilise le même compte par connexion TLS au port 465, avec un contenu
-personnalisé selon le site. Le rendu reste limité au noir et blanc, à
-l'exception du lien de confirmation bleu; aucun lien n'est souligné. Il n'y a
-ni bouton, ni logo, ni couleur décorative. Modifier le texte seul ne garantit
+personnalisé selon le site et un nom d'expéditeur constant, conformément aux
+recommandations Google sur l'identité de l'expéditeur. Le rendu reste limité au
+noir et blanc, à l'exception du lien de confirmation bleu; aucun lien n'est
+souligné. Il n'y a ni bouton, ni logo, ni couleur décorative. Modifier le texte seul ne garantit
 pas l'arrivée en boîte de réception.
 Recommandations de délivrabilité : [exigences Google pour les expéditeurs](https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
 
@@ -60,9 +62,9 @@ variable `NEXT_PUBLIC_*` ou un message :
 | `AUTH_EMAIL_SMTP_PASS` | Mot de passe d'application Google, jamais le mot de passe de connexion |
 
 L'adresse `mgsweb.services@gmail.com` est configurée comme expéditeur commun des
-plateformes et des sites clients. Le fournisseur natif utilise le nom
-« MindGraphix Solution »; le hook utilise le nom de la plateforme dans l'en-tête
-From. Tous les envois restent issus du même compte Google. Si un alias vérifié
+plateformes et des sites clients. Le nom « MindGraphix Solution » est également
+constant dans l'en-tête From; les noms des plateformes restent dans le sujet et
+le texte du message. Tous les envois restent issus du même compte Google. Si un alias vérifié
 doit être utilisé ultérieurement pour une plateforme, l'ajouter dans le secret
 optionnel `AUTH_EMAIL_FROM_FASOMODE`, `AUTH_EMAIL_FROM_ROYALSHOP` ou
 `AUTH_EMAIL_FROM_MGS` (adresse seule, sans nom ni chevrons).
