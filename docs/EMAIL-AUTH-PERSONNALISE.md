@@ -1,14 +1,10 @@
-# E-mails d'authentification personnalisables
+# E-mails d'authentification
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
-projet Supabase Auth `cfzkeffycmwcigznmjgj`. Supabase SMTP n'accepte qu'un seul
-modèle et un seul expéditeur par projet. Le Send Email Hook choisit l'identité de
-la plateforme et le modèle adapté à l'action, puis envoie par le compte Gmail
-SMTP existant sur TLS (port 465). Chaque plateforme a une adresse d'expédition
-« envoyer en tant que » vérifiée dans le compte Google. À la création d'un
-espace client, le backend initialise automatiquement son modèle avec le nom,
-logo, couleurs et adresse de réponse MGS; les textes et boutons utilisent
-ensuite le nom de l'espace.
+projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le transport Gmail SMTP natif
+utilise un modèle et un expéditeur communs à ces plateformes. La personnalisation
+par plateforme nécessite le Send Email Hook, qui reste désactivé après le
+problème de délivrabilité; ne pas le réactiver sans test contrôlé et autorisation.
 
 ## Gestion des modèles
 
@@ -32,11 +28,14 @@ sont centrés dans le HTML et disposent d'une version texte équivalente.
 ## SMTP Gmail et alias d'expédition
 
 Le transport SMTP Gmail natif de Supabase Auth est actuellement utilisé en
-production. Le Send Email Hook est désactivé à la suite d'un problème de
-délivrabilité; ne pas le réactiver sans autorisation et test contrôlé. La
-configuration du projet conserve le SMTP Gmail et les modèles natifs de lien
-de connexion et de confirmation. Comme les plateformes partagent un projet
-Auth, ces modèles natifs sont communs.
+production. Les modèles natifs sont courts, transactionnels et identiques pour
+les plateformes du projet partagé; ils ne contiennent pas de texte promotionnel.
+Un objet ou un contenu différent par plateforme exige le Send Email Hook ou des
+projets Auth distincts. Modifier le texte seul ne garantit pas l'arrivée en
+boîte de réception.
+Recommandations de délivrabilité : [exigences Google pour les expéditeurs]
+(https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité
+Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
 
 Le workflow de déploiement copie le compte et
 le mot de passe depuis les secrets GitHub Actions `SUPABASE_SMTP_USER` et
