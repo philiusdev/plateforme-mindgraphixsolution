@@ -3,10 +3,10 @@
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le transport Gmail SMTP natif
 utilise un modèle et un expéditeur communs à ces plateformes. Le Send Email
-Hook sélectionne le texte et le nom d'expéditeur d'après l'URL de retour Auth,
-puis envoie avec Gmail SMTP. Son HTML est volontairement sobre : fond blanc,
-texte noir/gris, un bouton gris foncé et aucun logo décoratif ou couleur de
-marque.
+Hook est actif en production. Il sélectionne le texte et le nom d'expéditeur
+d'après l'URL de retour Auth, puis envoie avec le compte Gmail existant. Son HTML
+est volontairement sobre : fond blanc, texte noir/gris, un bouton gris foncé
+et aucun logo décoratif ou couleur de marque.
 
 ## Gestion des modèles
 
