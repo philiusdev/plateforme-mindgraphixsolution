@@ -34,5 +34,9 @@ verify_enabled = true
 subject = "Votre code et lien de connexion sécurisés"
 content_path = "./supabase/templates/magic_link.html"
 
+[auth.email.template.confirmation]
+subject = "Confirmez votre adresse e-mail"
+content_path = "./supabase/templates/confirmation.html"
+
 [storage.vector]
 enabled = false

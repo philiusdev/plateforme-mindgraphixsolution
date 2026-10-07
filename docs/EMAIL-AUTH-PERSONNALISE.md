@@ -31,13 +31,18 @@ sont centrés dans le HTML et disposent d'une version texte équivalente.
 
 ## SMTP Gmail et alias d'expédition
 
-Le transport SMTP Gmail est déployé, mais le hook Auth ne doit être activé
-qu'après un test d'envoi réussi. Le workflow de déploiement copie le compte et
+Le transport SMTP Gmail natif de Supabase Auth est actuellement utilisé en
+production. Le Send Email Hook est désactivé à la suite d'un problème de
+délivrabilité; ne pas le réactiver sans autorisation et test contrôlé. La
+configuration du projet conserve le SMTP Gmail et les modèles natifs de lien
+de connexion et de confirmation. Comme les plateformes partagent un projet
+Auth, ces modèles natifs sont communs.
+
+Le workflow de déploiement copie le compte et
 le mot de passe depuis les secrets GitHub Actions `SUPABASE_SMTP_USER` et
 `SUPABASE_SMTP_PASS` vers les secrets de l'Edge Function; il vérifie aussi que
 l'hôte, le port et le compte correspondent à la configuration Gmail attendue.
-Pour revenir au transport Auth natif après une activation, désactiver le hook
-dans Supabase; le hook ne bascule pas automatiquement vers ce fournisseur en cas
+Le hook ne bascule pas automatiquement vers le transport Auth natif en cas
 d'échec SMTP.
 
 Le hook se connecte à `smtp.gmail.com:465` avec TLS implicite. Supabase bloque
