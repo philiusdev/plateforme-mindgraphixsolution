@@ -172,7 +172,7 @@ export function buildAuthEmail(
 ): { subject: string; text: string; html: string } {
   const content = resolveAuthEmailContent(branding, actionType);
   const link = actionLink && content.actionLabel
-    ? `<p style="margin:0 0 24px"><a href="${escapeHtml(actionLink)}" style="color:#000000;text-decoration:underline">${escapeHtml(content.actionLabel)}</a></p>`
+    ? `<p style="margin:0 0 24px"><a href="${escapeHtml(actionLink)}" style="color:#000000;text-decoration:none">${escapeHtml(content.actionLabel)}</a></p>`
     : "";
   const code = otp
     ? `<p style="margin:0 0 8px;color:#000000">${escapeHtml(content.codeLabel)}</p><p style="margin:0 0 24px;font-size:24px;letter-spacing:4px;font-weight:bold;color:#000000">${escapeHtml(otp)}</p>`

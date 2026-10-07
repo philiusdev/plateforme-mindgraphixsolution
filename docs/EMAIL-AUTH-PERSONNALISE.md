@@ -3,7 +3,7 @@
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le hook d'e-mail est actif en
 production et personnalise le texte selon la plateforme, sans logo ni bouton :
-fond blanc, texte noir, lien souligné et code. Aucun changement de modèle ne
+fond blanc, texte noir, lien sans soulignement et code. Aucun changement de modèle ne
 peut garantir la décision du filtre Gmail.
 
 ## Gestion des modèles
@@ -19,7 +19,7 @@ rôles `anon` et `authenticated`. Seules les routes serveur MGS avec la clé
 texte échappé; le HTML arbitraire n'est jamais accepté.
 
 Chaque action Auth possède un objet, un texte et un libellé de code; les liens
-sont du texte souligné noir, jamais des boutons. Les notifications de sécurité
+sont du texte noir sans soulignement, jamais des boutons. Les notifications de sécurité
 n'affichent pas de bouton d'action hors sujet. Le code et le lien disposent
 d'une version texte équivalente.
 
@@ -28,7 +28,7 @@ d'une version texte équivalente.
 Le transport Gmail SMTP natif de Supabase Auth est configuré sur le port 587.
 Le hook utilise le même compte par connexion TLS au port 465, avec un contenu
 personnalisé selon le site. Le rendu reste limité au noir et blanc et n'utilise
-ni bouton, ni logo, ni couleur décorative. Modifier le texte seul ne garantit
+ni bouton, ni soulignement, ni logo, ni couleur décorative. Modifier le texte seul ne garantit
 pas l'arrivée en boîte de réception.
 Recommandations de délivrabilité : [exigences Google pour les expéditeurs](https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
 

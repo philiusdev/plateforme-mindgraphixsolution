@@ -59,8 +59,8 @@ Deno.test("authentication email copy is brand-specific and visually restrained",
   if (email.html.includes("background:#333333") || email.html.includes("display:inline-block")) {
     throw new Error("The authentication link must not be rendered as a button.");
   }
-  if (!email.html.includes('style="color:#000000;text-decoration:underline"')) {
-    throw new Error("The authentication link must be plain black underlined text.");
+  if (!email.html.includes('style="color:#000000;text-decoration:none"')) {
+    throw new Error("The authentication link must be plain black text without underline.");
   }
   if (!email.text.includes("Code de connexion : 12345678")) {
     throw new Error("The plain-text code is missing.");
