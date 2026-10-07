@@ -1,10 +1,10 @@
 # E-mails d'authentification
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
-projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le hook d'e-mail personnalise le
-texte selon la plateforme, sans logo ni bouton : fond blanc, texte noir, lien
-souligné et code. Aucun changement de modèle ne peut garantir la décision du
-filtre Gmail.
+projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le hook d'e-mail est actif en
+production et personnalise le texte selon la plateforme, sans logo ni bouton :
+fond blanc, texte noir, lien souligné et code. Aucun changement de modèle ne
+peut garantir la décision du filtre Gmail.
 
 ## Gestion des modèles
 
@@ -68,7 +68,7 @@ Le mot de passe utilisé est celui du secret `SUPABASE_SMTP_PASS`, et non le mot
 de passe de connexion Google. Le révoquer ou le remplacer exige de mettre à jour
 ce secret GitHub puis de redéployer la fonction.
 
-## Hook personnalisé
+## Hook personnalisé (actif en production)
 
 1. Générer une clé symétrique Standard Webhooks au format
    `v1,whsec_<secret-base64>`. Enregistrer la même valeur dans les secrets de la
