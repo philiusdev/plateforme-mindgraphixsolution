@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
+import { fasoModeAccountAction, type AuthIntent } from "./fasomode-account-action.ts";
 
 type Brand = "fasomode" | "royalshop" | "mgs";
-type AuthIntent = "login" | "signup";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -112,29 +112,29 @@ async function findAuthUserByEmail(admin: SupabaseClient, email: string) {
   return null;
 }
 
-async function createFasoModeProfileForSignup(
+async function ensureFasoModeCustomerProfile(
   admin: SupabaseClient,
   email: string,
 ): Promise<void> {
   const authUser = await findAuthUserByEmail(admin, email);
   let userId = authUser?.id;
 
-  if (authUser) {
-    const { data: profile, error: profileError } = await admin.schema("faso_mode")
-      .from("profiles").select("id").eq("id", authUser.id).maybeSingle();
-    if (profileError) throw profileError;
-    if (profile) {
-      throw new Error("Cette adresse e-mail est déjà enregistrée dans FasoMode.");
-    }
-  } else {
-    const { data, error } = await admin.auth.admin.createUser({
+  if (!authUser) {
+    const { data, error: createError } = await admin.auth.admin.createUser({
       email,
       email_confirm: false,
       user_metadata: { tenant: "faso_mode", name: "Client" },
     });
-    if (error) throw error;
-    if (!data.user) throw new Error("La création du compte FasoMode a échoué.");
-    userId = data.user.id;
+    if (createError) {
+      // Deux demandes simultanees peuvent tenter de creer la meme identite.
+      // Si l'autre demande a gagne, on termine la creation de facon idempotente.
+      const concurrentUser = await findAuthUserByEmail(admin, email);
+      if (!concurrentUser) throw createError;
+      userId = concurrentUser.id;
+    } else {
+      if (!data.user) throw new Error("La création du compte FasoMode a échoué.");
+      userId = data.user.id;
+    }
   }
 
   if (!userId) throw new Error("Identifiant du compte FasoMode manquant.");
@@ -192,14 +192,18 @@ Deno.serve(async (request) => {
 
     etape = "verification_compte";
     let registered = await registeredAccount(admin, selectedBrand, email, siteId);
-    if (intent === "signup" && selectedBrand === "fasomode") {
-      if (registered) {
+    if (selectedBrand === "fasomode") {
+      const action = fasoModeAccountAction(intent, registered);
+      if (action === "reject_existing_signup") {
         return json({ error: "Cette adresse e-mail est déjà enregistrée. Connectez-vous plutôt." }, 409);
       }
-      etape = "creation_compte";
-      await createFasoModeProfileForSignup(admin, email);
-      registered = true;
-      if (clientSendsEmail) return json({ ok: true, delivery: "supabase_auth_smtp" });
+      if (action === "create_customer_then_send_link") {
+        // Le lien valide la possession de l'adresse; le profil incomplet
+        // declenche ensuite le parcours de creation du compte dans l'application.
+        etape = "creation_compte_client";
+        await ensureFasoModeCustomerProfile(admin, email);
+        registered = true;
+      }
     }
 
     if (!registered) {
