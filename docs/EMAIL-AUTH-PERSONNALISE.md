@@ -128,14 +128,15 @@ avant la mise en production.
 
 La fonction `auth-email-start` vérifie les callbacks et applique les limites de
 tentatives. FasoMode utilise le même parcours pour une adresse déjà connue et
-pour un nouveau client : le navigateur appelle
-`signInWithOtp({ shouldCreateUser: true })`. Pour une nouvelle adresse, Auth
-crée l'identité non confirmée, envoie le courriel de confirmation et le trigger
-crée le profil client incomplet. Après vérification, l'application dirige ce
-client vers la complétion de son profil. Les profils déjà complets reçoivent le
-lien de connexion normal. Les contrôles d'accès Royal Shop, MGS et sites
-clients restent inchangés. Les anciens clients qui pré-créent le profil
-conservent le flux de compatibilité. Les OTP expirent après dix minutes; les
+pour un nouveau client. Pour une nouvelle adresse, la fonction crée l'identité
+Auth non confirmée et son profil client incomplet, puis demande explicitement
+à Auth de renvoyer le courriel de confirmation (`resend` de type `signup`).
+Après vérification, l'application dirige ce client vers la complétion de son
+profil. Les profils dont l'adresse est déjà confirmée reçoivent un lien de
+connexion; l'envoi reste côté navigateur afin de conserver le vérificateur PKCE.
+L'envoi de confirmation côté serveur permet aussi aux anciennes versions de
+l'application de recevoir leur courriel. Les contrôles d'accès Royal Shop, MGS
+et sites clients restent inchangés. Les OTP expirent après dix minutes; les
 callbacks conservent la compatibilité avec les OTP et liens PKCE.
 L'invitation initiale d'un administrateur de site reste une création explicite,
 séparée de la connexion normale.

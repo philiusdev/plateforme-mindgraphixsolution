@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
-import { fasoModeAccountAction, type AuthIntent } from "./fasomode-account-action.ts";
+import { fasoModeAccountAction, fasoModeEmailAction, type AuthIntent } from "./fasomode-account-action.ts";
 
 type Brand = "fasomode" | "royalshop" | "mgs";
 
@@ -115,7 +115,7 @@ async function findAuthUserByEmail(admin: SupabaseClient, email: string) {
 async function ensureFasoModeCustomerProfile(
   admin: SupabaseClient,
   email: string,
-): Promise<void> {
+): Promise<boolean> {
   const authUser = await findAuthUserByEmail(admin, email);
   let userId = authUser?.id;
 
@@ -143,6 +143,9 @@ async function ensureFasoModeCustomerProfile(
     { onConflict: "id", ignoreDuplicates: true },
   );
   if (error) throw error;
+  if (authUser) return Boolean(authUser.email_confirmed_at);
+  const createdUser = await findAuthUserByEmail(admin, email);
+  return Boolean(createdUser?.email_confirmed_at);
 }
 
 Deno.serve(async (request) => {
@@ -158,7 +161,6 @@ Deno.serve(async (request) => {
   const redirectTo = typeof body.emailRedirectTo === "string" ? body.emailRedirectTo.trim() : "";
   const siteId = typeof body.siteId === "string" ? body.siteId.trim() : "";
   const clientSendsEmail = body.clientSendsEmail === true;
-  const clientCreatesUser = body.clientCreatesUser === true;
   const brand = body.brand;
   const intent: AuthIntent = body.intent === "signup" ? "signup" : "login";
   if (!emailValide(email) || !["fasomode", "royalshop", "mgs"].includes(String(brand))) {
@@ -193,44 +195,30 @@ Deno.serve(async (request) => {
 
     etape = "verification_compte";
     let registered = await registeredAccount(admin, selectedBrand, email, siteId);
-    let allowAuthSignup = false;
+    let emailAction: "signup" | "magiclink" = "magiclink";
     if (selectedBrand === "fasomode") {
-      const action = fasoModeAccountAction(intent, registered, clientCreatesUser);
+      const action = fasoModeAccountAction(intent, registered);
       if (action === "reject_existing_signup") {
         return json({ error: "Cette adresse e-mail est déjà enregistrée. Connectez-vous plutôt." }, 409);
       }
-      if (action === "let_auth_create_customer") {
-        // Repare les identites Auth orphelines, sinon laisse signInWithOtp
-        // creer une nouvelle identite via le trigger normal de confirmation.
-        etape = "verification_identite_auth";
-        const { data: authUserExists, error: authLookupError } = await admin.rpc(
-          "auth_user_exists_by_email",
-          { p_email: email },
-        );
-        if (authLookupError) throw authLookupError;
-        if (authUserExists === true) {
-          const authUser = await findAuthUserByEmail(admin, email);
-          if (authUser) {
-            etape = "creation_profil_client";
-            await ensureFasoModeCustomerProfile(admin, email);
-            registered = true;
-          } else {
-            allowAuthSignup = true;
-          }
-        } else {
-          allowAuthSignup = true;
-        }
-      }
       if (action === "create_customer_then_send_link") {
-        // Le lien valide la possession de l'adresse; le profil incomplet
-        // declenche ensuite le parcours de creation du compte pour les anciens clients.
+        // Le compte est cree non confirme; l'action suivante demande a Auth
+        // le courriel de confirmation d'inscription.
         etape = "creation_compte_client";
-        await ensureFasoModeCustomerProfile(admin, email);
+        const emailConfirmed = await ensureFasoModeCustomerProfile(admin, email);
+        emailAction = fasoModeEmailAction(emailConfirmed);
         registered = true;
+      } else {
+        const authUser = await findAuthUserByEmail(admin, email);
+        if (authUser && !authUser.email_confirmed_at) {
+          etape = "confirmation_compte_client";
+          await ensureFasoModeCustomerProfile(admin, email);
+          emailAction = "signup";
+        }
       }
     }
 
-    if (!registered && !allowAuthSignup) {
+    if (!registered) {
       return json({
         error: selectedBrand === "fasomode"
           ? "Cette adresse e-mail n’est pas enregistrée dans FasoMode."
@@ -238,28 +226,39 @@ Deno.serve(async (request) => {
       }, 401);
     }
 
-    if (clientSendsEmail) {
-      return json({ ok: true, delivery: "supabase_auth_smtp" });
-    }
-
-    etape = "smtp_legacy_delivery";
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     if (!supabaseUrl || !anonKey) throw new Error("Supabase Auth credentials are not configured.");
     const auth = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { error: deliveryError } = await auth.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: selectedBrand === "fasomode" && clientCreatesUser,
-        emailRedirectTo: redirectTo,
-      },
-    });
+    etape = emailAction === "signup" ? "smtp_signup_confirmation" : "smtp_login_delivery";
+    let deliveryError: { message: string } | null = null;
+    if (emailAction === "signup") {
+      const result = await auth.auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: redirectTo },
+      });
+      deliveryError = result.error;
+    } else if (!clientSendsEmail) {
+      const result = await auth.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
+      });
+      deliveryError = result.error;
+    }
     if (deliveryError) {
       const detail = deliveryError.message.replaceAll(email, "[email]");
       console.error("[auth-email-start] Legacy SMTP delivery failed.", detail);
       return json({ error: "Le courriel de connexion n’a pas pu être envoyé." }, 503);
+    }
+    if (clientSendsEmail) {
+      // Les inscriptions sont envoyees ici pour les anciennes applications,
+      // qui ne savent pas demander un email signup. Les connexions gardent le
+      // client PKCE et son navigateur.
+      if (emailAction === "signup") return json({ ok: true });
+      return json({ ok: true, delivery: "supabase_auth_smtp" });
     }
     return json({ ok: true });
   } catch (error) {
