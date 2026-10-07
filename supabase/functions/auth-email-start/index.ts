@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { fasoModeAccountAction, fasoModeEmailAction, type AuthIntent } from "./fasomode-account-action.ts";
+import { attenteEnvoi } from "./frequence-envoi.ts";
 
 type Brand = "fasomode" | "royalshop" | "mgs";
 
@@ -233,7 +234,7 @@ Deno.serve(async (request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     etape = emailAction === "signup" ? "smtp_signup_confirmation" : "smtp_login_delivery";
-    let deliveryError: { message: string } | null = null;
+    let deliveryError: { message: string; code?: string } | null = null;
     if (emailAction === "signup") {
       const result = await auth.auth.resend({
         type: "signup",
@@ -250,6 +251,11 @@ Deno.serve(async (request) => {
     }
     if (deliveryError) {
       const detail = deliveryError.message.replaceAll(email, "[email]");
+      const attente = attenteEnvoi(deliveryError);
+      if (attente) {
+        console.error("[auth-email-start] Email send frequency limit reached.", detail);
+        return json({ error: attente }, 429);
+      }
       console.error("[auth-email-start] Legacy SMTP delivery failed.", detail);
       return json({ error: "Le courriel de connexion n’a pas pu être envoyé." }, 503);
     }

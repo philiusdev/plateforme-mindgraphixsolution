@@ -145,6 +145,13 @@ Le hook est une nouvelle étape de livraison d'e-mail; il ne modifie ni
 l'autorisation du compte ni la session PKCE. Les anciens gabarits natifs restent
 en place comme modèle de secours avant activation.
 
+Le retour natif FasoMode doit aussi rester autorisé dans la liste des URL de
+redirection Auth : `fasomode://auth/callback` et
+`fasomode://auth/callback\?**` (ce dernier couvre le paramètre `returnTo`).
+Sans ces entrées, Auth peut renvoyer le lien vers l'URL de site par défaut au
+lieu de rouvrir l'application; une session PKCE demandée sur le téléphone ne
+peut alors pas être finalisée dans l'application.
+
 Depuis le centre de contrôle, nommer un administrateur ou un client à un espace
 attribue d'abord son rôle, puis demande un lien à usage unique au service
 `auth-email-start` pour ce site. Le parcours est le même pour un compte déjà
