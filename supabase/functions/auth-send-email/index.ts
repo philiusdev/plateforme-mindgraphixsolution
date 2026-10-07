@@ -167,7 +167,7 @@ async function envoyerCourriel(
     .join("");
   await sendGmailSmtp(SMTP_CONFIG, {
     from,
-    fromName: branding.sender_name,
+    fromName: branding.brand_name,
     to: destination,
     subject: content.subject,
     html: content.html,

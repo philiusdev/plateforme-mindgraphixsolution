@@ -34,7 +34,7 @@ Deno.test("authentication emails have precise labels for each action", () => {
   }
 });
 
-Deno.test("authentication email content is centered and brand-specific", () => {
+Deno.test("authentication email copy is brand-specific and visually restrained", () => {
   const email = buildAuthEmail(
     branding,
     "magiclink",
@@ -44,14 +44,38 @@ Deno.test("authentication email content is centered and brand-specific", () => {
   if (email.subject !== "Votre lien de connexion à Boutique Faso") {
     throw new Error("The subject does not describe the sign-in action.");
   }
-  if (!email.html.includes("text-align:center")) {
-    throw new Error("Email content is not centered.");
-  }
   if (!email.html.includes("Me connecter à Boutique Faso")) {
     throw new Error("The sign-in action is unclear.");
   }
+  if (!email.html.includes("color:#222222") || !email.html.includes("background:#ffffff")) {
+    throw new Error("The email does not use the neutral theme.");
+  }
+  if (email.html.includes(branding.primary_color) || email.html.includes(branding.accent_color)) {
+    throw new Error("Platform colors must not override the neutral theme.");
+  }
+  if (email.html.includes("<img")) {
+    throw new Error("The authentication email must not include a decorative logo.");
+  }
   if (!email.text.includes("Code de connexion : 12345678")) {
     throw new Error("The plain-text code is missing.");
+  }
+});
+
+Deno.test("platform names personalize messages without applying tenant colors", () => {
+  const brands = ["Faso Mode", "Royal Shop", "MindGraphix Solution"];
+  for (const brand of brands) {
+    const email = buildAuthEmail(
+      { ...branding, brand_name: brand, primary_color: "#7A1632", accent_color: "#E4B04A" },
+      "magiclink",
+      "12345678",
+      "https://auth.example/verify?token=safe",
+    );
+    if (!email.subject.includes(brand) || !email.text.includes(brand)) {
+      throw new Error(`The message is not personalized for ${brand}.`);
+    }
+    if (email.html.includes("#7A1632") || email.html.includes("#E4B04A")) {
+      throw new Error(`The message uses decorative brand colors for ${brand}.`);
+    }
   }
 });
 

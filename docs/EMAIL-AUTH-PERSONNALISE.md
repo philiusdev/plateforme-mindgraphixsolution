@@ -2,9 +2,11 @@
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le transport Gmail SMTP natif
-utilise un modèle et un expéditeur communs à ces plateformes. La personnalisation
-par plateforme nécessite le Send Email Hook, qui reste désactivé après le
-problème de délivrabilité; ne pas le réactiver sans test contrôlé et autorisation.
+utilise un modèle et un expéditeur communs à ces plateformes. Le Send Email
+Hook sélectionne le texte et le nom d'expéditeur d'après l'URL de retour Auth,
+puis envoie avec Gmail SMTP. Son HTML est volontairement sobre : fond blanc,
+texte noir/gris, un bouton gris foncé et aucun logo décoratif ou couleur de
+marque.
 
 ## Gestion des modèles
 
@@ -22,20 +24,18 @@ Chaque action Auth possède un objet, un texte, un libellé de code et, lorsqu'i
 y a un lien, un bouton qui nomme précisément l'action : « Me connecter à Faso
 Mode », « Confirmer mon adresse e-mail », « Accepter l'invitation à Boutique
 Faso » ou « Réinitialiser mon mot de passe ». Les notifications de sécurité
-n'affichent pas de bouton d'action hors sujet. Le corps, le code et le bouton
-sont centrés dans le HTML et disposent d'une version texte équivalente.
+n'affichent pas de bouton d'action hors sujet. Le code et le lien disposent
+d'une version texte équivalente.
 
 ## SMTP Gmail et alias d'expédition
 
-Le transport SMTP Gmail natif de Supabase Auth est actuellement utilisé en
-production. Les modèles natifs sont courts, transactionnels et identiques pour
-les plateformes du projet partagé; ils ne contiennent pas de texte promotionnel.
-Un objet ou un contenu différent par plateforme exige le Send Email Hook ou des
-projets Auth distincts. Modifier le texte seul ne garantit pas l'arrivée en
-boîte de réception.
-Recommandations de délivrabilité : [exigences Google pour les expéditeurs]
-(https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité
-Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
+Le transport Gmail SMTP de Supabase Auth est configuré sur le port 587. Le
+Send Email Hook utilise le même compte par connexion TLS au port 465 et produit
+un modèle court, transactionnel et personnalisé par plateforme. Les données de
+branding servent au texte et au nom de l'expéditeur, mais les couleurs, logos et
+pieds de page enregistrés sont ignorés pour garder un rendu neutre. Modifier le
+texte seul ne garantit pas l'arrivée en boîte de réception.
+Recommandations de délivrabilité : [exigences Google pour les expéditeurs](https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
 
 Le workflow de déploiement copie le compte et
 le mot de passe depuis les secrets GitHub Actions `SUPABASE_SMTP_USER` et
@@ -62,10 +62,10 @@ variable `NEXT_PUBLIC_*` ou un message :
 | `AUTH_EMAIL_SMTP_PASS` | Mot de passe d'application Google, jamais le mot de passe de connexion |
 
 L'adresse `mgsweb.services@gmail.com` est configurée comme expéditeur commun des
-plateformes et des sites clients. Le nom d'expéditeur commun est « MindGraphix
-Solution »; le fournisseur SMTP natif ne le personnalise pas par plateforme.
-Si un alias vérifié doit être utilisé ultérieurement pour une plateforme,
-l'ajouter dans le secret
+plateformes et des sites clients. Le fournisseur natif utilise le nom
+« MindGraphix Solution »; le hook utilise le nom de la plateforme dans l'en-tête
+From. Tous les envois restent issus du même compte Google. Si un alias vérifié
+doit être utilisé ultérieurement pour une plateforme, l'ajouter dans le secret
 optionnel `AUTH_EMAIL_FROM_FASOMODE`, `AUTH_EMAIL_FROM_ROYALSHOP` ou
 `AUTH_EMAIL_FROM_MGS` (adresse seule, sans nom ni chevrons).
 
@@ -144,9 +144,9 @@ callbacks conservent la compatibilité avec les OTP et liens PKCE.
 L'invitation initiale d'un administrateur de site reste une création explicite,
 séparée de la connexion normale.
 
-Le hook est une nouvelle étape de livraison d'e-mail; il ne modifie ni
-l'autorisation du compte ni la session PKCE. Les anciens gabarits natifs restent
-en place comme modèle de secours avant activation.
+Le hook est une étape de livraison d'e-mail; il ne modifie ni l'autorisation du
+compte ni la session PKCE. Les gabarits natifs restent en place si le hook est
+désactivé.
 
 Le retour natif FasoMode doit aussi rester autorisé dans la liste des URL de
 redirection Auth : `fasomode://auth/callback` et
