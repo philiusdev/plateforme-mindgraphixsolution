@@ -19,7 +19,7 @@ const branding: AuthEmailBranding = {
 
 Deno.test("authentication emails have precise labels for each action", () => {
   const cases = [
-    ["signup", "Confirmer mon adresse e-mail"],
+    ["signup", "Confirmer mon e-mail"],
     ["invite", "Accepter l’invitation à Boutique Faso"],
     ["magiclink", "Lien de connexion"],
     ["recovery", "Lien de réinitialisation"],
@@ -82,6 +82,24 @@ Deno.test("platform names personalize messages without applying tenant colors", 
     if (email.html.includes("#7A1632") || email.html.includes("#E4B04A")) {
       throw new Error(`The message uses decorative brand colors for ${brand}.`);
     }
+  }
+});
+
+Deno.test("signup confirmation link is blue and has no underline", () => {
+  const email = buildAuthEmail(
+    branding,
+    "signup",
+    "12345678",
+    "https://auth.example/verify?token=safe",
+  );
+  if (!email.html.includes('style="color:#1a73e8;text-decoration:none"')) {
+    throw new Error("The confirmation link must be blue and have no underline.");
+  }
+  if (!email.html.includes("Confirmer mon e-mail")) {
+    throw new Error("The confirmation action label is missing.");
+  }
+  if (email.html.includes("<button") || email.html.includes("background:#333333")) {
+    throw new Error("The confirmation link must not be a button.");
   }
 });
 
