@@ -61,12 +61,11 @@ variable `NEXT_PUBLIC_*` ou un message :
 | `AUTH_EMAIL_SMTP_USER` | Adresse complète du compte Google utilisé pour le SMTP |
 | `AUTH_EMAIL_SMTP_PASS` | Mot de passe d'application Google, jamais le mot de passe de connexion |
 
-L'adresse `mgsweb.services@gmail.com` est déjà configurée comme expéditeur par
-défaut des trois plateformes; aucun alias supplémentaire n'est requis si c'est
-bien l'adresse du compte Google authentifié. Le nom affiché vient du modèle de
-la plateforme (Faso Mode, Royal Shop ou MGS), même si l'adresse d'envoi reste
-commune. Les sites clients héritent de l'expéditeur MGS. Si un alias vérifié
-doit être utilisé ultérieurement pour une plateforme, l'ajouter dans le secret
+L'adresse `mgsweb.services@gmail.com` est configurée comme expéditeur commun des
+plateformes et des sites clients. Le nom d'expéditeur commun est « MindGraphix
+Solution »; le fournisseur SMTP natif ne le personnalise pas par plateforme.
+Si un alias vérifié doit être utilisé ultérieurement pour une plateforme,
+l'ajouter dans le secret
 optionnel `AUTH_EMAIL_FROM_FASOMODE`, `AUTH_EMAIL_FROM_ROYALSHOP` ou
 `AUTH_EMAIL_FROM_MGS` (adresse seule, sans nom ni chevrons).
 
