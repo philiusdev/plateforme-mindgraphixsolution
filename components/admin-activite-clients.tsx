@@ -271,9 +271,10 @@ export function AdminActiviteClients() {
   const [reponse, setReponse] = useState<{ cle: string; resultat: Resultat } | null>(null);
   const [erreur, setErreur] = useState<{ cle: string; message: string } | null>(null);
   const sequence = useRef(0);
+  const rechercheEnCours = saisie.trim() !== recherche;
   const cleRequete = `${type}|${tenantId}|${recherche}|${page}|${taille}|${revision}`;
-  const resultat = reponse?.cle === cleRequete ? reponse.resultat : null;
-  const erreurActuelle = erreur?.cle === cleRequete ? erreur.message : "";
+  const resultat = !rechercheEnCours && reponse?.cle === cleRequete ? reponse.resultat : null;
+  const erreurActuelle = !rechercheEnCours && erreur?.cle === cleRequete ? erreur.message : "";
   const charge = resultat === null && erreurActuelle === "";
 
   useEffect(() => {
@@ -442,7 +443,11 @@ export function AdminActiviteClients() {
       ) : null}
 
       {erreurActuelle ? <p className="notice error" role="alert">{erreurActuelle}</p> : null}
-      {charge ? <p className="muted" role="status">Chargement de l’activité…</p> : null}
+      {charge ? (
+        <p className="muted" role="status">
+          {rechercheEnCours ? "Mise à jour des résultats…" : "Chargement de l’activité…"}
+        </p>
+      ) : null}
 
       {resultat && type === "achats" ? (
         resultat.lignes.filter(estAchat).length ? (
