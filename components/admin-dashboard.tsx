@@ -330,11 +330,15 @@ export function AdminDashboard() {
    * l'effet, qui relirait donc la page entiere apres chaque onglet ouvert.
    */
   useEffect(() => {
+    // La lecture initiale charge deja les mesures avec les sites. Si l'effet
+    // d'onglet part en meme temps, `lire` annule cette requete et les chiffres
+    // du bandeau ne reviennent plus. Attendre sa fin avant les lectures ciblees.
+    if (charge) return;
     const lire_ = lireRef.current;
     if (!lire_) return;
     const sections = SECTIONS_PAR_ONGLET[onglet].filter((section) => !lues.has(section));
     if (sections.length) void lire_(sections);
-  }, [lues, onglet]);
+  }, [charge, lues, onglet]);
 
   /** Un filtre pose ramene a la premiere page : la page 5 d'une liste filtree est vide. */
   function patcherSites(patch: Partial<typeof filtresSites>) {
