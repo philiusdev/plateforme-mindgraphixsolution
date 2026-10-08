@@ -207,6 +207,7 @@ jobs:
           # correct — une chaine absente ne fonctionne pas.
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/chaine_agence.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/tarifs_creation_et_entretien.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/transfert_lead_et_suivi_dossiers.sql
 
   smtp:
     name: Configurer l'envoi d'emails

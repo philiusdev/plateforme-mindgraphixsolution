@@ -23,6 +23,7 @@ import { useEffect, useState } from "react";
 import { displayDate } from "./affichage";
 import { ETIQUETTE_IMPORTANCE, type Announcement } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 type SiteCible = { id: string; name: string; url: string | null; tenant_name: string | null };
 
@@ -141,6 +142,7 @@ export function PanneauAnnonces({
   }
 
   return (
+    <SuiviDossiers type="announcement" ids={annonces.map((annonce) => annonce.id)}>
     <section className="support-grid">
       <article className="panel">
         <h2>Publier une annonce</h2>
@@ -349,6 +351,7 @@ export function PanneauAnnonces({
                   ? `Ciblée sur ${annonce.target_site_ids.length} site(s)`
                   : "Tous les sites"}
               </small>
+              <SelecteurSuivi id={annonce.id} libelle={`l’annonce ${annonce.title}`} />
               <button
                 className="text-button danger"
                 disabled={busy}
@@ -368,5 +371,6 @@ export function PanneauAnnonces({
         ) : null}
       </article>
     </section>
+    </SuiviDossiers>
   );
 }

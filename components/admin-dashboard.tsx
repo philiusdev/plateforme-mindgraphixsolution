@@ -829,6 +829,7 @@ export function AdminDashboard() {
           <PanneauDemandes
             devis={dashboard.leads.lignes}
             tickets={dashboard.tickets.lignes}
+            espaces={espaces.lignes}
             devisPagination={dashboard.leads.pagination}
             ticketsPagination={dashboard.tickets.pagination}
             openLeads={mesures?.open_leads ?? null}
@@ -855,6 +856,20 @@ export function AdminDashboard() {
                 `Ticket « ${ticket.subject} » passé à « ${statut} ».`,
               )
             }
+            onConvertir={async (devis, tenantId) => {
+              const resultat = await ecrire("POST", {
+                lead_id: devis.id,
+                tenant_id: tenantId,
+              }, ["leads", "metrics"], "/api/admin/leads/convert");
+              if (!resultat.ok) return false;
+              ajouter(
+                resultat.rafraichie ? "vert" : "orange",
+                resultat.rafraichie
+                  ? `La demande de ${devis.name} a été transférée à l’agence. Émettez un devis puis enregistrez son acceptation pour créer le contrat.`
+                  : `La demande de ${devis.name} a été transférée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.`,
+              );
+              return true;
+            }}
             onPageDevis={(page, taille) => pageDemandes("leads", page, taille)}
             onPageTickets={(page, taille) => pageDemandes("tickets", page, taille)}
           />

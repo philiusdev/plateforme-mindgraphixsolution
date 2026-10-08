@@ -40,6 +40,7 @@ import {
 } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
+import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 /** Une paire cle/secret fraiche, et le site auquel elle appartient. */
 export type IdentifiantsRenouveles = { nom: string; key: string; secret: string };
@@ -274,6 +275,7 @@ export function PanneauSites({
       titre: "Accès",
       rendu: (site) => (
         <>
+        <SelecteurSuivi id={site.id} libelle={`le site ${site.name}`} />
         {/* `.actions` est le regroupement d'actions en ligne que le reste de la
             console utilise. Sans lui, les boutons se collent : les cellules sont
             en `white-space: nowrap`, et trois libelles bout a bout se lisaient
@@ -334,6 +336,7 @@ export function PanneauSites({
   ];
 
   return (
+    <SuiviDossiers type="site" ids={sites.map((site) => site.id)}>
     <section className="panel">
       <div className="panel-heading">
         <div>
@@ -497,5 +500,6 @@ export function PanneauSites({
         />
       </div>
     </section>
+    </SuiviDossiers>
   );
 }

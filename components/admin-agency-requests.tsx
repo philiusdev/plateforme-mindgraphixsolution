@@ -22,6 +22,7 @@ import { bornerPage } from "./admin/donnees";
 import { useConfirmation, useFileMessages } from "./admin/etats";
 import { montant } from "./admin-billing";
 import { MessagesDemandeAdmin } from "./admin-agency-messages";
+import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import styles from "./admin-agency-requests.module.css";
 
 /**
@@ -1649,7 +1650,8 @@ export function AdminAgencyRequests() {
             </button>
           </EtatVide>
         ) : (
-          visibles.map((demande) => {
+          <SuiviDossiers type="agency_request" ids={demandes.map((demande) => demande.id)}>
+          {visibles.map((demande) => {
             const motif = raisonBlocage(demande);
             const livrable = peutEtreLivree(demande);
             const close = estClose(demande.status);
@@ -1673,6 +1675,7 @@ export function AdminAgencyRequests() {
                     <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
                   </span>
                 </div>
+                <SelecteurSuivi id={demande.id} libelle={`la demande ${demande.subject}`} />
 
                 <p>
                   {demande.requester_name}
@@ -1806,7 +1809,8 @@ export function AdminAgencyRequests() {
                 <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} />
               </div>
             );
-          })
+          })}
+          </SuiviDossiers>
         )}
       </div>
 

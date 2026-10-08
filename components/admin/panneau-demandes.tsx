@@ -9,7 +9,7 @@
  */
 
 import { ChampRecherche, EtatVide, Pagination } from "@/components/ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, nombre } from "./affichage";
@@ -22,7 +22,9 @@ import {
   type Lead,
   type Page,
   type Ticket,
+  type ClientTenant,
 } from "./contrat";
+import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 function ResumeFile({
   total,
@@ -73,6 +75,7 @@ function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: React
 export function PanneauDemandes({
   devis,
   tickets,
+  espaces,
   devisPagination,
   ticketsPagination,
   openLeads,
@@ -82,12 +85,14 @@ export function PanneauDemandes({
   onRecherche,
   onStatutDevis,
   onStatutTicket,
+  onConvertir,
   onPageDevis,
   onPageTickets,
   busy,
 }: {
   devis: Lead[];
   tickets: Ticket[];
+  espaces: ClientTenant[];
   devisPagination: Page;
   ticketsPagination: Page;
   openLeads: number | null;
@@ -98,6 +103,7 @@ export function PanneauDemandes({
   onRecherche: (valeur: string) => void;
   onStatutDevis: (devis: Lead, statut: string) => void;
   onStatutTicket: (ticket: Ticket, statut: string) => void;
+  onConvertir: (devis: Lead, tenantId: string) => Promise<boolean>;
   onPageDevis: (page: number, taille?: number) => void;
   onPageTickets: (page: number, taille?: number) => void;
   busy: boolean;
@@ -105,8 +111,11 @@ export function PanneauDemandes({
   const texte = recherche.trim().toLocaleLowerCase("fr-FR");
   const devisAffiches = texte ? devis.filter((ligne) => ligneReporte(ligne, texte)) : devis;
   const ticketsAffiches = texte ? tickets.filter((ligne) => ticketReporte(ligne, texte)) : tickets;
+  const [espacesParDemande, setEspacesParDemande] = useState<Record<string, string>>({});
 
   return (
+    <SuiviDossiers type="lead" ids={devis.map((ligne) => ligne.id)}>
+    <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
     <section className="support-grid">
       {/*
         UNE recherche pour les deux files, posee une fois au-dessus des deux
@@ -162,23 +171,60 @@ export function PanneauDemandes({
             <small>
               Reçue le {displayDate(devis.created_at)} · Dernier suivi enregistré le {displayDate(devis.updated_at)}
             </small>
-            <select
-              value={devis.status}
-              disabled={busy}
-              aria-label={`Statut du devis de ${devis.name}`}
-              onChange={(evenement) => onStatutDevis(devis, evenement.target.value)}>
-              <option value="nouveau">Nouveau</option>
-              <option value="contacte">Contacté</option>
-              <option value="termine">Terminé</option>
-              <option value="converti">Converti en contrat</option>
-            </select>
-            <button
-              className="text-button"
-              type="button"
-              disabled={busy}
-              onClick={() => onStatutDevis(devis, devis.status)}>
-              Enregistrer un suivi
-            </button>
+            {devis.status !== "converti" ? (
+              <select
+                value={devis.status}
+                disabled={busy}
+                aria-label={`Statut du devis de ${devis.name}`}
+                onChange={(evenement) => onStatutDevis(devis, evenement.target.value)}>
+                <option value="nouveau">Nouveau</option>
+                <option value="contacte">Contacté</option>
+                <option value="termine">Terminé</option>
+              </select>
+            ) : <span className="badge">Converti</span>}
+            {devis.agency_request_id ? (
+              <p className="notice success" role="status">
+                Demande transférée à l’agence. Le contrat sera créé après émission et acceptation d’un devis.
+              </p>
+            ) : (
+              <>
+                <label htmlFor={`conversion-espace-${devis.id}`}>Espace agence destinataire</label>
+                <select
+                  id={`conversion-espace-${devis.id}`}
+                  value={espacesParDemande[devis.id] ?? ""}
+                  disabled={busy}
+                  onChange={(event) => setEspacesParDemande((actuels) => ({
+                    ...actuels,
+                    [devis.id]: event.target.value,
+                  }))}>
+                  <option value="">Choisir un espace client actif</option>
+                  {espaces.filter((espace) => espace.status === "active").map((espace) => (
+                    <option key={espace.id} value={espace.id}>{espace.name}</option>
+                  ))}
+                </select>
+                <button
+                  className="text-button"
+                  type="button"
+                  disabled={busy || !espacesParDemande[devis.id]}
+                  onClick={() => {
+                    const tenantId = espacesParDemande[devis.id];
+                    if (tenantId) void onConvertir(devis, tenantId);
+                  }}>
+                  Transférer à l’agence
+                </button>
+                <small>Transfère la demande à l’agence sans inventer de devis ni de signature.</small>
+              </>
+            )}
+            <SelecteurSuivi id={devis.id} libelle={`la demande de ${devis.name}`} />
+            {devis.status !== "converti" ? (
+              <button
+                className="text-button"
+                type="button"
+                disabled={busy}
+                onClick={() => onStatutDevis(devis, devis.status)}>
+                Enregistrer un suivi
+              </button>
+            ) : null}
             {devis.status === "converti" && (
               <small>Cette demande est exclue de la purge automatique des demandes non converties.</small>
             )}
@@ -239,6 +285,7 @@ export function PanneauDemandes({
               <option value="en_cours">En cours</option>
               <option value="resolu">Résolu</option>
             </select>
+            <SelecteurSuivi id={ticket.id} libelle={`le ticket ${ticket.subject}`} />
           </div>
         ))}
 
@@ -267,6 +314,8 @@ export function PanneauDemandes({
         ) : null}
       </CarteFile>
     </section>
+    </SuiviDossiers>
+    </SuiviDossiers>
   );
 }
 

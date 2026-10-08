@@ -31,6 +31,7 @@ import {
   type Tenant,
 } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 /** Suffixe d'un espace dans un onglet donne : il rend les champs uniques. */
 export type SuffixeEspaces = "sites" | "commerce" | "admins" | "facturation";
@@ -156,7 +157,12 @@ export function ListeEspaces({
     {
       cle: "etat",
       titre: "État",
-      rendu: (espace) => etatEspaceBadge(espace.status),
+      rendu: (espace) => (
+        <>
+          {etatEspaceBadge(espace.status)}
+          <SelecteurSuivi id={espace.id} libelle={`l’espace ${espace.name}`} />
+        </>
+      ),
     },
     {
       cle: "action",
@@ -177,6 +183,7 @@ export function ListeEspaces({
   ];
 
   return (
+    <SuiviDossiers type="tenant" ids={lignes.map((espace) => espace.id)}>
     <>
       <BarreEspaces suffixe={suffixe} filtres={filtres} onFiltres={onFiltres} />
 
@@ -207,5 +214,6 @@ export function ListeEspaces({
         tailles={TAILLES_PAGE}
       />
     </>
+    </SuiviDossiers>
   );
 }

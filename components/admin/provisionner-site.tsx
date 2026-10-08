@@ -66,6 +66,7 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
   const [siteName, setSiteName] = useState("");
   const [siteUrl, setSiteUrl] = useState("");
   const [slug, setSlug] = useState("");
+  const [identifiantClientPersonnalise, setIdentifiantClientPersonnalise] = useState(false);
   const [siteType, setSiteType] = useState<TypeSite>("custom");
   const [planId, setPlanId] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -149,6 +150,8 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
   const deploiementWebAutorise = siteType !== "application";
   const nomProjet = nomProjetSite(siteName);
   const urlVercelPrevue = nomProjet ? `https://${nomProjet}.vercel.app` : null;
+  const nomsClientEtSiteIdentiques =
+    name.trim().toLocaleLowerCase("fr-FR") === siteName.trim().toLocaleLowerCase("fr-FR");
 
   /**
    * Ce que l'ecran dit du projet avant que l'administrateur nereevee.
@@ -246,8 +249,17 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
 
   function modifierNom(value: string) {
     setName(value);
-    if (!siteName || siteName === name) setSiteName(value);
-    if (!slug || slug === slugifierSite(name)) setSlug(slugifierSite(value));
+    if (!identifiantClientPersonnalise) setSlug(slugifierSite(value));
+  }
+
+  function modifierIdentifiantClient(value: string) {
+    setIdentifiantClientPersonnalise(true);
+    setSlug(slugifierSite(value));
+  }
+
+  function regenererIdentifiantClient() {
+    setIdentifiantClientPersonnalise(false);
+    setSlug(slugifierSite(name));
   }
 
   async function provisionner(event: FormEvent<HTMLFormElement>) {
@@ -258,6 +270,11 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
     setSubscriptionLabel("");
     if (!adminEmail.trim()) {
       setError("Indiquez l’adresse e-mail du responsable client.");
+      setBusy(false);
+      return;
+    }
+    if (creerProjet && !nomProjet) {
+      setError("Le nom public du site doit contenir une lettre ou un chiffre pour créer le projet GitHub/Vercel.");
       setBusy(false);
       return;
     }
@@ -368,6 +385,7 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
         setSiteName("");
         setSiteUrl("");
         setSlug("");
+        setIdentifiantClientPersonnalise(false);
         setSiteType("custom");
         setPlanId("");
         setAdminEmail("");
@@ -415,23 +433,56 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
       {error ? <p className="notice warning" role="alert">{error}</p> : null}
       <form className="stack" onSubmit={(event) => void provisionner(event)}>
         <label>Nom du client
-          <input required minLength={2} maxLength={120} value={name} onChange={(event) => modifierNom(event.target.value)} />
-        </label>
-        <label>Identifiant client
           <input
+            required
+            minLength={2}
+            maxLength={120}
+            value={name}
+            onChange={(event) => modifierNom(event.target.value)}
+            placeholder="Ex. Société Faso Mode"
+          />
+        </label>
+        <div className="stack">
+          <label htmlFor="identifiant-client">Identifiant client</label>
+          <input
+            id="identifiant-client"
             required
             minLength={2}
             maxLength={80}
             pattern="[a-z0-9]+(-[a-z0-9]+)*"
             value={slug}
-            onChange={(event) => setSlug(slugifierSite(event.target.value))}
+            onChange={(event) => modifierIdentifiantClient(event.target.value)}
             aria-describedby="aide-identifiant-client"
           />
           <small id="aide-identifiant-client">Généré depuis le nom du client, modifiable si nécessaire. Lettres minuscules, chiffres et tirets; il doit être unique.</small>
+          {identifiantClientPersonnalise ? (
+            <button className="text-button" type="button" onClick={regenererIdentifiantClient}>
+              Régénérer depuis le nom du client
+            </button>
+          ) : null}
+        </div>
+        <label>Nom public du site ou de la marque
+          <input
+            required
+            minLength={2}
+            maxLength={120}
+            value={siteName}
+            onChange={(event) => setSiteName(event.target.value)}
+            placeholder="Ex. Faso Mode"
+            aria-describedby="aide-nom-site"
+          />
+          <small id="aide-nom-site">
+            Nom affiché pour le site, indépendant du nom administratif du client. L’identifiant technique GitHub/Vercel est généré séparément à partir de ce nom.
+          </small>
+          {nomProjet ? (
+            <small>Identifiant du projet GitHub/Vercel : <code>{nomProjet}</code></small>
+          ) : null}
         </label>
-        <label>Nom du site
-          <input required minLength={2} maxLength={120} value={siteName} onChange={(event) => setSiteName(event.target.value)} />
-        </label>
+        {nomsClientEtSiteIdentiques && name.trim() ? (
+          <p className="notice warning" role="status">
+            Le nom du client identifie l’espace de gestion; le nom du site identifie la marque publique. Ils sont identiques ici : gardez-les ainsi uniquement si c’est bien le nom voulu pour les deux.
+          </p>
+        ) : null}
         <label>Adresse publique existante (facultatif)
           <input type="url" inputMode="url" value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://exemple.com" />
           <small>Indiquez uniquement une adresse HTTPS déjà en ligne. Laissez vide pour un nouveau projet ou un site encore en préparation.</small>
@@ -449,7 +500,7 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
           <input
             type="checkbox"
             checked={creerProjet}
-            disabled={!deploiementPret || !deploiementWebAutorise || busy}
+            disabled={!deploiementPret || !deploiementWebAutorise || (!nomProjet && !creerProjet) || busy}
             onChange={(event) => setCreerProjet(event.target.checked)}
           />
           Créer le dépôt GitHub et le projet Vercel
@@ -458,6 +509,9 @@ export function ProvisionnerSite({ onProvisioned, confirmer }: Props) {
               quatre lignes illisible. */}
           <small>Configure les accès du site, puis lance le premier déploiement.</small>
         </label>
+        {creerProjet && !nomProjet ? (
+          <p className="notice warning" role="alert">Le nom public doit contenir au moins une lettre ou un chiffre pour créer le projet GitHub/Vercel.</p>
+        ) : null}
         <label>Adresse e-mail du responsable client
           <input type="email" autoComplete="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} placeholder="responsable@exemple.com" />
           <small>Cette adresse est reliée à l’espace client avec le rôle administrateur. Une invitation de connexion est envoyée si aucun compte n’existe encore.</small>

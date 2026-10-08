@@ -28,6 +28,7 @@ import styles from "../admin-dashboard.module.css";
 import { displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
 import { TAILLES_PAGE, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 /** Les droits que la nomination peut donner, et rien d'autre. */
 const DROITS = [
@@ -341,6 +342,9 @@ export function PanneauAdmins({
               </button>
             </div>
           ) : membresActifs.length ? (
+            <SuiviDossiers
+              type="member"
+              ids={membresFiltres.map((membre) => `${membre.tenant_id}:${membre.user_id}`)}>
             <div
               className={styles.listeMembres}
               role="region"
@@ -356,6 +360,10 @@ export function PanneauAdmins({
                       {precision ? <small>{precision}</small> : null}
                       <small>Depuis le {displayDate(membre.joined_at)}</small>
                       {identite.detail ? <small className="muted">{identite.detail}</small> : null}
+                      <SelecteurSuivi
+                        id={`${membre.tenant_id}:${membre.user_id}`}
+                        libelle={`la nomination de ${identite.principal}`}
+                      />
                     </div>
                     <button
                       className="text-button danger"
@@ -369,6 +377,7 @@ export function PanneauAdmins({
               })}
               {membresFiltres.length === 0 && <p className="muted">Aucun membre ne correspond.</p>}
             </div>
+            </SuiviDossiers>
           ) : (
             <p className="muted">
               {paginationMembres?.total === 0

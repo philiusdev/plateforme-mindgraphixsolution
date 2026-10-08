@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { DemandeConfirmation } from "./admin/etats";
+import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import { AdminAgencyRequests } from "./admin-agency-requests";
 import { AdminAgencyDevis } from "./admin-agency-devis";
 import { AdminAgencyConfig } from "./admin-agency-config";
@@ -169,6 +170,7 @@ function AgencyOfferEditor({
             : "Prestation payante · sur devis"}
       </small>
       <small>{offer.whatsapp_message ? `Message WhatsApp : ${offer.whatsapp_message}` : "Aucun message enregistré : le commerçant reçoit une phrase construite à partir du titre."}</small>
+      <SelecteurSuivi id={offer.id} libelle={`l’offre ${offer.title}`} />
       {open ? (
         <form
           className="stack"
@@ -417,7 +419,9 @@ function ReglagesAgence({
       <article className="panel pleine-largeur">
         <h2>Vos offres <span className="badge muted-badge">{visibles} visible(s) sur {offres.length}</span></h2>
         <p className="muted">Affichées dans « Nos autres services », dans l’ordre ci-dessous. Seules les offres visibles atteignent les boutiques clientes.</p>
-        {offres.length ? offres.map((offer, index) => (
+        {offres.length ? (
+          <SuiviDossiers type="offer" ids={offres.map((offer) => offer.id)}>
+          {offres.map((offer, index) => (
           <AgencyOfferEditor
             key={offer.id}
             offer={offer}
@@ -431,7 +435,9 @@ function ReglagesAgence({
             demanderSuppression={demanderSuppressionOffre}
             demanderMasquage={demanderMasquageOffre}
           />
-        )) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}
+          ))}
+          </SuiviDossiers>
+        ) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}
       </article>
     </>
   );

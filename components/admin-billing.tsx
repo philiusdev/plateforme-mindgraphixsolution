@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import styles from "./admin-billing.module.css";
 import { AdminBillingFormules } from "./admin-billing-formules";
+import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import { formaterMontant } from "@/lib/agency-shared-contract";
 import { addCalendarMonth, dateInputValue } from "@/lib/billing/dates";
 
@@ -887,6 +888,7 @@ export function AdminBillingPanel({
             description="Faites défiler la liste des espaces du tableau de bord pour voir les abonnements des autres espaces : ils ne sont pas perdus, ils sont ailleurs."
           />
         ) : (
+          <SuiviDossiers type="subscription" ids={abonnements.map((abonnement) => abonnement.id)}>
           <TableauDonnees
             lignes={abonnements}
             cleLigne={(a) => a.id}
@@ -927,6 +929,7 @@ export function AdminBillingPanel({
                       <Badge ton={ACTIF.has(a.status) ? "vert" : EN_RETARD.has(a.status) ? "orange" : "neutre"}>
                         {LIBELLES[a.status] ?? a.status}
                       </Badge>
+                      <SelecteurSuivi id={a.id} libelle={`l’abonnement de ${a.tenant?.name ?? nomDe(a.tenant_id)}`} />
                       {echueApres && ACTIF.has(a.status) ? <small>période échue</small> : null}
                     </>
                   );
@@ -1017,6 +1020,7 @@ export function AdminBillingPanel({
               },
             ]}
           />
+          </SuiviDossiers>
         )}
 
         {sansAbonnement.length > 0 ? (
@@ -1323,6 +1327,7 @@ export function AdminBillingPanel({
             ) : null}
           </EtatVide>
         ) : (
+          <SuiviDossiers type="billing_invoice" ids={factures.map((facture) => facture.id)}>
           <TableauDonnees
             lignes={factures}
             cleLigne={(f) => f.id}
@@ -1363,7 +1368,12 @@ export function AdminBillingPanel({
               {
                 cle: "statut",
                 titre: "Statut",
-                rendu: (f) => <Badge ton={TON_STATUT[f.status] ?? "neutre"}>{LIBELLES[f.status] ?? f.status}</Badge>,
+                rendu: (f) => (
+                  <>
+                    <Badge ton={TON_STATUT[f.status] ?? "neutre"}>{LIBELLES[f.status] ?? f.status}</Badge>
+                    <SelecteurSuivi id={f.id} libelle={`la facture ${f.number}`} />
+                  </>
+                ),
               },
               {
                 cle: "montant",
@@ -1392,6 +1402,7 @@ export function AdminBillingPanel({
               },
             ]}
           />
+          </SuiviDossiers>
         )}
 
         <div className={styles.barre}>

@@ -23,6 +23,7 @@ import { LIBELLE_PRIX_DEVIS } from "@/lib/agency-shared-contract";
 
 import { montant } from "./admin-billing";
 import { useFileMessages } from "./admin/etats";
+import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 
 import styles from "./admin-agency-devis.module.css";
 
@@ -230,7 +231,16 @@ export function AdminAgencyDevis() {
 
   const colonnes: ColonneTableau<Devis>[] = [
     { cle: "number", titre: "Numéro", rendu: (l) => <strong>{l.number}</strong> },
-    { cle: "status", titre: "État", rendu: (l) => <Badge ton={TON[l.status]}>{LIBELLE[l.status]}</Badge> },
+    {
+      cle: "status",
+      titre: "État",
+      rendu: (l) => (
+        <>
+          <Badge ton={TON[l.status]}>{LIBELLE[l.status]}</Badge>
+          <SelecteurSuivi id={l.id} libelle={`le devis ${l.number}`} />
+        </>
+      ),
+    },
     {
       cle: "total",
       titre: "Montant",
@@ -277,7 +287,7 @@ export function AdminAgencyDevis() {
           description="Un devis apparaît ici dès qu'une demande est chiffrée en lignes depuis la file des demandes."
         />
       ) : (
-        <>
+        <SuiviDossiers type="quote" ids={devis.map((ligne) => ligne.id)}>
           <TableauDonnees colonnes={colonnes} lignes={devis} cleLigne={(l) => l.id} />
           <Pagination
             page={pagination.page}
@@ -291,7 +301,7 @@ export function AdminAgencyDevis() {
               setTaille(nouvelleTaille);
             }}
           />
-        </>
+        </SuiviDossiers>
       )}
       {ouvert ? (
         <DevisDetail
@@ -497,17 +507,23 @@ function DevisDetail({
       ) : null}
 
       {contrat ? (
-        <p>
-          Contrat <strong>{contrat.number}</strong> signé par {contrat.signed_by_name} le{" "}
-          {jour(contrat.signed_at)}.
-        </p>
+        <SuiviDossiers type="contract" ids={[contrat.id]}>
+          <p>
+            Contrat <strong>{contrat.number}</strong> signé par {contrat.signed_by_name} le{" "}
+            {jour(contrat.signed_at)}.
+          </p>
+          <SelecteurSuivi id={contrat.id} libelle={`le contrat ${contrat.number}`} />
+        </SuiviDossiers>
       ) : null}
 
       {factureEmise ? (
-        <p>
-          Facture <strong>{factureEmise.number}</strong> — {factureEmise.status === "payee" ? "payée" : "émise, non encaissée"}{" "}
-          ({montant(factureEmise.total_cents, devis.currency)}).
-        </p>
+        <SuiviDossiers type="agency_invoice" ids={[factureEmise.id]}>
+          <p>
+            Facture <strong>{factureEmise.number}</strong> — {factureEmise.status === "payee" ? "payée" : "émise, non encaissée"}{" "}
+            ({montant(factureEmise.total_cents, devis.currency)}).
+          </p>
+          <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} />
+        </SuiviDossiers>
       ) : null}
 
       <FileMessages messages={messages} onEffacer={retirer} />

@@ -75,7 +75,9 @@ export type Site = {
 export type Lead = {
   id: string; name: string; email: string; phone: string | null;
   message: string; status: string; created_at: string; updated_at: string;
+  agency_request_id: string | null;
 };
+export type ClientTenant = Pick<Tenant, "id" | "name" | "status">;
 
 export type Ticket = {
   id: string; site_id: string; site_name: string; requester_name: string;
@@ -450,6 +452,7 @@ export const ETIQUETTE_STATUT_DEVIS: Record<string, string> = {
   contacte: "Contacté",
   termine: "Terminé",
   converti: "Converti en contrat",
+  transfere_agence: "Transféré à l’agence",
 };
 
 export const ETIQUETTE_STATUT_TICKET: Record<string, string> = {
