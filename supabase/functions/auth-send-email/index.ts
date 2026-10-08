@@ -27,7 +27,6 @@ type IdentiteEmail = AuthEmailBranding & {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const DEFAULT_AUTH_EMAIL_SENDER = "mgsweb.services@gmail.com";
-const AUTH_EMAIL_SENDER_NAME = "MindGraphix Solution";
 const AUTH_EMAIL_PROVIDER = Deno.env.get("AUTH_EMAIL_PROVIDER")?.trim() ||
   "gmail";
 const SENDGRID_API_KEY = Deno.env.get("SENDGRID_API_KEY")?.trim() ?? "";
@@ -169,7 +168,7 @@ async function envoyerCourriel(
     .join("");
   const mail = {
     from,
-    fromName: AUTH_EMAIL_SENDER_NAME,
+    fromName: branding.sender_name,
     to: destination,
     subject: content.subject,
     html: content.html,
