@@ -26,6 +26,12 @@ d'inscription est bleu et les autres liens sont noirs. Les notifications de séc
 n'affichent pas de bouton d'action hors sujet. Le code et le lien disposent
 d'une version texte équivalente.
 
+Les courriels de confirmation précisent qu'une inscription a été demandée et
+que le destinataire peut ignorer le message s'il n'en est pas à l'origine; les
+autres liens d'authentification donnent la même consigne. Cela peut limiter les
+signalements par erreur, mais ne garantit pas le classement en boîte de
+réception.
+
 ## SMTP Gmail et alias d'expédition
 
 Le transport Gmail SMTP natif de Supabase Auth est configuré sur le port 587.
@@ -36,6 +42,15 @@ noir et blanc, à l'exception du lien de confirmation bleu; aucun lien n'est
 souligné. Il n'y a ni bouton, ni logo, ni couleur décorative. Modifier le texte seul ne garantit
 pas l'arrivée en boîte de réception.
 Recommandations de délivrabilité : [exigences Google pour les expéditeurs](https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
+
+L'adresse expéditrice `mgsweb.services@gmail.com` est une adresse Gmail, pas un
+domaine DNS géré par MGS. Les enregistrements SPF, DKIM et DMARC de `gmail.com`
+sont gérés par Google; ne pas tenter d'ajouter des enregistrements DNS pour
+`gmail.com` ou `mgsweb.services@gmail.com`. Pour obtenir une authentification et
+une réputation d'expéditeur maîtrisables, il faudra un domaine dont MGS contrôle
+la zone DNS. Tant que l'envoi utilise Gmail, limiter les envois aux actions
+d'authentification réellement demandées, conserver la même identité et éviter
+les renvois répétés.
 
 ## Préparer SendGrid avec une adresse Gmail
 

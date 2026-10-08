@@ -1,7 +1,7 @@
 import {
+  type AuthEmailBranding,
   buildAuthEmail,
   resolveAuthEmailContent,
-  type AuthEmailBranding,
 } from "./templates.ts";
 
 const branding: AuthEmailBranding = {
@@ -47,20 +47,35 @@ Deno.test("authentication email copy is brand-specific and visually restrained",
   if (!email.html.includes("Lien de connexion")) {
     throw new Error("The sign-in action is unclear.");
   }
-  if (!email.html.includes("color:#000000") || !email.html.includes("background:#ffffff")) {
+  if (
+    !email.html.includes("color:#000000") ||
+    !email.html.includes("background:#ffffff")
+  ) {
     throw new Error("The email does not use the neutral theme.");
   }
-  if (email.html.includes(branding.primary_color) || email.html.includes(branding.accent_color)) {
+  if (
+    email.html.includes(branding.primary_color) ||
+    email.html.includes(branding.accent_color)
+  ) {
     throw new Error("Platform colors must not override the neutral theme.");
   }
   if (email.html.includes("<img")) {
-    throw new Error("The authentication email must not include a decorative logo.");
+    throw new Error(
+      "The authentication email must not include a decorative logo.",
+    );
   }
-  if (email.html.includes("background:#333333") || email.html.includes("display:inline-block")) {
-    throw new Error("The authentication link must not be rendered as a button.");
+  if (
+    email.html.includes("background:#333333") ||
+    email.html.includes("display:inline-block")
+  ) {
+    throw new Error(
+      "The authentication link must not be rendered as a button.",
+    );
   }
   if (!email.html.includes('style="color:#000000;text-decoration:none"')) {
-    throw new Error("The authentication link must be plain black text without underline.");
+    throw new Error(
+      "The authentication link must be plain black text without underline.",
+    );
   }
   if (!email.text.includes("Code de connexion : 12345678")) {
     throw new Error("The plain-text code is missing.");
@@ -71,7 +86,12 @@ Deno.test("platform names personalize messages without applying tenant colors", 
   const brands = ["Faso Mode", "Royal Shop", "MindGraphix Solution"];
   for (const brand of brands) {
     const email = buildAuthEmail(
-      { ...branding, brand_name: brand, primary_color: "#7A1632", accent_color: "#E4B04A" },
+      {
+        ...branding,
+        brand_name: brand,
+        primary_color: "#7A1632",
+        accent_color: "#E4B04A",
+      },
       "magiclink",
       "12345678",
       "https://auth.example/verify?token=safe",
@@ -93,13 +113,40 @@ Deno.test("signup confirmation link is blue and has no underline", () => {
     "https://auth.example/verify?token=safe",
   );
   if (!email.html.includes('style="color:#1a73e8;text-decoration:none"')) {
-    throw new Error("The confirmation link must be blue and have no underline.");
+    throw new Error(
+      "The confirmation link must be blue and have no underline.",
+    );
   }
   if (!email.html.includes("Confirmer mon e-mail")) {
     throw new Error("The confirmation action label is missing.");
   }
-  if (email.html.includes("<button") || email.html.includes("background:#333333")) {
+  const unsolicitedSignupNote =
+    "Si vous n’êtes pas à l’origine de cette inscription, ignorez ce message; aucun compte ne sera activé sans confirmation.";
+  if (
+    !email.text.includes(unsolicitedSignupNote) ||
+    !email.html.includes(unsolicitedSignupNote)
+  ) {
+    throw new Error(
+      "The signup email must explain what to do if it was not requested.",
+    );
+  }
+  if (
+    email.html.includes("<button") || email.html.includes("background:#333333")
+  ) {
     throw new Error("The confirmation link must not be a button.");
+  }
+});
+
+Deno.test("authentication links explain how to handle an unrequested email", () => {
+  const email = buildAuthEmail(
+    branding,
+    "magiclink",
+    "12345678",
+    "https://auth.example/verify?token=safe",
+  );
+  const note = "Si cette demande ne vient pas de vous, ignorez ce message.";
+  if (!email.text.includes(note) || !email.html.includes(note)) {
+    throw new Error("The email must tell unrequested recipients to ignore it.");
   }
 });
 
@@ -125,7 +172,10 @@ Deno.test("email HTML escapes branding, code, and action URL values", () => {
     "<script>",
     "https://auth.example/?next=%22%3E%3Cscript%3E",
   );
-  if (email.html.includes("<img src=x onerror=") || email.html.includes("<script>")) {
+  if (
+    email.html.includes("<img src=x onerror=") ||
+    email.html.includes("<script>")
+  ) {
     throw new Error("Untrusted message data was not HTML-escaped.");
   }
 });

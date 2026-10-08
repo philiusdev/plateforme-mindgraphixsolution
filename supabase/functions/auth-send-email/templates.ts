@@ -173,14 +173,27 @@ export function buildAuthEmail(
   const content = resolveAuthEmailContent(branding, actionType);
   const linkColor = actionType === "signup" ? "#1a73e8" : "#000000";
   const link = actionLink && content.actionLabel
-    ? `<p style="margin:0 0 24px"><a href="${escapeHtml(actionLink)}" style="color:${linkColor};text-decoration:none">${escapeHtml(content.actionLabel)}</a></p>`
+    ? `<p style="margin:0 0 24px"><a href="${
+      escapeHtml(actionLink)
+    }" style="color:${linkColor};text-decoration:none">${
+      escapeHtml(content.actionLabel)
+    }</a></p>`
     : "";
   const code = otp
-    ? `<p style="margin:0 0 8px;color:#000000">${escapeHtml(content.codeLabel)}</p><p style="margin:0 0 24px;font-size:24px;letter-spacing:4px;font-weight:bold;color:#000000">${escapeHtml(otp)}</p>`
+    ? `<p style="margin:0 0 8px;color:#000000">${
+      escapeHtml(content.codeLabel)
+    }</p><p style="margin:0 0 24px;font-size:24px;letter-spacing:4px;font-weight:bold;color:#000000">${
+      escapeHtml(otp)
+    }</p>`
     : "";
   const body = escapeHtml(content.body).replace(/\r?\n/g, "<br>");
   const safetyNote = otp || (actionLink && content.actionLabel)
-    ? "Ce lien et ce code expirent après dix minutes, sont à usage unique et ne doivent pas être partagés."
+    ? [
+      "Ce lien et ce code expirent après dix minutes, sont à usage unique et ne doivent pas être partagés.",
+      actionType === "signup"
+        ? "Si vous n’êtes pas à l’origine de cette inscription, ignorez ce message; aucun compte ne sera activé sans confirmation."
+        : "Si cette demande ne vient pas de vous, ignorez ce message.",
+    ].join(" ")
     : "Pour votre sécurité, ne communiquez jamais votre mot de passe ni vos codes de vérification.";
   const text = [
     content.heading,
@@ -194,12 +207,17 @@ export function buildAuthEmail(
     "",
     safetyNote,
   ].filter((line, index) => line !== "" || index === 1).join("\r\n");
-  const html = `<div style="margin:0;padding:24px 16px;font-family:Arial,sans-serif;color:#000000;background:#ffffff">
+  const html =
+    `<div style="margin:0;padding:24px 16px;font-family:Arial,sans-serif;color:#000000;background:#ffffff">
   <div style="width:100%;max-width:480px;margin:0 auto;color:#000000">
-    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.35;color:#000000">${escapeHtml(content.heading)}</h1>
+    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.35;color:#000000">${
+      escapeHtml(content.heading)
+    }</h1>
     <p style="margin:0 0 20px;line-height:1.6;color:#000000">${body}</p>
     ${link}${code}
-    <p style="margin:0;font-size:13px;line-height:1.6;color:#000000">${escapeHtml(safetyNote)}</p>
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#000000">${
+      escapeHtml(safetyNote)
+    }</p>
   </div>
 </div>`;
   return { subject: content.subject, text, html };
