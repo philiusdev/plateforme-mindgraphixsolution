@@ -28,8 +28,8 @@ export function nombre(valeur: number | null) {
   return valeur === null ? "—" : valeur.toLocaleString("fr-FR");
 }
 
-/** « 12/34 » quand les deux mesures sont connues, « — » sinon. */
-export function sitesEnLigne(mesures: Mesures) {
+/** « 12/34 » de sites joignables au dernier test, ou « — » si inconnu. */
+export function ratioSitesJoignables(mesures: Mesures) {
   if (mesures.live_sites === null || mesures.total_sites === null) return "—";
   return `${nombre(mesures.live_sites)}/${nombre(mesures.total_sites)}`;
 }

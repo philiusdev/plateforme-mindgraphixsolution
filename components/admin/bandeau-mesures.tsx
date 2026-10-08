@@ -14,14 +14,14 @@
 
 import { Statistique } from "@/components/ui";
 
-import { nombre, sitesEnLigne } from "./affichage";
+import { nombre, ratioSitesJoignables } from "./affichage";
 import type { Mesures, Tab } from "./contrat";
 
 /**
  * Les quatre mesures du bandeau.
  *
  * Les libelles et les unites sont ceux d'avant, a la lettre pres : « Clients
- * actifs », « Sites en ligne » et son rapport `joignables/enregistres`, « Devis
+ * actifs », « Sites joignables » et son rapport au dernier test, « Devis
  * a traiter », « Tickets ouverts ». Une mesure illisible reste « — », jamais
  * zero : l'avertissement sous le bandeau dit pourquoi, et un zero de
  * remplacement ferait croire a une plateforme vide.
@@ -64,9 +64,9 @@ export function BandeauMesures({
         action={{ libelle: "Voir les clients", declencher: () => onNaviguer("sites") }}
       />
       <Statistique
-        libelle="Sites en ligne"
-        valeur={sitesEnLigne(lues)}
-        precision={lues.total_sites === null ? undefined : "joignables / enregistrés"}
+        libelle="Sites joignables"
+        valeur={ratioSitesJoignables(lues)}
+        precision={lues.total_sites === null ? undefined : "au dernier test / enregistrés"}
         action={{ libelle: "Voir les sites", declencher: () => onNaviguer("sites") }}
       />
       <Statistique

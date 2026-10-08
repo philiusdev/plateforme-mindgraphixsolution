@@ -626,8 +626,8 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
  * CONNU de chaque boutique, pas des cinq dernieres minutes pour toutes. Seules
  * les lignes affichees sont retestees a chaque lecture ; une boutique qu'on ne
  * ouvre plus garde la valeur de son dernier passage. Le bandeau compte donc des
- * boutiques « joignables lors de leur dernier test », ce que dit le libelle
- * « Sites en ligne », et non des boutiques testees a l'instant.
+ * boutiques « joignables lors de leur dernier test », et non des boutiques
+ * testees a l'instant.
  *
  * ---------------------------------------------------------------------------
  * UN `null` N'EST PAS UN ZERO
