@@ -37,6 +37,40 @@ souligné. Il n'y a ni bouton, ni logo, ni couleur décorative. Modifier le text
 pas l'arrivée en boîte de réception.
 Recommandations de délivrabilité : [exigences Google pour les expéditeurs](https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
 
+## Préparer SendGrid avec une adresse Gmail
+
+Le hook prend en charge l'API Mail Send v3 de SendGrid. Tant que
+`AUTH_EMAIL_PROVIDER` n'est pas défini, le fournisseur reste Gmail; une erreur
+SendGrid ne déclenche jamais un envoi de secours par Gmail, afin d'éviter les
+doubles messages.
+
+Pour tenter SendGrid sans nom de domaine :
+
+1. Créer un compte Twilio SendGrid et vérifier un expéditeur individuel à
+   l'adresse Gmail qui sert actuellement d'expéditeur : `mgsweb.services@gmail.com`.
+   SendGrid demande les coordonnées de l'expéditeur et envoie un message de
+   vérification à cette boîte. Une adresse Gmail peut être acceptée pour cette
+   vérification individuelle, mais SendGrid avertit que les domaines de grands
+   fournisseurs peuvent échouer DMARC; l'envoi peut donc être refusé ou moins
+   bien distribué qu'avec un domaine authentifié.
+2. Créer une clé API avec seulement le droit **Mail Send**, puis l'enregistrer
+   comme secret GitHub Actions `SENDGRID_API_KEY` du dépôt. Ne jamais l'inscrire
+   dans le dépôt, `.env.example`, un journal ou un message.
+3. Définir la variable GitHub Actions `AUTH_EMAIL_PROVIDER=sendgrid`. Le
+   workflow vérifie la présence de la clé, configure le secret de l'Edge
+   Function et déploie le hook. Tant que cette variable n'est pas changée,
+   Gmail reste le fournisseur actif.
+4. Vérifier dans SendGrid que le message de vérification de l'expéditeur a été
+   accepté et que l'identité est confirmée avant de sélectionner SendGrid.
+   Aucune demande de connexion ne doit servir de test sans autorisation
+   explicite.
+
+La configuration SendGrid conserve la même adresse `From`, le même nom
+d'expéditeur, le contenu par plateforme et les alternatives texte/HTML. Une
+réponse HTTP d'acceptation SendGrid confirme seulement la prise en charge, pas
+la livraison en boîte principale. Gmail peut encore classer le message en spam;
+l'authentification DKIM/DMARC d'un domaine contrôlé reste la solution robuste.
+
 Le workflow de déploiement copie le compte et
 le mot de passe depuis les secrets GitHub Actions `SUPABASE_SMTP_USER` et
 `SUPABASE_SMTP_PASS` vers les secrets de l'Edge Function; il vérifie aussi que

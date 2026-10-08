@@ -21,6 +21,7 @@ jobs:
       contents: read
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      AUTH_EMAIL_PROVIDER: ${{ vars.AUTH_EMAIL_PROVIDER }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
     steps:
@@ -35,9 +36,11 @@ jobs:
         run: |
           set -euo pipefail
           deno check --frozen supabase/functions/auth-send-email/smtp.ts \
+            supabase/functions/auth-send-email/sendgrid.ts \
             supabase/functions/auth-send-email/templates.ts \
             supabase/functions/auth-send-email/index.ts
           deno test --frozen supabase/functions/auth-send-email/smtp_test.ts \
+            supabase/functions/auth-send-email/sendgrid_test.ts \
             supabase/functions/auth-send-email/templates_test.ts
 
       - name: Vérifier la cible
@@ -65,8 +68,14 @@ jobs:
           SMTP_PORT: ${{ secrets.SUPABASE_SMTP_PORT }}
           SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
           SMTP_PASS: ${{ secrets.SUPABASE_SMTP_PASS }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
         run: |
           set -euo pipefail
+          email_provider="${AUTH_EMAIL_PROVIDER:-gmail}"
+          if [ "$email_provider" != "gmail" ] && [ "$email_provider" != "sendgrid" ]; then
+            echo "::error::AUTH_EMAIL_PROVIDER doit etre gmail ou sendgrid."
+            exit 1
+          fi
           if [ "$SMTP_HOST" != "smtp.gmail.com" ] ||
             [ "$SMTP_PORT" != "587" ] ||
             [ "$SMTP_USER" != "mgsweb.services@gmail.com" ] ||
@@ -74,10 +83,17 @@ jobs:
             echo "::error::Les secrets SMTP Gmail attendus sont absents ou incohérents."
             exit 1
           fi
+          if [ "$email_provider" = "sendgrid" ] && [ -z "$SENDGRID_API_KEY" ]; then
+            echo "::error::Le secret SENDGRID_API_KEY est requis pour selectionner SendGrid."
+            exit 1
+          fi
           secrets_file="$(mktemp)"
           trap 'rm -f "$secrets_file"' EXIT
-          printf 'AUTH_EMAIL_SMTP_USER=%s\nAUTH_EMAIL_SMTP_PASS=%s\n' \
-            "$SMTP_USER" "$SMTP_PASS" > "$secrets_file"
+          printf 'AUTH_EMAIL_PROVIDER=%s\nAUTH_EMAIL_SMTP_USER=%s\nAUTH_EMAIL_SMTP_PASS=%s\n' \
+            "$email_provider" "$SMTP_USER" "$SMTP_PASS" > "$secrets_file"
+          if [ -n "$SENDGRID_API_KEY" ]; then
+            printf 'SENDGRID_API_KEY=%s\n' "$SENDGRID_API_KEY" >> "$secrets_file"
+          fi
           supabase secrets set --project-ref "$PROJECT_REF" \
             --env-file "$secrets_file"
 

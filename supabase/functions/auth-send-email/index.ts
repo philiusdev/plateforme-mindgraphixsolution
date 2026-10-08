@@ -3,11 +3,9 @@ import {
   type SupabaseClient,
 } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
-import { sendGmailSmtp, type GmailSmtpConfig } from "./smtp.ts";
-import {
-  buildAuthEmail,
-  type AuthEmailBranding,
-} from "./templates.ts";
+import { type GmailSmtpConfig, sendGmailSmtp } from "./smtp.ts";
+import { envoyerAvecSendGrid } from "./sendgrid.ts";
+import { type AuthEmailBranding, buildAuthEmail } from "./templates.ts";
 
 type Marque = "fasomode" | "royalshop" | "mgs";
 type EvenementAuth = {
@@ -30,6 +28,9 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const DEFAULT_AUTH_EMAIL_SENDER = "mgsweb.services@gmail.com";
 const AUTH_EMAIL_SENDER_NAME = "MindGraphix Solution";
+const AUTH_EMAIL_PROVIDER = Deno.env.get("AUTH_EMAIL_PROVIDER")?.trim() ||
+  "gmail";
+const SENDGRID_API_KEY = Deno.env.get("SENDGRID_API_KEY")?.trim() ?? "";
 const SMTP_CONFIG: GmailSmtpConfig = {
   username: Deno.env.get("AUTH_EMAIL_SMTP_USER")?.trim() ?? "",
   password: Deno.env.get("AUTH_EMAIL_SMTP_PASS") ?? "",
@@ -166,7 +167,7 @@ async function envoyerCourriel(
   const messageId = [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
-  await sendGmailSmtp(SMTP_CONFIG, {
+  const mail = {
     from,
     fromName: AUTH_EMAIL_SENDER_NAME,
     to: destination,
@@ -175,7 +176,20 @@ async function envoyerCourriel(
     text: content.text,
     replyTo: branding.reply_to_email,
     messageId: `${messageId}@${from.split("@")[1]}`,
-  });
+  };
+
+  if (AUTH_EMAIL_PROVIDER === "gmail") {
+    await sendGmailSmtp(SMTP_CONFIG, mail);
+    return;
+  }
+  if (AUTH_EMAIL_PROVIDER === "sendgrid") {
+    if (!SENDGRID_API_KEY) {
+      throw new Error("SendGrid API key is not configured.");
+    }
+    await envoyerAvecSendGrid({ apiKey: SENDGRID_API_KEY }, mail);
+    return;
+  }
+  throw new Error("Unsupported authentication email provider.");
 }
 
 Deno.serve(async (request) => {
