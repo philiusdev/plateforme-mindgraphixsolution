@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { EtatVide, Pagination } from "@/components/ui";
+import { Badge, EtatVide, Pagination, type Ton } from "@/components/ui";
 import styles from "./admin-activite-clients.module.css";
 
 /**
@@ -57,8 +57,31 @@ type Resultat = {
 
 const TAILLE_DEFAUT = 20;
 
+const LIBELLES_STATUT_COMMANDE: Record<string, { libelle: string; ton: Ton }> = {
+  awaiting_payment: { libelle: "En attente de paiement", ton: "orange" },
+  pending_payment: { libelle: "En attente de paiement", ton: "orange" },
+  pending: { libelle: "En attente", ton: "orange" },
+  payment_review: { libelle: "Paiement à vérifier", ton: "orange" },
+  pending_verification: { libelle: "Paiement à vérifier", ton: "orange" },
+  confirmed: { libelle: "Confirmée", ton: "bleu" },
+  verified: { libelle: "Paiement vérifié", ton: "vert" },
+  preparing: { libelle: "En préparation", ton: "bleu" },
+  ready_for_pickup: { libelle: "Prête à retirer", ton: "vert" },
+  shipped: { libelle: "Expédiée", ton: "bleu" },
+  delivered: { libelle: "Livrée", ton: "vert" },
+  rejected: { libelle: "Refusée", ton: "rouge" },
+  cancelled: { libelle: "Annulée", ton: "neutre" },
+};
+
 function estAchat(ligne: Achat | Activite): ligne is Achat {
   return "commande_id" in ligne;
+}
+
+function statutCommande(statut: string) {
+  const resultat = LIBELLES_STATUT_COMMANDE[statut];
+  return resultat
+    ? <Badge ton={resultat.ton}>{resultat.libelle}</Badge>
+    : <Badge>{statut}</Badge>;
 }
 
 function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | null {
@@ -367,7 +390,7 @@ export function AdminActiviteClients() {
             type="search"
             value={saisie}
             onChange={(event) => setSaisie(event.target.value)}
-            placeholder="Nom, téléphone, référence, produit…"
+            placeholder="Nom, e-mail, référence, produit, statut…"
             maxLength={120}
             autoComplete="off"
           />
@@ -410,7 +433,11 @@ export function AdminActiviteClients() {
               <dd>{resultat.statistiques.boutiques_actives.toLocaleString("fr-FR")}</dd>
             </div>
           </dl>
-          <p className="muted">Les montants correspondent aux commandes créées, pas uniquement aux paiements confirmés.</p>
+          <p className="muted">
+            Les indicateurs suivent la boutique sélectionnée, mais pas la recherche textuelle.
+            Commandes et montants incluent toutes les commandes créées sur la période,
+            quel que soit leur statut de paiement ou de livraison.
+          </p>
         </>
       ) : null}
 
@@ -450,7 +477,7 @@ export function AdminActiviteClients() {
                       <small className={styles.contact}>Commande {achat.commande_id}</small>
                     </td>
                     <td>{montantLisible(achat.montant)}</td>
-                    <td>{achat.statut}</td>
+                    <td>{statutCommande(achat.statut)}</td>
                   </tr>
                 ))}
               </tbody>
