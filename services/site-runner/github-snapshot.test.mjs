@@ -64,6 +64,28 @@ test("GitHub snapshot loads only safe, bounded UTF-8 source", async () => {
   }
 });
 
+test("GitHub snapshot omits .env.example without requesting its contents", async () => {
+  const stub = withGitHub([
+    { path: ".env.example", content: "TOKEN=example-placeholder" },
+    { path: "package.json", content: '{"scripts":{"test":"node test.js"}}' },
+  ]);
+  try {
+    const files = await chargerSnapshotGitHub({
+      owner: "mgs",
+      repository: "site",
+      branch: BRANCH,
+      token: "github-read-token",
+    });
+    assert.deepEqual(files, [
+      { path: "package.json", content: '{"scripts":{"test":"node test.js"}}' },
+    ]);
+    assert.equal(stub.requests.length, 2);
+    assert.equal(stub.requests.some(({ url }) => url.pathname.endsWith("/git/blobs/blob-0")), false);
+  } finally {
+    stub.restore();
+  }
+});
+
 test("GitHub snapshot refuses sensitive paths before requesting blobs", async () => {
   const stub = withGitHub([{ path: ".env.production", content: "TOKEN=hidden" }]);
   try {

@@ -56,7 +56,11 @@ export async function chargerSnapshotGitHub({
     throw new GitHubSnapshotError("Le snapshot GitHub est incomplet; aucune commande n’a ete executee.", 409);
   }
 
-  const blobs = (tree.tree as TreeEntry[]).filter((entry) => entry.type === "blob");
+  const blobs = (tree.tree as TreeEntry[]).filter((entry) =>
+    entry.type === "blob" &&
+    !(typeof entry.path === "string" &&
+      (entry.path === ".env.example" || entry.path.endsWith("/.env.example"))),
+  );
   if (blobs.some((entry) =>
     typeof entry.path !== "string" ||
     typeof entry.sha !== "string" ||
