@@ -19,7 +19,7 @@ import {
 
 export const maxDuration = 60;
 
-const TAILLE_CORPS_MAX = 128 * 1024;
+const TAILLE_CORPS_MAX = 400 * 1024;
 const TAILLE_SOURCE_MAX = 24 * 1024;
 const REQUETES_PAR_MINUTE = 5;
 const fenetresRequetes = new Map<string, number[]>();

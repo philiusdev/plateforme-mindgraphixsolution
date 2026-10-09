@@ -114,7 +114,12 @@ type ResultatTerminal = {
   network: "disabled";
   secrets_injected: false;
 };
-type FichierContexteAssistant = { path: string; content: string };
+type FichierContexteAssistant = {
+  path: string;
+  content: string;
+  siteId: string;
+  branch: string;
+};
 type ChangementAssistant = { path: string; content: string; base: string };
 type PropositionAssistant = { summary: string; changes: ChangementAssistant[]; branch: string };
 type ConfigurationAssistant = { key: string; enabled: boolean; provider: string | null; error: boolean };
@@ -240,6 +245,9 @@ export function PanneauSites({
     : null;
   const depot = etatDepot?.key === cleDepotCourante ? etatDepot.resultat ?? null : null;
   const erreurDepot = etatDepot?.key === cleDepotCourante ? etatDepot.erreur ?? null : null;
+  const fichiersContexteCourants = fichiersContexteAssistant.filter((file) =>
+    file.siteId === siteIntegrations?.id && file.branch === brancheDeveloppement,
+  );
   const previewsVercel = integrations?.vercel.deployments.filter(
     (deployment) => deployment.target?.toLowerCase() === "preview",
   ) ?? [];
@@ -548,11 +556,14 @@ export function PanneauSites({
       setErreurAssistant("Le fichier ouvert est déjà inclus automatiquement.");
       return;
     }
-    if (fichiersContexteAssistant.some((file) => file.path === chemin)) {
+    const fichiersCourants = fichiersContexteAssistant.filter((file) =>
+      file.siteId === siteIntegrations.id && file.branch === brancheDeveloppement,
+    );
+    if (fichiersCourants.some((file) => file.path === chemin)) {
       setErreurAssistant("Ce fichier est déjà présent dans le contexte.");
       return;
     }
-    if (fichiersContexteAssistant.length >= 4) {
+    if (fichiersCourants.length >= 4) {
       setErreurAssistant("Le contexte accepte le fichier ouvert et quatre fichiers complémentaires au maximum.");
       return;
     }
@@ -582,8 +593,8 @@ export function PanneauSites({
       }
       setFichiersContexteAssistant((current) => [
         ...current,
-        { path: chemin, content: contenu },
-      ].slice(-4));
+        { path: chemin, content: contenu, siteId: siteIntegrations.id, branch: brancheDeveloppement },
+      ].slice(-20));
       setCheminContexteAssistant("");
     } catch (cause) {
       setErreurAssistant(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être ajouté.");
@@ -599,7 +610,7 @@ export function PanneauSites({
       chargementAssistant ||
       !demandeAssistant.trim()
     ) return;
-    const fichiers = fichiersContexteAssistant
+    const fichiers = fichiersContexteCourants
       .filter((file) => file.path !== depot.path)
       .map((file) => {
         const brouillonConserve = brouillonsConserves.current.get(
@@ -610,7 +621,7 @@ export function PanneauSites({
           : file;
       });
     const contexte = [
-      ...fichiers,
+      ...fichiers.map(({ path, content }) => ({ path, content })),
       { path: depot.path, content: brouillonActuel.content },
     ];
     if (contexte.length > 5) {
@@ -619,7 +630,7 @@ export function PanneauSites({
     }
     if (
       !window.confirm(
-        `${contexte.length} fichier(s) du dépôt et votre demande seront envoyés au fournisseur IA configuré (${configurationAssistantCourante?.provider ?? "inconnu"}). Ne partagez pas de code confidentiel. Continuer ?`,
+        `Les fichiers suivants et votre demande seront envoyés au fournisseur IA configuré (${configurationAssistantCourante?.provider ?? "inconnu"}) :\n\n${contexte.map((file) => `- ${file.path}`).join("\n")}\n\nNe partagez pas de code confidentiel. Continuer ?`,
       )
     ) return;
 
@@ -1660,9 +1671,9 @@ export function PanneauSites({
                                 placeholder="Ex. : améliore l’accessibilité de ce formulaire sans changer son apparence."
                               />
                               <div className={styles.assistantContexte}>
-                                <strong>Contexte ({1 + fichiersContexteAssistant.filter((file) => file.path !== depot.path).length}/5)</strong>
+                                <strong>Contexte ({1 + fichiersContexteCourants.filter((file) => file.path !== depot.path).length}/5)</strong>
                                 <p><code>{depot.path}</code> · fichier ouvert, brouillon courant</p>
-                                {fichiersContexteAssistant
+                                {fichiersContexteCourants
                                 .filter((file) => file.path !== depot.path)
                                   .map((file) => (
                                     <div key={file.path}>
@@ -1672,7 +1683,11 @@ export function PanneauSites({
                                         type="button"
                                         aria-label={`Retirer ${file.path} du contexte`}
                                         onClick={() => setFichiersContexteAssistant((current) =>
-                                          current.filter((candidate) => candidate.path !== file.path),
+                                          current.filter((candidate) =>
+                                            candidate.siteId !== file.siteId ||
+                                            candidate.branch !== file.branch ||
+                                            candidate.path !== file.path,
+                                          ),
                                         )}
                                       >
                                         Retirer
@@ -1691,7 +1706,7 @@ export function PanneauSites({
                                   <button
                                     className="ui-bouton-fantome"
                                     type="button"
-                                    disabled={!cheminContexteAssistant.trim() || fichiersContexteAssistant.length >= 4}
+                                    disabled={!cheminContexteAssistant.trim() || fichiersContexteCourants.length >= 4}
                                     onClick={() => void ajouterContexteAssistant(cheminContexteAssistant)}
                                   >
                                     Charger

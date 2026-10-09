@@ -152,4 +152,28 @@ test("provider output must contain bounded changes for every requested path", ()
       },
     }],
   }, expectedPaths), null);
+  const cinqChemins = Array.from({ length: 5 }, (_, index) => `src/file-${index}.ts`);
+  assert.equal(extrairePropositionCode({
+    choices: [{
+      message: {
+        content: JSON.stringify({
+          summary: "Modifications multi-fichiers.",
+          changes: cinqChemins.map((path) => ({ path, content: "x".repeat(24 * 1024) })),
+        }),
+      },
+    }],
+  }, cinqChemins)?.changes.length, 5);
+  assert.equal(extrairePropositionCode({
+    choices: [{
+      message: {
+        content: JSON.stringify({
+          summary: "Trop de fichiers.",
+          changes: Array.from({ length: 6 }, (_, index) => ({
+            path: `src/file-${index}.ts`,
+            content: "code",
+          })),
+        }),
+      },
+    }],
+  }, Array.from({ length: 6 }, (_, index) => `src/file-${index}.ts`)), null);
 });
