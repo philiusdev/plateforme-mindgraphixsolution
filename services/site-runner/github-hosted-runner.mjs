@@ -8,12 +8,13 @@ import { arreterConteneurDocker } from "./docker-runtime.mjs";
 import { construireArgumentsConteneur } from "./github-container.mjs";
 import { signerDemandeSnapshot } from "./github-hmac.mjs";
 import { cheminProjetValide, COMMANDES_AUTORISEES } from "./policy.mjs";
+import { estMediaStatiqueBinaire } from "./public-binary-asset.mjs";
 import { masquerSortieRunner } from "../../lib/masquer-secrets.mjs";
 
 const SORTIE_MAX = 512 * 1024;
 const DELAI_COMMANDE_MS = 45_000;
 const DELAI_CONSTRUCTION_MS = 90_000;
-const SNAPSHOT_RESPONSE_MAX = 4 * 1024 * 1024;
+const SNAPSHOT_RESPONSE_MAX = 5 * 1024 * 1024;
 
 function lireEntrees() {
   const requestId = process.env.INPUT_REQUEST_ID ?? "";
@@ -95,22 +96,34 @@ async function telechargerSnapshot(base, secret, requestId) {
 }
 
 async function preparerFichiers(workspace, files) {
-  if (files.length > 100) throw new Error("Le snapshot contient trop de fichiers.");
+  if (files.length > 128) throw new Error("Le snapshot contient trop de fichiers.");
   let totalSize = 0;
   const chemins = new Set();
   for (const file of files) {
     if (!file || typeof file.path !== "string" || !cheminProjetValide(file.path) ||
-        typeof file.content !== "string" || chemins.has(file.path)) {
+        typeof file.content !== "string" || chemins.has(file.path) ||
+        (file.encoding !== undefined && file.encoding !== "base64")) {
       throw new Error("Un fichier du snapshot est invalide.");
     }
     chemins.add(file.path);
-    totalSize += Buffer.byteLength(file.content, "utf8");
+    let content;
+    if (file.encoding === "base64") {
+      content = Buffer.from(file.content, "base64");
+      if (content.toString("base64") !== file.content || !estMediaStatiqueBinaire(file.path, content)) {
+        throw new Error("Un media binaire du snapshot n'est pas autorise.");
+      }
+    } else {
+      content = Buffer.from(file.content, "utf8");
+      if (content.includes(0)) throw new Error("Un fichier texte du snapshot contient des donnees binaires.");
+    }
+    if (content.byteLength > 2 * 1024 * 1024) throw new Error("Un fichier du snapshot depasse 2 Mio.");
+    totalSize += content.byteLength;
     if (totalSize > 3 * 1024 * 1024) throw new Error("Le snapshot depasse 3 Mio.");
 
     const destination = path.join(workspace, ...file.path.split("/"));
     const parent = path.dirname(destination);
     await mkdir(parent, { recursive: true, mode: 0o700 });
-    await writeFile(destination, file.content, { encoding: "utf8", mode: 0o600, flag: "wx" });
+    await writeFile(destination, content, { mode: 0o600, flag: "wx" });
   }
 }
 

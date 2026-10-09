@@ -233,7 +233,7 @@ function validerResultat(value: unknown): value is ResultatRuntimeGitHub {
     typeof result.timed_out === "boolean" &&
     typeof result.output_truncated === "boolean" &&
     Number.isInteger(result.files_loaded) && typeof result.files_loaded === "number" &&
-    result.files_loaded >= 0 && result.files_loaded <= 100 &&
+    result.files_loaded >= 0 && result.files_loaded <= 128 &&
     result.network === "disabled" &&
     result.secrets_injected === false;
 }

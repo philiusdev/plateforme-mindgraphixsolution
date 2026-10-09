@@ -13,8 +13,10 @@ temporaire. Aucun VPS ni daemon Docker de MGS n'est necessaire.
   GitHub Actions signe la requete de snapshot; il n'apparait jamais parmi les
   entrees du workflow et n'est jamais transmis au conteneur de projet. Le ticket
   est consomme une seule fois en base et expire apres cinq minutes.
-- Les snapshots sont limites a 100 fichiers et 3 Mio, filtres contre les
-  chemins sensibles et les secrets probables. Le code source n'est ni pousse
+- Les snapshots sont limites a 128 fichiers, 2 Mio par fichier et 3 Mio au
+  total. Les fichiers d'environnement d'exemple sont omis; seuls les medias
+  binaires reconnus sous `public/` sont transmis tels quels. Les chemins
+  sensibles et secrets probables sont refuses. Le code source n'est ni pousse
   dans le depot MGS ni conserve en artefact.
 - La VM construit l'image runtime fixe a partir du Dockerfile versionne dans
   MGS, puis execute le projet avec `--network=none`, memoire 768 Mio, CPU 1,

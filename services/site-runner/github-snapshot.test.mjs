@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { GitHubSnapshotError, chargerSnapshotGitHub } from "./github-snapshot.ts";
+import { estExtensionMediaStatique, estMediaStatiqueBinaire } from "./public-binary-asset.mjs";
 
 const SITE_ID = "123e4567-e89b-42d3-a456-426614174000";
 const BRANCH = `mgs/development/${SITE_ID}/test`;
@@ -18,7 +19,7 @@ function withGitHub(files, { truncated = false } = {}) {
         tree: files.map((file, index) => ({
           path: file.path,
           type: "blob",
-          size: Buffer.byteLength(file.content),
+          size: Buffer.from(file.content).byteLength,
           sha: `blob-${index}`,
         })),
       });
@@ -86,6 +87,35 @@ test("GitHub snapshot omits .env.example without requesting its contents", async
   }
 });
 
+test("GitHub snapshot preserves only recognized binary public media", async () => {
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const stub = withGitHub([{ path: "public/images/test.jpg", content: image }]);
+  try {
+    const files = await chargerSnapshotGitHub({
+      owner: "mgs",
+      repository: "site",
+      branch: BRANCH,
+      token: "github-read-token",
+    });
+    assert.deepEqual(files, [{
+      path: "public/images/test.jpg",
+      content: image.toString("base64"),
+      encoding: "base64",
+    }]);
+  } finally {
+    stub.restore();
+  }
+});
+
+test("binary asset detection requires a public path and matching file signature", () => {
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
+  assert.equal(estMediaStatiqueBinaire("public/image.jpg", image), true);
+  assert.equal(estExtensionMediaStatique("public/font.woff2"), true);
+  assert.equal(estExtensionMediaStatique("public/readme.txt"), false);
+  assert.equal(estMediaStatiqueBinaire("src/image.jpg", image), false);
+  assert.equal(estMediaStatiqueBinaire("public/image.jpg", Buffer.from("not a jpeg")), false);
+});
+
 test("GitHub snapshot refuses sensitive paths before requesting blobs", async () => {
   const stub = withGitHub([{ path: ".env.production", content: "TOKEN=hidden" }]);
   try {
@@ -140,7 +170,7 @@ test("GitHub snapshot rejects incomplete or excessive trees", async () => {
     truncated.restore();
   }
 
-  const oversized = withGitHub([{ path: "large.txt", content: "x".repeat(512 * 1024 + 1) }]);
+  const oversized = withGitHub([{ path: "large.txt", content: "x".repeat(2 * 1024 * 1024 + 1) }]);
   try {
     await assert.rejects(
       chargerSnapshotGitHub({
@@ -154,5 +184,24 @@ test("GitHub snapshot rejects incomplete or excessive trees", async () => {
     assert.equal(oversized.requests.length, 1);
   } finally {
     oversized.restore();
+  }
+
+  const tooMany = withGitHub(Array.from({ length: 129 }, (_, index) => ({
+    path: `file-${index}.txt`,
+    content: "",
+  })));
+  try {
+    await assert.rejects(
+      chargerSnapshotGitHub({
+        owner: "mgs",
+        repository: "site",
+        branch: BRANCH,
+        token: "token",
+      }),
+      (error) => error instanceof GitHubSnapshotError && error.status === 413,
+    );
+    assert.equal(tooMany.requests.length, 1);
+  } finally {
+    tooMany.restore();
   }
 });

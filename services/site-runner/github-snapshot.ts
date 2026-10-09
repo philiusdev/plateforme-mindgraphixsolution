@@ -1,11 +1,12 @@
 import { cheminSensible, cheminValide, masquerSecrets } from "../../lib/github-source-safety.ts";
+import { estExtensionMediaStatique, estMediaStatiqueBinaire } from "./public-binary-asset.mjs";
 
 type TreeEntry = { path?: unknown; type?: unknown; size?: unknown; sha?: unknown };
-type FileSnapshot = { path: string; content: string };
+type FileSnapshot = { path: string; content: string; encoding?: "base64" };
 
 const REQUEST_TIMEOUT_MS = 8_000;
-const FILES_MAX = 100;
-const FILE_SIZE_MAX = 512 * 1024;
+const FILES_MAX = 128;
+const FILE_SIZE_MAX = 2 * 1024 * 1024;
 const SNAPSHOT_SIZE_MAX = 3 * 1024 * 1024;
 
 export class GitHubSnapshotError extends Error {
@@ -93,8 +94,22 @@ export async function chargerSnapshotGitHub({
         throw new GitHubSnapshotError("GitHub a renvoye un fichier non textuel.", 409);
       }
       const bytes = Buffer.from(blob.content, "base64");
-      if (bytes.length > FILE_SIZE_MAX || bytes.includes(0)) {
+      if (bytes.length > FILE_SIZE_MAX) {
         throw new GitHubSnapshotError("Le snapshot contient un fichier binaire ou trop volumineux.", 409);
+      }
+      if (estExtensionMediaStatique(entry.path)) {
+        if (!estMediaStatiqueBinaire(entry.path, bytes)) {
+          throw new GitHubSnapshotError("Un media du dossier public est invalide ou non pris en charge.", 409);
+        }
+        totalSize += bytes.length;
+        if (totalSize > SNAPSHOT_SIZE_MAX) {
+          throw new GitHubSnapshotError("Le snapshot du projet depasse 3 Mio.", 413);
+        }
+        files[index] = { path: entry.path, content: bytes.toString("base64"), encoding: "base64" };
+        continue;
+      }
+      if (bytes.includes(0)) {
+        throw new GitHubSnapshotError("Le snapshot contient un fichier binaire non pris en charge.", 409);
       }
       let content: string;
       try {
