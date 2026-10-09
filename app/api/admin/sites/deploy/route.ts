@@ -5,7 +5,7 @@ import { z } from "zod";
 import { journaliserAction } from "@/lib/admin-journal";
 import { resoudreIdentites } from "@/lib/admin-membres-cache";
 import { nomProjetSite } from "@/lib/site-naming";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { renouvelerIdentifiantsSite } from "@/lib/site-credentials";
 
@@ -345,18 +345,20 @@ async function creerProjet(
     );
     repoCreated = true;
 
-    const sharedTargets = ["production", "preview", "development"];
+    const targets = ["production", "preview", "development"];
     const environmentVariables = [
-      ["MGS_PLATFORM_URL", PLATEFORME_URL, "plain"],
-      ["MGS_SITE_ID", entrees.site_id, "plain"],
-      ["MGS_SITE_KEY", entrees.site_key, "encrypted"],
-      ["MGS_SITE_SECRET", entrees.site_secret, "encrypted"],
-      ["MGS_SITE_ADMIN_EMAILS", entrees.admin_email, "encrypted"],
-      ["MGS_WEBSITE_URL", websiteUrl, "plain"],
-      ["MGS_TEMPLATE_VERSION", "1.0.0", "plain"],
-      ["NEXT_PUBLIC_SUPABASE_URL", config.supabaseUrl, "plain"],
-      ["NEXT_PUBLIC_SUPABASE_ANON_KEY", config.supabaseAnonKey, "encrypted"],
-    ].map(([key, value, type]) => ({ key, value, type, target: sharedTargets }));
+      { key: "MGS_PLATFORM_URL", value: PLATEFORME_URL, type: "plain", target: targets },
+      { key: "MGS_SITE_ID", value: entrees.site_id, type: "plain", target: targets },
+      { key: "MGS_WEBSITE_URL", value: websiteUrl, type: "plain", target: targets },
+      { key: "MGS_TEMPLATE_VERSION", value: "1.0.0", type: "plain", target: targets },
+      { key: "NEXT_PUBLIC_SUPABASE_URL", value: config.supabaseUrl, type: "plain", target: targets },
+      { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", value: config.supabaseAnonKey, type: "encrypted", target: targets },
+      // Preview builds run code from non-production branches. Never give them
+      // the production site credential or administrator identity.
+      { key: "MGS_SITE_KEY", value: entrees.site_key, type: "encrypted", target: ["production"] },
+      { key: "MGS_SITE_SECRET", value: entrees.site_secret, type: "encrypted", target: ["production"] },
+      { key: "MGS_SITE_ADMIN_EMAILS", value: entrees.admin_email, type: "encrypted", target: ["production"] },
+    ];
     const projectQuery = new URLSearchParams();
     if (config.vercelTeamId) projectQuery.set("teamId", config.vercelTeamId);
     const projectPath = `/v11/projects${projectQuery.size ? `?${projectQuery}` : ""}`;
@@ -443,7 +445,7 @@ async function creerProjet(
 }
 
 export async function GET(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "lecture");
+  const authorization = await requirePlatformPermission(request, "sites.view");
   if ("response" in authorization) return authorization.response;
   const config = configuration();
   return NextResponse.json({
@@ -461,7 +463,7 @@ export async function GET(request: Request) {
 
 
 export async function POST(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "admin");
+  const authorization = await requirePlatformPermission(request, "sites.provision");
   if ("response" in authorization) return authorization.response;
   const config = configurationPrete(configuration());
   if (!config) {

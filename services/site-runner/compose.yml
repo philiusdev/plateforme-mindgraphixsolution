@@ -1,0 +1,48 @@
+services:
+  site-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mgs-site-runner:local
+    restart: unless-stopped
+    stop_grace_period: 25s
+    # En rootless, l'UID 0 du conteneur est mappe sur l'utilisateur hote dedie
+    # qui possede le socket et les volumes prives.
+    user: "0:0"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      MGS_RUNNER_HMAC_SECRET: ${MGS_RUNNER_HMAC_SECRET:?Set MGS_RUNNER_HMAC_SECRET}
+      MGS_RUNNER_IMAGE: mgs-site-project-runner:22
+      MGS_RUNNER_TEMP_DIR: /srv/mgs-site-runner/workspaces
+      MGS_RUNNER_NONCE_DIR: /srv/mgs-site-runner/nonces
+      DOCKER_HOST: unix:///run/user/1000/docker.sock
+    ports:
+      - "127.0.0.1:8787:8787"
+    networks:
+      - runner
+    volumes:
+      - /run/user/1000/docker.sock:/run/user/1000/docker.sock
+      - /srv/mgs-site-runner/workspaces:/srv/mgs-site-runner/workspaces
+      - /srv/mgs-site-runner/nonces:/srv/mgs-site-runner/nonces
+
+networks:
+  runner:
+    internal: true

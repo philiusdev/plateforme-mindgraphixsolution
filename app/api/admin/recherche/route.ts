@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -542,7 +542,7 @@ async function lireActiviteClients(
 export async function GET(request: Request) {
   // `lecture` et non `admin` : chercher n'est pas agir. Un compte en lecture
   // doit pouvoir retrouver un client, sinon son role consiste a ne rien faire.
-  const authorization = await requirePlatformAdmin(request, "lecture");
+  const authorization = await requirePlatformPermission(request, "global_search.view");
   if ("response" in authorization) return authorization.response;
 
   const url = new URL(request.url);

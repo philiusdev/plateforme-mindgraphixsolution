@@ -13,7 +13,7 @@ import {
   type LignePlan,
   type LigneService,
 } from "@/lib/agency-shared-contract";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -141,7 +141,7 @@ async function nommerEspaces(supabase: SupabaseAdmin, ids: string[]): Promise<Ma
 }
 
 export async function GET(request: Request) {
-  const autorisation = await requirePlatformAdmin(request, "lecture");
+  const autorisation = await requirePlatformPermission(request, "billing.view");
   if ("response" in autorisation) return autorisation.response;
 
   const supabase = getAdminClient();

@@ -18,9 +18,10 @@
 
 import { useRef, type ReactNode } from "react";
 
-import { niveauAtteint, type NiveauAdministration } from "@/lib/niveaux-administration";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
+import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { NIVEAU_PAR_ONGLET, TABS, type EtatFacturation, type Tab } from "./contrat";
+import { PERMISSION_PAR_ONGLET, TABS, type EtatFacturation, type Tab } from "./contrat";
 
 /**
  * Les onglets reellement affichables.
@@ -47,8 +48,8 @@ import { NIVEAU_PAR_ONGLET, TABS, type EtatFacturation, type Tab } from "./contr
  */
 export function ongletsVisibles(facturation: EtatFacturation, role: NiveauAdministration) {
   const autorises = TABS.filter((item) => {
-    const exige = NIVEAU_PAR_ONGLET[item.id];
-    return !exige || niveauAtteint(role, exige);
+    const permission = PERMISSION_PAR_ONGLET[item.id];
+    return !permission || roleAutorisePermission(role, permission);
   });
   return facturation === "absente" ? autorises.filter((item) => item.id !== "billing") : autorises;
 }

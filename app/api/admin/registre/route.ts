@@ -6,7 +6,7 @@ import { journaliserAction } from "@/lib/admin-journal";
 import {
   NIVEAUX_ADMINISTRATION,
   RANG_DES_NIVEAUX,
-  requirePlatformAdmin,
+  requirePlatformPermission,
   type NiveauAdministration,
 } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -107,7 +107,7 @@ async function modifierRegistre(
   newRole?: NiveauAdministration,
   preautorisation?: AutorisationMutation,
 ) {
-  const garde = preautorisation ?? await requirePlatformAdmin(request, "superadmin");
+  const garde = preautorisation ?? await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in garde) return { response: garde.response } as const;
   const authorization = garde;
 
@@ -177,7 +177,7 @@ async function modifierRegistre(
 }
 
 export async function GET(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "superadmin");
+  const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
 
   const supabase = getAdminClient();
@@ -228,7 +228,7 @@ export async function POST(request: Request) {
   const origine = verifierOrigineMutation(request);
   if (!origine.autorise) return reponseOrigineRefusee(origine.motif);
 
-  const authorization = await requirePlatformAdmin(request, "superadmin");
+  const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
 
   const parsed = schemaAjout.safeParse(await request.json().catch(() => null));
@@ -284,7 +284,7 @@ export async function DELETE(request: Request) {
   const origine = verifierOrigineMutation(request);
   if (!origine.autorise) return reponseOrigineRefusee(origine.motif);
 
-  const authorization = await requirePlatformAdmin(request, "superadmin");
+  const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
 
   const parsed = schemaRetrait.safeParse(await request.json().catch(() => null));
@@ -312,7 +312,7 @@ export async function PATCH(request: Request) {
   const origine = verifierOrigineMutation(request);
   if (!origine.autorise) return reponseOrigineRefusee(origine.motif);
 
-  const authorization = await requirePlatformAdmin(request, "superadmin");
+  const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
 
   const parsed = schemaRole.safeParse(await request.json().catch(() => null));

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -62,7 +62,7 @@ function echapperRecherche(valeur: string) {
 }
 
 export async function GET(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "lecture");
+  const authorization = await requirePlatformPermission(request, "analytics.view");
   if ("response" in authorization) return authorization.response;
 
   const url = new URL(request.url);

@@ -85,6 +85,7 @@ export function PanneauDemandes({
   onRecherche,
   onStatutDevis,
   onStatutTicket,
+  onModifierTicket,
   onConvertir,
   onPageDevis,
   onPageTickets,
@@ -103,6 +104,7 @@ export function PanneauDemandes({
   onRecherche: (valeur: string) => void;
   onStatutDevis: (devis: Lead, statut: string) => void;
   onStatutTicket: (ticket: Ticket, statut: string) => void;
+  onModifierTicket: (ticket: Ticket, priority: Ticket["priority"], assignedTo: string | null) => Promise<boolean>;
   onConvertir: (devis: Lead, tenantId: string) => Promise<boolean>;
   onPageDevis: (page: number, taille?: number) => void;
   onPageTickets: (page: number, taille?: number) => void;
@@ -112,6 +114,7 @@ export function PanneauDemandes({
   const devisAffiches = texte ? devis.filter((ligne) => ligneReporte(ligne, texte)) : devis;
   const ticketsAffiches = texte ? tickets.filter((ligne) => ticketReporte(ligne, texte)) : tickets;
   const [espacesParDemande, setEspacesParDemande] = useState<Record<string, string>>({});
+  const [ticketsModifies, setTicketsModifies] = useState<Record<string, { priority: Ticket["priority"]; assignedTo: string }>>({});
 
   return (
     <SuiviDossiers type="lead" ids={devis.map((ligne) => ligne.id)}>
@@ -259,18 +262,24 @@ export function PanneauDemandes({
       <CarteFile
         titre="Tickets clients"
         fenetre={
-          <ResumeFile
-            total={ticketsPagination.total}
-            ouvertes={openTickets}
-            chargement={chargement}
-            libelleTotal="tickets clients"
-          />
+          <>
+            <ResumeFile
+              total={ticketsPagination.total}
+              ouvertes={openTickets}
+              chargement={chargement}
+              libelleTotal="tickets clients"
+            />
+            <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux administrateurs MGS actifs.</p>
+          </>
         }>
         {ticketsAffiches.map((ticket) => (
           <div className="record" key={ticket.id}>
             <div className="record-title">
               <strong>{ticket.subject}</strong>
               <span className="badge">{ETIQUETTE_STATUT_TICKET[ticket.status] ?? ticket.status}</span>
+              <span className={`badge ${ticket.priority === "urgent" ? "danger" : ""}`}>
+                {ETIQUETTE_PRIORITE_TICKET[ticket.priority]}
+              </span>
             </div>
             <p>{ticket.site_name} · {ETIQUETTE_CATEGORIE_TICKET[ticket.category] ?? ticket.category}</p>
             <a href={`mailto:${ticket.requester_email}`}>{ticket.requester_name}</a>
@@ -285,6 +294,66 @@ export function PanneauDemandes({
               <option value="en_cours">En cours</option>
               <option value="resolu">Résolu</option>
             </select>
+            <div className={styles.ticketAssignment}>
+              <label>
+                Priorité
+                <select
+                  value={ticketsModifies[ticket.id]?.priority ?? ticket.priority}
+                  disabled={busy}
+                  onChange={(event) => setTicketsModifies((current) => ({
+                    ...current,
+                    [ticket.id]: {
+                      priority: prioriteTicket(event.target.value),
+                      assignedTo: current[ticket.id]?.assignedTo ?? ticket.assigned_to ?? "",
+                    },
+                  }))}>
+                  <option value="urgent">Urgente</option>
+                  <option value="high">Élevée</option>
+                  <option value="normal">Normale</option>
+                  <option value="low">Basse</option>
+                </select>
+              </label>
+              <label>
+                Administrateur responsable
+                <input
+                  type="email"
+                  autoComplete="off"
+                  maxLength={254}
+                  value={ticketsModifies[ticket.id]?.assignedTo ?? ticket.assigned_to ?? ""}
+                  disabled={busy}
+                  placeholder="Non attribué"
+                  onChange={(event) => setTicketsModifies((current) => ({
+                    ...current,
+                    [ticket.id]: {
+                      priority: current[ticket.id]?.priority ?? ticket.priority,
+                      assignedTo: event.target.value,
+                    },
+                  }))} />
+              </label>
+              <button
+                className="text-button"
+                type="button"
+                disabled={
+                  busy ||
+                  ((ticketsModifies[ticket.id]?.priority ?? ticket.priority) === ticket.priority &&
+                    (ticketsModifies[ticket.id]?.assignedTo ?? ticket.assigned_to ?? "") === (ticket.assigned_to ?? ""))
+                }
+                onClick={() => {
+                  const draft = ticketsModifies[ticket.id];
+                  if (!draft) return;
+                  void onModifierTicket(ticket, draft.priority, draft.assignedTo.trim() || null).then((ok) => {
+                    if (ok) {
+                      setTicketsModifies((current) => {
+                        const next = { ...current };
+                        delete next[ticket.id];
+                        return next;
+                      });
+                    }
+                  });
+                }}>
+                Enregistrer l’affectation
+              </button>
+            </div>
             <SelecteurSuivi id={ticket.id} libelle={`le ticket ${ticket.subject}`} />
           </div>
         ))}
@@ -319,6 +388,17 @@ export function PanneauDemandes({
   );
 }
 
+const ETIQUETTE_PRIORITE_TICKET: Record<Ticket["priority"], string> = {
+  urgent: "Urgente",
+  high: "Élevée",
+  normal: "Normale",
+  low: "Basse",
+};
+
+function prioriteTicket(valeur: string): Ticket["priority"] {
+  return valeur === "urgent" || valeur === "high" || valeur === "low" ? valeur : "normal";
+}
+
 /** Une demande porte sur le nom, l'adresse, le telephone et le message. */
 function ligneReporte(devis: Lead, texte: string): boolean {
   return [devis.name, devis.email, devis.phone ?? "", devis.message, devis.status]
@@ -337,6 +417,8 @@ function ticketReporte(ticket: Ticket, texte: string): boolean {
     ticket.requester_email,
     ticket.category,
     ticket.status,
+    ticket.priority,
+    ticket.assigned_to ?? "",
   ]
     .join(" ")
     .toLocaleLowerCase("fr-FR")

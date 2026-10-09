@@ -10,6 +10,11 @@ import {
 } from "@/lib/niveaux-administration";
 import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
+import {
+  estPermissionAdministration,
+  niveauPermission,
+  type PermissionAdministration,
+} from "@/lib/permissions-administration";
 
 /**
  * La porte unique de l'administration de la plateforme : qui a le droit
@@ -95,10 +100,9 @@ export async function estAdministrateurPlateforme(
  * Le registre est la seule source de droits. Une adresse absente n'est jamais
  * autorisee par une variable d'environnement ou par un compte Supabase seul.
  *
- * Une valeur de role illisible — colonne absente, valeur hors liste — ne vaut
- * pas superadmin : elle retombe sur le defaut de la colonne, `admin`, qui est
- * le role d'une inscription nouvelle. Refuser serait plus strict mais
- * verrouillerait une personne dont la ligne est incomplete.
+ * Une valeur de role illisible — valeur hors liste ou schema inattendu — ne
+ * donne aucun acces. Le defaut de la colonne ne s'applique qu'a la creation
+ * d'une ligne, jamais a l'interpretation d'une ligne existante.
  *
  * Le role remonte tel quel : une route qui exige `admin` doit refuser un
  * compte `lecture`, et c'est la seule facon de le faire puisque la garde est
@@ -165,10 +169,10 @@ function configuration() {
 }
 
 /** Traduit la valeur de la colonne en un niveau du code, sans jamais l'inventer. */
-function niveauLisible(valeur: unknown): NiveauAdministration {
+function niveauLisible(valeur: unknown): NiveauAdministration | null {
   if (estNiveauAdministration(valeur)) return valeur;
   console.warn("[mgs-admin] Role d'administration illisible au registre :", valeur);
-  return "admin";
+  return null;
 }
 
 /**
@@ -291,4 +295,20 @@ export async function requirePlatformAdmin(
   }
 
   return { email: session.email.trim().toLowerCase(), role };
+}
+
+/**
+ * Garde par ressource et action. Les permissions sont explicites dans le code,
+ * tandis que leur niveau est encore derive du registre global existant.
+ */
+export async function requirePlatformPermission(
+  request: Request,
+  permission: PermissionAdministration,
+): Promise<ResultatGarde> {
+  if (!estPermissionAdministration(permission)) {
+    return {
+      response: NextResponse.json({ error: "Permission inconnue." }, { status: 403 }),
+    };
+  }
+  return requirePlatformAdmin(request, niveauPermission(permission));
 }

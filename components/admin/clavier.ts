@@ -58,6 +58,7 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   // pour une seule position dans la page : la touche ramene alors a la
   // recherche globale, qui est le meme besoin a un cran plus large.
   journal: null,
+  security: null,
   registre: null,
 };
 

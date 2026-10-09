@@ -8,6 +8,7 @@ import { AdminAgencyPanel } from "./admin-agency";
 import { AdminVitrine } from "./admin-vitrine";
 import { AdminJournal } from "./admin-journal";
 import { AdminActiviteClients } from "./admin-activite-clients";
+import { AdminSecurite } from "./admin-securite";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
@@ -757,6 +758,7 @@ export function AdminDashboard() {
             filtresEspaces={filtresEspaces}
             onFiltresEspaces={patcherEspaces}
             busy={busy || rafraichit}
+            role={role}
             chargement={chargement}
             onRenommer={(site, name) =>
               ecrireSimple("PATCH", { kind: "site", id: site.id, name }, sectionsDe({ kind: "site" }), `« ${name} » renommé.`)
@@ -824,6 +826,12 @@ export function AdminDashboard() {
         </PanneauOnglet>
       )}
 
+      {onglet === "security" && (
+        <PanneauOnglet id="security" occupe={false}>
+          <AdminSecurite />
+        </PanneauOnglet>
+      )}
+
       {onglet === "support" && pret("support") && (
         <PanneauOnglet id="support" occupe={rafraichit}>
           <PanneauDemandes
@@ -854,6 +862,14 @@ export function AdminDashboard() {
                 { kind: "ticket", id: ticket.id, status: statut },
                 sectionsDe({ kind: "ticket" }),
                 `Ticket « ${ticket.subject} » passé à « ${statut} ».`,
+              )
+            }
+            onModifierTicket={(ticket, priority, assignedTo) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "ticket", id: ticket.id, priority, assigned_to: assignedTo },
+                sectionsDe({ kind: "ticket" }),
+                `Priorité et attribution du ticket « ${ticket.subject} » enregistrées.`,
               )
             }
             onConvertir={async (devis, tenantId) => {

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 const TAILLE_CONTENU_MAX = 250_000;
@@ -149,7 +149,7 @@ async function chargerValeursInitiales(): Promise<Record<string, unknown> | null
 }
 
 export async function GET(request: Request) {
-  const autorisation = await requirePlatformAdmin(request, "lecture");
+  const autorisation = await requirePlatformPermission(request, "agency.view");
   if ("response" in autorisation) return autorisation.response;
 
   const { data, error } = await getAdminClient()
@@ -179,7 +179,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const autorisation = await requirePlatformAdmin(request, "admin");
+  const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
 
   const corpsBrut = await request.text();

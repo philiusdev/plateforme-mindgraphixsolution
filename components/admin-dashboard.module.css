@@ -159,6 +159,43 @@
   margin: 0;
 }
 
+.ticketAssignment {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.ticketAssignment > label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ticketAssignment input,
+.ticketAssignment select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.ticketAssignment input:focus-visible,
+.ticketAssignment select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ticketAssignment > button {
+  justify-self: start;
+}
+
 /* ---------- Boutons d'entete ---------- */
 
 /* `button-secondary` existe deja dans le global pour `.account`,
@@ -296,6 +333,11 @@
   box-shadow: var(--ombre-forte);
 }
 
+.dialogueIntegrations {
+  width: min(100% - 32px, 760px);
+  max-width: 760px;
+}
+
 .editionSite::backdrop {
   background: rgb(17 18 24 / 76%);
   backdrop-filter: blur(4px);
@@ -346,9 +388,206 @@
   padding-top: 8px;
 }
 
+.integrationsSite {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+
+.integrationsSite h2,
+.integrationsSite h3,
+.integrationsSite h4,
+.integrationsSite p {
+  margin: 0;
+}
+
+.integrationsSite h2 { font-size: 20px; }
+.integrationsSite h3 { font-size: 16px; }
+.integrationsSite h4 { margin-top: 8px; font-size: 13px; }
+
+.integrationsSite section {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.integrationsSite ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.integrationsSite li { overflow-wrap: anywhere; }
+
+.explorateurDepot {
+  min-height: 280px;
+  max-height: min(62dvh, 760px);
+  overflow: auto;
+}
+
+.cheminDepot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.listeDepot {
+  list-style: none;
+  padding: 0 !important;
+}
+
+.listeDepot li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.codeDepot {
+  max-height: 52dvh;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--ink);
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.editeurDepot {
+  display: grid;
+  gap: 10px;
+}
+
+.editeurDepot > label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.editeurDepot > textarea {
+  width: 100%;
+  min-height: 320px;
+  max-height: 58dvh;
+  resize: vertical;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--ink);
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.editeurDepot > textarea:focus-visible,
+.editeurDepot > input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.editeurDepot > input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--ink);
+}
+
+.comparaisonDepot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.comparaisonDepot > div { min-width: 0; }
+.comparaisonDepot h4 { margin: 0 0 6px; }
+.comparaisonDepot .codeDepot { max-height: 36dvh; }
+
+.formulairePullRequest {
+  display: grid;
+  gap: 9px;
+}
+
+.formulairePullRequest h3,
+.formulairePullRequest p { margin: 0; }
+
+.formulairePullRequest label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.formulairePullRequest input,
+.formulairePullRequest textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--ink);
+  font: inherit;
+}
+
+.formulairePullRequest textarea {
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.formulairePullRequest input:focus-visible,
+.formulairePullRequest textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.champBranche {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.champBranche select,
+.champBranche input[type="search"] {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--ink);
+}
+
+.champBranche select:focus-visible,
+.champBranche input[type="search"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 @media (max-width: 480px) {
   .formulaireEdition { padding: 18px; }
   .actionsEdition > button { flex: 1 1 130px; }
+  .integrationsSite { padding: 18px; }
+  .comparaisonDepot { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Pile de formulaires ---------- */

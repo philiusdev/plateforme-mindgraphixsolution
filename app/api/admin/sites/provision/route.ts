@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { TYPES_SITE } from "@/lib/agency-shared-contract";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { journaliserAction } from "@/lib/admin-journal";
 
@@ -42,7 +42,7 @@ async function supprimerEspaceIncomplet(
 }
 
 export async function GET(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "lecture");
+  const authorization = await requirePlatformPermission(request, "sites.view");
   if ("response" in authorization) return authorization.response;
 
   const { data, error } = await getAdminClient()
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "admin");
+  const authorization = await requirePlatformPermission(request, "sites.provision");
   if ("response" in authorization) return authorization.response;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

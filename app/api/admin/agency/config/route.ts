@@ -19,7 +19,7 @@ import {
   premierMessage,
   texteSaisi,
 } from "@/lib/agency-validation";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -886,7 +886,7 @@ async function compterDemandes(supabase: ReturnType<typeof getAdminClient>, ids:
  * modifier le catalogue est une ecriture.
  */
 export async function GET(request: Request) {
-  const autorisation = await requirePlatformAdmin(request, "lecture");
+  const autorisation = await requirePlatformPermission(request, "agency.view");
   if ("response" in autorisation) return autorisation.response;
 
   try {
@@ -1111,7 +1111,7 @@ async function verifierReferences(supabase: ReturnType<typeof getAdminClient>, t
  * administrateur qui voit 503 sait qu'il doit reessayer plus tard.
  */
 export async function PATCH(request: Request) {
-  const autorisation = await requirePlatformAdmin(request);
+  const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
 
   const corps = await request.json().catch(() => null);

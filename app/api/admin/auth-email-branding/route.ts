@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 const MARQUES = ["fasomode", "royalshop", "mgs"] as const;
@@ -41,7 +41,7 @@ function reponseErreur(message: string, status: number) {
 }
 
 export async function GET(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "lecture");
+  const authorization = await requirePlatformPermission(request, "auth_email_branding.view");
   if ("response" in authorization) return authorization.response;
 
   const url = new URL(request.url);
@@ -108,7 +108,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "admin");
+  const authorization = await requirePlatformPermission(request, "auth_email_branding.manage");
   if ("response" in authorization) return authorization.response;
 
   const parsed = contenuSchema.safeParse(await request.json().catch(() => null));
@@ -155,7 +155,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "admin");
+  const authorization = await requirePlatformPermission(request, "auth_email_branding.manage");
   if ("response" in authorization) return authorization.response;
 
   const tenantId = new URL(request.url).searchParams.get("tenant_id");

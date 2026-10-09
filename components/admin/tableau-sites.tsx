@@ -24,6 +24,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChampRecherche, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, etatSiteBadge } from "./affichage";
@@ -52,6 +53,68 @@ export type ProjetCree = {
   website_url: string;
 };
 
+type EtatIntegrations = {
+  site: { id: string; name: string; url: string | null; deployment_status: string | null };
+  github: {
+    configured: boolean;
+    repository: null | {
+      name: string;
+      url: string;
+      default_branch: string | null;
+      branches: { name: string; commit: string | null }[];
+      commits: { sha: string; message: string; url: string; committed_at: string | null }[];
+      pull_requests: { number: number; title: string; url: string; draft: boolean }[];
+    };
+    error: string | null;
+  };
+  vercel: {
+    configured: boolean;
+    project_id: string | null;
+    deployments: {
+      id: string;
+      url: string;
+      status: string;
+      target: string | null;
+      created_at: number | null;
+      commit: string | null;
+      branch: string | null;
+    }[];
+    error: string | null;
+    history: {
+      event_id: string;
+      event_type: string;
+      deployment_id: string;
+      status: string;
+      target: string | null;
+      created_at: string;
+    }[];
+    history_error: string | null;
+  };
+  limitations: { source_editing: false; terminal: false; production_deploy: false; message: string };
+};
+
+type EntreeDepot = { name: string; path: string; type: "file" | "dir"; size: number | null };
+type ReponseDepot =
+  | { kind: "directory"; path: string; branch: string; default_branch: string; entries: EntreeDepot[]; truncated: boolean }
+  | { kind: "file"; path: string; branch: string; default_branch: string; content: string; secrets_masked: number; sha: string | null; read_only: boolean };
+
+type BrouillonDepot = { branch: string; path: string; base: string; content: string; sha: string | null };
+type LogsDeploiement = {
+  deployment_id: string;
+  logs: { type: string; created_at: number | null; text: string | null }[];
+  limit: number;
+};
+type ResultatTerminal = {
+  status: number;
+  stdout: string;
+  stderr: string;
+  timed_out: boolean;
+  output_truncated: boolean;
+  files_loaded: number;
+  network: "disabled";
+  secrets_injected: false;
+};
+
 export type PropsPanneauSites = {
   sites: Site[];
   pagination: Page;
@@ -62,6 +125,7 @@ export type PropsPanneauSites = {
   filtresEspaces: FiltresEspaces;
   onFiltresEspaces: (patch: Partial<FiltresEspaces>) => void;
   busy: boolean;
+  role: "lecture" | "admin" | "superadmin";
   /** Premiere lecture des sections de cet onglet : le tableau est un squelette. */
   chargement: boolean;
   onRenommer: (site: Site, name: string) => Promise<boolean>;
@@ -99,6 +163,7 @@ export function PanneauSites({
   filtresEspaces,
   onFiltresEspaces,
   busy,
+  role,
   chargement,
   onRenommer,
   onAdresse,
@@ -112,22 +177,483 @@ export function PanneauSites({
   const [projetCree, setProjetCree] = useState<{ site: Site; projet: ProjetCree } | null>(null);
   const [copie, setCopie] = useState<"renouveles" | "projet" | null>(null);
   const [actionEnCours, setActionEnCours] = useState<string | null>(null);
+  const [siteIntegrations, setSiteIntegrations] = useState<Site | null>(null);
+  const [integrations, setIntegrations] = useState<EtatIntegrations | null>(null);
+  const [chargementIntegrations, setChargementIntegrations] = useState(false);
+  const [erreurIntegrations, setErreurIntegrations] = useState<string | null>(null);
+  const [modeCode, setModeCode] = useState(false);
+  const [vueDeveloppement, setVueDeveloppement] = useState<"code" | "preview">("code");
+  const [deploiementPreviewId, setDeploiementPreviewId] = useState("");
+  const [logsDeploiement, setLogsDeploiement] = useState<LogsDeploiement | null>(null);
+  const [logsPourDeploiement, setLogsPourDeploiement] = useState<string | null>(null);
+  const [chargementLogs, setChargementLogs] = useState(false);
+  const [erreurLogs, setErreurLogs] = useState<string | null>(null);
+  const [commandeTerminal, setCommandeTerminal] = useState<"npm" | "node">("npm");
+  const [argumentsTerminal, setArgumentsTerminal] = useState("");
+  const [resultatTerminal, setResultatTerminal] = useState<ResultatTerminal | null>(null);
+  const [chargementTerminal, setChargementTerminal] = useState(false);
+  const [erreurTerminal, setErreurTerminal] = useState<string | null>(null);
+  const [cheminCode, setCheminCode] = useState("");
+  const [filtreFichiers, setFiltreFichiers] = useState("");
+  const [etatDepot, setEtatDepot] = useState<{
+    key: string;
+    resultat?: ReponseDepot;
+    erreur?: string;
+  } | null>(null);
+  const [brancheDeveloppement, setBrancheDeveloppement] = useState<string | null>(null);
+  const [brouillon, setBrouillon] = useState<BrouillonDepot | null>(null);
+  const [messageCommit, setMessageCommit] = useState("");
+  const [titrePullRequest, setTitrePullRequest] = useState("");
+  const [descriptionPullRequest, setDescriptionPullRequest] = useState("");
+  const [actionDepot, setActionDepot] = useState(false);
+  const [erreurActionDepot, setErreurActionDepot] = useState<string | null>(null);
+  const [commitCree, setCommitCree] = useState<string | null>(null);
+  const [pullRequestCree, setPullRequestCree] = useState<{ url: string; existing: boolean } | null>(null);
+  const [versionDepot, setVersionDepot] = useState(0);
+  const [nouveauFichier, setNouveauFichier] = useState(false);
+  const [cheminNouveauFichier, setCheminNouveauFichier] = useState("");
+  const [contenuNouveauFichier, setContenuNouveauFichier] = useState("");
   const [edition, setEdition] = useState<{ site: Site; champ: "nom" | "adresse"; valeur: string } | null>(null);
   const [sauvegardeEdition, setSauvegardeEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
   const dialogueEdition = useRef<HTMLDialogElement>(null);
+  const dialogueIntegrations = useRef<HTMLDialogElement>(null);
+  const controleurLogs = useRef<AbortController | null>(null);
   const filtre = filtres.saisie || filtres.etat;
+  const cleDepotCourante = `${siteIntegrations?.id ?? ""}:${brancheDeveloppement ?? "default"}:${cheminCode}`;
+  const depot = etatDepot?.key === cleDepotCourante ? etatDepot.resultat ?? null : null;
+  const erreurDepot = etatDepot?.key === cleDepotCourante ? etatDepot.erreur ?? null : null;
+  const previewsVercel = integrations?.vercel.deployments.filter(
+    (deployment) => deployment.target?.toLowerCase() === "preview",
+  ) ?? [];
+  const previewSelectionnee = previewsVercel.find((deployment) => deployment.id === deploiementPreviewId)
+    ?? previewsVercel[0]
+    ?? null;
+  const resumeSecuriteDeveloppement = [
+    "Séparation claire entre le serveur MGS et les environnements de site",
+    "Branche de développement dédiée, sans modification directe de la branche principale",
+    "Validation humaine obligatoire avant création de pull request ou déploiement de production",
+    "Masquage automatique des secrets et lecture des fichiers en mode sécurisé",
+    "Preview Vercel isolée pour tester sans risquer la production",
+  ];
+  const chargementDepot = modeCode && !depot && !erreurDepot;
+  const peutModifierDepot =
+    roleAutorisePermission(role, "development.edit") &&
+    roleAutorisePermission(role, "github.manage");
+  const brouillonActuel = depot?.kind === "file" &&
+    brouillon?.branch === depot.branch &&
+    brouillon.path === depot.path
+    ? brouillon
+    : null;
+  const brouillonModifie = Boolean(brouillon && brouillon.content !== brouillon.base);
+  const nouveauFichierModifie = nouveauFichier &&
+    (Boolean(cheminNouveauFichier.trim()) || contenuNouveauFichier.length > 0);
+  const modificationsLocales = brouillonModifie || nouveauFichierModifie;
 
   useEffect(() => {
     const dialogue = dialogueEdition.current;
     if (edition && dialogue && !dialogue.open) dialogue.showModal();
   }, [edition]);
 
+  useEffect(() => {
+    const dialogue = dialogueIntegrations.current;
+    if (!siteIntegrations || !dialogue) return;
+    if (!dialogue.open) dialogue.showModal();
+    const controleur = new AbortController();
+    setIntegrations(null);
+    setErreurIntegrations(null);
+    setChargementIntegrations(true);
+    void fetch(`/api/admin/sites/integrations?site_id=${encodeURIComponent(siteIntegrations.id)}`, {
+      cache: "no-store",
+      signal: controleur.signal,
+    }).then(async (response) => {
+      const resultat = await response.json().catch(() => null) as EtatIntegrations | { error?: string } | null;
+      if (!resultat || !("github" in resultat) || !("vercel" in resultat)) {
+        throw new Error(resultat && "error" in resultat && typeof resultat.error === "string"
+          ? resultat.error
+          : "La réponse des intégrations est invalide.");
+      }
+      setIntegrations(resultat);
+      if (!response.ok) setErreurIntegrations("Aucun des fournisseurs n’a pu renvoyer son état. Consultez les détails ci-dessous.");
+    }).catch((cause: unknown) => {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      setErreurIntegrations(cause instanceof Error ? cause.message : "L’état des intégrations n’a pas pu être chargé.");
+    }).finally(() => {
+      if (!controleur.signal.aborted) setChargementIntegrations(false);
+    });
+    return () => controleur.abort();
+  }, [siteIntegrations]);
+
+  useEffect(() => {
+    if (!siteIntegrations || !modeCode) return;
+    const controleur = new AbortController();
+    const query = new URLSearchParams({
+      site_id: siteIntegrations.id,
+      path: cheminCode,
+    });
+    if (brancheDeveloppement) query.set("branch", brancheDeveloppement);
+    const cleDepot = `${siteIntegrations.id}:${brancheDeveloppement ?? "default"}:${cheminCode}`;
+    void fetch(`/api/admin/sites/files?${query}`, { cache: "no-store", signal: controleur.signal })
+      .then(async (response) => {
+        const resultat = await response.json().catch(() => null) as ReponseDepot | { error?: string } | null;
+        if (controleur.signal.aborted) return;
+        if (!response.ok || !resultat || !("kind" in resultat)) {
+          throw new Error(resultat && "error" in resultat && typeof resultat.error === "string"
+            ? resultat.error
+            : "Le contenu du dépôt n’a pas pu être chargé.");
+        }
+        setEtatDepot({ key: cleDepot, resultat });
+        if (resultat.kind === "file") {
+          setBrouillon({
+            branch: resultat.branch,
+            path: resultat.path,
+            base: resultat.content,
+            content: resultat.content,
+            sha: resultat.sha,
+          });
+        }
+      })
+      .catch((cause: unknown) => {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setEtatDepot({
+          key: cleDepot,
+          erreur: cause instanceof Error ? cause.message : "Le contenu du dépôt n’a pas pu être chargé.",
+        });
+      });
+    return () => controleur.abort();
+  }, [siteIntegrations, modeCode, cheminCode, brancheDeveloppement, versionDepot]);
+
   function fermerEdition() {
     dialogueEdition.current?.close();
     setEdition(null);
     setSauvegardeEdition(false);
     setErreurEdition(null);
+  }
+
+  function fermerIntegrations() {
+    if (actionDepot || chargementTerminal) return;
+    if (
+      modificationsLocales &&
+      !window.confirm("Les modifications locales non enregistrées seront abandonnées. Fermer quand même ?")
+    ) return;
+    dialogueIntegrations.current?.close();
+    setSiteIntegrations(null);
+    setIntegrations(null);
+    setErreurIntegrations(null);
+    reinitialiserLogs();
+    reinitialiserTerminal();
+    setModeCode(false);
+    setVueDeveloppement("code");
+    setDeploiementPreviewId("");
+    reinitialiserLogs();
+    setCheminCode("");
+    setFiltreFichiers("");
+    setEtatDepot(null);
+    setBrancheDeveloppement(null);
+    setBrouillon(null);
+    setErreurActionDepot(null);
+    setCommitCree(null);
+    setPullRequestCree(null);
+    setNouveauFichier(false);
+    setCheminNouveauFichier("");
+    setContenuNouveauFichier("");
+  }
+
+  function naviguerCode(path: string) {
+    if (
+      brouillonActuel &&
+      brouillonActuel.content !== brouillonActuel.base &&
+      !window.confirm("Les changements non enregistrés de ce fichier seront abandonnés. Continuer ?")
+    ) return;
+    setBrouillon((brouillonCourant) =>
+      brouillonCourant &&
+      brouillonCourant.branch === depot?.branch &&
+      brouillonCourant.path === depot?.path
+        ? null
+        : brouillonCourant,
+    );
+    setNouveauFichier(false);
+    setFiltreFichiers("");
+    setCheminCode(path);
+  }
+
+  async function creerBrancheDeveloppement() {
+    if (!siteIntegrations || actionDepot) return;
+    if (
+      brouillonModifie &&
+      !window.confirm("Les changements locaux non enregistrés seront abandonnés en créant une autre branche. Continuer ?")
+    ) return;
+    setActionDepot(true);
+    setErreurActionDepot(null);
+    setCommitCree(null);
+    try {
+      const response = await fetch("/api/admin/sites/files", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ site_id: siteIntegrations.id }),
+      });
+      const resultat = await response.json().catch(() => null) as { branch?: string; error?: string } | null;
+      if (!response.ok || !resultat?.branch) {
+        throw new Error(resultat?.error ?? "La branche de développement n’a pas pu être créée.");
+      }
+      setBrancheDeveloppement(resultat.branch);
+      setTitrePullRequest(`Mise à jour ${siteIntegrations.name}`);
+      setDescriptionPullRequest("");
+      setCheminCode("");
+      setVersionDepot((version) => version + 1);
+    } catch (cause) {
+      setErreurActionDepot(cause instanceof Error ? cause.message : "La branche de développement n’a pas pu être créée.");
+    } finally {
+      setActionDepot(false);
+    }
+  }
+
+  async function enregistrerNouveauFichier() {
+    if (!siteIntegrations || !brancheDeveloppement || actionDepot) return;
+    if (!window.confirm(`Créer « ${cheminNouveauFichier} » sur la branche de développement ?`)) return;
+    setActionDepot(true);
+    setErreurActionDepot(null);
+    setCommitCree(null);
+    try {
+      const response = await fetch("/api/admin/sites/files", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          site_id: siteIntegrations.id,
+          path: cheminNouveauFichier,
+          branch: brancheDeveloppement,
+          content: contenuNouveauFichier,
+          sha: null,
+          message: `Create ${cheminNouveauFichier}`,
+        }),
+      });
+      const resultat = await response.json().catch(() => null) as { commit_url?: string | null; error?: string } | null;
+      if (!response.ok) throw new Error(resultat?.error ?? "Le fichier n’a pas pu être créé.");
+      setCommitCree(resultat?.commit_url ?? "Fichier créé sur la branche de développement.");
+      setNouveauFichier(false);
+      setCheminNouveauFichier("");
+      setContenuNouveauFichier("");
+      setVersionDepot((version) => version + 1);
+    } catch (cause) {
+      setErreurActionDepot(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être créé.");
+    } finally {
+      setActionDepot(false);
+    }
+  }
+
+  async function creerPullRequest() {
+    if (!siteIntegrations || !brancheDeveloppement || actionDepot) return;
+    if (!window.confirm(`Créer une pull request vers la branche principale pour « ${siteIntegrations.name} » ? Elle ne sera pas fusionnée automatiquement.`)) return;
+    setActionDepot(true);
+    setErreurActionDepot(null);
+    setPullRequestCree(null);
+    setNouveauFichier(false);
+    setCheminNouveauFichier("");
+    setContenuNouveauFichier("");
+    try {
+      const response = await fetch("/api/admin/sites/files", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          site_id: siteIntegrations.id,
+          action: "create_pull_request",
+          branch: brancheDeveloppement,
+          title: titrePullRequest,
+          body: descriptionPullRequest,
+        }),
+      });
+      const resultat = await response.json().catch(() => null) as {
+        url?: string;
+        existing?: boolean;
+        error?: string;
+      } | null;
+      if (!response.ok || !resultat?.url) {
+        throw new Error(resultat?.error ?? "La pull request n’a pas pu être créée.");
+      }
+
+      setPullRequestCree({ url: resultat.url, existing: resultat.existing === true });
+    } catch (cause) {
+      setErreurActionDepot(cause instanceof Error ? cause.message : "La pull request n’a pas pu être créée.");
+    } finally {
+      setActionDepot(false);
+    }
+  }
+
+  async function enregistrerBrouillon() {
+    if (!siteIntegrations || depot?.kind !== "file" || !brouillonActuel || actionDepot) return;
+    if (!window.confirm(`Créer un commit de « ${depot.path} » sur ${depot.branch} ? La branche de production ne sera pas modifiée.`)) return;
+    setActionDepot(true);
+    setErreurActionDepot(null);
+    setCommitCree(null);
+    setPullRequestCree(null);
+    try {
+      const response = await fetch("/api/admin/sites/files", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          site_id: siteIntegrations.id,
+          path: depot.path,
+          branch: depot.branch,
+          content: brouillonActuel.content,
+          sha: brouillonActuel.sha,
+          message: messageCommit.trim() || `Update ${depot.path}`,
+        }),
+      });
+      const resultat = await response.json().catch(() => null) as { commit_url?: string | null; error?: string } | null;
+      if (!response.ok) throw new Error(resultat?.error ?? "Le commit de développement n’a pas pu être créé.");
+      setCommitCree(resultat?.commit_url ?? "Commit créé sur la branche de développement.");
+      setVersionDepot((version) => version + 1);
+    } catch (cause) {
+      setErreurActionDepot(cause instanceof Error ? cause.message : "Le commit de développement n’a pas pu être créé.");
+    } finally {
+      setActionDepot(false);
+    }
+
+  }
+
+  async function chargerLogsDeploiement() {
+    if (!siteIntegrations || !previewSelectionnee || chargementLogs) return;
+    controleurLogs.current?.abort();
+    const controleur = new AbortController();
+    controleurLogs.current = controleur;
+    setChargementLogs(true);
+    setErreurLogs(null);
+    setLogsDeploiement(null);
+    setLogsPourDeploiement(previewSelectionnee.id);
+    try {
+      const query = new URLSearchParams({ site_id: siteIntegrations.id });
+      const response = await fetch(
+        `/api/admin/sites/deployments/${encodeURIComponent(previewSelectionnee.id)}/logs?${query}`,
+        { cache: "no-store", signal: controleur.signal },
+      );
+      const resultat = await response.json().catch(() => null) as LogsDeploiement | { error?: string } | null;
+      if (
+        !response.ok ||
+        !resultat ||
+        !("logs" in resultat) ||
+        !Array.isArray(resultat.logs) ||
+        typeof resultat.deployment_id !== "string"
+      ) {
+        throw new Error(resultat && "error" in resultat && typeof resultat.error === "string"
+          ? resultat.error
+          : "Les logs du déploiement sont indisponibles.");
+      }
+      setLogsDeploiement(resultat as LogsDeploiement);
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      setErreurLogs(cause instanceof Error ? cause.message : "Les logs du déploiement sont indisponibles.");
+    } finally {
+      if (!controleur.signal.aborted) setChargementLogs(false);
+    }
+  }
+
+  function reinitialiserLogs() {
+    controleurLogs.current?.abort();
+    controleurLogs.current = null;
+    setLogsDeploiement(null);
+    setLogsPourDeploiement(null);
+    setChargementLogs(false);
+    setErreurLogs(null);
+  }
+
+  function reinitialiserTerminal() {
+    setCommandeTerminal("npm");
+    setArgumentsTerminal("");
+    setResultatTerminal(null);
+    setChargementTerminal(false);
+    setErreurTerminal(null);
+  }
+
+  async function executerTerminal() {
+    if (
+      !siteIntegrations ||
+      !brancheDeveloppement ||
+      !roleAutorisePermission(role, "development.terminal") ||
+      chargementTerminal
+    ) return;
+
+    const args = argumentsTerminal.trim() ? argumentsTerminal.trim().split(/\s+/) : [];
+    setChargementTerminal(true);
+    setErreurTerminal(null);
+    setResultatTerminal(null);
+    try {
+      const response = await fetch("/api/admin/sites/terminal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          site_id: siteIntegrations.id,
+          branch: brancheDeveloppement,
+          command: commandeTerminal,
+          args,
+        }),
+        cache: "no-store",
+      });
+      const lancement = await response.json().catch(() => null) as { job_id?: string; error?: string } | null;
+      if (!response.ok || !lancement || typeof lancement.job_id !== "string") {
+        throw new Error(lancement && typeof lancement.error === "string"
+          ? lancement.error
+          : "Le runner GitHub temporaire n’a pas pu démarrer.");
+      }
+
+      const delaiMaximum = Date.now() + 220_000;
+      while (Date.now() < delaiMaximum) {
+        await new Promise((resolve) => setTimeout(resolve, 5_000));
+        const suivi = await fetch(
+          `/api/admin/sites/terminal?job_id=${encodeURIComponent(lancement.job_id)}`,
+          { cache: "no-store" },
+        );
+        const resultat = await suivi.json().catch(() => null) as
+          | ResultatTerminal
+          | { job_id?: string; status?: string; error?: string }
+          | null;
+        if (suivi.status === 202) continue;
+        if (
+          !suivi.ok ||
+          !resultat ||
+          !("stdout" in resultat) ||
+          typeof resultat.stdout !== "string" ||
+          typeof resultat.stderr !== "string"
+        ) {
+          throw new Error(resultat && "error" in resultat && typeof resultat.error === "string"
+            ? resultat.error
+            : "Le runner GitHub temporaire n’a pas fourni de résultat valide.");
+        }
+        setResultatTerminal(resultat as ResultatTerminal);
+        return;
+      }
+      const annulation = await fetch(
+        `/api/admin/sites/terminal?job_id=${encodeURIComponent(lancement.job_id)}`,
+        { method: "DELETE", cache: "no-store" },
+      );
+      if (annulation.status === 409) {
+        const derniereReponse = await fetch(
+          `/api/admin/sites/terminal?job_id=${encodeURIComponent(lancement.job_id)}`,
+          { cache: "no-store" },
+        );
+        const dernierResultat = await derniereReponse.json().catch(() => null) as
+          | ResultatTerminal
+          | { error?: string }
+          | null;
+        if (
+          derniereReponse.ok &&
+          dernierResultat &&
+          "stdout" in dernierResultat &&
+          typeof dernierResultat.stderr === "string"
+        ) {
+          setResultatTerminal(dernierResultat as ResultatTerminal);
+          return;
+        }
+      }
+      if (!annulation.ok) {
+        const erreur = await annulation.json().catch(() => null) as { error?: string } | null;
+        throw new Error(erreur?.error ?? "Le délai est dépassé et l’annulation n’a pas pu être confirmée.");
+      }
+      throw new Error("Le délai est dépassé. L’annulation du runner temporaire a été demandée.");
+    } catch (cause) {
+      setErreurTerminal(cause instanceof Error ? cause.message : "La commande du runner temporaire n’a pas abouti.");
+    } finally {
+      setChargementTerminal(false);
+    }
   }
 
   async function enregistrerEdition(evenement: FormEvent<HTMLFormElement>) {
@@ -299,6 +825,17 @@ export function PanneauSites({
               {actionEnCours === site.id ? "Création du projet…" : "Créer le projet"}
             </button>
           ) : null}
+          {site.deploiement ? (
+            <button
+              className="text-button"
+              type="button"
+              disabled={busy}
+              onClick={() => setSiteIntegrations(site)}
+              aria-label={`Voir GitHub et Vercel pour ${site.name}`}
+            >
+              Git & déploiements
+            </button>
+          ) : null}
           <button
             className="text-button"
             type="button"
@@ -433,6 +970,642 @@ export function PanneauSites({
           </div>
         </div>
       ) : null}
+
+      <dialog
+        ref={dialogueIntegrations}
+        className={`${styles.editionSite} ${styles.dialogueIntegrations}`}
+        aria-labelledby="integrations-site-titre"
+        onClose={() => {
+          setSiteIntegrations(null);
+          setIntegrations(null);
+          setErreurIntegrations(null);
+          reinitialiserLogs();
+          reinitialiserTerminal();
+          setModeCode(false);
+          setVueDeveloppement("code");
+          setDeploiementPreviewId("");
+          setCheminCode("");
+          setFiltreFichiers("");
+          setEtatDepot(null);
+          setBrancheDeveloppement(null);
+          setBrouillon(null);
+          setErreurActionDepot(null);
+          setCommitCree(null);
+          setPullRequestCree(null);
+          setNouveauFichier(false);
+          setCheminNouveauFichier("");
+          setContenuNouveauFichier("");
+        }}
+        onCancel={(evenement) => {
+          if (actionDepot || chargementTerminal) {
+            evenement.preventDefault();
+            return;
+          }
+          if (
+            modificationsLocales &&
+            !window.confirm("Les modifications locales non enregistrées seront abandonnées. Fermer quand même ?")
+          ) evenement.preventDefault();
+        }}
+      >
+        <div className={styles.integrationsSite}>
+          <h2 id="integrations-site-titre">{modeCode ? "Explorateur du dépôt" : "GitHub et Vercel"}</h2>
+          <p className="muted">
+            {siteIntegrations?.name} · {siteIntegrations?.tenant?.name ?? "Client"}
+          </p>
+          {modeCode ? (
+            <>
+              <nav className={styles.vueDeveloppement} aria-label="Espace de développement">
+                <button
+                  type="button"
+                  className={vueDeveloppement === "code" ? styles.vueDeveloppementActive : ""}
+                  aria-pressed={vueDeveloppement === "code"}
+                  onClick={() => setVueDeveloppement("code")}
+                >
+                  Code
+                </button>
+                <button
+                  type="button"
+                  className={vueDeveloppement === "preview" ? styles.vueDeveloppementActive : ""}
+                  aria-pressed={vueDeveloppement === "preview"}
+                  onClick={() => setVueDeveloppement("preview")}
+                >
+                  Preview
+                </button>
+              </nav>
+              {vueDeveloppement === "preview" ? (
+                <section className={styles.apercuDepot}>
+                  <h3>Preview Vercel</h3>
+                  <p className="muted">
+                    Cette preview correspond à un déploiement Vercel existant, pas aux changements locaux non commités. La production n’est jamais affichée comme preview.
+                  </p>
+                  {previewsVercel.length ? (
+                    <>
+                      <label className={styles.champBranche}>
+                        Déploiement de preview
+                        <select
+                          value={previewSelectionnee?.id ?? ""}
+                          onChange={(event) => {
+                            setDeploiementPreviewId(event.target.value);
+                            reinitialiserLogs();
+                          }}
+                        >
+                          {previewsVercel.map((deployment) => (
+                            <option key={deployment.id} value={deployment.id}>
+                              {deployment.branch ?? "Branche inconnue"} · {deployment.status}
+                              {deployment.commit ? ` · ${deployment.commit}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {previewSelectionnee ? (
+                        <>
+                          <p>
+                            Statut : <strong>{previewSelectionnee.status}</strong>
+                            {previewSelectionnee.created_at
+                              ? ` · ${displayDate(new Date(previewSelectionnee.created_at).toISOString())}`
+                              : ""}
+                          </p>
+                          <p>
+                            <a href={previewSelectionnee.url} target="_blank" rel="noreferrer noopener">
+                              Ouvrir cette preview dans un nouvel onglet
+                            </a>
+                          </p>
+                          <button
+                            className="ui-bouton-fantome"
+                            type="button"
+                            disabled={chargementLogs}
+                            onClick={() => void chargerLogsDeploiement()}
+                          >
+                            {chargementLogs ? "Lecture des logs…" : "Lire les derniers logs de build"}
+                          </button>
+                          <p className="muted">
+                            Lecture limitée aux derniers événements du déploiement. Les valeurs reconnues comme secrets sont masquées.
+                          </p>
+                          {erreurLogs ? <p className="notice warning" role="alert">{erreurLogs}</p> : null}
+                          {logsDeploiement && logsPourDeploiement === previewSelectionnee.id ? (
+                            <section aria-label="Derniers logs de build">
+                              <h4>Derniers événements ({logsDeploiement.logs.length})</h4>
+                              {logsDeploiement.logs.length ? (
+                                <ol className={styles.listeDepot}>
+                                  {logsDeploiement.logs.map((log, index) => (
+                                    <li key={`${log.created_at ?? "sans-date"}-${index}`}>
+                                      <code>{log.type}</code>
+                                      {log.created_at !== null
+                                        ? ` · ${displayDate(new Date(log.created_at).toISOString())}`
+                                        : ""}
+                                      {log.text ? <pre className={styles.codeDepot}>{log.text}</pre> : null}
+                                    </li>
+                                  ))}
+                                </ol>
+                              ) : <p className="muted">Aucun événement de build renvoyé pour ce déploiement.</p>}
+                            </section>
+                          ) : null}
+                          {previewSelectionnee.status.toUpperCase() === "READY" ? (
+                            <iframe
+                              className={styles.cadreApercu}
+                              src={previewSelectionnee.url}
+                              title={`Preview Vercel de ${siteIntegrations?.name ?? "ce site"}`}
+                              sandbox="allow-scripts allow-forms"
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <p className="notice warning">
+                              Le déploiement n’est pas prêt. Consultez ses derniers événements de build ci-dessus pour obtenir plus de détails.
+                            </p>
+                          )}
+                        </>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="notice warning">
+                      Aucune preview Vercel n’est disponible. Commitez d’abord sur une branche connectée à Vercel; une preview existante apparaîtra ici.
+                    </p>
+                  )}
+                </section>
+              ) : (
+            <section className={styles.explorateurDepot}>
+              <p className="muted">
+                Code source GitHub; aucun code n’est exécuté sur le serveur MGS.
+              </p>
+              {depot ? <p>Branche affichée : <strong>{depot.branch}</strong></p> : null}
+              {brancheDeveloppement ? (
+                <p>
+                  Branche de travail : <code>{brancheDeveloppement}</code> · les commits n’altèrent pas la branche principale; la preview dépend de Vercel.
+                </p>
+              ) : peutModifierDepot ? (
+                <button
+                  className="ui-bouton-fantome"
+                  type="button"
+                  disabled={actionDepot || !depot}
+                  onClick={() => void creerBrancheDeveloppement()}
+                >
+                  {actionDepot ? "Création…" : "Créer une branche de développement"}
+                </button>
+              ) : null}
+              {!brancheDeveloppement && integrations?.github.repository ? (
+                <label className={styles.champBranche}>
+                  Branche de développement existante
+                  <select
+                    value=""
+                    onChange={(event) => {
+                      if (
+                        event.target.value &&
+                        (!brouillonModifie ||
+                          window.confirm("Les changements locaux non enregistrés seront abandonnés en changeant de branche. Continuer ?"))
+                      ) {
+                        setBrancheDeveloppement(event.target.value);
+                        setCheminCode("");
+                        setNouveauFichier(false);
+                      }
+                    }}
+                  >
+                    <option value="">
+                      {integrations.github.repository.branches.some((branch) =>
+                        branch.name.startsWith(`mgs/development/${siteIntegrations?.id}/`),
+                      ) ? "Choisir une branche…" : "Aucune branche MGS existante"}
+                    </option>
+                    {integrations.github.repository.branches
+                      .filter((branch) => branch.name.startsWith(`mgs/development/${siteIntegrations?.id}/`))
+                      .map((branch) => (
+                        <option key={branch.name} value={branch.name}>{branch.name}</option>
+                      ))}
+                  </select>
+                </label>
+              ) : null}
+              {brancheDeveloppement ? (
+                <div className={styles.actionsEdition}>
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() => {
+                      if (!brouillonModifie ||
+                        window.confirm("Les changements locaux non enregistrés seront abandonnés. Revenir à la branche principale ?")) {
+                        setBrancheDeveloppement(null);
+                        setCheminCode("");
+                        setNouveauFichier(false);
+                      }
+                    }}
+                  >
+                    Voir la branche principale
+                  </button>
+                  {peutModifierDepot ? (
+                    <button
+                      className="text-button"
+                      type="button"
+                      disabled={actionDepot}
+                      onClick={() => {
+                        if (!brouillonModifie ||
+                          window.confirm("Les changements locaux non enregistrés seront abandonnés. Créer un fichier ?")) {
+                          setNouveauFichier(true);
+                          setCheminNouveauFichier("");
+                          setContenuNouveauFichier("");
+                        }
+                      }}
+                    >
+                      Nouveau fichier
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {brancheDeveloppement && roleAutorisePermission(role, "development.terminal") ? (
+                <section className={styles.formulairePullRequest} aria-label="Terminal isolé du site">
+                  <h3>Terminal temporaire · branche de développement</h3>
+                  <p className="muted">
+                    Exécution sur un runner GitHub éphémère, dans un conteneur temporaire sans réseau ni secrets. Les changements locaux ne sont pas enregistrés dans Git.
+                  </p>
+                  <label htmlFor="commande-terminal">Programme</label>
+                  <select
+                    id="commande-terminal"
+                    value={commandeTerminal}
+                    disabled={chargementTerminal}
+                    onChange={(event) => setCommandeTerminal(event.target.value as "npm" | "node")}
+                  >
+                    <option value="npm">npm</option>
+                    <option value="node">node</option>
+                  </select>
+                  <label htmlFor="arguments-terminal">Arguments (séparés par des espaces, sans shell)</label>
+                  <input
+                    id="arguments-terminal"
+                    maxLength={2_000}
+                    value={argumentsTerminal}
+                    disabled={chargementTerminal}
+                    onChange={(event) => setArgumentsTerminal(event.target.value)}
+                    placeholder="test"
+                  />
+                  <button
+                    className="ui-bouton-fantome"
+                    type="button"
+                    disabled={chargementTerminal || argumentsTerminal.length > 2_000}
+                    onClick={() => void executerTerminal()}
+                  >
+                    {chargementTerminal ? "Exécution temporaire…" : "Exécuter dans le runner"}
+                  </button>
+                  {erreurTerminal ? <p className="notice warning" role="alert">{erreurTerminal}</p> : null}
+                  {resultatTerminal ? (
+                    <div role="status">
+                      <p>
+                        Code de sortie : <strong>{resultatTerminal.status}</strong>
+                        {resultatTerminal.timed_out ? " · délai maximum dépassé" : ""}
+                        {resultatTerminal.output_truncated ? " · sortie tronquée" : ""}
+                        {" · "}{resultatTerminal.files_loaded} fichiers reçus
+                      </p>
+                      {resultatTerminal.stdout ? (
+                        <>
+                          <h4>Sortie standard</h4>
+                          <pre className={styles.codeDepot}>{resultatTerminal.stdout}</pre>
+                        </>
+                      ) : null}
+                      {resultatTerminal.stderr ? (
+                        <>
+                          <h4>Erreurs / diagnostic</h4>
+                          <pre className={styles.codeDepot}>{resultatTerminal.stderr}</pre>
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+              {nouveauFichier && brancheDeveloppement && peutModifierDepot ? (
+                <div className={styles.editeurDepot}>
+                  <label htmlFor="nouveau-chemin">Chemin du nouveau fichier</label>
+                  <input
+                    id="nouveau-chemin"
+                    maxLength={1_500}
+                    value={cheminNouveauFichier}
+                    onChange={(event) => setCheminNouveauFichier(event.target.value)}
+                    placeholder="src/components/temoignages.tsx"
+                  />
+                  <label htmlFor="nouveau-contenu">Contenu</label>
+                  <textarea
+                    id="nouveau-contenu"
+                    spellCheck={false}
+                    value={contenuNouveauFichier}
+                    onChange={(event) => setContenuNouveauFichier(event.target.value)}
+                  />
+                  <div className={styles.comparaisonDepot}>
+                    <div>
+                      <h4>Nouvel fichier</h4>
+                      <pre className={styles.codeDepot}>{contenuNouveauFichier || "(fichier vide)"}</pre>
+                    </div>
+                  </div>
+                  <button
+                    className="ui-bouton"
+                    type="button"
+                    disabled={actionDepot || !cheminNouveauFichier.trim()}
+                    onClick={() => void enregistrerNouveauFichier()}
+                  >
+                    {actionDepot ? "Enregistrement…" : "Confirmer et créer le fichier"}
+                  </button>
+                  <button className="text-button" type="button" onClick={() => setNouveauFichier(false)}>
+                    Annuler
+                  </button>
+                </div>
+              ) : null}
+              {depot?.kind === "directory" ? (
+                <>
+                  <div className={styles.cheminDepot}>
+                    <button
+                      className="text-button"
+                      type="button"
+                      disabled={!depot.path}
+                      onClick={() => naviguerCode(depot.path.split("/").slice(0, -1).join("/"))}
+                    >
+                      Dossier parent
+                    </button>
+                    <code>/{depot.path}</code>
+                  </div>
+                  {depot.truncated ? <p className="notice warning">Liste limitée aux {depot.entries.length} premières entrées.</p> : null}
+                  <label className={styles.champBranche}>
+                    Filtrer ce dossier
+                    <input
+                      type="search"
+                      value={filtreFichiers}
+                      onChange={(event) => setFiltreFichiers(event.target.value)}
+                      placeholder="Nom du fichier ou dossier"
+                    />
+                  </label>
+                  {depot.entries.filter((entree) =>
+                    entree.name.toLocaleLowerCase().includes(filtreFichiers.trim().toLocaleLowerCase()),
+                  ).length ? (
+                    <ul className={styles.listeDepot}>
+                      {depot.entries.filter((entree) =>
+                        entree.name.toLocaleLowerCase().includes(filtreFichiers.trim().toLocaleLowerCase()),
+                      ).map((entree) => (
+                        <li key={entree.path}>
+                          <button
+                            className="text-button"
+                            type="button"
+                            onClick={() => naviguerCode(entree.path)}
+                          >
+                            {entree.type === "dir" ? "[Dossier] " : "[Fichier] "}{entree.name}
+                          </button>
+                          {entree.type === "file" && entree.size !== null
+                            ? <small>{Math.ceil(entree.size / 1024)} Ko</small>
+                            : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="muted">Ce dossier ne contient aucun fichier consultable.</p>}
+                </>
+              ) : null}
+              {depot?.kind === "file" ? (
+                <>
+                  <div className={styles.cheminDepot}>
+                    <button
+                      className="text-button"
+                      type="button"
+                      onClick={() => naviguerCode(depot.path.split("/").slice(0, -1).join("/"))}
+                    >
+                      Retour au dossier
+                    </button>
+                    <code>{depot.path}</code>
+                  </div>
+                  {depot.secrets_masked > 0 ? (
+                    <p className="notice warning" role="status">
+                      {depot.secrets_masked} valeur(s) correspondant à des motifs de secrets ont été masquées. Cette détection est une précaution, pas une garantie d’absence de secrets.
+                    </p>
+                  ) : null}
+                  {peutModifierDepot && !depot.read_only && depot.secrets_masked === 0 && brouillonActuel ? (
+                    <div className={styles.editeurDepot}>
+                      <label htmlFor="editeur-source">Édition · {depot.path}</label>
+                      <textarea
+                        id="editeur-source"
+                        spellCheck={false}
+                        value={brouillonActuel.content}
+                        onChange={(event) => {
+                          setBrouillon({ ...brouillonActuel, content: event.target.value });
+                          setErreurActionDepot(null);
+                        }}
+                      />
+                      <p className="muted">Les changements restent locaux jusqu’à votre validation du diff et du commit.</p>
+                      {brouillonActuel.content !== brouillonActuel.base ? (
+                        <div className={styles.comparaisonDepot}>
+                          <div>
+                            <h4>Avant</h4>
+                            <pre className={styles.codeDepot}>{brouillonActuel.base}</pre>
+                          </div>
+                          <div>
+                            <h4>Après</h4>
+                            <pre className={styles.codeDepot}>{brouillonActuel.content}</pre>
+                          </div>
+                        </div>
+                      ) : (
+                        <pre className={styles.codeDepot}><code>{depot.content}</code></pre>
+                      )}
+                      <label htmlFor="message-commit">Message du commit</label>
+                      <input
+                        id="message-commit"
+                        maxLength={120}
+                        value={messageCommit}
+                        onChange={(event) => setMessageCommit(event.target.value)}
+                        placeholder={`Update ${depot.path}`}
+                      />
+                      <button
+                        className="ui-bouton"
+                        type="button"
+                        disabled={actionDepot || brouillonActuel.content === brouillonActuel.base}
+                        onClick={() => void enregistrerBrouillon()}
+                      >
+                        {actionDepot ? "Enregistrement…" : "Vérifier le diff et créer un commit"}
+                      </button>
+                    </div>
+                  ) : (
+                    <pre className={styles.codeDepot}><code>{depot.content}</code></pre>
+                  )}
+                </>
+              ) : null}
+              {chargementDepot ? <p role="status">Lecture du dépôt…</p> : null}
+              {erreurDepot ? <p className="notice warning" role="alert">{erreurDepot}</p> : null}
+              {erreurActionDepot ? <p className="notice warning" role="alert">{erreurActionDepot}</p> : null}
+              {commitCree ? (
+                <p className="notice success" role="status">
+                  Commit créé : {commitCree.startsWith("https://")
+                    ? <a href={commitCree} target="_blank" rel="noreferrer noopener">{commitCree}</a>
+                    : commitCree}
+                </p>
+              ) : null}
+              {brancheDeveloppement && peutModifierDepot ? (
+                <section className={styles.formulairePullRequest}>
+                  <h3>Proposer les changements</h3>
+                  <p className="muted">Crée une pull request vers la branche principale. MGS ne la fusionne pas et ne déploie pas en production.</p>
+                  <label htmlFor="titre-pull-request">Titre</label>
+                  <input
+                    id="titre-pull-request"
+                    maxLength={120}
+                    value={titrePullRequest}
+                    onChange={(event) => setTitrePullRequest(event.target.value)}
+                  />
+                  <label htmlFor="description-pull-request">Description (facultative)</label>
+                  <textarea
+                    id="description-pull-request"
+                    maxLength={2_000}
+                    rows={4}
+                    value={descriptionPullRequest}
+                    onChange={(event) => setDescriptionPullRequest(event.target.value)}
+                  />
+                  <button
+                    className="ui-bouton-fantome"
+                    type="button"
+                    disabled={actionDepot || titrePullRequest.trim().length < 3}
+                    onClick={() => void creerPullRequest()}
+                  >
+                    {actionDepot ? "Création…" : "Vérifier et créer la pull request"}
+                  </button>
+                </section>
+              ) : null}
+              {pullRequestCree ? (
+                <p className="notice success" role="status">
+                  {pullRequestCree.existing ? "Pull request déjà ouverte : " : "Pull request créée : "}
+                  <a href={pullRequestCree.url} target="_blank" rel="noreferrer noopener">{pullRequestCree.url}</a>
+                </p>
+              ) : null}
+            </section>
+              )}
+            </>
+          ) : null}
+          {chargementIntegrations ? <p role="status">Lecture de GitHub et Vercel…</p> : null}
+          {erreurIntegrations ? <p className="notice warning" role="alert">{erreurIntegrations}</p> : null}
+          {!modeCode && integrations ? (
+            <>
+              <section>
+                <h3>Sécurité et isolement</h3>
+                <ul>
+                  {resumeSecuriteDeveloppement.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+              </section>
+              <section>
+                <h3>GitHub</h3>
+                {integrations.github.repository ? (
+                  <>
+                    <p><a href={integrations.github.repository.url} target="_blank" rel="noreferrer noopener">
+                      {integrations.github.repository.name}
+                    </a></p>
+                    <p>Branche principale : <strong>{integrations.github.repository.default_branch ?? "inconnue"}</strong></p>
+                    <h4>Branches ({integrations.github.repository.branches.length})</h4>
+                    {integrations.github.repository.branches.length ? (
+                      <ul>
+                        {integrations.github.repository.branches.map((branch) => (
+                          <li key={branch.name}>
+                            <code>{branch.name}</code>{branch.commit ? ` · ${branch.commit}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p className="muted">Aucune branche lisible.</p>}
+                    <h4>Derniers commits ({integrations.github.repository.commits.length})</h4>
+                    {integrations.github.repository.commits.length ? (
+                      <ul>
+                        {integrations.github.repository.commits.map((commit) => (
+                          <li key={commit.sha}>
+                            <a href={commit.url} target="_blank" rel="noreferrer noopener">
+                              <code>{commit.sha}</code> · {commit.message}
+                            </a>
+                            {commit.committed_at
+                              ? ` · ${displayDate(commit.committed_at)}`
+                              : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p className="muted">Aucun commit récent lisible.</p>}
+                    <h4>Pull requests ouvertes ({integrations.github.repository.pull_requests.length})</h4>
+                    {integrations.github.repository.pull_requests.length ? (
+                      <ul>
+                        {integrations.github.repository.pull_requests.map((pull) => (
+                          <li key={pull.number}>
+                            <a href={pull.url} target="_blank" rel="noreferrer noopener">
+                              #{pull.number} · {pull.title}{pull.draft ? " (brouillon)" : ""}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p className="muted">Aucune pull request ouverte.</p>}
+                  </>
+                ) : <p className="notice warning">{integrations.github.error ?? "Dépôt indisponible."}</p>}
+              </section>
+              <section>
+                <h3>Vercel · déploiements récents</h3>
+                {integrations.vercel.deployments.length ? (
+                  <ul>
+                    {integrations.vercel.deployments.map((deployment) => (
+                      <li key={deployment.id}>
+                        <a href={deployment.url} target="_blank" rel="noreferrer noopener">{deployment.url}</a>
+                        {" · "}<strong>{deployment.status}</strong>
+                        {deployment.target ? ` · ${deployment.target}` : ""}
+                        {deployment.branch ? ` · ${deployment.branch}` : ""}
+                        {deployment.commit ? ` · ${deployment.commit}` : ""}
+                        {deployment.created_at ? ` · ${displayDate(new Date(deployment.created_at).toISOString())}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="notice warning">{integrations.vercel.error ?? "Aucun déploiement récent renvoyé."}</p>}
+              </section>
+              <section>
+                <h3>Historique des événements Vercel</h3>
+                {integrations.vercel.history_error ? (
+                  <p className="notice warning" role="status">{integrations.vercel.history_error}</p>
+                ) : integrations.vercel.history.length ? (
+                  <ul>
+                    {integrations.vercel.history.map((event) => (
+                      <li key={event.event_id}>
+                        <strong>{event.event_type}</strong>
+                        {" · "}{event.status}
+                        {event.target ? ` · ${event.target}` : ""}
+                        {" · "}<code>{event.deployment_id}</code>
+                        {" · "}{displayDate(event.created_at)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted">Aucun événement reçu. Le webhook Vercel doit être configuré pour ce projet.</p>
+                )}
+              </section>
+              <p className="muted">{integrations.limitations.message}</p>
+            </>
+          ) : null}
+          <div className={styles.actionsEdition}>
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              disabled={actionDepot || chargementTerminal}
+              onClick={fermerIntegrations}
+            >
+              Fermer
+            </button>
+            {!modeCode ? <button
+              className="ui-bouton-fantome"
+              type="button"
+              disabled={chargementIntegrations || !siteIntegrations}
+              onClick={() => setSiteIntegrations((site) => site ? { ...site } : null)}
+            >
+              Actualiser
+            </button> : (
+              <button className="ui-bouton-fantome" type="button" onClick={() => setModeCode(false)}>
+                Retour aux intégrations
+              </button>
+            )}
+            {!modeCode && integrations?.github.repository ? (
+              <button className="ui-bouton-fantome" type="button" onClick={() => {
+                setCheminCode("");
+                setFiltreFichiers("");
+                setModeCode(true);
+              }}>
+                Explorer le code
+              </button>
+            ) : null}
+            {modeCode && peutModifierDepot && depot?.kind === "file" &&
+              (depot.read_only || depot.secrets_masked > 0) ? (
+                <span className="muted">Édition désactivée sur la branche principale ou dans un fichier où des secrets sont masqués.</span>
+              ) : null}
+            {siteIntegrations?.deploiement?.github_repository ? (
+              <a className="ui-bouton-fantome" href={`https://github.com/${siteIntegrations.deploiement.github_repository}`} target="_blank" rel="noreferrer noopener">
+                Ouvrir GitHub
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </dialog>
 
       <dialog
         ref={dialogueEdition}

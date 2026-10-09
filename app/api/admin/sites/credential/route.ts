@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { renouvelerIdentifiantsSite } from "@/lib/site-credentials";
 
 const schema = z.object({ site_id: z.string().uuid() });
 
 export async function POST(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "admin");
+  const authorization = await requirePlatformPermission(request, "sites.credentials.manage");
   if ("response" in authorization) return authorization.response;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

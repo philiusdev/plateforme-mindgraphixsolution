@@ -1,0 +1,52 @@
+name: MGS site runner
+run-name: MGS Site Runner ${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Identifiant aleatoire de la commande
+        required: true
+        type: string
+      command:
+        description: Programme autorise
+        required: true
+        type: choice
+        options:
+          - npm
+          - node
+      args_json:
+        description: Arguments JSON sans shell
+        required: true
+        type: string
+permissions:
+  contents: read
+
+concurrency:
+  group: mgs-site-runner-${{ inputs.request_id }}
+  cancel-in-progress: false
+
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Executer dans le conteneur temporaire
+        env:
+          INPUT_REQUEST_ID: ${{ inputs.request_id }}
+          INPUT_COMMAND: ${{ inputs.command }}
+          INPUT_ARGS_JSON: ${{ inputs.args_json }}
+          MGS_SITE_RUNNER_BASE_URL: ${{ vars.MGS_SITE_RUNNER_BASE_URL }}
+          MGS_SITE_RUNNER_HMAC_SECRET: ${{ secrets.MGS_SITE_RUNNER_HMAC_SECRET }}
+        run: node services/site-runner/github-hosted-runner.mjs
+
+      - name: Publier le resultat temporaire
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mgs-site-runner-${{ inputs.request_id }}
+          path: ${{ runner.temp }}/mgs-site-runner-result.json
+          if-no-files-found: warn
+          retention-days: 1

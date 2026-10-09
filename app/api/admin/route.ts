@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { situationFacturation } from "@/lib/billing/provider";
 import { enregistrerProbes, siteEstActif, FENETRE_ACTIVITE_MS } from "@/lib/site-availability";
@@ -25,7 +25,13 @@ const updateSchema = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("tenant"), id: z.string().uuid(), status: z.enum(["active", "suspended"]) }),
   z.object({ kind: z.literal("lead"), id: z.string().uuid(), status: z.enum(["nouveau", "contacte", "termine", "converti", "transfere_agence"]) }),
-  z.object({ kind: z.literal("ticket"), id: z.string().uuid(), status: z.enum(["ouvert", "en_cours", "resolu"]) }),
+  z.object({
+    kind: z.literal("ticket"),
+    id: z.string().uuid(),
+    status: z.enum(["ouvert", "en_cours", "resolu"]).optional(),
+    priority: z.enum(["urgent", "high", "normal", "low"]).optional(),
+    assigned_to: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
+  }),
   // Les offres restent gerees ici, et ici seulement : `agency_offers` n'a pas
   // d'autre ecrivain. Le reste de la configuration de l'agence — identite,
   // bouton flottant, catalogue des prestations — passe par
@@ -724,7 +730,9 @@ async function lireTickets(supabase: SupabaseClient<any, any, any>, filtres: Fil
   const debut = (filtres.tickets_page - 1) * filtres.tickets_taille;
   const { data, error, count } = await supabase
     .from("tickets")
-    .select("id,site_id,requester_name,requester_email,category,subject,message,status,created_at,site:sites(name)", { count: "exact" })
+    .select("id,site_id,requester_name,requester_email,category,subject,message,status,priority,assigned_to,created_at,site:sites(name)", { count: "exact" })
+    .order("status_rank", { ascending: true })
+    .order("priority_rank", { ascending: true })
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
     .range(debut, debut + filtres.tickets_taille - 1);
@@ -999,7 +1007,7 @@ async function lireFacturation(
  * verbes gardent le defaut `admin` : ecrire reste un privilege.
  */
 export async function GET(request: Request) {
-  const authorization = await requirePlatformAdmin(request, "lecture");
+  const authorization = await requirePlatformPermission(request, "dashboard.view");
   if ("response" in authorization) return authorization.response;
 
   try {
@@ -1120,7 +1128,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const authorization = await requirePlatformAdmin(request);
+  const authorization = await requirePlatformPermission(request, "operations.manage");
   if ("response" in authorization) return authorization.response;
 
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
@@ -1430,6 +1438,7 @@ export async function PATCH(request: Request) {
       console.error("[mgs-admin] Compatibilité du forfait illisible.", erreurAbonnement.message);
       return NextResponse.json({ error: "La compatibilité du forfait est momentanément indisponible." }, { status: 503 });
     }
+
     if (abonnement && abonnement.status !== "canceled") {
       const { data: sites, error: erreurSites } = await admin
         .from("sites")
@@ -1452,6 +1461,24 @@ export async function PATCH(request: Request) {
     }
   }
 
+  if (kind === "ticket" && typeof cleanValues.assigned_to === "string") {
+    const { data: assignee, error: assigneeError } = await supabase
+      .from("platform_admins")
+      .select("email,role")
+      .eq("email", cleanValues.assigned_to)
+      .maybeSingle();
+    if (assigneeError) {
+      console.error("[mgs-admin] Ticket assignee could not be verified.", assigneeError.message);
+      return NextResponse.json({ error: "Le membre de l’équipe ne peut pas être vérifié." }, { status: 503 });
+    }
+    if (!assignee || !["admin", "superadmin"].includes(assignee.role)) {
+      return NextResponse.json(
+        { error: "Choisissez l’adresse d’un administrateur MGS actif." },
+        { status: 400 },
+      );
+    }
+  }
+
   const { data: apres, error } = await supabase
     .from(table)
     .update(cleanValues)
@@ -1460,6 +1487,12 @@ export async function PATCH(request: Request) {
     .maybeSingle();
   if (error) {
     console.error("[mgs-admin] Record update failed.", { kind, error });
+    if (kind === "ticket" && error.code === "23503") {
+      return NextResponse.json(
+        { error: "Cet administrateur n’est plus actif. Actualisez le dossier et choisissez un autre responsable." },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ error: "Modification non enregistrée." }, { status: 503 });
   }
   if (!apres) {
@@ -1473,18 +1506,24 @@ export async function PATCH(request: Request) {
         ? "site_type_modifie"
         : kind === "site" && cleanValues.url !== undefined
           ? "site_url_modifie"
+          : kind === "ticket" && (cleanValues.priority !== undefined || cleanValues.assigned_to !== undefined)
+            ? "ticket_triage_modifie"
           : (actions[kind] ?? "enregistrement_modifie"),
     cible: table,
     cible_id: id,
-    avant,
-    apres,
+    avant: kind === "ticket"
+      ? { status: avant.status, priority: avant.priority, assigned_to: avant.assigned_to }
+      : avant,
+    apres: kind === "ticket"
+      ? { status: apres.status, priority: apres.priority, assigned_to: apres.assigned_to }
+      : apres,
     detail: null,
   });
   return NextResponse.json({ ok: true });
 }
 
 export async function POST(request: Request) {
-  const authorization = await requirePlatformAdmin(request);
+  const authorization = await requirePlatformPermission(request, "operations.manage");
   if ("response" in authorization) return authorization.response;
 
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
@@ -1865,7 +1904,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const authorization = await requirePlatformAdmin(request);
+  const authorization = await requirePlatformPermission(request, "operations.manage");
   if ("response" in authorization) return authorization.response;
 
   const parsed = deleteSchema.safeParse(await request.json().catch(() => null));

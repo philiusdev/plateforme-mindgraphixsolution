@@ -106,25 +106,48 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Notification sans référence exploitable." }, { status: 400 });
   }
 
-  const supabase = getAdminClient();
-  const filtres = [
-    referenceEvenement ? `provider_invoice_ref.eq.${referenceEvenement}` : null,
-    referenceFacture ? `number.eq.${referenceFacture}` : null,
-  ].filter((condition): condition is string => condition !== null);
+  if (
+    evenement.reussi &&
+    (evenement.montantCents === null || !evenement.devise || !/^[A-Z]{3}$/.test(evenement.devise))
+  ) {
+    console.warn("[mgs-billing] Notification de paiement sans montant ou devise vérifiable.", {
+      prestataire: prestataire.id,
+      reference: evenement.idPrestataire,
+    });
+    return NextResponse.json({ error: "Montant ou devise manquant dans la notification." }, { status: 422 });
+  }
 
-  const { data: trouvees, error: erreurFacture } = await supabase
+  const supabase = getAdminClient();
+  let requeteFacture = supabase
     .from("billing_invoices")
-    .select("id,number,status,amount_cents,currency,issued_at,provider_invoice_ref")
-    .or(filtres.join(","))
-    .limit(1);
+    .select("id,number,status,amount_cents,currency,issued_at,provider_invoice_ref");
+
+  // Le numéro client est une référence unique à notre facture. Ne pas joindre
+  // ce filtre par OR à l'identifiant du prestataire : une collision entre les
+  // deux domaines de références pourrait rapprocher un paiement à la mauvaise
+  // facture. Sans numéro client, la référence prestataire doit désigner une
+  // seule facture.
+  if (referenceFacture) {
+    requeteFacture = requeteFacture.eq("number", referenceFacture);
+  } else if (referenceEvenement) {
+    requeteFacture = requeteFacture.eq("provider_invoice_ref", referenceEvenement);
+  }
+
+  const { data: trouvees, error: erreurFacture } = await requeteFacture.limit(2);
 
   if (erreurFacture) {
     console.error("[mgs-billing] Rapprochement de la facture impossible.", erreurFacture.message);
     return NextResponse.json({ error: "Service momentanément indisponible" }, { status: 503 });
   }
 
-  // Une reference de session peut avoir servi a plusieurs factures : on prend
-  // la premiere trouvee plutot que d'echouer sur une ambiguite.
+  if (trouvees && trouvees.length > 1) {
+    console.error("[mgs-billing] Référence prestataire associée à plusieurs factures.", {
+      prestataire: prestataire.id,
+      reference: evenement.idPrestataire,
+    });
+    return NextResponse.json({ error: "Référence de paiement ambiguë." }, { status: 409 });
+  }
+
   const facture = (trouvees?.[0] as LigneFacture | undefined) ?? null;
   if (!facture) {
     // La notification est authentique mais ne correspond a aucune facture. On

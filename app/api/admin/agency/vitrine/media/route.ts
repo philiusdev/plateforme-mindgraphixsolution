@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 const LIMITE_FICHIER = 5 * 1024 * 1024;
@@ -15,7 +15,7 @@ const FORMATS = {
 } as const;
 
 export async function POST(request: Request) {
-  const autorisation = await requirePlatformAdmin(request, "admin");
+  const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
 
   let donnees: FormData;

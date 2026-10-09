@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  brancheDeveloppementValide,
+  cheminSensible,
+  cheminValide,
+  masquerSecrets,
+  verifierVariablesPreview,
+} from "../lib/github-source-safety.ts";
+import { masquerSortieRunner } from "../lib/masquer-secrets.mjs";
+
+test("path validation rejects traversal and control characters", () => {
+  assert.equal(cheminValide(""), true);
+  assert.equal(cheminValide("src/pages/home page.tsx"), true);
+  assert.equal(cheminValide("../.env"), false);
+  assert.equal(cheminValide("src/../../secrets"), false);
+  assert.equal(cheminValide("src\\..\\secrets"), false);
+  assert.equal(cheminValide("src/\u0000file.ts"), false);
+});
+
+test("sensitive files and credential directories are excluded", () => {
+  for (const path of [
+    ".env.production",
+    "config/.aws/credentials",
+    "cert.pem",
+    "src/id_rsa",
+    "config/secrets.json",
+    "terraform.tfstate",
+  ]) {
+    assert.equal(cheminSensible(path), true, `${path} should be hidden`);
+  }
+  assert.equal(cheminSensible("src/components/home.tsx"), false);
+});
+
+test("development branches must be scoped to the exact site", () => {
+  const siteId = "123e4567-e89b-12d3-a456-426614174000";
+  assert.equal(brancheDeveloppementValide(siteId, `mgs/development/${siteId}/a1b2c3d4`), true);
+  assert.equal(brancheDeveloppementValide(siteId, "main"), false);
+  assert.equal(brancheDeveloppementValide(siteId, `mgs/development/other-site/a1b2c3d4`), false);
+  assert.equal(brancheDeveloppementValide(siteId, `mgs/development/${siteId}/../main`), false);
+});
+
+test("preview environments allow public/system values but reject sensitive values", () => {
+  assert.equal(verifierVariablesPreview([
+    { key: "MGS_SITE_ID", type: "plain", target: ["production", "preview", "development"] },
+    { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", type: "encrypted", target: ["preview"] },
+    { key: "VERCEL_URL", type: "system", target: ["preview", "development"] },
+    { key: "MGS_SITE_SECRET", type: "encrypted", target: ["production"] },
+  ]), "safe");
+  assert.equal(verifierVariablesPreview([
+    { key: "MGS_SITE_SECRET", type: "encrypted", target: ["production", "preview"] },
+  ]), "unsafe");
+  assert.equal(verifierVariablesPreview([
+    { key: "PAYMENT_API_KEY", type: "encrypted", target: ["development"] },
+  ]), "unsafe");
+  assert.equal(verifierVariablesPreview([
+    { key: "DATABASE_URL", type: "plain", target: ["production"] },
+  ]), "safe");
+  assert.equal(verifierVariablesPreview([{ key: "UNKNOWN", type: "encrypted" }]), "unknown");
+  assert.equal(verifierVariablesPreview(null), "unknown");
+});
+
+test("high confidence credentials and secret assignments are masked", () => {
+  const source = [
+    'STRIPE_SECRET_KEY = "sk_test_0123456789abcdef"',
+    "GITHUB_TOKEN=github_pat_abcdefghijklmnopqrstuvwxyz123456",
+    "DATABASE_URL=postgres://user:private-pass@example.invalid/database # local",
+    "DATABASE_URL=process.env.DATABASE_URL",
+    "const ordinaryCode = true;",
+    "-----BEGIN RSA PRIVATE KEY-----",
+    "sensitive key body",
+    "-----END RSA PRIVATE KEY-----",
+  ].join("\n");
+
+  const result = masquerSecrets(source);
+  assert.equal(result.contenu.includes("sk_test_0123456789abcdef"), false);
+  assert.equal(result.contenu.includes("github_pat_abcdefghijklmnopqrstuvwxyz123456"), false);
+  assert.equal(result.contenu.includes("private-pass"), false);
+  assert.match(result.contenu, /DATABASE_URL=process\.env\.DATABASE_URL/);
+  assert.equal(result.contenu.includes("sensitive key body"), false);
+  assert.match(result.contenu, /const ordinaryCode = true;/);
+  assert.ok(result.masquages >= 3);
+});
+
+test("runner output masks bearer tokens and recognized credentials", () => {
+  const output = masquerSortieRunner(
+    "Authorization: Bearer abc.def_123\ngithub_pat_abcdefghijklmnopqrstuvwxyz123456",
+  );
+  assert.equal(output.contenu.includes("abc.def_123"), false);
+  assert.equal(output.contenu.includes("github_pat_abcdefghijklmnopqrstuvwxyz123456"), false);
+  assert.equal(output.masquages, 2);
+});

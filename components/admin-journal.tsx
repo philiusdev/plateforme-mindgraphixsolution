@@ -150,6 +150,7 @@ const LIBELLES_ACTION: Record<string, string> = {
   enregistrement_modifie: "Enregistrement modifié",
   demande_statut_changee: "Statut de demande de devis modifié",
   ticket_statut_change: "Statut de ticket modifié",
+  ticket_triage_modifie: "Priorité ou attribution du ticket modifiée",
   offre_creee: "Offre créée",
   offre_modifiee: "Offre modifiée",
   annonce_creee: "Annonce créée",
@@ -200,6 +201,12 @@ const LIBELLES_VALEUR: Record<string, Record<string, string>> = {
     superadmin: "super-administration",
     admin: "exploitation",
     lecture: "lecture seule",
+  },
+  priority: {
+    urgent: "urgent",
+    high: "élevée",
+    normal: "normale",
+    low: "basse",
   },
 };
 

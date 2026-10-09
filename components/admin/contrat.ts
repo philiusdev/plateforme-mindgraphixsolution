@@ -23,6 +23,7 @@
  */
 
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
+import type { PermissionAdministration } from "@/lib/permissions-administration";
 
 import type { AgencyOffer } from "../admin-agency";
 import type { Facturation } from "../admin-billing";
@@ -82,7 +83,8 @@ export type ClientTenant = Pick<Tenant, "id" | "name" | "status">;
 export type Ticket = {
   id: string; site_id: string; site_name: string; requester_name: string;
   requester_email: string; category: string; subject: string; message: string;
-  status: string; created_at: string;
+  status: string; priority: "urgent" | "high" | "normal" | "low";
+  assigned_to: string | null; created_at: string;
 };
 
 export type Announcement = {
@@ -222,7 +224,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 
 export type Tab =
   | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
-  | "admins" | "billing" | "client_activity" | "journal" | "registre";
+  | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -241,6 +243,7 @@ export const TABS: { id: Tab; label: string }[] = [
   { id: "admins", label: "Administration · Accès clients" },
   { id: "client_activity", label: "Clients · Activité" },
   { id: "journal", label: "Suivi · Journal" },
+  { id: "security", label: "Sécurité · Accès API" },
   { id: "registre", label: "Sécurité · Registre" },
 ];
 
@@ -255,9 +258,18 @@ export const TABS: { id: Tab; label: string }[] = [
  * Le journal n'a pas cette limite : `lecture` a le droit de voir ce qui s'est
  * passe, y compris ce que les autres ont fait. C'est meme sa raison d'etre.
  */
-export const NIVEAU_PAR_ONGLET: Partial<Record<Tab, NiveauAdministration>> = {
-  vitrine: "admin",
-  registre: "superadmin",
+export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration>> = {
+  sites: "sites.view",
+  support: "support.view",
+  commerce: "clients.view",
+  vitrine: "agency.manage",
+  announcements: "announcements.view",
+  billing: "billing.view",
+  admins: "clients.view",
+  client_activity: "analytics.view",
+  journal: "audit.view",
+  security: "security.view",
+  registre: "platform_admins.manage",
 };
 
 /**
@@ -282,13 +294,14 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   billing: ["tenants", "billing"],
   admins: ["tenants"],
   agency: ["offres"],
-  // `journal` et `registre` n'ont AUCUNE section : ils ne lisent pas
+  // `journal`, `security` et `registre` n'ont AUCUNE section : ils ne lisent pas
   // `/api/admin`, ils ont leur propre route (`/api/admin/journal`,
-  // `/api/admin/registre`) et donc leur propre pagination. Les inscrire ici
-  // ferait relire la plateforme entiere pour ouvrir un panneau qui ne s'en sert
-  // pas.
+  // `/api/admin/securite`, `/api/admin/registre`) et donc leurs propres
+  // lectures. Les inscrire ici ferait relire la plateforme entière pour ouvrir
+  // un panneau qui ne s'en sert pas.
   journal: [],
   registre: [],
+  security: [],
   client_activity: [],
 };
 

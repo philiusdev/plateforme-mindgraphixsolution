@@ -1,0 +1,327 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { roleAutorisePermission } from "@/lib/permissions-administration";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { getAdminClient } from "@/lib/supabase-admin";
+
+const parametres = z.object({ site_id: z.string().uuid() });
+const DEPLOIS_MAX = 10;
+const BRANCHES_MAX = 100;
+const PULLS_MAX = 10;
+const DELAI_REQUETE_MS = 8_000;
+
+type GitHubRepository = {
+  default_branch?: unknown;
+  html_url?: unknown;
+};
+
+type GitHubBranch = {
+  name?: unknown;
+  commit?: { sha?: unknown } | null;
+};
+
+type GitHubPullRequest = {
+  number?: unknown;
+  title?: unknown;
+  html_url?: unknown;
+  draft?: unknown;
+};
+
+type GitHubCommit = {
+  sha?: unknown;
+  html_url?: unknown;
+  commit?: { message?: unknown; author?: { date?: unknown } | null } | null;
+};
+
+type VercelDeployment = {
+  uid?: unknown;
+  url?: unknown;
+  state?: unknown;
+  readyState?: unknown;
+  target?: unknown;
+  createdAt?: unknown;
+  meta?: { githubCommitSha?: unknown; githubCommitRef?: unknown } | null;
+};
+
+async function githubJson<T>(path: string, token: string): Promise<T> {
+  const response = await fetch(`https://api.github.com${path}`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+  });
+  if (!response.ok) throw new Error(`GitHub status ${response.status}`);
+  return await response.json() as T;
+}
+
+async function vercelJson<T>(url: URL, token: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+  });
+  if (!response.ok) throw new Error(`Vercel status ${response.status}`);
+  return await response.json() as T;
+}
+
+function repoParts(value: string): { owner: string; repo: string } | null {
+  const morceaux = value.split("/");
+  if (
+    morceaux.length !== 2 ||
+    !morceaux.every((morceau) => /^[A-Za-z0-9_.-]+$/.test(morceau))
+  ) return null;
+  return { owner: morceaux[0], repo: morceaux[1] };
+}
+
+function urlGitHub(valeur: unknown, owner: string, repo: string, numero: number): string {
+  if (typeof valeur === "string") {
+    try {
+      const url = new URL(valeur);
+      if (url.protocol === "https:" && url.hostname === "github.com") return url.toString();
+    } catch {
+      // Le lien fourni par l'API reste non fiable; construire un lien sûr ci-dessous.
+    }
+  }
+  return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull/${numero}`;
+}
+
+function urlCommitGitHub(valeur: unknown, owner: string, repo: string, sha: string): string {
+  if (typeof valeur === "string") {
+    try {
+      const url = new URL(valeur);
+      if (url.protocol === "https:" && url.hostname === "github.com") return url.toString();
+    } catch {
+      // Le lien fourni par l'API reste non fiable; construire un lien sûr ci-dessous.
+    }
+  }
+  return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commit/${encodeURIComponent(sha)}`;
+}
+
+function urlDeploiement(valeur: string): string | null {
+  try {
+    const url = new URL(`https://${valeur}`);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      (url.hostname !== "vercel.app" && !url.hostname.endsWith(".vercel.app"))
+    ) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export async function GET(request: Request) {
+  const authorization = await requirePlatformPermission(request, "development.view");
+  if ("response" in authorization) return authorization.response;
+  if (
+    !roleAutorisePermission(authorization.role, "github.view") ||
+    !roleAutorisePermission(authorization.role, "vercel.view")
+  ) {
+    return NextResponse.json({ error: "Accès GitHub/Vercel refusé." }, { status: 403 });
+  }
+
+  const parsed = parametres.safeParse({
+    site_id: new URL(request.url).searchParams.get("site_id"),
+  });
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Identifiant de site invalide." }, { status: 400 });
+  }
+
+  const admin = getAdminClient();
+  const { data: site, error: erreurSite } = await admin
+    .from("sites")
+    .select("id,name,github_repository,vercel_project_id,deployment_status,url")
+    .eq("id", parsed.data.site_id)
+    .maybeSingle();
+  if (erreurSite) {
+    console.error("[mgs-integrations] Lecture du site impossible.", erreurSite.message);
+    return NextResponse.json({ error: "Les intégrations du site sont indisponibles." }, { status: 503 });
+  }
+  if (!site) return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
+
+  const config = {
+    githubToken: process.env.MGS_GITHUB_TOKEN?.trim(),
+    githubOwner: process.env.MGS_GITHUB_OWNER?.trim(),
+    vercelToken: process.env.MGS_VERCEL_TOKEN?.trim(),
+    vercelTeamId: process.env.MGS_VERCEL_TEAM_ID?.trim(),
+  };
+  const repository = typeof site.github_repository === "string"
+    ? repoParts(site.github_repository)
+    : null;
+  const github = { configured: Boolean(config.githubToken), repository: null as null | {
+    name: string;
+    url: string;
+    default_branch: string | null;
+    branches: { name: string; commit: string | null }[];
+    commits: { sha: string; message: string; url: string; committed_at: string | null }[];
+    pull_requests: { number: number; title: string; url: string; draft: boolean }[];
+  }, error: null as string | null };
+  const vercel = { configured: Boolean(config.vercelToken), project_id: site.vercel_project_id, deployments: [] as {
+    id: string;
+    url: string;
+    status: string;
+    target: string | null;
+    created_at: number | null;
+    commit: string | null;
+    branch: string | null;
+  }[], error: null as string | null, history: [] as {
+    event_id: string;
+    event_type: string;
+    deployment_id: string;
+    status: string;
+    target: string | null;
+    created_at: string;
+  }[], history_error: null as string | null };
+
+  const requests: Promise<void>[] = [];
+  requests.push((async () => {
+    try {
+      const { data, error } = await admin
+        .from("vercel_deployment_events")
+        .select("event_id,event_type,deployment_id,status,target,created_at")
+        .eq("site_id", site.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) {
+        console.error("[mgs-integrations] Lecture de l'historique Vercel impossible.", error.code);
+        vercel.history_error = "L’historique Vercel n’est pas disponible.";
+        return;
+      }
+      vercel.history = data.map((event) => ({
+        event_id: event.event_id,
+        event_type: event.event_type,
+        deployment_id: event.deployment_id,
+        status: event.status,
+        target: event.target,
+        created_at: event.created_at,
+      }));
+    } catch (error) {
+      console.error("[mgs-integrations] Lecture de l'historique Vercel impossible.", error);
+      vercel.history_error = "L’historique Vercel n’est pas disponible.";
+    }
+  })());
+  if (!repository) {
+    github.error = "Aucun dépôt GitHub valide n’est associé à ce site.";
+  } else if (!config.githubToken) {
+    github.error = "L’intégration GitHub n’est pas configurée côté serveur.";
+  } else {
+    requests.push((async () => {
+      try {
+        const base = `/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.repo)}`;
+        const [repo, branches, pulls, commits] = await Promise.all([
+          githubJson<GitHubRepository>(base, config.githubToken!),
+          githubJson<GitHubBranch[]>(`${base}/branches?per_page=${BRANCHES_MAX}`, config.githubToken!),
+          githubJson<GitHubPullRequest[]>(`${base}/pulls?state=open&per_page=${PULLS_MAX}`, config.githubToken!),
+          githubJson<GitHubCommit[]>(`${base}/commits?per_page=${PULLS_MAX}`, config.githubToken!),
+        ]);
+        const defaultBranch = typeof repo.default_branch === "string" ? repo.default_branch : null;
+        github.repository = {
+          name: site.github_repository,
+          url: `https://github.com/${site.github_repository}`,
+          default_branch: defaultBranch,
+          branches: Array.isArray(branches) ? branches.flatMap((branch) =>
+            typeof branch.name === "string"
+              ? [{ name: branch.name, commit: typeof branch.commit?.sha === "string" ? branch.commit.sha.slice(0, 12) : null }]
+              : [],
+          ) : [],
+          commits: Array.isArray(commits) ? commits.flatMap((commit) => {
+            if (typeof commit.sha !== "string") return [];
+            const message = typeof commit.commit?.message === "string"
+              ? commit.commit.message.split("\n", 1)[0].slice(0, 300)
+              : "(message indisponible)";
+            const committedAt = typeof commit.commit?.author?.date === "string" &&
+              Number.isFinite(Date.parse(commit.commit.author.date))
+              ? new Date(commit.commit.author.date).toISOString()
+              : null;
+            return [{
+              sha: commit.sha.slice(0, 12),
+              message,
+              url: urlCommitGitHub(commit.html_url, repository.owner, repository.repo, commit.sha),
+              committed_at: committedAt,
+            }];
+          }) : [],
+          pull_requests: Array.isArray(pulls) ? pulls.flatMap((pull) =>
+            typeof pull.number === "number" && typeof pull.title === "string"
+              ? [{
+                  number: pull.number,
+                  title: pull.title,
+                  url: urlGitHub(pull.html_url, repository.owner, repository.repo, pull.number),
+                  draft: pull.draft === true,
+                }]
+              : [],
+          ) : [],
+        };
+      } catch (error) {
+        console.error("[mgs-integrations] Lecture GitHub impossible.", error);
+        github.error = "GitHub ne peut pas fournir l’état de ce dépôt.";
+      }
+    })());
+  }
+
+  if (!site.vercel_project_id) {
+    vercel.error = "Aucun projet Vercel n’est associé à ce site.";
+  } else if (!config.vercelToken) {
+    vercel.error = "L’intégration Vercel n’est pas configurée côté serveur.";
+  } else {
+    requests.push((async () => {
+      try {
+        const url = new URL("https://api.vercel.com/v6/deployments");
+        url.searchParams.set("projectId", site.vercel_project_id);
+        url.searchParams.set("limit", String(DEPLOIS_MAX));
+        if (config.vercelTeamId) url.searchParams.set("teamId", config.vercelTeamId);
+        const resultat = await vercelJson<{ deployments?: VercelDeployment[] }>(url, config.vercelToken!);
+        vercel.deployments = Array.isArray(resultat.deployments)
+          ? resultat.deployments.flatMap((deployment) => {
+              if (typeof deployment.url !== "string") return [];
+              const deploymentUrl = urlDeploiement(deployment.url);
+              if (!deploymentUrl) return [];
+              return [{
+                id: typeof deployment.uid === "string" ? deployment.uid : deployment.url,
+                url: deploymentUrl,
+                status: typeof deployment.readyState === "string"
+                  ? deployment.readyState
+                  : typeof deployment.state === "string" ? deployment.state : "UNKNOWN",
+                target: typeof deployment.target === "string" ? deployment.target : null,
+                created_at: typeof deployment.createdAt === "number" ? deployment.createdAt : null,
+                commit: typeof deployment.meta?.githubCommitSha === "string"
+                  ? deployment.meta.githubCommitSha.slice(0, 12)
+                  : null,
+                branch: typeof deployment.meta?.githubCommitRef === "string"
+                  ? deployment.meta.githubCommitRef
+                  : null,
+              }];
+            })
+          : [];
+      } catch (error) {
+        console.error("[mgs-integrations] Lecture Vercel impossible.", error);
+        vercel.error = "Vercel ne peut pas fournir l’état des déploiements.";
+      }
+    })());
+  }
+
+  await Promise.all(requests);
+  const indisponibles = [github.error, vercel.error].filter(Boolean);
+  return NextResponse.json(
+    {
+      site: { id: site.id, name: site.name, url: site.url, deployment_status: site.deployment_status },
+      github,
+      vercel,
+      limitations: {
+        source_editing: false,
+        terminal: false,
+        production_deploy: false,
+        message: "Cette vue est en lecture seule. Le code s’exécute dans les environnements GitHub/Vercel, jamais sur le serveur MGS.",
+      },
+    },
+    {
+      status: indisponibles.length === 2 ? 503 : 200,
+      headers: { "Cache-Control": "no-store, private" },
+    },
+  );
+}

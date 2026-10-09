@@ -12,7 +12,7 @@ import {
 } from "@/lib/agency-shared-contract";
 import { premierMessage, texteSaisi } from "@/lib/agency-validation";
 import { journaliserAction } from "@/lib/admin-journal";
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -240,7 +240,7 @@ export async function GET(request: Request) {
   // Lecture au niveau `lecture` : voir un catalogue de formules et savoir
   // combien d'espaces il porte n'est pas une ecriture. Le `PATCH`, lui, exige
   // `admin`, parce que modifier un prix engage l'argent d'un client.
-  const autorisation = await requirePlatformAdmin(request, "lecture");
+  const autorisation = await requirePlatformPermission(request, "billing.view");
   if ("response" in autorisation) return autorisation.response;
 
   const supabase = getAdminClient();
@@ -508,7 +508,7 @@ async function lireFormulePourEcriture(
  * administrateur qui voit 503 sait qu'il doit reessayer plus tard.
  */
 export async function PATCH(request: Request) {
-  const autorisation = await requirePlatformAdmin(request, "admin");
+  const autorisation = await requirePlatformPermission(request, "billing.manage");
   if ("response" in autorisation) return autorisation.response;
 
   const acteur = autorisation.email.trim();

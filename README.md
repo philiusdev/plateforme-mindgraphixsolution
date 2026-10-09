@@ -6,6 +6,7 @@ Back-office central. Les routes `/api/v1/*` exigent `X-Site-Key` et `Authorizati
 
 - [`DEPLOIEMENT-ET-SECRETS.md`](docs/DEPLOIEMENT-ET-SECRETS.md) — déploiement Vercel, variables d'environnement et rotation des secrets.
 - [`ETAT-DU-PROJET.md`](docs/ETAT-DU-PROJET.md) — état réel du projet, migrations et blocages.
+- [`AUDIT-ARCHITECTURE-MGS.md`](docs/AUDIT-ARCHITECTURE-MGS.md) — cartographie initiale des capacités, écarts et priorités d’architecture/sécurité.
 - [`APPLIQUER-MGS-ACCOUNT.md`](docs/APPLIQUER-MGS-ACCOUNT.md) — appliquer ou réappliquer le MGS Account sur le projet commun.
 
 ## Première connexion Supabase
