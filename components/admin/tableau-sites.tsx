@@ -117,10 +117,11 @@ type ResultatTerminal = {
 type FichierContexteAssistant = {
   path: string;
   content: string;
+  sha: string | null;
   siteId: string;
   branch: string;
 };
-type ChangementAssistant = { path: string; content: string; base: string };
+type ChangementAssistant = { path: string; content: string; base: string; sha: string | null };
 type PropositionAssistant = { summary: string; changes: ChangementAssistant[]; branch: string };
 type ConfigurationAssistant = { key: string; enabled: boolean; provider: string | null; error: boolean };
 
@@ -270,6 +271,14 @@ export function PanneauSites({
     brouillon.path === depot.path
     ? brouillon
     : null;
+  const brouillonsActifs = [
+    ...brouillonsConservesVue.filter((candidate) => candidate.branch === brancheDeveloppement),
+    ...(brouillonActuel &&
+    brouillonActuel.content !== brouillonActuel.base &&
+    brouillonActuel.branch === brancheDeveloppement
+      ? [brouillonActuel]
+      : []),
+  ].filter((candidate) => candidate.content !== candidate.base);
   const changementsAssistantCourants = propositionAssistant && propositionAssistant.branch === depot?.branch
     ? propositionAssistant.changes.filter((change) =>
         change.path === depot?.path && change.base === brouillonActuel?.content,
@@ -278,6 +287,9 @@ export function PanneauSites({
   const changementAssistantApplique = propositionAssistant?.changes.some((change) =>
     change.path === depot?.path && change.content === brouillonActuel?.content,
   ) ?? false;
+  const changementsAssistantApplicables = propositionAssistant?.changes.filter((change) =>
+    change.content !== change.base,
+  ).length ?? 0;
   const brouillonModifie = Boolean(brouillon && brouillon.content !== brouillon.base);
   const nouveauFichierModifie = nouveauFichier &&
     (Boolean(cheminNouveauFichier.trim()) || contenuNouveauFichier.length > 0);
@@ -541,6 +553,10 @@ export function PanneauSites({
       setNouveauFichier(false);
       setCheminNouveauFichier("");
       setContenuNouveauFichier("");
+      setPropositionAssistant(null);
+      setDemandeAssistant("");
+      setCheminContexteAssistant("");
+      setFichiersContexteAssistant([]);
       setVersionDepot((version) => version + 1);
     } catch (cause) {
       setErreurActionDepot(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être créé.");
@@ -549,7 +565,7 @@ export function PanneauSites({
     }
   }
 
-  async function ajouterContexteAssistant(path: string, content?: string) {
+  async function ajouterContexteAssistant(path: string) {
     if (!siteIntegrations || !brancheDeveloppement || !path.trim()) return;
     const chemin = path.trim();
     if (chemin === depot?.path) {
@@ -569,31 +585,33 @@ export function PanneauSites({
     }
     setErreurAssistant(null);
     try {
-      let contenu = content;
-      if (contenu === undefined) {
-        const query = new URLSearchParams({
-          site_id: siteIntegrations.id,
-          branch: brancheDeveloppement,
-          path: chemin,
-        });
-        const response = await fetch(`/api/admin/sites/files?${query}`, { cache: "no-store" });
-        const resultat = await response.json().catch(() => null) as ReponseDepot | { error?: string } | null;
-        if (!response.ok || !resultat || !("kind" in resultat) || resultat.kind !== "file") {
-          throw new Error(resultat && "error" in resultat && typeof resultat.error === "string"
-            ? resultat.error
-            : "Ce fichier ne peut pas être ajouté au contexte.");
-        }
-        if (resultat.read_only || resultat.secrets_masked > 0) {
-          throw new Error("Seuls les fichiers de développement sans secret détecté peuvent être ajoutés.");
-        }
-        contenu = resultat.content;
+      const query = new URLSearchParams({
+        site_id: siteIntegrations.id,
+        branch: brancheDeveloppement,
+        path: chemin,
+      });
+      const response = await fetch(`/api/admin/sites/files?${query}`, { cache: "no-store" });
+      const resultat = await response.json().catch(() => null) as ReponseDepot | { error?: string } | null;
+      if (!response.ok || !resultat || !("kind" in resultat) || resultat.kind !== "file") {
+        throw new Error(resultat && "error" in resultat && typeof resultat.error === "string"
+          ? resultat.error
+          : "Ce fichier ne peut pas être ajouté au contexte.");
       }
-      if (new TextEncoder().encode(contenu).byteLength > 24 * 1024 || contenu.includes("\0")) {
+      if (resultat.read_only || resultat.secrets_masked > 0) {
+        throw new Error("Seuls les fichiers de développement sans secret détecté peuvent être ajoutés.");
+      }
+      if (new TextEncoder().encode(resultat.content).byteLength > 24 * 1024 || resultat.content.includes("\0")) {
         throw new Error("Chaque fichier de contexte doit être du texte de 24 Kio maximum.");
       }
       setFichiersContexteAssistant((current) => [
         ...current,
-        { path: chemin, content: contenu, siteId: siteIntegrations.id, branch: brancheDeveloppement },
+        {
+          path: chemin,
+          content: resultat.content,
+          sha: resultat.sha,
+          siteId: siteIntegrations.id,
+          branch: brancheDeveloppement,
+        },
       ].slice(-20));
       setCheminContexteAssistant("");
     } catch (cause) {
@@ -621,8 +639,8 @@ export function PanneauSites({
           : file;
       });
     const contexte = [
-      ...fichiers.map(({ path, content }) => ({ path, content })),
-      { path: depot.path, content: brouillonActuel.content },
+      ...fichiers.map(({ path, content, sha }) => ({ path, content, sha })),
+      { path: depot.path, content: brouillonActuel.content, sha: brouillonActuel.sha },
     ];
     if (contexte.length > 5) {
       setErreurAssistant("Le contexte est limité à cinq fichiers.");
@@ -645,7 +663,7 @@ export function PanneauSites({
           site_id: siteIntegrations.id,
           branch: brancheDeveloppement,
           task: demandeAssistant.trim(),
-          files: contexte,
+          files: contexte.map(({ path, content }) => ({ path, content })),
           consent: true,
         }),
       });
@@ -658,11 +676,16 @@ export function PanneauSites({
         !response.ok ||
         typeof resultat?.summary !== "string" ||
         !Array.isArray(resultat.changes) ||
+        resultat.changes.length !== contexte.length ||
         !resultat.changes.every((change) =>
           change && typeof change === "object" &&
           typeof change.path === "string" &&
-          typeof change.content === "string",
-        )
+          typeof change.content === "string" &&
+          contexte.some((source) => source.path === change.path),
+        ) ||
+        new Set(resultat.changes.map((change) =>
+          change && typeof change === "object" && "path" in change ? change.path : null,
+        )).size !== contexte.length
       ) {
         throw new Error(typeof resultat?.error === "string"
           ? resultat.error
@@ -672,7 +695,7 @@ export function PanneauSites({
         summary: resultat.summary,
         changes: resultat.changes.map((change) => {
           const source = contexte.find((file) => file.path === change.path);
-          return { ...change, base: source?.content ?? "" };
+          return { ...change, base: source?.content ?? "", sha: source?.sha ?? null };
         }),
         branch: brancheDeveloppement,
       });
@@ -697,6 +720,51 @@ export function PanneauSites({
     }
     const changement = changementsAssistantCourants[0];
     setBrouillon({ ...brouillonActuel, content: changement.content });
+    setErreurAssistant(null);
+  }
+
+  function appliquerToutesLesPropositionsAssistant() {
+    if (!propositionAssistant || propositionAssistant.branch !== brancheDeveloppement) {
+      setErreurAssistant("La proposition n’est plus associée à la branche ouverte.");
+      return;
+    }
+    const changements = propositionAssistant.changes.filter((change) => change.content !== change.base);
+    const brouillons: BrouillonDepot[] = [];
+    for (const changement of changements) {
+      const source = changement.path === brouillonActuel?.path
+        ? brouillonActuel
+        : fichiersContexteCourants.find((file) => file.path === changement.path);
+      const brouillonExistant = brouillonsConserves.current.get(
+        `${siteIntegrations?.id}:${propositionAssistant.branch}:${changement.path}`,
+      );
+      const contenuActuel = brouillonExistant?.content ?? source?.content;
+      if (!source || contenuActuel !== changement.base) {
+        setErreurAssistant(`Le fichier ${changement.path} a changé depuis la proposition. Rechargez le contexte et recommencez.`);
+        return;
+      }
+      brouillons.push({
+        branch: propositionAssistant.branch,
+        path: changement.path,
+        base: changement.base,
+        content: changement.content,
+        sha: brouillonExistant?.sha ?? source.sha,
+      });
+    }
+    if (!brouillons.length) {
+      setErreurAssistant("La proposition ne contient aucun changement à appliquer.");
+      return;
+    }
+    for (const candidat of brouillons) {
+      if (candidat.path === brouillonActuel?.path) {
+        setBrouillon(candidat);
+      } else if (siteIntegrations) {
+        const cle = `${siteIntegrations.id}:${candidat.branch}:${candidat.path}`;
+        const conserves = new Map(brouillonsConserves.current);
+        conserves.set(cle, candidat);
+        brouillonsConserves.current = conserves;
+        setBrouillonsConservesVue([...conserves.values()]);
+      }
+    }
     setErreurAssistant(null);
   }
 
@@ -761,6 +829,10 @@ export function PanneauSites({
       const resultat = await response.json().catch(() => null) as { commit_url?: string | null; error?: string } | null;
       if (!response.ok) throw new Error(resultat?.error ?? "Le commit de développement n’a pas pu être créé.");
       setCommitCree(resultat?.commit_url ?? "Commit créé sur la branche de développement.");
+      setPropositionAssistant(null);
+      setDemandeAssistant("");
+      setCheminContexteAssistant("");
+      setFichiersContexteAssistant([]);
       setVersionDepot((version) => version + 1);
     } catch (cause) {
       setErreurActionDepot(cause instanceof Error ? cause.message : "Le commit de développement n’a pas pu être créé.");
@@ -768,6 +840,60 @@ export function PanneauSites({
       setActionDepot(false);
     }
 
+  }
+
+  async function enregistrerTousLesBrouillons() {
+    if (!siteIntegrations || !brancheDeveloppement || actionDepot) return;
+    if (brouillonsActifs.length < 2 || brouillonsActifs.length > 5) {
+      setErreurActionDepot("Le commit groupé accepte de deux à cinq fichiers modifiés.");
+      return;
+    }
+    if (brouillonsActifs.some((candidate) => !candidate.sha)) {
+      setErreurActionDepot("Un fichier n’a pas de version Git vérifiable. Enregistrez-le séparément après l’avoir rechargé.");
+      return;
+    }
+    const chemins = brouillonsActifs.map((candidate) => candidate.path);
+    const message = messageCommit.trim() || `Mise à jour de ${chemins.length} fichiers`;
+    if (!window.confirm(
+      `Créer un seul commit sur la branche de développement ${brancheDeveloppement} pour ces fichiers ?\n\n${chemins.map((path) => `- ${path}`).join("\n")}\n\nLa branche de production ne sera pas modifiée.`,
+    )) return;
+    setActionDepot(true);
+    setErreurActionDepot(null);
+    setCommitCree(null);
+    setPullRequestCree(null);
+    try {
+      const response = await fetch("/api/admin/sites/files", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          site_id: siteIntegrations.id,
+          action: "commit_files",
+          branch: brancheDeveloppement,
+          message,
+          files: brouillonsActifs.map(({ path, content, sha }) => ({ path, content, sha })),
+        }),
+      });
+      const resultat = await response.json().catch(() => null) as {
+        commit_url?: string;
+        error?: string;
+      } | null;
+      if (!response.ok || typeof resultat?.commit_url !== "string") {
+        throw new Error(resultat?.error ?? "Le commit groupé n’a pas pu être créé.");
+      }
+      setCommitCree(resultat.commit_url);
+      viderBrouillonsConserves();
+      setBrouillon(null);
+      setPropositionAssistant(null);
+      setDemandeAssistant("");
+      setErreurAssistant(null);
+      setCheminContexteAssistant("");
+      setFichiersContexteAssistant([]);
+      setVersionDepot((version) => version + 1);
+    } catch (cause) {
+      setErreurActionDepot(cause instanceof Error ? cause.message : "Le commit groupé n’a pas pu être créé.");
+    } finally {
+      setActionDepot(false);
+    }
   }
 
   async function chargerLogsDeploiement() {
@@ -1740,6 +1866,15 @@ export function PanneauSites({
                             <div className={styles.assistantProposition}>
                               <strong>Proposition</strong>
                               <p>{propositionAssistant.summary}</p>
+                              {changementsAssistantApplicables > 1 ? (
+                                <button
+                                  className="ui-bouton-fantome"
+                                  type="button"
+                                  onClick={appliquerToutesLesPropositionsAssistant}
+                                >
+                                  Appliquer les {changementsAssistantApplicables} fichiers aux brouillons locaux
+                                </button>
+                              ) : null}
                               <ul>
                                 {propositionAssistant.changes.map((change) => (
                                   <li key={change.path}>
@@ -1839,6 +1974,23 @@ export function PanneauSites({
                       >
                         {actionDepot ? "Enregistrement…" : "Vérifier le diff et créer un commit"}
                       </button>
+                      {brouillonsActifs.length > 1 ? (
+                        <div className={styles.assistantContexte}>
+                          <strong>{brouillonsActifs.length} fichiers modifiés conservés sur cette branche</strong>
+                          {brouillonsActifs.length <= 5 ? (
+                            <button
+                              className="ui-bouton-fantome"
+                              type="button"
+                              disabled={actionDepot}
+                              onClick={() => void enregistrerTousLesBrouillons()}
+                            >
+                              Créer un seul commit pour les {brouillonsActifs.length} fichiers
+                            </button>
+                          ) : (
+                            <p>Le commit groupé est limité à cinq fichiers. Enregistrez les fichiers séparément.</p>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                   ) : (
                     <pre className={styles.codeDepot}><code>{depot.content}</code></pre>

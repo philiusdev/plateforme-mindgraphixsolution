@@ -13,6 +13,12 @@ import {
 } from "@/lib/github-source-safety";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import {
+  creerEntreesArbreCommit,
+  FICHIERS_COMMIT_MAX,
+  TAILLE_COMMIT_TOTAL_MAX,
+  verifierFichiersCommit,
+} from "@/services/site-multi-file-commit";
 
 const parametres = z.object({
   site_id: z.string().uuid(),
@@ -24,14 +30,20 @@ const TAILLE_FICHIER_MAX = 512 * 1024;
 const ENTREES_MAX = 500;
 const BRANCHES_PAR_SITE_MAX = 10;
 const BRANCHE_DEV = (siteId: string) => `mgs/development/${siteId}/`;
-const CORPS_MUTATION_MAX = TAILLE_FICHIER_MAX * 3 + 65_536;
+const CORPS_MUTATION_MAX = TAILLE_COMMIT_TOTAL_MAX * 6 + 65_536;
 
 const mutationBranche = z.object({
   site_id: z.string().uuid(),
-  action: z.enum(["create_branch", "create_pull_request"]).optional().default("create_branch"),
+  action: z.enum(["create_branch", "create_pull_request", "commit_files"]).optional().default("create_branch"),
   branch: z.string().min(1).max(200).optional(),
   title: z.string().trim().min(3).max(120).optional(),
   body: z.string().max(2_000).optional(),
+  message: z.string().trim().min(3).max(120).regex(/^[^\r\n\u0000-\u001f\u007f]+$/).optional(),
+  files: z.array(z.object({
+    path: z.string().min(1).max(1_500),
+    content: z.string().max(TAILLE_FICHIER_MAX),
+    sha: z.string().regex(/^[a-f0-9]{40}$/i),
+  }).strict()).min(1).max(FICHIERS_COMMIT_MAX).optional(),
 });
 const mutationFichier = z.object({
   site_id: z.string().uuid(),
@@ -288,7 +300,7 @@ export async function POST(request: Request) {
   }
   let raw: string | null;
   try {
-    raw = await lireCorpsLimite(request, 8_192);
+    raw = await lireCorpsLimite(request, CORPS_MUTATION_MAX);
   } catch {
     return NextResponse.json({ error: "Le corps de la requête n’est pas un texte UTF-8 valide." }, { status: 400 });
   }
@@ -383,6 +395,139 @@ export async function POST(request: Request) {
         number: pull.number,
         url: pullUrl,
         merged: false,
+      }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
+    }
+    if (parsed.data.action === "commit_files") {
+      const { branch, message, files } = parsed.data;
+      if (
+        !branch ||
+        !brancheDeveloppementValide(parsed.data.site_id, branch) ||
+        branch === repo.default_branch ||
+        !message ||
+        !files
+      ) {
+        return NextResponse.json({ error: "Branche ou lot de fichiers invalide." }, { status: 400 });
+      }
+      const validation = verifierFichiersCommit(files);
+      if (!validation.valid) {
+        return NextResponse.json({ error: validation.message }, { status: validation.status });
+      }
+
+      const branchRef = encodeURIComponent(`heads/${branch}`);
+      const branchHead = await githubJson<{ object?: { sha?: unknown } }>(
+        new URL(`${depot.base}/git/ref/${branchRef}`),
+        token,
+      );
+      const parentSha = branchHead.object?.sha;
+      if (typeof parentSha !== "string" || !/^[a-f0-9]{40}$/i.test(parentSha)) {
+        return NextResponse.json({ error: "La branche de développement est introuvable." }, { status: 409 });
+      }
+
+      const fichiersActuels = await Promise.all(files.map(async (file) => {
+        const endpoint = new URL(`${depot.base}/contents/${apiPath(file.path)}`);
+        endpoint.searchParams.set("ref", branch);
+        const response = await fetch(endpoint, {
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: ["Bearer", token].join(" "),
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+        });
+        if (response.ok) {
+          const actuel = await response.json() as GitHubEntry;
+          if (actuel.type !== "file" || actuel.path !== file.path || typeof actuel.sha !== "string") {
+            throw new Error("GitHub returned a non-regular file");
+          }
+          return actuel.sha;
+        }
+        if (response.status === 404) {
+          await response.body?.cancel();
+          return null;
+        }
+        await response.body?.cancel();
+        throw new Error(`GitHub status ${response.status}`);
+      }));
+      if (fichiersActuels.some((sha, index) => sha !== files[index].sha)) {
+        return NextResponse.json({
+          error: "Un ou plusieurs fichiers ont changé dans GitHub. Rechargez les fichiers avant de réessayer.",
+        }, { status: 409 });
+      }
+
+      const parentCommit = await githubJson<{ tree?: { sha?: unknown } }>(
+        new URL(`${depot.base}/git/commits/${encodeURIComponent(parentSha)}`),
+        token,
+      );
+      const baseTree = parentCommit.tree?.sha;
+      if (typeof baseTree !== "string" || !/^[a-f0-9]{40}$/i.test(baseTree)) {
+        throw new Error("GitHub did not return a valid base tree");
+      }
+      const tree = await githubJson<{ sha?: unknown }>(
+        new URL(`${depot.base}/git/trees`),
+        token,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            base_tree: baseTree,
+            tree: creerEntreesArbreCommit(files),
+          }),
+        },
+      );
+      if (typeof tree.sha !== "string" || !/^[a-f0-9]{40}$/i.test(tree.sha)) {
+        throw new Error("GitHub did not return a valid tree");
+      }
+      const commit = await githubJson<{ sha?: unknown }>(
+        new URL(`${depot.base}/git/commits`),
+        token,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            tree: tree.sha,
+            parents: [parentSha],
+          }),
+        },
+      );
+      if (typeof commit.sha !== "string" || !/^[a-f0-9]{40}$/i.test(commit.sha)) {
+        throw new Error("GitHub did not return a valid commit");
+      }
+      try {
+        await githubJson(
+          new URL(`${depot.base}/git/refs/${apiPath(`heads/${branch}`)}`),
+          token,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sha: commit.sha, force: false }),
+          },
+        );
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          (error.message === "GitHub status 409" || error.message === "GitHub status 422")
+        ) {
+          return NextResponse.json({
+            error: "La branche a avancé pendant la création du commit. Rechargez les fichiers et recommencez.",
+          }, { status: 409 });
+        }
+        throw error;
+      }
+
+      await journaliserAction(getAdminClient(), authorization.email, {
+        action: "fichiers_developpement_commites",
+        cible: "sites",
+        cible_id: parsed.data.site_id,
+        apres: { branche: branch, chemins: files.map((file) => file.path), sha: commit.sha },
+        detail: { message },
+      });
+      return NextResponse.json({
+        branch,
+        paths: files.map((file) => file.path),
+        sha: commit.sha,
+        commit_url: `https://github.com/${encodeURIComponent(depot.owner)}/${encodeURIComponent(depot.repo)}/commit/${encodeURIComponent(commit.sha)}`,
       }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
     }
     const branches = await githubJson<{ name?: unknown }[]>(

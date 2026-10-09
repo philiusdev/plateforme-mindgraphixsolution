@@ -83,7 +83,13 @@ inclus automatiquement; l'administrateur peut charger d'autres fichiers de la
 meme branche de developpement. Rien n'est envoye avant confirmation dans
 l'interface; les fichiers choisis et la demande sont transmis au fournisseur
 configure. Les changements sont presentes par fichier comme brouillons et ne
-sont jamais appliques, commites ou deployes sans action explicite.
+sont jamais appliques sans action explicite de l'administrateur. Il peut
+appliquer une proposition aux brouillons locaux, puis creer un commit atomique
+pour un maximum de cinq fichiers (512 Kio au total) sur la branche de
+developpement. Les chemins et secrets probables sont controles; chaque SHA est
+reverifie avant l'ecriture pour refuser les fichiers modifies entre-temps.
+Le commit n'atteint pas la branche de production et ne cree pas de pull request
+ni de deploiement automatique.
 
 L'assistant est desactive par defaut. Pour l'activer, renseigner cote serveur
 MGS `MGS_CODE_AGENT_PROVIDER`, `MGS_CODE_AGENT_MODEL` et
