@@ -9,13 +9,15 @@ export function configurationAgentCode(
   env?: Record<string, string | undefined>,
 ): ConfigurationAgentCode | null;
 
-export function extrairePropositionCode(value: unknown): {
+export function extrairePropositionCode(
+  value: unknown,
+  expectedPaths: string[],
+): {
   summary: string;
-  content: string;
+  changes: Array<{ path: string; content: string }>;
 } | null;
 
 export function creerMessagesAgentCode(input: {
-  path: string;
   task: string;
-  content: string;
+  files: Array<{ path: string; content: string }>;
 }): Array<{ role: "system" | "user"; content: string }>;

@@ -114,7 +114,9 @@ type ResultatTerminal = {
   network: "disabled";
   secrets_injected: false;
 };
-type PropositionAssistant = { summary: string; content: string; base: string; path: string; branch: string };
+type FichierContexteAssistant = { path: string; content: string };
+type ChangementAssistant = { path: string; content: string; base: string };
+type PropositionAssistant = { summary: string; changes: ChangementAssistant[]; branch: string };
 type ConfigurationAssistant = { key: string; enabled: boolean; provider: string | null; error: boolean };
 
 export type PropsPanneauSites = {
@@ -208,6 +210,7 @@ export function PanneauSites({
   const [titrePullRequest, setTitrePullRequest] = useState("");
   const [descriptionPullRequest, setDescriptionPullRequest] = useState("");
   const [actionDepot, setActionDepot] = useState(false);
+  const [brouillonsConservesVue, setBrouillonsConservesVue] = useState<BrouillonDepot[]>([]);
   const [erreurActionDepot, setErreurActionDepot] = useState<string | null>(null);
   const [commitCree, setCommitCree] = useState<string | null>(null);
   const [pullRequestCree, setPullRequestCree] = useState<{ url: string; existing: boolean } | null>(null);
@@ -217,6 +220,8 @@ export function PanneauSites({
   const [contenuNouveauFichier, setContenuNouveauFichier] = useState("");
   const [configurationAssistant, setConfigurationAssistant] = useState<ConfigurationAssistant | null>(null);
   const [demandeAssistant, setDemandeAssistant] = useState("");
+  const [cheminContexteAssistant, setCheminContexteAssistant] = useState("");
+  const [fichiersContexteAssistant, setFichiersContexteAssistant] = useState<FichierContexteAssistant[]>([]);
   const [chargementAssistant, setChargementAssistant] = useState(false);
   const [erreurAssistant, setErreurAssistant] = useState<string | null>(null);
   const [propositionAssistant, setPropositionAssistant] = useState<PropositionAssistant | null>(null);
@@ -226,6 +231,7 @@ export function PanneauSites({
   const dialogueEdition = useRef<HTMLDialogElement>(null);
   const dialogueIntegrations = useRef<HTMLDialogElement>(null);
   const controleurLogs = useRef<AbortController | null>(null);
+  const brouillonsConserves = useRef(new Map<string, BrouillonDepot>());
   const filtre = filtres.saisie || filtres.etat;
   const cleDepotCourante = `${siteIntegrations?.id ?? ""}:${brancheDeveloppement ?? "default"}:${cheminCode}`;
   const cleAssistant = `${siteIntegrations?.id ?? ""}:${brancheDeveloppement ?? ""}`;
@@ -256,17 +262,42 @@ export function PanneauSites({
     brouillon.path === depot.path
     ? brouillon
     : null;
-  const propositionAssistantCourante =
-    propositionAssistant !== null &&
-    propositionAssistant.path === depot?.path &&
-    propositionAssistant.branch === depot?.branch &&
-    propositionAssistant.base === brouillonActuel?.content
-      ? propositionAssistant
-      : null;
+  const changementsAssistantCourants = propositionAssistant && propositionAssistant.branch === depot?.branch
+    ? propositionAssistant.changes.filter((change) =>
+        change.path === depot?.path && change.base === brouillonActuel?.content,
+      )
+    : [];
+  const changementAssistantApplique = propositionAssistant?.changes.some((change) =>
+    change.path === depot?.path && change.content === brouillonActuel?.content,
+  ) ?? false;
   const brouillonModifie = Boolean(brouillon && brouillon.content !== brouillon.base);
   const nouveauFichierModifie = nouveauFichier &&
     (Boolean(cheminNouveauFichier.trim()) || contenuNouveauFichier.length > 0);
-  const modificationsLocales = brouillonModifie || nouveauFichierModifie;
+  const modificationsLocales = brouillonModifie ||
+    nouveauFichierModifie ||
+    brouillonsConservesVue.length > 0;
+
+  function conserverBrouillon(brouillonConserve: BrouillonDepot) {
+    if (!siteIntegrations) return;
+    const cle = `${siteIntegrations.id}:${brouillonConserve.branch}:${brouillonConserve.path}`;
+    const brouillons = new Map(brouillonsConserves.current);
+    brouillons.set(cle, brouillonConserve);
+    brouillonsConserves.current = brouillons;
+    setBrouillonsConservesVue([...brouillons.values()]);
+  }
+
+  function retirerBrouillonConserve(cle: string) {
+    if (!brouillonsConserves.current.has(cle)) return;
+    const brouillons = new Map(brouillonsConserves.current);
+    brouillons.delete(cle);
+    brouillonsConserves.current = brouillons;
+    setBrouillonsConservesVue([...brouillons.values()]);
+  }
+
+  function viderBrouillonsConserves() {
+    brouillonsConserves.current = new Map();
+    setBrouillonsConservesVue([]);
+  }
 
   useEffect(() => {
     const dialogue = dialogueEdition.current;
@@ -322,13 +353,18 @@ export function PanneauSites({
         }
         setEtatDepot({ key: cleDepot, resultat });
         if (resultat.kind === "file") {
-          setBrouillon({
-            branch: resultat.branch,
-            path: resultat.path,
-            base: resultat.content,
-            content: resultat.content,
-            sha: resultat.sha,
-          });
+          const cleBrouillon = `${siteIntegrations.id}:${resultat.branch}:${resultat.path}`;
+          const brouillonConserve = brouillonsConserves.current.get(cleBrouillon);
+          retirerBrouillonConserve(cleBrouillon);
+          setBrouillon(brouillonConserve
+            ? { ...brouillonConserve, base: resultat.content }
+            : {
+                branch: resultat.branch,
+                path: resultat.path,
+                base: resultat.content,
+                content: resultat.content,
+                sha: resultat.sha,
+              });
         }
       })
       .catch((cause: unknown) => {
@@ -408,14 +444,20 @@ export function PanneauSites({
     setPropositionAssistant(null);
     setDemandeAssistant("");
     setErreurAssistant(null);
+    setCheminContexteAssistant("");
+    setFichiersContexteAssistant([]);
+    viderBrouillonsConserves();
+    setPropositionAssistant(null);
+    setDemandeAssistant("");
+    setErreurAssistant(null);
+    setCheminContexteAssistant("");
+    setFichiersContexteAssistant([]);
   }
 
   function naviguerCode(path: string) {
-    if (
-      brouillonActuel &&
-      brouillonActuel.content !== brouillonActuel.base &&
-      !window.confirm("Les changements non enregistrés de ce fichier seront abandonnés. Continuer ?")
-    ) return;
+    if (brouillonActuel && brouillonActuel.content !== brouillonActuel.base && siteIntegrations) {
+      conserverBrouillon(brouillonActuel);
+    }
     setBrouillon((brouillonCourant) =>
       brouillonCourant &&
       brouillonCourant.branch === depot?.branch &&
@@ -424,8 +466,6 @@ export function PanneauSites({
         : brouillonCourant,
     );
     setNouveauFichier(false);
-    setPropositionAssistant(null);
-    setDemandeAssistant("");
     setErreurAssistant(null);
     setFiltreFichiers("");
     setCheminCode(path);
@@ -434,7 +474,7 @@ export function PanneauSites({
   async function creerBrancheDeveloppement() {
     if (!siteIntegrations || actionDepot) return;
     if (
-      brouillonModifie &&
+      modificationsLocales &&
       !window.confirm("Les changements locaux non enregistrés seront abandonnés en créant une autre branche. Continuer ?")
     ) return;
     setActionDepot(true);
@@ -451,9 +491,12 @@ export function PanneauSites({
         throw new Error(resultat?.error ?? "La branche de développement n’a pas pu être créée.");
       }
       setBrancheDeveloppement(resultat.branch);
+      viderBrouillonsConserves();
       setPropositionAssistant(null);
       setDemandeAssistant("");
       setErreurAssistant(null);
+      setCheminContexteAssistant("");
+      setFichiersContexteAssistant([]);
       setTitrePullRequest(`Mise à jour ${siteIntegrations.name}`);
       setDescriptionPullRequest("");
       setCheminCode("");
@@ -498,6 +541,55 @@ export function PanneauSites({
     }
   }
 
+  async function ajouterContexteAssistant(path: string, content?: string) {
+    if (!siteIntegrations || !brancheDeveloppement || !path.trim()) return;
+    const chemin = path.trim();
+    if (chemin === depot?.path) {
+      setErreurAssistant("Le fichier ouvert est déjà inclus automatiquement.");
+      return;
+    }
+    if (fichiersContexteAssistant.some((file) => file.path === chemin)) {
+      setErreurAssistant("Ce fichier est déjà présent dans le contexte.");
+      return;
+    }
+    if (fichiersContexteAssistant.length >= 4) {
+      setErreurAssistant("Le contexte accepte le fichier ouvert et quatre fichiers complémentaires au maximum.");
+      return;
+    }
+    setErreurAssistant(null);
+    try {
+      let contenu = content;
+      if (contenu === undefined) {
+        const query = new URLSearchParams({
+          site_id: siteIntegrations.id,
+          branch: brancheDeveloppement,
+          path: chemin,
+        });
+        const response = await fetch(`/api/admin/sites/files?${query}`, { cache: "no-store" });
+        const resultat = await response.json().catch(() => null) as ReponseDepot | { error?: string } | null;
+        if (!response.ok || !resultat || !("kind" in resultat) || resultat.kind !== "file") {
+          throw new Error(resultat && "error" in resultat && typeof resultat.error === "string"
+            ? resultat.error
+            : "Ce fichier ne peut pas être ajouté au contexte.");
+        }
+        if (resultat.read_only || resultat.secrets_masked > 0) {
+          throw new Error("Seuls les fichiers de développement sans secret détecté peuvent être ajoutés.");
+        }
+        contenu = resultat.content;
+      }
+      if (new TextEncoder().encode(contenu).byteLength > 24 * 1024 || contenu.includes("\0")) {
+        throw new Error("Chaque fichier de contexte doit être du texte de 24 Kio maximum.");
+      }
+      setFichiersContexteAssistant((current) => [
+        ...current,
+        { path: chemin, content: contenu },
+      ].slice(-4));
+      setCheminContexteAssistant("");
+    } catch (cause) {
+      setErreurAssistant(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être ajouté.");
+    }
+  }
+
   async function demanderPropositionAssistant() {
     if (
       !siteIntegrations ||
@@ -507,9 +599,27 @@ export function PanneauSites({
       chargementAssistant ||
       !demandeAssistant.trim()
     ) return;
+    const fichiers = fichiersContexteAssistant
+      .filter((file) => file.path !== depot.path)
+      .map((file) => {
+        const brouillonConserve = brouillonsConserves.current.get(
+          `${siteIntegrations.id}:${brancheDeveloppement}:${file.path}`,
+        );
+        return brouillonConserve
+          ? { ...file, content: brouillonConserve.content }
+          : file;
+      });
+    const contexte = [
+      ...fichiers,
+      { path: depot.path, content: brouillonActuel.content },
+    ];
+    if (contexte.length > 5) {
+      setErreurAssistant("Le contexte est limité à cinq fichiers.");
+      return;
+    }
     if (
       !window.confirm(
-        `Le fichier « ${depot.path} » et votre demande seront envoyés au fournisseur IA configuré (${configurationAssistantCourante?.provider ?? "inconnu"}). Ne partagez pas de code confidentiel. Continuer ?`,
+        `${contexte.length} fichier(s) du dépôt et votre demande seront envoyés au fournisseur IA configuré (${configurationAssistantCourante?.provider ?? "inconnu"}). Ne partagez pas de code confidentiel. Continuer ?`,
       )
     ) return;
 
@@ -523,27 +633,36 @@ export function PanneauSites({
         body: JSON.stringify({
           site_id: siteIntegrations.id,
           branch: brancheDeveloppement,
-          path: depot.path,
           task: demandeAssistant.trim(),
-          content: brouillonActuel.content,
+          files: contexte,
           consent: true,
         }),
       });
       const resultat = await response.json().catch(() => null) as {
         summary?: unknown;
-        content?: unknown;
+        changes?: unknown;
         error?: unknown;
       } | null;
-      if (!response.ok || typeof resultat?.summary !== "string" || typeof resultat.content !== "string") {
+      if (
+        !response.ok ||
+        typeof resultat?.summary !== "string" ||
+        !Array.isArray(resultat.changes) ||
+        !resultat.changes.every((change) =>
+          change && typeof change === "object" &&
+          typeof change.path === "string" &&
+          typeof change.content === "string",
+        )
+      ) {
         throw new Error(typeof resultat?.error === "string"
           ? resultat.error
           : "L’assistant n’a pas pu proposer de modification.");
       }
       setPropositionAssistant({
         summary: resultat.summary,
-        content: resultat.content,
-        base: brouillonActuel.content,
-        path: depot.path,
+        changes: resultat.changes.map((change) => {
+          const source = contexte.find((file) => file.path === change.path);
+          return { ...change, base: source?.content ?? "" };
+        }),
         branch: brancheDeveloppement,
       });
     } catch (cause) {
@@ -559,16 +678,14 @@ export function PanneauSites({
     if (
       !propositionAssistant ||
       !brouillonActuel ||
-      propositionAssistant.path !== brouillonActuel.path ||
       propositionAssistant.branch !== brouillonActuel.branch ||
-      propositionAssistant.base !== brouillonActuel.content
+      !changementsAssistantCourants.length
     ) {
       setErreurAssistant("Le fichier a changé depuis la proposition. Demandez une nouvelle proposition avant de l’appliquer.");
-      setPropositionAssistant(null);
       return;
     }
-    setBrouillon({ ...brouillonActuel, content: propositionAssistant.content });
-    setPropositionAssistant(null);
+    const changement = changementsAssistantCourants[0];
+    setBrouillon({ ...brouillonActuel, content: changement.content });
     setErreurAssistant(null);
   }
 
@@ -1120,12 +1237,18 @@ export function PanneauSites({
           setEtatDepot(null);
           setBrancheDeveloppement(null);
           setBrouillon(null);
+          viderBrouillonsConserves();
           setErreurActionDepot(null);
           setCommitCree(null);
           setPullRequestCree(null);
           setNouveauFichier(false);
           setCheminNouveauFichier("");
           setContenuNouveauFichier("");
+          setPropositionAssistant(null);
+          setDemandeAssistant("");
+          setErreurAssistant(null);
+          setCheminContexteAssistant("");
+          setFichiersContexteAssistant([]);
         }}
         onCancel={(evenement) => {
           if (actionDepot || chargementTerminal) {
@@ -1282,10 +1405,17 @@ export function PanneauSites({
                     onChange={(event) => {
                       if (
                         event.target.value &&
-                        (!brouillonModifie ||
+                        (!modificationsLocales ||
                           window.confirm("Les changements locaux non enregistrés seront abandonnés en changeant de branche. Continuer ?"))
                       ) {
                         setBrancheDeveloppement(event.target.value);
+                        viderBrouillonsConserves();
+                        setBrouillon(null);
+                        setPropositionAssistant(null);
+                        setDemandeAssistant("");
+                        setErreurAssistant(null);
+                        setCheminContexteAssistant("");
+                        setFichiersContexteAssistant([]);
                         setCheminCode("");
                         setNouveauFichier(false);
                       }
@@ -1310,9 +1440,16 @@ export function PanneauSites({
                     className="text-button"
                     type="button"
                     onClick={() => {
-                      if (!brouillonModifie ||
+                      if (!modificationsLocales ||
                         window.confirm("Les changements locaux non enregistrés seront abandonnés. Revenir à la branche principale ?")) {
                         setBrancheDeveloppement(null);
+                        viderBrouillonsConserves();
+                        setBrouillon(null);
+                        setPropositionAssistant(null);
+                        setDemandeAssistant("");
+                        setErreurAssistant(null);
+                        setCheminContexteAssistant("");
+                        setFichiersContexteAssistant([]);
                         setCheminCode("");
                         setNouveauFichier(false);
                       }
@@ -1504,8 +1641,8 @@ export function PanneauSites({
                         <section className={styles.assistantCode} aria-label="Assistant de code">
                           <h4>Assistant de code</h4>
                           <p>
-                            Décrivez le changement souhaité. L’assistant ne reçoit que ce fichier et votre demande ;
-                            il ne peut ni enregistrer ni publier le résultat.
+                            Décrivez le changement souhaité et ajoutez les fichiers utiles en contexte.
+                            Seuls ces fichiers sont envoyés ; l’assistant ne peut ni enregistrer ni publier le résultat.
                           </p>
                           {configurationAssistantCourante?.enabled ? (
                             <>
@@ -1522,6 +1659,45 @@ export function PanneauSites({
                                 onChange={(event) => setDemandeAssistant(event.target.value)}
                                 placeholder="Ex. : améliore l’accessibilité de ce formulaire sans changer son apparence."
                               />
+                              <div className={styles.assistantContexte}>
+                                <strong>Contexte ({1 + fichiersContexteAssistant.filter((file) => file.path !== depot.path).length}/5)</strong>
+                                <p><code>{depot.path}</code> · fichier ouvert, brouillon courant</p>
+                                {fichiersContexteAssistant
+                                .filter((file) => file.path !== depot.path)
+                                  .map((file) => (
+                                    <div key={file.path}>
+                                      <code>{file.path}</code>
+                                      <button
+                                        className="text-button"
+                                        type="button"
+                                        aria-label={`Retirer ${file.path} du contexte`}
+                                        onClick={() => setFichiersContexteAssistant((current) =>
+                                          current.filter((candidate) => candidate.path !== file.path),
+                                        )}
+                                      >
+                                        Retirer
+                                      </button>
+                                    </div>
+                                  ))}
+                                <label htmlFor="chemin-contexte-assistant">Ajouter un autre fichier du dépôt</label>
+                                <div className={styles.assistantContexteAjout}>
+                                  <input
+                                    id="chemin-contexte-assistant"
+                                    maxLength={1_500}
+                                    value={cheminContexteAssistant}
+                                    onChange={(event) => setCheminContexteAssistant(event.target.value)}
+                                    placeholder="src/components/header.tsx"
+                                  />
+                                  <button
+                                    className="ui-bouton-fantome"
+                                    type="button"
+                                    disabled={!cheminContexteAssistant.trim() || fichiersContexteAssistant.length >= 4}
+                                    onClick={() => void ajouterContexteAssistant(cheminContexteAssistant)}
+                                  >
+                                    Charger
+                                  </button>
+                                </div>
+                              </div>
                               <button
                                 className="ui-bouton-fantome"
                                 type="button"
@@ -1545,24 +1721,68 @@ export function PanneauSites({
                             <p role="status">Vérification de l’assistant IA…</p>
                           )}
                           {erreurAssistant ? <p className="notice warning" role="alert">{erreurAssistant}</p> : null}
-                          {propositionAssistantCourante ? (
+                          {propositionAssistant?.branch === depot.branch ? (
                             <div className={styles.assistantProposition}>
                               <strong>Proposition</strong>
-                              <p>{propositionAssistantCourante.summary}</p>
-                              <details>
-                                <summary>Examiner le fichier proposé</summary>
-                                <pre className={styles.codeDepot}>{propositionAssistantCourante.content}</pre>
-                              </details>
-                              <button
-                                className="ui-bouton"
-                                type="button"
-                                onClick={appliquerPropositionAssistant}
-                              >
-                                Appliquer au brouillon pour revoir le diff
-                              </button>
+                              <p>{propositionAssistant.summary}</p>
+                              <ul>
+                                {propositionAssistant.changes.map((change) => (
+                                  <li key={change.path}>
+                                    <button
+                                      className="text-button"
+                                      type="button"
+                                      onClick={() => {
+                                        if (change.path !== depot.path) naviguerCode(change.path);
+                                      }}
+                                    >
+                                      {change.path === depot.path ? "Fichier ouvert · " : "Ouvrir · "}{change.path}
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                              {changementsAssistantCourants.length ? (
+                                <>
+                                  <details>
+                                    <summary>Examiner le contenu proposé pour {depot.path}</summary>
+                                    <pre className={styles.codeDepot}>{changementsAssistantCourants[0].content}</pre>
+                                  </details>
+                                  <button
+                                    className="ui-bouton"
+                                    type="button"
+                                    onClick={appliquerPropositionAssistant}
+                                  >
+                                    Appliquer au brouillon pour revoir le diff
+                                  </button>
+                                </>
+                              ) : (
+                                <p>
+                                  {changementAssistantApplique
+                                    ? "Cette modification est déjà appliquée au brouillon local. Vérifiez le diff avant de créer un commit."
+                                    : "Ouvrez le fichier proposé pour comparer sa version de base, puis appliquez la modification uniquement si son contenu n’a pas changé depuis la génération."}
+                                </p>
+                              )}
                             </div>
                           ) : null}
                         </section>
+                      ) : null}
+                      {brouillonsConservesVue.length ? (
+                        <div className={styles.assistantContexte}>
+                          <strong>Brouillons locaux conservés</strong>
+                          <p>Ces changements ne sont pas encore enregistrés dans Git.</p>
+                          <ul>
+                            {brouillonsConservesVue.map((brouillonConserve) => (
+                              <li key={`${brouillonConserve.branch}:${brouillonConserve.path}`}>
+                                <button
+                                  className="text-button"
+                                  type="button"
+                                  onClick={() => naviguerCode(brouillonConserve.path)}
+                                >
+                                  {brouillonConserve.path}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       ) : null}
                       <textarea
                         id="editeur-source"

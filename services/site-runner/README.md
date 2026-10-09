@@ -77,11 +77,13 @@ le workflow GitHub.
 
 ## Assistant de code (optionnel)
 
-L'editeur MGS peut demander une proposition de modification pour un seul fichier
-texte a la fois. Rien n'est envoye avant confirmation dans l'interface; le
-fichier et la demande sont transmis au fournisseur configure. La sortie est
-presentee comme brouillon et n'est jamais appliquee, commitee ou deployee sans
-action explicite de l'administrateur.
+L'editeur MGS peut demander une proposition de modification pour un maximum de
+cinq fichiers texte (24 Kio chacun, 64 Kio au total). Le fichier ouvert est
+inclus automatiquement; l'administrateur peut charger d'autres fichiers de la
+meme branche de developpement. Rien n'est envoye avant confirmation dans
+l'interface; les fichiers choisis et la demande sont transmis au fournisseur
+configure. Les changements sont presentes par fichier comme brouillons et ne
+sont jamais appliques, commites ou deployes sans action explicite.
 
 L'assistant est desactive par defaut. Pour l'activer, renseigner cote serveur
 MGS `MGS_CODE_AGENT_PROVIDER`, `MGS_CODE_AGENT_MODEL` et

@@ -19,7 +19,7 @@ import {
 
 export const maxDuration = 60;
 
-const TAILLE_CORPS_MAX = 48 * 1024;
+const TAILLE_CORPS_MAX = 128 * 1024;
 const TAILLE_SOURCE_MAX = 24 * 1024;
 const REQUETES_PAR_MINUTE = 5;
 const fenetresRequetes = new Map<string, number[]>();
@@ -27,9 +27,11 @@ const fenetresRequetes = new Map<string, number[]>();
 const schema = z.object({
   site_id: z.string().uuid(),
   branch: z.string().min(1).max(200),
-  path: z.string().min(1).max(1_500),
   task: z.string().trim().min(3).max(2_000),
-  content: z.string(),
+  files: z.array(z.object({
+    path: z.string().min(1).max(1_500),
+    content: z.string(),
+  }).strict()).min(1).max(5),
   consent: z.literal(true),
 }).strict();
 
@@ -139,22 +141,35 @@ export async function POST(request: Request) {
   }
   const parsed = schema.safeParse(value);
   if (!parsed.success) return NextResponse.json({ error: "Demande ou fichier invalide." }, { status: 400 });
-  const { site_id: siteId, branch, path, task, content } = parsed.data;
+  const { site_id: siteId, branch, task, files } = parsed.data;
 
   if (!brancheDeveloppementValide(siteId, branch)) {
     return NextResponse.json({ error: "L’assistant est limité à la branche de développement de ce site." }, { status: 403 });
   }
-  if (!cheminValide(path) || cheminSensible(path)) {
-    return NextResponse.json({ error: "Ce chemin ne peut pas être transmis à l’assistant." }, { status: 403 });
+  const paths = new Set<string>();
+  let tailleSource = 0;
+  for (const file of files) {
+    if (!cheminValide(file.path) || cheminSensible(file.path) || paths.has(file.path)) {
+      return NextResponse.json({ error: "Un chemin est invalide, dupliqué ou sensible." }, { status: 403 });
+    }
+    paths.add(file.path);
+    tailleSource += Buffer.byteLength(file.content, "utf8");
+    if (
+      Buffer.byteLength(file.content, "utf8") > TAILLE_SOURCE_MAX ||
+      file.content.includes("\0") ||
+      masquerSecrets(file.content).masquages > 0
+    ) {
+      return NextResponse.json({
+        error: "Un fichier est trop volumineux, binaire ou ressemble à un secret; rien n’a été transmis.",
+      }, { status: 422 });
+    }
   }
   if (
-    Buffer.byteLength(content, "utf8") > TAILLE_SOURCE_MAX ||
-    content.includes("\0") ||
-    masquerSecrets(content).masquages > 0 ||
+    tailleSource > 64 * 1024 ||
     masquerSecrets(task).masquages > 0
   ) {
     return NextResponse.json({
-      error: "Le fichier ou la demande est trop volumineux, binaire ou ressemble à un secret; rien n’a été transmis.",
+      error: "Le contexte total dépasse 64 Kio ou la demande ressemble à un secret; rien n’a été transmis.",
     }, { status: 422 });
   }
   if (!autoriserCadence(authorization.email, siteId)) {
@@ -181,8 +196,8 @@ export async function POST(request: Request) {
         fournisseur: configuration.fournisseur,
         modele: configuration.modele,
         branche: branch,
-        chemin: path,
-        octets_source: Buffer.byteLength(content, "utf8"),
+        chemins: files.map((file) => file.path),
+        octets_source: tailleSource,
       },
     });
     const response = await fetch(configuration.endpoint, {
@@ -193,7 +208,7 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model: configuration.modele,
-        messages: creerMessagesAgentCode({ path, task, content }),
+        messages: creerMessagesAgentCode({ task, files }),
         temperature: 0.2,
         max_tokens: 12_000,
         response_format: { type: "json_object" },
@@ -212,11 +227,14 @@ export async function POST(request: Request) {
       }, { status: 502 });
     }
 
-    const proposal = extrairePropositionCode(await lireJSONFournisseur(response));
+    const proposal = extrairePropositionCode(
+      await lireJSONFournisseur(response),
+      files.map((file) => file.path),
+    );
     if (!proposal) {
       return NextResponse.json({ error: "La réponse du fournisseur IA n’a pas le format de code attendu." }, { status: 502 });
     }
-    if (masquerSecrets(`${proposal.summary}\n${proposal.content}`).masquages > 0) {
+    if (masquerSecrets(`${proposal.summary}\n${JSON.stringify(proposal.changes)}`).masquages > 0) {
       return NextResponse.json({
         error: "La proposition ressemble à un secret et a été bloquée. Aucun changement n’a été appliqué.",
       }, { status: 422 });
@@ -224,7 +242,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       summary: proposal.summary,
-      content: proposal.content,
+      changes: proposal.changes,
       provider: configuration.fournisseur,
     }, { headers: { "Cache-Control": "no-store, private" } });
   } catch (cause) {

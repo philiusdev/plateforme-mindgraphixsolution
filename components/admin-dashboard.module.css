@@ -522,6 +522,55 @@
   background: var(--fond);
 }
 
+.assistantContexte {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  font-size: 12px;
+}
+
+.assistantContexte p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.assistantContexte > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.assistantContexte code {
+  overflow-wrap: anywhere;
+}
+
+.assistantContexteAjout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.assistantContexteAjout input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--ink);
+  font: 12px ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.assistantContexteAjout button {
+  flex: 0 0 auto;
+}
+
 .assistantCode > textarea {
   width: 100%;
   resize: vertical;
