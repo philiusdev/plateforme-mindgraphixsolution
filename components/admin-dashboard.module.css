@@ -495,6 +495,69 @@
   white-space: pre;
 }
 
+.assistantCode {
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--fond) 82%, var(--primary) 18%);
+}
+
+.assistantCode h4,
+.assistantCode p {
+  margin: 0;
+}
+
+.assistantCode > p,
+.assistantAvertissement {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.assistantAvertissement {
+  padding: 9px 10px;
+  border-left: 3px solid var(--primary);
+  background: var(--fond);
+}
+
+.assistantCode > textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 10px 11px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--ink);
+  font: inherit;
+}
+
+.assistantCode > textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.assistantProposition {
+  display: grid;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-fort);
+}
+
+.assistantProposition details {
+  min-width: 0;
+}
+
+.assistantProposition summary {
+  cursor: pointer;
+  color: var(--primary);
+}
+
+.assistantProposition .codeDepot {
+  margin-top: 8px;
+}
+
 .editeurDepot > textarea:focus-visible,
 .editeurDepot > input:focus-visible {
   outline: 2px solid var(--primary);

@@ -74,3 +74,19 @@ annule par MGS.
 Le worker Docker prive de l'ancienne conception n'est plus requis par cette
 voie. Les fichiers Docker restent le runtime de projet versionne utilise par
 le workflow GitHub.
+
+## Assistant de code (optionnel)
+
+L'editeur MGS peut demander une proposition de modification pour un seul fichier
+texte a la fois. Rien n'est envoye avant confirmation dans l'interface; le
+fichier et la demande sont transmis au fournisseur configure. La sortie est
+presentee comme brouillon et n'est jamais appliquee, commitee ou deployee sans
+action explicite de l'administrateur.
+
+L'assistant est desactive par defaut. Pour l'activer, renseigner cote serveur
+MGS `MGS_CODE_AGENT_PROVIDER`, `MGS_CODE_AGENT_MODEL` et
+`MGS_CODE_AGENT_API_KEY`. Les fournisseurs compatibles pris en charge sont
+`openai`, `groq`, `openrouter`, `deepseek` et `together`. Verifier les tarifs,
+quotas et conditions de confidentialite du fournisseur avant de le configurer :
+aucune option gratuite ni limite de facturation n'est garantie par MGS. Aucun
+appel IA n'est effectue tant que les trois variables ne sont pas configurees.

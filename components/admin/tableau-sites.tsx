@@ -114,6 +114,8 @@ type ResultatTerminal = {
   network: "disabled";
   secrets_injected: false;
 };
+type PropositionAssistant = { summary: string; content: string; base: string; path: string; branch: string };
+type ConfigurationAssistant = { key: string; enabled: boolean; provider: string | null; error: boolean };
 
 export type PropsPanneauSites = {
   sites: Site[];
@@ -213,6 +215,11 @@ export function PanneauSites({
   const [nouveauFichier, setNouveauFichier] = useState(false);
   const [cheminNouveauFichier, setCheminNouveauFichier] = useState("");
   const [contenuNouveauFichier, setContenuNouveauFichier] = useState("");
+  const [configurationAssistant, setConfigurationAssistant] = useState<ConfigurationAssistant | null>(null);
+  const [demandeAssistant, setDemandeAssistant] = useState("");
+  const [chargementAssistant, setChargementAssistant] = useState(false);
+  const [erreurAssistant, setErreurAssistant] = useState<string | null>(null);
+  const [propositionAssistant, setPropositionAssistant] = useState<PropositionAssistant | null>(null);
   const [edition, setEdition] = useState<{ site: Site; champ: "nom" | "adresse"; valeur: string } | null>(null);
   const [sauvegardeEdition, setSauvegardeEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
@@ -221,6 +228,10 @@ export function PanneauSites({
   const controleurLogs = useRef<AbortController | null>(null);
   const filtre = filtres.saisie || filtres.etat;
   const cleDepotCourante = `${siteIntegrations?.id ?? ""}:${brancheDeveloppement ?? "default"}:${cheminCode}`;
+  const cleAssistant = `${siteIntegrations?.id ?? ""}:${brancheDeveloppement ?? ""}`;
+  const configurationAssistantCourante = configurationAssistant?.key === cleAssistant
+    ? configurationAssistant
+    : null;
   const depot = etatDepot?.key === cleDepotCourante ? etatDepot.resultat ?? null : null;
   const erreurDepot = etatDepot?.key === cleDepotCourante ? etatDepot.erreur ?? null : null;
   const previewsVercel = integrations?.vercel.deployments.filter(
@@ -245,6 +256,13 @@ export function PanneauSites({
     brouillon.path === depot.path
     ? brouillon
     : null;
+  const propositionAssistantCourante =
+    propositionAssistant !== null &&
+    propositionAssistant.path === depot?.path &&
+    propositionAssistant.branch === depot?.branch &&
+    propositionAssistant.base === brouillonActuel?.content
+      ? propositionAssistant
+      : null;
   const brouillonModifie = Boolean(brouillon && brouillon.content !== brouillon.base);
   const nouveauFichierModifie = nouveauFichier &&
     (Boolean(cheminNouveauFichier.trim()) || contenuNouveauFichier.length > 0);
@@ -323,6 +341,36 @@ export function PanneauSites({
     return () => controleur.abort();
   }, [siteIntegrations, modeCode, cheminCode, brancheDeveloppement, versionDepot]);
 
+  useEffect(() => {
+    if (!siteIntegrations || !modeCode || !brancheDeveloppement) {
+      return;
+    }
+    const key = `${siteIntegrations.id}:${brancheDeveloppement}`;
+    const controleur = new AbortController();
+    void fetch("/api/admin/sites/code-agent", {
+      cache: "no-store",
+      signal: controleur.signal,
+    }).then(async (response) => {
+      const resultat = await response.json().catch(() => null) as {
+        enabled?: unknown;
+        provider?: unknown;
+      } | null;
+      if (!response.ok || typeof resultat?.enabled !== "boolean") {
+        throw new Error("L’état de l’assistant IA n’a pas pu être vérifié.");
+      }
+      setConfigurationAssistant({
+        key,
+        enabled: resultat.enabled,
+        provider: typeof resultat.provider === "string" ? resultat.provider : null,
+        error: false,
+      });
+    }).catch((cause: unknown) => {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      setConfigurationAssistant({ key, enabled: false, provider: null, error: true });
+    });
+    return () => controleur.abort();
+  }, [siteIntegrations, modeCode, brancheDeveloppement]);
+
   function fermerEdition() {
     dialogueEdition.current?.close();
     setEdition(null);
@@ -357,6 +405,9 @@ export function PanneauSites({
     setNouveauFichier(false);
     setCheminNouveauFichier("");
     setContenuNouveauFichier("");
+    setPropositionAssistant(null);
+    setDemandeAssistant("");
+    setErreurAssistant(null);
   }
 
   function naviguerCode(path: string) {
@@ -373,6 +424,9 @@ export function PanneauSites({
         : brouillonCourant,
     );
     setNouveauFichier(false);
+    setPropositionAssistant(null);
+    setDemandeAssistant("");
+    setErreurAssistant(null);
     setFiltreFichiers("");
     setCheminCode(path);
   }
@@ -397,6 +451,9 @@ export function PanneauSites({
         throw new Error(resultat?.error ?? "La branche de développement n’a pas pu être créée.");
       }
       setBrancheDeveloppement(resultat.branch);
+      setPropositionAssistant(null);
+      setDemandeAssistant("");
+      setErreurAssistant(null);
       setTitrePullRequest(`Mise à jour ${siteIntegrations.name}`);
       setDescriptionPullRequest("");
       setCheminCode("");
@@ -439,6 +496,80 @@ export function PanneauSites({
     } finally {
       setActionDepot(false);
     }
+  }
+
+  async function demanderPropositionAssistant() {
+    if (
+      !siteIntegrations ||
+      !brancheDeveloppement ||
+      depot?.kind !== "file" ||
+      !brouillonActuel ||
+      chargementAssistant ||
+      !demandeAssistant.trim()
+    ) return;
+    if (
+      !window.confirm(
+        `Le fichier « ${depot.path} » et votre demande seront envoyés au fournisseur IA configuré (${configurationAssistantCourante?.provider ?? "inconnu"}). Ne partagez pas de code confidentiel. Continuer ?`,
+      )
+    ) return;
+
+    setChargementAssistant(true);
+    setErreurAssistant(null);
+    setPropositionAssistant(null);
+    try {
+      const response = await fetch("/api/admin/sites/code-agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          site_id: siteIntegrations.id,
+          branch: brancheDeveloppement,
+          path: depot.path,
+          task: demandeAssistant.trim(),
+          content: brouillonActuel.content,
+          consent: true,
+        }),
+      });
+      const resultat = await response.json().catch(() => null) as {
+        summary?: unknown;
+        content?: unknown;
+        error?: unknown;
+      } | null;
+      if (!response.ok || typeof resultat?.summary !== "string" || typeof resultat.content !== "string") {
+        throw new Error(typeof resultat?.error === "string"
+          ? resultat.error
+          : "L’assistant n’a pas pu proposer de modification.");
+      }
+      setPropositionAssistant({
+        summary: resultat.summary,
+        content: resultat.content,
+        base: brouillonActuel.content,
+        path: depot.path,
+        branch: brancheDeveloppement,
+      });
+    } catch (cause) {
+      setErreurAssistant(cause instanceof Error
+        ? cause.message
+        : "L’assistant n’a pas pu proposer de modification.");
+    } finally {
+      setChargementAssistant(false);
+    }
+  }
+
+  function appliquerPropositionAssistant() {
+    if (
+      !propositionAssistant ||
+      !brouillonActuel ||
+      propositionAssistant.path !== brouillonActuel.path ||
+      propositionAssistant.branch !== brouillonActuel.branch ||
+      propositionAssistant.base !== brouillonActuel.content
+    ) {
+      setErreurAssistant("Le fichier a changé depuis la proposition. Demandez une nouvelle proposition avant de l’appliquer.");
+      setPropositionAssistant(null);
+      return;
+    }
+    setBrouillon({ ...brouillonActuel, content: propositionAssistant.content });
+    setPropositionAssistant(null);
+    setErreurAssistant(null);
   }
 
   async function creerPullRequest() {
@@ -1369,6 +1500,70 @@ export function PanneauSites({
                   {peutModifierDepot && !depot.read_only && depot.secrets_masked === 0 && brouillonActuel ? (
                     <div className={styles.editeurDepot}>
                       <label htmlFor="editeur-source">Édition · {depot.path}</label>
+                      {brancheDeveloppement ? (
+                        <section className={styles.assistantCode} aria-label="Assistant de code">
+                          <h4>Assistant de code</h4>
+                          <p>
+                            Décrivez le changement souhaité. L’assistant ne reçoit que ce fichier et votre demande ;
+                            il ne peut ni enregistrer ni publier le résultat.
+                          </p>
+                          {configurationAssistantCourante?.enabled ? (
+                            <>
+                              <p className={styles.assistantAvertissement}>
+                                Le fichier sera transmis au fournisseur IA configuré ({configurationAssistantCourante.provider}).
+                                Vérifiez ses règles de confidentialité et ses tarifs avant utilisation.
+                              </p>
+                              <label htmlFor="demande-assistant-code">Votre demande</label>
+                              <textarea
+                                id="demande-assistant-code"
+                                rows={4}
+                                maxLength={2_000}
+                                value={demandeAssistant}
+                                onChange={(event) => setDemandeAssistant(event.target.value)}
+                                placeholder="Ex. : améliore l’accessibilité de ce formulaire sans changer son apparence."
+                              />
+                              <button
+                                className="ui-bouton-fantome"
+                                type="button"
+                                disabled={chargementAssistant || !demandeAssistant.trim()}
+                                onClick={() => void demanderPropositionAssistant()}
+                              >
+                                {chargementAssistant ? "Analyse et proposition…" : "Analyser et proposer"}
+                              </button>
+                            </>
+                          ) : configurationAssistantCourante && !configurationAssistantCourante.error ? (
+                            <p role="status">
+                              Assistant désactivé : aucun fournisseur IA n’est configuré côté serveur.
+                              Aucune donnée n’est envoyée et aucun coût IA n’est engagé.
+                            </p>
+                          ) : configurationAssistantCourante?.error ? (
+                            <p className="notice warning" role="status">
+                              L’état de configuration de l’assistant ne peut pas être vérifié pour le moment.
+                              Aucune proposition ne sera envoyée.
+                            </p>
+                          ) : (
+                            <p role="status">Vérification de l’assistant IA…</p>
+                          )}
+                          {erreurAssistant ? <p className="notice warning" role="alert">{erreurAssistant}</p> : null}
+                          {propositionAssistantCourante ? (
+                            <div className={styles.assistantProposition}>
+                              <strong>Proposition</strong>
+                              <p>{propositionAssistantCourante.summary}</p>
+                              <details>
+                                <summary>Examiner le fichier proposé</summary>
+                                <pre className={styles.codeDepot}>{propositionAssistantCourante.content}</pre>
+                              </details>
+                              <button
+                                className="ui-bouton"
+                                type="button"
+                                onClick={appliquerPropositionAssistant}
+                              >
+                                Appliquer au brouillon pour revoir le diff
+                              </button>
+                            </div>
+                          ) : null}
+                        </section>
+                      ) : null}
                       <textarea
                         id="editeur-source"
                         spellCheck={false}
