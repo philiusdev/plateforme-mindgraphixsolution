@@ -649,6 +649,16 @@ export function AdminDashboard() {
 
   return (
     <main className="dashboard">
+      <aside className={styles.navigationConsole}>
+        <p className={styles.titreNavigation}>Navigation</p>
+        <NavigationOnglets
+          onglet={onglet}
+          facturation={etatFacturation}
+          role={role}
+          onChange={setTab}
+        />
+      </aside>
+      <div className={styles.zoneConsole}>
       {/*
         Le bandeau reste dans le flux normal : coller ensemble le titre, la
         recherche et les onglets masquait le debut du contenu en defilant.
@@ -698,12 +708,6 @@ export function AdminDashboard() {
         </div>
 
         <div className={styles.ligneOnglets}>
-          <NavigationOnglets
-            onglet={onglet}
-            facturation={etatFacturation}
-            role={role}
-            onChange={setTab}
-          />
           {/*
             Le rafraichissement est un BOUTON et pas seulement un `aria-busy`.
             L'ecran relit ses sections a chaque filtre et chaque changement de
@@ -1058,16 +1062,6 @@ export function AdminDashboard() {
         onAnnuler={fermer}
       />
 
-      <button
-        id="onglet-agency"
-        className={styles.agencyFloatingButton}
-        type="button"
-        aria-controls="panneau-agency"
-        aria-pressed={onglet === "agency"}
-        onClick={() => setTab((current) => (current === "agency" ? "sites" : "agency"))}>
-        Mon agence
-      </button>
-
       <footer className="dashboard-footer">
         Console d’administration · Créé par{" "}
         <a href="https://site-vitrine-mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
@@ -1080,6 +1074,7 @@ export function AdminDashboard() {
         {" · "}
         <a href="https://site-vitrine-mindgraphixsolution.vercel.app/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
       </footer>
+      </div>
     </main>
   );
 }

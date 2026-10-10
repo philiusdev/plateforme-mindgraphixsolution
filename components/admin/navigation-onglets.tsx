@@ -22,6 +22,7 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { PERMISSION_PAR_ONGLET, TABS, type EtatFacturation, type Tab } from "./contrat";
+import styles from "../admin-dashboard.module.css";
 
 /**
  * Les onglets reellement affichables.
@@ -105,33 +106,34 @@ export function NavigationOnglets({
     boutons.current.get(suivant.id)?.focus();
   }
 
+  const visibles = ongletsVisibles(facturation, role);
+  const groupes = [...new Set(visibles.map((item) => item.group))];
+
   return (
-    /*
-      La navigation est un VRAI jeu d'onglets, pas une rangee de boutons.
-    */
     <div className="tabs" role="tablist" aria-label="Sections du centre de contrôle" onKeyDown={surTouche}>
-      {ongletsVisibles(facturation, role).map((item) => (
-        <button
-          key={item.id}
-          id={`onglet-${item.id}`}
-          type="button"
-          role="tab"
-          aria-selected={onglet === item.id}
-          aria-controls={`panneau-${item.id}`}
-          /* Un seul bouton du jeu est atteignable au Tab : c'est l'onglet
-             actif. Sans cela, les fleches seraient le seul moyen de changer
-             d'onglet, ce qui exclut de la navigation une personne qui
-             n'utilise que la touche Tab. */
-          tabIndex={onglet === item.id ? 0 : -1}
-          className={onglet === item.id ? "active" : ""}
-          ref={(bouton) => {
-            if (bouton) boutons.current.set(item.id, bouton);
-            else boutons.current.delete(item.id);
-          }}
-          onClick={() => onChange(item.id)}
-        >
-          {item.label}
-        </button>
+      {groupes.map((groupe) => (
+        <div key={groupe} className={styles.groupeOnglets} role="group" aria-label={groupe}>
+          <span className={styles.libelleGroupeOnglets} aria-hidden="true">{groupe}</span>
+          {visibles.filter((item) => item.group === groupe).map((item) => (
+            <button
+              key={item.id}
+              id={`onglet-${item.id}`}
+              type="button"
+              role="tab"
+              aria-selected={onglet === item.id}
+              aria-controls={`panneau-${item.id}`}
+              tabIndex={onglet === item.id ? 0 : -1}
+              className={onglet === item.id ? "active" : ""}
+              ref={(bouton) => {
+                if (bouton) boutons.current.set(item.id, bouton);
+                else boutons.current.delete(item.id);
+              }}
+              onClick={() => onChange(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       ))}
     </div>
   );

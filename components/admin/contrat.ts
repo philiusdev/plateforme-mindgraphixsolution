@@ -233,19 +233,20 @@ export type Tab =
  * Les vues de suivi restent a la fin de la liste : elles servent a surveiller
  * les clients ou les administrateurs, pas a traiter la plateforme.
  */
-export const TABS: { id: Tab; label: string }[] = [
-  { id: "sites", label: "Opérations · Sites" },
-  { id: "development", label: "Développement · Éditeur" },
-  { id: "support", label: "Opérations · Demandes" },
-  { id: "commerce", label: "Clients · Boutiques" },
-  { id: "vitrine", label: "Agence · Vitrine" },
-  { id: "announcements", label: "Communication · Annonces" },
-  { id: "billing", label: "Finance · Facturation" },
-  { id: "admins", label: "Administration · Accès clients" },
-  { id: "client_activity", label: "Clients · Activité" },
-  { id: "journal", label: "Suivi · Journal" },
-  { id: "security", label: "Sécurité · Accès API" },
-  { id: "registre", label: "Sécurité · Registre" },
+export const TABS: { id: Tab; label: string; group: string }[] = [
+  { id: "sites", label: "Sites", group: "Opérations" },
+  { id: "development", label: "Éditeur", group: "Opérations" },
+  { id: "support", label: "Demandes", group: "Support" },
+  { id: "commerce", label: "Boutiques", group: "Clients" },
+  { id: "admins", label: "Accès clients", group: "Clients" },
+  { id: "client_activity", label: "Activité clients", group: "Clients" },
+  { id: "billing", label: "Facturation", group: "Finance" },
+  { id: "agency", label: "Mon agence", group: "Agence" },
+  { id: "vitrine", label: "Vitrine", group: "Agence" },
+  { id: "announcements", label: "Annonces", group: "Agence" },
+  { id: "journal", label: "Journal", group: "Suivi et sécurité" },
+  { id: "security", label: "Accès API", group: "Suivi et sécurité" },
+  { id: "registre", label: "Registre plateforme", group: "Suivi et sécurité" },
 ];
 
 /**
@@ -264,6 +265,7 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
   development: "development.view",
   support: "support.view",
   commerce: "clients.view",
+  agency: "agency.view",
   vitrine: "agency.manage",
   announcements: "announcements.view",
   billing: "billing.view",

@@ -49,6 +49,60 @@
   min-width: 0;
 }
 
+/* La navigation est une colonne persistante sur ordinateur et devient la barre
+   basse unique sur mobile. Les vues existantes restent des onglets ARIA. */
+.navigationConsole {
+  position: sticky;
+  top: var(--espace-4);
+  display: grid;
+  align-content: start;
+  gap: var(--espace-3);
+  grid-column: 1;
+  min-width: 0;
+  max-height: calc(100dvh - var(--espace-5));
+  overflow-y: auto;
+  padding: var(--espace-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+}
+
+.titreNavigation {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.zoneConsole {
+  display: grid;
+  grid-column: 2;
+  gap: var(--espace-4);
+  min-width: 0;
+}
+
+.groupeOnglets {
+  display: grid;
+  gap: var(--espace-1);
+  min-width: 0;
+}
+
+.navigationConsole :global(.tabs) {
+  display: grid;
+  overflow: visible;
+}
+
+.libelleGroupeOnglets {
+  padding: var(--espace-1) var(--espace-2);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* La rangee des onglets et du bouton d'actualisation.
  *
  * Le jeu d'onglets occupe ce qui reste et le bouton garde sa largeur : a 320 px,
@@ -58,10 +112,7 @@
  * quelques pixels par rapport a sa pastille. */
 .ligneOnglets {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-end;
 }
 
 .ligneOnglets > * {
@@ -217,32 +268,6 @@
   background: var(--surface-2);
 }
 
-.agencyFloatingButton {
-  position: fixed;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  z-index: 20;
-  min-height: 46px;
-  padding: 0 18px;
-  border: 1px solid var(--primary);
-  border-radius: 999px;
-  background: var(--primary);
-  color: var(--noir);
-  font: inherit;
-  font-weight: 800;
-  box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
-  cursor: pointer;
-}
-
-.agencyFloatingButton:hover {
-  filter: brightness(1.08);
-}
-
-.agencyFloatingButton:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-}
-
 /* ---------- Registre des personnes nommees ---------- */
 
 .cartesMembres {
@@ -386,6 +411,44 @@
   justify-content: flex-end;
   gap: 8px;
   padding-top: 8px;
+}
+
+@media (max-width: 900px) {
+  .navigationConsole {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 50;
+    display: block;
+    max-height: none;
+    overflow: visible;
+    padding: var(--espace-2) var(--espace-3) calc(var(--espace-2) + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--line-fort);
+    border-radius: 0;
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+    backdrop-filter: blur(16px);
+  }
+
+  .titreNavigation,
+  .libelleGroupeOnglets {
+    display: none;
+  }
+
+  .groupeOnglets {
+    display: flex;
+    flex: 0 0 auto;
+    gap: var(--espace-1);
+  }
+
+  .navigationConsole :global(.tabs) {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .zoneConsole {
+    grid-column: 1;
+    padding-bottom: var(--espace-4);
+  }
 }
 
 .integrationsSite {

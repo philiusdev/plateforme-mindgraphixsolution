@@ -38,11 +38,20 @@
   --success: #79d8a2;
   --warning: #e7b95a;
   --danger: #ff786f;
+  --info: var(--corail);
+  --neutral: var(--ink-doux);
 
   /* Forme tactile, cohérente avec le site vitrine */
   --rayon: 8px;
   --rayon-lg: 16px;
   --puce: 999px;
+  --cible-tactile: 44px;
+  --navigation-largeur: 15rem;
+  --espace-1: 4px;
+  --espace-2: 8px;
+  --espace-3: 12px;
+  --espace-4: 16px;
+  --espace-5: 24px;
 
   /* Élévation et mouvement */
   --ombre: 0 18px 55px rgba(0, 0, 0, 0.22);
@@ -146,7 +155,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 /* `.text-button` est exclu : un lien d'action placé dans un formulaire garderait
    sinon la couleur d'accent du bouton principal, plus forte que lui. */
 .stack button:not(.text-button), .account button, .panel-heading button, .tenant-row button:not(.text-button) {
-  min-height: 42px; padding: 0 16px;
+  min-height: var(--cible-tactile); padding: 0 16px;
   border: 1px solid transparent; border-radius: var(--rayon);
   background: var(--primary); color: var(--noir);
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
@@ -191,7 +200,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 .dashboard {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(13rem, var(--navigation-largeur)) minmax(0, 1fr);
   max-width: 1600px;
   min-width: 0;
   gap: 18px;
@@ -264,7 +273,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   padding-bottom: 4px;
 }
 .tabs button {
-  flex: 0 0 auto; padding: 10px 14px;
+  flex: 0 0 auto; min-height: var(--cible-tactile); padding: 8px 12px;
   border: 1px solid var(--line); border-radius: var(--rayon);
   background: transparent; color: var(--muted);
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
@@ -398,6 +407,15 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   .support-grid, .commerce-grid { grid-template-columns: 1fr; }
 }
 
+@media (max-width: 900px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--espace-4);
+    padding-bottom: calc(var(--cible-tactile) + var(--espace-5) + env(safe-area-inset-bottom));
+  }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 760px) {
   main { padding: 20px 14px; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -437,7 +455,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
    les primitives sont rendues hors de `.stack` — dans un panneau, une boite de
    dialogue, une barre d'outils — et y heritaient sinon de rien du tout. */
 .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger {
-  min-height: 38px; padding: 0 14px;
+  min-height: var(--cible-tactile); padding: 0 14px;
   border: 1px solid transparent; border-radius: var(--rayon);
   background: var(--primary); color: var(--noir);
   font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
@@ -572,7 +590,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-badge--vert { background: var(--success); color: var(--noir); }
 .ui-badge--orange { background: color-mix(in srgb, var(--warning) 18%, var(--noir)); color: var(--warning); }
 .ui-badge--rouge { background: var(--danger); color: var(--noir); }
-.ui-badge--bleu { background: color-mix(in srgb, var(--corail) 12%, var(--noir)); color: var(--corail); }
+.ui-badge--bleu { background: color-mix(in srgb, var(--info) 12%, var(--noir)); color: var(--info); }
 
 /* ---------- Bandeaux ---------- */
 
@@ -591,7 +609,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-bandeau--vert { border-left-color: var(--success); background: color-mix(in srgb, var(--success) 10%, var(--surface)); }
 .ui-bandeau--orange { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, var(--surface)); }
 .ui-bandeau--rouge { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
-.ui-bandeau--bleu { border-left-color: var(--corail); background: color-mix(in srgb, var(--corail) 10%, var(--surface)); }
+.ui-bandeau--bleu { border-left-color: var(--info); background: color-mix(in srgb, var(--info) 10%, var(--surface)); }
 .ui-bandeau > .ui-bandeau-texte { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 .ui-bandeau-fermer {
   flex: none; width: 24px; height: 24px; padding: 0;
@@ -638,5 +656,5 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-stat[data-ton="vert"] .ui-stat-valeur { color: var(--success); }
 .ui-stat[data-ton="orange"] .ui-stat-valeur { color: var(--warning); }
 .ui-stat[data-ton="rouge"] .ui-stat-valeur { color: var(--danger); }
-.ui-stat[data-ton="bleu"] .ui-stat-valeur { color: var(--corail); }
+.ui-stat[data-ton="bleu"] .ui-stat-valeur { color: var(--info); }
 .ui-stat-precision { margin: 0; color: var(--muted); font-size: 11.5px; }
