@@ -223,7 +223,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
  * ========================================================================= */
 
 export type Tab =
-  | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
+  | "sites" | "development" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security";
 
 /**
@@ -235,6 +235,7 @@ export type Tab =
  */
 export const TABS: { id: Tab; label: string }[] = [
   { id: "sites", label: "Opérations · Sites" },
+  { id: "development", label: "Développement · Éditeur" },
   { id: "support", label: "Opérations · Demandes" },
   { id: "commerce", label: "Clients · Boutiques" },
   { id: "vitrine", label: "Agence · Vitrine" },
@@ -260,6 +261,7 @@ export const TABS: { id: Tab; label: string }[] = [
  */
 export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration>> = {
   sites: "sites.view",
+  development: "development.view",
   support: "support.view",
   commerce: "clients.view",
   vitrine: "agency.manage",
@@ -287,6 +289,7 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
  */
 export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   sites: ["sites", "tenants"],
+  development: ["sites", "tenants"],
   support: ["leads", "tickets"],
   commerce: ["tenants", "commerce"],
   vitrine: [],

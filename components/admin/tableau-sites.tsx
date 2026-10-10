@@ -138,6 +138,8 @@ export type PropsPanneauSites = {
   role: "lecture" | "admin" | "superadmin";
   /** Premiere lecture des sections de cet onglet : le tableau est un squelette. */
   chargement: boolean;
+  /** Vue autonome de sélection des sites pour ouvrir l'éditeur. */
+  editeurSeulement?: boolean;
   onRenommer: (site: Site, name: string) => Promise<boolean>;
   onAdresse: (site: Site, url: string) => Promise<boolean>;
   onTypeSite: (site: Site, type: Site["site_type"]) => void;
@@ -175,6 +177,7 @@ export function PanneauSites({
   busy,
   role,
   chargement,
+  editeurSeulement = false,
   onRenommer,
   onAdresse,
   onTypeSite,
@@ -1263,6 +1266,65 @@ export function PanneauSites({
 
   return (
     <SuiviDossiers type="site" ids={sites.map((site) => site.id)}>
+    {editeurSeulement ? (
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Éditeur de code des sites</h2>
+            <p className="muted">
+              Choisissez un site associé à GitHub pour parcourir son dépôt, éditer une branche de développement et consulter ses previews.
+            </p>
+          </div>
+        </div>
+        <ChampRecherche
+          valeur={filtres.saisie}
+          onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}
+          libelle="Rechercher un site pour coder"
+          placeholder="Nom du site ou adresse"
+          onClear={() => onFiltres({ saisie: "" })}
+        />
+        {chargement ? (
+          <Squelette lignes={5} colonnes={3} />
+        ) : sites.some((site) => site.deploiement) ? (
+          <ul className={styles.listeDepot}>
+            {sites.filter((site) => site.deploiement).map((site) => (
+              <li key={site.id}>
+                <strong>{site.name}</strong>
+                <span>{site.tenant?.name ?? "Client"}</span>
+                <code>{site.deploiement?.github_repository}</code>
+                <button
+                  className="ui-bouton-fantome"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setVueDeveloppement("code");
+                    setModeCode(true);
+                    setSiteIntegrations(site);
+                  }}
+                >
+                  Ouvrir l’éditeur
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="notice warning">
+            Aucun dépôt GitHub n’est associé aux sites affichés. Parcourez les pages ou créez un projet dans l’onglet Opérations · Sites.
+          </p>
+        )}
+        <Pagination
+          page={pagination.page}
+          pages={pagination.pages}
+          total={pagination.total}
+          taille={pagination.taille}
+          libelle="sites"
+          onPage={(page) => onFiltres({ page })}
+          onTaille={(taille) => onFiltres({ taille })}
+          tailles={TAILLES_PAGE}
+        />
+      </section>
+    ) : null}
+    {!editeurSeulement ? (
     <section className="panel">
       <div className="panel-heading">
         <div>
@@ -1361,6 +1423,9 @@ export function PanneauSites({
           </div>
         </div>
       ) : null}
+
+    </section>
+    ) : null}
 
       <dialog
         ref={dialogueIntegrations}
@@ -2250,7 +2315,7 @@ export function PanneauSites({
         ) : null}
       </dialog>
 
-      <div className="tenant-list">
+      {!editeurSeulement ? <div className="tenant-list">
         <h3>Accès aux clients</h3>
         <ListeEspaces
           suffixe="sites"
@@ -2262,8 +2327,7 @@ export function PanneauSites({
           onStatut={onStatutEspace}
           confirmer={confirmer}
         />
-      </div>
-    </section>
+      </div> : null}
     </SuiviDossiers>
   );
 }

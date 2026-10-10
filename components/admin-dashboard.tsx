@@ -746,8 +746,8 @@ export function AdminDashboard() {
         <p className="notice warning">La facturation et les abonnements ne sont pas encore paramétrés dans la base.</p>
       )}
 
-      {onglet === "sites" && (
-        <PanneauOnglet id="sites" occupe={rafraichit}>
+      {(onglet === "sites" || onglet === "development") && pret(onglet) && (
+        <PanneauOnglet id={onglet} occupe={rafraichit}>
           <PanneauSites
             sites={sites.lignes}
             pagination={sites.pagination}
@@ -760,6 +760,7 @@ export function AdminDashboard() {
             busy={busy || rafraichit}
             role={role}
             chargement={chargement}
+            editeurSeulement={onglet === "development"}
             onRenommer={(site, name) =>
               ecrireSimple("PATCH", { kind: "site", id: site.id, name }, sectionsDe({ kind: "site" }), `« ${name} » renommé.`)
             }
@@ -799,10 +800,12 @@ export function AdminDashboard() {
             Deux panneaux distincts donnent aussi deux titres distincts, la ou un
             seul panneau en portait deux.
           */}
-          <ProvisionnerSite
-            onProvisioned={() => void lire(["sites", "tenants", "metrics"])}
-            confirmer={demander}
-          />
+          {onglet === "sites" ? (
+            <ProvisionnerSite
+              onProvisioned={() => void lire(["sites", "tenants", "metrics"])}
+              confirmer={demander}
+            />
+          ) : null}
         </PanneauOnglet>
       )}
 

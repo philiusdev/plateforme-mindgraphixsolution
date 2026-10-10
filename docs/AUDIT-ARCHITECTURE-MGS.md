@@ -41,7 +41,7 @@ inter-tenant exécutés sous des identités réelles.
 | Support | Les tickets ont un cycle de statut, et le changement actuel est complété localement par quatre priorités, une attribution à un administrateur actif et un ordre de file qui remonte les urgences. Les mutations passent par l’API admin et le journal existant; la base annule l’attribution quand le compte admin est supprimé. La migration et le test SQL sont préparés, mais non appliqués ici. Commentaires, pièces jointes et SLA restent absents. |
 | Analytics | La console expose des mesures de synthèse et l’activité client sur une fenêtre définie. Périodes personnalisées, comparaisons, exports et vues enregistrées ne sont pas établis par cet audit. |
 | Exploitation multi-boutiques | Faso Mode et Royal Shop ne représentent pas tous les sites potentiels. Leur bascule et les connexions aux dépôts sources doivent être vérifiées séparément; une clé active ne prouve pas qu’un connecteur transmet correctement. |
-| IDE et environnement de développement | Un éditeur source élémentaire, la création de commits sur des branches de développement et l’ouverture de pull requests sont disponibles depuis le panneau du site, avec examen/diff, validation humaine et audit. La coloration syntaxique, l’autocomplétion et la prévisualisation intégrée restent à développer. Le terminal `npm`/`node` protégé par `development.terminal` utilise un workflow GitHub à la demande et un conteneur de projet temporaire sans réseau ni secrets. Il reste désactivé jusqu’à la configuration du workflow, des variables MGS/GitHub, l’application de la migration et la vérification d’une limite de dépenses Actions à zéro. Les builds gérés par MGS et l’assistant IA restent absents. Aucun code de site n’est exécuté dans le processus web MGS. |
+| IDE et environnement de développement | L’onglet dédié « Développement · Éditeur » liste les sites reliés à GitHub et ouvre directement leur explorateur. L’éditeur source permet des brouillons, des commits atomiques sur branches de développement et l’ouverture de pull requests, avec examen/diff, validation humaine et audit. La coloration syntaxique et l’autocomplétion restent à développer. Le terminal `npm`/`node` protégé par `development.terminal` utilise un workflow GitHub à la demande et un conteneur de projet temporaire sans réseau ni secrets. Il reste désactivé jusqu’à la configuration du workflow, des variables MGS/GitHub, l’application de la migration et la vérification d’une limite de dépenses Actions à zéro. Les builds gérés par MGS et l’autonomie IA comparable à Manus restent absents. Aucun code de site n’est exécuté dans le processus web MGS. |
 
 Le module `lib/site-runtime-policy.ts` définit et teste le contrat du runtime
 (UUID site/tenant, limites CPU/mémoire/processus/durée, réseau, secrets et
@@ -144,8 +144,8 @@ registre des migrations passent après cette modification.
 4. Étendre la matrice RBAC et ses tests d’autorisation, sans ajouter de
    permissions personnalisables en base avant que leur modèle de révocation,
    d’audit et de compatibilité soit défini.
-5. Compléter le cycle GitHub/Vercel (webhooks signés, statut build, preview et
-   historique), puis étendre l’éditeur. Ajouter ensuite un runtime isolé
+5. Compléter l’observabilité GitHub/Vercel (configuration effective des webhooks,
+   statut build et preview), puis étendre l’éditeur. Ajouter ensuite un runtime isolé
    explicitement choisi, puis IA avec diffs et validation humaine; aucun
    déploiement production automatique par l’IA.
 6. Étendre journalisation, support, centre de sécurité et analytics par lots
