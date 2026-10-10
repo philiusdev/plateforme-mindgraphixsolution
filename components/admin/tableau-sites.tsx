@@ -1212,13 +1212,17 @@ export function PanneauSites({
           ) : null}
           {site.deploiement ? (
             <button
-              className="text-button"
+              className="ui-bouton-fantome"
               type="button"
               disabled={busy}
-              onClick={() => setSiteIntegrations(site)}
-              aria-label={`Voir GitHub et Vercel pour ${site.name}`}
+              onClick={() => {
+                setVueDeveloppement("code");
+                setModeCode(true);
+                setSiteIntegrations(site);
+              }}
+              aria-label={`Ouvrir l’éditeur de code de ${site.name}`}
             >
-              Git & déploiements
+              Ouvrir l’éditeur de code
             </button>
           ) : null}
           <button
@@ -1263,7 +1267,9 @@ export function PanneauSites({
       <div className="panel-heading">
         <div>
           <h2>Clients et sites</h2>
-          <p className="muted">État de liaison, activité récente et accès des boutiques.</p>
+          <p className="muted">
+            État de liaison, activité récente et accès des boutiques. Pour coder, ouvrez l’éditeur du site associé à un dépôt GitHub; pour les autres sites, créez d’abord leur projet.
+          </p>
         </div>
       </div>
 
@@ -1399,12 +1405,15 @@ export function PanneauSites({
         }}
       >
         <div className={styles.integrationsSite}>
-          <h2 id="integrations-site-titre">{modeCode ? "Explorateur du dépôt" : "GitHub et Vercel"}</h2>
+          <h2 id="integrations-site-titre">{modeCode ? "Éditeur de code du site" : "GitHub et Vercel"}</h2>
           <p className="muted">
             {siteIntegrations?.name} · {siteIntegrations?.tenant?.name ?? "Client"}
           </p>
           {modeCode ? (
             <>
+              <p className="muted">
+                L’éditeur lit le dépôt GitHub du site. Pour modifier du code, créez ou choisissez une branche de développement avant d’enregistrer vos changements.
+              </p>
               <nav className={styles.vueDeveloppement} aria-label="Espace de développement">
                 <button
                   type="button"
