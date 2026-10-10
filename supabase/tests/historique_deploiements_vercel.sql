@@ -37,6 +37,33 @@ begin
   end if;
 
   v_resultat := public.enregistrer_evenement_deploiement_vercel(
+    'evt_test_preview', v_site, 'prj_webhook_test', 'dpl_preview_1',
+    'deployment.error', 'preview', v_base + interval '1 minute'
+  );
+  if v_resultat is distinct from 'recorded'
+    or (select deployment_status from public.sites where id = v_site) is distinct from 'ready'
+    or (select deployment_id from public.sites where id = v_site) is distinct from 'dpl_test_1'
+    or not exists (
+      select 1
+      from public.vercel_deployment_events
+      where event_id = 'evt_test_preview'
+        and status = 'error'
+        and target = 'preview'
+    ) then
+    raise exception 'Un evenement Preview modifie le statut du site ou est absent de l''historique.';
+  end if;
+
+  v_resultat := public.enregistrer_evenement_deploiement_vercel(
+    'evt_test_no_target', v_site, 'prj_webhook_test', 'dpl_no_target',
+    'deployment.error', null, v_base + interval '2 minutes'
+  );
+  if v_resultat is distinct from 'recorded'
+    or (select deployment_status from public.sites where id = v_site) is distinct from 'ready'
+    or (select deployment_id from public.sites where id = v_site) is distinct from 'dpl_test_1' then
+    raise exception 'Un evenement sans cible modifie le statut du site.';
+  end if;
+
+  v_resultat := public.enregistrer_evenement_deploiement_vercel(
     'evt_test_created_late', v_site, 'prj_webhook_test', 'dpl_test_1',
     'deployment.created', 'production', v_base - interval '1 second'
   );
