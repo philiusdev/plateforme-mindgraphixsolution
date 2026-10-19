@@ -111,8 +111,33 @@ export function PanneauDemandes({
   busy: boolean;
 }) {
   const texte = recherche.trim().toLocaleLowerCase("fr-FR");
+  const [vue, setVue] = useState<"tout" | "demandes" | "tickets">("tout");
+  const [statutTicket, setStatutTicket] = useState("");
+  const [prioriteTicketFiltre, setPrioriteTicketFiltre] = useState("");
+  const [siteTicket, setSiteTicket] = useState("");
+  const [responsableTicket, setResponsableTicket] = useState("");
   const devisAffiches = texte ? devis.filter((ligne) => ligneReporte(ligne, texte)) : devis;
-  const ticketsAffiches = texte ? tickets.filter((ligne) => ticketReporte(ligne, texte)) : tickets;
+  const ticketsAffiches = tickets.filter((ticket) =>
+    (!texte || ticketReporte(ticket, texte)) &&
+    (!statutTicket || ticket.status === statutTicket) &&
+    (!prioriteTicketFiltre || ticket.priority === prioriteTicketFiltre) &&
+    (!siteTicket || ticket.site_name === siteTicket) &&
+    (!responsableTicket ||
+      (responsableTicket === "__non_attribue__" ? !ticket.assigned_to : ticket.assigned_to === responsableTicket)),
+  );
+  const filtresTicketsActifs = Boolean(
+    texte || statutTicket || prioriteTicketFiltre || siteTicket || responsableTicket,
+  );
+  const effacerFiltresTickets = () => {
+    onRecherche("");
+    setStatutTicket("");
+    setPrioriteTicketFiltre("");
+    setSiteTicket("");
+    setResponsableTicket("");
+  };
+  const sitesTickets = [...new Set(tickets.map((ticket) => ticket.site_name))].sort((a, b) => a.localeCompare(b, "fr"));
+  const responsablesTickets = [...new Set(tickets.flatMap((ticket) => ticket.assigned_to ? [ticket.assigned_to] : []))]
+    .sort((a, b) => a.localeCompare(b, "fr"));
   const [espacesParDemande, setEspacesParDemande] = useState<Record<string, string>>({});
   const [ticketsModifies, setTicketsModifies] = useState<Record<string, { priority: Ticket["priority"]; assignedTo: string }>>({});
 
@@ -142,8 +167,24 @@ export function PanneauDemandes({
           La recherche porte sur les lignes affichées de la page courante. Utilisez la pagination
           de chaque file pour parcourir les autres demandes.
         </p>
+        <div className={styles.vuesBoite} role="group" aria-label="Files de réception affichées">
+          {([
+            ["tout", "Tout"],
+            ["demandes", "Demandes commerciales"],
+            ["tickets", "Tickets"],
+          ] as const).map(([identifiant, libelle]) => (
+            <button
+              key={identifiant}
+              type="button"
+              aria-pressed={vue === identifiant}
+              onClick={() => setVue(identifiant)}>
+              {libelle}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {vue !== "tickets" && (
       <CarteFile
         titre="Devis du site vitrine"
         fenetre={
@@ -166,7 +207,11 @@ export function PanneauDemandes({
               <strong>{devis.name}</strong>
               <span className="badge">{ETIQUETTE_STATUT_DEVIS[devis.status] ?? devis.status}</span>
             </div>
-            <a href={`mailto:${devis.email}`}>{devis.email}</a>
+            {devis.email ? (
+              <a href={`mailto:${devis.email}`}>{devis.email}</a>
+            ) : (
+              <span className="muted">email non indiqué</span>
+            )}
             {devis.phone && (
               <a className="record-phone" href={`tel:${devis.phone.replace(/[ .-]/g, "")}`}>{devis.phone}</a>
             )}
@@ -258,7 +303,9 @@ export function PanneauDemandes({
           />
         ) : null}
       </CarteFile>
+      )}
 
+      {vue !== "demandes" && (
       <CarteFile
         titre="Tickets clients"
         fenetre={
@@ -269,9 +316,56 @@ export function PanneauDemandes({
               chargement={chargement}
               libelleTotal="tickets clients"
             />
-            <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux administrateurs MGS actifs.</p>
+            <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux rôles owner, administrator et support actifs.</p>
           </>
         }>
+        <div className={styles.filtresBoite} aria-label="Filtres des tickets affichés">
+          <label className={styles.champ}>
+            <span>Statut</span>
+            <select value={statutTicket} onChange={(event) => setStatutTicket(event.target.value)}>
+              <option value="">Tous les statuts</option>
+              <option value="ouvert">Ouvert</option>
+              <option value="en_cours">En cours</option>
+              <option value="resolu">Résolu</option>
+            </select>
+          </label>
+          <label className={styles.champ}>
+            <span>Priorité</span>
+            <select value={prioriteTicketFiltre} onChange={(event) => setPrioriteTicketFiltre(event.target.value)}>
+              <option value="">Toutes les priorités</option>
+              <option value="urgent">Urgente</option>
+              <option value="high">Élevée</option>
+              <option value="normal">Normale</option>
+              <option value="low">Basse</option>
+            </select>
+          </label>
+          <label className={styles.champ}>
+            <span>Site client</span>
+            <select value={siteTicket} onChange={(event) => setSiteTicket(event.target.value)}>
+              <option value="">Tous les sites affichés</option>
+              {sitesTickets.map((site) => <option key={site} value={site}>{site}</option>)}
+            </select>
+          </label>
+          <label className={styles.champ}>
+            <span>Responsable</span>
+            <select value={responsableTicket} onChange={(event) => setResponsableTicket(event.target.value)}>
+              <option value="">Tous les responsables</option>
+              <option value="__non_attribue__">Non attribué</option>
+              {responsablesTickets.map((responsable) => (
+                <option key={responsable} value={responsable}>{responsable}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="muted" role="status">
+        {ticketsAffiches.length} ticket{ticketsAffiches.length === 1 ? "" : "s"} affiché{ticketsAffiches.length === 1 ? "" : "s"} sur
+        {" "}{tickets.length} de cette page. Les filtres ne recherchent pas dans les autres pages.
+        </p>
+        {filtresTicketsActifs && (
+        <button className="text-button" type="button" onClick={effacerFiltresTickets}>
+          Effacer les filtres et la recherche
+        </button>
+        )}
         {ticketsAffiches.map((ticket) => (
           <div className="record" key={ticket.id}>
             <div className="record-title">
@@ -360,11 +454,11 @@ export function PanneauDemandes({
 
         {!chargement && !ticketsAffiches.length && (
           <EtatVide
-            titre={tickets.length ? "Aucun ticket ne correspond à cette recherche." : "Aucun ticket client."}
-            description={tickets.length ? "La recherche porte sur les lignes affichées, pas sur toute la file." : undefined}>
-            {tickets.length ? (
-              <button className="text-button" type="button" onClick={() => onRecherche("")}>
-                Effacer la recherche
+            titre={tickets.length ? "Aucun ticket ne correspond à ces filtres." : "Aucun ticket client."}
+            description={tickets.length ? "Les filtres portent sur les tickets de la page affichée." : undefined}>
+            {tickets.length && filtresTicketsActifs ? (
+              <button className="text-button" type="button" onClick={effacerFiltresTickets}>
+                Effacer les filtres et la recherche
               </button>
             ) : null}
           </EtatVide>
@@ -382,6 +476,7 @@ export function PanneauDemandes({
           />
         ) : null}
       </CarteFile>
+      )}
     </section>
     </SuiviDossiers>
     </SuiviDossiers>
@@ -401,7 +496,7 @@ function prioriteTicket(valeur: string): Ticket["priority"] {
 
 /** Une demande porte sur le nom, l'adresse, le telephone et le message. */
 function ligneReporte(devis: Lead, texte: string): boolean {
-  return [devis.name, devis.email, devis.phone ?? "", devis.message, devis.status]
+  return [devis.name, devis.email ?? "", devis.phone ?? "", devis.message, devis.status]
     .join(" ")
     .toLocaleLowerCase("fr-FR")
     .includes(texte);

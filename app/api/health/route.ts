@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202610180005_statut_deploiement_vercel_production.sql
+ * Derniere migration du depot : 202610190001_briefs_sans_email.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202610180005";
+const DERNIERE_MIGRATION_ATTENDUE = "202610190001";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -122,6 +122,8 @@ const TABLE_SANTE = [
   "api_request_log",
   "admin_audit_log",
   "admin_dossier_suivi",
+  "admin_notification_state",
+  "admin_notification_preferences",
   "membres_cache",
   "customer_activity",
   "vercel_deployment_events",
@@ -208,6 +210,13 @@ export const maxDuration = 15;
 
 const FENETRE_ACTIVITE_MINUTES = Math.round(FENETRE_ACTIVITE_MS / 60_000);
 
+function configurationSondeComplete(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
+  );
+}
+
 /**
  * PostgREST signale une relation absente de son cache par ces deux codes, et
  * par rien d'autre. Les distinguer compte : une relation absente est un
@@ -260,6 +269,29 @@ async function sonterTablesSchema(
 
 export async function GET() {
   const depart = Date.now();
+  if (!configurationSondeComplete()) {
+    const verifications: Verification[] = [{
+      nom: "configuration serveur",
+      ok: false,
+      severite: "bloquante",
+      detail: "configuration Supabase incomplète",
+    }];
+    const mesuresVides: MesuresSonde = {
+      inactives: null,
+      fenetreActiviteMinutes: FENETRE_ACTIVITE_MINUTES,
+    };
+    return NextResponse.json(
+      {
+        status: "hs",
+        resume: resumeSante("hs", verifications, mesuresVides),
+        duree_ms: Date.now() - depart,
+        verifications,
+        sites: null,
+        activite: null,
+      },
+      { status: 503 },
+    );
+  }
   const supabase = getAdminClient();
   const verifications: Verification[] = [];
 
@@ -324,9 +356,9 @@ export async function GET() {
     // quell'etat elle est, ce qui est le meme deploiement incomplet.
     severite: "bloquante",
     detail: nbManquantes
-      ? `${nbManquantes} manquante(s) : ${manquantes}`
+      ? `${nbManquantes} table(s) manquante(s)`
       : erreurTables
-        ? `verification impossible : ${erreurTables.message}`
+        ? "vérification des tables impossible"
         : undefined,
   });
 
@@ -352,7 +384,7 @@ export async function GET() {
     if (messages.length > 0) {
       // Au journal, pas dans la reponse : la route est publique. Ces messages
       // disent pourquoi la sonde a echoue, ils ne changent pas le verdict.
-      console.error(`[mgs-sante] Verification des tables ${schema} incomplete.`, messages.join(" | "));
+      console.error(`[mgs-sante] Vérification des tables ${schema} incomplète (${messages.length} erreur(s)).`);
     }
     verifications.push({
       nom: `tables ${schema}`,
@@ -366,7 +398,7 @@ export async function GET() {
       // parler, ce qui est l'inverse du role d'un monitoring.
       severite: absentes.length > 0 ? "bloquante" : "a_surveiller",
       detail: absentes.length
-        ? `${absentes.length} manquante(s) : ${absentes.join(", ")}`
+        ? `${absentes.length} table(s) manquante(s)`
         : messages.length
           ? "verification impossible"
           : undefined,
@@ -414,8 +446,8 @@ export async function GET() {
     detail: aJour
       ? undefined
       : erreurMigration
-        ? `version non lisible : ${erreurMigration.message}`
-        : `base en ${derniere || "aucune version"}, ${DERNIERE_MIGRATION_ATTENDUE} attendue`,
+        ? "lecture de la version des migrations impossible"
+        : "base en retard sur une migration attendue",
   });
 
   // 4. Un privilege echappe-t-il a la RLS ?
@@ -455,7 +487,7 @@ export async function GET() {
     // Detail technique au journal, jamais dans la reponse : cette route est
     // publique et sans authentification, et le message d'erreur de PostgREST
     // peut decrire la base.
-    console.error("[mgs-sante] Sonde des privileges dangereux indisponible.", erreurPrivileges.message);
+    console.error("[mgs-sante] Sonde des privileges dangereux indisponible.");
   } else if (privilegesDangereux.length > 0) {
     // Idem pour les noms de tables et les ACL : ils disent exactement quoi
     // attaquer. Le journal serveur suffit a les retrouver, la reponse publique
@@ -520,7 +552,7 @@ export async function GET() {
   const total = erreurSites || comptage.error ? null : comptage.count;
   if (comptage.error) {
     // Au journal, jamais dans la reponse : la route est publique (voir en tete).
-    console.error("[mgs-sante] Comptage des boutiques indisponible.", comptage.error.message);
+    console.error("[mgs-sante] Comptage des boutiques indisponible.");
   }
   // Ce qui suit (`injoignables`, `sans_adresse`, `non_verifies`, `tests_perimes`, `inactives`)
   // se lit sur l'echantillon de 200 lignes, donc sur un echantillon et non sur
@@ -528,7 +560,7 @@ export async function GET() {
   // croire : ces quatre nombres sont exacts, mais parmi 200 boutiques, et
   // 10 000 boutiques en font 200 fois plus. Seul `total` est un compte exact.
   const liste = sites ?? [];
-  let erreurProbe: string | null = null;
+  let erreurProbe = false;
   if (!erreurSites && liste.length > 0) {
     try {
       const probes = await enregistrerProbes(
@@ -549,9 +581,9 @@ export async function GET() {
           reachable: probe.etat === "joignable" ? true : probe.etat === "injoignable" ? false : null,
         };
       });
-    } catch (erreur) {
-      erreurProbe = erreur instanceof Error ? erreur.message : "erreur inconnue";
-      console.error("[mgs-sante] Actualisation des probes impossible.", erreurProbe);
+    } catch {
+      erreurProbe = true;
+      console.error("[mgs-sante] Actualisation des tests de joignabilité impossible.");
     }
   }
   const sitesMesures = sites ?? [];

@@ -74,7 +74,9 @@ export type Site = {
 };
 
 export type Lead = {
-  id: string; name: string; email: string; phone: string | null;
+  // `email` est facultatif depuis 202610190001 : le brief de la vitrine ne le
+  // demande pas, et la colonne accepte desormais NULL.
+  id: string; name: string; email: string | null; phone: string | null;
   message: string; status: string; created_at: string; updated_at: string;
   agency_request_id: string | null;
 };
@@ -223,7 +225,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
  * ========================================================================= */
 
 export type Tab =
-  | "sites" | "development" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
+  | "home" | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security";
 
 /**
@@ -234,19 +236,19 @@ export type Tab =
  * les clients ou les administrateurs, pas a traiter la plateforme.
  */
 export const TABS: { id: Tab; label: string; group: string }[] = [
-  { id: "sites", label: "Sites", group: "Opérations" },
-  { id: "development", label: "Éditeur", group: "Opérations" },
-  { id: "support", label: "Demandes", group: "Support" },
-  { id: "commerce", label: "Boutiques", group: "Clients" },
-  { id: "admins", label: "Accès clients", group: "Clients" },
-  { id: "client_activity", label: "Activité clients", group: "Clients" },
-  { id: "billing", label: "Facturation", group: "Finance" },
+  { id: "home", label: "Vue d’ensemble", group: "Accueil" },
+  { id: "sites", label: "Sites", group: "Clients et sites" },
+  { id: "commerce", label: "Boutiques", group: "Clients et sites" },
+  { id: "admins", label: "Accès clients", group: "Clients et sites" },
+  { id: "support", label: "Demandes et tickets", group: "Support" },
+  { id: "billing", label: "Facturation", group: "Facturation et abonnements" },
   { id: "agency", label: "Mon agence", group: "Agence" },
   { id: "vitrine", label: "Vitrine", group: "Agence" },
   { id: "announcements", label: "Annonces", group: "Agence" },
-  { id: "journal", label: "Journal", group: "Suivi et sécurité" },
-  { id: "security", label: "Accès API", group: "Suivi et sécurité" },
-  { id: "registre", label: "Registre plateforme", group: "Suivi et sécurité" },
+  { id: "client_activity", label: "Activité clients", group: "Activité et journal" },
+  { id: "journal", label: "Journal", group: "Activité et journal" },
+  { id: "security", label: "Accès API", group: "Paramètres et accès" },
+  { id: "registre", label: "Accès plateforme", group: "Paramètres et accès" },
 ];
 
 /**
@@ -261,15 +263,15 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
  * passe, y compris ce que les autres ont fait. C'est meme sa raison d'etre.
  */
 export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration>> = {
+  home: "dashboard.view",
   sites: "sites.view",
-  development: "development.view",
   support: "support.view",
   commerce: "clients.view",
   agency: "agency.view",
   vitrine: "agency.manage",
   announcements: "announcements.view",
   billing: "billing.view",
-  admins: "clients.view",
+  admins: "clients.manage",
   client_activity: "analytics.view",
   journal: "audit.view",
   security: "security.view",
@@ -290,8 +292,8 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
  * savoir que le serveur la reclame de lui-meme.
  */
 export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
+  home: [],
   sites: ["sites", "tenants"],
-  development: ["sites", "tenants"],
   support: ["leads", "tickets"],
   commerce: ["tenants", "commerce"],
   vitrine: [],

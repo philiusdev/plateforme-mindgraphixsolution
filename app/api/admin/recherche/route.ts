@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { famillesRechercheAutorisees } from "@/lib/admin-search-access";
 
 /**
  * Recherche globale de la console : une seule saisie, toute la plateforme.
@@ -23,13 +24,14 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * n'est pas « aucun resultat », c'est « le reste n'est pas ici ».
  *
  * ---------------------------------------------------------------------------
- * SIX ALLERS-RETOURS, EN PARALLELE, ET JAMAIS PLUS
+ * JUSQU'A SEPT ALLERS-RETOURS, EN PARALLELE, ET JAMAIS PLUS
  * ---------------------------------------------------------------------------
  * Le cout d'une recherche est celui de la saisie la plus rapide, donc celui de
- * la famille la plus lente. Les six requetes partent donc ensemble : la reponse
- * arrive quand la DERNIERE famille a repondu, pas quand elles se sont ajoutees.
- * Six familles et six requetes — et non une par colonne, ni une par onglet : un
- * resultat porte tout ce qui identifie sa ligne, donc une seule lecture suffit.
+ * la famille la plus lente. Les requetes autorisees partent ensemble : la
+ * reponse arrive quand la DERNIERE famille a repondu, pas quand elles se sont
+ * ajoutees. Sept familles au maximum — et non une par colonne ni une par onglet :
+ * un resultat porte tout ce qui identifie sa ligne, donc une seule lecture
+ * suffit. Une famille interdite au role n'est ni interrogee ni renvoyee.
  *
  * Une famille qui echoue n'entraine pas les autres. Une table absente, une
  * colonne renommee, un verrou pose sur `billing_invoices` : l'operateur qui
@@ -335,7 +337,7 @@ async function lireEspaces(supabase: ReturnType<typeof getAdminClient>, motif: s
   return { ...groupeVide("espaces"), resultats, ...mesurer(resultats) };
 }
 
-type DevisTrouve = { id: string; name: string; email: string };
+type DevisTrouve = { id: string; name: string; email: string | null };
 
 /** Demandes de devis : nom et e-mail du demandeur. */
 async function lireDevis(supabase: ReturnType<typeof getAdminClient>, motif: string): Promise<Groupe> {
@@ -351,7 +353,7 @@ async function lireDevis(supabase: ReturnType<typeof getAdminClient>, motif: str
     famille: "devis" as const,
     id: devis.id,
     titre: devis.name,
-    detail: devis.email,
+    detail: devis.email ?? "",
     onglet: ONGLETS.devis,
   }));
   return { ...groupeVide("devis"), resultats, ...mesurer(resultats) };
@@ -379,7 +381,9 @@ async function lireTickets(supabase: ReturnType<typeof getAdminClient>, motif: s
   return { ...groupeVide("tickets"), resultats, ...mesurer(resultats) };
 }
 
-type DemandeTrouvee = { id: string; subject: string; requester_email: string };
+// `requester_email` peut etre NULL depuis 202610190001 : un brief de la vitrine
+// transfere a l'agence n'en porte pas.
+type DemandeTrouvee = { id: string; subject: string; requester_email: string | null };
 
 /** Demandes de prestation de l'agence : sujet et adresse du demandeur. */
 async function lireDemandes(supabase: ReturnType<typeof getAdminClient>, motif: string): Promise<Groupe> {
@@ -395,7 +399,7 @@ async function lireDemandes(supabase: ReturnType<typeof getAdminClient>, motif: 
     famille: "demandes" as const,
     id: demande.id,
     titre: demande.subject,
-    detail: demande.requester_email,
+    detail: demande.requester_email ?? "",
     onglet: ONGLETS.demandes,
   }));
   return { ...groupeVide("demandes"), resultats, ...mesurer(resultats) };
@@ -555,21 +559,22 @@ export async function GET(request: Request) {
 
   const supabase = getAdminClient();
   const motif = `%${echapperRecherche(parsed.data.q)}%`;
+  const famillesAutorisees = new Set(famillesRechercheAutorisees(authorization.role));
 
-  // Les familles partent ensemble : la reponse arrive quand la DERNIERE
-  // lecture a repondu. Des requetes en serie multiplieraient le temps de
-  // la plus lente, pour un resultat identique.
+  // Les familles autorisees partent ensemble : la reponse arrive quand la
+  // DERNIERE lecture a repondu. Les autres ne sont pas interrogees.
   const [sites, espaces, activite, devis, tickets, demandes, factures] = await Promise.all([
-    isoler("sites", () => lireSites(supabase, motif)),
-    isoler("espaces", () => lireEspaces(supabase, motif)),
-    isoler("activite", () => lireActiviteClients(supabase, parsed.data.q, motif)),
-    isoler("devis", () => lireDevis(supabase, motif)),
-    isoler("tickets", () => lireTickets(supabase, motif)),
-    isoler("demandes", () => lireDemandes(supabase, motif)),
-    isoler("factures", () => lireFactures(supabase, motif)),
+    famillesAutorisees.has("sites") ? isoler("sites", () => lireSites(supabase, motif)) : null,
+    famillesAutorisees.has("espaces") ? isoler("espaces", () => lireEspaces(supabase, motif)) : null,
+    famillesAutorisees.has("activite") ? isoler("activite", () => lireActiviteClients(supabase, parsed.data.q, motif)) : null,
+    famillesAutorisees.has("devis") ? isoler("devis", () => lireDevis(supabase, motif)) : null,
+    famillesAutorisees.has("tickets") ? isoler("tickets", () => lireTickets(supabase, motif)) : null,
+    famillesAutorisees.has("demandes") ? isoler("demandes", () => lireDemandes(supabase, motif)) : null,
+    famillesAutorisees.has("factures") ? isoler("factures", () => lireFactures(supabase, motif)) : null,
   ]);
 
-  const groupes: Groupe[] = [sites, espaces, activite, devis, tickets, demandes, factures];
+  const groupes: Groupe[] = [sites, espaces, activite, devis, tickets, demandes, factures]
+    .filter((groupe): groupe is Groupe => groupe !== null);
 
   // Aucune famille lisible : la route n'a rien cherche du tout, et dire « aucun
   // resultat » serait une affirmation. C'est une panne, donc un 503.
