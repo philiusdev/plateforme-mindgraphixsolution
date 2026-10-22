@@ -1,0 +1,69 @@
+name: Diagnostic joignabilité des sites
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    name: Lire les adresses des sites surveillés
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier le projet cible
+        env:
+          EXPECTED_REF: cfzkeffycmwcigznmjgj
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::error::Secrets Supabase manquants."
+            exit 1
+          fi
+          if [ "$PROJECT_REF" != "$EXPECTED_REF" ]; then
+            echo "::error::Projet Supabase inattendu."
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+
+      - name: Vérifier les sites sans lire leurs données client
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" >/dev/null
+
+          POOLER_URL="$(cat supabase/.temp/pooler-url 2>/dev/null || true)"
+          if [ -z "$POOLER_URL" ]; then
+            echo "::error::URL du pooler absente."
+            exit 1
+          fi
+          export PGHOST="$(printf '%s' "$POOLER_URL" | sed -E 's#^[^@]*@([^:]*):.*#\1#')"
+          export PGUSER="$(printf '%s' "$POOLER_URL" | sed -E 's#^postgresql://([^@]*)@.*#\1#')"
+          export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+          export PGDATABASE=postgres
+          v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
+          if [ -n "$v4" ]; then export PGHOSTADDR="$v4"; fi
+
+          {
+            echo "### Sites surveillés (hôtes uniquement)"
+            echo '```'
+            psql -v ON_ERROR_STOP=1 -AtF $'\t' <<'SQL'
+          select id,
+                 regexp_replace(url, '^https?://([^/:]+).*$', '\1', 'i'),
+                 case reachable when true then 'joignable' when false then 'injoignable' else 'inconnu' end,
+                 coalesce(probed_at::text, 'jamais')
+            from public.sites
+           order by id;
+          SQL
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
