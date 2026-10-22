@@ -4,15 +4,33 @@ Référence pour savoir ce qui est en place, ce qui ne l'est pas, et où aller
 ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 `.env.local`, jamais dans ce dépôt.
 
-> **État distant partiellement vérifié le 20 octobre 2026.** Le dernier
-> workflow GitHub de base de données (commit `2c47385`, 19 octobre) a réussi et
-> appliqué la migration `202610190001` après le push. L’endpoint public
-> `/api/health` répond `ok` et signale les contrôles de base, tables et
-> migrations au vert ; les trois boutiques n’ont pas envoyé de signal depuis
-> plus de 90 minutes, ce que la sonde classe comme inactivité et non comme
-> panne. Aucun parcours authentifié de l’éditeur, des courriels ou des boutiques
-> n’a été vérifié aujourd’hui. Les autres informations de déploiement ci-dessous
-> restent historiques.
+> **Contrôle de production du 22 octobre 2026 à 10:26 UTC : sonde opérationnelle,
+> parcours authentifiés encore partiellement à valider.** Après autorisation,
+> le workflow protégé `Base de données MGS` a appliqué les migrations et réussi
+> ses vérifications SQL transactionnelles. `/api/health` répond HTTP 200
+> (`status: ok`) : base et migrations alignées, trois sites mesurés, aucun site
+> injoignable, sans adresse, non vérifié ou avec un test périmé. Le SMTP n’a pas
+> été modifié et aucun domaine personnalisé n’est enregistré. L’utilisateur a
+> confirmé avoir reçu puis ouvert le lien/OTP administrateur MGS jusqu’au centre
+> de contrôle. Les pages publiques MGS, Faso Mode et Royal Shop répondent ;
+> l’espace client et l’espace agence redirigent correctement une visite sans
+> session vers la connexion par e-mail. Les builds et contrôles locaux récents
+> sont réussis (détails ci-dessous). Il reste à valider Faso Mode avec un compte
+> autorisé, le rendu des offres/services avec une session client, et l’échange
+> réel agence-client avec des comptes de test ; aucun OTP Faso Mode ni message
+> réel n’a été déclenché ici. Une sonde à 10:13 a brièvement signalé Royal Shop
+> injoignable ; l’inspection en lecture seule a identifié
+> `friperie-app.vercel.app`. Le site et `/api/health` répondaient HTTP 200 en
+> GET, mais une requête Node HEAD sur la page d’accueil a dépassé 2,5 s. La
+> sonde locale inclut maintenant un GET borné de repli et un budget adapté ;
+> cette correction reste à déployer et à confirmer sur la mesure de production.
+
+> **Vérifications locales du 22 octobre 2026 :** Faso Mode : 269 tests passants,
+> TypeScript sans erreur et lint sans erreur (38 avertissements).
+> Vitrine MGS et Royal Shop : lint et builds de production réussis. Plateforme
+> MGS : lint, build et vérification d’inventaire des 79 migrations réussis ;
+> tests de validation réseau passants. Le code de ces vérifications ne remplace
+> pas les parcours authentifiés ci-dessus.
 
 > **Contrôles locaux du 19 octobre 2026 :** lint, TypeScript, build de
 > production, inventaire des migrations et 87 tests Node réussis. Les deux
@@ -23,15 +41,15 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 ## État courant validé
 
 - La console d’administration compile en production (`npm run build`) sans erreur TypeScript.
-- Le modèle de rôles MGS est défini localement autour de `owner`, `administrator`, `support`, `developer`, `accounting` et `read_only`, avec permissions explicites et tests `tests/rbac-permissions.test.mjs` passants. Sa migration de schéma reste à appliquer après validation.
+- Le modèle de rôles MGS est défini autour de `owner`, `administrator`, `support`, `developer`, `accounting` et `read_only`, avec permissions explicites et tests `tests/rbac-permissions.test.mjs` passants. Les vérifications SQL de production des rôles ont réussi ; l’interface complète reste à contrôler dans une session autorisée.
 - La navigation principale a été structurée côté interface avec un système de navigation latérale sur desktop et barre mobile, sans casser les onglets existants.
 - La recherche globale n’interroge et ne retourne que les familles autorisées par le rôle ; son champ et ses raccourcis sont masqués aux rôles sans `global_search.view`. Le raccourci Ctrl/Cmd+K ouvre la recherche globale, et `/` vise la recherche locale ou globale.
 - Une fiche site centralisée est ajoutée dans le tableau des sites : aperçu, santé mesurée, domaine (expiration non suivie), factures de l’espace, tickets du site, cycle des identifiants sans secret et état des intégrations. Chaque section est filtrée par permission serveur ; les détails GitHub/Vercel ne sont pas renvoyés aux rôles sans `development.view`.
-- Le journal d’administration masque les champs sensibles des états avant réponse API ; les erreurs de lecture affichent une action de réessai plutôt qu’un journal vide. Les notifications persistées restent dépendantes des migrations d’administration en attente.
+- Le journal d’administration masque les champs sensibles des états avant réponse API ; les erreurs de lecture affichent une action de réessai plutôt qu’un journal vide. Les migrations de notifications ont été appliquées ; leur rendu et leurs actions restent à contrôler dans une session administrateur.
 - L’éditeur de code, son terminal intégré, son assistant de code et ses routes d’édition GitHub ont été retirés. Le tableau et la fiche d’un site conservent le suivi GitHub/Vercel et des déploiements en lecture seule ; leur disponibilité réelle n’a pas été vérifiée dans une session administrateur et dépend des variables serveur indiquées ci-dessous.
 - La facturation peut exporter en CSV la page d’impayés actuellement affichée (et non la totalité du registre). Les preuves liées aux commandes des boutiques ne sont pas des preuves des factures de la plateforme ; l’encaissement manuel reste une déclaration d’administrateur. Le code de paiement automatisé ne prend en charge que Wave et Orange Money, si configurés ; Moov Money n’est pas intégré.
 - Les intégrations GitHub/Vercel non configurées restent indiquées comme telles. Aucun bouton d’éditeur, de terminal ou d’assistant de code n’est proposé.
-- Les tâches restantes concernent surtout la validation multi-tenant et la mise en production des changements de schéma, sans toucher la production sans validation explicite.
+- Les tâches restantes concernent surtout les parcours authentifiés et le contrôle fonctionnel en production ; l’état de la sonde et les migrations sont désormais validés.
 
 ## Variables d’environnement nécessaires
 
@@ -136,7 +154,7 @@ Ce qui est sur le disque se vérifie sans base :
 npm run migrations:verifier
 ```
 
-### Migrations préparées, non appliquées
+### État des migrations et du déploiement
 
 - `202610180006_roles_fins_administration.sql` convertit les rôles historiques
   en six rôles MGS, met à jour la contrainte du registre et les RPC de gestion
@@ -151,10 +169,14 @@ npm run migrations:verifier
   ne gagnent pas de droits globaux dans les boutiques. Un test SQL transactionnel
   vérifie les six rôles et annule toutes ses lignes de test.
 
-Les migrations `202610180006` à `202610180008` n’ont pas été appliquées à une
-base distante par ce travail. La nouvelle interface de notifications reste
-donc explicitement « Non configuré » jusqu’à application validée de la migration
-`202610180007`.
+Le workflow protégé `Base de données MGS` a appliqué les migrations de
+production après autorisation explicite et ses contrôles SQL transactionnels
+(schéma, facturation, isolation multi-tenant, rôles et historique) ont réussi.
+La sonde du 22 octobre 2026 à 10:02 UTC confirme `status: ok`, sans migration
+attendue en retard. Les contrôles antérieurs sur les migrations
+`202610180006` à `202610180008` ne décrivent donc plus l’état de production.
+L’interface de notifications reste à vérifier dans une session administrateur ;
+ne pas déduire son fonctionnement de la seule santé du schéma.
 Les alertes actuellement prévues sont dérivées des tickets urgents/élevés
 ouverts, des factures échues et des états de déploiement en échec; les
 expirations de domaines et l’envoi d’e-mails ne sont pas suivis par ce centre.
@@ -166,40 +188,11 @@ Les migrations nécessaires ont été rejouées uniquement dans une copie jetabl
 les régressions SQL y ont réussi, puis cette copie a été supprimée. La base
 locale d’origine n’a pas été réparée ni modifiée.
 
-**Attention au déclenchement actuel :** le workflow publié écoute les pushes
-sur `master` qui changent `supabase/migrations/**` et exécute
-`supabase db push --linked --include-all` sans étape d’approbation humaine. Le
-workflow du 19 octobre, lancé par le push de `2c47385`, a ainsi appliqué
-`202610190001` avant la présente vérification. Ne pas publier les migrations
-`202610180006` à `202610180008` avant d’avoir décrit leur impact et obtenu
-l’accord explicite requis ; le déclencheur automatique doit être protégé avant
-un futur push de fichiers de migration. Une protection avec deux confirmations
-manuelles distinctes (migrations et SMTP) est préparée dans le workflow local,
-mais n’est pas encore publiée et ne protège donc pas le workflow distant.
-
-Le script échoue si `DERNIERE_MIGRATION_ATTENDUE`, dans
-`app/api/health/route.ts`, ne correspond pas à la dernière migration livrée.
-Elle vaut maintenant `202610210001` dans le code courant. La migration
-`202610210001` est préparée localement, mais son application en production n’a
-pas été vérifiée ni déclenchée dans cette session. La dernière migration dont
-le workflow GitHub a confirmé l’application sur sa base liée reste
-`202610190001`, le 19 octobre. Les migrations locales `202610180006` à `202610180008` restent non publiées ; `202610180008`
-resserre une autorisation RLS qui concerne les boutiques réelles. Leur
-application en production doit être précédée de la validation explicite de
-leur contenu et de leur impact.
-
-Une lecture directe authentifiée du registre complet des migrations n’a pas été
-faite dans cette session. Pour contrôler les versions directement :
-
-```bash
-# depuis le dossier du projet
-for f in supabase/migrations/2*.sql; do
-  v=$(basename "$f" | cut -d_ -f1)
-  printf '%s ' "$v"
-  psql "$SUPABASE_DB_URL" -tAc \
-    "select count(*) from supabase_migrations.schema_migrations where version='$v'"
-done
-```
+Le contrôle de production confirme l’alignement de la migration attendue
+`202610210001`. La sonde est un contrôle de disponibilité, pas un test de chaque
+fonction d’administration : les notifications, les intégrations GitHub/Vercel
+et les parcours avec rôle doivent toujours être vérifiés dans une session
+autorisée.
 
 ## Ce qui bloque encore
 
@@ -482,8 +475,8 @@ comptes réels reste à vérifier.
   adresses absentes du registre, sans création implicite.
 - [x] Traiter le retour PKCE du lien MGS côté serveur et afficher les erreurs
   de retour au lieu de laisser une page de connexion sans explication.
-- [ ] Valider un vrai lien MGS avec une adresse autorisée en production ; un
-  changement de callback ne confirme pas à lui seul que le lien reçu fonctionne.
+- [x] Valider un vrai lien MGS avec une adresse autorisée en production ;
+  l’utilisateur confirme avoir reçu puis ouvert le lien/OTP jusqu’au centre.
 - [x] Déployer `auth-email-start` et les réponses HTTP 410 des anciennes routes
   de connexion Faso Mode. Le refus d’une adresse non inscrite et les réponses
   410 ont été vérifiés sur Supabase.
@@ -507,6 +500,18 @@ comptes réels reste à vérifier.
 - [x] Ajouter au catalogue les forfaits mensuels Lancement (2 500 F CFA) et
   Croissance (5 000 F CFA). Le centre de contrôle permet de les modifier, et
   l'espace client lit les forfaits actifs depuis le même catalogue.
+- Repères de marché consultés le 22 octobre 2026 : Zisima Web Service publie
+  des tarifs de création ponctuelle au Burkina Faso à partir de 50 000 F CFA
+  (vitrine simple), 150 000 F CFA (vitrine personnalisée), 250 000 F CFA
+  (e-commerce) et 500 000 F CFA (e-commerce avec paiements locaux) ;
+  Wakatt Médias publie des estimations de 150 000–300 000 F CFA pour une
+  vitrine et 300 000–800 000 F CFA pour un e-commerce. Ces prix de création
+  ne sont pas directement comparables aux abonnements mensuels MGS ; ils ne
+  justifient donc pas de modifier automatiquement les tarifs administrables.
+  Sources :
+  [Zisima Web Service — tarifs au Burkina Faso (2026)](https://service.zisima.com/combien-coute-un-site-web-professionnel-au-burkina-faso-en-2026/)
+  et
+  [Wakatt Médias — prix d’un site web (2025)](https://wakatt.com/prix-site-web-quel-est-le-cout-moyen-pour-creer-un-site-web-en-20/).
 - [x] Appliquer les migrations `202610070006` et `202610070007` sur la base distante ;
   `/api/health` confirme leur alignement et l'état opérationnel de la plateforme.
 - [x] Ajouter des règles de tarif administrables aux services mis en avant :
@@ -525,9 +530,10 @@ comptes réels reste à vérifier.
 
 ### Agence, console et cohérence
 
-- [ ] Faire pointer le bouton flottant « Nous contacter » des espaces
-  administrateur/agent vers l'Agence MGS et y présenter les options de contact
-  et les services disponibles.
+- [x] Relier le bouton flottant à l’agence MGS : le panneau commun présente
+  les options de contact, les prestations et « Nos autres services » ; son
+  libellé, sa position et son activation sont administrables. Le contenu réel
+  dépend toutefois des services publiés dans le catalogue.
 - [x] Déployer le libellé « Mon agence » dans les espaces administrateur de
   la vitrine MGS et de Royal Shop. Le template porte aussi le changement, mais
   n'a pas de projet Vercel à déployer.
