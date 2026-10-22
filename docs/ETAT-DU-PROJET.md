@@ -172,7 +172,7 @@ npm run migrations:verifier
 Le workflow protégé `Base de données MGS` a appliqué les migrations de
 production après autorisation explicite et ses contrôles SQL transactionnels
 (schéma, facturation, isolation multi-tenant, rôles et historique) ont réussi.
-La sonde du 22 octobre 2026 à 10:02 UTC confirme `status: ok`, sans migration
+La sonde du 22 octobre 2026 à 10:44 UTC confirme `status: ok`, sans migration
 attendue en retard. Les contrôles antérieurs sur les migrations
 `202610180006` à `202610180008` ne décrivent donc plus l’état de production.
 L’interface de notifications reste à vérifier dans une session administrateur ;
@@ -194,21 +194,21 @@ fonction d’administration : les notifications, les intégrations GitHub/Vercel
 et les parcours avec rôle doivent toujours être vérifiés dans une session
 autorisée.
 
-## Ce qui bloque encore
+## Suivi hors du lancement provisoire
 
-### 1. Aucun domaine n'existe
+### Domaine personnalisé différé
 
-`mindgraphix.bf` et `mindgraphixsolution.com` renvoient NXDOMAIN. Ce n'est plus
-bloquant pour l'espace client, qui tourne désormais sur le SMTP Gmail du
-projet, mais cela bloque la sortie propre :
+`mindgraphix.bf` et `mindgraphixsolution.com` renvoient NXDOMAIN. L’utilisateur
+a accepté les URL Vercel pour le lancement provisoire ; l’absence de domaine
+personnalisé n’est donc pas un blocage de mise en service aujourd’hui. Elle
+laisse néanmoins ces améliorations pour plus tard :
 
-- Resend ne peut pas vérifier le domaine, donc le fournisseur de production
-  reste inactif ;
-- le site vitrine n'est par ailleurs joignable sur aucun domaine ;
-- l'échelle d'envoi reste celle d'un compte Gmail, pas celle d'un service
-  d'authentification (voir « Les limites de Gmail » plus bas).
+- Resend ne peut pas vérifier le domaine et reste inactif ;
+- les sites sont servis sur les hôtes Vercel, sans adresse personnalisée ;
+- le volume d’envoi reste soumis aux limites du compte Gmail, pas à celles
+  d’un fournisseur dédié.
 
-Vérifier après enregistrement du domaine :
+Après choix et enregistrement d’un domaine, vérifier :
 
 ```bash
 bash scripts/verifier-dns-resend.sh mindgraphix.bf
@@ -462,10 +462,11 @@ Restent en suspens, sans être des pannes :
 
 ## TODO — demandes du 2 octobre 2026
 
-Les cases cochées correspondent aux changements implémentés. Les points non
-cochés restent des travaux à réaliser ; la messagerie est déployée sur la
-plateforme MGS, la vitrine et Royal Shop, mais son échange complet avec des
-comptes réels reste à vérifier.
+Les cases cochées correspondent aux changements implémentés et aux validations
+confirmées. Les points non cochés sont des améliorations ou contrôles
+complémentaires hors des critères d’acceptation du lancement provisoire. La
+messagerie est déployée sur la plateforme MGS, la vitrine et Royal Shop, et
+l’utilisateur a confirmé un échange complet avec des comptes de test.
 
 ### Authentification
 
@@ -525,9 +526,11 @@ comptes réels reste à vérifier.
   comme création de site ; une seule demande incluse est accordée par site,
   les renouvellements gardent le tarif payant configuré.
 - [x] Appliquer et tester la migration `202610070010`.
-- [ ] Créer ou marquer dans « Mon agence » les prestations de création et de
-  formation ; le catalogue `agency_services` est encore vide en production,
-  donc aucun client n'a encore de droit automatique.
+- [ ] Configurer dans « Mon agence » les prestations utilisées pour les
+  demandes formelles. Les offres marketing affichées ont été confirmées en
+  production, mais le catalogue distinct `agency_services` reste à contrôler :
+  tant qu’une prestation de formation n’y est pas publiée, le droit automatique
+  de formation ne s’applique pas au parcours de demande formelle.
 - [ ] Harmoniser le catalogue marketing et les demandes de prestations
   `agency_services` : ils restent deux catalogues distincts.
 
