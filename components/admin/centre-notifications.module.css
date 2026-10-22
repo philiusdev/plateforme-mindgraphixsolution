@@ -1,14 +1,24 @@
+.zone {
+  position: relative;
+}
+
+/* Une cloche, pas un bouton texte : l'en-tete garde une seule action par sujet. */
 .bouton {
-  display: inline-flex;
-  min-height: var(--ui-target);
-  align-items: center;
-  gap: var(--ui-space-2);
-  padding: var(--ui-space-2) var(--ui-space-3);
-  border: 1px solid var(--line-fort);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--ui-target);
+  height: var(--ui-target);
+  padding: 0;
+  border: 0;
   border-radius: var(--rayon);
-  background: var(--surface);
+  background: transparent;
+  color: var(--ink-doux);
+}
+
+.bouton:hover {
+  background: var(--surface-2);
   color: var(--ink);
-  font-weight: 700;
 }
 
 .bouton svg {
@@ -22,67 +32,90 @@
 }
 
 .bouton:focus-visible,
-.action:focus-visible {
+.ligne:focus-visible,
+.lienAction:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 .compteur {
+  position: absolute;
+  top: 3px;
+  right: 3px;
   display: inline-grid;
-  min-width: var(--ui-space-5);
-  min-height: var(--ui-space-5);
+  min-width: 17px;
+  height: 17px;
   place-items: center;
-  padding-inline: var(--ui-space-1);
+  padding-inline: 4px;
   border-radius: 999px;
   background: var(--danger);
-  color: var(--surface);
-  font-size: var(--ui-text-small);
-}
-
-.contenu {
-  display: grid;
-  align-content: start;
-  gap: var(--ui-space-3);
-}
-
-.contenu > p {
-  margin: 0;
-}
-
-.preferences {
-  display: grid;
-  gap: var(--ui-space-1);
-  margin: 0;
-  padding: var(--ui-space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-}
-
-.preferences legend {
-  padding-inline: var(--ui-space-1);
+  color: var(--sur-accent);
+  font-size: 10px;
   font-weight: 700;
+  line-height: 1;
 }
 
-.preferences label {
+/* Le panneau est ancre sous la cloche : c'est un menu, pas un ecran. */
+.panneau {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  display: grid;
+  gap: var(--ui-space-2);
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(70vh, 440px);
+  overflow: auto;
+  padding: var(--ui-space-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+  box-shadow: var(--ombre-forte);
+}
+
+/* Le focus est pose par le code a l'ouverture : l'anneau autour du panneau
+   entier ne dit rien, la lecture commence dans la liste. */
+.panneau:focus {
+  outline: none;
+}
+
+.entetePanneau {
   display: flex;
-  min-height: var(--ui-target);
   align-items: center;
+  justify-content: space-between;
   gap: var(--ui-space-2);
 }
 
-.preferences input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary);
+.entetePanneau strong {
+  font-size: 13px;
 }
 
-.preferences small {
-  color: var(--muted);
+.lienAction {
+  justify-self: start;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.lienAction:hover {
+  color: var(--primary-vif);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lienAction:disabled {
+  cursor: wait;
+  opacity: 0.5;
 }
 
 .liste {
   display: grid;
-  gap: var(--ui-space-2);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -90,65 +123,65 @@
 
 .liste li {
   display: grid;
-  gap: var(--ui-space-2);
-  padding: var(--ui-space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface);
+  gap: 4px;
+  padding: var(--ui-space-2) 0;
+  border-top: 1px solid var(--line);
 }
 
-.liste li p,
-.liste li small {
-  margin: 0;
+.liste li:first-child {
+  border-top: 0;
+}
+
+.liste li .lienAction {
+  min-height: 24px;
+  font-size: 11px;
+}
+
+.ligne {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.ligne:hover .titre {
+  color: var(--primary-vif);
+}
+
+.titre {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.detail {
+  color: var(--ink-doux);
+  font-size: 12px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.liste li p {
+.ligne small {
   color: var(--muted);
+  font-size: 11px;
 }
 
-.liste li small {
-  color: var(--muted);
-}
-
-.nonLue {
-  border-inline-start: var(--ui-space-1) solid var(--primary) !important;
+/* Un point suffit a dire « non lue » : pas de cadre d'alerte par ligne. */
+.nonLue .titre::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  vertical-align: middle;
 }
 
 .lue {
-  opacity: 0.82;
-}
-
-.entete,
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-2);
-}
-
-.indicateur {
-  color: var(--primary);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
-}
-
-.actions {
-  justify-content: flex-start;
-}
-
-.action {
-  min-height: var(--ui-target);
-  padding: var(--ui-space-2) var(--ui-space-3);
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.action:disabled {
-  cursor: wait;
-  opacity: 0.6;
+  opacity: 0.7;
 }

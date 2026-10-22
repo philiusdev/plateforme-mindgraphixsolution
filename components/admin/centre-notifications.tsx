@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-import { Drawer, EtatVide } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
 
 import { displayDate } from "./affichage";
 import type { Tab } from "./contrat";
@@ -21,13 +19,9 @@ type Notification = {
 type Reponse = {
   notifications: Notification[];
   unread_count: number;
-  preferences: {
-    support: boolean;
-    billing: boolean;
-    development: boolean;
-  };
 };
 
+/** La cloche et son panneau : un menu court, pas un ecran qui recouvre la console. */
 export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => void }) {
   const [reponse, setReponse] = useState<Reponse | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -36,6 +30,15 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
   const [ouvert, setOuvert] = useState(false);
   const [operation, setOperation] = useState(false);
   const [tentative, setTentative] = useState(0);
+  const zone = useRef<HTMLDivElement>(null);
+  const bouton = useRef<HTMLButtonElement>(null);
+  const panneau = useRef<HTMLElement>(null);
+
+  // Le panneau prend le focus a l'ouverture : au clavier, la suite de la
+  // lecture commence dans la liste et non sur le bouton qui vient d'etre active.
+  useEffect(() => {
+    if (ouvert) panneau.current?.focus();
+  }, [ouvert]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,6 +77,27 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
     return () => controller.abort();
   }, [tentative]);
 
+  // Le panneau se ferme comme tout menu : clic a l'exterieur ou Echap, et le
+  // focus revient a la cloche pour ne pas laisser le clavier perdu dans le vide.
+  useEffect(() => {
+    if (!ouvert) return;
+    function surClic(evenement: MouseEvent) {
+      if (zone.current && !zone.current.contains(evenement.target as Node)) setOuvert(false);
+    }
+    function surTouche(evenement: KeyboardEvent) {
+      if (evenement.key === "Escape") {
+        setOuvert(false);
+        bouton.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", surClic);
+    document.addEventListener("keydown", surTouche);
+    return () => {
+      document.removeEventListener("mousedown", surClic);
+      document.removeEventListener("keydown", surTouche);
+    };
+  }, [ouvert]);
+
   async function marquerLu(keys: string[]) {
     if (!keys.length || operation) return;
     setOperation(true);
@@ -102,141 +126,84 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
     }
   }
 
-  async function enregistrerPreferences(preferences: Reponse["preferences"]) {
-    if (operation) return;
-    setOperation(true);
-    setErreur(null);
-    try {
-      const response = await fetch("/api/admin/notifications", {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ preferences }),
-      });
-      const payload = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(payload?.error ?? "Les préférences n’ont pas pu être enregistrées.");
-      setTentative((value) => value + 1);
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "Les préférences n’ont pas pu être enregistrées.");
-    } finally {
-      setOperation(false);
-    }
-  }
-
   const unreadCount = reponse?.unread_count ?? 0;
+  const nonLues = reponse?.notifications.filter((item) => !item.read_at) ?? [];
 
   return (
-    <>
+    <div className={styles.zone} ref={zone}>
       <button
+        ref={bouton}
         className={styles.bouton}
         type="button"
         aria-label={unreadCount ? `Notifications, ${unreadCount} non lue${unreadCount === 1 ? "" : "s"}` : "Notifications"}
-        onClick={() => setOuvert(true)}>
+        aria-haspopup="dialog"
+        aria-expanded={ouvert}
+        onClick={() => setOuvert((valeur) => !valeur)}>
         <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
         </svg>
-        <span>Notifications</span>
         {unreadCount > 0 && <span className={styles.compteur}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
       </button>
 
-      <Drawer
-        open={ouvert}
-        title="Notifications"
-        description="Alertes de tickets prioritaires, factures échues et déploiements en échec."
-        onClose={() => setOuvert(false)}>
-        <div className={styles.contenu}>
-          <p className="muted">
-            Ces alertes reflètent l’état actuel des données. Les domaines et les notifications par e-mail ne sont pas suivis ici.
-          </p>
-
-          {reponse && (
-            <fieldset className={styles.preferences} disabled={operation}>
-              <legend>Préférences dans la console</legend>
-              {([
-                ["support", "Tickets prioritaires"],
-                ["billing", "Factures échues"],
-                ["development", "Déploiements en échec"],
-              ] as const).map(([category, label]) => (
-                <label key={category}>
-                  <input
-                    type="checkbox"
-                    checked={reponse.preferences[category]}
-                    onChange={(event) => void enregistrerPreferences({
-                      ...reponse.preferences,
-                      [category]: event.target.checked,
-                    })} />
-                  <span>{label}</span>
-                </label>
-              ))}
-              <small>Les notifications par e-mail ne sont pas configurées pour ces alertes.</small>
-            </fieldset>
-          )}
-
-          {nonConfigure ? (
-            <div className="notice warning" role="status">
-              Le centre de notifications est non configuré. La migration de stockage des lectures doit être examinée puis appliquée à la base.
-            </div>
-          ) : null}
+      {ouvert && (
+        <section className={styles.panneau} role="dialog" aria-label="Notifications" tabIndex={-1} ref={panneau}>
+          <header className={styles.entetePanneau}>
+            <strong>Notifications</strong>
+            {nonLues.length > 0 && (
+              <button
+                className={styles.lienAction}
+                type="button"
+                disabled={operation}
+                onClick={() => void marquerLu(nonLues.map((item) => item.key))}>
+                Tout marquer comme lu
+              </button>
+            )}
+          </header>
 
           {erreur && <p className="notice warning" role="alert">{erreur}</p>}
 
           {chargement ? (
-            <p role="status">Chargement des notifications…</p>
-          ) : nonConfigure ? null : reponse?.notifications.length ? (
-            <>
-              {unreadCount > 0 && (
-                <button
-                  className={styles.action}
-                  type="button"
-                  disabled={operation}
-                  onClick={() => void marquerLu(reponse.notifications.filter((item) => !item.read_at).map((item) => item.key))}>
-                  Tout marquer comme lu
-                </button>
-              )}
-              <ul className={styles.liste}>
-                {reponse.notifications.map((notification) => (
-                  <li key={notification.key} className={notification.read_at ? styles.lue : styles.nonLue}>
-                    <div className={styles.entete}>
-                      <strong>{notification.title}</strong>
-                      {!notification.read_at && <span className={styles.indicateur}>Non lue</span>}
-                    </div>
-                    <p>{notification.detail}</p>
+            <p className="muted">Chargement…</p>
+          ) : nonConfigure ? (
+            <p className="muted">Le stockage des notifications n’est pas encore configuré.</p>
+          ) : reponse?.notifications.length ? (
+            <ul className={styles.liste}>
+              {reponse.notifications.map((notification) => (
+                <li key={notification.key} className={notification.read_at ? styles.lue : styles.nonLue}>
+                  <button
+                    className={styles.ligne}
+                    type="button"
+                    onClick={() => {
+                      setOuvert(false);
+                      onNavigate(notification.tab);
+                    }}>
+                    <span className={styles.titre}>{notification.title}</span>
+                    <span className={styles.detail}>{notification.detail}</span>
                     <small>{displayDate(notification.occurred_at)}</small>
-                    <div className={styles.actions}>
-                      <button
-                        className={styles.action}
-                        type="button"
-                        onClick={() => {
-                          setOuvert(false);
-                          onNavigate(notification.tab);
-                        }}>
-                        Ouvrir la section
-                      </button>
-                      {!notification.read_at && (
-                        <button
-                          className={styles.action}
-                          type="button"
-                          disabled={operation}
-                          onClick={() => void marquerLu([notification.key])}>
-                          Marquer comme lue
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
+                  </button>
+                  {!notification.read_at && (
+                    <button
+                      className={styles.lienAction}
+                      type="button"
+                      disabled={operation}
+                      onClick={() => void marquerLu([notification.key])}>
+                      Marquer comme lue
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
           ) : (
-            <EtatVide titre="Aucune alerte à afficher." description="Les nouvelles alertes apparaîtront ici lorsqu’une action nécessitera votre attention." />
+            <p className="muted">Aucune alerte pour le moment.</p>
           )}
 
           {(erreur || nonConfigure) && (
-            <button className={styles.action} type="button" onClick={() => setTentative((value) => value + 1)}>
+            <button className={styles.lienAction} type="button" onClick={() => setTentative((valeur) => valeur + 1)}>
               Réessayer
             </button>
           )}
-        </div>
-      </Drawer>
-    </>
+        </section>
+      )}
+    </div>
   );
 }

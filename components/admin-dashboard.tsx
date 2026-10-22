@@ -15,6 +15,7 @@ import { AdminAuthEmailBranding } from "./admin-auth-email-branding";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
 import { CentreNotifications } from "./admin/centre-notifications";
+import { MenuCompte } from "./admin/menu-compte";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
 import { CHAMP_RECHERCHE_GLOBALE, useRaccourciRecherche } from "./admin/clavier";
 import {
@@ -697,14 +698,7 @@ export function AdminDashboard() {
           </div>
           <div className="account">
             <CentreNotifications onNavigate={naviguerVersOnglet} />
-            <span>{dashboard.admin_email}</span>
-            <button
-              className="button-secondary"
-              type="button"
-              onClick={deconnexion}
-              disabled={busy}>
-              Déconnexion
-            </button>
+            <MenuCompte email={dashboard.admin_email} onDeconnexion={deconnexion} occupe={busy} />
           </div>
         </header>
 

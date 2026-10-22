@@ -328,7 +328,6 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
  * retrouvait orange — deux boutons principaux dans le meme en-tete, et un
  * « Deconnexion » qui ressemblait a l'action principale. */
 .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
-.account button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
 .tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger) {
   min-height: var(--cible-tactile); padding: 0 16px;
@@ -338,13 +337,11 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
 .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
-.account button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
 .tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled) {
   background: var(--primary-vif); color: var(--sur-accent); transform: translateY(-1px);
 }
 .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
-.account button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
 .tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled) { transform: scale(0.97); }
 
@@ -423,8 +420,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   background: var(--primary); color: var(--sur-accent);
   font: italic 26px Georgia, "Times New Roman", serif;
 }
-.account { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; }
-.account span { overflow-wrap: anywhere; }
+.account { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
 
 /* L'anneau de focus des onglets est visible meme sur l'onglet actif, dont le
    fond clair rendrait un anneau sombre invisible. */
