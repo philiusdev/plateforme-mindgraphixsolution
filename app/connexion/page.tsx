@@ -18,7 +18,7 @@ export default function Page() {
           <span>MindGraphixSolution</span>
         </p>
         <section className="auth-card">
-          <h1>Accéder au centre de contrôle</h1>
+          <h1>Connexion</h1>
           <Suspense fallback={<p className="muted">Chargement…</p>}>
             <AdminLoginForm />
           </Suspense>
