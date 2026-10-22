@@ -261,6 +261,9 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   text-transform: uppercase;
 }
 .auth-marque .marque-pastille { width: 34px; height: 34px; font-size: 22px; }
+/* Le logo de la vitrine, tel quel : un PNG transparent, donc largeur seule pour
+   garder le rapport 368x400. */
+.auth-marque img { width: 32px; height: auto; }
 
 .auth-card {
   padding: 34px 30px;
@@ -283,9 +286,6 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--line);
   color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
 }
-.legal-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 22px; font-size: 12px; }
-.legal-nav a { display: inline-flex; align-items: center; min-height: 36px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-.legal-nav a:hover { color: var(--primary-vif); }
 
 /* ---------- Formulaires ---------- */
 

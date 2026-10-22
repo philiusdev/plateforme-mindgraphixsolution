@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -113,11 +114,11 @@ export default function Page() {
     <main className="auth-shell" id="contenu">
       <div className="auth-cadre">
         <p className="auth-marque">
-          <span className="marque-pastille" aria-hidden="true">M</span>
+          {/* Le meme fichier que la vitrine : le logo n'est pas redessine pour la console. */}
+          <Image src="/images/logo-mark.png" alt="" width={36} height={39} priority />
           <span>MindGraphixSolution</span>
         </p>
         <section className="auth-card">
-          <p className="eyebrow">Espace administrateur</p>
           <h1>Ouverture de l’espace</h1>
           <p className="muted" role="status">
             {message}

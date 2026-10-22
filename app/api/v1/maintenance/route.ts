@@ -89,7 +89,7 @@ export const maxDuration = 60;
 const JOURS_CONSERVATION = 30;
 const MS_PAR_JOUR = 24 * 60 * 60 * 1000;
 // URL active de la vitrine, aussi enregistree sur son unique ligne `sites`.
-const URL_SITE_MGS = "https://site-vitrine-mindgraphixsolution.vercel.app";
+const URL_SITE_MGS = "https://mindgraphixsolution.vercel.app";
 
 /** Prefixe des lignes de journal de cette tache, comme partout dans le depot. */
 const PREFIXE = "mgs-maintenance";

@@ -86,7 +86,7 @@ export function AdminLoginForm() {
     return (
       <div className="stack">
         <p style={{ margin: 0 }}>
-          Si cette adresse est autorisée, un courriel avec un lien de connexion et un code à 8 chiffres vient d’être envoyé. Saisissez le code ci-dessous ou ouvrez le lien dans ce navigateur.
+          Un lien et un code à 8 chiffres viennent de vous être envoyés par e-mail.
         </p>
         <form className="stack" onSubmit={verifierCode}>
           <label>
@@ -110,9 +110,6 @@ export function AdminLoginForm() {
         <button type="button" className="text-button" onClick={() => { setEnvoye(false); setCode(""); setErreur(null); }}>
           Renvoyer un lien ou utiliser une autre adresse
         </button>
-        <p className="muted" style={{ marginBottom: 0 }}>
-          Le lien et le code sont à usage unique. Seules les adresses inscrites dans le registre MGS peuvent se connecter.
-        </p>
       </div>
     );
   }
@@ -139,11 +136,6 @@ export function AdminLoginForm() {
       <button type="submit" disabled={occupe}>
         {occupe ? "Envoi…" : "Recevoir mon lien de connexion"}
       </button>
-
-      <p className="muted" style={{ marginBottom: 0 }}>
-        Accès réservé aux adresses inscrites dans le registre des administrateurs.
-        Aucun compte n’est créé pendant la connexion.
-      </p>
     </form>
   );
 }
