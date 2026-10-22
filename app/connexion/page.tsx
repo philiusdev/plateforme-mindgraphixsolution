@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AdminLoginForm } from "@/components/admin-login-form";
 
 export const metadata = {
-  title: "Connexion | Mind Graphix Solution",
+  title: "MGSS Center | Mind Graphix Solution",
   robots: { index: false, follow: false },
 };
 
@@ -18,7 +18,7 @@ export default function Page() {
           <span>MindGraphixSolution</span>
         </p>
         <section className="auth-card">
-          <h1>Connexion</h1>
+          <h1>MGSS Center</h1>
           <Suspense fallback={<p className="muted">Chargement…</p>}>
             <AdminLoginForm />
           </Suspense>
