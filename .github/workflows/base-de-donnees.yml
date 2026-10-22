@@ -215,6 +215,7 @@ jobs:
           # ce controle echoue donc si le job n'a rien deploye, ce qui est
           # correct — une chaine absente ne fonctionne pas.
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/chaine_agence.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/catalogue_prestations_sur_devis.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/tarifs_creation_et_entretien.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/transfert_lead_et_suivi_dossiers.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/isolation_multi_tenant.sql
