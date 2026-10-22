@@ -43,16 +43,12 @@ export type EtatSite = "joignable" | "injoignable" | "inconnu";
  * injoignable : ce qui compte pour un client, c'est que la page charge vite,
  * pas qu'elle finisse par repondre un jour.
  *
- * Ce delai est passe de 8 000 a 2 500 ms, et ce n'est pas un detail : les deux
- * valeurs ne se valent plus depuis qu'il existe un budget de lot. Avec 16 sondes
- * en vol, un delai de 8 s signifie qu'une seule vague est jamais achevee avant
- * la fin du budget, donc qu'une boutique muette — une seule — prive les quinze
- * autres places de leur test. A 2,5 s, deux vagues completes tiennent dans la
- * fenetre de sondes. Cote client, une adresse qui ne repond pas en 2,5 s est
- * une page que le visiteur abandonne : au-dela, « joignable » n'a plus de sens
- * et l'on mesurerait la patience du visiteur plutot que l'etat du serveur.
+ * Chaque methode HTTP est bornee a 2,5 s ; le controle global laisse ensuite
+ * une seconde methode (GET) verifier les sites dont la page d'accueil tarde ou
+ * refuse HEAD. Le budget du lot garde une marge d'ecriture apres cette paire.
  */
-const DELAI_PROBE_MS = 2500;
+const DELAI_TENTATIVE_PROBE_MS = 2500;
+const DELAI_PROBE_MS = DELAI_TENTATIVE_PROBE_MS * 2 + 500;
 
 /**
  * Nombre de taches menees de front — d'abord les sondes, puis les ecritures,
@@ -73,7 +69,7 @@ const DELAI_PROBE_MS = 2500;
 const CONCURRENCE_TACHES = 16;
 
 /**
- * Budget de temps du lot entier, sondes puis ecritures.
+ * Budget de temps du lot entier, sondes (HEAD puis GET de repli) puis ecritures.
  *
  * Ce n'est pas une optimisation, c'est une condition d'existence : au-dela de
  * la limite d'execution d'une fonction serverless, le tableau de bord ne
@@ -82,7 +78,7 @@ const CONCURRENCE_TACHES = 16;
  * sont rendus « inconnu » et ne sont PAS ecrits : on ne fabrique pas une
  * donnee qu'on n'a pas mesuree.
  */
-const BUDGET_LOT_MS = 5_000;
+const BUDGET_LOT_MS = 8_000;
 
 /**
  * Part du budget reservee a l'ecriture des resultats deja obtenus.
@@ -129,40 +125,67 @@ export async function testerUrl(url: string | null | undefined, signal?: AbortSi
       },
     );
   };
-  const agent = cible.protocol === "https:"
-    ? new AgentHttps({ keepAlive: false })
-    : new AgentHttp({ keepAlive: false });
   try {
-    // Pas de suivi de redirection : une URL publique ne doit pas pouvoir
-    // rediriger la requête vers un hôte interne. Les réponses 3xx prouvent
-    // néanmoins que l'adresse publique répond.
     const envoyer = cible.protocol === "https:" ? requestHttps : requestHttp;
-    const statut = await new Promise<number>((resolve, reject) => {
+    const demander = (method: "HEAD" | "GET") => new Promise<number>((resolve, reject) => {
+      const agent = cible.protocol === "https:"
+        ? new AgentHttps({ keepAlive: false })
+        : new AgentHttp({ keepAlive: false });
+      const tentative = new AbortController();
+      const minuteurTentative = setTimeout(
+        () => tentative.abort(),
+        DELAI_TENTATIVE_PROBE_MS,
+      );
+      const interrompre = () => tentative.abort();
+      if (controleur.signal.aborted) tentative.abort();
+      else controleur.signal.addEventListener("abort", interrompre, { once: true });
+
       const requete = envoyer(cible, {
-        method: "HEAD",
+        method,
         agent,
         lookup: lookupSecurise,
-        signal: controleur.signal,
+        signal: tentative.signal,
         headers: { "user-agent": "MGS-Console/1.0 (test de joignabilite)" },
       }, (reponse) => {
-        reponse.resume();
-        if (reponse.statusCode === undefined) {
+        const statut = reponse.statusCode;
+        if (statut === undefined) {
+          reponse.destroy();
           reject(new Error("Réponse HTTP sans code de statut."));
           return;
         }
-        resolve(reponse.statusCode);
+        resolve(statut);
+        if (method === "GET") reponse.destroy();
+        else reponse.resume();
       });
       requete.once("error", reject);
+      requete.once("close", () => {
+        clearTimeout(minuteurTentative);
+        controleur.signal.removeEventListener("abort", interrompre);
+        agent.destroy();
+      });
       requete.end();
     });
-    return statut < 500 ? "joignable" : "injoignable";
+
+    // Pas de suivi de redirection : une URL publique ne doit pas pouvoir
+    // rediriger la requête vers un hôte interne. Les réponses 3xx prouvent
+    // néanmoins que l'adresse publique répond. Certains hébergements sont
+    // lents ou traitent mal HEAD sur leur page d'accueil ; un GET borné permet
+    // de distinguer ce cas d'une boutique réellement injoignable.
+    try {
+      const statutHead = await demander("HEAD");
+      if (statutHead < 500) return "joignable";
+    } catch {
+      if (controleur.signal.aborted) return "injoignable";
+    }
+
+    const statutGet = await demander("GET");
+    return statutGet < 500 ? "joignable" : "injoignable";
   } catch {
     // Reseau coupe, DNS en panne, certificat expire, delai depasse : dans tous
     // ces cas la boutique n'est pas joignable par le client non plus.
     return "injoignable";
   } finally {
     clearTimeout(minuteur);
-    agent.destroy();
     signal?.removeEventListener("abort", interrompre);
   }
 }
