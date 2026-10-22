@@ -4,26 +4,26 @@ Référence pour savoir ce qui est en place, ce qui ne l'est pas, et où aller
 ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 `.env.local`, jamais dans ce dépôt.
 
-> **Contrôle de production du 22 octobre 2026 à 10:26 UTC : sonde opérationnelle,
-> parcours authentifiés encore partiellement à valider.** Après autorisation,
+> **Contrôle de production du 22 octobre 2026 à 10:42 UTC : sonde opérationnelle,
+> parcours de lancement confirmés.** Après autorisation,
 > le workflow protégé `Base de données MGS` a appliqué les migrations et réussi
 > ses vérifications SQL transactionnelles. `/api/health` répond HTTP 200
 > (`status: ok`) : base et migrations alignées, trois sites mesurés, aucun site
 > injoignable, sans adresse, non vérifié ou avec un test périmé. Le SMTP n’a pas
 > été modifié et aucun domaine personnalisé n’est enregistré. L’utilisateur a
 > confirmé avoir reçu puis ouvert le lien/OTP administrateur MGS jusqu’au centre
-> de contrôle. Les pages publiques MGS, Faso Mode et Royal Shop répondent ;
-> l’espace client et l’espace agence redirigent correctement une visite sans
-> session vers la connexion par e-mail. Les builds et contrôles locaux récents
-> sont réussis (détails ci-dessous). Il reste à valider Faso Mode avec un compte
-> autorisé, le rendu des offres/services avec une session client, et l’échange
-> réel agence-client avec des comptes de test ; aucun OTP Faso Mode ni message
-> réel n’a été déclenché ici. Une sonde à 10:13 a brièvement signalé Royal Shop
-> injoignable ; l’inspection en lecture seule a identifié
-> `friperie-app.vercel.app`. Le site et `/api/health` répondaient HTTP 200 en
-> GET, mais une requête Node HEAD sur la page d’accueil a dépassé 2,5 s. La
-> sonde locale inclut maintenant un GET borné de repli et un budget adapté ;
-> cette correction reste à déployer et à confirmer sur la mesure de production.
+> de contrôle. Après déploiement du correctif de sonde (PR #3), l’utilisateur
+> confirme avoir réussi la connexion Faso Mode par e-mail, l’accès à l’espace
+> client avec les offres/services visibles et un échange complet de messagerie
+> agence-client avec ses comptes de test. Les pages publiques MGS, Faso Mode
+> et Royal Shop répondent ; sans session, les espaces client et agence
+> redirigent vers la connexion par e-mail. Une sonde à 10:13 avait brièvement
+> signalé Royal Shop : l’inspection en lecture seule a identifié
+> `friperie-app.vercel.app`. La page répondait en GET, mais la requête Node HEAD
+> dépassait parfois 2,5 s. Le GET borné de repli a été fusionné et déployé ;
+> le contrôle frais à 10:42 est resté `ok`, sans site injoignable ni mesure
+> périmée. Le domaine personnalisé et Resend restent différés : l’utilisateur
+> a choisi les URL Vercel temporaires pour le lancement.
 
 > **Vérifications locales du 22 octobre 2026 :** Faso Mode : 269 tests passants,
 > TypeScript sans erreur et lint sans erreur (38 avertissements).
@@ -480,18 +480,19 @@ comptes réels reste à vérifier.
 - [x] Déployer `auth-email-start` et les réponses HTTP 410 des anciennes routes
   de connexion Faso Mode. Le refus d’une adresse non inscrite et les réponses
   410 ont été vérifiés sur Supabase.
-- [ ] Confirmer la réception d’un OTP/lien avec une adresse Faso Mode inscrite ;
-  le contrôle de production n’a pas envoyé de courriel réel.
-- [x] Créer des modèles de connexion dédiés et personnalisés pour Faso Mode,
-  Royal Shop et la Plateforme MGS ; ils restent à appliquer manuellement dans
-  les réglages Supabase de chaque projet.
+- [x] Confirmer avec l’utilisateur la connexion Faso Mode par e-mail avec une
+  adresse déjà inscrite ; aucun code OTP ni identifiant n’a été collecté.
+- [x] Créer et activer les modèles de connexion dédiés à Faso Mode, Royal Shop
+  et MGS via le hook `auth-send-email` et les modèles de `auth_email_branding`.
+  Les réglages SMTP n’ont pas été modifiés par cette vérification.
 - [ ] Diagnostiquer les URLs de redirection Supabase Auth et la configuration
   Expo de Faso Mode sur web et mobile ; vérifier le retour OTP/lien en production.
 - [x] Corriger le retour de lien Faso Mode : l'Edge Function utilise un client
   serveur sans stockage PKCE partagé ; le callback accepte maintenant les jetons
   de session du fragment comme les retours PKCE.
-- [ ] Confirmer avec un nouveau lien Faso Mode sur web et mobile après le
-  déploiement. Les anciens liens déjà ouverts peuvent rester invalides.
+- [x] L’utilisateur confirme que le parcours Faso Mode par e-mail fonctionne
+  après déploiement. La vérification séparée de chaque plateforme web/mobile
+  n’est pas revendiquée ici.
 
 ### Espace client et offres
 
@@ -500,6 +501,8 @@ comptes réels reste à vérifier.
 - [x] Ajouter au catalogue les forfaits mensuels Lancement (2 500 F CFA) et
   Croissance (5 000 F CFA). Le centre de contrôle permet de les modifier, et
   l'espace client lit les forfaits actifs depuis le même catalogue.
+- [x] L’utilisateur confirme que l’espace reste accessible une fois connecté
+  et que les offres/services s’affichent dans son espace client de production.
 - Repères de marché consultés le 22 octobre 2026 : Zisima Web Service publie
   des tarifs de création ponctuelle au Burkina Faso à partir de 50 000 F CFA
   (vitrine simple), 150 000 F CFA (vitrine personnalisée), 250 000 F CFA
@@ -551,6 +554,10 @@ comptes réels reste à vérifier.
   avec l'événement de suivi.
 - [x] Appliquer les migrations de messagerie atomique et d'historique ; le test
   transactionnel distant vérifie la portée et la cohérence avec le suivi.
-- [ ] Vérifier un échange complet avec une session réelle de site et un agent.
+- [x] L’utilisateur confirme un échange complet de messagerie avec ses comptes
+  de test client et agent en production.
+- [x] Vérifier avant lancement la sonde fraîche, les routes publiques et les
+  parcours authentifiés convenus : santé `ok`, trois sites joignables, et tests
+  Faso Mode, espace client/offres et messagerie confirmés par l’utilisateur.
 - [x] Redéployer la plateforme et les sites connectés pour activer en production
   le droit de formation.
