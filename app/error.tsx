@@ -33,7 +33,7 @@ export default function ErreurAdmin({
   }, [error]);
 
   return (
-    <main className="dashboard">
+    <main className="dashboard" id="contenu">
       <section className="panneau">
         <div className="panel-contenu">
           <h1>Cet onglet n’a pas pu s’afficher</h1>
@@ -45,9 +45,11 @@ export default function ErreurAdmin({
             Cause rapportée : <code>{error.message}</code>
           </p>
           {error.digest ? <p className="muted">Référence : {error.digest}</p> : null}
-          <button type="button" onClick={reset}>
-            Réessayer cet onglet
-          </button>
+          <div className="actions">
+            <button className="button-secondary" type="button" onClick={reset}>
+              Réessayer cet onglet
+            </button>
+          </div>
         </div>
       </section>
     </main>

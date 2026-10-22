@@ -25,5 +25,8 @@ async function adminConnecte(): Promise<string | null> {
 export default async function Page() {
   const email = await adminConnecte();
   if (!email) redirect("/connexion");
+  // La console est un outil interne : elle n'a pas d'adresse publique.
+  // La page d'accueil marketing qui occupait cette route a ete retiree —
+  // elle ne s'adressait qu'a un public qui n'existe pas.
   return <AdminDashboard />;
 }

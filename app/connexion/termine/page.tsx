@@ -110,14 +110,23 @@ export default function Page() {
   }, []);
 
   return (
-    <main className="auth-shell">
-      <section className="auth-card">
-        <h1>Espace administrateur</h1>
-        <p className="muted" role="status">
-          {message}
+    <main className="auth-shell" id="contenu">
+      <div className="auth-cadre">
+        <p className="auth-marque">
+          <span className="marque-pastille" aria-hidden="true">M</span>
+          <span>MindGraphixSolution</span>
         </p>
-        <a href="/connexion">Revenir à la connexion</a>
-      </section>
+        <section className="auth-card">
+          <p className="eyebrow">Espace administrateur</p>
+          <h1>Ouverture de l’espace</h1>
+          <p className="muted" role="status">
+            {message}
+          </p>
+          <div className="actions">
+            <a className="button-secondary" href="/connexion">Revenir à la connexion</a>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

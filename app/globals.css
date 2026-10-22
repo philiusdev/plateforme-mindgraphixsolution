@@ -1,47 +1,92 @@
 /* ==========================================================================
-   Back-office MindGraphixSolution — studio digital expressif
-   Même palette, typographie et rythme que le nouveau site vitrine : fond
-   profond, accent corail, lavande en contrepoint et surfaces tactiles.
-   Aucune police distante n'est chargée : la pile système garantit un rendu
-   identique sur chaque machine.
+   Centre de controle MindGraphixSolution — theme sombre de la vitrine.
+   Charbon bleute, creme, un seul accent orange : la console porte desormais
+   exactement la palette de la vitrine (site-vitrine-mindgraphixsolution),
+   posee une seule fois ici.
    ========================================================================== */
 
 :root {
-  /* Fonds */
-  --fond: #111218;
-  --surface: #191a22;
-  --surface-2: #22242e;
-  --surface-3: #2d303c;
+  /* ==========================================================================
+     LE THEME EST UN REMAP DE JETONS, ET RIEN D'AUTRE.
+     Toute la console et la page publique ne consomment que ces variables :
+     aucun fichier `*.module.css` ne code une couleur en dur. Changer cette
+     racine bascule l'ensemble du produit d'un coup.
+     --------------------------------------------------------------------------
+     LES VALEURS SONT CELLES DE LA VITRINE, PAS DES COPIES APPROCHEES.
+     `--fond`, `--surface`, `--surface-2`, `--surface-3`, `--ink`, `--ink-doux`,
+     `--primary`, `--corail`, `--success`, `--warning`, `--danger` et les
+     filets sont les valeurs exactes de `app/globals.css` et de
+     `app/vitrine.css` cote vitrine. Une meme marque ne peut pas avoir deux
+     oranges.
+     ========================================================================== */
 
-  /* Texte
+  /* Les elements natifs (listes deroulantes, champs, barres de defilement,
+     fenetres du systeme) suivent le theme. Sans cette declaration, un
+     `<select>` ouvert s'affiche en blanc sur blanc. */
+  color-scheme: dark;
+
+  /* Fonds — le charbon bleute de la vitrine */
+  --fond: #14161c;
+  --surface: #1b1e26;
+  --surface-2: #232733;
+  --surface-3: #2d323f;
+
+  /* Texte — le creme de la vitrine
    *
-   * Le texte secondaire reste suffisamment clair sur les trois surfaces pour
-   * les libelles, dates et valeurs de statut.
+   * `--muted` porte des libelles, dates et valeurs de statut : sur fond
+   * sombre, un gris trop pale tombe sous 4.5:1 et ces informations
+   * secondaires disparaissent. Les trois tons ci-dessous sont releves au
+   * point de contraste maximal de la palette, pas choisis a l'oeil.
    */
-  --ink: #f6f4f0;
-  --ink-doux: #b7b8c2;
-  --muted: #b7b8c2;
+  --ink: #ece4d6;
+  --ink-doux: #c0bbad;
+  --muted: #a09c93;
 
-  /* Bordures */
-  --line: #30323d;
-  --line-fort: #4c4f5d;
+  /* Filets — les memes que la vitrine */
+  --line: rgba(236, 228, 214, 0.14);
+  --line-fort: rgba(236, 228, 214, 0.32);
 
-  /* Accents
+  /* Accent
    *
-   * Les couleurs de succes, d'alerte et d'erreur restent distinctes de l'accent
-   * de marque afin de conserver une lecture immediate des etats.
+   * L'orange de la marque : l'accent unique du produit. Il sert a deux
+   * choses seulement — designer l'action principale, et designer le survol.
+   *
+   * `--sur-accent` est le contenu pose sur un aplat orange. C'est le charbon
+   * de la vitrine, jamais le blanc : le blanc sur `--primary` ne donnerait que
+   * 2.5:1, la ou l'encre en donne 6.3.
    */
-  --primary: #ff7058;
-  --primary-vif: #ff9b7d;
-  --corail: #9d91ff;
-  --noir: #111218;
+  --primary: #ff6b00;
+  --primary-vif: #ff8a2a;
+  --primary-profond: #e25600;
+  --sur-accent: #14161c;
+
+  /* Le bleu froid de la vitrine : la seule couleur froide du produit. Il est
+     reserve aux etats de service et aux liens, pour qu'on ne les confonde pas
+     avec une action. */
+  --corail: #7fb4c9;
+  --info: #7fb4c9;
+
+  /* Etats
+   *
+   * Assez clairs pour se lire en TEXTE sur le charbon (>= 4.5) ET assez
+   * sombres pour porter de l'encre en pastille pleine.
+   */
   --success: #79d8a2;
   --warning: #e7b95a;
   --danger: #ff786f;
-  --info: var(--corail);
+  --danger-fonce: #ff9a93;
   --neutral: var(--ink-doux);
 
-  /* Forme tactile, cohérente avec le site vitrine */
+  /* Les deux lueurs decoratives du heros de la vitrine. Elles ne portent
+     aucune information : elles donnent au fond sa profondeur. */
+  --halo-violet: rgba(157, 145, 255, 0.16);
+  --halo-corail: rgba(255, 112, 88, 0.12);
+
+  /* Voile : assombrit le contenu derriere une superposition. En theme
+     sombre, un voile clair eclairerait au lieu d'assombrir. */
+  --voile: rgba(6, 8, 13, 0.68);
+
+  /* Forme tactile, coherente avec le site vitrine */
   --rayon: 8px;
   --rayon-lg: 16px;
   --puce: 999px;
@@ -53,15 +98,21 @@
   --espace-4: 16px;
   --espace-5: 24px;
 
-  /* Élévation et mouvement */
-  --ombre: 0 18px 55px rgba(0, 0, 0, 0.22);
-  --ombre-forte: 0 35px 90px -42px rgba(0, 0, 0, 0.85);
-  --lueur: 0 0 0 1px rgba(255, 112, 88, 0.35), 0 18px 50px -22px rgba(255, 112, 88, 0.24);
+  /* Elevation et mouvement — ombres portees dans le noir, jamais du gris plat */
+  --ombre: 0 18px 55px rgba(0, 0, 0, 0.35);
+  --ombre-forte: 0 35px 90px -42px rgba(0, 0, 0, 0.9);
+  --lueur: 0 0 0 1px rgba(255, 107, 0, 0.35), 0 18px 50px -22px rgba(255, 107, 0, 0.26);
   --transition: 200ms;
   --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
 
   --largeur: 1200px;
-  --font-sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+
+  /* Les trois familles de la vitrine, posees par `next/font` dans
+     `app/layout.tsx` : le grotesque d'affichage pour les titres, le serif
+     d'accent pour les mots en italique, la sans de labeur pour le texte. */
+  --font-sans: var(--police-sans, "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif);
+  --font-display: var(--police-display, Georgia, "Times New Roman", serif);
+  --font-accent: var(--police-serif, Georgia, "Times New Roman", serif);
 }
 
 * { box-sizing: border-box; }
@@ -79,17 +130,72 @@ body {
 
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
+
+/* ---------- Boutons : l'apparence de base ---------- */
+
+/* TOUT BOUTON A UNE APPARENCE, MEME SANS CLASSE.
+ *
+ * Un bouton sans classe herite de l'apparence du navigateur : un bloc gris
+ * clair, eclatant dans un theme sombre, qui sort du systeme de l'ecran sans
+ * qu'aucune regle ne l'ait decide. C'etait le cas du bouton « Reessayer »
+ * de l'ecran d'erreur et de plusieurs boutons d'action poses dans un
+ * panneau.
+ *
+ * La base est donc posee ici, une fois, sur l'element lui-meme. Elle est
+ * volontairement minimale — une surface, un filet, une encre — parce que le
+ * reste du produit refine : les primitives `.ui-bouton*`, le bouton
+ * secondaire `.button-secondary`, le lien d'action `.text-button`, et la
+ * regle de contexte plus bas qui donne au bouton d'un formulaire l'accent
+ * orange de l'action principale.
+ *
+ * Toutes ces regles sont plus specifiques que `button`, donc aucune d'elles
+ * n'a a négocier avec elle : la base ne fait que le fond. */
+button {
+  padding: 8px 12px;
+  border: 1px solid var(--line-fort); border-radius: var(--rayon);
+  background: var(--surface-2); color: var(--ink);
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease);
+}
+button:hover:not(:disabled) { border-color: var(--primary); color: var(--ink); }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
 a { color: var(--primary); text-decoration: none; }
 a:hover { color: var(--primary-vif); }
 
-::selection { background: var(--primary); color: var(--noir); }
+/* L'encre de la vitrine : l'orange en fond, le charbon en texte. Le blanc
+   donnerait 2.5:1 la ou l'encre en donne 6.3. */
+::selection { background: var(--primary); color: var(--sur-accent); }
 
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--rayon); }
 
+/* Les barres de defilement sont des elements d'interface : elles suivent le
+   theme, sinon une zone claire traverse une page sombre. */
+* { scrollbar-color: var(--surface-3) transparent; scrollbar-width: thin; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent; border-radius: var(--puce);
+  background: var(--surface-3); background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: #3c4353; background-clip: content-box; }
+
+/* ---------- Echelle typographique ----------
+ *
+ * Sans elle, un `<h1>` herite de la taille du navigateur : la page d'erreur
+ * et la fiche d'un site affichaient un titre deux fois plus grand que le
+ * titre de l'onglet qu'elles ouvrent. Les titres de la console sont en
+ * grotesque serree, comme ceux de la vitrine. */
+h1, h2, h3, h4 {
+  margin: 0 0 0.4em;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
 code {
   padding: 2px 6px; border: 1px solid var(--line-fort); border-radius: var(--rayon);
-  background: var(--surface-3); color: var(--primary);
+  background: var(--surface-2); color: var(--primary);
   font-size: 12px;
 }
 
@@ -97,21 +203,77 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 .muted { color: var(--muted); }
 
+/* ---------- Lien d'evitement ---------- */
+
+/* `display: none` le retirerait de l'arbre d'accessibilite : le clipping a
+   1 px le conserve sans le montrer. */
+.saut-contenu {
+  position: absolute; left: -10000px; top: auto; width: 1px; height: 1px;
+  overflow: hidden;
+}
+.saut-contenu:focus {
+  left: 16px; top: 16px; z-index: 100;
+  width: auto; height: auto; padding: 12px 18px;
+  /* L'encre de la marque sur l'orange, et non le blanc : le blanc sur
+     `--primary` ne donnerait que 2.5:1. */
+  background: var(--primary); color: var(--sur-accent);
+  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+}
+
 /* ---------- Sur-titre façon console ---------- */
 
 .eyebrow {
   display: flex; align-items: center; gap: 9px;
   margin: 0 0 10px;
-  color: var(--primary); font-size: 9px; font-weight: 700;
+  color: var(--primary); font-size: 11px; font-weight: 700;
   letter-spacing: 0.16em; text-transform: uppercase;
 }
-.eyebrow::before { content: ""; display: inline-block; width: 20px; height: 1px; background: var(--corail); }
+.eyebrow::before { content: ""; display: inline-block; width: 20px; height: 1px; background: var(--primary); }
 
-/* ---------- Écran de connexion ---------- */
+/* ---------- Ecran de connexion ---------- */
 
-.auth-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-.auth-card { width: min(100%, 460px); padding: 34px 30px; border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface); box-shadow: var(--ombre-forte); }
-.auth-card h1 { margin: 0 0 12px; font: 700 clamp(28px, 5vw, 40px) / 1.05 var(--font-sans); letter-spacing: -0.055em; }
+/* Le meme fond que la console, avec les deux lueurs du heros de la vitrine :
+   l'ecran de connexion ne doit pas etre un autre produit. */
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 78% 10%, var(--halo-violet), transparent 44%),
+    radial-gradient(ellipse at 10% 90%, var(--halo-corail), transparent 40%),
+    var(--fond);
+}
+
+/* La marque au-dessus de la carte : la pastille orange sur le mot-marque en
+   capitales, comme sur la vitrine. */
+.auth-cadre { width: min(100%, 460px); display: grid; gap: 20px; }
+
+.auth-marque {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.auth-marque .marque-pastille { width: 34px; height: 34px; font-size: 22px; }
+
+.auth-card {
+  padding: 34px 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: var(--ombre-forte);
+  backdrop-filter: blur(18px);
+}
+/* Le titre de l'ecran de connexion est un moment de marque : il prend le
+   didone de la vitrine, comme le titre de la console. Partout ailleurs, les
+   titres restent en grotesque — ce sont des titres de travail. */
+.auth-card h1 { margin: 0 0 12px; font: 500 clamp(28px, 5vw, 38px) / 1.06 var(--font-display); letter-spacing: -0.02em; }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
    propre couleur : sur-titre, notice d'état, mention de bas de carte. */
 .auth-card > p { margin: 0 0 8px; }
@@ -119,16 +281,16 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 .auth-card .auth-titre { margin-bottom: 6px; color: var(--primary); }
 .auth-bas {
   margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--line);
-  color: var(--muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
 }
-.legal-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 22px; font-size: 11px; }
-.legal-nav a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.legal-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 22px; font-size: 12px; }
+.legal-nav a { display: inline-flex; align-items: center; min-height: 36px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .legal-nav a:hover { color: var(--primary-vif); }
 
 /* ---------- Formulaires ---------- */
 
 .stack { display: grid; gap: 12px; margin-top: 24px; }
-.stack label { color: var(--ink-doux); font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.stack label { color: var(--ink-doux); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .stack input, .stack textarea, .stack select, .record select {
   width: 100%; min-height: 44px; padding: 10px 12px;
   border: 1px solid var(--line-fort); border-radius: var(--rayon);
@@ -142,7 +304,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
    libelle, et une consigne de deux lignes devenait illisible. */
 .stack label small, .stack > small {
   display: block; margin-top: 4px;
-  color: var(--muted); font-size: 11.5px; font-weight: 400;
+  color: var(--muted); font-size: 12px; font-weight: 400;
   letter-spacing: 0; text-transform: none;
 }
 .stack input:focus, .stack textarea:focus, .stack select:focus, .record select:focus {
@@ -152,35 +314,62 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 /* ---------- Boutons ---------- */
 
-/* `.text-button` est exclu : un lien d'action placé dans un formulaire garderait
-   sinon la couleur d'accent du bouton principal, plus forte que lui. */
-.stack button:not(.text-button), .account button, .panel-heading button, .tenant-row button:not(.text-button) {
+/* L'APPARENCE D'UN BOUTON VIENT DE SA CLASSE, JAMAIS DE SA PLACE.
+ *
+ * Cette regle donne aux boutons sans apparence declaree l'accent du contexte
+ * — le bouton d'un formulaire, celui d'une ligne d'acces, celui d'un en-tete
+ * de panneau. Elle doit donc s'effacer devant toute classe qui dit
+ * explicitement ce que le bouton doit etre : `.text-button` (un lien d'action,
+ * qui garderait sinon la couleur d'accent, plus forte que lui),
+ * `.button-secondary` (un bouton secondaire) et les trois primitives
+ * `.ui-bouton`, `.ui-bouton-fantome` et `.ui-bouton-danger`.
+ *
+ * Sans ces exclusions, un bouton fantome place dans un en-tete de panneau se
+ * retrouvait orange — deux boutons principaux dans le meme en-tete, et un
+ * « Deconnexion » qui ressemblait a l'action principale. */
+.stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
+.account button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
+.panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
+.tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger) {
   min-height: var(--cible-tactile); padding: 0 16px;
   border: 1px solid transparent; border-radius: var(--rayon);
-  background: var(--primary); color: var(--noir);
-  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  background: var(--primary); color: var(--sur-accent);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
-.stack button:not(.text-button):hover:not(:disabled), .account button:hover:not(:disabled), .panel-heading button:hover:not(:disabled) {
-  background: var(--corail); color: var(--noir); transform: translateY(-1px);
+.stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
+.account button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
+.panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
+.tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled) {
+  background: var(--primary-vif); color: var(--sur-accent); transform: translateY(-1px);
 }
-.stack button:not(.text-button):active:not(:disabled), .account button:active:not(:disabled), .panel-heading button:active:not(:disabled) { transform: scale(0.97); }
+.stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
+.account button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
+.panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
+.tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled) { transform: scale(0.97); }
 
-.stack .button-secondary, .account .button-secondary, .panel-heading .button-secondary {
-  border-color: var(--line-fort); background: transparent; color: var(--ink);
+/* Le bouton secondaire est une classe a part entiere, pas une variante
+ * dependante de l'endroit ou il se trouve : il doit avoir la meme allure dans
+ * un en-tete de panneau, dans une barre d'actions ou dans un tiroir. */
+.button-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--cible-tactile); padding: 0 14px;
+  border: 1px solid var(--line-fort); border-radius: var(--rayon);
+  background: transparent; color: var(--ink);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
-.stack .button-secondary:hover:not(:disabled), .account .button-secondary:hover:not(:disabled), .panel-heading .button-secondary:hover:not(:disabled) {
-  border-color: var(--primary); background: transparent; color: var(--primary);
-}
+.button-secondary:hover:not(:disabled) { border-color: var(--primary); background: var(--surface-2); color: var(--ink); }
+.button-secondary:active:not(:disabled) { transform: scale(0.97); }
 
 .text-button {
   padding: 5px 8px; border: 0; background: transparent;
-  color: var(--primary); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--primary); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   transition: color var(--transition) var(--ease);
 }
 .text-button:hover:not(:disabled) { color: var(--primary-vif); text-decoration: underline; text-underline-offset: 3px; }
 .text-button.danger { color: var(--danger); }
-.text-button.danger:hover:not(:disabled) { color: #f07575; }
+.text-button.danger:hover:not(:disabled) { color: var(--danger-fonce); }
 
 /* ---------- Messages ---------- */
 
@@ -190,7 +379,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   background: var(--surface-2); color: var(--ink-doux); line-height: 1.5;
   animation: notice-enter 0.22s var(--ease) both;
 }
-.notice.warning { border-left-color: var(--warning); background: rgba(232, 185, 58, 0.1); color: var(--warning); }
+.notice.warning { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, var(--surface)); color: var(--warning); }
 /* La réussite avait sa classe dans deux écrans et nulle part dans cette feuille :
    le message de confirmation s'affichait donc en gris, avec le liseré neutre. */
 .notice.success { border-left-color: var(--success); background: color-mix(in srgb, var(--success) 10%, var(--surface)); }
@@ -204,9 +393,11 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   max-width: 1600px;
   min-width: 0;
   gap: 18px;
+  /* Les deux lueurs du heros de la vitrine : elles donnent de la profondeur
+     au fond sans jamaisnuire a la lisibilite du texte. */
   background:
-    radial-gradient(ellipse at 12% 4%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 34rem),
-    radial-gradient(ellipse at 90% 26%, color-mix(in srgb, var(--corail) 6%, transparent), transparent 32rem);
+    radial-gradient(ellipse at 12% 2%, var(--halo-violet), transparent 38rem),
+    radial-gradient(ellipse at 92% 22%, var(--halo-corail), transparent 34rem);
 }
 
 .entete-console {
@@ -218,12 +409,18 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding-bottom: 18px; border-bottom: 1px solid var(--line);
 }
-.topbar h1 { margin: 0; font: 700 clamp(26px, 3.6vw, 36px) / 1.05 var(--font-sans); letter-spacing: -0.055em; }
+/* Le titre de la console porte le didone de la vitrine : c'est le seul moment
+   ou la console parle en marque plutot qu'en outil. */
+.topbar h1 {
+  margin: 0;
+  font: 500 clamp(24px, 3.2vw, 32px) / 1.08 var(--font-display);
+  letter-spacing: -0.02em;
+}
 .topbar-titre { display: flex; align-items: center; gap: 13px; min-width: 0; }
 .marque-pastille {
   display: grid; place-items: center; flex: none;
   width: 42px; height: 42px; border-radius: 50%;
-  background: var(--primary); color: var(--noir);
+  background: var(--primary); color: var(--sur-accent);
   font: italic 26px Georgia, "Times New Roman", serif;
 }
 .account { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; }
@@ -235,7 +432,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   outline: 2px solid var(--primary-vif);
   outline-offset: 2px;
 }
-.tabs button.active:focus-visible { outline-color: var(--noir); }
+.tabs button.active:focus-visible { outline-color: var(--ink); }
 
 /* Rangée d'actions : les boutons se réorganisent sur plusieurs lignes plutôt
    que de deborder, contrairement à une grille à colonnes fixes. */
@@ -244,20 +441,11 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 /* ---------- Indicateurs ---------- */
 
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.metric, .panel, .commerce-card {
+.panel, .commerce-card {
   padding: 18px; border: 1px solid var(--line); border-radius: var(--rayon-lg);
   background: var(--surface);
   transition: border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
-.metric { display: grid; gap: 10px; position: relative; overflow: hidden; animation: rise-in 0.55s var(--ease) both; }
-.metrics .metric:nth-child(2) { animation-delay: 0.06s; }
-.metrics .metric:nth-child(3) { animation-delay: 0.12s; }
-.metrics .metric:nth-child(4) { animation-delay: 0.18s; }
-.metric::after { content: ""; position: absolute; inset: auto 0 0 0; height: 2px; width: 0; background: var(--primary); transition: width 420ms var(--ease); }
-.metric:hover { border-color: var(--line-fort); }
-.metric:hover::after { width: 100%; }
-.metric span { color: var(--muted); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
-.metric strong { font-size: 32px; line-height: 1; letter-spacing: -0.04em; color: var(--primary); }
 
 /* ---------- Onglets ---------- */
 
@@ -276,12 +464,12 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   flex: 0 0 auto; min-height: var(--cible-tactile); padding: 8px 12px;
   border: 1px solid var(--line); border-radius: var(--rayon);
   background: transparent; color: var(--muted);
-  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   white-space: nowrap;
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 .tabs button:hover { border-color: var(--line-fort); color: var(--ink); }
-.tabs button.active { border-color: var(--primary); background: var(--primary); color: var(--noir); }
+.tabs button.active { border-color: var(--primary); background: var(--primary); color: var(--sur-accent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 
 /* ---------- Panneaux ---------- */
 
@@ -301,12 +489,12 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
-th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
-th { color: var(--muted); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 td strong { color: var(--ink); font-weight: 700; }
 tbody tr { transition: background var(--transition) var(--ease); }
 tbody tr:hover { background: var(--surface-2); }
-td small, .tenant-row small { display: block; margin-top: 5px; color: var(--muted); font-size: 11.5px; }
+td small, .tenant-row small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; }
 
 /* ---------- Pastilles ---------- */
 
@@ -314,15 +502,15 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   display: inline-flex; align-items: center;
   padding: 4px 9px; border-radius: var(--rayon);
   background: var(--surface-2); color: var(--ink-doux);
-  font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
 }
-.badge.good { background: var(--success); color: var(--noir); }
+.badge.good { background: var(--success); color: var(--sur-accent); }
 /* Panne reelle : l'adresse de la boutique ne repond plus. Ce qui etait
    annonce « hors ligne » sans que rien ne soit casse.
    *
    * Le texte sombre garde un contraste eleve sur le fond rouge lumineux.
    */
-.badge.danger { background: var(--danger); color: var(--noir); }
+.badge.danger { background: var(--danger); color: var(--sur-accent); }
 .muted-badge { background: var(--surface-3); color: var(--muted); }
 
 /* ---------- Accès aux clients ---------- */
@@ -342,7 +530,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .commerce-card h3 { margin: 0 0 16px; }
 .commerce-card p:last-child { margin-bottom: 0; }
 .commerce-stats { display: flex; gap: 20px; margin-bottom: 12px; }
-.commerce-stats span { color: var(--muted); font-size: 11.5px; }
+.commerce-stats span { color: var(--muted); font-size: 12px; }
 .commerce-stats strong { display: block; color: var(--primary); font-size: 24px; line-height: 1.1; letter-spacing: -0.03em; }
 
 /* ---------- Carte d'identite de l'agence ---------- */
@@ -354,7 +542,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .identite-lien:first-child { border-top: 0; }
 .identite-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .identite-tete > span:first-child {
-  color: var(--muted); font-size: 9.5px; font-weight: 700;
+  color: var(--muted); font-size: 12px; font-weight: 700;
   letter-spacing: 0.14em; text-transform: uppercase;
 }
 .identite-lien a { font-size: 15px; }
@@ -371,7 +559,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .record-title strong { color: var(--ink); font-size: 14px; }
 .record p { margin: 0; color: var(--ink-doux); line-height: 1.55; }
 .record-phone { justify-self: start; font-variant-numeric: tabular-nums; }
-.record small { color: var(--muted); font-size: 11.5px; }
+.record small { color: var(--muted); font-size: 12px; }
 .record .stack { margin-top: 8px; }
 /* Les enregistrements de la facturation sont sur une seule ligne : le libellé à
    gauche, le montant et les actions à droite. */
@@ -384,7 +572,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .switch input { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
 .switch input:disabled { cursor: not-allowed; opacity: 0.6; }
 
-.dashboard-footer { padding: 14px 0; color: var(--muted); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
+.dashboard-footer { padding: 14px 0; color: var(--muted); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
 .dashboard-footer a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .dashboard-footer a:hover { color: var(--primary-vif); }
 
@@ -457,20 +645,20 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger {
   min-height: var(--cible-tactile); padding: 0 14px;
   border: 1px solid transparent; border-radius: var(--rayon);
-  background: var(--primary); color: var(--noir);
-  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  background: var(--primary); color: var(--sur-accent);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
-.ui-bouton:hover:not(:disabled) { background: var(--corail); color: var(--noir); transform: translateY(-1px); }
+.ui-bouton:hover:not(:disabled) { background: var(--primary-vif); color: var(--sur-accent); transform: translateY(-1px); }
 .ui-bouton:active:not(:disabled) { transform: scale(0.97); }
 
 .ui-bouton-fantome { border-color: var(--line-fort); background: transparent; color: var(--ink); }
 .ui-bouton-fantome:hover:not(:disabled) { border-color: var(--primary); background: transparent; color: var(--primary); }
 
-/* Meme fond que `.badge.danger`, donc meme contraste (7.67:1) avec du sombre :
-   un bouton d'action destructive en blanc sur rose tomberait a 2.31:1. */
-.ui-bouton-danger { background: var(--danger); color: var(--noir); }
-.ui-bouton-danger:hover:not(:disabled) { background: var(--corail); color: var(--noir); }
+/* `--danger` porte du blanc a 4.74:1 : un bouton d'action destructive peut donc
+   afficher son libelle en clair, comme les autres aplats. */
+.ui-bouton-danger { background: var(--danger); color: var(--sur-accent); }
+.ui-bouton-danger:hover:not(:disabled) { background: var(--danger-fonce); color: var(--sur-accent); }
 
 /* ---------- Tableau ---------- */
 
@@ -506,16 +694,16 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   min-width: 34px; min-height: 34px; padding: 0 9px;
   border: 1px solid var(--line); border-radius: var(--rayon);
   background: transparent; color: var(--muted);
-  font-size: 11.5px; font-weight: 700;
+  font-size: 12px; font-weight: 700;
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 .ui-pagination-btn:hover:not(:disabled) { border-color: var(--line-fort); color: var(--ink); }
 /* L'anneau de focus reste visible meme sur la page courante, dont le fond clair
    avalerait un anneau sombre : meme correction que `.tabs button.active`. */
-.ui-pagination-btn[aria-current="page"] { border-color: var(--primary); background: var(--primary); color: var(--noir); }
-.ui-pagination-btn[aria-current="page"]:focus-visible { outline-color: var(--noir); }
+.ui-pagination-btn[aria-current="page"] { border-color: var(--primary); background: var(--primary); color: var(--sur-accent); }
+.ui-pagination-btn[aria-current="page"]:focus-visible { outline-color: var(--ink); }
 .ui-pagination-trou { padding: 0 2px; color: var(--muted); }
-.ui-pagination-total { margin: 0; color: var(--muted); font-size: 11.5px; }
+.ui-pagination-total { margin: 0; color: var(--muted); font-size: 12px; }
 .ui-pagination-aller, .ui-pagination-taille { display: flex; align-items: center; gap: 6px; }
 .ui-pagination-aller input, .ui-pagination-taille select {
   min-height: 34px; padding: 4px 8px;
@@ -547,7 +735,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-recherche input::-webkit-search-cancel-button, .ui-recherche input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
 .ui-recherche-effacer {
   position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
-  display: grid; place-items: center; width: 28px; height: 28px;
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
   border: 0; border-radius: 50%; background: transparent; color: var(--muted);
   font-size: 16px; line-height: 1;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease);
@@ -582,15 +770,17 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 /* ---------- Pastilles ---------- */
 
-/* Sur fond sombre, une pastille claire ne porte pas du blanc : `--noir` dessus.
-   Sur fond teinte, la couleur du ton est le texte, et le fond est un melange du
-   ton avec le fond le plus sombre du theme — assez fonce pour que le texte du
-   ton tienne 4.5:1 quel que soit le panneau qui porte la pastille. */
-.ui-badge--neutre { background: var(--surface-3); color: var(--muted); }
-.ui-badge--vert { background: var(--success); color: var(--noir); }
-.ui-badge--orange { background: color-mix(in srgb, var(--warning) 18%, var(--noir)); color: var(--warning); }
-.ui-badge--rouge { background: var(--danger); color: var(--noir); }
-.ui-badge--bleu { background: color-mix(in srgb, var(--info) 12%, var(--noir)); color: var(--info); }
+/* Deux familles de pastilles, deux lectures.
+   - Aplat plein (vert, rouge) : le ton est assez clair pour porter de l'encre,
+     le libelle prend donc `--sur-accent` — l'encre de la marque, pas le blanc.
+   - Fond teinte (neutre, orange, bleu) : le fond est un melange sombre du ton
+     avec la surface, et c'est le ton lui-meme qui sert de texte, lisible
+     4.5:1 sur le fond comme sur la teinte. */
+.ui-badge--neutre { background: var(--surface-3); color: var(--ink-doux); }
+.ui-badge--vert { background: var(--success); color: var(--sur-accent); }
+.ui-badge--orange { background: color-mix(in srgb, var(--warning) 18%, var(--surface)); color: var(--warning); }
+.ui-badge--rouge { background: var(--danger); color: var(--sur-accent); }
+.ui-badge--bleu { background: color-mix(in srgb, var(--info) 14%, var(--surface)); color: var(--info); }
 
 /* ---------- Bandeaux ---------- */
 
@@ -627,7 +817,8 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-voile {
   position: fixed; inset: 0; z-index: 90;
   display: grid; place-items: center; padding: 20px;
-  background: rgba(17, 18, 24, 0.74);
+  background: var(--voile);
+  backdrop-filter: blur(3px);
 }
 .ui-boite {
   width: min(100%, 460px);
@@ -647,9 +838,24 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 /* ---------- Statistique ---------- */
 
-.ui-stat { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface); }
-.ui-stat-libelle { margin: 0; color: var(--muted); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
-.ui-stat-valeur { margin: 0; color: var(--primary); font-size: 30px; line-height: 1; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.ui-stat {
+  position: relative; overflow: hidden;
+  display: grid; gap: 8px; align-content: start; padding: 16px 18px;
+  border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface);
+  transition: border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
+}
+/* Le filet orange qui se deploie sous la tuile : le meme geste que les cartes
+   de la vitrine, a l'echelle d'un tableau de bord. */
+.ui-stat::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 2px; width: 0;
+  background: var(--primary); transition: width 420ms var(--ease);
+}
+.ui-stat:hover { transform: translateY(-2px); border-color: var(--line-fort); }
+.ui-stat:hover::after { width: 100%; }
+.ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+/* Les chiffres s'alignent colonne par colonne : une mesure qui change ne doit
+   pas deplacer les autres. */
+.ui-stat-valeur { margin: 0; color: var(--primary); font-size: 30px; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; }
 .ui-stat-action:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ui-stat-action:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 2px; }
@@ -657,4 +863,4 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-stat[data-ton="orange"] .ui-stat-valeur { color: var(--warning); }
 .ui-stat[data-ton="rouge"] .ui-stat-valeur { color: var(--danger); }
 .ui-stat[data-ton="bleu"] .ui-stat-valeur { color: var(--info); }
-.ui-stat-precision { margin: 0; color: var(--muted); font-size: 11.5px; }
+.ui-stat-precision { margin: 0; color: var(--muted); font-size: 12px; }
