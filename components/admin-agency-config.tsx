@@ -479,7 +479,11 @@ function FormulairePrestation({
   const delaiInvalide = brouillon.turnaround.trim() !== "" && (!Number.isInteger(Number(brouillon.turnaround)) || Number(brouillon.turnaround) <= 0);
   const delaiTropGrand = !delaiInvalide && Number(brouillon.turnaround) > DELAI_MAX_HEURES;
 
-  const prixIncoherent = brouillon.gratuit ? !prixVide : prixVide || prixInvalide || prixTropGrand;
+  const prixIncoherent = brouillon.gratuit
+    ? !prixVide
+    : brouillon.is_site_creation
+      ? prixVide || prixInvalide || prixTropGrand
+      : prixInvalide || prixTropGrand;
   const codeInvalide = brouillon.code.trim() !== "" && !/^[a-z0-9][a-z0-9_-]*$/.test(brouillon.code.trim());
   const bloqué =
     occupe ||
@@ -577,13 +581,15 @@ function FormulairePrestation({
       <p className={`muted ${styles.note}`} id="aide-prix">
         {brouillon.gratuit
           ? "Une prestation gratuite n’a pas de prix : la base refuse d’en enregistrer un."
-          : "Montant en francs CFA, sans décimales. Obligatoire pour une prestation payante."}
+          : "Montant en francs CFA, sans décimales. Laissez vide pour proposer cette prestation sur devis."}
       </p>
       {prixIncoherent && !erreurs.prix_cents ? (
         <p className={`notice warning ${styles.note}`}>
-          {prixVide && !brouillon.gratuit
-            ? "Indiquez un prix : une prestation payante sans montant serait traitée comme gratuite, et l’agence travaillerait sans avoir été payée."
-            : "Prix invalide : saisissez un montant strictement positif, ou cochez « prestation gratuite »."}
+          {prixVide && brouillon.is_site_creation
+            ? "La création d’un site exige un prix fixe."
+            : prixVide && !brouillon.gratuit
+              ? "Une prestation payante sans prix sera proposée sur devis."
+            : "Prix invalide : saisissez un montant strictement positif, laissez-le vide pour un devis, ou cochez « prestation gratuite »."}
         </p>
       ) : null}
       {erreur("prix_cents")}
@@ -622,7 +628,8 @@ function FormulairePrestation({
         </label>
         <p className={`muted ${styles.note}`}>
           Une formation est incluse une seule fois par site si l’espace a un abonnement actif.
-          Les demandes suivantes restent facturées au tarif de renouvellement ci-dessus.
+          Les demandes suivantes sont facturées au tarif de renouvellement ci-dessus, ou sur devis
+          si aucun montant n’est défini.
         </p>
       </fieldset>
 
