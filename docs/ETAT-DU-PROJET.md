@@ -189,13 +189,16 @@ Les migrations nécessaires ont été rejouées uniquement dans une copie jetabl
 les régressions SQL y ont réussi, puis cette copie a été supprimée. La base
 locale d’origine n’a pas été réparée ni modifiée.
 
-Le dernier contrôle de production confirme l’alignement de la migration attendue
-`202610210001`. La migration `202610220001` est en attente d’application
-explicite : le prochain déploiement applicatif qui l’exige doit être précédé par
-son application via le workflow protégé. La sonde est un contrôle de disponibilité, pas un test de chaque
-fonction d’administration : les notifications, les intégrations GitHub/Vercel
-et les parcours avec rôle doivent toujours être vérifiés dans une session
-autorisée.
+Le workflow protégé `Base de données MGS` (run
+`39767651005`) a appliqué `202610220001_catalogue_prestations_sur_devis.sql`.
+Les contrôles SQL de catalogue et de formation incluse ont réussi. Après
+l’intégration des PR #6 (plateforme), #1 (vitrine) et #1 (Royal Shop), la sonde
+de production répond de nouveau `status: ok` : migrations à jour, trois sites
+joignables, aucun test périmé ni site injoignable. Les trois boutiques sans
+activité récente sont signalées inactives, pas en panne. La sonde est un
+contrôle de disponibilité, pas un test de chaque fonction d’administration :
+les notifications, les intégrations GitHub/Vercel et les parcours avec rôle
+doivent toujours être vérifiés dans une session autorisée.
 
 ## Suivi hors du lancement provisoire
 
