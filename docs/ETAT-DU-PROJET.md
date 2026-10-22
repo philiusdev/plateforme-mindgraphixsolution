@@ -4,12 +4,76 @@ Référence pour savoir ce qui est en place, ce qui ne l'est pas, et où aller
 ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 `.env.local`, jamais dans ce dépôt.
 
-## Ce qui est déployé
+> **État distant partiellement vérifié le 20 octobre 2026.** Le dernier
+> workflow GitHub de base de données (commit `2c47385`, 19 octobre) a réussi et
+> appliqué la migration `202610190001` après le push. L’endpoint public
+> `/api/health` répond `ok` et signale les contrôles de base, tables et
+> migrations au vert ; les trois boutiques n’ont pas envoyé de signal depuis
+> plus de 90 minutes, ce que la sonde classe comme inactivité et non comme
+> panne. Aucun parcours authentifié de l’éditeur, des courriels ou des boutiques
+> n’a été vérifié aujourd’hui. Les autres informations de déploiement ci-dessous
+> restent historiques.
+
+> **Contrôles locaux du 19 octobre 2026 :** lint, TypeScript, build de
+> production, inventaire des migrations et 87 tests Node réussis. Les deux
+> régressions SQL des rôles et des tickets réussissent dans une copie locale
+> jetable après rejeu des migrations nécessaires. Ce résultat ne valide ni la
+> base distante ni un déploiement en production.
+
+## État courant validé
+
+- La console d’administration compile en production (`npm run build`) sans erreur TypeScript.
+- Le modèle de rôles MGS est défini localement autour de `owner`, `administrator`, `support`, `developer`, `accounting` et `read_only`, avec permissions explicites et tests `tests/rbac-permissions.test.mjs` passants. Sa migration de schéma reste à appliquer après validation.
+- La navigation principale a été structurée côté interface avec un système de navigation latérale sur desktop et barre mobile, sans casser les onglets existants.
+- La recherche globale n’interroge et ne retourne que les familles autorisées par le rôle ; son champ et ses raccourcis sont masqués aux rôles sans `global_search.view`. Le raccourci Ctrl/Cmd+K ouvre la recherche globale, et `/` vise la recherche locale ou globale.
+- Une fiche site centralisée est ajoutée dans le tableau des sites : aperçu, santé mesurée, domaine (expiration non suivie), factures de l’espace, tickets du site, cycle des identifiants sans secret et état des intégrations. Chaque section est filtrée par permission serveur ; les détails GitHub/Vercel ne sont pas renvoyés aux rôles sans `development.view`.
+- Le journal d’administration masque les champs sensibles des états avant réponse API ; les erreurs de lecture affichent une action de réessai plutôt qu’un journal vide. Les notifications persistées restent dépendantes des migrations d’administration en attente.
+- L’éditeur de code, son terminal intégré, son assistant de code et ses routes d’édition GitHub ont été retirés. Le tableau et la fiche d’un site conservent le suivi GitHub/Vercel et des déploiements en lecture seule ; leur disponibilité réelle n’a pas été vérifiée dans une session administrateur et dépend des variables serveur indiquées ci-dessous.
+- La facturation peut exporter en CSV la page d’impayés actuellement affichée (et non la totalité du registre). Les preuves liées aux commandes des boutiques ne sont pas des preuves des factures de la plateforme ; l’encaissement manuel reste une déclaration d’administrateur. Le code de paiement automatisé ne prend en charge que Wave et Orange Money, si configurés ; Moov Money n’est pas intégré.
+- Les intégrations GitHub/Vercel non configurées restent indiquées comme telles. Aucun bouton d’éditeur, de terminal ou d’assistant de code n’est proposé.
+- Les tâches restantes concernent surtout la validation multi-tenant et la mise en production des changements de schéma, sans toucher la production sans validation explicite.
+
+## Variables d’environnement nécessaires
+
+Les variables ci-dessous sont des noms uniquement. Les jetons et clés doivent rester côté serveur ; ne jamais les recopier dans ce document ni dans le dépôt.
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `NEXT_PUBLIC_SITE_URL`
+- `NEXT_PUBLIC_APP_ENV`
+- `MGS_GITHUB_TOKEN`
+- `MGS_GITHUB_OWNER`
+- `MGS_VERCEL_TOKEN`
+- `MGS_VERCEL_TEAM_ID`
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_USER`
+- `SMTP_PASSWORD`
+- `SMTP_ADMIN_EMAIL`
+- `SMTP_SENDER_NAME`
+- `MGS_EMAIL_PROVIDER`
+- `MGS_EMAIL_LINKS_DIRECTS`
+- `RESEND_API_KEY`
+- `MGS_BILLING_PROVIDER`
+- `WAVE_API_KEY`
+- `WAVE_WEBHOOK_SECRET`
+- `ORANGE_MONEY_MERCHANT_KEY`
+- `ORANGE_MONEY_CLIENT_SECRET`
+- `ORANGE_MONEY_URL_NOTIFICATION`
+- `ORANGE_MONEY_NOTIFICATION_SECRET`
+- `ORANGE_MONEY_SCHEMA_SIGNATURE`
+
+## Déploiements antérieurs (état actuel à confirmer)
+
+Le tableau suivant conserve les dernières informations consignées avant la
+présente vérification. Leur état en production n’a pas été contrôlé ; les lignes
+ne certifient donc pas une disponibilité actuelle.
 
 | Système | Où | État |
 |---|---|---|
 | Plateforme MGS | Supabase `cfzkeffycmwcigznmjgj` et Vercel | Migration `202610070010` appliquée et testée ; le déploiement attend cette version et `/api/health` répond `ok`. |
-| Site public MGS | `mindgraphixsolution.vercel.app` | Nom demandé; l'alias Vercel doit encore être rattaché au projet. L'ancien hôte `site-vitrine-mindgraphixsolution.vercel.app` reste le domaine actif pendant la transition. |
+| Site public MGS | `mindgraphixsolution.vercel.app` | Adresse publique reprise par la console et par le crédit des sites clients ; l'ancien hôte `site-vitrine-mindgraphixsolution.vercel.app` reste autorisé dans les redirections pendant la transition Vercel. |
 | Royal Shop | `friperie-app.vercel.app` | Déployé après ajout de la messagerie agence ↔ client ; `/api/health` répond `ok`. |
 | MGS Account (Système B) | même projet | tables, RLS, déclencheurs appliqués et testés |
 | Espace client | site vitrine, `/espace-client` | **fonctionnel en développement et en production** (SMTP Gmail en place) |
@@ -18,7 +82,12 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 | Design streetwear | site vitrine + cerveau | poussé |
 | Console d'administration | onglets « Centre de contrôle » | **refaite pour l'échelle** : tri et pagination sur toutes les listes, recherche globale, journal d'administration, registre des comptes, écritures transactionnelles. Le découpage est dans `components/admin/` et `components/ui/` |
 
-### Migrations, dans l'ordre d'application
+### Jalons de migration consignés précédemment (liste non exhaustive)
+
+Ce tableau historique ne liste pas toutes les migrations du dépôt et ne doit pas
+servir à calculer la version actuellement attendue. L’inventaire des fichiers
+présents se vérifie avec `npm run migrations:verifier` ; seule une lecture de la
+base permet de confirmer les migrations réellement appliquées.
 
 | Version | Nom | Rôle |
 |---|---|---|
@@ -53,12 +122,13 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 | `202610070007` | `tarifer_offres_agence` | tarif et mode de facturation des services mis en avant |
 | `202610070008` | `messagerie_agence_atomique` | message et événement enregistrés dans une même transaction |
 | `202610070009` | `agence_messages_historique` | autorise les événements de messagerie dans l'historique |
-| `202610070010` | `formation_initiale_apres_creation_payee` | une création de site payée ouvre un droit unique de formation initiale sur ce site |
+| `202610070010` | `formation_initiale_apres_creation_payee` | règle historique de formation initiale après achat de création, remplacée par `202610210001` |
+| `202610190001` | `briefs_sans_email` | rend facultatifs l’e-mail des prospects et celui des demandes agence transférées |
+| `202610210001` | `formation_incluse_abonnement_actif` | inclut une formation par site sous abonnement actif ; les demandes suivantes restent payantes |
 
-**`202609290009` n'existe pas.** Aucun fichier ne porte ce numéro, et rien dans
-l'historique ne dit s'il a été annulé avant livraison ou s'il manque. Il n'a
-pas été inventé pour faire disparaître le message : un trou de numération se
-commente, il ne se comble pas.
+**`202609290009` n'existe pas dans l'historique du dépôt.** Le vérificateur
+consigne ce numéro comme migration préparée puis abandonnée avant livraison ;
+aucun fichier correspondant n’est inventé pour combler le trou.
 
 Ce qui est sur le disque se vérifie sans base :
 
@@ -66,13 +136,60 @@ Ce qui est sur le disque se vérifie sans base :
 npm run migrations:verifier
 ```
 
+### Migrations préparées, non appliquées
+
+- `202610180006_roles_fins_administration.sql` convertit les rôles historiques
+  en six rôles MGS, met à jour la contrainte du registre et les RPC de gestion
+  des membres ainsi que les règles d’affectation des tickets.
+- `202610180007_notifications_administration.sql` crée les états de lecture et
+  les préférences de catégories par administrateur. Les deux tables ont la RLS
+  activée, aucun accès direct pour `anon`/`authenticated`, et ne sont accessibles
+  qu’au serveur via `service_role`.
+- `202610180008_reserver_admin_boutiques_aux_roles_majeurs.sql` limite l’accès
+  global RLS à Faso Mode et Royal Shop aux rôles `owner` et `administrator`.
+  Les rôles spécialisés conservent leurs permissions dans la console MGS, mais
+  ne gagnent pas de droits globaux dans les boutiques. Un test SQL transactionnel
+  vérifie les six rôles et annule toutes ses lignes de test.
+
+Les migrations `202610180006` à `202610180008` n’ont pas été appliquées à une
+base distante par ce travail. La nouvelle interface de notifications reste
+donc explicitement « Non configuré » jusqu’à application validée de la migration
+`202610180007`.
+Les alertes actuellement prévues sont dérivées des tickets urgents/élevés
+ouverts, des factures échues et des états de déploiement en échec; les
+expirations de domaines et l’envoi d’e-mails ne sont pas suivis par ce centre.
+
+La base locale `fasomode-supabase-test` présentait un décalage : son registre
+annonçait `202610180008`, mais la contrainte des rôles acceptait encore les
+anciens rôles et la table des tickets ne contenait pas les colonnes de priorité.
+Les migrations nécessaires ont été rejouées uniquement dans une copie jetable ;
+les régressions SQL y ont réussi, puis cette copie a été supprimée. La base
+locale d’origine n’a pas été réparée ni modifiée.
+
+**Attention au déclenchement actuel :** le workflow publié écoute les pushes
+sur `master` qui changent `supabase/migrations/**` et exécute
+`supabase db push --linked --include-all` sans étape d’approbation humaine. Le
+workflow du 19 octobre, lancé par le push de `2c47385`, a ainsi appliqué
+`202610190001` avant la présente vérification. Ne pas publier les migrations
+`202610180006` à `202610180008` avant d’avoir décrit leur impact et obtenu
+l’accord explicite requis ; le déclencheur automatique doit être protégé avant
+un futur push de fichiers de migration. Une protection avec deux confirmations
+manuelles distinctes (migrations et SMTP) est préparée dans le workflow local,
+mais n’est pas encore publiée et ne protège donc pas le workflow distant.
+
 Le script échoue si `DERNIERE_MIGRATION_ATTENDUE`, dans
 `app/api/health/route.ts`, ne correspond pas à la dernière migration livrée.
-Elle vaut maintenant `202610070010`. La migration est appliquée en production
-et `/api/health` confirme son alignement après le déploiement.
+Elle vaut maintenant `202610210001` dans le code courant. La migration
+`202610210001` est préparée localement, mais son application en production n’a
+pas été vérifiée ni déclenchée dans cette session. La dernière migration dont
+le workflow GitHub a confirmé l’application sur sa base liée reste
+`202610190001`, le 19 octobre. Les migrations locales `202610180006` à `202610180008` restent non publiées ; `202610180008`
+resserre une autorisation RLS qui concerne les boutiques réelles. Leur
+application en production doit être précédée de la validation explicite de
+leur contenu et de leur impact.
 
-Ce qui est réellement enregistré dans la base demande la base, et n'a pas été
-vérifié ici :
+Une lecture directe authentifiée du registre complet des migrations n’a pas été
+faite dans cette session. Pour contrôler les versions directement :
 
 ```bash
 # depuis le dossier du projet
@@ -393,7 +510,8 @@ comptes réels reste à vérifier.
 - [x] Appliquer les migrations `202610070006` et `202610070007` sur la base distante ;
   `/api/health` confirme leur alignement et l'état opérationnel de la plateforme.
 - [x] Ajouter des règles de tarif administrables aux services mis en avant :
-  sur devis, prix fixe, ou formation initiale incluse avec renouvellement payant.
+  sur devis, prix fixe, ou une formation incluse par site sous abonnement actif
+  avec demandes suivantes payantes.
   Les tarifs s'affichent dynamiquement dans « Mon agence » sur les boutiques.
 - [x] Rattacher la formation initiale au paiement d'une prestation configurée
   comme création de site ; une seule demande incluse est accordée par site,
