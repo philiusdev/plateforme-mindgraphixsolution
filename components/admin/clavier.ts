@@ -1,5 +1,5 @@
 /**
- * Le raccourci « / » et la sortie « Echap ».
+ * Les raccourcis de recherche et la sortie « Echap ».
  *
  * ---------------------------------------------------------------------------
  * POURQUOI CE FICHIER
@@ -43,8 +43,8 @@ export const CHAMP_RECHERCHE_GLOBALE = "recherche-globale";
  * a son champ.
  */
 export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
+  home: null,
   sites: "sites",
-  development: null,
   agency: null,
   vitrine: null,
   commerce: "espaces-commerce",
@@ -60,6 +60,7 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   // recherche globale, qui est le meme besoin a un cran plus large.
   journal: null,
   security: null,
+  email_templates: null,
   registre: null,
 };
 
@@ -92,16 +93,25 @@ function saisieEnCours(cible: EventTarget | null): boolean {
  * « Mon agence » et « Annonces » se retrouveraient sans moyen de chercher, alors
  * que la console a une recherche qui couvre toute la plateforme. La touche
  * ramene donc au champ de l'onglet quand il existe, et a la recherche globale
- * sinon.
+ * sinon. Ctrl/Cmd+K vise toujours la recherche globale.
  *
  * C'est aussi ce qui evite deux gestionnaires de la meme touche : la recherche
  * globale ne pose SON raccourci que si le parent ne le fournit pas, et ici il le
  * fournit toujours, puisque ce crochet est pose dans tous les cas.
  */
-export function useRaccourciRecherche(tab: Tab) {
+export function useRaccourciRecherche(tab: Tab, rechercheGlobaleAutorisee = true) {
   useEffect(() => {
     function surTouche(evenement: KeyboardEvent) {
-      const cle = CHAMPS_RECHERCHE[tab] ?? CHAMP_RECHERCHE_GLOBALE;
+      const champOnglet = CHAMPS_RECHERCHE[tab];
+      const raccourciGlobal = evenement.key.toLowerCase() === "k" &&
+        (evenement.ctrlKey || evenement.metaKey) &&
+        !evenement.altKey;
+
+      if (raccourciGlobal && !rechercheGlobaleAutorisee) return;
+      if (!champOnglet && !rechercheGlobaleAutorisee) return;
+      const cle = raccourciGlobal
+        ? CHAMP_RECHERCHE_GLOBALE
+        : champOnglet ?? CHAMP_RECHERCHE_GLOBALE;
       const conteneur = document.querySelector<HTMLElement>(`[data-champ-recherche="${cle}"]`);
       const champ = conteneur?.querySelector<HTMLInputElement>("input[type='search']");
       if (!champ) return;
@@ -113,6 +123,13 @@ export function useRaccourciRecherche(tab: Tab) {
         if (document.activeElement !== champ) return;
         evenement.preventDefault();
         champ.blur();
+        return;
+      }
+
+      if (raccourciGlobal) {
+        evenement.preventDefault();
+        champ.focus();
+        champ.select();
         return;
       }
 
@@ -128,5 +145,5 @@ export function useRaccourciRecherche(tab: Tab) {
 
     window.addEventListener("keydown", surTouche);
     return () => window.removeEventListener("keydown", surTouche);
-  }, [tab]);
+  }, [tab, rechercheGlobaleAutorisee]);
 }

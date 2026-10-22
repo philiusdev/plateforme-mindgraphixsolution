@@ -1,11 +1,12 @@
 name: Base de données MGS
 
 # Applique les migrations du projet commun (Système B — MGS Account) et
-# configure l'envoi d'emails.
+# configure l'envoi d'emails après confirmation manuelle distincte.
 #
 # Pourquoi un workflow plutôt que du SQL copié-collé à la main : les migrations
 # sont des fichiers versionnés, donc l'état de la base doit pouvoir être
-# rattrapé depuis Git. Ici, un clic suffit et l'historique reste visible.
+# rattrapé depuis Git. Aucune écriture distante ne part sur un simple push :
+# chaque opération de production demande une confirmation explicite.
 #
 # À configurer une fois, dans Settings > Secrets and variables > Actions :
 #   SUPABASE_ACCESS_TOKEN  — token personnel, créé sur supabase.com/dashboard/account/tokens
@@ -23,10 +24,17 @@ name: Base de données MGS
 
 on:
   workflow_dispatch:
-  push:
-    branches: [master]
-    paths:
-      - "supabase/migrations/**"
+    inputs:
+      appliquer_migrations_production:
+        description: "J’ai vérifié les migrations et autorise leur application sur la base de production."
+        required: true
+        type: boolean
+        default: false
+      configurer_smtp_production:
+        description: "J’autorise le changement SMTP de production et les tests d’envoi associés."
+        required: true
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -35,6 +43,7 @@ concurrency:
 jobs:
   migrations:
     name: Appliquer les migrations
+    if: inputs.appliquer_migrations_production == true
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -210,6 +219,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/transfert_lead_et_suivi_dossiers.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/isolation_multi_tenant.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/priorite_attribution_tickets.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/roles_administration_boutiques.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/historique_deploiements_vercel.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/site_runner_snapshot_tickets.sql
 
@@ -224,6 +234,12 @@ jobs:
     # d'environnement, et on conditionne les etapes suivantes sur sa sortie.
     runs-on: ubuntu-latest
     needs: migrations
+    if: >-
+      ${{
+        always() &&
+        inputs.configurer_smtp_production == true &&
+        (needs.migrations.result == 'success' || needs.migrations.result == 'skipped')
+      }}
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

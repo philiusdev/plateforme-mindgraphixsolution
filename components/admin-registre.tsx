@@ -15,6 +15,7 @@ import {
   type MessageBandeau,
   type Ton,
 } from "@/components/ui";
+import { ROLES_REGISTRE_DISPONIBLES } from "@/lib/roles-administration";
 
 import styles from "./admin-registre.module.css";
 
@@ -24,18 +25,18 @@ import styles from "./admin-registre.module.css";
  * ---------------------------------------------------------------------------
  * L'ECRAN QUI REND VISIBLE UNE REGLE DE SECURITE
  * ---------------------------------------------------------------------------
- * Le registre autorise trois niveaux — `superadmin`, `admin`, `lecture` — et
- * l'interdit qui compte n'est pas dans la table : on ne peut pas retirer le
- * dernier compte de super-administration, sinon plus personne ne pourrait
- * administrer la plateforme. Cette regle vit dans
+ * Le registre propose les six rôles réellement acceptés par le schéma livré.
+ * L'interdit qui compte n'est pas dans la table : on ne peut pas retirer le
+ * dernier propriétaire, sinon plus personne ne pourrait administrer la
+ * plateforme. Cette règle vit dans
  * `app/api/admin/registre/route.ts`, qui compare les dates d'inscription et
  * applique chaque changement dans une transaction SQL verrouillée.
  *
  * Un refus qui n'apparait qu'apres le clic est un refus qu'un operateur
  * d'astreinte peut ne pas voir venir. C'est pourquoi le compte de
- * super-administrateurs est demande AVEC la liste, et pourquoi le bouton de
- * retrait du dernier super-administrateur est desactive, avec la raison ecrite
- * a cote. L'ecran montre la regle ; la route l'applique. Aucune des deux ne
+ * propriétaires est demandé AVEC la liste, et pourquoi le bouton de retrait du
+ * dernier propriétaire est désactivé, avec la raison écrite à côté. L'écran
+ * montre la règle ; la route l'applique. Aucune des deux ne
  * remplace l'autre : une regle appliquee cote serveur peut etre affichee cote
  * client, mais l'inverse n'est jamais vrai.
  *
@@ -46,19 +47,19 @@ import styles from "./admin-registre.module.css";
  * ni double inscription : c'est ce que fait la base, et l'ecran le dit plutot
  * que de le laisser decouvrir.
  *
- * Le formulaire ne propose que les trois niveaux reels, nommes en toutes
- * lettres, avec une phrase qui dit ce que chacun permet. Un niveau invente
+ * Le formulaire ne propose que les niveaux réellement stockables, nommés en
+ * toutes lettres, avec une phrase qui dit ce que chacun permet. Un niveau inventé
  * serait refuse par `check_platform_admin_role()` — donc presente ici comme
- * possible, puis corrige a l'execution, ce qui est la pire facon de perdre la
+ * possible, puis corrigé à l'exécution, ce qui est la pire façon de perdre la
  * confiance de quelqu'un dans un ecran d'administration. La liste des niveaux
  * est donc unique : celle du module, celle du formulaire et celle du tableau
- * des comptes Sortent de la meme constante.
+ * des comptes sortent de la même constante.
  *
- * Contrat appele, celui de `app/api/admin/registre` :
+ * Contrat appelé, celui de `app/api/admin/registre` :
  *
  *   GET    /api/admin/registre
  *            -> 503 { error }                      registre illisible
- *            -> 200 { administrateurs: [{ email, role, created_at }], superadmins: number, moi: string }
+ *            -> 200 { administrateurs: [{ email, role, created_at }], proprietaires: number, moi: string }
  *   POST   /api/admin/registre { email, role }
  *            -> 400 { error }                     entree invalide
  *            -> 409 { error }                     adresse deja inscrite
@@ -67,38 +68,57 @@ import styles from "./admin-registre.module.css";
  *   DELETE /api/admin/registre { email }
  *            -> 400 { error }   404 { error }     adresse inconnue
  *            -> 403 { error }                     compte antérieur à l'acteur
- *            -> 409 { error }                     dernier super-administrateur
+ *            -> 409 { error }                     dernier propriétaire
  *            -> 503 { error }                     ecriture impossible
  *            -> 200 { ok: true, retire: string }
  *   PATCH  /api/admin/registre { email, role }
  *            -> 403 { error }                     compte antérieur à l'acteur
- *            -> 409 { error }                     dernier super-administrateur
+ *            -> 409 { error }                     dernier propriétaire
  *            -> 200 { ok: true, administrateur }
  */
 
 const URL_REGISTRE = "/api/admin/registre";
 
-/** Les trois niveaux de la plateforme, nommes comme la base les nomme. */
-const NIVEAUX: Array<{ valeur: string; libelle: string; description: string; ton: Ton }> = [
-  {
-    valeur: "superadmin",
-    libelle: "Super-administration",
-    description: "Administre la plateforme, y compris ce registre et les roles des autres comptes.",
+const DESCRIPTION_ROLE: Record<
+  (typeof ROLES_REGISTRE_DISPONIBLES)[number],
+  { libelle: string; description: string; ton: Ton }
+> = {
+  owner: {
+    libelle: "Propriétaire",
+    description: "Gère tous les accès MGS et les permissions. Conserve aussi l’administration des boutiques clientes.",
     ton: "rouge",
   },
-  {
-    valeur: "admin",
-    libelle: "Exploitation",
-    description: "Agit sur les espaces, les factures, les tickets et les demandes. Ne touche pas aux roles.",
+  administrator: {
+    libelle: "Administrateur",
+    description: "Gère les opérations courantes MGS et conserve l’administration des boutiques clientes.",
     ton: "bleu",
   },
-  {
-    valeur: "lecture",
+  support: {
+    libelle: "Support",
+    description: "Traite les tickets et demandes d’assistance. N’accède pas aux factures ni aux outils de développement.",
+    ton: "orange",
+  },
+  developer: {
+    libelle: "Développeur",
+    description: "Accède aux outils de développement et à leur environnement isolé. Ne gère ni les tickets ni la facturation.",
+    ton: "bleu",
+  },
+  accounting: {
+    libelle: "Comptabilité",
+    description: "Consulte et gère les factures et abonnements. N’accède pas aux tickets ni aux outils de développement.",
+    ton: "vert",
+  },
+  read_only: {
     libelle: "Lecture seule",
-    description: "Consulte la console et ne modifie rien. Sert aux audites et aux releves.",
+    description: "Consulte les sections autorisées sans effectuer de modification.",
     ton: "neutre",
   },
-];
+};
+
+const NIVEAUX = ROLES_REGISTRE_DISPONIBLES.map((valeur) => ({
+  valeur,
+  ...DESCRIPTION_ROLE[valeur],
+}));
 
 type Administrateur = {
   email: string;
@@ -108,7 +128,8 @@ type Administrateur = {
 
 type Registre = {
   administrateurs: Administrateur[];
-  superadmins: number;
+  roles: Niveau["valeur"][];
+  proprietaires: number;
   moi: string;
   moiInscritLe: string | null;
 };
@@ -127,12 +148,6 @@ function dateFr(value: string): string {
 
 function nombreFr(valeur: number): string {
   return valeur.toLocaleString("fr-FR");
-}
-
-function roleInferieur(role: string): Niveau | null {
-  if (role === "superadmin") return NIVEAUX[1];
-  if (role === "admin") return NIVEAUX[2];
-  return null;
 }
 
 /**
@@ -154,7 +169,18 @@ function raisonDe(erreur: unknown): string {
 function lireRegistre(corps: unknown): Registre | null {
   if (!corps || typeof corps !== "object") return null;
   const enveloppe = corps as Record<string, unknown>;
-  if (!Array.isArray(enveloppe.administrateurs)) return null;
+  const rolesLus = Array.isArray(enveloppe.roles)
+    ? enveloppe.roles.filter((role): role is Niveau["valeur"] =>
+        typeof role === "string" && ROLES_REGISTRE_DISPONIBLES.some((connu) => connu === role),
+      )
+    : [];
+  if (
+    !Array.isArray(enveloppe.administrateurs) ||
+    rolesLus.length !== ROLES_REGISTRE_DISPONIBLES.length ||
+    typeof enveloppe.proprietaires !== "number" ||
+    !Number.isSafeInteger(enveloppe.proprietaires) ||
+    enveloppe.proprietaires < 0
+  ) return null;
 
   const administrateurs: Administrateur[] = [];
   for (const brut of enveloppe.administrateurs) {
@@ -170,7 +196,8 @@ function lireRegistre(corps: unknown): Registre | null {
 
   return {
     administrateurs,
-    superadmins: typeof enveloppe.superadmins === "number" ? enveloppe.superadmins : 0,
+    roles: rolesLus,
+    proprietaires: enveloppe.proprietaires,
     moi: typeof enveloppe.moi === "string" ? enveloppe.moi : "",
     moiInscritLe: typeof enveloppe.moiInscritLe === "string" ? enveloppe.moiInscritLe : null,
   };
@@ -184,28 +211,30 @@ export function AdminRegistre() {
    * Un refus qui ne disparait pas tout seul.
    *
    * Les messages ordinaires passent par `FileMessages`, qui s'effacent. Pas
-   * ceux-ci : « plus aucun compte de super-administration » ou « reinscrivez
+   * ceux-ci : « plus aucun propriétaire » ou « reinscrivez
    * cette adresse » demandent une action, et un avertissement qui disparait
    * tout seul est un avertissement qui n'a pas ete lu.
    */
   const [alerte, setAlerte] = useState<string | null>(null);
 
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("lecture");
+  const [role, setRole] = useState<(typeof ROLES_REGISTRE_DISPONIBLES)[number]>("read_only");
+  const [aInscrire, setAInscrire] = useState<{ email: string; role: Niveau } | null>(null);
   const [ajoutEnCours, setAjoutEnCours] = useState(false);
 
   const [aRetirer, setARetirer] = useState<Administrateur | null>(null);
   const [retraitEnCours, setRetraitEnCours] = useState(false);
-  const [aRetrograder, setARetrograder] = useState<{ administrateur: Administrateur; niveau: Niveau } | null>(null);
-  const [retrogradationEnCours, setRetrogradationEnCours] = useState(false);
+  const [rolesChoisis, setRolesChoisis] = useState<Record<string, Niveau["valeur"]>>({});
+  const [aChangerRole, setAChangerRole] = useState<{ administrateur: Administrateur; niveau: Niveau } | null>(null);
+  const [changementRoleEnCours, setChangementRoleEnCours] = useState(false);
 
   const idFormulaire = useId();
 
   const sequence = useMemo(() => ({ valeur: 0 }), []);
 
   /**
-   * Recharge le registre. Utilise apres CHAQUE ecriture, jamais pour mettre a
-   * jour une ligne sur place : `superadmins` est recompte a chaque lecture et
+   * Recharge le registre. Utilisé après CHAQUE écriture, jamais pour mettre à
+   * jour une ligne sur place : le nombre de propriétaires est recompté à chaque lecture et
    * c'est lui qui decide du verrouillage, donc une ligne ajoutee localement
    * pourrait dire vrai alors que la base dit autre chose.
    */
@@ -244,43 +273,45 @@ export function AdminRegistre() {
   }, [recharger]);
 
   const ajouter = useCallback(
-    async (evenement: FormEvent) => {
+    (evenement: FormEvent) => {
       evenement.preventDefault();
-      if (ajoutEnCours) return;
-      setAjoutEnCours(true);
+      if (ajoutEnCours || !registre) return;
+      setAInscrire({ email: email.trim(), role: { valeur: role, ...DESCRIPTION_ROLE[role] } });
       setAlerte(null);
-      try {
-        const reponse = await fetch(URL_REGISTRE, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email: email.trim(), role }),
-        });
-        const corps = await reponse.json().catch(() => null);
-        if (!reponse.ok) {
-          const message =
-            corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).error === "string"
-              ? ((corps as Record<string, unknown>).error as string)
-              : "Administrateur non enregistré.";
-          // 409 et 409-secours sont demandes par une action de l'agent : ils
-          // restent jusqu'a la prochaine tentative.
-          if (reponse.status === 409) setAlerte(message);
-          else setMessages((courants) => [{ id: Date.now(), ton: "orange", texte: message }, ...courants]);
-          return;
-        }
-        setMessages((courants) => [{ id: Date.now(), ton: "vert", texte: `${email.trim()} est inscrit au registre.` }, ...courants]);
-        setEmail("");
-        // On relit le registre plutot que d'ajouter la ligne au tableau local :
-        // `superadmins` vient de changer si le role ajoute est
-        // `superadmin`, et c'est ce compte qui decide du verrouillage.
-        await recharger();
-      } catch (erreur) {
-        setMessages((courants) => [{ id: Date.now(), ton: "orange", texte: raisonDe(erreur) }, ...courants]);
-      } finally {
-        setAjoutEnCours(false);
-      }
     },
-    [ajoutEnCours, email, role, recharger],
+    [ajoutEnCours, email, registre, role],
   );
+
+  const confirmerInscription = useCallback(async () => {
+    if (!aInscrire || ajoutEnCours) return;
+    setAjoutEnCours(true);
+    setAlerte(null);
+    try {
+      const reponse = await fetch(URL_REGISTRE, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: aInscrire.email, role: aInscrire.role.valeur }),
+      });
+      const corps = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        const message =
+          corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).error === "string"
+            ? ((corps as Record<string, unknown>).error as string)
+            : "Administrateur non enregistré.";
+        if (reponse.status === 409) setAlerte(message);
+        else setMessages((courants) => [{ id: Date.now(), ton: "orange", texte: message }, ...courants]);
+        return;
+      }
+      setMessages((courants) => [{ id: Date.now(), ton: "vert", texte: `${aInscrire.email} est inscrit au registre.` }, ...courants]);
+      setEmail("");
+      setAInscrire(null);
+      await recharger();
+    } catch (erreur) {
+      setMessages((courants) => [{ id: Date.now(), ton: "orange", texte: raisonDe(erreur) }, ...courants]);
+    } finally {
+      setAjoutEnCours(false);
+    }
+  }, [aInscrire, ajoutEnCours, recharger]);
 
   const retirer = useCallback(async () => {
     if (!aRetirer || retraitEnCours) return;
@@ -311,12 +342,12 @@ export function AdminRegistre() {
     }
   }, [aRetirer, recharger, retraitEnCours]);
 
-  const retrograder = useCallback(async () => {
-    if (!aRetrograder || retrogradationEnCours) return;
-    setRetrogradationEnCours(true);
+  const changerRole = useCallback(async () => {
+    if (!aChangerRole || changementRoleEnCours) return;
+    setChangementRoleEnCours(true);
     setAlerte(null);
     try {
-      const { administrateur, niveau } = aRetrograder;
+      const { administrateur, niveau } = aChangerRole;
       const reponse = await fetch(URL_REGISTRE, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -335,26 +366,31 @@ export function AdminRegistre() {
         { id: Date.now(), ton: "vert", texte: `${administrateur.email} a maintenant le niveau « ${niveau.libelle} ».` },
         ...courants,
       ]);
-      setARetrograder(null);
+      setAChangerRole(null);
+      setRolesChoisis((courants) => {
+        const prochains = { ...courants };
+        delete prochains[administrateur.email];
+        return prochains;
+      });
       await recharger();
     } catch (erreur) {
       setAlerte(raisonDe(erreur));
     } finally {
-      setRetrogradationEnCours(false);
+      setChangementRoleEnCours(false);
     }
-  }, [aRetrograder, recharger, retrogradationEnCours]);
+  }, [aChangerRole, changementRoleEnCours, recharger]);
 
   const effacerMessage = useCallback((id: number) => {
     setMessages((courants) => courants.filter((message) => message.id !== id));
   }, []);
 
   const administrateurs = registre?.administrateurs ?? [];
-  const superadmins = registre?.superadmins ?? 0;
+  const proprietaires = registre?.proprietaires ?? 0;
 
   /** L'ecran explique et anticipe les refus; la base reste l'autorite finale. */
   function retraitBloque(administrateur: Administrateur): boolean {
     return (
-      (administrateur.role === "superadmin" && superadmins <= 1) ||
+      (administrateur.role === "owner" && proprietaires <= 1) ||
       comptePlusAncien(administrateur) ||
       !administrateur.created_at ||
       !registre?.moiInscritLe
@@ -370,32 +406,35 @@ export function AdminRegistre() {
 
   function actionRoleBloquee(administrateur: Administrateur): boolean {
     return (
-      !roleInferieur(administrateur.role) ||
-      administrateur.role === "superadmin" && superadmins <= 1 ||
+      administrateur.role === "owner" && proprietaires <= 1 ||
       administrateur.email === registre?.moi ||
       comptePlusAncien(administrateur) ||
       !administrateur.created_at ||
-      !registre?.moiInscritLe
+      !registre?.moiInscritLe ||
+      !rolesChoisis[administrateur.email] ||
+      rolesChoisis[administrateur.email] === administrateur.role
     );
   }
 
   function raisonDuBlocage(administrateur: Administrateur): string {
     if (comptePlusAncien(administrateur)) return "Inscrit avant vous : retrait et changement de rôle interdits.";
     if (!administrateur.created_at || !registre?.moiInscritLe) return "Ancienneté inconnue : action interdite par prudence.";
-    if (!(administrateur.role === "superadmin" && superadmins <= 1)) return "";
+    if (!(administrateur.role === "owner" && proprietaires <= 1)) return "";
     const soi = administrateur.email === registre?.moi;
     return soi
-      ? "Vous êtes le dernier compte de super-administration : ajoutez un autre super-administrateur avant de pouvoir retirer votre accès."
-      : "Dernier compte de super-administration : son retrait est refusé tant qu’un autre super-administrateur n’est pas inscrit.";
+      ? "Vous êtes le dernier propriétaire : inscrivez un autre propriétaire avant de pouvoir retirer votre accès."
+      : "Dernier propriétaire : son retrait est refusé tant qu’un autre propriétaire n’est pas inscrit.";
   }
 
   function raisonDuBlocageRole(administrateur: Administrateur): string {
     if (comptePlusAncien(administrateur)) return "Inscrit avant vous : changement de rôle interdit.";
     if (!administrateur.created_at || !registre?.moiInscritLe) return "Ancienneté inconnue : rétrogradation interdite par prudence.";
     if (administrateur.email === registre?.moi) return "Vous ne pouvez pas modifier votre propre rôle.";
-    if (!roleInferieur(administrateur.role)) return "Ce compte ne peut pas être rétrogradé davantage.";
-    if (administrateur.role === "superadmin" && superadmins <= 1) return "Impossible de rétrograder le dernier super-administrateur.";
-    return "";
+    if (administrateur.role === "owner" && proprietaires <= 1) return "Impossible de rétrograder le dernier propriétaire.";
+    const roleChoisi = rolesChoisis[administrateur.email];
+    if (!roleChoisi) return "Choisissez le nouveau rôle avant de confirmer.";
+    if (roleChoisi === administrateur.role) return "Le compte possède déjà ce rôle.";
+    return `Le rôle deviendra « ${niveauConnu(roleChoisi)?.libelle ?? roleChoisi} ».`;
   }
 
   const colonnes: ColonneTableau<Administrateur>[] = [
@@ -435,7 +474,6 @@ export function AdminRegistre() {
       aligne: "droite",
       rendu: (administrateur) => {
         const bloque = retraitBloque(administrateur);
-        const niveauInferieur = roleInferieur(administrateur.role);
         const roleBloque = actionRoleBloquee(administrateur);
         return (
           <span className={styles.action}>
@@ -456,23 +494,40 @@ export function AdminRegistre() {
               onClick={() => setARetirer(administrateur)}>
               Retirer
             </button>
-            {niveauInferieur ? (
-              <span className={styles.actionRole}>
-                {roleBloque ? (
-                  <span className={styles.bloque} id={`${idFormulaire}-role-blocage-${administrateur.email}`}>
-                    {raisonDuBlocageRole(administrateur)}
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  className={`ui-bouton-fantome ${styles.bouton}`}
-                  disabled={roleBloque || retrogradationEnCours}
+            <span className={styles.actionRole}>
+              {roleBloque ? (
+                <span className={styles.bloque} id={`${idFormulaire}-role-blocage-${administrateur.email}`}>
+                  {raisonDuBlocageRole(administrateur)}
+                </span>
+              ) : null}
+              <label className={styles.champRole}>
+                <span className="visually-hidden">Nouveau rôle pour {administrateur.email}</span>
+                <select
+                  className={styles.selectRole}
+                  value={rolesChoisis[administrateur.email] ?? ""}
                   aria-describedby={roleBloque ? `${idFormulaire}-role-blocage-${administrateur.email}` : undefined}
-                  onClick={() => setARetrograder({ administrateur, niveau: niveauInferieur })}>
-                  Rétrograder
-                </button>
-              </span>
-            ) : null}
+                  onChange={(evenement) => {
+                    const choix = registre?.roles.find((niveau) => niveau === evenement.target.value);
+                    if (choix) setRolesChoisis((courants) => ({ ...courants, [administrateur.email]: choix }));
+                  }}>
+                  <option value="" disabled>Choisir un rôle</option>
+                  {NIVEAUX.filter((niveau) => niveau.valeur !== administrateur.role).map((niveau) => (
+                    <option key={niveau.valeur} value={niveau.valeur}>{niveau.libelle}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className={`ui-bouton-fantome ${styles.bouton}`}
+                disabled={roleBloque || changementRoleEnCours}
+                aria-describedby={roleBloque ? `${idFormulaire}-role-blocage-${administrateur.email}` : undefined}
+                onClick={() => {
+                  const roleChoisi = NIVEAUX.find((niveau) => niveau.valeur === rolesChoisis[administrateur.email]);
+                  if (roleChoisi) setAChangerRole({ administrateur, niveau: roleChoisi });
+                }}>
+                Changer le rôle
+              </button>
+            </span>
           </span>
         );
       },
@@ -494,24 +549,24 @@ export function AdminRegistre() {
         </p>
       ) : null}
 
-      {registre && superadmins <= 1 ? (
+      {registre && proprietaires <= 1 ? (
         <p className={styles.vigilance} role="status">
-          Un seul compte de super-administration est inscrit. Son retrait ou sa rétrogradation est refusé. Inscrivez
-          d’abord un second super-administrateur pour pouvoir ensuite retirer ou rétrograder l’un des deux.
+          Un seul propriétaire est inscrit. Son retrait ou sa rétrogradation est refusé. Inscrivez
+          d’abord un second propriétaire pour pouvoir ensuite retirer ou rétrograder l’un des deux.
         </p>
       ) : null}
 
       <div className={styles.stats}>
         <Statistique libelle="Comptes au registre" valeur={nombreFr(administrateurs.length)} precision="tous niveaux" />
         <Statistique
-          libelle="Super-administrateurs"
-          valeur={nombreFr(superadmins)}
-          precision={superadmins <= 1 ? "dernier compte : retrait et rétrogradation bloqués" : "protégés par ancienneté"}
-          ton={superadmins <= 1 ? "rouge" : "neutre"}
+          libelle="Propriétaires"
+          valeur={nombreFr(proprietaires)}
+          precision={proprietaires <= 1 ? "dernier compte : retrait et rétrogradation bloqués" : "protégés par ancienneté"}
+          ton={proprietaires <= 1 ? "rouge" : "neutre"}
         />
       </div>
       <p className={styles.precision}>
-        Un super-administrateur peut retirer ou rétrograder uniquement les comptes inscrits à la même date ou après
+        Un propriétaire peut retirer ou rétrograder uniquement les comptes inscrits à la même date ou après
         lui. Les comptes dont l’ancienneté ne peut pas être vérifiée restent protégés.
       </p>
 
@@ -532,15 +587,21 @@ export function AdminRegistre() {
           </div>
           <div className={styles.champ}>
             <label htmlFor={`${idFormulaire}-role`}>Niveau d’accès</label>
-            <select id={`${idFormulaire}-role`} value={role} onChange={(evenement) => setRole(evenement.target.value)}>
-              {NIVEAUX.map((niveau) => (
+            <select
+              id={`${idFormulaire}-role`}
+              value={role}
+              onChange={(evenement) => {
+                const choix = ROLES_REGISTRE_DISPONIBLES.find((niveau) => niveau === evenement.target.value);
+                if (choix) setRole(choix);
+              }}>
+              {NIVEAUX.filter((niveau) => registre?.roles.includes(niveau.valeur)).map((niveau) => (
                 <option key={niveau.valeur} value={niveau.valeur}>
                   {niveau.libelle}
                 </option>
               ))}
             </select>
           </div>
-          <button type="submit" className="ui-bouton" disabled={ajoutEnCours} aria-busy={ajoutEnCours || undefined}>
+          <button type="submit" className="ui-bouton" disabled={ajoutEnCours || !registre} aria-busy={ajoutEnCours || undefined}>
             {ajoutEnCours ? "Inscription…" : "Inscrire"}
           </button>
         </div>
@@ -566,6 +627,20 @@ export function AdminRegistre() {
       )}
 
       <Confirmation
+        ouvert={aInscrire !== null}
+        titre={aInscrire ? `Accorder l’accès « ${aInscrire.role.libelle} » à ${aInscrire.email} ?` : "Accorder cet accès ?"}
+        description={
+          aInscrire
+            ? `${aInscrire.role.description} Cet accès à la plateforme sera immédiat.`
+            : undefined
+        }
+        libelleConfirmer="Accorder l’accès"
+        ton={aInscrire?.role.valeur === "owner" ? "rouge" : "orange"}
+        enCours={ajoutEnCours}
+        onConfirmer={confirmerInscription}
+        onAnnuler={() => setAInscrire(null)}
+      />
+      <Confirmation
         ouvert={aRetirer !== null}
         titre={aRetirer ? `Retirer ${aRetirer.email} ?` : "Retirer ce compte ?"}
         description={
@@ -582,18 +657,18 @@ export function AdminRegistre() {
         onAnnuler={() => setARetirer(null)}
       />
       <Confirmation
-        ouvert={aRetrograder !== null}
-        titre={aRetrograder ? `Rétrograder ${aRetrograder.administrateur.email} ?` : "Rétrograder ce compte ?"}
+        ouvert={aChangerRole !== null}
+        titre={aChangerRole ? `Changer le rôle de ${aChangerRole.administrateur.email} ?` : "Changer ce rôle ?"}
         description={
-          aRetrograder
-            ? `Son niveau passera de « ${niveauConnu(aRetrograder.administrateur.role)?.libelle ?? aRetrograder.administrateur.role} » à « ${aRetrograder.niveau.libelle} ». Les permissions correspondantes changent immédiatement, sans supprimer son compte ni ses données.`
+          aChangerRole
+            ? `Le rôle passera de « ${niveauConnu(aChangerRole.administrateur.role)?.libelle ?? aChangerRole.administrateur.role} » à « ${aChangerRole.niveau.libelle} ». ${aChangerRole.niveau.description} Les permissions changent immédiatement; aucun compte ni aucune donnée ne sont supprimés.`
             : undefined
         }
-        libelleConfirmer="Confirmer la rétrogradation"
-        ton="orange"
-        enCours={retrogradationEnCours}
-        onConfirmer={retrograder}
-        onAnnuler={() => setARetrograder(null)}
+        libelleConfirmer="Confirmer le nouveau rôle"
+        ton={aChangerRole?.niveau.valeur === "owner" ? "rouge" : "orange"}
+        enCours={changementRoleEnCours}
+        onConfirmer={changerRole}
+        onAnnuler={() => setAChangerRole(null)}
       />
     </section>
   );

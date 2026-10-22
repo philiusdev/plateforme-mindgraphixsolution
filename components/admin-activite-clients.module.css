@@ -28,7 +28,7 @@
 .vues button[aria-pressed="true"] {
   border-color: var(--primary);
   background: var(--primary);
-  color: var(--noir);
+  color: var(--sur-accent);
 }
 
 .vues button:focus-visible,
@@ -42,7 +42,7 @@
   min-width: min(100%, 240px);
   gap: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -62,7 +62,7 @@
   min-width: min(100%, 280px);
   gap: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -115,7 +115,7 @@
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 

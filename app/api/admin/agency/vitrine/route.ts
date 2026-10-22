@@ -6,7 +6,7 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 const TAILLE_CONTENU_MAX = 250_000;
-const URL_VITRINE_DEFAUT = "https://site-vitrine-mindgraphixsolution.vercel.app";
+const URL_VITRINE_DEFAUT = "https://mindgraphixsolution.vercel.app";
 const chaine = z.string().max(5000);
 const schemaContenu = z.object({
   agency: z.object({

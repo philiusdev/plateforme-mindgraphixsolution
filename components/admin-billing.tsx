@@ -18,6 +18,7 @@ import styles from "./admin-billing.module.css";
 import { AdminBillingFormules } from "./admin-billing-formules";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import { formaterMontant } from "@/lib/agency-shared-contract";
+import { serialiserCsv } from "@/lib/admin-csv";
 import { addCalendarMonth, dateInputValue } from "@/lib/billing/dates";
 
 /**
@@ -758,6 +759,28 @@ export function AdminBillingPanel({
     setMessages((current) => current.filter((message) => message.id !== id));
   }
 
+  function exporterPageFactures() {
+    if (!factures.length) return;
+    const contenu = serialiserCsv(
+      ["Numéro", "Espace", "Statut", "Montant (centimes)", "Devise", "Émise le", "Échéance"],
+      factures.map((facture) => [
+        facture.number,
+        facture.tenant?.name ?? nomDe(facture.tenant_id),
+        LIBELLES[facture.status] ?? facture.status,
+        facture.amount_cents,
+        facture.currency,
+        facture.issued_at,
+        facture.due_at,
+      ]),
+    );
+    const url = URL.createObjectURL(new Blob([contenu], { type: "text/csv;charset=utf-8" }));
+    const lien = document.createElement("a");
+    lien.href = url;
+    lien.download = `factures-impayees-page-${pageCourante.page}.csv`;
+    lien.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   /**
    * Une ecriture, son resultat, et rien de plus.
    *
@@ -1283,6 +1306,15 @@ export function AdminBillingPanel({
           ancienne qu’on relance. Le montant ci-dessus est la somme exacte de toute
           la dette, y compris les factures qui ne sont pas sur cette page.
         </p>
+        <div className="actions">
+          <button
+            className="ui-bouton-fantome"
+            type="button"
+            disabled={!factures.length || lectureEnCours}
+            onClick={exporterPageFactures}>
+            Exporter cette page en CSV ({factures.length})
+          </button>
+        </div>
 
         {panneFactures ? (
           <>

@@ -226,7 +226,8 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 
 export type Tab =
   | "home" | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
-  | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security";
+  | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
+  | "email_templates";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -248,6 +249,7 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "client_activity", label: "Activité clients", group: "Activité et journal" },
   { id: "journal", label: "Journal", group: "Activité et journal" },
   { id: "security", label: "Accès API", group: "Paramètres et accès" },
+  { id: "email_templates", label: "Modèles d’e-mails", group: "Paramètres et accès" },
   { id: "registre", label: "Accès plateforme", group: "Paramètres et accès" },
 ];
 
@@ -275,6 +277,7 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
   client_activity: "analytics.view",
   journal: "audit.view",
   security: "security.view",
+  email_templates: "auth_email_branding.view",
   registre: "platform_admins.manage",
 };
 
@@ -309,6 +312,7 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   journal: [],
   registre: [],
   security: [],
+  email_templates: [],
   client_activity: [],
 };
 

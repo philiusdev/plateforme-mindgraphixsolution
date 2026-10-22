@@ -1,0 +1,193 @@
+:root {
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 24px;
+  --ui-radius: var(--rayon);
+  --ui-radius-large: var(--rayon-lg);
+  --ui-target: var(--cible-tactile);
+  --ui-text-small: 12px;
+  --ui-text-heading: 18px;
+  --ui-text-kpi: clamp(24px, 4vw, 30px);
+  --ui-text-page-heading: clamp(1.4rem, 3vw, 2rem);
+  --ui-card-min-width: 15rem;
+  --ui-card-min-height: 10rem;
+  --ui-drawer-width: 36rem;
+  /* Voile : assombrit le contenu derriere le tiroir. En theme sombre, un
+     voile clair eclairerait au lieu d'assombrir ; on part donc du noir. */
+  --ui-overlay: var(--voile);
+  --ui-focus-glow: color-mix(in srgb, var(--primary) 35%, transparent);
+  --ui-warning-surface: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  --ui-motion-fast: 160ms;
+}
+
+.ui-tabs-list {
+  display: flex;
+  gap: var(--ui-space-2);
+  overflow-x: auto;
+  padding: 0 0 var(--ui-space-1);
+}
+
+.ui-tabs-list button {
+  flex: 0 0 auto;
+  min-height: var(--ui-target);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--muted);
+}
+
+.ui-tabs-list button[aria-selected="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--sur-accent);
+}
+
+.ui-stat-valeur {
+  font-size: var(--ui-text-kpi);
+}
+
+.ui-tabs-panel:focus-visible,
+.ui-drawer:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ui-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: flex-end;
+  background: var(--ui-overlay);
+}
+
+.ui-drawer {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, var(--ui-drawer-width));
+  height: 100%;
+  overflow: auto;
+  background: var(--surface);
+  box-shadow: var(--ombre-forte);
+}
+
+.ui-drawer-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.ui-drawer-header h2,
+.ui-drawer-header p {
+  margin: 0;
+}
+
+.ui-drawer-header p {
+  margin-top: var(--ui-space-2);
+  color: var(--muted);
+}
+
+.ui-drawer-content {
+  min-width: 0;
+  overflow: auto;
+  padding: var(--ui-space-4);
+}
+
+.ui-timeline {
+  display: grid;
+  gap: var(--ui-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--ui-space-3);
+}
+
+.ui-timeline-marker {
+  width: var(--ui-space-3);
+  height: var(--ui-space-3);
+  margin-top: var(--ui-space-1);
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.ui-timeline-item[data-ton="vert"] .ui-timeline-marker { background: var(--success); }
+.ui-timeline-item[data-ton="orange"] .ui-timeline-marker { background: var(--warning); }
+.ui-timeline-item[data-ton="rouge"] .ui-timeline-marker { background: var(--danger); }
+.ui-timeline-item[data-ton="bleu"] .ui-timeline-marker { background: var(--info); }
+
+.ui-timeline-content {
+  display: grid;
+  gap: var(--ui-space-1);
+  min-width: 0;
+}
+
+.ui-timeline-content time {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.ui-card-list {
+  display: none;
+}
+
+.ui-data-card {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  padding: var(--ui-space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-large);
+  background: var(--surface);
+}
+
+.ui-data-card h3 {
+  margin: 0;
+  font-size: var(--ui-text-heading);
+}
+
+.ui-data-field {
+  display: grid;
+  gap: var(--ui-space-1);
+  min-width: 0;
+}
+
+.ui-data-field > span {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .ui-tableau--cartes > .table-wrap {
+    display: none;
+  }
+
+  .ui-tableau--cartes > .ui-card-list {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-tabs *,
+  .ui-drawer-overlay *,
+  .ui-timeline * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

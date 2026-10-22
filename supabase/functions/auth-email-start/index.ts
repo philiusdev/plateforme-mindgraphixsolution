@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
-import { fasoModeAccountAction, fasoModeEmailAction, type AuthIntent } from "./fasomode-account-action.ts";
+import { fasoModeAccountAction } from "./fasomode-account-action.ts";
 import { attenteEnvoi } from "./frequence-envoi.ts";
 
 type Brand = "fasomode" | "royalshop" | "mgs";
@@ -101,54 +101,6 @@ async function registeredAccount(
   return data === true;
 }
 
-async function findAuthUserByEmail(admin: SupabaseClient, email: string) {
-  const perPage = 1000;
-  for (let page = 1; page <= 100; page += 1) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
-    if (error) throw error;
-    const match = data.users.find((user) => user.email?.trim().toLowerCase() === email);
-    if (match) return match;
-    if (data.users.length < perPage) break;
-  }
-  return null;
-}
-
-async function ensureFasoModeCustomerProfile(
-  admin: SupabaseClient,
-  email: string,
-): Promise<boolean> {
-  const authUser = await findAuthUserByEmail(admin, email);
-  let userId = authUser?.id;
-
-  if (!authUser) {
-    const { data, error: createError } = await admin.auth.admin.createUser({
-      email,
-      email_confirm: false,
-      user_metadata: { tenant: "faso_mode", name: "Client" },
-    });
-    if (createError) {
-      // Deux demandes simultanees peuvent tenter de creer la meme identite.
-      // Si l'autre demande a gagne, on termine la creation de facon idempotente.
-      const concurrentUser = await findAuthUserByEmail(admin, email);
-      if (!concurrentUser) throw createError;
-      userId = concurrentUser.id;
-    } else {
-      if (!data.user) throw new Error("La création du compte FasoMode a échoué.");
-      userId = data.user.id;
-    }
-  }
-
-  if (!userId) throw new Error("Identifiant du compte FasoMode manquant.");
-  const { error } = await admin.schema("faso_mode").from("profiles").upsert(
-    { id: userId, email, name: "Client", role: "CLIENT" },
-    { onConflict: "id", ignoreDuplicates: true },
-  );
-  if (error) throw error;
-  if (authUser) return Boolean(authUser.email_confirmed_at);
-  const createdUser = await findAuthUserByEmail(admin, email);
-  return Boolean(createdUser?.email_confirmed_at);
-}
-
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -163,14 +115,10 @@ Deno.serve(async (request) => {
   const siteId = typeof body.siteId === "string" ? body.siteId.trim() : "";
   const clientSendsEmail = body.clientSendsEmail === true;
   const brand = body.brand;
-  const intent: AuthIntent = body.intent === "signup" ? "signup" : "login";
   if (!emailValide(email) || !["fasomode", "royalshop", "mgs"].includes(String(brand))) {
     return json({ error: "Adresse e-mail ou plateforme invalide." }, 400);
   }
   const selectedBrand = brand as Brand;
-  if (intent === "signup" && selectedBrand !== "fasomode") {
-    return json({ error: "La création de compte n’est pas disponible pour cette plateforme." }, 400);
-  }
   if (!redirectAutorise(selectedBrand, redirectTo, siteId)) {
     return json({ error: "Adresse de retour non autorisée." }, 400);
   }
@@ -195,36 +143,17 @@ Deno.serve(async (request) => {
     }
 
     etape = "verification_compte";
-    let registered = await registeredAccount(admin, selectedBrand, email, siteId);
-    let emailAction: "signup" | "magiclink" = "magiclink";
-    if (selectedBrand === "fasomode") {
-      const action = fasoModeAccountAction(intent, registered);
-      if (action === "reject_existing_signup") {
-        return json({ error: "Cette adresse e-mail est déjà enregistrée. Connectez-vous plutôt." }, 409);
-      }
-      if (action === "create_customer_then_send_link") {
-        // Le compte est cree non confirme; l'action suivante demande a Auth
-        // le courriel de confirmation d'inscription.
-        etape = "creation_compte_client";
-        const emailConfirmed = await ensureFasoModeCustomerProfile(admin, email);
-        emailAction = fasoModeEmailAction(emailConfirmed);
-        registered = true;
-      } else {
-        const authUser = await findAuthUserByEmail(admin, email);
-        if (authUser && !authUser.email_confirmed_at) {
-          etape = "confirmation_compte_client";
-          await ensureFasoModeCustomerProfile(admin, email);
-          emailAction = "signup";
-        }
-      }
-    }
-
-    if (!registered) {
+    const registered = await registeredAccount(admin, selectedBrand, email, siteId);
+    if (
+      selectedBrand === "fasomode" &&
+      fasoModeAccountAction(registered) === "reject_unregistered"
+    ) {
       return json({
-        error: selectedBrand === "fasomode"
-          ? "Cette adresse e-mail n’est pas enregistrée dans FasoMode."
-          : "Cette adresse e-mail n’est pas autorisée pour cette plateforme.",
+        error: "Accès refusé. L’adresse e-mail doit déjà être enregistrée sur FasoMode.",
       }, 401);
+    }
+    if (!registered) {
+      return json({ error: "Cette adresse e-mail n’est pas autorisée pour cette plateforme." }, 401);
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -233,16 +162,9 @@ Deno.serve(async (request) => {
     const auth = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    etape = emailAction === "signup" ? "smtp_signup_confirmation" : "smtp_login_delivery";
+    etape = "smtp_login_delivery";
     let deliveryError: { message: string; code?: string } | null = null;
-    if (emailAction === "signup") {
-      const result = await auth.auth.resend({
-        type: "signup",
-        email,
-        options: { emailRedirectTo: redirectTo },
-      });
-      deliveryError = result.error;
-    } else if (!clientSendsEmail) {
+    if (!clientSendsEmail) {
       const result = await auth.auth.signInWithOtp({
         email,
         options: { shouldCreateUser: false, emailRedirectTo: redirectTo },
@@ -260,10 +182,6 @@ Deno.serve(async (request) => {
       return json({ error: "Le courriel de connexion n’a pas pu être envoyé." }, 503);
     }
     if (clientSendsEmail) {
-      // Les inscriptions sont envoyees ici pour les anciennes applications,
-      // qui ne savent pas demander un email signup. Les connexions gardent le
-      // client PKCE et son navigateur.
-      if (emailAction === "signup") return json({ ok: true });
       return json({ ok: true, delivery: "supabase_auth_smtp" });
     }
     return json({ ok: true });

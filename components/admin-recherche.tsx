@@ -63,9 +63,8 @@ import styles from "./admin-recherche.module.css";
  *         `total_exact`, `tronque` et `resultats`, chaque resultat portant
  *         `famille`, `id`, `titre`, `detail` et `onglet`.
  *
- * Les groupes sont renvoyes dans un ordre fixe et les sept sont presents, y
- * quand ils sont vides : un client qui trie par famille connue n'a pas a
- * deviner ce qui manque.
+ * Les groupes autorises sont renvoyes dans un ordre fixe. Les familles
+ * interdites au role ne sont ni cherchees ni presentees.
  */
 
 /** Les sept familles, dans l'ordre ou la route les renvoie. */
@@ -114,7 +113,7 @@ type Reponse = {
  * champ, c'est-a-dire une liste ou plus rien n'est lisible. Trois groupes
  * couvrent le cas ordinaire — on cherche un client, il est dans une famille —
  * et les autres sont a un clic derriere. Ce n'est pas une limite de donnees :
- * les sept familles sont toujours demandees et renvoyees.
+ * toutes les familles autorisees par le role sont demandees et renvoyees.
  */
 const GROUPES_AFFICHES = 3;
 
@@ -373,7 +372,7 @@ export function AdminRecherche({
     if (termeAffiche.length < TERME_MIN) return "";
     if (!reponse) return "Aucun résultat à afficher.";
     const total = reponse.total;
-    if (total === null) return `${totalAffiche} résultats au moins. D’autres familles peuvent en contenir.`;
+    if (total === null) return `Au moins ${totalAffiche} résultats dans les sections accessibles à votre rôle.`;
     if (total === 0) return "Aucun résultat.";
     return total === 1 ? "1 résultat." : `${total} résultats.`;
   }, [chargement, termeAffiche, reponse, totalAffiche]);

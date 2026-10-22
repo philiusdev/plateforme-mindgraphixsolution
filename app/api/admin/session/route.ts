@@ -49,7 +49,9 @@ export async function POST(request: Request) {
         );
       }
     } catch (erreur) {
-      console.error("[mgs-admin] verification du registre avant OTP impossible.", erreur);
+      console.error("[mgs-admin] Vérification du registre avant OTP impossible.", {
+        code: codeErreurJournal(erreur),
+      });
       return NextResponse.json(
         { error: "Connexion temporairement indisponible. Réessayez dans un instant." },
         { status: 503 },
@@ -74,7 +76,7 @@ export async function POST(request: Request) {
   const { data, error } = result;
 
   if (error || !data.session) {
-    console.error(`[mgs-admin] ${otpRequest ? "OTP" : "session"} refuse(e) :`, error?.message);
+    console.error(`[mgs-admin] ${otpRequest ? "OTP" : "session"} refusé(e).`);
     return NextResponse.json(
       { error: otpRequest ? "Code invalide ou expiré." : "Lien invalide ou expiré." },
       { status: 401 },
@@ -91,11 +93,19 @@ export async function POST(request: Request) {
     }
   } catch (erreur) {
     await supabase.auth.signOut();
-    console.error("[mgs-admin] verification du registre apres connexion impossible.", erreur);
+    console.error("[mgs-admin] Vérification du registre après connexion impossible.", {
+      code: codeErreurJournal(erreur),
+    });
     return NextResponse.json(
       { error: "Connexion temporairement indisponible. Réessayez dans un instant." },
       { status: 503 },
     );
+  }
+
+  function codeErreurJournal(erreur: unknown): string | undefined {
+    if (!erreur || typeof erreur !== "object" || !("code" in erreur)) return undefined;
+    const code = (erreur as { code?: unknown }).code;
+    return typeof code === "string" && /^[A-Z0-9_-]{1,32}$/.test(code) ? code : undefined;
   }
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });

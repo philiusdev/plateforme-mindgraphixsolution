@@ -5,13 +5,11 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Badge,
   EtatVide,
-  FileMessages,
   Pagination,
   Squelette,
   Statistique,
   TableauDonnees,
   type ColonneTableau,
-  type MessageBandeau,
 } from "@/components/ui";
 
 import styles from "./admin-journal.module.css";
@@ -382,9 +380,10 @@ export function AdminJournal() {
     entrees: Entree[];
     pagination: PaginationJournal;
   } | null>(null);
-  const [messages, setMessages] = useState<MessageBandeau[]>([]);
   /** Id de l'entree dont le detail est deploye, ou `null`. Une seule a la fois. */
   const [detailOuvert, setDetailOuvert] = useState<number | null>(null);
+  const [erreurLecture, setErreurLecture] = useState<{ cle: string; texte: string } | null>(null);
+  const [tentative, setTentative] = useState(0);
 
   const idDetail = useId();
 
@@ -406,7 +405,8 @@ export function AdminJournal() {
     .map(([cle, valeur]) => `${cle}=${valeur.trim()}`)
     .join("&")}`;
   const aJour = reponse !== null && reponse.cle === cleJournal;
-  const chargement = !aJour;
+  const erreurCourante = erreurLecture?.cle === cleJournal ? erreurLecture.texte : null;
+  const chargement = !aJour && !erreurCourante;
 
   useEffect(() => {
     const maCle = cleJournal;
@@ -436,24 +436,17 @@ export function AdminJournal() {
       })
       .then((lu) => {
         if (mien !== sequence.current) return;
+        setErreurLecture(null);
         setReponse({ cle: maCle, entrees: lu.entrees, pagination: lu.pagination });
       })
       .catch((erreur: unknown) => {
         if (mien !== sequence.current) return;
         if (erreur instanceof DOMException && erreur.name === "AbortError") return;
-        // La reponse devient un ECHEC de cette cle, pas `null` : sans elle, la
-        // cle ne correspondrait plus et l'ecran afficherait un squelette
-        // indefiniment, en faisant croire que la lecture est encore en cours.
-        setReponse({ cle: maCle, entrees: [], pagination: { page: 1, taille, total: 0, pages: 1, total_exact: false } });
-        setMessages((courants) => [{ id: Date.now(), ton: "orange", texte: raisonDe(erreur) }, ...courants]);
+        setErreurLecture({ cle: maCle, texte: raisonDe(erreur) });
       });
 
     return () => arret.abort();
-  }, [cleJournal, filtres, pageLue, taille]);
-
-  const effacerMessage = useCallback((id: number) => {
-    setMessages((courants) => courants.filter((message) => message.id !== id));
-  }, []);
+  }, [cleJournal, filtres, pageLue, taille, tentative]);
 
   const poserFiltre = useCallback((cle: keyof Filtres, valeur: string) => {
     setSaisies((courantes) => ({ ...courantes, [cle]: valeur }));
@@ -559,8 +552,6 @@ export function AdminJournal() {
 
   return (
     <section className={styles.ecran} aria-labelledby={`${idDetail}-titre`}>
-      <FileMessages messages={messages} onEffacer={effacerMessage} />
-
       <form
         className={styles.filtres}
         onSubmit={(evenement) => {
@@ -639,23 +630,50 @@ export function AdminJournal() {
           }}>
           Effacer
         </button>
+        <button
+          type="button"
+          className="ui-bouton-fantome"
+          disabled={chargement}
+          onClick={() => {
+            setErreurLecture(null);
+            setReponse(null);
+            setTentative((courante) => courante + 1);
+          }}>
+          {chargement ? "Actualisation…" : "Actualiser"}
+        </button>
       </form>
 
-      <div className={styles.stats}>
-        <Statistique
-          libelle="Entrées au journal"
-          valeur={nombreFr(pagination.total)}
-          precision={pagination.total_exact ? "comptées" : "estimation du plan de requête"}
-          ton={pagination.total_exact ? "neutre" : "orange"}
-        />
-        <Statistique
-          libelle="Période"
-          valeur={filtres.depuis || filtres.jusqua ? `${filtres.depuis || "début"} → ${filtres.jusqua || "aujourd’hui"}` : "Tout l’historique"}
-          precision={pagination.total_exact ? undefined : "bornes en UTC"}
-        />
-      </div>
+      {!erreurCourante && !chargement ? (
+        <div className={styles.stats}>
+          <Statistique
+            libelle="Entrées au journal"
+            valeur={nombreFr(pagination.total)}
+            precision={pagination.total_exact ? "comptées" : "estimation du plan de requête"}
+            ton={pagination.total_exact ? "neutre" : "orange"}
+          />
+          <Statistique
+            libelle="Période"
+            valeur={filtres.depuis || filtres.jusqua ? `${filtres.depuis || "début"} → ${filtres.jusqua || "aujourd’hui"}` : "Tout l’historique"}
+            precision={pagination.total_exact ? undefined : "bornes en UTC"}
+          />
+        </div>
+      ) : null}
 
-      {chargement ? (
+      {erreurCourante ? (
+        <div className="notice warning" role="alert">
+          <p>{erreurCourante}</p>
+          <button
+            type="button"
+            className="ui-bouton"
+            onClick={() => {
+              setErreurLecture(null);
+              setReponse(null);
+              setTentative((courante) => courante + 1);
+            }}>
+            Réessayer
+          </button>
+        </div>
+      ) : chargement ? (
         <Squelette lignes={6} colonnes={5} />
       ) : (
         <>
@@ -663,7 +681,11 @@ export function AdminJournal() {
             colonnes={colonnes}
             lignes={entrees}
             cleLigne={(entree) => String(entree.id)}
-            resume={`entrées du journal d’administration, page ${pagination.page}`}>
+            resume={`entrées du journal d’administration, page ${pagination.page}`}
+            carteMobile={{
+              titre: (entree) => `${libelleAction(entree.action)} · ${entree.acteur}`,
+              colonnes: ["quand", "changement", "detail"],
+            }}>
             <EtatVide
               titre="Aucune entrée"
               description={
@@ -764,11 +786,10 @@ function DetailEntree({ id, entree, onFermer }: { id: string; entree: Entree | n
         </dl>
       ) : null}
 
-      {/* Les deux etats bruts restent accessibles : une valeur que la traduction
-          ci-dessus ne sait pas rendre ne doit pas disparaitre de l'ecran. */}
+      {/* Les etats JSON restent accessibles; l'API masque les champs sensibles avant de les transmettre. */}
       {avant || apres ? (
         <details className={styles.brut}>
-          <summary>États bruts enregistrés</summary>
+          <summary>États enregistrés (valeurs sensibles masquées)</summary>
           <pre>{JSON.stringify({ avant: entree.avant, apres: entree.apres }, null, 2)}</pre>
         </details>
       ) : null}

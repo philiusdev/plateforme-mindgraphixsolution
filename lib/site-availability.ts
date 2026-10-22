@@ -1,4 +1,11 @@
+import { request as requestHttp, Agent as AgentHttp } from "node:http";
+import { request as requestHttps, Agent as AgentHttps } from "node:https";
+import type { LookupFunction } from "node:net";
+import type { LookupAddress } from "node:dns";
+
 import { getAdminClient } from "./supabase-admin";
+import { resoudreHotePublic, urlEstTestable } from "./public-network";
+export { urlEstTestable } from "./public-network";
 
 /**
  * Joignabilite reelle d'une boutique.
@@ -88,27 +95,6 @@ const BUDGET_LOT_MS = 5_000;
 const PART_ECRITURE = 0.3;
 
 /**
- * Mots-prives et adresses de boucle. Une URL de boutique saisie dans la console
- * ne devrait jamais y conduire, mais si elle y conduit un jour, la console ne doit
- * pas se transformer en sonde du reseau interne : elle teste des sites clients,
- * pas des hotes voisins.
- */
-const CIBLE_INTERDITE =
-  /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|::1|\[?::1\]?|172\.(1[6-9]|2\d|3[01])\.)/i;
-
-export function urlEstTestable(brute: string | null | undefined): boolean {
-  if (!brute) return false;
-  let u: URL;
-  try {
-    u = new URL(brute);
-  } catch {
-    return false;
-  }
-  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
-  return !CIBLE_INTERDITE.test(u.hostname);
-}
-
-/**
  * Teste une adresse et renvoie l'etat, ou `inconnu` si le test n'a pas pu etre
  * conduit (URL absente ou non testable). `inconnu` n'est jamais traite comme une
  * panne : on ne sait pas, ce n'est pas la meme chose que savoir que c'est casse.
@@ -119,6 +105,8 @@ export function urlEstTestable(brute: string | null | undefined): boolean {
  */
 export async function testerUrl(url: string | null | undefined, signal?: AbortSignal): Promise<EtatSite> {
   if (!urlEstTestable(url)) return "inconnu";
+  const cible = new URL(url as string);
+  const nomHote = cible.hostname.replace(/^\[|\]$/g, "");
   const controleur = new AbortController();
   const minuteur = setTimeout(() => controleur.abort(), DELAI_PROBE_MS);
   // Le lien entre le budget du lot et la requete en cours. Sans lui, une sonde
@@ -127,25 +115,54 @@ export async function testerUrl(url: string | null | undefined, signal?: AbortSi
   const interrompre = () => controleur.abort();
   if (signal?.aborted) controleur.abort();
   else signal?.addEventListener("abort", interrompre, { once: true });
+  let adressesValidees: Promise<LookupAddress[]> | null = null;
+  const lookupSecurise: LookupFunction = (_hostname, options, callback) => {
+    adressesValidees ??= resoudreHotePublic(nomHote);
+    void adressesValidees.then(
+      (adresses) => {
+        if (options.all) callback(null, adresses);
+        else callback(null, adresses[0].address, adresses[0].family);
+      },
+      (cause: unknown) => {
+        const erreur = cause instanceof Error ? cause : new Error("Résolution DNS refusée.");
+        callback(Object.assign(erreur, { code: "EACCES" }), "", 0);
+      },
+    );
+  };
+  const agent = cible.protocol === "https:"
+    ? new AgentHttps({ keepAlive: false })
+    : new AgentHttp({ keepAlive: false });
   try {
-    // HEAD d'abord : la page peut etre lourde, et la seule question posee est
-    // « le serveur repond-il ? ». Un serveur qui refuse HEAD mais sert GET est
-    // traite comme joignable : c'est bien le cas d'usage attendu ici.
-    const rep = await fetch(url as string, {
-      method: "HEAD",
-      signal: controleur.signal,
-      redirect: "follow",
-      cache: "no-store",
-      headers: { "user-agent": "MGS-Console/1.0 (test de joignabilite)" },
+    // Pas de suivi de redirection : une URL publique ne doit pas pouvoir
+    // rediriger la requête vers un hôte interne. Les réponses 3xx prouvent
+    // néanmoins que l'adresse publique répond.
+    const envoyer = cible.protocol === "https:" ? requestHttps : requestHttp;
+    const statut = await new Promise<number>((resolve, reject) => {
+      const requete = envoyer(cible, {
+        method: "HEAD",
+        agent,
+        lookup: lookupSecurise,
+        signal: controleur.signal,
+        headers: { "user-agent": "MGS-Console/1.0 (test de joignabilite)" },
+      }, (reponse) => {
+        reponse.resume();
+        if (reponse.statusCode === undefined) {
+          reject(new Error("Réponse HTTP sans code de statut."));
+          return;
+        }
+        resolve(reponse.statusCode);
+      });
+      requete.once("error", reject);
+      requete.end();
     });
-    if (rep.status < 500) return "joignable";
-    return "injoignable";
+    return statut < 500 ? "joignable" : "injoignable";
   } catch {
     // Reseau coupe, DNS en panne, certificat expire, delai depasse : dans tous
     // ces cas la boutique n'est pas joignable par le client non plus.
     return "injoignable";
   } finally {
     clearTimeout(minuteur);
+    agent.destroy();
     signal?.removeEventListener("abort", interrompre);
   }
 }

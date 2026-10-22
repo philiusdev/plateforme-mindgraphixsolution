@@ -21,7 +21,7 @@ const schema = z.object({
 });
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const acces = await exigerEspaceAdmin(request);
+  const acces = await exigerEspaceAdmin(request, "billing.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 

@@ -8,6 +8,15 @@ import { enregistrerProbes, siteEstActif, FENETRE_ACTIVITE_MS } from "@/lib/site
 import { journaliserAction } from "@/lib/admin-journal";
 import { TYPES_SITE } from "@/lib/agency-shared-contract";
 import { addBillingInterval } from "@/lib/billing/dates";
+import {
+  instantaneAuditTicket,
+  roleAutoriseAttributionTicket,
+} from "@/lib/admin-ticket-policy";
+import {
+  filtrerMesuresParRole,
+  roleAutorisePermission,
+  type PermissionAdministration,
+} from "@/lib/permissions-administration";
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -190,6 +199,27 @@ function clientTenant(schema: string) {
 /** Sections que le GET sait produire. Cette liste fait autorite : `?sections=`. */
 const SECTIONS = ["metrics", "sites", "tenants", "commerce", "leads", "tickets", "announcements", "offres", "billing"] as const;
 type Section = (typeof SECTIONS)[number];
+const PERMISSION_PAR_SECTION: Record<Section, PermissionAdministration> = {
+  metrics: "dashboard.view",
+  sites: "sites.view",
+  tenants: "clients.view",
+  commerce: "clients.view",
+  leads: "support.view",
+  tickets: "support.view",
+  announcements: "announcements.view",
+  offres: "agency.view",
+  billing: "billing.view",
+};
+
+function permissionMutation(kind: string): PermissionAdministration | null {
+  if (kind === "site") return "sites.manage";
+  if (kind === "tenant" || kind === "site_admin") return "clients.manage";
+  if (kind === "lead" || kind === "ticket") return "support.manage";
+  if (kind === "offer") return "agency.manage";
+  if (kind.startsWith("billing_")) return "billing.manage";
+  if (kind === "announcement") return "announcements.manage";
+  return null;
+}
 
 /**
  * Bornes de pagination, calquees sur la file des demandes de l'agence
@@ -715,6 +745,8 @@ type LigneTicket = {
   subject: string;
   message: string;
   status: string;
+  priority: "urgent" | "high" | "normal" | "low";
+  assigned_to: string | null;
   created_at: string;
 };
 
@@ -1016,8 +1048,16 @@ export async function GET(request: Request) {
 
     const choix = lireSections(url);
     if (!choix.ok) return NextResponse.json({ error: choix.message }, { status: 400 });
-    const sections = choix.sections;
-    const veut = (section: Section) => sections === null || sections.has(section);
+    const sections = choix.sections ?? new Set(
+      SECTIONS.filter((section) => roleAutorisePermission(authorization.role, PERMISSION_PAR_SECTION[section])),
+    );
+    const sectionInterdite = [...sections].find(
+      (section) => !roleAutorisePermission(authorization.role, PERMISSION_PAR_SECTION[section]),
+    );
+    if (sectionInterdite) {
+      return NextResponse.json({ error: "Votre rôle ne permet pas de lire cette section." }, { status: 403 });
+    }
+    const veut = (section: Section) => sections.has(section);
 
     const sites = filtresSites.safeParse({
       page: parametre(url, "sites_page"),
@@ -1105,7 +1145,7 @@ export async function GET(request: Request) {
     };
     if (tenantsPage) corps.tenants = tenantsPage;
     if (sitesPage) corps.sites = sitesPage;
-    if (mesures) corps.metrics = mesures;
+    if (mesures) corps.metrics = filtrerMesuresParRole(authorization.role, mesures);
     if (commerce) corps.commerce = commerce;
     if (devis) corps.leads = devis;
     if (tickets) corps.tickets = tickets;
@@ -1128,14 +1168,19 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const authorization = await requirePlatformPermission(request, "operations.manage");
+  const authorization = await requirePlatformPermission(request, "dashboard.view");
   if ("response" in authorization) return authorization.response;
 
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Modification invalide." }, { status: 400 });
 
-  const supabase = getAdminClient();
   const payload = parsed.data;
+  const permission = permissionMutation(payload.kind);
+  if (!permission || !roleAutorisePermission(authorization.role, permission)) {
+    return NextResponse.json({ error: "Votre rôle ne permet pas cette modification." }, { status: 403 });
+  }
+
+  const supabase = getAdminClient();
 
   if (payload.kind === "offer") {
     const { data: actuelle, error: erreurLecture } = await supabase
@@ -1471,9 +1516,9 @@ export async function PATCH(request: Request) {
       console.error("[mgs-admin] Ticket assignee could not be verified.", assigneeError.message);
       return NextResponse.json({ error: "Le membre de l’équipe ne peut pas être vérifié." }, { status: 503 });
     }
-    if (!assignee || !["admin", "superadmin"].includes(assignee.role)) {
+    if (!roleAutoriseAttributionTicket(assignee?.role)) {
       return NextResponse.json(
-        { error: "Choisissez l’adresse d’un administrateur MGS actif." },
+        { error: "Choisissez un membre actif de l’équipe support (owner, administrator ou support)." },
         { status: 400 },
       );
     }
@@ -1487,9 +1532,9 @@ export async function PATCH(request: Request) {
     .maybeSingle();
   if (error) {
     console.error("[mgs-admin] Record update failed.", { kind, error });
-    if (kind === "ticket" && error.code === "23503") {
+    if (kind === "ticket" && (error.code === "23503" || error.code === "23514")) {
       return NextResponse.json(
-        { error: "Cet administrateur n’est plus actif. Actualisez le dossier et choisissez un autre responsable." },
+        { error: "Ce membre n’est plus autorisé à traiter les tickets. Actualisez le dossier et choisissez un autre responsable." },
         { status: 409 },
       );
     }
@@ -1499,6 +1544,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404 });
   }
 
+  // Les tickets contiennent les coordonnees du demandeur; leur instantane
+  // d'audit ne conserve que les champs de statut et de tri.
   await journaliserAction(supabase, authorization.email, {
     action: kind === "tenant"
       ? actionEspace(String(cleanValues.status))
@@ -1512,10 +1559,10 @@ export async function PATCH(request: Request) {
     cible: table,
     cible_id: id,
     avant: kind === "ticket"
-      ? { status: avant.status, priority: avant.priority, assigned_to: avant.assigned_to }
+      ? instantaneAuditTicket(avant)
       : avant,
     apres: kind === "ticket"
-      ? { status: apres.status, priority: apres.priority, assigned_to: apres.assigned_to }
+      ? instantaneAuditTicket(apres)
       : apres,
     detail: null,
   });
@@ -1523,7 +1570,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authorization = await requirePlatformPermission(request, "operations.manage");
+  const authorization = await requirePlatformPermission(request, "dashboard.view");
   if ("response" in authorization) return authorization.response;
 
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
@@ -1531,6 +1578,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.path[0] === "kind" ? "Type d’envoi non reconnu." : "Annonce invalide." }, { status: 400 });
   }
   const payload = parsed.data;
+  const permission = permissionMutation(payload.kind);
+  if (!permission || !roleAutorisePermission(authorization.role, permission)) {
+    return NextResponse.json({ error: "Votre rôle ne permet pas cette création." }, { status: 403 });
+  }
+
   if (payload.kind === "site_admin") {
     const { tenant_id, email, role } = payload;
     const admin = getAdminClient();
@@ -1904,13 +1956,17 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const authorization = await requirePlatformPermission(request, "operations.manage");
+  const authorization = await requirePlatformPermission(request, "dashboard.view");
   if ("response" in authorization) return authorization.response;
 
   const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Suppression invalide." }, { status: 400 });
 
   const { kind } = parsed.data;
+  const permission = permissionMutation(kind);
+  if (!permission || !roleAutorisePermission(authorization.role, permission)) {
+    return NextResponse.json({ error: "Votre rôle ne permet pas cette suppression." }, { status: 403 });
+  }
 
   if (kind === "site_admin") {
     const { tenant_id, user_id } = parsed.data;

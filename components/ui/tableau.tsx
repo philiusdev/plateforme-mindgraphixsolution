@@ -38,6 +38,11 @@ export type ColonneTableau<Ligne> = {
   aligne?: "gauche" | "droite" | "centre";
 };
 
+type OptionsCarteMobile<Ligne> = {
+  titre: (ligne: Ligne) => ReactNode;
+  colonnes?: string[];
+};
+
 /** `aligne` ne touche que la mise en page : la couleur reste aux tons MGS. */
 const ALIGNEMENT: Record<NonNullable<ColonneTableau<unknown>["aligne"]>, string> = {
   gauche: "ui-gauche",
@@ -50,6 +55,7 @@ export function TableauDonnees<Ligne>({
   lignes,
   cleLigne,
   resume,
+  carteMobile,
   children,
 }: {
   colonnes: ColonneTableau<Ligne>[];
@@ -58,12 +64,14 @@ export function TableauDonnees<Ligne>({
   cleLigne: (ligne: Ligne) => string;
   /** resume accessible, annonce quand la liste change */
   resume?: string;
+  /** rendu mobile en cartes, lorsque les cellules tabulaires sont trop denses */
+  carteMobile?: OptionsCarteMobile<Ligne>;
   children?: ReactNode; // rendu quand lignes.length === 0
 }): ReactElement {
   const compte = `${lignes.length} ligne${lignes.length === 1 ? "" : "s"} affichée${lignes.length === 1 ? "" : "s"}.`;
 
   return (
-    <div className="ui-tableau">
+    <div className={`ui-tableau${carteMobile ? " ui-tableau--cartes" : ""}`}>
       {/* Toujours montee, meme a vide : c'est ce qui permet d'annoncer la
           nouvelle longueur de la liste apres un filtre ou un changement de page. */}
       <p className="visually-hidden" role="status">
@@ -73,56 +81,75 @@ export function TableauDonnees<Ligne>({
       {lignes.length === 0 ? (
         <div className="ui-tableau-vide">{children}</div>
       ) : (
-        <div className="table-wrap">
-          <table>
-            {resume ? <caption className="visually-hidden">{resume}</caption> : null}
-            <thead>
-              <tr>
-                {colonnes.map((colonne) => {
-                  const aligne = colonne.aligne ? ALIGNEMENT[colonne.aligne] : undefined;
-                  const tri = colonne.triable
-                    ? colonne.triActif
-                      ? colonne.sensTri === "desc"
-                        ? "descending"
-                        : "ascending"
-                      : "none"
-                    : undefined;
-                  return (
-                    <th key={colonne.cle} scope="col" className={aligne} aria-sort={tri}>
-                      {colonne.triable ? (
-                        <button
-                          type="button"
-                          className="ui-th-tri"
-                          onClick={colonne.onTri}
-                          title={`Trier par ${colonne.titre.toLowerCase()}`}>
-                          {colonne.titre}
-                          {/* L'etat est porte par `aria-sort` : la fleche n'est
-                              qu'un rappel visuel, elle est donc muette. */}
-                          <span className="ui-th-tri-fleche" aria-hidden="true">
-                            {colonne.triActif ? (colonne.sensTri === "desc" ? "▼" : "▲") : "↕"}
-                          </span>
-                        </button>
-                      ) : (
-                        colonne.titre
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map((ligne) => (
-                <tr key={cleLigne(ligne)}>
-                  {colonnes.map((colonne) => (
-                    <td key={colonne.cle} className={colonne.aligne ? ALIGNEMENT[colonne.aligne] : undefined}>
-                      {colonne.rendu(ligne)}
-                    </td>
-                  ))}
+        <>
+          <div className="table-wrap">
+            <table>
+              {resume ? <caption className="visually-hidden">{resume}</caption> : null}
+              <thead>
+                <tr>
+                  {colonnes.map((colonne) => {
+                    const aligne = colonne.aligne ? ALIGNEMENT[colonne.aligne] : undefined;
+                    const tri = colonne.triable
+                      ? colonne.triActif
+                        ? colonne.sensTri === "desc"
+                          ? "descending"
+                          : "ascending"
+                        : "none"
+                      : undefined;
+                    return (
+                      <th key={colonne.cle} scope="col" className={aligne} aria-sort={tri}>
+                        {colonne.triable ? (
+                          <button
+                            type="button"
+                            className="ui-th-tri"
+                            onClick={colonne.onTri}
+                            title={`Trier par ${colonne.titre.toLowerCase()}`}>
+                            {colonne.titre}
+                            {/* L'etat est porte par `aria-sort` : la fleche n'est
+                                qu'un rappel visuel, elle est donc muette. */}
+                            <span className="ui-th-tri-fleche" aria-hidden="true">
+                              {colonne.triActif ? (colonne.sensTri === "desc" ? "▼" : "▲") : "↕"}
+                            </span>
+                          </button>
+                        ) : (
+                          colonne.titre
+                        )}
+                      </th>
+                    );
+                  })}
                 </tr>
+              </thead>
+              <tbody>
+                {lignes.map((ligne) => (
+                  <tr key={cleLigne(ligne)}>
+                    {colonnes.map((colonne) => (
+                      <td key={colonne.cle} className={colonne.aligne ? ALIGNEMENT[colonne.aligne] : undefined}>
+                        {colonne.rendu(ligne)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {carteMobile ? (
+            <div className="ui-card-list" aria-label={resume}>
+              {lignes.map((ligne) => (
+                <article className="ui-data-card" key={cleLigne(ligne)}>
+                  <h3>{carteMobile.titre(ligne)}</h3>
+                  {colonnes
+                    .filter((colonne) => !carteMobile.colonnes || carteMobile.colonnes.includes(colonne.cle))
+                    .map((colonne) => (
+                      <div className="ui-data-field" key={colonne.cle}>
+                        <span>{colonne.titre}</span>
+                        <div>{colonne.rendu(ligne)}</div>
+                      </div>
+                    ))}
+                </article>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          ) : null}
+        </>
       )}
     </div>
   );

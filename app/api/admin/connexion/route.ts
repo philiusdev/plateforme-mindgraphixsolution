@@ -62,7 +62,9 @@ export async function POST(request: Request) {
         { headers: { "Cache-Control": "no-store" } },
       );
     }
-    console.error("[mgs-admin] Envoi du lien impossible.", error.message);
+    console.error("[mgs-admin] Envoi du lien impossible.", {
+      code: codeErreurJournal(error),
+    });
     return NextResponse.json(
       { error: "Le code et le lien de connexion n’ont pas pu être envoyés." },
       { status: 503 },
@@ -74,4 +76,10 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+}
+
+function codeErreurJournal(erreur: unknown): string | undefined {
+  if (!erreur || typeof erreur !== "object" || !("code" in erreur)) return undefined;
+  const code = (erreur as { code?: unknown }).code;
+  return typeof code === "string" && /^[A-Z0-9_-]{1,32}$/.test(code) ? code : undefined;
 }

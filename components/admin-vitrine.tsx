@@ -138,7 +138,7 @@ export function AdminVitrine() {
           </p>
         </div>
         <div className={styles.actions}>
-          <a href="https://site-vitrine-mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
+          <a href="https://mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
             Prévisualiser le site
           </a>
           <button type="button" onClick={() => void relire()} disabled={chargement || enregistrement}>

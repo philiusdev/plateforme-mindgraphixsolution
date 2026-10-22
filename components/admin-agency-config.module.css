@@ -97,7 +97,7 @@
   border-radius: var(--rayon);
   background: var(--surface);
   color: var(--ink);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   text-align: center;
 }
@@ -116,7 +116,7 @@
   padding: 8px 13px;
   border-radius: var(--rayon);
   background: var(--primary);
-  color: var(--noir);
+  color: var(--sur-accent);
   font-size: 12.5px;
   font-weight: 800;
   text-transform: uppercase;
@@ -129,8 +129,8 @@
 }
 
 .pastilleMarque:not(.pastilleInactive) {
-  background: var(--corail);
-  box-shadow: 0 0 0 2px rgba(240, 107, 73, 0.35);
+  background: var(--primary-vif);
+  box-shadow: 0 0 0 2px var(--ui-focus-glow);
 }
 
 .pastilleInactive {

@@ -8,7 +8,7 @@ import type { Ton } from "./tableau";
  * L'ancien code criait sa couleur dans le nom de classe : `good`, `danger`,
  * `muted-badge`. Ici le ton est un parametre unique, associe a une classe,
  * ce qui evite de construire trois combinaisons en dur dans chaque ecran.
- * `--noir` sur les tons clairs est deja homologue dans `globals.css`.
+ * Le contraste de chaque ton (texte et fond) est homologue dans `globals.css`.
  */
 
 const CLASSE_TON: Record<Ton, string> = {

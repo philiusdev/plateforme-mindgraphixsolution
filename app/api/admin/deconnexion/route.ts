@@ -18,14 +18,19 @@ export async function POST() {
     const supabase = await creerClientServeur();
     const { error } = await supabase.auth.signOut();
     if (error) {
-      console.error("[mgs-admin] Deconnexion non confirmee par Supabase.", error);
+      console.error("[mgs-admin] Déconnexion non confirmée par Supabase.");
       return NextResponse.json(
         { ok: false, error: "La déconnexion n’a pas pu être confirmée. Réessayez." },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
   } catch (erreur) {
-    console.error("[mgs-admin] Echec de la deconnexion.", erreur);
+    console.error("[mgs-admin] Échec de la déconnexion.", {
+      code: erreur && typeof erreur === "object" && "code" in erreur &&
+        typeof erreur.code === "string" && /^[A-Z0-9_-]{1,32}$/.test(erreur.code)
+        ? erreur.code
+        : undefined,
+    });
     return NextResponse.json(
       { ok: false, error: "La déconnexion n’a pas abouti. Vérifiez votre connexion puis réessayez." },
       { status: 503, headers: { "Cache-Control": "no-store" } },

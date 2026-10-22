@@ -1,0 +1,303 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { Drawer, EtatVide } from "@/components/ui";
+import { urlHttpExterne } from "@/lib/http-url";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
+import type { NiveauAdministration } from "@/lib/niveaux-administration";
+
+import { displayDate } from "./affichage";
+import type { Site, Tab } from "./contrat";
+import type { DemandeConfirmation } from "./etats";
+import styles from "./fiche-site.module.css";
+
+type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "technical" | "integrations";
+type DonneesFiche = {
+  site: {
+    id: string;
+    name: string;
+    tenant: { name: string; slug: string; status: string } | null;
+    url: string | null;
+    domain: string | null;
+    expiration_tracked: boolean;
+    site_type: string;
+    template_version: string;
+    health: { reachable: boolean | null; probed_at: string | null; last_seen_at: string | null };
+    development: {
+      github_repository: string | null;
+      vercel_project_id: string | null;
+      deployment_status: string | null;
+      deployment_id: string | null;
+      deployment_updated_at: string | null;
+    } | null;
+  };
+  permissions: { support: boolean; billing: boolean; security: boolean; development: boolean };
+  tickets: { id: string; subject: string; status: string; priority: string; assigned_to: string | null; created_at: string }[] | null;
+  invoices: {
+    id: string; number: string; status: string; amount: string; issued_at: string;
+    due_at: string | null; paid_at: string | null;
+  }[] | null;
+  credentials: { created_at: string; rotated_at: string | null; revoked_at: string | null }[] | null;
+};
+
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "overview", label: "Aperçu" },
+  { id: "health", label: "Santé" },
+  { id: "domain", label: "Domaine" },
+  { id: "billing", label: "Facturation" },
+  { id: "tickets", label: "Tickets" },
+  { id: "technical", label: "Connexion technique" },
+  { id: "integrations", label: "Intégrations" },
+];
+
+const ONGLETS: Partial<Record<Section, Tab>> = {
+  billing: "billing",
+  tickets: "support",
+  integrations: "sites",
+};
+
+function etatSante(value: boolean | null): string {
+  if (value === true) return "Joignable au dernier contrôle";
+  if (value === false) return "Injoignable au dernier contrôle";
+  return "État de disponibilité inconnu";
+}
+
+function StatutTicket({ value }: { value: string }) {
+  const labels: Record<string, string> = { ouvert: "Ouvert", en_cours: "En cours", resolu: "Résolu" };
+  return <span className="badge">{labels[value] ?? value}</span>;
+}
+
+export function FicheSite({
+  site,
+  onClose,
+  onNavigate,
+  role,
+  confirmer,
+  onRenouvelerCles,
+}: {
+  site: Site | null;
+  onClose: () => void;
+  onNavigate: (tab: Tab) => void;
+  role: NiveauAdministration;
+  confirmer: (demande: DemandeConfirmation) => void;
+  onRenouvelerCles: (site: Site) => Promise<boolean>;
+}) {
+  const [section, setSection] = useState<Section>("overview");
+  const [donnees, setDonnees] = useState<DonneesFiche | null>(null);
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [tentative, setTentative] = useState(0);
+
+  useEffect(() => {
+    if (!site) return;
+    const siteId = site.id;
+    const controller = new AbortController();
+    async function charger() {
+      setChargement(true);
+      setErreur(null);
+      setDonnees(null);
+      try {
+        const response = await fetch(`/api/admin/sites/${encodeURIComponent(siteId)}/overview`, {
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const payload = await response.json().catch(() => null) as DonneesFiche | { error?: string } | null;
+        if (!response.ok || !payload || !("site" in payload)) {
+          throw new Error(payload && "error" in payload ? payload.error : "La fiche du site est indisponible.");
+        }
+        setDonnees(payload);
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setErreur(cause instanceof Error ? cause.message : "La fiche du site est indisponible.");
+      } finally {
+        if (!controller.signal.aborted) setChargement(false);
+      }
+    }
+    void charger();
+    return () => controller.abort();
+  }, [site, tentative]);
+
+  const detail = donnees?.site;
+  const permissions = donnees?.permissions;
+  const urlSite = urlHttpExterne(detail?.url);
+
+  return (
+    <Drawer
+      open={Boolean(site)}
+      title={site ? `Fiche du site · ${site.name}` : "Fiche du site"}
+      description={site?.tenant?.name ?? "Espace client"}
+      onClose={onClose}>
+      <div className={styles.contenu}>
+        <nav className={styles.navigation} aria-label="Sections de la fiche du site">
+          {SECTIONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={section === item.id ? "page" : undefined}
+              onClick={() => setSection(item.id)}>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        {chargement && <p role="status">Chargement de la fiche du site…</p>}
+        {erreur && (
+          <div>
+            <p className="notice warning" role="alert">{erreur}</p>
+            <button className={styles.action} type="button" onClick={() => setTentative((value) => value + 1)}>
+              Réessayer
+            </button>
+          </div>
+        )}
+
+        {!chargement && !erreur && detail && section === "overview" && (
+          <section className={styles.panneau} aria-labelledby="fiche-apercu">
+            <h3 id="fiche-apercu">Aperçu du site</h3>
+            <dl>
+              <div><dt>Espace client</dt><dd>{detail.tenant?.name ?? "Espace inconnu"}</dd></div>
+              <div><dt>État de l’espace</dt><dd>{detail.tenant?.status === "active" ? "Actif" : detail.tenant?.status ?? "Inconnu"}</dd></div>
+              <div><dt>Type de site</dt><dd>{detail.site_type}</dd></div>
+              <div><dt>Version du modèle</dt><dd>{detail.template_version || "Non renseignée"}</dd></div>
+              <div><dt>Adresse publique</dt><dd>{urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a> : detail.url ?? "Non renseignée"}</dd></div>
+              <div><dt>Santé mesurée</dt><dd>{etatSante(detail.health.reachable)}</dd></div>
+              <div><dt>Dernière activité</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
+            </dl>
+          </section>
+        )}
+
+        {!chargement && !erreur && detail && section === "health" && (
+          <section className={styles.panneau} aria-labelledby="fiche-sante">
+            <h3 id="fiche-sante">Santé et disponibilité</h3>
+            <p>{etatSante(detail.health.reachable)}</p>
+            <dl>
+              <div><dt>Dernier contrôle de disponibilité</dt><dd>{displayDate(detail.health.probed_at)}</dd></div>
+              <div><dt>Dernière activité du site</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
+            </dl>
+            <p className="muted">L’historique des sondes n’est pas conservé dans la fiche actuelle.</p>
+          </section>
+        )}
+
+        {!chargement && !erreur && detail && section === "domain" && (
+          <section className={styles.panneau} aria-labelledby="fiche-domaine">
+            <h3 id="fiche-domaine">Domaine</h3>
+            <p>{detail.domain ?? "Aucun domaine configuré"}</p>
+            <p className="muted">
+              {detail.expiration_tracked
+                ? "Une date d’expiration de domaine est suivie."
+                : "La date d’expiration du domaine n’est pas suivie par la plateforme."}
+            </p>
+          </section>
+        )}
+
+        {!chargement && !erreur && section === "billing" && (
+          !permissions?.billing ? (
+            <p className="notice warning">Les données de facturation ne sont pas accessibles avec votre rôle.</p>
+          ) : donnees?.invoices?.length ? (
+            <section className={styles.panneau} aria-labelledby="fiche-facturation">
+              <h3 id="fiche-facturation">Factures de l’espace client</h3>
+              <p className="muted">Les factures sont rattachées à l’espace client, pas à un site unique.</p>
+              <ul className={styles.liste}>
+                {donnees.invoices.map((invoice) => (
+                  <li key={invoice.id}>
+                    <strong>{invoice.number}</strong>
+                    <span>{invoice.amount} · {invoice.status}</span>
+                    <small>Émise le {displayDate(invoice.issued_at)} · Échéance {displayDate(invoice.due_at)}</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : <EtatVide titre="Aucune facture trouvée pour l’espace client." />
+        )}
+
+        {!chargement && !erreur && section === "tickets" && (
+          !permissions?.support ? (
+            <p className="notice warning">Les tickets ne sont pas accessibles avec votre rôle.</p>
+          ) : donnees?.tickets?.length ? (
+            <section className={styles.panneau} aria-labelledby="fiche-tickets">
+              <h3 id="fiche-tickets">Tickets associés à ce site</h3>
+              <ul className={styles.liste}>
+                {donnees.tickets.map((ticket) => (
+                  <li key={ticket.id}>
+                    <strong>{ticket.subject}</strong>
+                    <StatutTicket value={ticket.status} />
+                    <small>{ticket.priority} · {ticket.assigned_to ?? "Non attribué"} · {displayDate(ticket.created_at)}</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : <EtatVide titre="Aucun ticket enregistré pour ce site." />
+        )}
+
+        {!chargement && !erreur && detail && section === "technical" && (
+          !permissions?.security ? (
+            <p className="notice warning">Les informations techniques ne sont pas accessibles avec votre rôle.</p>
+          ) : (
+            <section className={styles.panneau} aria-labelledby="fiche-technique">
+              <h3 id="fiche-technique">Connexion technique</h3>
+              <p>Les secrets et identifiants ne sont jamais affichés dans cette fiche.</p>
+              {roleAutorisePermission(role, "sites.credentials.manage") && site && (
+                <button
+                  className={styles.action}
+                  type="button"
+                  onClick={() => confirmer({
+                    titre: `Renouveler les identifiants de « ${site.name} » ?`,
+                    description: `Les identifiants techniques de « ${site.name} » seront remplacés et les anciennes clés révoquées immédiatement. Vous devrez mettre à jour ce site avec les nouveaux identifiants affichés une seule fois.`,
+                    libelleConfirmer: "Révoquer et renouveler les identifiants",
+                    ton: "rouge",
+                    action: async () => {
+                      const succes = await onRenouvelerCles(site);
+                      if (succes) onClose();
+                    },
+                  })}>
+                  Renouveler les identifiants
+                </button>
+              )}
+              {donnees?.credentials?.length ? (
+                <ul className={styles.liste}>
+                  {donnees.credentials.map((credential, index) => (
+                    <li key={`${credential.created_at}-${index}`}>
+                      <strong>{credential.revoked_at ? "Révoqué" : "Actif"}</strong>
+                      <small>Créé le {displayDate(credential.created_at)}</small>
+                      {credential.rotated_at && <small>Renouvelé le {displayDate(credential.rotated_at)}</small>}
+                    </li>
+                  ))}
+                </ul>
+              ) : <EtatVide titre="Aucun identifiant technique enregistré." />}
+            </section>
+          )
+        )}
+
+        {!chargement && !erreur && detail && section === "integrations" && (
+          !permissions?.development ? (
+            <p className="notice warning">Les intégrations et déploiements ne sont pas accessibles avec votre rôle.</p>
+          ) : detail.development ? (
+            <section className={styles.panneau} aria-labelledby="fiche-integrations">
+              <h3 id="fiche-integrations">Intégrations et déploiements</h3>
+              <dl>
+                <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non configuré"}</dd></div>
+                <div><dt>Projet Vercel</dt><dd>{detail.development.vercel_project_id ? "Configuré" : "Non configuré"}</dd></div>
+                <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ?? "Aucun état reçu"}</dd></div>
+                <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
+              </dl>
+            </section>
+          ) : <p className="notice warning">Les informations d’intégration sont indisponibles.</p>
+        )}
+
+        {detail && ONGLETS[section] && (
+          <button
+            className={styles.action}
+            type="button"
+            onClick={() => {
+              const tab = ONGLETS[section];
+              if (tab) onNavigate(tab);
+              onClose();
+            }}>
+            Ouvrir la section complète
+          </button>
+        )}
+      </div>
+    </Drawer>
+  );
+}

@@ -15,7 +15,7 @@ import { encaisserFacture, exigerEspaceAdmin } from "@/lib/agency-facturation";
 const identifiant = z.string().uuid("Identifiant de facture invalide.");
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
-  const acces = await exigerEspaceAdmin(request);
+  const acces = await exigerEspaceAdmin(request, "billing.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 

@@ -48,7 +48,7 @@ const schemaPagination = z.object({
 });
 
 export async function GET(request: Request) {
-  const acces = await exigerEspaceAdmin(request);
+  const acces = await exigerEspaceAdmin(request, "agency.view");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 
@@ -106,7 +106,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const acces = await exigerEspaceAdmin(request);
+  const acces = await exigerEspaceAdmin(request, "agency.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 

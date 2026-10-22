@@ -21,6 +21,9 @@ import type { NextConfig } from "next";
 // annonce la pile au monde entier et ne sert a rien.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  turbopack: {
+    root: process.cwd(),
+  },
   async headers() {
     return [
       {

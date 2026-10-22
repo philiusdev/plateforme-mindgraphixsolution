@@ -1,16 +1,20 @@
 "use client";
 
 import { Confirmation, FileMessages } from "@/components/ui";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import styles from "./admin-dashboard.module.css";
 import { AdminAgencyPanel } from "./admin-agency";
+import { AccueilConsole } from "./admin/accueil";
 import { AdminVitrine } from "./admin-vitrine";
 import { AdminJournal } from "./admin-journal";
 import { AdminActiviteClients } from "./admin-activite-clients";
 import { AdminSecurite } from "./admin-securite";
+import { AdminAuthEmailBranding } from "./admin-auth-email-branding";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
+import { CentreNotifications } from "./admin/centre-notifications";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
 import { CHAMP_RECHERCHE_GLOBALE, useRaccourciRecherche } from "./admin/clavier";
 import {
@@ -20,6 +24,7 @@ import {
   KINDS_CREATION_UNIQUE,
   SECTIONS_PAR_KIND,
   SECTIONS_PAR_ONGLET,
+  TABS,
   TOUTES_SECTIONS,
   type Dashboard,
   type EtatFacturation,
@@ -42,6 +47,22 @@ import { PanneauSites, type IdentifiantsRenouveles, type ProjetCree } from "./ad
 // ces types ici. `AgencySettings` a disparu : l'identite de l'agence n'est plus
 // lue que par `/api/admin/agency/config`, qui en est aussi le seul ecrivain.
 export type { AgencyOffer, AgencyOfferDraft } from "./admin-agency";
+
+function sectionsOnglet(onglet: Tab, role: Dashboard["admin_role"]): Section[] {
+  const sections = [...SECTIONS_PAR_ONGLET[onglet]];
+  if (onglet === "home" && roleAutorisePermission(role, "billing.view")) {
+    sections.push("billing");
+  }
+  return sections;
+}
+
+function sectionsNonLues(
+  onglet: Tab,
+  role: Dashboard["admin_role"],
+  lues: ReadonlySet<Section>,
+): Section[] {
+  return sectionsOnglet(onglet, role).filter((section) => !lues.has(section));
+}
 
 /**
  * Le centre de controle.
@@ -75,7 +96,7 @@ export function AdminDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [charge, setCharge] = useState(true);
   const [expiree, setExpiree] = useState(false);
-  const [tab, setTab] = useState<Tab>("sites");
+  const [tab, setTab] = useState<Tab>("home");
   const [rafraichit, setRafraichit] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -101,9 +122,9 @@ export function AdminDashboard() {
   /**
    * Sections deja lues, pour ne pas les redemander a chaque aller-retour.
    *
-   * La page arrive avec `sites`, `tenants` et `metrics` — le contenu de l'onglet
-   * ouvert. Les six autres sections sont demandees la premiere fois que leur
-   * onglet s'ouvre.
+   * Le premier appel ne lit que les mesures et le rôle. Les sections du premier
+   * onglet sont ensuite demandées avec ce rôle connu, sans requête initiale
+   * refusée aux rôles qui n'ont pas accès aux sites.
    */
   const [lues, setLues] = useState<Set<Section>>(new Set());
 
@@ -175,9 +196,10 @@ export function AdminDashboard() {
    * cas : si la facturation redevient lisible ou si le role change, l'onglet
    * choisi revient la ou l'operateur l'avait mis.
    */
-  const role = dashboard?.admin_role ?? "lecture";
+  const role = dashboard?.admin_role ?? "read_only";
+  const peutRechercherGlobalement = roleAutorisePermission(role, "global_search.view");
   const visibles = ongletsVisibles(etatFacturation, role);
-  const onglet = tab === "agency" || visibles.some((item) => item.id === tab) ? tab : "sites";
+  const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "sites";
 
   /**
    * Un resultat de recherche globale est un onglet a ouvrir.
@@ -198,7 +220,7 @@ export function AdminDashboard() {
     naviguerVersOnglet(resultat.onglet);
   }, [naviguerVersOnglet]);
 
-  useRaccourciRecherche(onglet);
+  useRaccourciRecherche(onglet, peutRechercherGlobalement);
 
   /**
    * Lire des sections, ou l'ecran entier.
@@ -243,7 +265,9 @@ export function AdminDashboard() {
         });
         setLues((actuelles) => {
           const reunies = new Set(actuelles);
-          for (const section of sections ?? TOUTES_SECTIONS) reunies.add(section);
+          for (const section of TOUTES_SECTIONS) {
+            if (section in reponse.corps) reunies.add(section);
+          }
           return reunies;
         });
 
@@ -310,7 +334,7 @@ export function AdminDashboard() {
     // qu'apres la reponse du reseau, jamais pendant le rendu de l'effet.
     const charger = async () => {
       try {
-        await lire(["metrics", ...SECTIONS_PAR_ONGLET.sites]);
+        await lire(["metrics"]);
       } finally {
         if (active) setCharge(false);
       }
@@ -331,15 +355,14 @@ export function AdminDashboard() {
    * l'effet, qui relirait donc la page entiere apres chaque onglet ouvert.
    */
   useEffect(() => {
-    // La lecture initiale charge deja les mesures avec les sites. Si l'effet
-    // d'onglet part en meme temps, `lire` annule cette requete et les chiffres
-    // du bandeau ne reviennent plus. Attendre sa fin avant les lectures ciblees.
+    // La première lecture établit le rôle avant toute section métier. Attendre
+    // sa fin évite qu'une lecture ciblée l'annule et perde ces informations.
     if (charge) return;
     const lire_ = lireRef.current;
     if (!lire_) return;
-    const sections = SECTIONS_PAR_ONGLET[onglet].filter((section) => !lues.has(section));
+    const sections = sectionsNonLues(onglet, role, lues);
     if (sections.length) void lire_(sections);
-  }, [charge, lues, onglet]);
+  }, [charge, lues, onglet, role]);
 
   /** Un filtre pose ramene a la premiere page : la page 5 d'une liste filtree est vide. */
   function patcherSites(patch: Partial<typeof filtresSites>) {
@@ -547,12 +570,12 @@ export function AdminDashboard() {
 
   /** Sections reellement necessaires au contenu de l'onglet ouvert. */
   function sectionsOuvertes(): Section[] {
-    return SECTIONS_PAR_ONGLET[onglet].filter((section) => !lues.has(section));
+    return sectionsNonLues(onglet, role, lues);
   }
 
   /** Relire tout ce que l'onglet ouvert montre, mesures comprises. */
   function rafraichir() {
-    void lire([...SECTIONS_PAR_ONGLET[onglet], "metrics"]);
+    void lire([...sectionsOnglet(onglet, role), "metrics"]);
   }
 
   // La session est un cookie `httpOnly` : seule la route serveur peut l'effacer.
@@ -648,8 +671,8 @@ export function AdminDashboard() {
   const chargement = rafraichit && sectionsOuvertes().length > 0;
 
   return (
-    <main className="dashboard">
-      <aside className={styles.navigationConsole}>
+    <main className="dashboard" id="contenu">
+      <aside className={styles.navigationConsole} aria-label="Navigation principale du centre de contrôle">
         <p className={styles.titreNavigation}>Navigation</p>
         <NavigationOnglets
           onglet={onglet}
@@ -673,9 +696,10 @@ export function AdminDashboard() {
             </div>
           </div>
           <div className="account">
+            <CentreNotifications onNavigate={naviguerVersOnglet} />
             <span>{dashboard.admin_email}</span>
             <button
-              className={styles.boutonSecondaire}
+              className="button-secondary"
               type="button"
               onClick={deconnexion}
               disabled={busy}>
@@ -698,14 +722,16 @@ export function AdminDashboard() {
           raccourci cherche, et il n'a pas d'autre moyen de la viser puisque la
           primitive d'interface genere son propre `id`.
         */}
-        <div className={styles.barreRecherche} data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
-          {/*
+        {peutRechercherGlobalement ? (
+          <div className={styles.barreRecherche} data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
+            {/*
             `raccourci={false}` : le crochet `useRaccourciRecherche` est deja pose
-            et couvre tous les onglets, repli compris. Laissons les deux
-            ecouteurs, c'est la touche qui:focus deux fois sur la meme chose.
-          */}
-          <AdminRecherche onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
-        </div>
+            et couvre les onglets, `/` et Ctrl/Cmd+K. Deux ecouteurs feraient
+            bouger le focus deux fois pour une seule touche.
+            */}
+            <AdminRecherche onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
+          </div>
+        ) : null}
 
         <div className={styles.ligneOnglets}>
           {/*
@@ -717,7 +743,7 @@ export function AdminDashboard() {
             passer, et l'etat `aria-busy` reste pose sur le panneau qu'il relit.
           */}
           <button
-            className={styles.boutonSecondaire}
+            className="button-secondary"
             type="button"
             onClick={rafraichir}
             disabled={rafraichit}
@@ -729,8 +755,8 @@ export function AdminDashboard() {
 
       <FileMessages messages={messages} onEffacer={retirer} />
 
-      <BandeauMesures mesures={mesures} onNaviguer={naviguerVersOnglet} />
-      {mesuresIncompletes(mesures) && (
+      <BandeauMesures mesures={mesures} role={role} onNaviguer={naviguerVersOnglet} />
+      {mesuresIncompletes(mesures, role) && (
         <p className="notice warning" role="alert">
           Certaines mesures n’ont pas pu être comptées et s’affichent « — ». C’est une lecture
           impossible, pas une plateforme vide : rechargez avant d’en tirer une conclusion.
@@ -750,7 +776,22 @@ export function AdminDashboard() {
         <p className="notice warning">La facturation et les abonnements ne sont pas encore paramétrés dans la base.</p>
       )}
 
-      {(onglet === "sites" || onglet === "development") && pret(onglet) && (
+      {onglet === "home" && (
+        <PanneauOnglet id="home" occupe={false}>
+          <AccueilConsole
+            destinations={visibles}
+            role={role}
+            mesures={mesures}
+            facturation={dashboard.billing}
+            facturationLue={lues.has("billing")}
+            actualisation={rafraichit}
+            onNaviguer={naviguerVersOnglet}
+            onReessayer={rafraichir}
+          />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "sites" && pret(onglet) && (
         <PanneauOnglet id={onglet} occupe={rafraichit}>
           <PanneauSites
             sites={sites.lignes}
@@ -764,7 +805,6 @@ export function AdminDashboard() {
             busy={busy || rafraichit}
             role={role}
             chargement={chargement}
-            editeurSeulement={onglet === "development"}
             onRenommer={(site, name) =>
               ecrireSimple("PATCH", { kind: "site", id: site.id, name }, sectionsDe({ kind: "site" }), `« ${name} » renommé.`)
             }
@@ -786,6 +826,7 @@ export function AdminDashboard() {
             }
             onRenouvelerCles={renouvelerCles}
             onCreerProjet={creerProjet}
+            onNavigate={naviguerVersOnglet}
             onStatutEspace={(espace, statut) =>
               ecrireSimple(
                 "PATCH",
@@ -836,6 +877,14 @@ export function AdminDashboard() {
       {onglet === "security" && (
         <PanneauOnglet id="security" occupe={false}>
           <AdminSecurite />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "email_templates" && (
+        <PanneauOnglet id="email_templates" occupe={false}>
+          <AdminAuthEmailBranding
+            canManage={roleAutorisePermission(role, "auth_email_branding.manage")}
+          />
         </PanneauOnglet>
       )}
 
@@ -1064,15 +1113,15 @@ export function AdminDashboard() {
 
       <footer className="dashboard-footer">
         Console d’administration · Créé par{" "}
-        <a href="https://site-vitrine-mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
+        <a href="https://mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
           Mind Graphix Solution
         </a>
         {" · "}
-        <a href="https://site-vitrine-mindgraphixsolution.vercel.app/mentions-legales" target="_blank" rel="noopener noreferrer">Mentions légales</a>
+        <a href="https://mindgraphixsolution.vercel.app/mentions-legales" target="_blank" rel="noopener noreferrer">Mentions légales</a>
         {" · "}
-        <a href="https://site-vitrine-mindgraphixsolution.vercel.app/confidentialite" target="_blank" rel="noopener noreferrer">Confidentialité</a>
+        <a href="https://mindgraphixsolution.vercel.app/confidentialite" target="_blank" rel="noopener noreferrer">Confidentialité</a>
         {" · "}
-        <a href="https://site-vitrine-mindgraphixsolution.vercel.app/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
+        <a href="https://mindgraphixsolution.vercel.app/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
       </footer>
       </div>
     </main>

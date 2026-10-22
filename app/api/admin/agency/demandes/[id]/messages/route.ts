@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { chargerDemandeAgent, exigerEspaceAdmin } from "@/lib/agency-requests";
+import type { PermissionAdministration } from "@/lib/permissions-administration";
 
 const UUID = z.string().uuid("Identifiant de demande invalide.");
 const schemaMessage = z.object({
@@ -17,8 +18,12 @@ type LigneMessage = {
   created_at: string;
 };
 
-async function contexteAuthentifie(request: NextRequest, contexte: Contexte) {
-  const acces = await exigerEspaceAdmin(request);
+async function contexteAuthentifie(
+  request: NextRequest,
+  contexte: Contexte,
+  permission: PermissionAdministration,
+) {
+  const acces = await exigerEspaceAdmin(request, permission);
   if (acces.reponse) return { reponse: acces.reponse } as const;
 
   const { id } = await contexte.params;
@@ -39,7 +44,7 @@ async function contexteAuthentifie(request: NextRequest, contexte: Contexte) {
 }
 
 export async function GET(request: NextRequest, contexte: Contexte) {
-  const acces = await contexteAuthentifie(request, contexte);
+  const acces = await contexteAuthentifie(request, contexte, "agency.view");
   if ("reponse" in acces) return acces.reponse;
 
   const { data, error } = await acces.agent.supabase
@@ -77,7 +82,7 @@ export async function GET(request: NextRequest, contexte: Contexte) {
 }
 
 export async function POST(request: NextRequest, contexte: Contexte) {
-  const acces = await contexteAuthentifie(request, contexte);
+  const acces = await contexteAuthentifie(request, contexte, "agency.manage");
   if ("reponse" in acces) return acces.reponse;
 
   const parsed = schemaMessage.safeParse(await request.json().catch(() => null));

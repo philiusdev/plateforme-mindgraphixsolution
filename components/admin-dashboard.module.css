@@ -18,14 +18,12 @@
        un droit et un detail d'identite ne se comparent pas ligne a ligne, et la
        comparaison lineaire etait ce qui faisait lire « retrait » comme une
        colonne de plus ;
-     - `.editionSite`, le dialogue natif de renommage et d'adresse publique,
-       qui remplace les boites de saisie du navigateur et garde le meme theme ;
-     - `.boutonSecondaire`, le bouton d'actualisation et de deconnexion, qui
-       herite de l'anneau de focus global.
+      - `.editionSite`, le dialogue natif de renommage et d'adresse publique,
+        qui remplace les boites de saisie du navigateur et garde le meme theme.
 
-   Aucune couleur en dur : tout passe par les jetons de `globals.css`, donc un
-   changement de theme se fait a un seul endroit.
-   ========================================================================== */
+    Aucune couleur en dur : tout passe par les jetons de `globals.css`, donc un
+    changement de theme se fait a un seul endroit.
+    ========================================================================== */
 
 /* ---------- Barre de filtres ---------- */
 
@@ -70,7 +68,7 @@
 .titreNavigation {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -97,7 +95,7 @@
 .libelleGroupeOnglets {
   padding: var(--espace-1) var(--espace-2);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -152,7 +150,7 @@
 }
 
 .champ > label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -218,11 +216,59 @@
   margin: 12px 0;
 }
 
+.vuesBoite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-3);
+}
+
+.vuesBoite button {
+  min-height: var(--ui-target);
+  padding-inline: var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.vuesBoite button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--sur-accent);
+}
+
+.filtresBoite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-3);
+  margin-block: var(--ui-space-3);
+}
+
+.filtresBoite .champ {
+  min-width: min(100%, 180px);
+}
+
+.filtresBoite .champ > span {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 700;
+}
+
+.filtresBoite .champ > select {
+  min-height: var(--ui-target);
+  padding-inline: var(--ui-space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
 .ticketAssignment > label {
   display: grid;
   gap: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -249,24 +295,12 @@
 
 /* ---------- Boutons d'entete ---------- */
 
-/* `button-secondary` existe deja dans le global pour `.account`,
-   `.panel-heading` et `.stack`. Ce panneau pose ses boutons ailleurs, donc il
-   reprend la meme apparence plutot que d'inventer un second style de bouton
-   secondaire qui ne ressemblerait pas aux trois autres. */
-.boutonSecondaire {
-  padding: 8px 14px;
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: transparent;
-  color: var(--ink);
-  font-weight: 700;
-  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
-}
-
-.boutonSecondaire:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--surface-2);
-}
+/* Le bouton d'actualisation et le bouton de deconnexion sont des boutons
+ * secondaires ordinaires : ils portent la classe globale `button-secondary`,
+ * qui donne la meme allure partout, dans n'importe quel conteneur. Ce module
+ * n'en a donc pas de version propre — une version propre etait une deuxieme
+ * apparence pour le meme bouton, et c'est elle qui faisait passer le bouton
+ * de deconnexion pour une action principale. */
 
 /* ---------- Registre des personnes nommees ---------- */
 
@@ -364,7 +398,7 @@
 }
 
 .editionSite::backdrop {
-  background: rgb(17 18 24 / 76%);
+  background: var(--voile);
   backdrop-filter: blur(4px);
 }
 
@@ -383,7 +417,7 @@
 
 .formulaireEdition label {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -427,6 +461,7 @@
     border-radius: 0;
     background: color-mix(in srgb, var(--surface) 96%, transparent);
     backdrop-filter: blur(16px);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
   }
 
   .titreNavigation,
@@ -437,17 +472,35 @@
   .groupeOnglets {
     display: flex;
     flex: 0 0 auto;
+    align-items: stretch;
     gap: var(--espace-1);
+    min-width: max-content;
+    padding-bottom: 2px;
   }
 
   .navigationConsole :global(.tabs) {
     display: flex;
     overflow-x: auto;
+    gap: var(--espace-1);
+    padding: 0 0 2px;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+
+  .navigationConsole :global(.tabs > *) {
+    scroll-snap-align: start;
+  }
+
+  .navigationConsole :global(.tabs button) {
+    flex: 1 0 auto;
+    min-width: 110px;
+    justify-content: center;
   }
 
   .zoneConsole {
     grid-column: 1;
-    padding-bottom: var(--espace-4);
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }
 
@@ -486,6 +539,261 @@
 }
 
 .integrationsSite li { overflow-wrap: anywhere; }
+
+.editeurVsCode {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--fond);
+}
+
+.espaceCode {
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.espaceCode > p { display: none; }
+
+.enteteCode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.enteteCode .ui-bouton-fantome {
+  min-height: 44px;
+}
+
+.enteteCode h2 {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.enteteCode p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.etatsCode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  font-size: 12px;
+}
+
+.etatsCode > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pointConnecte,
+.pointIndisponible {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.pointIndisponible { background: var(--warning); }
+
+.vscodeWorkspace {
+  display: grid;
+  grid-template-columns: minmax(210px, 250px) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+
+.vscodeExplorer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.vscodeExplorer > strong {
+  overflow-wrap: anywhere;
+}
+
+.vscodeExplorer > small,
+.vscodeBranche {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.vscodeSectionTitre {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.vscodeExplorer > button {
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.vscodeExplorer > button:hover,
+.vscodeExplorer > .vscodeFichierActif {
+  background: var(--surface-2);
+}
+
+.vscodeExplorer > .vscodeAction {
+  border: 1px solid var(--line-fort);
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+.vscodeMain {
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+}
+
+.vscodeOnglets {
+  display: flex;
+  gap: 1px;
+  min-width: 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.vscodeOnglets > button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: 12px ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vscodeOnglets > .vscodeOngletActif {
+  border-top: 2px solid var(--primary);
+  background: var(--fond);
+  color: var(--ink);
+}
+
+.surfaceEditeur {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: min(58dvh, 680px);
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+}
+
+.numerosLignes {
+  min-width: 42px;
+  height: 100%;
+  margin: 0;
+  padding: 12px 9px;
+  border-right: 1px solid var(--line);
+  color: var(--muted);
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  text-align: right;
+  overflow: hidden;
+  user-select: none;
+}
+
+.surfaceEditeur > textarea {
+  width: 100%;
+  min-width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  padding: 12px;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.vscodeStatusBar {
+  min-height: 36px;
+  margin: 0 !important;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--primary);
+  color: var(--sur-accent);
+  font-size: 12px;
+}
+
+.vscodeStatusBar > span {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+
+.vscodeStatusBar .ui-bouton-fantome {
+  color: inherit;
+}
+
+@media (max-width: 700px) {
+  .enteteCode {
+    align-items: flex-start;
+    padding: 8px 10px;
+  }
+
+  .etatsCode {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .etatsCode > span { display: none; }
+
+  .vscodeWorkspace {
+    grid-template-columns: minmax(112px, 30vw) minmax(0, 1fr);
+  }
+
+  .vscodeExplorer { padding: 8px; }
+  .vscodeMain { padding: 8px; }
+  .vscodeStatusBar { gap: 5px; }
+}
 
 .explorateurDepot {
   min-height: 280px;
@@ -536,7 +844,7 @@
 
 .editeurDepot > label {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -706,7 +1014,7 @@
 
 .formulairePullRequest label {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -737,7 +1045,7 @@
   display: grid;
   gap: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 

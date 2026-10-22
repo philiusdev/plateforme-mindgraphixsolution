@@ -18,3 +18,15 @@ export { FileMessages } from "./bandeau";
 export type { MessageBandeau } from "./bandeau";
 export { Confirmation } from "./confirmation";
 export { Statistique } from "./statistique";
+
+export { Statistique as KpiCard } from "./statistique";
+export { Badge as StatusBadge } from "./badge";
+export { TableauDonnees as DataTable } from "./tableau";
+export { FileMessages as Toast } from "./bandeau";
+export { Squelette as Skeleton } from "./squelette";
+export { EtatVide as EmptyState } from "./etat-vide";
+export { Confirmation as Modal } from "./confirmation";
+export { Tabs } from "./tabs";
+export { Timeline } from "./timeline";
+export type { EntreeTimeline } from "./timeline";
+export { Drawer } from "./drawer";

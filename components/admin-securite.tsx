@@ -24,7 +24,7 @@ type Reponse = {
   acces: {
     lignes: Acces[];
     pagination: { page: number; taille: number; total: number; pages: number };
-  };
+  } | null;
   identifiants: {
     actifs: number;
     revoques: number;
@@ -35,33 +35,74 @@ type Reponse = {
       site_name: string;
       tenant_name: string;
     }[];
-  };
+  } | null;
   portee: string;
 };
+
+function messageErreur(code: string | undefined, status: number): string {
+  if (code === "CENTRE_SECURITE_NON_CONFIGURE") {
+    return "Le centre de sécurité n’est pas configuré sur ce déploiement.";
+  }
+  if (code === "SCHEMA_SECURITE_INCOMPLET") {
+    return "Le schéma requis par le centre de sécurité est absent ou incomplet. Vérifiez les migrations avant de réessayer.";
+  }
+  if (status === 401) return "Votre session a expiré. Reconnectez-vous puis réessayez.";
+  if (status === 403 || code === "ACCES_REFUSE") return "Votre rôle ne permet pas de consulter le centre de sécurité.";
+  return "Les données de sécurité sont momentanément indisponibles.";
+}
+
+function reponseValide(valeur: unknown): valeur is Reponse {
+  if (!valeur || typeof valeur !== "object") return false;
+  const reponse = valeur as Partial<Reponse>;
+  if (reponse.acces === undefined || reponse.identifiants === undefined) return false;
+  const acces = reponse.acces;
+  const identifiants = reponse.identifiants;
+  return typeof reponse.fenetre_jours === "number"
+    && typeof reponse.portee === "string"
+    && (acces === null || (
+      Array.isArray(acces.lignes)
+      && typeof acces.pagination?.total === "number"
+      && typeof acces.pagination?.page === "number"
+      && typeof acces.pagination?.pages === "number"
+    ))
+    && (identifiants === null || (
+      typeof identifiants.actifs === "number"
+      && typeof identifiants.revoques === "number"
+      && Array.isArray(identifiants.historique)
+    ));
+}
 
 export function AdminSecurite() {
   const [jours, setJours] = useState(7);
   const [page, setPage] = useState(1);
+  const [tentative, setTentative] = useState(0);
   const [donnees, setDonnees] = useState<Reponse | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [charge, setCharge] = useState(true);
 
   const charger = useCallback(async (signal: AbortSignal) => {
+    setCharge(true);
+    setErreur(null);
+    setDonnees(null);
     try {
       const response = await fetch(`/api/admin/securite?jours=${jours}&page=${page}&taille=25`, {
         credentials: "same-origin",
         cache: "no-store",
         signal,
       });
-      const payload = await response.json().catch(() => null) as Reponse | { error?: string } | null;
+      const payload = await response.json().catch(() => null) as ({ code?: string } & Partial<Reponse>) | null;
       if (!response.ok) {
-        throw new Error(payload && "error" in payload ? payload.error : "La vue sécurité est indisponible.");
+        setErreur(messageErreur(payload?.code, response.status));
+        return;
       }
-      if (!payload || !("acces" in payload)) throw new Error("La réponse du centre de sécurité est invalide.");
+      if (!reponseValide(payload)) {
+        setErreur("La réponse du centre de sécurité est invalide.");
+        return;
+      }
       setDonnees(payload);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === "AbortError") return;
-      setErreur(cause instanceof Error ? cause.message : "La vue sécurité est indisponible.");
+      setErreur("Les données de sécurité sont momentanément indisponibles.");
     } finally {
       if (!signal.aborted) setCharge(false);
     }
@@ -71,19 +112,29 @@ export function AdminSecurite() {
     const controller = new AbortController();
     void charger(controller.signal);
     return () => controller.abort();
-  }, [charger]);
+  }, [charger, tentative]);
 
   return (
     <div className={styles.ecran}>
       <section className={styles.indicateurs} aria-label="Indicateurs de sécurité">
-        <Statistique libelle={`Accès API authentifiés · ${jours} jours`} valeur={donnees ? nombre(donnees.acces.pagination.total) : "—"} />
-        <Statistique libelle="Identifiants de site actifs" valeur={donnees ? nombre(donnees.identifiants.actifs) : "—"} />
-        <Statistique libelle="Identifiants révoqués conservés" valeur={donnees ? nombre(donnees.identifiants.revoques) : "—"} />
+        <Statistique libelle={`Accès API authentifiés · ${jours} jours`} valeur={donnees?.acces ? nombre(donnees.acces.pagination.total) : "—"} />
+        <Statistique libelle="Identifiants de site actifs" valeur={donnees?.identifiants ? nombre(donnees.identifiants.actifs) : "—"} />
+        <Statistique libelle="Identifiants révoqués conservés" valeur={donnees?.identifiants ? nombre(donnees.identifiants.revoques) : "—"} />
       </section>
+
+      {charge && <p role="status">Chargement des données de sécurité…</p>}
+      {erreur && (
+        <div className="notice warning" role="alert">
+          <p>{erreur}</p>
+          <button type="button" onClick={() => setTentative((value) => value + 1)}>
+            Réessayer
+          </button>
+        </div>
+      )}
 
       <section className="panel">
         <h2>Cycle de vie des identifiants</h2>
-        {donnees?.identifiants.historique.length ? (
+        {donnees?.identifiants?.historique.length ? (
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
@@ -106,11 +157,11 @@ export function AdminSecurite() {
               </tbody>
             </table>
           </div>
-        ) : !charge ? (
+        ) : donnees?.identifiants && !charge ? (
           <EtatVide titre="Aucun identifiant de site enregistré." />
-        ) : (
-          <p role="status">Chargement du registre des identifiants…</p>
-        )}
+        ) : donnees && !donnees.identifiants ? (
+          <p className="muted">Cette section n’est pas autorisée pour votre rôle.</p>
+        ) : null}
       </section>
 
       <section className="panel">
@@ -121,8 +172,6 @@ export function AdminSecurite() {
               value={jours}
               disabled={charge}
               onChange={(event) => {
-                setCharge(true);
-                setErreur(null);
                 setPage(1);
                 setJours(Number(event.target.value));
               }}>
@@ -135,12 +184,9 @@ export function AdminSecurite() {
         <p className="muted">
           {donnees?.portee ?? "Les événements affichés proviennent uniquement des appels de site authentifiés."}
         </p>
-        <p className="muted">Aucune clé, aucun secret, empreinte réseau ou contenu envoyé par le client n’est affiché ici.</p>
-        {erreur && <p className="notice warning" role="alert">{erreur}</p>}
+        <p className="muted">Aucune clé, aucun identifiant d’accès, secret, empreinte réseau ou contenu envoyé par le client n’est affiché ici.</p>
 
-        {charge && !donnees ? (
-          <p role="status">Chargement des événements de sécurité…</p>
-        ) : donnees?.acces.lignes.length ? (
+        {donnees?.acces?.lignes.length ? (
           <>
             <div className={styles.tableWrap}>
               <table className={styles.table}>
@@ -173,28 +219,26 @@ export function AdminSecurite() {
                   type="button"
                   disabled={charge || page <= 1}
                   onClick={() => {
-                    setCharge(true);
-                    setErreur(null);
                     setPage((current) => Math.max(1, current - 1));
                   }}>
                   Précédent
                 </button>{" "}
                 <button
                   type="button"
-                  disabled={charge || page >= donnees.acces.pagination.pages}
+                  disabled={charge || page >= (donnees.acces?.pagination.pages ?? 1)}
                   onClick={() => {
-                    setCharge(true);
-                    setErreur(null);
-                    setPage((current) => Math.min(donnees.acces.pagination.pages, current + 1));
+                    setPage((current) => Math.min(donnees.acces?.pagination.pages ?? current, current + 1));
                   }}>
                   Suivant
                 </button>
               </div>
             </div>
           </>
-        ) : (
-          !charge && <EtatVide titre="Aucun accès de site enregistré sur cette période." />
-        )}
+        ) : donnees?.acces && !charge ? (
+          <EtatVide titre="Aucun accès de site enregistré sur cette période." />
+        ) : donnees && !donnees.acces ? (
+          <p className="muted">Cette section n’est pas autorisée pour votre rôle.</p>
+        ) : null}
       </section>
     </div>
   );

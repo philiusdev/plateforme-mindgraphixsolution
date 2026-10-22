@@ -161,7 +161,7 @@ export async function GET(request: Request) {
     branches: { name: string; commit: string | null }[];
     commits: { sha: string; message: string; url: string; committed_at: string | null }[];
     pull_requests: { number: number; title: string; url: string; draft: boolean }[];
-  }, error: null as string | null };
+  }, repository_configured: Boolean(repository), error: null as string | null };
   const vercel = { configured: Boolean(config.vercelToken), project_id: site.vercel_project_id, deployments: [] as {
     id: string;
     url: string;

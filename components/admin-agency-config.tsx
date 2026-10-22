@@ -621,9 +621,8 @@ function FormulairePrestation({
           Cette prestation est une formation à la gestion du site
         </label>
         <p className={`muted ${styles.note}`}>
-          La première formation est incluse une seule fois après paiement d’une prestation
-          de création pour le même site. Les formations suivantes restent facturées au tarif
-          de renouvellement ci-dessus.
+          Une formation est incluse une seule fois par site si l’espace a un abonnement actif.
+          Les demandes suivantes restent facturées au tarif de renouvellement ci-dessus.
         </p>
       </fieldset>
 
@@ -1294,7 +1293,7 @@ export function AdminAgencyConfig() {
                           {fiche.gratuit ? <Badge ton="bleu">Gratuite</Badge> : <Badge>{fiche.prix.libelle}</Badge>}
                           {fiche.couverte_par_abonnement ? <Badge ton="orange">Abonnement</Badge> : null}
                           {service.is_site_creation ? <Badge ton="bleu">Création de site</Badge> : null}
-                          {service.is_training ? <Badge ton="orange">Formation · renouvellement</Badge> : null}
+                          {service.is_training ? <Badge ton="orange">Formation · une incluse par site</Badge> : null}
                         </span>
                       </div>
 

@@ -31,7 +31,7 @@ const schemaDecision = z.object({
 });
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
-  const acces = await exigerEspaceAdmin(request);
+  const acces = await exigerEspaceAdmin(request, "agency.view");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 
@@ -89,7 +89,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
-  const acces = await exigerEspaceAdmin(request);
+  const acces = await exigerEspaceAdmin(request, "agency.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 
@@ -129,7 +129,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
  * l'origine de la reponse change, et elle est inscrite dans le dossier.
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const acces = await exigerEspaceAdmin(request);
+  const acces = await exigerEspaceAdmin(request, "agency.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 

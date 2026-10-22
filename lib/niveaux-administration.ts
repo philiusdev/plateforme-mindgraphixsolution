@@ -9,5 +9,6 @@ export {
   niveauAtteint,
   NIVEAUX_ADMINISTRATION,
   RANG_DES_NIVEAUX,
+  roleAutoriseNiveau,
   type NiveauAdministration,
 } from "./permissions-administration.ts";

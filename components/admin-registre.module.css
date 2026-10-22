@@ -69,7 +69,7 @@
   border-radius: var(--rayon);
   background: transparent;
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: border-color var(--transition) var(--ease);
@@ -107,7 +107,7 @@
 
 .titreSection {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -128,7 +128,7 @@
 }
 
 .champ label {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -168,7 +168,7 @@
  */
 .precision {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.55;
   color: var(--muted);
 }
@@ -199,7 +199,7 @@
   border-radius: var(--rayon);
   background: var(--surface-3);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -216,7 +216,7 @@
    l'assistance — a besoin de la valeur exacte, pas de sa traduction. */
 .roleCode {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -240,13 +240,24 @@
   justify-items: end;
 }
 
+.selectRole {
+  min-height: 44px;
+  max-width: 220px;
+  padding: 8px 30px 8px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
 /*
  * La raison du blocage : au-dessus du bouton, dans la meme colonne, alignee a
  * droite comme lui. Elle est en texte et non en icone, parce qu'elle doit
  * pouvoir etre lue sans dependre de la couleur ni d'un survol.
  */
 .bloque {
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--warning);
   text-align: right;
@@ -256,7 +267,7 @@
    hauteur d'une ligne pour un bouton. */
 .bouton {
   padding: 6px 10px;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 @media (max-width: 720px) {
@@ -279,6 +290,10 @@
 
   .actionRole {
     justify-items: start;
+  }
+
+  .selectRole {
+    max-width: 100%;
   }
 
   .bloque {

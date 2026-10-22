@@ -1,0 +1,102 @@
+.contenu {
+  display: grid;
+  align-content: start;
+  gap: var(--ui-space-4);
+}
+
+.navigation {
+  display: flex;
+  gap: var(--ui-space-2);
+  overflow-x: auto;
+  padding-bottom: var(--ui-space-1);
+}
+
+.navigation button,
+.action {
+  min-height: var(--ui-target);
+  flex: 0 0 auto;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.navigation button[aria-current="page"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--sur-accent);
+}
+
+.navigation button:focus-visible,
+.action:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.panneau {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  padding: var(--ui-space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+}
+
+.panneau h3,
+.panneau p {
+  margin: 0;
+}
+
+.panneau dl {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0;
+}
+
+.panneau dl > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+  gap: var(--ui-space-3);
+  padding-block: var(--ui-space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.panneau dt {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.panneau dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.liste {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liste li {
+  display: grid;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+}
+
+.liste small {
+  color: var(--muted);
+}
+
+@media (max-width: 480px) {
+  .panneau dl > div {
+    grid-template-columns: 1fr;
+    gap: var(--ui-space-1);
+  }
+}

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { masquerValeursAudit } from "@/lib/admin-audit-redaction";
 
 /**
  * Lecture du journal d'administration : qui a fait quoi, quand, et ce que cela
@@ -214,14 +215,14 @@ export async function GET(request: Request) {
     .order("id", { ascending: false })
     .range(debut, debut + filtres.taille - 1);
   if (error) {
-    console.error("[mgs-admin] Journal d'administration illisible.", error.message);
+    console.error("[mgs-admin] Journal d'administration illisible.");
     return NextResponse.json(
       { error: "Le journal est momentanément indisponible." },
       { status: 503 },
     );
   }
 
-  const entrees = (data ?? []) as {
+  const entrees = ((data ?? []) as {
     id: number;
     at: string;
     acteur: string;
@@ -231,7 +232,12 @@ export async function GET(request: Request) {
     avant: unknown;
     apres: unknown;
     detail: unknown;
-  }[];
+  }[]).map((entree) => ({
+    ...entree,
+    avant: masquerValeursAudit(entree.avant),
+    apres: masquerValeursAudit(entree.apres),
+    detail: masquerValeursAudit(entree.detail),
+  }));
 
   // `count` vaut `null` quand PostgREST n'a pas su borner l'annonce. Le repli
   // sur la taille de la page est donc le pire cas, et il reste borne : afficher

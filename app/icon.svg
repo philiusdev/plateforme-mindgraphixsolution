@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- Meme marque que le site vitrine (mgs-logo-mark). Couleurs figees :
+       un favicon ne peut pas heriter de currentColor ni des jetons CSS. -->
+  <rect x="1" y="1" width="46" height="46" rx="15" fill="#ffffff" />
+  <path
+    d="M10 34V14l14 13 14-13v20"
+    stroke="#131419"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none" />
+  <circle cx="38" cy="14" r="3" fill="#ff4940" />
+</svg>

@@ -16,7 +16,7 @@
  * courant.
  */
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
@@ -34,9 +34,8 @@ import styles from "../admin-dashboard.module.css";
  * registre des comptes de la plateforme exige `superadmin`, et un compte
  * `lecture` qui le verrait cliquerait sur un panneau qui repond 403 : il
 * comprendrait que la console est cassee, pas qu'il n'a pas le droit.
- * Comparer les rangs plutot que les chaines est une regle du code, pas un
- * detail : l'ordre des niveaux est defini une fois, dans
- * `lib/niveaux-administration.ts`, et `niveauAtteint()` en est le seul lecteur.
+ * Les onglets suivent la matrice de permissions explicite par rôle, sans
+ * supposer que les rôles spécialisés forment une hiérarchie.
  * Ce module n'a aucune dependance serveur, donc la console peut comparer deux
  * niveaux sans trainner `next/headers` dans son bundle.
  *
@@ -85,6 +84,10 @@ export function NavigationOnglets({
   // partir de `TABS` chaque fois donnerait un tableau neuf a chaque fois, donc
   // une dependance d'effet qui ne se stabilise jamais.
   const boutons = useRef(new Map<Tab, HTMLButtonElement>());
+
+  useEffect(() => {
+    boutons.current.get(onglet)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [onglet]);
 
   function surTouche(evenement: React.KeyboardEvent<HTMLDivElement>) {
     const touches = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"];

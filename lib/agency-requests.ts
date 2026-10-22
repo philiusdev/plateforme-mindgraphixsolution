@@ -23,7 +23,8 @@ import {
   type Action,
   type ActionCharge,
 } from "@/lib/agency-validation";
-import { estAdministrateurPlateforme } from "@/lib/platform-admin-auth";
+import { roleAdministrationPlateforme } from "@/lib/platform-admin-auth";
+import { roleAutorisePermission, type PermissionAdministration } from "@/lib/permissions-administration";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { creerClientServeur } from "@/lib/supabase/server";
 
@@ -332,7 +333,10 @@ type Acces =
  *    elle qui est appliquee a chaque lecture et a chaque ecriture, donc une
  *    demande d'un espace etranger n'existe pas pour lui.
  */
-export async function exigerEspaceAdmin(request: Request): Promise<Acces> {
+export async function exigerEspaceAdmin(
+  request: Request,
+  permission: PermissionAdministration,
+): Promise<Acces> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return {
       agent: null,
@@ -361,9 +365,9 @@ export async function exigerEspaceAdmin(request: Request): Promise<Acces> {
     };
   }
 
-  let administrateurPlateforme: boolean;
+  let rolePlateforme;
   try {
-    administrateurPlateforme = await estAdministrateurPlateforme(session.supabase, session.email);
+    rolePlateforme = await roleAdministrationPlateforme(session.supabase, session.email);
   } catch (erreur) {
     console.error("[mgs-agence] Registre des administrateurs illisible.", erreur);
     return {
@@ -376,7 +380,13 @@ export async function exigerEspaceAdmin(request: Request): Promise<Acces> {
   const libelle = session.email.trim().slice(0, 120) || "Administrateur";
   const base = { email: session.email, userId: session.utilisateurId, libelle, supabase };
 
-  if (administrateurPlateforme) {
+  if (rolePlateforme) {
+    if (!roleAutorisePermission(rolePlateforme, permission)) {
+      return {
+        agent: null,
+        reponse: NextResponse.json({ error: "Droits insuffisants pour cette opération." }, { status: 403 }),
+      };
+    }
     return { agent: { ...base, portee: null }, reponse: null };
   }
 

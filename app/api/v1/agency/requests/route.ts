@@ -136,10 +136,9 @@ export async function POST(request: Request) {
   }
 
   // Couverture par abonnement : une prestation rattachee a une formule
-  // (`billing_plan_id`) est deja incluse pour un espace abonne. La demande est
-  // alors enregistree sans montant a encaisser, donc l'agent ne chiffre pas un
-  // client qui paie deja, et le client lit « Inclus dans votre abonnement » sur
-  // la reponse, grace a `demande.service.couverture_libelle`.
+  // (`billing_plan_id`) est deja incluse pour un espace abonne. La premiere
+  // formation par site releve d'une regle distincte, appliquee atomiquement par
+  // le declencheur SQL ; les renouvellements ne sont pas offerts.
   //
   // Couvrir la demande ne tranche pas a la place de l'agent : il reste seul
   // juge de l'appartenance reelle au plan, et peut chiffrer la demande s'il

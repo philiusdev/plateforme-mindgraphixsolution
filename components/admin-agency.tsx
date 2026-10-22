@@ -164,7 +164,7 @@ function AgencyOfferEditor({
       <p>{offer.description}</p>
       <small>
         {offer.billing_mode === "initial_included_then_paid"
-          ? `Formation initiale incluse après paiement de la création du site · renouvellement${offer.price_cents === null ? " sur devis" : ` : ${new Intl.NumberFormat("fr-FR").format(offer.price_cents / 100)} F CFA`}`
+          ? `Une formation incluse par site si abonnement actif · renouvellement${offer.price_cents === null ? " sur devis" : ` : ${new Intl.NumberFormat("fr-FR").format(offer.price_cents / 100)} F CFA`}`
           : offer.billing_mode === "fixed_once" && offer.price_cents !== null
             ? `${new Intl.NumberFormat("fr-FR").format(offer.price_cents / 100)} F CFA par demande`
             : "Prestation payante · sur devis"}
@@ -217,7 +217,7 @@ function AgencyOfferEditor({
           >
             <option value="quote">Payant — tarif sur devis</option>
             <option value="fixed_once">Payant — tarif fixe par demande</option>
-            <option value="initial_included_then_paid">Formation incluse après paiement du site, renouvellement payant</option>
+            <option value="initial_included_then_paid">Une formation incluse par site si abonnement actif, puis demandes suivantes payantes</option>
           </select>
           <label htmlFor={`offer-price-${offer.id}`}>
             {draft.billingMode === "initial_included_then_paid" ? "Tarif du renouvellement (F CFA)" : "Tarif (F CFA)"}

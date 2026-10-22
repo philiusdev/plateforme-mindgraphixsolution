@@ -4,7 +4,11 @@ import { z } from "zod";
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
 import { journaliserAction } from "@/lib/admin-journal";
 import {
-  NIVEAUX_ADMINISTRATION,
+  ROLES_REGISTRE_DISPONIBLES,
+  roleDepuisRegistre,
+  roleVersRegistre,
+} from "@/lib/roles-administration";
+import {
   RANG_DES_NIVEAUX,
   requirePlatformPermission,
   type NiveauAdministration,
@@ -68,7 +72,7 @@ const schemaAjout = z.object({
     .toLowerCase()
     .email({ error: "Adresse e-mail invalide." })
     .max(254, "Adresse e-mail trop longue."),
-  role: z.enum(NIVEAUX_ADMINISTRATION, { error: "Rôle inconnu." }),
+  role: z.enum(ROLES_REGISTRE_DISPONIBLES, { error: "Rôle inconnu ou non disponible." }),
 });
 
 /** Retrait : l'adresse seule. Le role est relu en base, jamais accepte du client. */
@@ -81,7 +85,7 @@ const schemaRetrait = z.object({
     .max(254, "Adresse e-mail trop longue."),
 });
 const schemaRole = schemaRetrait.extend({
-  role: z.enum(NIVEAUX_ADMINISTRATION, { error: "Rôle inconnu." }),
+  role: z.enum(ROLES_REGISTRE_DISPONIBLES, { error: "Rôle inconnu ou non disponible." }),
 });
 
 /** Code Postgres d'une violation d'unicite : `platform_admins_pkey`. */
@@ -116,7 +120,7 @@ async function modifierRegistre(
     p_acteur_email: authorization.email,
     p_cible_email: email,
     p_operation: operation,
-    p_nouveau_role: newRole ?? null,
+    p_nouveau_role: newRole ? roleVersRegistre(newRole) : null,
   });
   if (error) {
     console.error("[mgs-admin] Mutation atomique du registre impossible.", error.message);
@@ -135,6 +139,7 @@ async function modifierRegistre(
     case "unchanged":
       return { authorization, result, supabase } as const;
     case "actor_not_superadmin":
+    case "actor_not_owner":
       return {
         response: NextResponse.json({ error: "Votre rôle ne permet plus cette modification." }, { status: 403 }),
       } as const;
@@ -150,9 +155,10 @@ async function modifierRegistre(
         ),
       } as const;
     case "last_superadmin":
+    case "last_owner":
       return {
         response: NextResponse.json(
-          { error: "Impossible de retirer ou rétrograder le dernier super-administrateur." },
+          { error: "Impossible de retirer ou rétrograder le dernier propriétaire." },
           { status: 409 },
         ),
       } as const;
@@ -185,25 +191,38 @@ export async function GET(request: Request) {
   // Le registre tient en quelques lignes : il n'a pas de pagination, et il n'en
   // a pas besoin. Toute la difficulte est ailleurs — le verrouillage — et elle
   // ne se voit pas dans une liste tronquee.
-  const [lignes, superadmins] = await Promise.all([
+  const [lignes, proprietaires, roles] = await Promise.all([
     supabase.from("platform_admins").select("email,role,created_at").order("email", { ascending: true }),
-    // Le compte des super-administrateurs est ce que l'ecran compare a 1 pour
+    // Le compte des propriétaires est ce que l'ecran compare a 1 pour
     // desactiver un retrait, et ce que la route compare a 1 pour le refuser.
     // Il est demande en meme temps que la liste : une seule lecture de trop,
     // mais zero attente, et la regle de verrouillage s'affiche avant le clic.
-    supabase.from("platform_admins").select("email", { count: "exact", head: true }).eq("role", "superadmin"),
+    supabase.from("platform_admins").select("email", { count: "exact", head: true }).eq("role", "owner"),
+    supabase.rpc("roles_administration"),
   ]);
 
   if (lignes.error) {
     console.error("[mgs-admin] Registre des administrateurs illisible.", lignes.error.message);
     return NextResponse.json({ error: "Le registre des administrateurs est momentanément indisponible." }, { status: 503 });
   }
-  if (superadmins.error) {
-    console.error("[mgs-admin] Comptage des super-administrateurs impossible.", superadmins.error.message);
+  if (proprietaires.error) {
+    console.error("[mgs-admin] Comptage des propriétaires impossible.", proprietaires.error.message);
     return NextResponse.json({ error: "Le registre des administrateurs est momentanément indisponible." }, { status: 503 });
   }
+  if (roles.error || !Array.isArray(roles.data) ||
+      roles.data.length !== ROLES_REGISTRE_DISPONIBLES.length ||
+      !ROLES_REGISTRE_DISPONIBLES.every((role) => roles.data.includes(role))) {
+    console.error("[mgs-admin] Les rôles fins ne sont pas activés dans le schéma.");
+    return NextResponse.json(
+      { error: "La gestion des rôles nécessite une mise à jour de la base de données avant utilisation." },
+      { status: 503 },
+    );
+  }
 
-  const administrateurs = (lignes.data ?? []) as Administrateur[];
+  const administrateurs = ((lignes.data ?? []) as Administrateur[]).map((administrateur) => ({
+    ...administrateur,
+    role: roleDepuisRegistre(administrateur.role) ?? administrateur.role,
+  }));
 
   // Un role illisible n'est pas remplace par un role par defaut : il est signale
   // tel quel a l'ecran, qui affiche « role inconnu ». Le registre est la source
@@ -211,7 +230,8 @@ export async function GET(request: Request) {
   // accordait a quelqu'un un droit que personne ne lui a donne.
   return NextResponse.json({
     administrateurs,
-    superadmins: superadmins.count ?? 0,
+    roles: roles.data,
+    proprietaires: proprietaires.count ?? 0,
     moiInscritLe: administrateurs.find((admin) => admin.email === authorization.email)?.created_at ?? null,
     // L'adresse de la personne connectee, pour que l'ecran sache quelle ligne
     // est la sienne : retirer son propre acces est un cas distinct du retrait
@@ -236,6 +256,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Inscription invalide." }, { status: 400 });
   }
   const { email, role } = parsed.data;
+  const roleStocke = roleVersRegistre(role);
 
   const supabase = getAdminClient();
   const { data, error } = await supabase
@@ -243,7 +264,7 @@ export async function POST(request: Request) {
     // `.select()` apres `insert` : c'est ce qui distingue « enregistre » de
     // « la ligne existe deja ». Un `insert` sans `select` repond `ok: true` et
     // laisse l'ecran afficher un succes qui n'a rien change.
-    .insert({ email, role })
+    .insert({ email, role: roleStocke })
     .select("email,role,created_at")
     .maybeSingle();
 
@@ -268,6 +289,7 @@ export async function POST(request: Request) {
   // l'adresse et le role, ce que la colonne `email` rend de toute facon — le
   // role ne se lit nulle part ailleurs dans le journal, donc sans ce champ la
   // trace ne dirait pas ce qui a ete accorde.
+  const administrateur = { ...data, role };
   await journaliserAction(supabase, authorization.email, {
     action: "administrateur_ajoute",
     cible: "platform_admins",
@@ -277,7 +299,7 @@ export async function POST(request: Request) {
     detail: null,
   });
 
-  return NextResponse.json({ administrateur: data }, { status: 201 });
+  return NextResponse.json({ administrateur }, { status: 201 });
 }
 
 export async function DELETE(request: Request) {
@@ -329,22 +351,22 @@ export async function PATCH(request: Request) {
       action: "administrateur_role_modifie",
       cible: "platform_admins",
       cible_id: email,
-      avant: { email, role: mutation.result.previous_role },
-      apres: { email, role: mutation.result.new_role },
+      avant: { email, role: roleDepuisRegistre(mutation.result.previous_role) ?? mutation.result.previous_role },
+      apres: { email, role: roleDepuisRegistre(mutation.result.new_role) ?? mutation.result.new_role },
       detail: null,
     });
   }
 
   return NextResponse.json({
     ok: true,
-    administrateur: { email, role: mutation.result.new_role ?? role },
+    administrateur: { email, role: roleDepuisRegistre(mutation.result.new_role) ?? role },
   });
 }
 
 /**
  * Le type export du module n'est utilise que pour le role : la contrainte SQL
  * `platform_admins_role_valide` est la seule source de verite des valeurs
- * possibles, et `z.enum(NIVEAUX_ADMINISTRATION)` la reprend. Ce re-export evite
+ * possibles, et `z.enum(ROLES_REGISTRE_DISPONIBLES)` la reprend. Ce re-export evite
  * que l'import de `NiveauAdministration` ne soit signale comme inutile par un
  * lecteur qui ne voit pas la contrainte.
  */

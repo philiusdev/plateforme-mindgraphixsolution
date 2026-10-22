@@ -6,15 +6,17 @@ import {
   NIVEAUX_ADMINISTRATION,
   RANG_DES_NIVEAUX,
   estNiveauAdministration,
+  roleAutoriseNiveau,
   type NiveauAdministration,
 } from "@/lib/niveaux-administration";
 import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
 import {
   estPermissionAdministration,
-  niveauPermission,
+  roleAutorisePermission,
   type PermissionAdministration,
 } from "@/lib/permissions-administration";
+import { roleDepuisRegistre } from "@/lib/roles-administration";
 
 /**
  * La porte unique de l'administration de la plateforme : qui a le droit
@@ -28,11 +30,8 @@ import {
  * ---------------------------------------------------------------------------
  * LA REGLE DES NIVEAUX N'EST PAS ICI
  * ---------------------------------------------------------------------------
- * Trois niveaux, dans un ordre strict — `lecture` < `admin` < `superadmin` —
- * que les migrations decrivent et que `requirePlatformAdmin` applique. Les
- * valeurs sont celles de la colonne `platform_admins.role` : le niveau et le
- * role sont volontairement le meme mot, pour qu'aucune chaine ne puisse les
- * separer.
+ * Les roles du registre sont partages avec les boutiques clientes. Les roles
+ * specialises restent limites aux permissions MGS definies ci-dessous.
  *
  * Mais leur DEFINITION est dans `lib/niveaux-administration.ts`, qui n'a aucune
  * dependance : la console doit pouvoir comparer deux niveaux pour decide quels
@@ -43,13 +42,8 @@ import {
  * changement de migration.
  */
 export {
-  /** Les niveaux, du plus faible au plus fort. Un role inconnu n'en fait pas partie. */
+  /** Les roles acceptes par la base. Une valeur inconnue ferme l'acces. */
   NIVEAUX_ADMINISTRATION,
-  /**
-   * Rang de chaque niveau. La comparaison se fait par ce rang, jamais par
-   * comparaison de chaines : l'ordre des niveaux est une regle du code, il ne
-   * doit pas dependre de l'ordre d'ecriture du tableau.
-   */
   RANG_DES_NIVEAUX,
   type NiveauAdministration,
 };
@@ -57,17 +51,17 @@ export {
 /**
  * Niveau exige par une route qui n'en demande pas.
  *
- * C'est `admin` et non `lecture` : toutes les routes qui appellent la garde
+ * C'est `administrator` et non `read_only` : toutes les routes qui appellent la garde
  * sans second argument espere deja au moins le droit d'agir, et le choix par
  * defaut doit etre le plus exigeant pour qu'une route oubliee ne passe pas en
  * lecture par accident.
  */
-export const NIVEAU_ADMIN_PAR_DEFAUT: NiveauAdministration = "admin";
+export const NIVEAU_ADMIN_PAR_DEFAUT: NiveauAdministration = "administrator";
 
 /**
  * Resultat de la garde : `{ email, role }` quand la personne a le niveau
  * demande, `{ response }` sinon, response etant deja prete a etre renvoyee.
- * Les deux formes restent discriminées par `"response" in resultat`, comme
+ * Les deux formes restent discriminees par `"response" in resultat`, comme
  * avant : les appelants existants n'ont pas change.
  */
 export type ResultatGarde =
@@ -124,9 +118,15 @@ export async function roleAdministrationPlateforme(
     if (error) throw error;
     // Le registre a repondu et connait l'adresse : son role fait foi, meme
     // s'il vaut `lecture`.
-    if (data) return niveauLisible(data.role);
+    if (data) {
+      const role = niveauLisible(data.role);
+      if (!role) throw new Error("Rôle de registre illisible.");
+      return role;
+    }
   } catch (erreur) {
-    console.error("[mgs-admin] Registre des administrateurs illisible :", erreur);
+    console.error("[mgs-admin] Registre des administrateurs illisible.", {
+      code: codeErreurJournal(erreur),
+    });
     throw erreur;
   }
 
@@ -170,9 +170,16 @@ function configuration() {
 
 /** Traduit la valeur de la colonne en un niveau du code, sans jamais l'inventer. */
 function niveauLisible(valeur: unknown): NiveauAdministration | null {
-  if (estNiveauAdministration(valeur)) return valeur;
-  console.warn("[mgs-admin] Role d'administration illisible au registre :", valeur);
+  const role = roleDepuisRegistre(valeur);
+  if (role) return role;
+  console.warn("[mgs-admin] Rôle d’administration illisible au registre.");
   return null;
+}
+
+function codeErreurJournal(erreur: unknown): string | undefined {
+  if (!erreur || typeof erreur !== "object" || !("code" in erreur)) return undefined;
+  const code = (erreur as { code?: unknown }).code;
+  return typeof code === "string" && /^[A-Z0-9_-]{1,32}$/.test(code) ? code : undefined;
 }
 
 /**
@@ -249,7 +256,7 @@ export async function requirePlatformAdmin(
   try {
     session = await sessionDeLaRequete(request);
   } catch (erreur) {
-    console.error("[mgs-admin] Session illisible.", erreur);
+    console.error("[mgs-admin] Session illisible.", { code: codeErreurJournal(erreur) });
     return {
       response: NextResponse.json({ error: "Accès temporairement indisponible." }, { status: 503 }),
     };
@@ -265,7 +272,7 @@ export async function requirePlatformAdmin(
   try {
     role = await roleAdministrationPlateforme(session.supabase, session.email);
   } catch (erreur) {
-    console.error("[mgs-admin] Lecture du registre impossible.", erreur);
+    console.error("[mgs-admin] Lecture du registre impossible.", { code: codeErreurJournal(erreur) });
     return {
       response: NextResponse.json({ error: "Accès temporairement indisponible." }, { status: 503 }),
     };
@@ -283,12 +290,11 @@ export async function requirePlatformAdmin(
   // Un niveau inconnu doit fermer la porte, pas l'ouvrir : il se lit comme la
   // demande la plus forte, donc la requete est refusee. Une valeur aberrante
   // venue d'une route ne peut pas suffire a laisser passer un `lecture`.
-  const rangExige = estNiveauAdministration(niveau) ? RANG_DES_NIVEAUX[niveau] : RANG_DES_NIVEAUX.superadmin;
-
-  if (RANG_DES_NIVEAUX[role] < rangExige) {
+  const roleDemande = estNiveauAdministration(niveau) ? niveau : "owner";
+  if (!roleAutoriseNiveau(role, roleDemande)) {
     return {
       response: NextResponse.json(
-        { error: `Droits insuffisants : cette action exige le rôle « ${niveau} », le compte est « ${role} ».` },
+        { error: `Droits insuffisants : cette action exige le rôle « ${roleDemande} », le compte est « ${role} ».` },
         { status: 403 },
       ),
     };
@@ -298,8 +304,8 @@ export async function requirePlatformAdmin(
 }
 
 /**
- * Garde par ressource et action. Les permissions sont explicites dans le code,
- * tandis que leur niveau est encore derive du registre global existant.
+ * Garde par ressource et action. Les permissions sont explicites dans le code
+ * et resolues par role, sans supposer une hierarchie entre metiers.
  */
 export async function requirePlatformPermission(
   request: Request,
@@ -310,5 +316,15 @@ export async function requirePlatformPermission(
       response: NextResponse.json({ error: "Permission inconnue." }, { status: 403 }),
     };
   }
-  return requirePlatformAdmin(request, niveauPermission(permission));
+  const autorisation = await requirePlatformAdmin(request, "read_only");
+  if ("response" in autorisation) return autorisation;
+  if (!roleAutorisePermission(autorisation.role, permission)) {
+    return {
+      response: NextResponse.json(
+        { error: `Droits insuffisants : le rôle « ${autorisation.role} » n’autorise pas cette action.` },
+        { status: 403 },
+      ),
+    };
+  }
+  return autorisation;
 }

@@ -12,9 +12,11 @@
  * jamais reecrite ici — et ce module ne garde que la lecture des mesures.
  */
 
-import { Statistique } from "@/components/ui";
+import { KpiCard } from "@/components/ui";
 
 import { nombre, ratioSitesJoignables } from "./affichage";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
+
 import type { Mesures, Tab } from "./contrat";
 
 /**
@@ -32,9 +34,11 @@ import type { Mesures, Tab } from "./contrat";
  */
 export function BandeauMesures({
   mesures,
+  role,
   onNaviguer,
 }: {
   mesures: Mesures | null;
+  role: import("@/lib/niveaux-administration").NiveauAdministration;
   onNaviguer: (onglet: Tab) => void;
 }) {
   /*
@@ -56,35 +60,57 @@ export function BandeauMesures({
   };
   const lues = mesures ?? vides;
 
+  const voirClients = roleAutorisePermission(role, "clients.view");
+  const voirSites = roleAutorisePermission(role, "sites.view");
+  const voirDemandes = roleAutorisePermission(role, "support.view");
+
   return (
     <section className="metrics" aria-label="Mesures de la plateforme">
-      <Statistique
-        libelle="Clients actifs"
-        valeur={nombre(lues.active_tenants)}
-        action={{ libelle: "Voir les clients", declencher: () => onNaviguer("sites") }}
-      />
-      <Statistique
-        libelle="Sites joignables"
-        valeur={ratioSitesJoignables(lues)}
-        precision={lues.total_sites === null ? undefined : "au dernier test / enregistrés"}
-        action={{ libelle: "Voir les sites", declencher: () => onNaviguer("sites") }}
-      />
-      <Statistique
-        libelle="Devis à traiter"
-        valeur={nombre(lues.open_leads)}
-        action={{ libelle: "Traiter les demandes", declencher: () => onNaviguer("support") }}
-      />
-      <Statistique
-        libelle="Tickets ouverts"
-        valeur={nombre(lues.open_tickets)}
-        action={{ libelle: "Voir les tickets", declencher: () => onNaviguer("support") }}
-      />
+      {voirClients && (
+        <KpiCard
+          libelle="Clients actifs"
+          valeur={nombre(lues.active_tenants)}
+          action={{ libelle: "Voir les clients", declencher: () => onNaviguer("sites") }}
+        />
+      )}
+      {voirSites && (
+        <KpiCard
+          libelle="Sites en service"
+          valeur={nombre(lues.live_sites)}
+          precision="au dernier test"
+          action={{ libelle: "Voir les sites", declencher: () => onNaviguer("sites") }}
+        />
+      )}
+      {voirDemandes && (
+        <>
+          <KpiCard
+            libelle="Demandes commerciales ouvertes"
+            valeur={nombre(lues.open_leads)}
+            action={{ libelle: "Voir les demandes", declencher: () => onNaviguer("support") }}
+          />
+          <KpiCard
+            libelle="Tickets ouverts"
+            valeur={nombre(lues.open_tickets)}
+            action={{ libelle: "Voir les tickets", declencher: () => onNaviguer("support") }}
+          />
+        </>
+      )}
     </section>
   );
 }
 
 /** Au moins une mesure n'a pas pu etre comptee. */
-export function mesuresIncompletes(mesures: Mesures | null): boolean {
+export function mesuresIncompletes(
+  mesures: Mesures | null,
+  role: import("@/lib/niveaux-administration").NiveauAdministration,
+): boolean {
   if (!mesures) return false;
-  return Object.values(mesures).some((valeur) => valeur === null);
+  const visibles = [
+    ...(roleAutorisePermission(role, "clients.view") ? [mesures.active_tenants] : []),
+    ...(roleAutorisePermission(role, "sites.view")
+      ? [mesures.total_sites, mesures.live_sites, mesures.unreachable_sites, mesures.idle_sites]
+      : []),
+    ...(roleAutorisePermission(role, "support.view") ? [mesures.open_leads, mesures.open_tickets] : []),
+  ];
+  return visibles.some((valeur) => valeur === null);
 }

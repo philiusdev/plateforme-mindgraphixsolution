@@ -106,7 +106,7 @@
 
 .formuleEntete p {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .description {
@@ -170,7 +170,7 @@
   border: 1px solid var(--warning);
   border-left-width: 3px;
   border-radius: var(--rayon);
-  background: rgba(232, 185, 58, 0.1);
+  background: var(--ui-warning-surface);
   color: var(--warning);
   font-size: 12px;
   line-height: 1.55;
@@ -221,7 +221,7 @@
   margin: 0;
   padding: 10px 12px;
   border-left: 2px solid var(--line-fort);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
 }
