@@ -451,7 +451,7 @@ const champsPrestation = {
  * Les deux faces de la meme regle, verifiees ensemble.
  *
  * `agency_service_prix_coherent` : gratuit -> prix absent ; payant -> prix
- * present et strictement positif. `agency_service_plan_payant` : seule une
+ * absent (sur devis) ou strictement positif. `agency_service_plan_payant` : seule une
  * prestation payante peut etre couverte par un abonnement, parce qu'une
  * prestation gratuite est deja gratuite pour tout le monde, abonne ou non, et
  * qu'un `billing_plan_id` dessus rendrait la gratuitude inexplicable plus
@@ -475,11 +475,8 @@ function verifierCoherence(valeurs: Coherence, signaler: (champ: string, message
       "Une prestation gratuite n’a pas de prix. Videz le montant, ou indiquez que la prestation est payante.",
     );
   }
-  if (!valeurs.gratuit && valeurs.prix_cents === null) {
-    signaler(
-      "prix_cents",
-      "Une prestation payante doit avoir un prix : un montant absent produirait une demande traitée comme gratuite, et l’agence travaillerait sans avoir été payée.",
-    );
+  if (valeurs.is_site_creation && valeurs.prix_cents === null) {
+    signaler("prix_cents", "La création d’un site exige un prix fixe.");
   }
   if (valeurs.gratuit && valeurs.billing_plan_id !== null) {
     signaler(
@@ -626,7 +623,7 @@ function refusDeLaBase(erreur: ErreurBase, parDefaut: string): { statut: number;
     if (detail.includes("agency_service_prix_coherent")) {
       return {
         statut: 409,
-        message: "Une prestation gratuite n’a pas de prix, une prestation payante en a un, strictement positif.",
+        message: "Une prestation gratuite n’a pas de prix ; une prestation payante peut être tarifée ou proposée sur devis.",
         champ: "prix_cents",
       };
     }

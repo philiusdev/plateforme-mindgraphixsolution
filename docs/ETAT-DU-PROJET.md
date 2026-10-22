@@ -143,6 +143,7 @@ base permet de confirmer les migrations réellement appliquées.
 | `202610070010` | `formation_initiale_apres_creation_payee` | règle historique de formation initiale après achat de création, remplacée par `202610210001` |
 | `202610190001` | `briefs_sans_email` | rend facultatifs l’e-mail des prospects et celui des demandes agence transférées |
 | `202610210001` | `formation_incluse_abonnement_actif` | inclut une formation par site sous abonnement actif ; les demandes suivantes restent payantes |
+| `202610220001` | `catalogue_prestations_sur_devis` | publie les services communs sur devis, conserve la formation incluse sous abonnement puis sur devis, et aligne les offres marketing |
 
 **`202609290009` n'existe pas dans l'historique du dépôt.** Le vérificateur
 consigne ce numéro comme migration préparée puis abandonnée avant livraison ;
@@ -188,8 +189,10 @@ Les migrations nécessaires ont été rejouées uniquement dans une copie jetabl
 les régressions SQL y ont réussi, puis cette copie a été supprimée. La base
 locale d’origine n’a pas été réparée ni modifiée.
 
-Le contrôle de production confirme l’alignement de la migration attendue
-`202610210001`. La sonde est un contrôle de disponibilité, pas un test de chaque
+Le dernier contrôle de production confirme l’alignement de la migration attendue
+`202610210001`. La migration `202610220001` est en attente d’application
+explicite : le prochain déploiement applicatif qui l’exige doit être précédé par
+son application via le workflow protégé. La sonde est un contrôle de disponibilité, pas un test de chaque
 fonction d’administration : les notifications, les intégrations GitHub/Vercel
 et les parcours avec rôle doivent toujours être vérifiés dans une session
 autorisée.
