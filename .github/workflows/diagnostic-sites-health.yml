@@ -54,10 +54,7 @@ jobs:
           v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
           if [ -n "$v4" ]; then export PGHOSTADDR="$v4"; fi
 
-          {
-            echo "### Sites surveillés (hôtes uniquement)"
-            echo '```'
-            psql -v ON_ERROR_STOP=1 -AtF $'\t' <<'SQL'
+          sites="$(psql -v ON_ERROR_STOP=1 -AtF $'\t' <<'SQL'
           select id,
                  regexp_replace(url, '^https?://([^/:]+).*$', '\1', 'i'),
                  case reachable when true then 'joignable' when false then 'injoignable' else 'inconnu' end,
@@ -65,5 +62,11 @@ jobs:
             from public.sites
            order by id;
           SQL
+          )"
+          printf 'Sites surveillés (UUID, hôte, dernier état, dernière mesure) :\n%s\n' "$sites"
+          {
+            echo "### Sites surveillés (hôtes uniquement)"
+            echo '```'
+            printf '%s\n' "$sites"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
