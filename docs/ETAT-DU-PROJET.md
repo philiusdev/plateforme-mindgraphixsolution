@@ -332,21 +332,24 @@ est entièrement côté nom de domaine : enregistrer `mindgraphix.bf` ou
 pointer le SMTP du projet sur `smtp.resend.com`. Aucun domaine n'est enregistré
 à ce jour.
 
-### 2. Royal Shop n'a jamais été exercé
+### 2. Parcours d'achat Royal Shop à exercer lors de la première commande
 
-Zéro commande, zéro client en base. Le rattachement automatique y est installé
-mais n'a pas tourné une seule fois. Les commandes de la base sont toutes à
-Faso Mode.
+Au dernier contrôle, la base Royal Shop ne contenait aucune commande ni aucun
+client. Le rattachement automatique est installé, mais n'a pas encore été
+exercé par une vraie commande. Aucun achat fictif n'a été créé en production :
+le premier parcours réel devra confirmer la commande, son rattachement et le
+suivi client.
 
 ### 3. Connexion par e-mail
 
 Le modèle de connexion MGS est livré dans
 `supabase/templates/magic_link.html`, avec son sujet dans `supabase/config.toml`.
 Il est publié sur le projet commun `cfzkeffycmwcigznmjgj` et contient le lien à
-usage unique ainsi que le code OTP. La réception d'un vrai courriel reste à
-confirmer. Faso Mode utilise aussi ce backend commun : Supabase Auth n'a qu'un
-modèle Magic Link par projet, donc son modèle Faso Mode ne peut pas être activé
-indépendamment sans un mécanisme d'envoi dédié ou un projet Auth séparé.
+usage unique ainsi que le code OTP. L'utilisateur a confirmé la réception et
+l'ouverture du courriel MGS, ainsi que la connexion Faso Mode par e-mail. Les
+modèles propres à Faso Mode, Royal Shop et MGS sont rendus par le hook
+`auth-send-email` selon l'URL de retour et la table `auth_email_branding`, plutôt
+que par le modèle global unique de Supabase Auth.
 
 Faso Mode utilise maintenant l'e-mail uniquement : le client reçoit le code OTP
 et le lien de connexion dans le même message, sans parcours de connexion par
@@ -358,24 +361,26 @@ La console MGS accepte uniquement le lien par e-mail, et l'adresse doit d'abord
 est refusée ; une panne du registre échoue fermée, sans compte de secours par
 variable d'environnement.
 
-### 4. Le contrat partagé est recopié, mais toujours à la main
+### 4. Le contrat partagé est synchronisé, mais toujours recopié à la main
 
-**Ce point n'est plus bloquant.** La copie a été refaite, et l'écart est nul.
+**Toutes les copies sont synchronisées après la mise à jour « Sur devis ».**
 
 `lib/agency-shared-contract.ts` est bien la source unique du vocabulaire entre
 la plateforme, les sites et le connecteur MGS. Elle est recopiée **verbatim**
-dans les trois dépôts clients, à `lib/agency/contrat-partage.ts` : un bandeau de
-21 lignes, puis l'original au caractère près. Le bandeau lui-même donne la
-procédure (`sed -n '1,21p'` puis concaténation de l'original).
+dans quatre dépôts clients, à `lib/agency/contrat-partage.ts` : un bandeau de
+21 lignes, puis l'original au caractère près. Les quatre changements de prix
+ont été fusionnés dans le connecteur, le template, la vitrine et Royal Shop ;
+les comparaisons sont maintenant vides.
 
-Vérifié sur les quatre fichiers, ce jour :
+Vérifié après intégration :
 
 | Fichier | Lignes | Écart avec l'original |
 |---|---|---|
-| `mgs-agency-connector/lib/agency/contrat-partage.ts` | 2011 | **0** |
-| `template-boutique-mgs/lib/agency/contrat-partage.ts` | 2011 | **0** |
-| `site-vitrine-mindgraphixsolution/lib/agency/contrat-partage.ts` | 2011 | **0** |
-| `lib/agency-shared-contract.ts` (l'original) | 1990 | — |
+| `mgs-agency-connector/lib/agency/contrat-partage.ts` | 2139 | **0** |
+| `template-boutique-mgs/lib/agency/contrat-partage.ts` | 2139 | **0** |
+| `site-vitrine-mindgraphixsolution/lib/agency/contrat-partage.ts` | 2139 | **0** |
+| `friperie-app/lib/agency/contrat-partage.ts` | 2139 | **0** |
+| `plateforme-mindgraphixsolution/lib/agency-shared-contract.ts` (source) | 2118 | — |
 
 ```bash
 # depuis la racine d'un dépôt client
@@ -393,19 +398,27 @@ l.27-31).
 
 Ce qui reste vrai, et qui ne s'arrangera pas tout seul : la recopie est
 manuelle. Rien ne la déclenche, et le `README.md:47` le dit. Toute
-modification de l'original doit donc être suivie de la recopie dans les trois
-dépôts, sinon la plateforme et les sites répondront sur deux contrats
+modification de l'original doit donc être suivie de la recopie dans les quatre
+dépôts clients, sinon la plateforme et les sites répondront sur deux contrats
 différents. Le `diff` ci-dessus est le seul contrôle ; il n'est pas dans la CI.
 
-### 5. L'écran de configuration de l'agence est trop gros pour être sûr
+### 5. Le centre de contrôle a été vérifié ; la séparation des fichiers reste un suivi technique
 
-`components/admin-agency-config.tsx` fait plus de 1400 lignes : identité,
-bouton flottant, aperçu, catalogue des prestations, brouillon, suppression
-protégée. Il fonctionne et il est vérifié par le typage et le lint, mais chaque
-correctif impose de relire 1400 lignes pour être sûr de ne rien casser. Le
-découpage en sous-composants — identité, bouton, catalogue — n'a pas été fait
-volontairement, par prudence : à l'aveugle, une refonte de cette taille fait plus de
-dégâts qu'elle n'en corrige.
+Les parcours de navigation du tableau de bord sont répartis entre
+`admin-dashboard.tsx` et `components/admin/` : onglets filtrés par rôle,
+chargement différé, squelettes, rafraîchissement, annulation des lectures et
+erreurs visibles. La configuration agence distingue les erreurs de chargement,
+les erreurs de champ et les échecs d'enregistrement/relecture ; en cas de
+relecture impossible, elle efface les anciennes valeurs et propose d'actualiser.
+Les offres ont une écriture séparée et explicite, et le catalogue des prestations
+est administrable depuis « Mon agence ». Les builds, le typage, les lint et les
+régressions ciblées ont réussi ; l'utilisateur a confirmé ses parcours de
+connexion, d'espace client et de messagerie en production.
+
+`admin-agency-config.tsx` reste un grand module (1 426 lignes). Le découper
+sans tests d'interface ciblés ne corrigerait pas un défaut constaté et ajouterait
+du risque ; cette amélioration de maintenabilité n'est pas un blocage de
+lancement.
 
 ## L'agence commune, où elle en est
 
@@ -492,8 +505,11 @@ l’utilisateur a confirmé un échange complet avec des comptes de test.
 - [x] Créer et activer les modèles de connexion dédiés à Faso Mode, Royal Shop
   et MGS via le hook `auth-send-email` et les modèles de `auth_email_branding`.
   Les réglages SMTP n’ont pas été modifiés par cette vérification.
-- [ ] Diagnostiquer les URLs de redirection Supabase Auth et la configuration
-  Expo de Faso Mode sur web et mobile ; vérifier le retour OTP/lien en production.
+- [x] Diagnostiquer les URLs de redirection Supabase Auth de Faso Mode sur web
+  et mobile : le workflow en lecture seule
+  `39771466148` confirme l'allowlist du callback web Vercel et de
+  `fasomode://auth/callback`, avec son motif de paramètres. Les tests du callback
+  et le typecheck passent ; le parcours e-mail a été confirmé par l'utilisateur.
 - [x] Corriger le retour de lien Faso Mode : l'Edge Function utilise un client
   serveur sans stockage PKCE partagé ; le callback accepte maintenant les jetons
   de session du fragment comme les retours PKCE.
@@ -532,13 +548,13 @@ l’utilisateur a confirmé un échange complet avec des comptes de test.
   comme création de site ; une seule demande incluse est accordée par site,
   les renouvellements gardent le tarif payant configuré.
 - [x] Appliquer et tester la migration `202610070010`.
-- [ ] Configurer dans « Mon agence » les prestations utilisées pour les
-  demandes formelles. Les offres marketing affichées ont été confirmées en
-  production, mais le catalogue distinct `agency_services` reste à contrôler :
-  tant qu’une prestation de formation n’y est pas publiée, le droit automatique
-  de formation ne s’applique pas au parcours de demande formelle.
-- [ ] Harmoniser le catalogue marketing et les demandes de prestations
-  `agency_services` : ils restent deux catalogues distincts.
+- [x] Publier dans `agency_services` la formation, les flyers et l'application
+  mobile. La migration `202610220001` a été appliquée et son test SQL vérifie
+  que la première formation reste incluse sous abonnement actif et que le
+  renouvellement reste un devis payant.
+- [x] Aligner les offres marketing et les demandes formelles : mêmes titres et
+  descriptions ; formation incluse puis renouvellement sur devis ; flyers et
+  application mobile sur devis. Aucun tarif arbitraire n'a été ajouté.
 
 ### Agence, console et cohérence
 
@@ -555,8 +571,10 @@ l’utilisateur a confirmé un échange complet avec des comptes de test.
   d'un devis clôt la demande en `refusee`.
 - [x] Aligner la version attendue par `/api/health` sur la dernière migration
   (`202610070010`) et vérifier la sonde après déploiement.
-- [ ] Améliorer le centre de contrôle : cohérence des données, navigation,
-  états de chargement/erreur et gestion de bout en bout des offres/services.
+- [x] Vérifier et compléter le centre de contrôle : validation prix fixe/sur
+  devis/gratuit, cohérence de l'éligibilité à la formation, retours de chargement
+  et d'erreur, édition des offres et services, puis vérification de la migration
+  et de la santé en production.
 - [x] Ajouter et déployer la conversation agence ↔ client dans la file des
   demandes du centre de contrôle et dans les sites connectés. Les routes
   vérifient la portée, les messages sont validés et leur écriture est atomique
