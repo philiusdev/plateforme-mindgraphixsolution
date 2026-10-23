@@ -13,6 +13,7 @@ import {
 } from "@/components/ui";
 
 import styles from "./admin-journal.module.css";
+import { exporterListeCsv } from "./admin/export-csv";
 
 /**
  * Journal des actions d'administration : ce qui a ete fait, par qui, et ce que
@@ -145,6 +146,7 @@ const LIBELLES_ACTION: Record<string, string> = {
   espace_suspendu: "Espace suspendu",
   espace_reactive: "Espace réactivé",
   site_renomme: "Site renommé",
+  site_expiration_domaine_modifiee: "Échéance du domaine modifiée",
   enregistrement_modifie: "Enregistrement modifié",
   demande_statut_changee: "Statut de demande de devis modifié",
   ticket_statut_change: "Statut de ticket modifié",
@@ -468,6 +470,29 @@ export function AdminJournal() {
   const pagination = reponse?.pagination ?? { page: 1, taille: TAILLE_PAR_DEFAUT, total: 0, pages: 1, total_exact: false };
   const entrees = reponse?.entrees ?? [];
 
+  /** Exporte les metadonnees et changements visibles, jamais le detail brut. */
+  function exporterJournal() {
+    if (!aJour || erreurCourante || !entrees.length) return;
+    exporterListeCsv(
+      `journal-administration-page-${pagination.page}`,
+      ["Date", "Acteur", "Action", "Cible", "Identifiant cible", "Changements"],
+      entrees.map((entree) => {
+        const changements = difference(entree.avant, entree.apres)
+          .filter((champ) => champ.change)
+          .map((champ) => `${champ.libelle} : ${champ.avant} → ${champ.apres}`)
+          .join(" · ");
+        return [
+          dateLisible(entree.at),
+          entree.acteur,
+          libelleAction(entree.action),
+          libelleCible(entree.cible),
+          entree.cible_id ?? "",
+          changements || (entree.apres === null && entree.avant ? "Supprimé." : "Aucun changement de valeur."),
+        ];
+      }),
+    );
+  }
+
   const filtresActifs = Object.values(filtres).some((valeur) => valeur.trim() !== "");
 
   // Le ton de la pastille d'action : une radiation et une inscription ne se
@@ -640,6 +665,13 @@ export function AdminJournal() {
             setTentative((courante) => courante + 1);
           }}>
           {chargement ? "Actualisation…" : "Actualiser"}
+        </button>
+        <button
+          type="button"
+          className="ui-bouton-fantome"
+          disabled={chargement || Boolean(erreurCourante) || !entrees.length || !aJour}
+          onClick={exporterJournal}>
+          Exporter cette page en CSV ({aJour ? entrees.length : 0})
         </button>
       </form>
 

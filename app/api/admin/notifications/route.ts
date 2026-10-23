@@ -131,6 +131,74 @@ async function lireAlertes(role: NiveauAdministration): Promise<Notification[] |
     })());
   }
 
+  if (roleAutorisePermission(role, "sites.view")) {
+    requetes.push((async () => {
+      const aujourdHui = new Date().toISOString().slice(0, 10);
+      const limiteProche = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const [expirees, prochaines, injoignables] = await Promise.all([
+        admin
+          .from("sites")
+          .select("id,name,domain_expires_at")
+          .lt("domain_expires_at", aujourdHui)
+          .order("domain_expires_at", { ascending: false })
+          .limit(25),
+        admin
+          .from("sites")
+          .select("id,name,domain_expires_at")
+          .gte("domain_expires_at", aujourdHui)
+          .lte("domain_expires_at", limiteProche)
+          .order("domain_expires_at", { ascending: true })
+          .limit(25),
+        admin
+          .from("sites")
+          .select("id,name,probed_at")
+          .not("url", "is", null)
+          .not("probed_at", "is", null)
+          .eq("reachable", false)
+          .order("probed_at", { ascending: false })
+          .limit(50),
+      ]);
+      if (expirees.error || prochaines.error || injoignables.error) {
+        const error = expirees.error ?? prochaines.error ?? injoignables.error;
+        erreurSource = { source: "disponibilité et échéances des sites", code: error?.code };
+        return;
+      }
+      const domaines = [...(expirees.data ?? []), ...(prochaines.data ?? [])];
+      for (const site of domaines) {
+        if (!site.domain_expires_at) continue;
+        const dateLisible = new Intl.DateTimeFormat("fr-FR", {
+          dateStyle: "medium",
+          timeZone: "UTC",
+        }).format(new Date(`${site.domain_expires_at}T00:00:00Z`));
+        alertes.push({
+          key: `domain:${site.id}:${site.domain_expires_at}`,
+          category: "development",
+          title: site.domain_expires_at < aujourdHui ? "Domaine expiré" : "Renouvellement du domaine à prévoir",
+          detail: `${site.name} · échéance le ${dateLisible}`,
+          occurred_at: `${site.domain_expires_at}T12:00:00.000Z`,
+          tab: "sites",
+        });
+      }
+      for (const site of injoignables.data ?? []) {
+        if (!site.probed_at) continue;
+        const testLisible = new Intl.DateTimeFormat("fr-FR", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(new Date(site.probed_at));
+        alertes.push({
+          // Une cle stable evite de recreer une alerte non lue a chaque sonde
+          // tant que le meme site reste injoignable.
+          key: `site-unreachable:${site.id}`,
+          category: "development",
+          title: "Site injoignable",
+          detail: `${site.name} · dernier test le ${testLisible}`,
+          occurred_at: site.probed_at,
+          tab: "sites",
+        });
+      }
+    })());
+  }
+
   await Promise.all(requetes);
   if (erreurSource) {
     console.error("[mgs-notifications] Source d’alertes indisponible.", erreurSource);

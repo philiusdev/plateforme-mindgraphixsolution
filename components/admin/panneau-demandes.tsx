@@ -13,6 +13,7 @@ import { useState, type ReactNode } from "react";
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, nombre } from "./affichage";
+import { exporterListeCsv } from "./export-csv";
 import {
   bornerRecherche,
   ETIQUETTE_CATEGORIE_TICKET,
@@ -141,6 +142,52 @@ export function PanneauDemandes({
   const [espacesParDemande, setEspacesParDemande] = useState<Record<string, string>>({});
   const [ticketsModifies, setTicketsModifies] = useState<Record<string, { priority: Ticket["priority"]; assignedTo: string }>>({});
 
+  /**
+   * Les deux exports, sur les memes lignes que l'ecran.
+   *
+   * Un export porte la page affichee, filtree comme l'ecran : exporter la file
+   * entiere exigerait une lecture serveur que cette page ne fait pas, et un
+   * CSV qui ne correspond pas a ce que l'operateur vient de voir est un CSV
+   * dont on se mefie.
+   */
+  function exporterDevis() {
+    if (!devisAffiches.length) return;
+    exporterListeCsv(
+      `devis-page-${devisPagination.page}`,
+      ["Nom", "Email", "Téléphone", "Statut", "Reçue le", "Dernier suivi", "Message", "Transférée à l’agence"],
+      devisAffiches.map((devis) => [
+        devis.name,
+        devis.email ?? "",
+        devis.phone ?? "",
+        ETIQUETTE_STATUT_DEVIS[devis.status] ?? devis.status,
+        devis.created_at,
+        devis.updated_at,
+        devis.message,
+        devis.agency_request_id ? "oui" : "non",
+      ]),
+    );
+  }
+
+  function exporterTickets() {
+    if (!ticketsAffiches.length) return;
+    exporterListeCsv(
+      `tickets-page-${ticketsPagination.page}`,
+      ["Sujet", "Site", "Catégorie", "Statut", "Priorité", "Responsable", "Demandeur", "Email", "Créé le", "Message"],
+      ticketsAffiches.map((ticket) => [
+        ticket.subject,
+        ticket.site_name,
+        ETIQUETTE_CATEGORIE_TICKET[ticket.category] ?? ticket.category,
+        ETIQUETTE_STATUT_TICKET[ticket.status] ?? ticket.status,
+        ETIQUETTE_PRIORITE_TICKET[ticket.priority],
+        ticket.assigned_to ?? "",
+        ticket.requester_name,
+        ticket.requester_email,
+        ticket.created_at,
+        ticket.message,
+      ]),
+    );
+  }
+
   return (
     <SuiviDossiers type="lead" ids={devis.map((ligne) => ligne.id)}>
     <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
@@ -199,6 +246,13 @@ export function PanneauDemandes({
                 Les demandes actives sont conservées jusqu’à leur clôture. Une demande clôturée sans contrat
                 est supprimée après 24 mois sans suivi enregistré; « Converti en contrat » l’exclut de cette purge.
               </p>
+              <button
+                className="ui-bouton-fantome"
+                type="button"
+                disabled={!devisAffiches.length || chargement}
+                onClick={exporterDevis}>
+                Exporter cette page en CSV ({devisAffiches.length})
+              </button>
             </>
           }>
         {devisAffiches.map((devis) => (
@@ -317,6 +371,13 @@ export function PanneauDemandes({
               libelleTotal="tickets clients"
             />
             <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux rôles owner, administrator et support actifs.</p>
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              disabled={!ticketsAffiches.length || chargement}
+              onClick={exporterTickets}>
+              Exporter cette page en CSV ({ticketsAffiches.length})
+            </button>
           </>
         }>
         <div className={styles.filtresBoite} aria-label="Filtres des tickets affichés">

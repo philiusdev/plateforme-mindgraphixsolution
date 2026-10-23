@@ -98,7 +98,7 @@ ne certifient donc pas une disponibilité actuelle.
 | Connecteur agence (Système A) | dépôt à part | installé dans le template et Royal Shop, contrat à recopier (voir plus bas) |
 | Agence commune | même projet, onglet « Mon agence » | identité, bouton flottant, prestations et offres administrables depuis le tableau de bord |
 | Design streetwear | site vitrine + cerveau | poussé |
-| Console d'administration | onglets « Centre de contrôle » | **refaite pour l'échelle** : tri et pagination sur toutes les listes, recherche globale, journal d'administration, registre des comptes, écritures transactionnelles. Le découpage est dans `components/admin/` et `components/ui/` |
+| Console d'administration | onglets « Centre de contrôle » | **refaite pour l'échelle** : tri et pagination sur les listes, recherche globale, recherche et filtre par rôle dans le registre MGS, raccourcis clavier et aide intégrée, onglet actif conservé dans l'adresse et lien de section copiable, alertes non lues dans le titre du navigateur, indicateur hors ligne, mesures de sites détaillées et filtrables, indication hors ligne, actualisation automatique activable et mémorisée, vues locales enregistrables, notifications suivies avec préférences personnelles par catégorie et filtre local par catégorie ou non-lues, suivi des échéances de domaines avec alertes à 30 jours, alertes de sites injoignables avec date du dernier test, exports CSV des pages de boutiques, commerce, demandes, tickets, activité client, membres et historique d'administration, écritures transactionnelles. Le découpage est dans `components/admin/` et `components/ui/` |
 
 ### Jalons de migration consignés précédemment (liste non exhaustive)
 
@@ -177,10 +177,11 @@ La sonde du 22 octobre 2026 à 10:44 UTC confirme `status: ok`, sans migration
 attendue en retard. Les contrôles antérieurs sur les migrations
 `202610180006` à `202610180008` ne décrivent donc plus l’état de production.
 L’interface de notifications reste à vérifier dans une session administrateur ;
-ne pas déduire son fonctionnement de la seule santé du schéma.
-Les alertes actuellement prévues sont dérivées des tickets urgents/élevés
-ouverts, des factures échues et des états de déploiement en échec; les
-expirations de domaines et l’envoi d’e-mails ne sont pas suivis par ce centre.
+ne pas déduire son fonctionnement de la seule santé du schéma. À la date de
+cet audit, les alertes couvraient les tickets urgents ou élevés, les factures
+échues et les déploiements en échec. Le travail local ajoute désormais le suivi
+des échéances de domaines et les alertes sur les sites injoignables. La migration
+`202610230001` doit être appliquée avant d’activer les échéances en production.
 
 La base locale `fasomode-supabase-test` présentait un décalage : son registre
 annonçait `202610180008`, mais la contrainte des rôles acceptait encore les

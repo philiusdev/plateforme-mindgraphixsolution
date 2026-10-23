@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
+import { exporterListeCsv } from "./export-csv";
 import { TAILLES_PAGE, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
@@ -173,6 +174,22 @@ export function PanneauAdmins({
         .some((valeur) => valeur?.toLowerCase().includes(terme)),
     );
   }, [membresActifs, rechercheMembres]);
+
+  /** Exporte uniquement les membres actuellement visibles dans ce registre. */
+  function exporterMembres() {
+    if (!espaceActif || !membresFiltres.length) return;
+    exporterListeCsv(
+      `membres-espace-page-${pageMembres}`,
+      ["Espace", "E-mail", "Identité", "Droit", "Depuis le"],
+      membresFiltres.map((membre) => [
+        espaceActif.name,
+        membre.email ?? "",
+        libelleMembre(membre).principal,
+        droitMembre(membre),
+        displayDate(membre.joined_at),
+      ]),
+    );
+  }
 
   /** Retirer quelqu'un demande confirmation : l'acces disparait, la personne ne le saura pas. */
   function demanderRetrait(espace: Tenant, membre: Membre) {
@@ -328,6 +345,16 @@ export function PanneauAdmins({
               />
             </label>
           )}
+
+          {paginationMembres && paginationMembres.total > 0 ? (
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              disabled={!membresFiltres.length || chargementMembres || Boolean(messageErreurMembres)}
+              onClick={exporterMembres}>
+              Exporter les membres affichés en CSV ({membresFiltres.length})
+            </button>
+          ) : null}
 
           {chargementMembres ? (
             <p className="muted" role="status">Chargement des membres…</p>

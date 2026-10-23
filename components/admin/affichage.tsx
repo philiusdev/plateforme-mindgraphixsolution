@@ -18,8 +18,33 @@ import { Badge, type Ton } from "@/components/ui";
 import type { Membre, Mesures, Site } from "./contrat";
 
 const FORMAT_DATE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const FORMAT_DATE_SEULE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" });
 
 export function displayDate(value: string | null) {
+  return value ? FORMAT_DATE.format(new Date(value)) : "Jamais";
+}
+
+/** Formate une date sans heure, pour une echeance stockee en type SQL `date`. */
+export function displayDateSeule(value: string | null) {
+  return value ? FORMAT_DATE_SEULE.format(new Date(`${value}T00:00:00Z`)) : "Non renseignée";
+}
+
+/** Donne une alerte de renouvellement selon le jour local de l'administrateur. */
+export function badgeExpirationDomaine(value: string | null) {
+  if (!value) return <Badge>Non renseignée</Badge>;
+  const [annee, mois, jour] = value.split("-").map(Number);
+  const maintenant = new Date();
+  const aujourdHui = Date.UTC(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate());
+  const echeance = Date.UTC(annee, mois - 1, jour);
+  const jours = Math.round((echeance - aujourdHui) / 86_400_000);
+  if (jours < 0) return <Badge ton="rouge">Échue depuis {Math.abs(jours)} j</Badge>;
+  if (jours === 0) return <Badge ton="orange">Échéance aujourd’hui</Badge>;
+  if (jours <= 30) return <Badge ton="orange">À renouveler sous {jours} j</Badge>;
+  return <Badge ton="vert">À jour</Badge>;
+}
+
+/** La meme horloge, pour dater une lecture : « dernier relevé le … ». */
+export function displayHorodatage(value: string | null) {
   return value ? FORMAT_DATE.format(new Date(value)) : "Jamais";
 }
 

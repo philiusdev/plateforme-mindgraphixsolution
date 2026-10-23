@@ -18,7 +18,7 @@
  * panneaux.
  */
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import type { Tab } from "./contrat";
 
@@ -63,6 +63,173 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   email_templates: null,
   registre: null,
 };
+
+/* ========================================================================= *
+ * LES RACCOURCIS D'ONGLET
+ * ========================================================================= */
+
+/**
+ * La position d'un onglet vise par « Alt + 1 » a « Alt + 9 ».
+ *
+ * La position est zero-basee : « Alt + 1 » vise le PREMIER onglet visible, pas
+ * l'onglet qui l'annoncerait. Les onglets visibles sont la verite de la
+ * navigation, pas ceux declares : un role restreint voit une liste plus
+ * courte, et le raccourci doit suivre la liste qu'il affiche.
+ *
+ * La lettre porte par `code`, et non par `key` : la seule facon d'etre
+ * independante de la disposition. Sur un clavier AZERTY, la touche du chiffre
+ * 1 sans Maj produit `&`, et sur macOS Alt+1 produit `i` : ni l'un ni l'autre
+ * ne dit « chiffre un ». `Digit1` le dit toujours, quel que soit le clavier.
+ * `null` pour chaque code qui ne vise pas un onglet.
+ */
+export function positionRaccourciOnglet(code: string): number | null {
+  const chiffre = /^Digit([1-9])$/.exec(code)?.[1];
+  return chiffre === undefined ? null : Number(chiffre) - 1;
+}
+
+/** Le raccourci, tel qu'un titre de bouton le nomme. */
+export function hintRaccourciOnglet(position: number): string | null {
+  return position < 9 ? `Alt+${position + 1}` : null;
+}
+
+/**
+ * Les raccourcis d'onglet, poses une fois pour la console.
+ *
+ * `visibles` est le jeu reellement affiche : le raccourci ne saute PAS au
+ * dixieme onglet quand il n'en voit que sept. `preventDefault` evite qu'un
+ * navigateur attribue « Alt + chiffre » a autre chose, et la garde
+ * `saisieEnCours` evite qu'un trappeur de special caractere tape dans un champ
+ * fasse bouger la console : sur macOS, Option+1 dans un champ ecrit un
+ * caractere, et quitter le champ serait un vol de saisie.
+ */
+export function useRaccourcisOnglets<Onglet extends string>(
+  visibles: readonly { id: Onglet }[],
+  onChange: (onglet: Onglet) => void,
+) {
+  useEffect(() => {
+    function surTouche(evenement: KeyboardEvent) {
+      if (!evenement.altKey || evenement.ctrlKey || evenement.metaKey) return;
+      // AltGr produit Ctrl+Alt sur Windows, deja exclu ci-dessus : le reste du
+      // clavier tape ses caracteres normalement dans un champ.
+      if (saisieEnCours(evenement.target)) return;
+      const position = positionRaccourciOnglet(evenement.code);
+      if (position === null) return;
+      const cible = visibles[position];
+      if (!cible) return;
+      evenement.preventDefault();
+      onChange(cible.id);
+    }
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [visibles, onChange]);
+}
+
+/* ========================================================================= *
+ * L'AIDE DES RACCOURCIS
+ * ========================================================================= */
+
+/**
+ * La touche qui demande l'aide.
+ *
+ * « ? » est le caractere produit par `Maj + /` sur un clavier QWERTY et par la
+ * touche dediee sur un clavier AZERTY ; `key` porte le caractere final, donc
+ * cette regle suit les deux dispositions sans connaitre leur geometrie.
+ *
+ * Les modificateurs de commande sont exclus : `Ctrl + ?` et `Cmd + ?` sont des
+ * raccourcis de navigateur ou de systeme, pas une demande d'aide de la console.
+ */
+export function estToucheAide(touche: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return touche.key === "?" && !touche.ctrlKey && !touche.metaKey && !touche.altKey;
+}
+
+/**
+ * « ? » ouvre l'aide, sauf pendant une saisie.
+ *
+ * La garde de saisie est la meme que pour les raccourcis d'onglet : dans un
+ * message d'annonce, « ? » est un point d'interrogation, pas une commande. Le
+ * bouton de l'entete reste disponible pour les personnes qui ne connaissent pas
+ * la touche, et c'est lui qui rend le raccourci decouvrable.
+ */
+export function useRaccourciAide(onAide: () => void) {
+  useEffect(() => {
+    function surTouche(evenement: KeyboardEvent) {
+      if (!estToucheAide(evenement)) return;
+      if (saisieEnCours(evenement.target)) return;
+      evenement.preventDefault();
+      onAide();
+    }
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [onAide]);
+}
+
+/** Vrai quand une boite modale capture deja le clavier. */
+export function dialogueModalOuvert(): boolean {
+  return Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+}
+
+/* ========================================================================= *
+ * LE RACCOURCI D'ACTUALISATION
+ * ========================================================================= */
+
+/**
+ * « R » relit l'onglet ouvert.
+ *
+ * L'actualisation est le geste le plus repete de la console : le bouton est la,
+ * mais revenir a la souris pour verifier un chiffre coupe une lecture en cours.
+ * La touche porte sur `key` et non sur `code`, comme « ? » : elle suit la
+ * disposition du clavier et se lit « r » sur AZERTY comme sur QWERTY.
+ *
+ * Maj est exclue : « Maj + R » est une lettre majuscule, pas une commande, et
+ * les modificateurs de commande sont laisses au navigateur. La repetition de
+ * touche est ignoree : une touche maintenue ne doit pas enchainer les lectures.
+ */
+export function estToucheActualiser(touche: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}): boolean {
+  return touche.key.toLowerCase() === "r"
+    && !touche.ctrlKey
+    && !touche.metaKey
+    && !touche.altKey
+    && !touche.shiftKey;
+}
+
+/**
+ * Pose « R », et se met en pause pendant une saisie, une modale ou une lecture.
+ *
+ * `actif` vient du parent : une relecture deja en vol, une ecriture ou une
+ * confirmation ouverte rendent la touche sans effet. Le rappel vit dans une
+ * reference pour que l'ecouteur ne se reinstalle pas a chaque rendu.
+ */
+export function useRaccourciActualiser(onActualiser: () => void, actif = true) {
+  const rappel = useRef(onActualiser);
+  useEffect(() => {
+    rappel.current = onActualiser;
+  }, [onActualiser]);
+
+  useEffect(() => {
+    if (!actif) return;
+    function surTouche(evenement: KeyboardEvent) {
+      if (evenement.repeat) return;
+      if (!estToucheActualiser(evenement)) return;
+      if (saisieEnCours(evenement.target)) return;
+      if (dialogueModalOuvert()) return;
+      evenement.preventDefault();
+      rappel.current();
+    }
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [actif]);
+}
 
 /**
  * Vrai quand la frappe en cours doit rester dans son champ.

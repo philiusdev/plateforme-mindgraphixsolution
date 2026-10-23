@@ -20,6 +20,7 @@
 import { EtatVide, Pagination } from "@/components/ui";
 
 import styles from "../admin-dashboard.module.css";
+import { exporterListeCsv } from "./export-csv";
 import { nombre } from "./affichage";
 import { TAILLES_PAGE, type Commerce, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
@@ -41,6 +42,16 @@ export function PanneauCommerce({
   chargement: boolean;
   busy: boolean;
 }) {
+  /** Exporte les boutiques de la page courante, avec leurs compteurs. */
+  function exporterCsv() {
+    if (!boutiques.length) return;
+    exporterListeCsv(
+      `activite-boutiques-page-${pagination.page}`,
+      ["Nom", "Identifiant", "Produits", "Commandes"],
+      boutiques.map((boutique) => [boutique.name, boutique.slug, boutique.products, boutique.orders]),
+    );
+  }
+
   return (
     <section className="panel">
       <div className="panel-heading">
@@ -48,6 +59,13 @@ export function PanneauCommerce({
           <h2>Activité des boutiques</h2>
           <p className="muted">Vue consolidée des catalogues et commandes du backend partagé.</p>
         </div>
+        <button
+          className="ui-bouton-fantome"
+          type="button"
+          disabled={!boutiques.length || chargement || busy}
+          onClick={exporterCsv}>
+          Exporter cette page en CSV ({boutiques.length})
+        </button>
       </div>
 
       <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} />
