@@ -53,6 +53,7 @@ export type Site = {
   tenant: { name: string; slug: string } | null;
   url: string | null;
   site_type: "boutique" | "vitrine" | "application" | "custom";
+  domain_expires_at: string | null;
   last_seen_at: string | null;
   template_version: string;
   joignable: "joignable" | "injoignable" | "inconnu";
@@ -318,6 +319,31 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
 
 /** Etat de la facturation, tant que la section n'a pas ete lue. */
 export type EtatFacturation = "inconnue" | "configuree" | "absente";
+
+/* ========================================================================= *
+ * L'ONGLET DANS L'ADRESSE
+ * ========================================================================= */
+
+/**
+ * L'onglet nomme par un fragment d'adresse, ou `null`.
+ *
+ * La console vit sur une seule route : sans le fragment, rafraichir la page
+ * ramenait toujours a l'accueil, et un lien envoye a un collegue ouvrait la vue
+ * d'ensemble au lieu du panneau dont on parlait. Le fragment est donc la seule
+ * partie de l'etat que l'adresse porte, et il ne nomme qu'un onglet — jamais un
+ * filtre ni une page : une liste paginee est une vue de travail, pas une
+ * adresse a partager.
+ *
+ * Un fragment inconnu (`#n-importe-quoi`) ne doit pas laisser l'ecran sans
+ * onglet : il est ignore et l'appelant garde son onglet par defaut. Le test
+ * porte sur `TABS`, la liste complete, et non sur les onglets visibles du role :
+ * un lien partage avec un collegue dont le role differe tombe alors sur son
+ * propre repli au lieu d'un 404 silencieux.
+ */
+export function ongletDepuisFragment(fragment: string): Tab | null {
+  const valeur = fragment.replace(/^#\/?/, "").trim();
+  return TABS.some((item) => item.id === valeur) ? (valeur as Tab) : null;
+}
 
 /* ========================================================================= *
  * LES BORNES

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { ROLES_REGISTRE_DISPONIBLES } from "@/lib/roles-administration";
 
+import { exporterListeCsv } from "./admin/export-csv";
 import styles from "./admin-registre.module.css";
 
 /**
@@ -126,6 +127,8 @@ type Administrateur = {
   created_at: string;
 };
 
+const ADMINISTRATEURS_VIDES: Administrateur[] = [];
+
 type Registre = {
   administrateurs: Administrateur[];
   roles: Niveau["valeur"][];
@@ -148,6 +151,11 @@ function dateFr(value: string): string {
 
 function nombreFr(valeur: number): string {
   return valeur.toLocaleString("fr-FR");
+}
+
+/** Normalise la recherche pour trouver un role meme sans ses accents. */
+function normaliserRecherche(valeur: string): string {
+  return valeur.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 /**
@@ -227,6 +235,8 @@ export function AdminRegistre() {
   const [rolesChoisis, setRolesChoisis] = useState<Record<string, Niveau["valeur"]>>({});
   const [aChangerRole, setAChangerRole] = useState<{ administrateur: Administrateur; niveau: Niveau } | null>(null);
   const [changementRoleEnCours, setChangementRoleEnCours] = useState(false);
+  const [rechercheRegistre, setRechercheRegistre] = useState("");
+  const [roleFiltre, setRoleFiltre] = useState("");
 
   const idFormulaire = useId();
 
@@ -384,8 +394,38 @@ export function AdminRegistre() {
     setMessages((courants) => courants.filter((message) => message.id !== id));
   }, []);
 
-  const administrateurs = registre?.administrateurs ?? [];
+  const administrateurs = registre?.administrateurs ?? ADMINISTRATEURS_VIDES;
   const proprietaires = registre?.proprietaires ?? 0;
+  const rolesFiltres = useMemo(
+    () => [...new Set(administrateurs.map((administrateur) => administrateur.role))].sort(),
+    [administrateurs],
+  );
+  const administrateursFiltres = useMemo(() => {
+    const recherche = normaliserRecherche(rechercheRegistre.trim());
+    return administrateurs.filter((administrateur) => {
+      if (roleFiltre && administrateur.role !== roleFiltre) return false;
+      if (!recherche) return true;
+      const libelleRole = niveauConnu(administrateur.role)?.libelle ?? administrateur.role;
+      return [administrateur.email, administrateur.role, libelleRole]
+        .some((valeur) => normaliserRecherche(valeur).includes(recherche));
+    });
+  }, [administrateurs, rechercheRegistre, roleFiltre]);
+
+  /** Exporte la liste filtree des comptes, avec le code et le libelle de leur role. */
+  function exporterRegistre() {
+    if (!administrateursFiltres.length) return;
+    exporterListeCsv(
+      "administrateurs-mgs",
+      ["Adresse e-mail", "Rôle", "Code du rôle", "Inscrit le", "Votre compte"],
+      administrateursFiltres.map((administrateur) => [
+        administrateur.email,
+        niveauConnu(administrateur.role)?.libelle ?? `Rôle inconnu : ${administrateur.role}`,
+        administrateur.role,
+        administrateur.created_at ? dateFr(administrateur.created_at) : "Date inconnue",
+        administrateur.email === registre?.moi ? "oui" : "non",
+      ]),
+    );
+  }
 
   /** L'ecran explique et anticipe les refus; la base reste l'autorite finale. */
   function retraitBloque(administrateur: Administrateur): boolean {
@@ -611,18 +651,66 @@ export function AdminRegistre() {
         </p>
       </form>
 
+      <div className={styles.filtresRegistre}>
+        <label className={styles.champFiltre} htmlFor={`${idFormulaire}-recherche-registre`}>
+          Rechercher un compte
+          <input
+            id={`${idFormulaire}-recherche-registre`}
+            type="search"
+            value={rechercheRegistre}
+            onChange={(evenement) => setRechercheRegistre(evenement.target.value)}
+            placeholder="E-mail ou niveau d’accès"
+            autoComplete="off"
+          />
+        </label>
+        <label className={styles.champFiltre} htmlFor={`${idFormulaire}-filtre-role`}>
+          Filtrer par rôle
+          <select
+            id={`${idFormulaire}-filtre-role`}
+            value={roleFiltre}
+            onChange={(evenement) => setRoleFiltre(evenement.target.value)}>
+            <option value="">Tous les rôles</option>
+            {rolesFiltres.map((valeur) => (
+              <option key={valeur} value={valeur}>
+                {niveauConnu(valeur)?.libelle ?? `Rôle inconnu : ${valeur}`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="ui-bouton-fantome"
+          type="button"
+          disabled={!registre || !administrateursFiltres.length || chargement}
+          onClick={exporterRegistre}>
+          Exporter les résultats CSV ({administrateursFiltres.length})
+        </button>
+      </div>
+
       {chargement && !registre ? (
         <Squelette lignes={4} colonnes={3} />
       ) : (
         <TableauDonnees
           colonnes={colonnes}
-          lignes={administrateurs}
+          lignes={administrateursFiltres}
           cleLigne={(administrateur) => administrateur.email}
           resume="comptes inscrits au registre des administrateurs">
           <EtatVide
-            titre="Registre vide"
-            description="Aucun compte inscrit. Tant que le registre est vide, personne ne peut administrer la plateforme."
-          />
+            titre={administrateurs.length ? "Aucun compte ne correspond à ces filtres." : "Registre vide"}
+            description={administrateurs.length
+              ? "Modifiez la recherche ou le rôle sélectionné pour retrouver un compte."
+              : "Aucun compte inscrit. Tant que le registre est vide, personne ne peut administrer la plateforme."}>
+            {administrateurs.length ? (
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => {
+                  setRechercheRegistre("");
+                  setRoleFiltre("");
+                }}>
+                Effacer la recherche et le filtre
+              </button>
+            ) : null}
+          </EtatVide>
         </TableauDonnees>
       )}
 

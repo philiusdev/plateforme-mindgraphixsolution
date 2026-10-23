@@ -2,7 +2,7 @@
 
 import { Confirmation, FileMessages } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "./admin-dashboard.module.css";
 import { AdminAgencyPanel } from "./admin-agency";
@@ -14,15 +14,32 @@ import { AdminSecurite } from "./admin-securite";
 import { AdminAuthEmailBranding } from "./admin-auth-email-branding";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
+import { AideRaccourcis } from "./admin/aide-raccourcis";
+import { GestionnaireVues } from "./admin/vues";
 import { CentreNotifications } from "./admin/centre-notifications";
 import { MenuCompte } from "./admin/menu-compte";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
-import { CHAMP_RECHERCHE_GLOBALE, useRaccourciRecherche } from "./admin/clavier";
+import {
+  ecrireAutoRelecture,
+  INTERVALLE_AUTO_S,
+  lireAutoRelecture,
+  useActualisationAutomatique,
+} from "./admin/actualisation";
+import { displayHorodatage } from "./admin/affichage";
+import {
+  CHAMP_RECHERCHE_GLOBALE,
+  dialogueModalOuvert,
+  useRaccourciActualiser,
+  useRaccourciAide,
+  useRaccourcisOnglets,
+  useRaccourciRecherche,
+} from "./admin/clavier";
 import {
   FILTRES_DEMANDES_DEFAUT,
   FILTRES_ESPACES_DEFAUT,
   FILTRES_SITES_DEFAUT,
   KINDS_CREATION_UNIQUE,
+  ongletDepuisFragment,
   SECTIONS_PAR_KIND,
   SECTIONS_PAR_ONGLET,
   TABS,
@@ -35,6 +52,8 @@ import {
 } from "./admin/contrat";
 import { bornerPage, demanderSections } from "./admin/donnees";
 import { patcherFiltres, useConfirmation, useFileMessages } from "./admin/etats";
+import { lienOnglet } from "./admin/liens";
+import { useEnLigne } from "./admin/reseau";
 import { NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
 import { PanneauAdmins } from "./admin/registre-admins";
 import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
@@ -43,6 +62,7 @@ import { PanneauDemandes } from "./admin/panneau-demandes";
 import { PanneauFacturation } from "./admin/panneau-facturation";
 import { ProvisionnerSite } from "./admin/provisionner-site";
 import { PanneauSites, type IdentifiantsRenouveles, type ProjetCree } from "./admin/tableau-sites";
+import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
 
 // Ces re-exports gardent l'import unique pour les rares appelants qui cherchaient
 // ces types ici. `AgencySettings` a disparu : l'identite de l'agence n'est plus
@@ -97,9 +117,55 @@ export function AdminDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [charge, setCharge] = useState(true);
   const [expiree, setExpiree] = useState(false);
-  const [tab, setTab] = useState<Tab>("home");
+  // L'onglet vient de l'adresse des le premier rendu client. Le rendu serveur
+  // ne montre que l'ecran de chargement, donc les deux marquages coincident
+  // malgre des valeurs differentes — l'hydratation ne voit aucune difference.
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window === "undefined" ? "home" : ongletDepuisFragment(window.location.hash) ?? "home",
+  );
   const [rafraichit, setRafraichit] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  /**
+   * La bascule d'actualisation automatique, et l'heure de la derniere lecture.
+   *
+   * Eteinte par defaut : la relecture tourne des sondes de joignabilite sur la
+   * page de sites affichee, et une console laissee ouverte toute la journee
+   * sans etre regardee ne doit pas les payer. L'operateur l'allume quand il
+   * attend du nouveau, et l'entete lui montre alors ce qu'il attend exactement.
+   *
+   * `derniereLecture` est une date ISO, pas un objet Date : la meme forme que
+   * tout ce que l'ecran affiche, et donc la meme horloge.
+   */
+  const [autoActif, setAutoActif] = useState(() =>
+    typeof window === "undefined" ? false : lireAutoRelecture(),
+  );
+  const [derniereLecture, setDerniereLecture] = useState<string | null>(null);
+
+  useEffect(() => {
+    ecrireAutoRelecture(autoActif);
+  }, [autoActif]);
+
+  /**
+   * L'aide des raccourcis, ouverte par « ? » ou par le bouton de l'entete.
+   *
+   * Elle vit hors de tout panneau : un raccourci ne change pas d'onglet, donc
+   * l'aide doit rester lisible par-dessus celui qui est ouvert.
+   */
+  const [aideOuverte, setAideOuverte] = useState(false);
+
+  /**
+   * Le nombre d'alertes non lues, tenu par la cloche.
+   *
+   * La console ne relit pas la route des notifications : elle recoit le compte
+   * que la cloche vient de lire, et s'en sert pour le titre du navigateur. Un
+   * second sondage depuis ce composant doublerait les requetes et pourrait
+   * afficher deux nombres differents dans le meme ecran.
+   */
+  const [notificationsNonLues, setNotificationsNonLues] = useState(0);
+
+  /** Le poste est-il connecte ? Une relecture hors ligne ne peut pas aboutir. */
+  const enLigne = useEnLigne();
 
   /**
    * Les deux listes paginees, et leur etat de tri.
@@ -199,8 +265,26 @@ export function AdminDashboard() {
    */
   const role = dashboard?.admin_role ?? "read_only";
   const peutRechercherGlobalement = roleAutorisePermission(role, "global_search.view");
-  const visibles = ongletsVisibles(etatFacturation, role);
+  // Memoisee : le raccourci d'onglet et la navigation tabulent une liste
+  // stable, pas une liste recreee a chaque frappe dans un filtre.
+  const visibles = useMemo(() => ongletsVisibles(etatFacturation, role), [etatFacturation, role]);
   const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "sites";
+  const libelleOnglet = visibles.find((item) => item.id === onglet)?.label ?? "Centre de contrôle";
+
+  /**
+   * Le titre du navigateur suit l'onglet et les alertes non lues.
+   *
+   * Il est restaure au demontage : sans cela, la page de connexion garderait
+   * « Sites · 2 notifications » comme titre, alors qu'aucune console n'est
+   * ouverte. Le nettoyage s'execute aussi a chaque changement de dependance,
+   * mais l'effet suivant repose aussitot le bon titre.
+   */
+  useEffect(() => {
+    document.title = titreConsole(libelleOnglet, notificationsNonLues);
+    return () => {
+      document.title = TITRE_CONSOLE;
+    };
+  }, [libelleOnglet, notificationsNonLues]);
 
   /**
    * Un resultat de recherche globale est un onglet a ouvrir.
@@ -222,6 +306,77 @@ export function AdminDashboard() {
   }, [naviguerVersOnglet]);
 
   useRaccourciRecherche(onglet, peutRechercherGlobalement);
+  // « Alt + 1 » a « Alt + 9 » sautent a l'onglet correspondant de la liste
+  // affichee. Le focus suit, comme pour un resultat de recherche : un onglet
+  // atteint au clavier doit se lire au clavier.
+  useRaccourcisOnglets(visibles, naviguerVersOnglet);
+
+  /**
+   * « ? » ouvre l'aide, et la referme si elle est deja ouverte.
+   *
+   * L'aide ne s'ouvre pas par-dessus une autre boite modale : deux dialogues
+   * empiles captureraient chacun le focus, et « Echap » ne saurait plus lequel
+   * fermer. Le bouton de l'entete reste disponible quand un champ a le focus.
+   */
+  const basculerAide = useCallback(() => {
+    if (aideOuverte) {
+      setAideOuverte(false);
+      return;
+    }
+    if (dialogueModalOuvert()) return;
+    setAideOuverte(true);
+  }, [aideOuverte]);
+  useRaccourciAide(basculerAide);
+  const fermerAide = useCallback(() => setAideOuverte(false), []);
+  const recevoirNonLues = useCallback((nombre: number) => {
+    setNotificationsNonLues(Number.isFinite(nombre) ? Math.max(0, Math.floor(nombre)) : 0);
+  }, []);
+
+  /**
+   * Copier l'adresse de l'onglet ouvert.
+   *
+   * Le fragment est deja dans la barre, mais le copier a la main demande de
+   * quitter la console du regard. Le bouton fait le geste et confirme dans la
+   * file de messages ; si le presse-papiers est interdit, il ne pretend pas
+   * avoir copie — l'adresse reste visible dans la barre.
+   *
+   * Un lien « ?onglet=... » n'est pas supporte : seul le fragment porte
+   * l'etat partageable dans cette console a route unique, et le copier tel
+   * qu'il apparait evite de creer une seconde forme d'adresse.
+   */
+  const copierLien = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(lienOnglet(window.location.href, onglet));
+      ajouter("vert", "Lien de cette section copié.");
+    } catch {
+      ajouter("orange", "La copie automatique est désactivée par le navigateur. L’adresse de la barre contient déjà cette section.");
+    }
+  }, [ajouter, onglet]);
+
+  /**
+   * L'onglet actif voyage dans le fragment de l'adresse.
+   *
+   * La console n'a qu'une route : sans ce fragment, un rafraichissement ramenait
+   * a l'accueil et un lien partage ouvrait la mauvaise section. La lecture a
+   * lieu dans l'initialisation de `tab` ; ici c'est `onglet` qui ecrit, sans
+   * jamais relire — une relecture se battrait avec l'ecriture qui vient de la
+   * provoquer.
+   */
+  useEffect(() => {
+    const fragment = `#${onglet}`;
+    if (window.location.hash !== fragment) {
+      window.history.replaceState(null, "", fragment);
+    }
+  }, [onglet]);
+
+  useEffect(() => {
+    function appliquerFragment() {
+      const cible = ongletDepuisFragment(window.location.hash);
+      if (cible) setTab((actuel) => (actuel === cible ? actuel : cible));
+    }
+    window.addEventListener("hashchange", appliquerFragment);
+    return () => window.removeEventListener("hashchange", appliquerFragment);
+  }, []);
 
   /**
    * Lire des sections, ou l'ecran entier.
@@ -257,6 +412,7 @@ export function AdminDashboard() {
         }
 
         setExpiree(false);
+        setDerniereLecture(new Date().toISOString());
         setDashboard((actuel) => {
           // Une lecture ciblee ne renvoie que les sections qu'elle a relues : le
           // reste de l'ecran est conserve tel quel, donc passer un ticket a
@@ -371,6 +527,12 @@ export function AdminDashboard() {
     filtresActuels.current = { ...filtresActuels.current, sites: filtres };
     setFiltresSites(filtres);
     void relireApresFiltre("sites");
+  }
+
+  /** Ouvre la liste des sites deja filtree sur l'etat d'une mesure. */
+  function filtrerSitesEtOuvrir(etat: string) {
+    patcherSites({ etat });
+    naviguerVersOnglet("sites");
   }
 
   /** Le meme patch sur la liste des espaces, partagee par quatre onglets. */
@@ -579,6 +741,21 @@ export function AdminDashboard() {
     void lire([...sectionsOnglet(onglet, role), "metrics"]);
   }
 
+  /**
+   * Le compte a rebours de l'actualisation automatique.
+   *
+   * Porte sur l'onglet ouvert, pas sur la plateforme entiere : la bascule
+   * allumee sur « Mon agence » ne doit pas relire dix mille boutiques, et une
+   * ecriture en cours, ou une lecture en vol, ajourne le declenchement au
+   * cycle suivant. Voir `actualisation.ts` pour les trois gardes.
+   */
+  const secondesRestantes = useActualisationAutomatique(autoActif && enLigne, rafraichir, busy || rafraichit);
+
+  // « R » relit l'onglet et les mesures, sauf pendant une saisie, une modale,
+  // une ecriture ou une lecture deja en vol. Le bouton reste la reference pour
+  // les personnes qui ne connaissent pas la touche.
+  useRaccourciActualiser(rafraichir, !rafraichit && !busy && !demande && !aideOuverte);
+
   // La session est un cookie `httpOnly` : seule la route serveur peut l'effacer.
   // `replace` et non `push` pour que le bouton « precedent » ne ramene pas au
   // tableau de bord sur une session morte.
@@ -697,7 +874,32 @@ export function AdminDashboard() {
             </div>
           </div>
           <div className="account">
-            <CentreNotifications onNavigate={naviguerVersOnglet} />
+            {/*
+              Le bouton rend le raccourci decouvrable : « ? » ne s'affiche nulle
+              part, et une commande que personne ne connait ne raccourcit rien.
+            */}
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={aideOuverte}
+              title="Afficher les raccourcis clavier (?)"
+              onClick={basculerAide}>
+              Raccourcis
+            </button>
+            <GestionnaireVues
+              ongletCourant={onglet}
+              nomOnglet={libelleOnglet}
+              onOuvrir={(cibleOnglet, hash) => {
+                // Le fragment dicte l'onglet, et hashchange se chargera s'il change.
+                if (window.location.hash !== hash) {
+                  window.history.replaceState(null, "", hash || `#${cibleOnglet}`);
+                }
+                const cible = ongletDepuisFragment(hash || `#${cibleOnglet}`);
+                if (cible) setTab(cible);
+              }}
+            />
+            <CentreNotifications onNavigate={naviguerVersOnglet} onNonLuesChange={recevoirNonLues} />
             <MenuCompte email={dashboard.admin_email} onDeconnexion={deconnexion} occupe={busy} />
           </div>
         </header>
@@ -729,6 +931,21 @@ export function AdminDashboard() {
 
         <div className={styles.ligneOnglets}>
           {/*
+            L'heure de la derniere lecture, annoncee avant le bouton qui la
+            provoque. Sans elle, un chiffre affiche ne porte aucune date :
+            l'operateur ne peut pas savoir si « 3 tickets ouverts » est vrai
+            depuis une minute ou depuis trois heures, et le doute se leve en
+            rechargement manuel, encore et encore.
+          */}
+          <p className={styles.etatActualisation}>
+            Dernière lecture : {displayHorodatage(derniereLecture)}
+            {autoActif && enLigne
+              ? ` · relecture dans ${secondesRestantes} s`
+              : autoActif
+                ? " · en pause hors ligne"
+                : ""}
+          </p>
+          {/*
             Le rafraichissement est un BOUTON et pas seulement un `aria-busy`.
             L'ecran relit ses sections a chaque filtre et chaque changement de
             page, donc l'administrateur n'a pas de moyen de forcer une relecture
@@ -739,17 +956,52 @@ export function AdminDashboard() {
           <button
             className="button-secondary"
             type="button"
+            title="Copier l’adresse de cet onglet"
+            onClick={() => void copierLien()}>
+            Copier le lien
+          </button>
+          <button
+            className="button-secondary"
+            type="button"
+            title="Relire les mesures et cet onglet (R)"
+            aria-keyshortcuts="r"
             onClick={rafraichir}
             disabled={rafraichit}
             aria-busy={rafraichit}>
             {rafraichit ? "Actualisation…" : "Actualiser"}
+          </button>
+          {/*
+            La bascule d'actualisation automatique est un bouton `aria-pressed`,
+            pas une case a cocher perdue dans l'entete : son etat doit se lire
+            comme un etat de la console, au meme rang que le bouton qui la rend
+            inutile pendant une minute.
+          */}
+          <button
+            type="button"
+            className={`button-secondary ${autoActif ? styles.basculeActive : ""}`}
+            aria-pressed={autoActif}
+            title={`Relit les mesures et l'onglet ouvert toutes les ${INTERVALLE_AUTO_S} secondes. En pause tant que cet écran n'est pas visible, et pendant une écriture.`}
+            onClick={() => setAutoActif((valeur) => !valeur)}>
+            {autoActif ? "Arrêter l'auto-relecture" : `Auto-relecture (${INTERVALLE_AUTO_S} s)`}
           </button>
         </div>
       </div>
 
       <FileMessages messages={messages} onEffacer={retirer} />
 
-      <BandeauMesures mesures={mesures} role={role} onNaviguer={naviguerVersOnglet} />
+      {!enLigne && (
+        <p className="notice warning" role="alert">
+          Hors ligne : la console ne peut pas relire la plateforme. Les données affichées peuvent être
+          anciennes ; la relecture automatique reprendra à la reconnexion.
+        </p>
+      )}
+
+      <BandeauMesures
+        mesures={mesures}
+        role={role}
+        onNaviguer={naviguerVersOnglet}
+        onFiltrerSites={filtrerSitesEtOuvrir}
+      />
       {mesuresIncompletes(mesures, role) && (
         <p className="notice warning" role="alert">
           Certaines mesures n’ont pas pu être comptées et s’affichent « — ». C’est une lecture
@@ -807,7 +1059,21 @@ export function AdminDashboard() {
                 "PATCH",
                 { kind: "site", id: site.id, url },
                 sectionsDe({ kind: "site" }),
-                url ? `Adresse de « ${site.name} » modifiée.` : `Adresse de « ${site.name} » effacée.`,
+                url
+                  ? `Adresse de « ${site.name} » modifiée. Vérifiez l’échéance affichée pour ce domaine.`
+                  : site.domain_expires_at
+                    ? `Adresse de « ${site.name} » effacée. Son échéance a aussi été retirée.`
+                    : `Adresse de « ${site.name} » effacée.`,
+              )
+            }
+            onExpirationDomaine={(site, date) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "site", id: site.id, domain_expires_at: date },
+                sectionsDe({ kind: "site" }),
+                date
+                  ? `Échéance du domaine de « ${site.name} » enregistrée.`
+                  : `Suivi d’échéance retiré pour « ${site.name} ».`,
               )
             }
             onTypeSite={(site, site_type) =>
@@ -1104,6 +1370,8 @@ export function AdminDashboard() {
         onConfirmer={() => void confirmer()}
         onAnnuler={fermer}
       />
+
+      <AideRaccourcis ouvert={aideOuverte} onFermer={fermerAide} />
 
       <footer className="dashboard-footer">
         Console d’administration · Créé par{" "}

@@ -113,6 +113,7 @@ export function AccueilConsole({
   }));
   const raccourcis = destinations.filter(({ id }) => id !== "home");
   const ticketsOuverts = mesures?.open_tickets ?? null;
+  const sitesInjoignables = voirSites ? mesures?.unreachable_sites ?? null : null;
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
@@ -153,8 +154,9 @@ export function AccueilConsole({
         {voirSites && (
           <KpiCard
             libelle="Échéances des domaines"
-            valeur="Non suivi"
-            precision="Aucune date d’expiration disponible"
+            valeur="Suivi actif"
+            precision="Dates à renseigner dans Sites · alertes à 30 jours"
+            action={{ libelle: "Gérer les domaines", declencher: () => onNaviguer("sites") }}
           />
         )}
         {voirSupport && (
@@ -182,7 +184,7 @@ export function AccueilConsole({
       </section>
 
       <div className={styles.panneaux}>
-        {(voirSupport || voirFacturation) && (
+        {(voirSites || voirSupport || voirFacturation) && (
           <section className={styles.panneau} aria-labelledby="titre-a-traiter">
             <div className={styles.entetePanneau}>
               <div>
@@ -191,6 +193,21 @@ export function AccueilConsole({
               </div>
             </div>
             <ul className={styles.actions}>
+              {voirSites && sitesInjoignables === null && (
+                <li>
+                  <span>La disponibilité des sites est indisponible.</span>
+                  <button type="button" onClick={onReessayer} disabled={actualisation}>Réessayer</button>
+                </li>
+              )}
+              {voirSites && sitesInjoignables !== null && sitesInjoignables > 0 && (
+                <li>
+                  <span>{nombre(sitesInjoignables)} site(s) injoignable(s)</span>
+                  <button type="button" onClick={() => onNaviguer("sites")}>Examiner les sites</button>
+                </li>
+              )}
+              {voirSites && sitesInjoignables === 0 && (
+                <li><span>Aucun site n’est actuellement signalé injoignable.</span></li>
+              )}
               {voirSupport && ticketsOuverts === null && (
                 <li>
                   <span>La mesure des tickets est indisponible.</span>

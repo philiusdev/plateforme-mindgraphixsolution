@@ -36,10 +36,19 @@ export function BandeauMesures({
   mesures,
   role,
   onNaviguer,
+  onFiltrerSites,
 }: {
   mesures: Mesures | null;
   role: import("@/lib/niveaux-administration").NiveauAdministration;
   onNaviguer: (onglet: Tab) => void;
+  /**
+   * Ouvre la liste des sites deja filtree sur un etat.
+   *
+   * Sans ce rappel, « 4 sites injoignables » serait un nombre qu'il faut
+   * retrouver a la main dans une liste de dix mille lignes. La mesure et le
+   * filtre qui la detaille doivent etre le meme geste.
+   */
+  onFiltrerSites?: (etat: string) => void;
 }) {
   /*
    * Les mesures sont lues AVEC l'onglet d'arrivee, jamais apres : le bandeau
@@ -79,6 +88,30 @@ export function BandeauMesures({
           valeur={nombre(lues.live_sites)}
           precision="au dernier test"
           action={{ libelle: "Voir les sites", declencher: () => onNaviguer("sites") }}
+        />
+      )}
+      {voirSites && (
+        <KpiCard
+          libelle="Sites injoignables"
+          valeur={nombre(lues.unreachable_sites)}
+          precision="au dernier test"
+          action={
+            onFiltrerSites
+              ? { libelle: "Voir ces sites", declencher: () => onFiltrerSites("injoignable") }
+              : undefined
+          }
+        />
+      )}
+      {voirSites && (
+        <KpiCard
+          libelle="Sites sans visite"
+          valeur={nombre(lues.idle_sites)}
+          precision="joignables, sans appel récent"
+          action={
+            onFiltrerSites
+              ? { libelle: "Voir ces sites", declencher: () => onFiltrerSites("sans-visite") }
+              : undefined
+          }
         />
       )}
       {voirDemandes && (

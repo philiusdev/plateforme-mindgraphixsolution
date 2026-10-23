@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { displayDate } from "./affichage";
+import { compterAlertes, FILTRES_ALERTES, filtrerAlertes, type FiltreAlerte } from "./alertes";
 import type { Tab } from "./contrat";
 import styles from "./centre-notifications.module.css";
 
@@ -16,13 +17,56 @@ type Notification = {
   read_at: string | null;
 };
 
+type Preferences = {
+  support: boolean;
+  billing: boolean;
+  development: boolean;
+};
+
 type Reponse = {
   notifications: Notification[];
   unread_count: number;
+  preferences: Preferences;
 };
 
+const OPTIONS_PREFERENCES: { cle: keyof Preferences; libelle: string }[] = [
+  { cle: "support", libelle: "Tickets urgents et prioritaires" },
+  { cle: "billing", libelle: "Factures échues" },
+  { cle: "development", libelle: "Sites, déploiements et domaines" },
+];
+
+/** Valide les trois interrupteurs renvoyes par l'API du centre. */
+function lirePreferences(valeur: unknown): Preferences | null {
+  if (!valeur || typeof valeur !== "object") return null;
+  const preferences = valeur as Record<string, unknown>;
+  if (
+    typeof preferences.support !== "boolean"
+    || typeof preferences.billing !== "boolean"
+    || typeof preferences.development !== "boolean"
+  ) return null;
+  return {
+    support: preferences.support,
+    billing: preferences.billing,
+    development: preferences.development,
+  };
+}
+
+function memesPreferences(a: Preferences | null, b: Preferences | null): boolean {
+  return Boolean(a && b
+    && a.support === b.support
+    && a.billing === b.billing
+    && a.development === b.development);
+}
+
 /** La cloche et son panneau : un menu court, pas un ecran qui recouvre la console. */
-export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => void }) {
+export function CentreNotifications({
+  onNavigate,
+  onNonLuesChange,
+}: {
+  onNavigate: (tab: Tab) => void;
+  /** Le compte courant, pour le titre du navigateur. */
+  onNonLuesChange?: (nombre: number) => void;
+}) {
   const [reponse, setReponse] = useState<Reponse | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [nonConfigure, setNonConfigure] = useState(false);
@@ -30,6 +74,13 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
   const [ouvert, setOuvert] = useState(false);
   const [operation, setOperation] = useState(false);
   const [tentative, setTentative] = useState(0);
+  const [preferences, setPreferences] = useState<Preferences | null>(null);
+  const [preferencesBrouillon, setPreferencesBrouillon] = useState<Preferences | null>(null);
+  const [preferencesOuvert, setPreferencesOuvert] = useState(false);
+  const [confirmationPreferences, setConfirmationPreferences] = useState<string | null>(null);
+  const [filtre, setFiltre] = useState<FiltreAlerte>("toutes");
+  const [nonLuesSeulement, setNonLuesSeulement] = useState(false);
+  const modificationsPreferences = useRef(false);
   const zone = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
   const panneau = useRef<HTMLElement>(null);
@@ -41,9 +92,18 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
   }, [ouvert]);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let controleur: AbortController | null = null;
+    let premierAppel = true;
     async function charger() {
-      setChargement(true);
+      // Une lecture abandonnee ne doit pas couper la suivante : le controleur
+      // est par lecture, jamais partage entre deux interrogations.
+      controleur?.abort();
+      const controller = new AbortController();
+      controleur = controller;
+      // Le « Chargement… » n'est affiche que pour la premiere lecture : la sonde
+      // d'une minute ne doit pas faire clignoter une liste deja a l'ecran.
+      if (premierAppel) setChargement(true);
+      premierAppel = false;
       setErreur(null);
       setNonConfigure(false);
       try {
@@ -53,28 +113,66 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
           signal: controller.signal,
         });
         const payload = await response.json().catch(() => null) as
-          | (Reponse & { code?: string; error?: string })
+          | (Partial<Reponse> & { code?: string; error?: string })
           | null;
         if (!response.ok) {
           if (payload?.code === "NOTIFICATIONS_NON_CONFIGUREES") {
+            setReponse(null);
             setNonConfigure(true);
             return;
           }
           throw new Error(payload?.error ?? "Les notifications sont indisponibles.");
         }
-        if (!payload || !Array.isArray(payload.notifications)) {
+        const preferencesLues = lirePreferences(payload?.preferences);
+        if (
+          !payload
+          || !Array.isArray(payload.notifications)
+          || typeof payload.unread_count !== "number"
+          || !preferencesLues
+        ) {
           throw new Error("La réponse du centre de notifications est invalide.");
         }
-        setReponse(payload);
+        setReponse({
+          notifications: payload.notifications,
+          unread_count: payload.unread_count,
+          preferences: preferencesLues,
+        });
+        setPreferences(preferencesLues);
+        if (!modificationsPreferences.current) setPreferencesBrouillon(preferencesLues);
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setErreur(cause instanceof Error ? cause.message : "Les notifications sont indisponibles.");
+        setErreur(
+          !navigator.onLine
+            ? "Hors ligne : les notifications seront relues à la reconnexion."
+            : cause instanceof Error
+              ? cause.message
+              : "Les notifications sont indisponibles.",
+        );
       } finally {
         if (!controller.signal.aborted) setChargement(false);
       }
     }
     void charger();
-    return () => controller.abort();
+    /*
+     * Sonde d'une minute : la cloche doit signaler un ticket entre deux
+     * relectures manuelles, sinon l'operateur la consulte et la referme sans
+     * rien y voir. La sonde ne court que si l'onglet est visible — une
+     * notification vue par personne n'est pas une notification.
+     */
+    const sonde = window.setInterval(() => {
+      if (document.visibilityState === "visible" && navigator.onLine) void charger();
+    }, 60_000);
+    // La reconnexion relit tout de suite : attendre la minute suivante ferait
+    // afficher « hors ligne » sur un poste qui vient de retrouver son reseau.
+    function surLigne() {
+      if (document.visibilityState === "visible") void charger();
+    }
+    window.addEventListener("online", surLigne);
+    return () => {
+      controleur?.abort();
+      window.clearInterval(sonde);
+      window.removeEventListener("online", surLigne);
+    };
   }, [tentative]);
 
   // Le panneau se ferme comme tout menu : clic a l'exterieur ou Echap, et le
@@ -97,6 +195,43 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
       document.removeEventListener("keydown", surTouche);
     };
   }, [ouvert]);
+
+  function changerPreference(cle: keyof Preferences, valeur: boolean) {
+    modificationsPreferences.current = true;
+    setConfirmationPreferences(null);
+    setPreferencesBrouillon((courantes) => courantes ? { ...courantes, [cle]: valeur } : courantes);
+  }
+
+  async function enregistrerPreferences() {
+    if (!preferencesBrouillon || !preferences || operation) return;
+    if (memesPreferences(preferences, preferencesBrouillon)) return;
+    setOperation(true);
+    setErreur(null);
+    setConfirmationPreferences(null);
+    try {
+      const response = await fetch("/api/admin/notifications", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ preferences: preferencesBrouillon }),
+      });
+      const payload = await response.json().catch(() => null) as
+        | { error?: string; preferences?: unknown }
+        | null;
+      if (!response.ok) throw new Error(payload?.error ?? "Les préférences n’ont pas pu être enregistrées.");
+      const preferencesEnregistrees = lirePreferences(payload?.preferences);
+      if (!preferencesEnregistrees) throw new Error("La réponse des préférences est invalide.");
+      setPreferences(preferencesEnregistrees);
+      setPreferencesBrouillon(preferencesEnregistrees);
+      modificationsPreferences.current = false;
+      setConfirmationPreferences("Préférences enregistrées.");
+      setTentative((valeur) => valeur + 1);
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Les préférences n’ont pas pu être enregistrées.");
+    } finally {
+      setOperation(false);
+    }
+  }
 
   async function marquerLu(keys: string[]) {
     if (!keys.length || operation) return;
@@ -128,6 +263,14 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
 
   const unreadCount = reponse?.unread_count ?? 0;
   const nonLues = reponse?.notifications.filter((item) => !item.read_at) ?? [];
+  const alertes = reponse?.notifications ?? [];
+  const alertesAffichees = filtrerAlertes(alertes, filtre, nonLuesSeulement);
+
+  // Le parent ne sonde pas la route : il recoit le compte deja lu ici. L'effet
+  // ne s'execute que quand le nombre change, pas a chaque rendu du panneau.
+  useEffect(() => {
+    onNonLuesChange?.(unreadCount);
+  }, [onNonLuesChange, unreadCount]);
 
   return (
     <div className={styles.zone} ref={zone}>
@@ -149,6 +292,7 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
         <section className={styles.panneau} role="dialog" aria-label="Notifications" tabIndex={-1} ref={panneau}>
           <header className={styles.entetePanneau}>
             <strong>Notifications</strong>
+          <div className={styles.actionsEntete}>
             {nonLues.length > 0 && (
               <button
                 className={styles.lienAction}
@@ -158,17 +302,89 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
                 Tout marquer comme lu
               </button>
             )}
-          </header>
+            <button
+              className={styles.lienAction}
+              type="button"
+              aria-expanded={preferencesOuvert}
+              aria-controls="preferences-notifications"
+              onClick={() => setPreferencesOuvert((valeur) => !valeur)}>
+              {preferencesOuvert ? "Masquer les préférences" : "Préférences"}
+            </button>
+          </div>
+        </header>
+
+        {preferencesOuvert && preferencesBrouillon ? (
+          <fieldset className={styles.preferences} id="preferences-notifications">
+            <legend>Alertes à recevoir</legend>
+            <div className={styles.optionsPreferences}>
+              {OPTIONS_PREFERENCES.map((option) => (
+                <label key={option.cle} className={styles.optionPreference}>
+                  <input
+                    type="checkbox"
+                    checked={preferencesBrouillon[option.cle]}
+                    disabled={operation}
+                    onChange={(evenement) => changerPreference(option.cle, evenement.target.checked)}
+                  />
+                  <span>{option.libelle}</span>
+                </label>
+              ))}
+            </div>
+            <div className={styles.actionsPreferences}>
+              <button
+                className={styles.lienAction}
+                type="button"
+                disabled={operation || memesPreferences(preferences, preferencesBrouillon)}
+                onClick={() => {
+                  setPreferencesBrouillon(preferences);
+                  modificationsPreferences.current = false;
+                  setConfirmationPreferences(null);
+                }}>
+                Annuler
+              </button>
+              <button
+                className={styles.lienAction}
+                type="button"
+                disabled={operation || memesPreferences(preferences, preferencesBrouillon)}
+                onClick={() => void enregistrerPreferences()}>
+                {operation ? "Enregistrement…" : "Enregistrer"}
+              </button>
+            </div>
+            {confirmationPreferences ? <p className={styles.confirmationPreferences} role="status">{confirmationPreferences}</p> : null}
+          </fieldset>
+        ) : null}
 
           {erreur && <p className="notice warning" role="alert">{erreur}</p>}
+
+          {!chargement && alertes.length > 0 ? (
+            <div className={styles.filtres} role="group" aria-label="Filtrer les notifications">
+              <label className={styles.filtre}>
+                <span>Catégorie</span>
+                <select value={filtre} onChange={(evenement) => setFiltre(evenement.target.value as FiltreAlerte)}>
+                  {FILTRES_ALERTES.map((option) => (
+                    <option key={option.valeur} value={option.valeur}>
+                      {option.libelle} ({compterAlertes(alertes, option.valeur, nonLuesSeulement)})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.basculeNonLues}>
+                <input
+                  type="checkbox"
+                  checked={nonLuesSeulement}
+                  onChange={(evenement) => setNonLuesSeulement(evenement.target.checked)}
+                />
+                Non lues seulement
+              </label>
+            </div>
+          ) : null}
 
           {chargement ? (
             <p className="muted">Chargement…</p>
           ) : nonConfigure ? (
             <p className="muted">Le stockage des notifications n’est pas encore configuré.</p>
-          ) : reponse?.notifications.length ? (
+          ) : alertes.length && alertesAffichees.length ? (
             <ul className={styles.liste}>
-              {reponse.notifications.map((notification) => (
+              {alertesAffichees.map((notification) => (
                 <li key={notification.key} className={notification.read_at ? styles.lue : styles.nonLue}>
                   <button
                     className={styles.ligne}
@@ -193,6 +409,8 @@ export function CentreNotifications({ onNavigate }: { onNavigate: (tab: Tab) => 
                 </li>
               ))}
             </ul>
+          ) : alertes.length ? (
+            <p className="muted">Aucune alerte ne correspond à ce filtre.</p>
           ) : (
             <p className="muted">Aucune alerte pour le moment.</p>
           )}

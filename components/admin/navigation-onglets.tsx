@@ -22,6 +22,7 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { PERMISSION_PAR_ONGLET, TABS, type EtatFacturation, type Tab } from "./contrat";
+import { hintRaccourciOnglet } from "./clavier";
 import styles from "../admin-dashboard.module.css";
 
 /**
@@ -111,6 +112,10 @@ export function NavigationOnglets({
 
   const visibles = ongletsVisibles(facturation, role);
   const groupes = [...new Set(visibles.map((item) => item.group))];
+  // La position dans la liste affichee vaut « Alt + suivant » : c'est la
+  // position qui compte, pas l'adresse dans TABS, parce qu'un role ne voit pas
+  // tous les onglets declares.
+  const positions = new Map(visibles.map((item, position) => [item.id, position]));
 
   return (
     <div className="tabs" role="tablist" aria-label="Sections du centre de contrôle" onKeyDown={surTouche}>
@@ -127,6 +132,10 @@ export function NavigationOnglets({
               aria-controls={`panneau-${item.id}`}
               tabIndex={onglet === item.id ? 0 : -1}
               className={onglet === item.id ? "active" : ""}
+              title={(() => {
+                const hint = hintRaccourciOnglet(positions.get(item.id) ?? Infinity);
+                return hint ? `${item.label} (${hint})` : item.label;
+              })()}
               ref={(bouton) => {
                 if (bouton) boutons.current.set(item.id, bouton);
                 else boutons.current.delete(item.id);

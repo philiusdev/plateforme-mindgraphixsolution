@@ -110,11 +110,36 @@
  * quelques pixels par rapport a sa pastille. */
 .ligneOnglets {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
 }
 
 .ligneOnglets > * {
   min-width: 0;
+}
+
+/* L'heure de la derniere lecture, poussee a gauche par son `margin-right: auto`
+ * : elle se lit comme l'etat de la console, les actions restent a droite. Sur
+ * une rangee repliee, elle passe au-dessus des boutons, ce qui est son ordre de
+ * lecture naturel. */
+.etatActualisation {
+  margin: 0 auto 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* L'etat active de la bascule d'auto-relecture.
+ *
+ * Le bouton lui-meme est un `.button-secondary` global : la bascule n'a pas a
+ * reinventer l'apparence d'un bouton d'entete, seulement dire qu'elle est
+ * armee. La bordure primaire ne suffit pas comme signal (mode contraste), d'ou
+ * le libelle qui change aussi. */
+.ligneOnglets .basculeActive {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 /* Une rangee qui se replie plutot qu'une grille fixe : a 320 px de large, la

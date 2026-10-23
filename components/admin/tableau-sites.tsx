@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ChampRecherche, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
 
 import styles from "../admin-dashboard.module.css";
-import { displayDate, etatSiteBadge } from "./affichage";
+import { badgeExpirationDomaine, displayDate, displayDateSeule, etatSiteBadge } from "./affichage";
+import { exporterListeCsv } from "./export-csv";
 import {
   bornerRecherche,
   ETATS_SITE,
@@ -86,6 +88,7 @@ export type PropsPanneauSites = {
   chargement: boolean;
   onRenommer: (site: Site, name: string) => Promise<boolean>;
   onAdresse: (site: Site, url: string) => Promise<boolean>;
+  onExpirationDomaine: (site: Site, date: string | null) => Promise<boolean>;
   onTypeSite: (site: Site, type: Site["site_type"]) => void;
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
@@ -108,6 +111,7 @@ export function PanneauSites({
   chargement,
   onRenommer,
   onAdresse,
+  onExpirationDomaine,
   onTypeSite,
   onRenouvelerCles,
   onCreerProjet,
@@ -123,7 +127,11 @@ export function PanneauSites({
   const [siteFiche, setSiteFiche] = useState<Site | null>(null);
   const [integrations, setIntegrations] = useState<EtatIntegrations | null>(null);
   const [chargementIntegrations, setChargementIntegrations] = useState(false);
-  const [edition, setEdition] = useState<{ site: Site; champ: "nom" | "adresse"; valeur: string } | null>(null);
+  const [edition, setEdition] = useState<{
+    site: Site;
+    champ: "nom" | "adresse" | "expiration";
+    valeur: string;
+  } | null>(null);
   const [sauvegardeEdition, setSauvegardeEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
 
@@ -197,7 +205,9 @@ export function PanneauSites({
     try {
       const enregistre = edition.champ === "nom"
         ? await onRenommer(edition.site, edition.valeur.trim())
-        : await onAdresse(edition.site, edition.valeur.trim());
+        : edition.champ === "adresse"
+          ? await onAdresse(edition.site, edition.valeur.trim())
+          : await onExpirationDomaine(edition.site, edition.valeur || null);
       if (enregistre) fermerEdition();
     } catch (cause) {
       setErreurEdition(cause instanceof Error ? cause.message : "La modification n’a pas été enregistrée.");
@@ -254,6 +264,8 @@ export function PanneauSites({
   function projetPossible(site: Site): boolean {
     return site.deploiement === null && !site.url && site.site_type !== "application";
   }
+
+  const peutModifierSites = roleAutorisePermission(role, "sites.manage");
 
   const githubOperationnel = Boolean(
     integrations?.github.configured &&
@@ -330,6 +342,31 @@ export function PanneauSites({
           <span className="muted">Adresse inconnue</span>
         );
       },
+    },
+    {
+      cle: "expiration_domaine",
+      titre: "Domaine",
+      rendu: (site) => (
+        <>
+          {badgeExpirationDomaine(site.domain_expires_at)}
+          <small>Échéance : {displayDateSeule(site.domain_expires_at)}</small>
+          {peutModifierSites && site.url ? (
+            <button
+              className="text-button"
+              type="button"
+              disabled={busy}
+              onClick={() => setEdition({
+                site,
+                champ: "expiration",
+                valeur: site.domain_expires_at ?? "",
+              })}>
+              {site.domain_expires_at ? "Modifier l’échéance" : "Renseigner l’échéance"}
+            </button>
+          ) : peutModifierSites ? (
+            <small>Enregistrez une adresse publique pour suivre son domaine.</small>
+          ) : null}
+        </>
+      ),
     },
     {
       cle: "appel",
@@ -439,6 +476,25 @@ export function PanneauSites({
 
   const filtre = filtres.saisie || filtres.etat;
 
+  /** La page affichee, en CSV : les memes colonnes que le tableau. */
+  function exporterCsv() {
+    if (!sites.length) return;
+    exporterListeCsv(
+      `sites-${filtres.etat || "tous"}`,
+      ["Nom", "Client", "Adresse", "Échéance du domaine", "Type", "Dernier appel", "Modèle", "Dépôt"],
+      sites.map((site) => [
+        site.name,
+        site.tenant?.name ?? "",
+        site.url ?? "",
+        site.domain_expires_at ?? "",
+        site.site_type,
+        site.last_seen_at ?? "",
+        site.template_version,
+        site.deploiement?.github_repository ?? "",
+      ]),
+    );
+  }
+
   return (
     <SuiviDossiers type="site" ids={sites.map((site) => site.id)}>
       <section className="panel">
@@ -449,6 +505,14 @@ export function PanneauSites({
               État de liaison, activité récente et accès des boutiques. Les dépôts et déploiements se consultent en lecture seule depuis la fiche de chaque site.
             </p>
           </div>
+          <button
+            className="ui-bouton-fantome"
+            type="button"
+            disabled={!sites.length || chargement}
+            title="Télécharge la page affichée au format CSV, colonnes identiques au tableau"
+            onClick={exporterCsv}>
+            Exporter cette page en CSV
+          </button>
         </div>
 
         <div className={styles.barre} data-champ-recherche="sites">
@@ -470,7 +534,7 @@ export function PanneauSites({
         </div>
 
         {chargement ? (
-          <Squelette lignes={filtres.taille > 20 ? 10 : 6} colonnes={7} />
+          <Squelette lignes={filtres.taille > 20 ? 10 : 6} colonnes={8} />
         ) : (
           <TableauDonnees colonnes={colonnes} lignes={sites} cleLigne={(site) => site.id} resume="boutiques affichées">
             <EtatVide
@@ -633,20 +697,24 @@ export function PanneauSites({
         {edition ? (
           <form className={styles.formulaireEdition} onSubmit={(evenement) => void enregistrerEdition(evenement)}>
             <h2 id="edition-site-titre">
-              {edition.champ === "nom" ? "Renommer le site" : "Modifier l’adresse publique"}
+              {edition.champ === "nom"
+                ? "Renommer le site"
+                : edition.champ === "adresse"
+                  ? "Modifier l’adresse publique"
+                  : "Suivre l’expiration du domaine"}
             </h2>
             <p className="muted">{edition.site.name} · {edition.site.tenant?.name ?? "Client"}</p>
 
             <label htmlFor="edition-site-valeur">
-              {edition.champ === "nom" ? "Nom affiché" : "Adresse publique"}
+              {edition.champ === "nom" ? "Nom affiché" : edition.champ === "adresse" ? "Adresse publique" : "Date d’expiration"}
             </label>
             <input
               autoFocus
               id="edition-site-valeur"
-              type={edition.champ === "nom" ? "text" : "url"}
+              type={edition.champ === "nom" ? "text" : edition.champ === "adresse" ? "url" : "date"}
               required={edition.champ === "nom"}
               minLength={edition.champ === "nom" ? 2 : undefined}
-              maxLength={edition.champ === "nom" ? 120 : 2048}
+              maxLength={edition.champ === "nom" ? 120 : edition.champ === "adresse" ? 2048 : undefined}
               placeholder={edition.champ === "adresse" ? "https://exemple.com (laisser vide pour effacer)" : undefined}
               value={edition.valeur}
               onChange={(evenement) => {
@@ -659,12 +727,22 @@ export function PanneauSites({
             {edition.champ === "adresse" ? (
               <p className="muted">Utilisez une adresse HTTP ou HTTPS. Laissez le champ vide pour retirer l’adresse.</p>
             ) : null}
+            {edition.champ === "expiration" ? (
+              <p className="muted">
+                Saisissez la date indiquée par le registraire du domaine. Les alertes apparaissent dans le centre de notifications
+                à partir de 30 jours avant l’échéance. Laissez vide pour retirer cette date.
+              </p>
+            ) : null}
 
             <div className={styles.actionsEdition}>
               <button className="ui-bouton-fantome" type="button" onClick={fermerEdition} disabled={sauvegardeEdition}>
                 Annuler
               </button>
-              <button className="ui-bouton" type="submit" disabled={sauvegardeEdition} aria-busy={sauvegardeEdition}>
+              <button
+                className="ui-bouton"
+                type="submit"
+                disabled={sauvegardeEdition || (edition.champ === "expiration" && edition.valeur === (edition.site.domain_expires_at ?? ""))}
+                aria-busy={sauvegardeEdition}>
                 {sauvegardeEdition ? "Enregistrement…" : "Enregistrer"}
               </button>
             </div>

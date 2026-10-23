@@ -37,6 +37,40 @@
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
+.filtresRegistre {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(180px, 240px) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.champFiltre {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.champFiltre input,
+.champFiltre select {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.champFiltre input:focus-visible,
+.champFiltre select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /*
  * Les deux messages persistants. Ils ne partagent pas leur style : l'un signale
  * une ACTION a faire maintenant, l'autre un ETAT de la plateforme qui n'a pas
@@ -271,6 +305,10 @@
 }
 
 @media (max-width: 720px) {
+  .filtresRegistre {
+    grid-template-columns: 1fr;
+  }
+
   .champsAjout {
     grid-template-columns: 1fr;
   }

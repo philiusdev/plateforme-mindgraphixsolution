@@ -1,0 +1,79 @@
+/* L'aide des raccourcis : une liste de couples touche / action.
+
+   Le tiroir est un panneau de lecture, pas un formulaire : la liste se lit de
+   haut en bas, et chaque touche reste alignee avec sa description. */
+
+.liste {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.ligne {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ligne:last-child {
+  border-bottom: 0;
+}
+
+.touches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+}
+
+.toucheGroupe {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.touche {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 26px;
+  padding: 2px 7px;
+  border: 1px solid var(--line-fort);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 600 12px / 1.2 var(--font-sans);
+  white-space: nowrap;
+}
+
+.separateur {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.description {
+  margin: 0;
+  color: var(--ink-doux);
+  line-height: 1.55;
+}
+
+.note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 520px) {
+  .ligne {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

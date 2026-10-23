@@ -24,6 +24,7 @@ const updateSchema = z.discriminatedUnion("kind", [
     id: z.string().uuid(),
     name: z.string().trim().min(2).max(120).optional(),
     site_type: z.enum(TYPES_SITE).optional(),
+    domain_expires_at: z.string().date().nullable().optional(),
     url: z.union([
       z.string().trim().url().max(2048).refine((value) => {
         const protocol = new URL(value).protocol;
@@ -221,6 +222,16 @@ function permissionMutation(kind: string): PermissionAdministration | null {
   return null;
 }
 
+/** Extrait l hote d une adresse publique valide, sans son protocole ni son chemin. */
+function hoteAdresse(url: unknown): string | null {
+  if (typeof url !== "string" || !url) return null;
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Bornes de pagination, calquees sur la file des demandes de l'agence
  * (`/api/admin/agency/requests`) : meme modele, memes bornes, meme robustesse.
@@ -396,6 +407,7 @@ type LigneSite = {
   name: string;
   url: string | null;
   site_type: (typeof TYPES_SITE)[number];
+  domain_expires_at: string | null;
   last_seen_at: string | null;
   template_version: string;
   probed_at: string | null;
@@ -536,7 +548,7 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
   let requete = supabase
     .from("sites")
     .select(
-      "id,name,url,site_type,last_seen_at,template_version,probed_at,reachable," +
+      "id,name,url,site_type,domain_expires_at,last_seen_at,template_version,probed_at,reachable," +
       "github_repository,vercel_project_id,deployment_status,tenant:tenants(name,slug)",
       { count: "exact" },
     );
@@ -604,6 +616,7 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     tenant: joint(site.tenant),
     url: site.url,
     site_type: site.site_type,
+    domain_expires_at: site.domain_expires_at,
     last_seen_at: site.last_seen_at,
     template_version: site.template_version,
     joignable: etatsParSite.get(site.id) ?? "inconnu",
@@ -1445,6 +1458,7 @@ export async function PATCH(request: Request) {
   }
 
   const { kind, id, ...values } = payload;
+  const expirationExplicite = "domain_expires_at" in payload && payload.domain_expires_at !== undefined;
   const table = kind === "site" ? "sites" : kind === "tenant" ? "tenants" : kind === "lead" ? "leads" : kind === "ticket" ? "tickets" : "agency_offers";
   const cleanValues = Object.fromEntries(
     Object.entries(values)
@@ -1470,6 +1484,32 @@ export async function PATCH(request: Request) {
   }
   if (!avant) {
     return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404 });
+  }
+
+  // Une date d echeance appartient au domaine actuel, jamais au suivant.
+  const domaineAvant = hoteAdresse(avant.url);
+  const domaineApres = cleanValues.url === undefined ? domaineAvant : hoteAdresse(cleanValues.url);
+  if (
+    kind === "site"
+    && cleanValues.url !== undefined
+    && (!domaineApres || domaineApres !== domaineAvant)
+    && !expirationExplicite
+  ) {
+    cleanValues.domain_expires_at = null;
+  }
+  if (
+    kind === "site"
+    && "domain_expires_at" in payload
+    && payload.domain_expires_at !== undefined
+    && payload.domain_expires_at !== null
+  ) {
+    const adressePublique = cleanValues.url === undefined ? avant.url : cleanValues.url;
+    if (!adressePublique) {
+      return NextResponse.json(
+        { error: "Enregistrez d’abord l’adresse publique du site avant son échéance." },
+        { status: 400 },
+      );
+    }
   }
 
   if (kind === "site" && typeof cleanValues.site_type === "string" && cleanValues.site_type !== avant.site_type) {
@@ -1549,6 +1589,8 @@ export async function PATCH(request: Request) {
   await journaliserAction(supabase, authorization.email, {
     action: kind === "tenant"
       ? actionEspace(String(cleanValues.status))
+      : kind === "site" && expirationExplicite
+        ? "site_expiration_domaine_modifiee"
       : kind === "site" && cleanValues.site_type !== undefined
         ? "site_type_modifie"
         : kind === "site" && cleanValues.url !== undefined

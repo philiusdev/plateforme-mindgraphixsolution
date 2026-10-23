@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge, EtatVide, Pagination, type Ton } from "@/components/ui";
 import styles from "./admin-activite-clients.module.css";
+import { exporterListeCsv } from "./admin/export-csv";
 
 /**
  * Historique des achats et changements metier, distinct du journal de la console MGS.
@@ -260,6 +261,43 @@ function texteDetail(ligne: Activite) {
   return parties.length ? parties.join(" · ") : ligne.resource_id ? `Référence ${ligne.resource_id}` : "Détail non conservé";
 }
 
+/** Telecharge les lignes de la page courante telles qu'elles sont affichees. */
+function exporterActivite(resultat: Resultat) {
+  if (resultat.type === "achats") {
+    exporterListeCsv(
+      `achats-page-${resultat.pagination.page}`,
+      ["Date", "Boutique", "Acheteur", "Contact", "Commande", "Articles", "Montant", "Statut"],
+      resultat.lignes.filter(estAchat).map((achat) => [
+        dateLisible(achat.created_at),
+        achat.boutique,
+        achat.acheteur,
+        achat.contact ?? "",
+        achat.commande_id,
+        achat.articles.map((article) => `${article.nom} × ${article.quantite}`).join(" · "),
+        montantLisible(achat.montant),
+        LIBELLES_STATUT_COMMANDE[achat.statut]?.libelle ?? achat.statut,
+      ]),
+    );
+    return;
+  }
+
+  exporterListeCsv(
+    `actions-clients-page-${resultat.pagination.page}`,
+    ["Date", "Boutique", "Personne", "Type de compte", "Action", "Détail"],
+    resultat.lignes.filter((ligne): ligne is Activite => !estAchat(ligne)).map((ligne) => {
+      const boutique = resultat.boutiques.find((element) => element.id === ligne.tenant_id);
+      return [
+        dateLisible(ligne.created_at),
+        boutique?.name ?? (ligne.action === "connexion" ? "Compte partagé" : "Boutique inconnue"),
+        ligne.actor_label,
+        ligne.actor_kind === "equipe" ? "Équipe boutique" : ligne.actor_kind === "systeme" ? "Automatisme / non identifié" : "Client",
+        libelleAction(ligne),
+        texteDetail(ligne),
+      ];
+    }),
+  );
+}
+
 export function AdminActiviteClients() {
   const [type, setType] = useState<"actions" | "achats">("achats");
   const [tenantId, setTenantId] = useState("");
@@ -403,6 +441,15 @@ export function AdminActiviteClients() {
           disabled={charge}
           aria-busy={charge}>
           {charge ? "Actualisation…" : "Actualiser"}
+        </button>
+        <button
+          className="ui-bouton-fantome"
+          type="button"
+          disabled={!resultat || resultat.lignes.length === 0 || charge}
+          onClick={() => {
+            if (resultat) exporterActivite(resultat);
+          }}>
+          Exporter cette page en CSV ({resultat?.lignes.length ?? 0})
         </button>
       </div>
 
