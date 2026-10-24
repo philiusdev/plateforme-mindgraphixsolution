@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { displayDate } from "./affichage";
 import { compterAlertes, FILTRES_ALERTES, filtrerAlertes, type FiltreAlerte } from "./alertes";
+import { emettreSon } from "./son-alertes";
 import type { Tab } from "./contrat";
 import { Squelette } from "@/components/ui";
 import styles from "./centre-notifications.module.css";
@@ -267,10 +268,13 @@ export function CentreNotifications({
   const alertes = reponse?.notifications ?? [];
   const alertesAffichees = filtrerAlertes(alertes, filtre, nonLuesSeulement);
 
-  // Le parent ne sonde pas la route : il recoit le compte deja lu ici. L'effet
-  // ne s'execute que quand le nombre change, pas a chaque rendu du panneau.
+  const comptePrecedent = useRef<number | null>(null);
   useEffect(() => {
     onNonLuesChange?.(unreadCount);
+    if (comptePrecedent.current !== null && unreadCount > comptePrecedent.current) {
+      emettreSon("alerte");
+    }
+    comptePrecedent.current = unreadCount;
   }, [onNonLuesChange, unreadCount]);
 
   return (

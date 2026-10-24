@@ -62,6 +62,7 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   security: null,
   email_templates: null,
   registre: null,
+  plateforme: null,
 };
 
 /* ========================================================================= *
@@ -336,6 +337,42 @@ export function estTouchePalette(touche: {
     touche.key.toLowerCase() === "k" &&
     (touche.ctrlKey || touche.metaKey) &&
     touche.shiftKey &&
+    !touche.altKey
+  );
+}
+
+/**
+ * Touche pour activer/couper le son des alertes (M seul, sans modificateur).
+ */
+export function estToucheSon(touche: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return (
+    touche.key.toLowerCase() === "m" &&
+    !touche.ctrlKey &&
+    !touche.metaKey &&
+    !touche.altKey
+  );
+}
+
+/**
+ * Touche pour basculer le plein écran (F seul, sans modificateur).
+ */
+export function estTouchePleinEcran(touche: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return (
+    touche.key.toLowerCase() === "f" &&
+    !touche.ctrlKey &&
+    !touche.metaKey &&
     !touche.altKey
   );
 }

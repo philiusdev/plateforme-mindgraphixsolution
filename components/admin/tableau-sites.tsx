@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import { ChampRecherche, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import { BoutonCopie, ChampRecherche, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -324,9 +324,12 @@ export function PanneauSites({
         return site.url ? (
           <>
             {urlSite ? (
-              <a href={urlSite} target="_blank" rel="noreferrer noopener">
-                {site.url.replace(/^https?:\/\//, "")}
-              </a>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <a href={urlSite} target="_blank" rel="noreferrer noopener">
+                  {site.url.replace(/^https?:\/\//, "")}
+                </a>
+                <BoutonCopie texte={urlSite} libelle="Copier" />
+              </div>
             ) : <span>{site.url}</span>}
             {site.deploiement ? (
               <small>
@@ -512,6 +515,61 @@ export function PanneauSites({
             title="Télécharge la page affichée au format CSV, colonnes identiques au tableau"
             onClick={exporterCsv}>
             Exporter cette page en CSV
+          </button>
+        </div>
+
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
+          <button
+            type="button"
+            className="ui-bouton-fantome"
+            style={{
+              fontSize: 12,
+              padding: "3px 10px",
+              borderRadius: 999,
+              borderColor: filtres.etat === "" ? "var(--primary)" : undefined,
+              fontWeight: filtres.etat === "" ? 700 : 500,
+            }}
+            onClick={() => onFiltres({ etat: "", page: 1 })}>
+            Tous les sites
+          </button>
+          <button
+            type="button"
+            className="ui-bouton-fantome"
+            style={{
+              fontSize: 12,
+              padding: "3px 10px",
+              borderRadius: 999,
+              borderColor: filtres.etat === "joignable" ? "var(--primary)" : undefined,
+              fontWeight: filtres.etat === "joignable" ? 700 : 500,
+            }}
+            onClick={() => onFiltres({ etat: "joignable", page: 1 })}>
+            🟢 En service
+          </button>
+          <button
+            type="button"
+            className="ui-bouton-fantome"
+            style={{
+              fontSize: 12,
+              padding: "3px 10px",
+              borderRadius: 999,
+              borderColor: filtres.etat === "injoignable" ? "var(--primary)" : undefined,
+              fontWeight: filtres.etat === "injoignable" ? 700 : 500,
+            }}
+            onClick={() => onFiltres({ etat: "injoignable", page: 1 })}>
+            🔴 Injoignables
+          </button>
+          <button
+            type="button"
+            className="ui-bouton-fantome"
+            style={{
+              fontSize: 12,
+              padding: "3px 10px",
+              borderRadius: 999,
+              borderColor: filtres.etat === "actif" ? "var(--primary)" : undefined,
+              fontWeight: filtres.etat === "actif" ? 700 : 500,
+            }}
+            onClick={() => onFiltres({ etat: "actif", page: 1 })}>
+            ⚡ Récemment actifs
           </button>
         </div>
 

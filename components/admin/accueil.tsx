@@ -62,6 +62,7 @@ export function AccueilConsole({
   actualisation,
   onNaviguer,
   onReessayer,
+  onExporterRapport,
 }: {
   destinations: { id: Tab; label: string; group: string }[];
   role: NiveauAdministration;
@@ -71,6 +72,7 @@ export function AccueilConsole({
   actualisation: boolean;
   onNaviguer: (tab: Tab) => void;
   onReessayer: () => void;
+  onExporterRapport?: () => void;
 }) {
   const voirClients = roleAutorisePermission(role, "clients.view");
   const voirSites = roleAutorisePermission(role, "sites.view");
@@ -138,6 +140,19 @@ export function AccueilConsole({
       : "Non configuré"
     : "—";
 
+  // Score de santé synthétique
+  let scoreSante = 100;
+  if (mesures) {
+    const totalSites = (mesures.live_sites ?? 0) + (mesures.unreachable_sites ?? 0);
+    if (mesures.unreachable_sites && totalSites > 0) {
+      scoreSante -= Math.round((mesures.unreachable_sites / totalSites) * 50);
+    }
+    if (mesures.open_tickets) {
+      scoreSante -= Math.min(25, mesures.open_tickets * 5);
+    }
+  }
+  scoreSante = Math.max(0, Math.min(100, scoreSante));
+
   return (
     <section className={styles.accueil} aria-labelledby="titre-accueil">
       <header>
@@ -148,6 +163,109 @@ export function AccueilConsole({
           restent signalés comme tels.
         </p>
       </header>
+
+      {/* Bannière de santé globale de la plateforme */}
+      <div className={styles.banniereSante}>
+        <div className={styles.santeScoreBox}>
+          <span className={styles.santePourcentage}>{scoreSante}%</span>
+          <span className={styles.santeLibelle}>Santé</span>
+        </div>
+        <div className={styles.santeDetails}>
+          <p className={styles.santeTitre}>
+            {scoreSante >= 90
+              ? "Tous les systèmes opérationnels"
+              : scoreSante >= 60
+              ? "Attention requise sur certains services"
+              : "Incident ou dégradation constatée"}
+          </p>
+          <p className={styles.santeDescription}>
+            {sitesInjoignables && sitesInjoignables > 0
+              ? `${sitesInjoignables} site(s) injoignable(s). `
+              : "Tous les sites mesurés répondent. "}
+            {ticketsOuverts && ticketsOuverts > 0
+              ? `${ticketsOuverts} ticket(s) ouvert(s) à traiter.`
+              : "Aucun ticket en attente."}
+          </p>
+        </div>
+        {onExporterRapport && (
+          <button
+            className="button-secondary"
+            type="button"
+            onClick={onExporterRapport}
+            title="Télécharger l'instantané de santé de la plateforme au format JSON">
+            Rapport complet (JSON)
+          </button>
+        )}
+      </div>
+
+      {/* Raccourcis d'actions immédiates */}
+      <section className={styles.actionsRapides} aria-label="Actions rapides">
+        <div className={styles.titreActionsRapides}>
+          <p className="eyebrow">ACTIONS IMMÉDIATES</p>
+        </div>
+        <div className={styles.grilleActionsRapides}>
+          {voirSites && (
+            <button
+              type="button"
+              className={styles.boutonActionRapide}
+              onClick={() => onNaviguer("sites")}>
+              <span className={styles.iconeActionRapide} aria-hidden="true">🌐</span>
+              <div>
+                <strong>Gérer les sites</strong>
+                <small>Disponibilité, domaines, clés</small>
+              </div>
+            </button>
+          )}
+          {roleAutorisePermission(role, "platform_admins.manage") && (
+            <button
+              type="button"
+              className={styles.boutonActionRapide}
+              onClick={() => onNaviguer("registre")}>
+              <span className={styles.iconeActionRapide} aria-hidden="true">👥</span>
+              <div>
+                <strong>Accès plateforme</strong>
+                <small>Rôles et membres MGS</small>
+              </div>
+            </button>
+          )}
+          {roleAutorisePermission(role, "announcements.view") && (
+            <button
+              type="button"
+              className={styles.boutonActionRapide}
+              onClick={() => onNaviguer("announcements")}>
+              <span className={styles.iconeActionRapide} aria-hidden="true">📢</span>
+              <div>
+                <strong>Publier une annonce</strong>
+                <small>Communication aux boutiques</small>
+              </div>
+            </button>
+          )}
+          {voirSupport && (
+            <button
+              type="button"
+              className={styles.boutonActionRapide}
+              onClick={() => onNaviguer("support")}>
+              <span className={styles.iconeActionRapide} aria-hidden="true">🎫</span>
+              <div>
+                <strong>File support</strong>
+                <small>{ticketsOuverts ?? 0} ticket(s) en attente</small>
+              </div>
+            </button>
+          )}
+          {voirFacturation && (
+            <button
+              type="button"
+              className={styles.boutonActionRapide}
+              onClick={() => onNaviguer("billing")}>
+              <span className={styles.iconeActionRapide} aria-hidden="true">💳</span>
+              <div>
+                <strong>Facturation</strong>
+                <small>{impayesLibelle} impayé(s)</small>
+              </div>
+            </button>
+          )}
+        </div>
+      </section>
 
       {derniereActualisation && (
         <p className="muted" style={{ fontSize: 12, margin: "0 0 8px" }} role="status" aria-live="polite">

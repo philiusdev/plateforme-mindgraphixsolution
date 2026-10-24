@@ -42,6 +42,14 @@ const RACCOURCIS: { touches: string[]; description: string }[] = [
       "Relire les mesures et l’onglet ouvert, sauf pendant une saisie, une confirmation ou une lecture déjà en cours.",
   },
   {
+    touches: ["F"],
+    description: "Basculer en mode plein écran / Kiosk pour monitoring.",
+  },
+  {
+    touches: ["M"],
+    description: "Activer ou couper le son des alertes et notifications.",
+  },
+  {
     touches: ["←", "→", "↑", "↓"],
     description: "Parcourir les onglets quand le focus se trouve dans la navigation.",
   },
