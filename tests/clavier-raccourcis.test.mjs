@@ -5,6 +5,8 @@ import {
   estToucheActualiser,
   estToucheAide,
   estTouchePalette,
+  estTouchePleinEcran,
+  estToucheSon,
   hintRaccourciOnglet,
   positionRaccourciOnglet,
 } from "../components/admin/clavier.ts";
@@ -46,6 +48,7 @@ test("actualisation : R seul, sans modificateur ni repetition de commande", () =
   assert.equal(estToucheActualiser({ key: "r", ctrlKey: false, metaKey: false, altKey: true, shiftKey: false }), false);
   assert.equal(estToucheActualiser({ key: "R", ctrlKey: false, metaKey: false, altKey: false, shiftKey: true }), false);
   assert.equal(estToucheActualiser({ key: "s", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }), false);
+});
 
 test("palette : Ctrl/Cmd + Maj + K, sans Alt", () => {
   assert.equal(estTouchePalette({ key: "k", ctrlKey: true, metaKey: false, shiftKey: true, altKey: false }), true);
@@ -56,4 +59,15 @@ test("palette : Ctrl/Cmd + Maj + K, sans Alt", () => {
   assert.equal(estTouchePalette({ key: "j", ctrlKey: true, metaKey: false, shiftKey: true, altKey: false }), false);
 });
 
+test("son : M seul pour basculer les alertes sonores", () => {
+  assert.equal(estToucheSon({ key: "m", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
+  assert.equal(estToucheSon({ key: "M", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
+  assert.equal(estToucheSon({ key: "m", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }), false);
+  assert.equal(estToucheSon({ key: "m", ctrlKey: false, metaKey: false, shiftKey: false, altKey: true }), false);
+});
+
+test("plein écran : F seul pour basculer le plein écran", () => {
+  assert.equal(estTouchePleinEcran({ key: "f", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
+  assert.equal(estTouchePleinEcran({ key: "F", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
+  assert.equal(estTouchePleinEcran({ key: "f", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }), false);
 });

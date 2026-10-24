@@ -64,6 +64,10 @@ export async function authenticateSite(
   const keyId = request.headers.get("x-site-key");
   const secret = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!keyId || !secret) return { error: "Non autorisé", status: 401 } as const;
+  // Validation de forme : évite les requêtes malformées et les injections.
+  if (keyId.length > 128 || secret.length < 16 || secret.length > 512) {
+    return { error: "Non autorisé", status: 401 } as const;
+  }
 
   const supabase = getAdminClient();
   const { data: credential, error: credentialError } = await supabase
@@ -78,7 +82,33 @@ export async function authenticateSite(
   const suppliedHash = crypto.createHash("sha256").update(secret).digest("hex");
   const storedHash = Buffer.from(credential.secret_hash, "hex");
   const candidateHash = Buffer.from(suppliedHash, "hex");
-  if (storedHash.length !== candidateHash.length || !crypto.timingSafeEqual(candidateHash, storedHash)) {
+
+  let autorise = storedHash.length === candidateHash.length && crypto.timingSafeEqual(candidateHash, storedHash);
+
+  // Rotation de clés : si le secret courant ne correspond pas, on essaie les
+  // secrets alternatifs configurés dans MGS_SITE_SECRET_ALTERNATES
+  // (liste de hashs SHA-256 séparés par des virgules). Cela permet de faire
+  // tourner une clé sans interrompre les sites qui utilisent encore l'ancienne.
+  if (!autorise) {
+    const alternates = process.env.MGS_SITE_SECRET_ALTERNATES
+      ?.split(",")
+      .map((h) => h.trim())
+      .filter((h) => /^[0-9a-f]{64}$/i.test(h));
+    if (alternates) {
+      for (const alternate of alternates) {
+        const altHash = Buffer.from(alternate, "hex");
+        if (
+          altHash.length === candidateHash.length &&
+          crypto.timingSafeEqual(candidateHash, altHash)
+        ) {
+          autorise = true;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!autorise) {
     return { error: "Non autorisé", status: 401 } as const;
   }
 

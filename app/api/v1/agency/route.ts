@@ -99,27 +99,11 @@ export async function GET(request: Request) {
     },
   );
 
-  return NextResponse.json({
+  const reponse = {
     agence: {
       identite,
-      // La configuration du bouton flottant, telle que le contrat l'a decidee :
-      // `presenterIdentite` appelle `lireBoutonFlottant` puis
-      // `presenterBoutonFlottant`, qui masque un bouton desactive ou sans
-      // numero a appeler. Un bouton flottant sans cible est une promesse que le
-      // site ne tient pas : cette disponibilite est decidee par le contrat, et
-      // nulle part ailleurs, pour que les quatre sites l'affichent ou la cachent
-      // ensemble.
       bouton_flottant: identite.bouton_flottant,
     },
-    // Les seules prestations visibles par cet espace : les communes et les
-    // siennes. Le filtre est dans la lecture, jamais apres.
-    //
-    // L'abonnement de l'espace est transmis pour que « Inclus dans votre
-    // abonnement » soit dit par le contrat, qui verifie que la formule
-    // souscrite est bien celle qui porte la prestation. Cette route lit deja cet
-    // abonnement — le bouton flottant en depend — donc ne pas le transmettre ici
-    // laisserait la meme reponse dire « rien n'est couvert » juste apres avoir
-    // montre un bouton parce qu'il y a un abonnement.
     prestations: construireReponsePrestations(
       prestations.valeur,
       situation.abonnement,
@@ -137,5 +121,35 @@ export async function GET(request: Request) {
       maintenant,
       situation.abonnement,
     ).demandes,
+  };
+
+  // ETag basé sur les données : si le site client envoie le même ETag,
+  // on répond 304 Not Modified et on économise une requête sur les 60/min.
+  const etagInput = JSON.stringify({
+    agence: (reponse.agence.identite as any)?.id ?? null,
+    prestations: reponse.prestations.length,
+    offres: reponse.offres.length,
+    abonnement: (reponse.abonnement as any)?.id ?? null,
+    demandes: reponse.demandes.length,
+    maintenant: reponse.demandes.length > 0 ? (reponse.demandes[0] as any).updated_at ?? null : null,
+  });
+  const etag = Buffer.from(etagInput).toString("base64url").slice(0, 16);
+
+  const ifNoneMatch = request.headers.get("if-none-match");
+  if (ifNoneMatch === `"${etag}"`) {
+    return new NextResponse(null, {
+      status: 304,
+      headers: {
+        ETag: `"${etag}"`,
+        "Cache-Control": "private, max-age=60, stale-while-revalidate=120",
+      },
+    });
+  }
+
+  return NextResponse.json(reponse, {
+    headers: {
+      ETag: `"${etag}"`,
+      "Cache-Control": "private, max-age=60, stale-while-revalidate=120",
+    },
   });
 }

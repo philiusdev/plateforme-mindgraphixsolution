@@ -35,6 +35,32 @@ import { useEffect, useRef, useState } from "react";
 /** Cadence de la relecture automatique. Une minute, pas moins : la sonde de
  * joignabilité de chaque site affiché tourne à chaque lecture. */
 export const INTERVALLE_AUTO_S = 60;
+export const INTERVALLES_AUTO_DISPONIBLES = [15, 30, 60, 120] as const;
+export type IntervalleAuto = (typeof INTERVALLES_AUTO_DISPONIBLES)[number];
+
+export const CLE_AUTO_INTERVALLE = "mgs.centre-controle.auto-intervalle";
+
+export function lireIntervalleAuto(): IntervalleAuto {
+  if (typeof window === "undefined") return INTERVALLE_AUTO_S;
+  try {
+    const val = Number(window.localStorage.getItem(CLE_AUTO_INTERVALLE));
+    if (INTERVALLES_AUTO_DISPONIBLES.includes(val as IntervalleAuto)) {
+      return val as IntervalleAuto;
+    }
+  } catch {
+    // ignore
+  }
+  return INTERVALLE_AUTO_S;
+}
+
+export function ecrireIntervalleAuto(valeur: IntervalleAuto): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CLE_AUTO_INTERVALLE, String(valeur));
+  } catch {
+    // ignore
+  }
+}
 
 /**
  * La préférence d'actualisation automatique.
@@ -96,11 +122,13 @@ export function useActualisationAutomatique(
   active: boolean,
   declencher: () => void,
   occupe: boolean,
+  intervalleS: number = INTERVALLE_AUTO_S,
 ): number {
-  const [secondes, setSecondes] = useState(INTERVALLE_AUTO_S);
+  const [secondes, setSecondes] = useState(intervalleS);
   const declencherRef = useRef(declencher);
   const occupeRef = useRef(occupe);
-  const resteRef = useRef(INTERVALLE_AUTO_S);
+  const resteRef = useRef(intervalleS);
+  const intervalleRef = useRef(intervalleS);
 
   useEffect(() => {
     declencherRef.current = declencher;
@@ -108,15 +136,20 @@ export function useActualisationAutomatique(
   useEffect(() => {
     occupeRef.current = occupe;
   }, [occupe]);
+  useEffect(() => {
+    intervalleRef.current = intervalleS;
+    resteRef.current = Math.min(resteRef.current, intervalleS);
+    setSecondes(resteRef.current);
+  }, [intervalleS]);
 
   useEffect(() => {
     if (!active) {
-      resteRef.current = INTERVALLE_AUTO_S;
+      resteRef.current = intervalleRef.current;
       return;
     }
     const minuterie = window.setInterval(() => {
       if (document.hidden) return; // Le temps ne court pas sur un écran invisible.
-      const pas = pasCompteARebours(resteRef.current, occupeRef.current);
+      const pas = pasCompteARebours(resteRef.current, occupeRef.current, intervalleRef.current);
       resteRef.current = pas.reste;
       setSecondes(pas.reste);
       if (pas.declencher) declencherRef.current();

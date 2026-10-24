@@ -228,7 +228,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 export type Tab =
   | "home" | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
-  | "email_templates";
+  | "email_templates" | "plateforme";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -252,7 +252,7 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "security", label: "Accès API", group: "Paramètres et accès" },
   { id: "email_templates", label: "Modèles d’e-mails", group: "Paramètres et accès" },
   { id: "registre", label: "Accès plateforme", group: "Paramètres et accès" },
-];
+  ];
 
 /**
  * Niveau exigé pour voir un onglet.
@@ -280,6 +280,7 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
   security: "security.view",
   email_templates: "auth_email_branding.view",
   registre: "platform_admins.manage",
+  plateforme: "platform_admins.manage",
 };
 
 /**
@@ -315,6 +316,7 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   security: [],
   email_templates: [],
   client_activity: [],
+  plateforme: [],
 };
 
 /** Etat de la facturation, tant que la section n'a pas ete lue. */

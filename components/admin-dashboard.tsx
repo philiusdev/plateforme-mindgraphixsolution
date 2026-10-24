@@ -22,15 +22,23 @@ import { MenuCompte } from "./admin/menu-compte";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
 import {
   ecrireAutoRelecture,
+  ecrireIntervalleAuto,
   INTERVALLE_AUTO_S,
+  INTERVALLES_AUTO_DISPONIBLES,
+  type IntervalleAuto,
   lireAutoRelecture,
+  lireIntervalleAuto,
   useActualisationAutomatique,
 } from "./admin/actualisation";
+import { emettreSon, ecrireSonActif, lireSonActif } from "./admin/son-alertes";
+import { construireRapportSante, telechargerRapportSante } from "./admin/rapport-sante";
 import { displayHorodatage } from "./admin/affichage";
 import {
   CHAMP_RECHERCHE_GLOBALE,
   dialogueModalOuvert,
   estTouchePalette,
+  estTouchePleinEcran,
+  estToucheSon,
   saisieEnCours,
   useRaccourciActualiser,
   useRaccourciAide,
@@ -143,6 +151,14 @@ export function AdminDashboard() {
   const [autoActif, setAutoActif] = useState(() =>
     typeof window === "undefined" ? false : lireAutoRelecture(),
   );
+  const [intervalleAuto, setIntervalleAuto] = useState<IntervalleAuto>(() =>
+    typeof window === "undefined" ? INTERVALLE_AUTO_S : lireIntervalleAuto(),
+  );
+  const [sonActif, setSonActif] = useState(() =>
+    typeof window === "undefined" ? false : lireSonActif(),
+  );
+  const [latenceMs, setLatenceMs] = useState<number | null>(null);
+  const [pleinEcran, setPleinEcran] = useState(false);
   const [derniereLecture, setDerniereLecture] = useState<string | null>(null);
 
   useEffect(() => {
@@ -461,6 +477,61 @@ export function AdminDashboard() {
     }
   }, [ajouter, onglet]);
 
+  const basculerPleinEcran = useCallback(() => {
+    if (typeof document === "undefined") return;
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+
+  const basculerSon = useCallback(() => {
+    setSonActif((actif) => {
+      const suivant = !actif;
+      ecrireSonActif(suivant);
+      if (suivant) emettreSon("succes");
+      return suivant;
+    });
+  }, []);
+
+  const changerIntervalleAuto = useCallback((nouvelIntervalle: IntervalleAuto) => {
+    setIntervalleAuto(nouvelIntervalle);
+    ecrireIntervalleAuto(nouvelIntervalle);
+    ajouter("bleu", `Cadence de relecture réglée à ${nouvelIntervalle} secondes.`);
+  }, [ajouter]);
+
+  const exporterRapportSante = useCallback(() => {
+    if (!dashboard) return;
+    const rapport = construireRapportSante(dashboard, enLigne, latenceMs);
+    telechargerRapportSante(rapport);
+    ajouter("vert", "Rapport d’état de la plateforme téléchargé.");
+    if (sonActif) emettreSon("succes");
+  }, [dashboard, enLigne, latenceMs, ajouter, sonActif]);
+
+  useEffect(() => {
+    function surFullscreenChange() {
+      setPleinEcran(Boolean(document.fullscreenElement));
+    }
+    document.addEventListener("fullscreenchange", surFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", surFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    function surToucheClavier(e: KeyboardEvent) {
+      if (saisieEnCours(e.target) || dialogueModalOuvert()) return;
+      if (estToucheSon(e)) {
+        e.preventDefault();
+        basculerSon();
+      } else if (estTouchePleinEcran(e)) {
+        e.preventDefault();
+        basculerPleinEcran();
+      }
+    }
+    window.addEventListener("keydown", surToucheClavier);
+    return () => window.removeEventListener("keydown", surToucheClavier);
+  }, [basculerSon, basculerPleinEcran]);
+
   const commandesPalette = useMemo<Commande[]>(
     () => [
       ...visibles.map((item) => ({
@@ -483,10 +554,61 @@ export function AdminDashboard() {
         executer: () => void copierLien(),
       },
       {
+        id: "action-rapport-sante",
+        label: "Télécharger le rapport d’état complet (JSON)",
+        groupe: "Actions",
+        executer: exporterRapportSante,
+      },
+      {
+        id: "action-imprimer",
+        label: "Imprimer la vue courante",
+        groupe: "Actions",
+        raccourci: "⌘P",
+        executer: () => window.print(),
+      },
+      {
         id: "action-basculer-auto",
         label: autoActif ? "Désactiver l'actualisation automatique" : "Activer l'actualisation automatique",
-        groupe: "Actions",
+        groupe: "Actualisation",
         executer: () => setAutoActif((v) => !v),
+      },
+      {
+        id: "action-cadence-15s",
+        label: "Cadence de relecture : 15 secondes (Surveillance active)",
+        groupe: "Actualisation",
+        executer: () => changerIntervalleAuto(15),
+      },
+      {
+        id: "action-cadence-30s",
+        label: "Cadence de relecture : 30 secondes",
+        groupe: "Actualisation",
+        executer: () => changerIntervalleAuto(30),
+      },
+      {
+        id: "action-cadence-60s",
+        label: "Cadence de relecture : 60 secondes (Défaut)",
+        groupe: "Actualisation",
+        executer: () => changerIntervalleAuto(60),
+      },
+      {
+        id: "action-cadence-120s",
+        label: "Cadence de relecture : 2 minutes (Éco)",
+        groupe: "Actualisation",
+        executer: () => changerIntervalleAuto(120),
+      },
+      {
+        id: "action-plein-ecran",
+        label: pleinEcran ? "Quitter le plein écran" : "Passer en mode plein écran / Kiosk",
+        groupe: "Affichage",
+        raccourci: "F",
+        executer: basculerPleinEcran,
+      },
+      {
+        id: "action-bascule-son",
+        label: sonActif ? "Couper le son des alertes" : "Activer le son des alertes",
+        groupe: "Affichage",
+        raccourci: "M",
+        executer: basculerSon,
       },
       {
         id: "action-bascule-theme",
@@ -513,6 +635,12 @@ export function AdminDashboard() {
           } catch {}
           document.documentElement.dataset.densite = suivant;
         },
+      },
+      {
+        id: "action-filtrer-injoignables",
+        label: "Sites : Afficher les sites injoignables",
+        groupe: "Navigation",
+        executer: () => filtrerSitesEtOuvrir("injoignable"),
       },
       {
         id: "action-aide",
@@ -548,7 +676,23 @@ export function AdminDashboard() {
         },
       },
     ],
-    [visibles, naviguerVersOnglet, copierLien, basculerAide, autoActif, theme, densite, ajouter],
+    [
+      visibles,
+      naviguerVersOnglet,
+      copierLien,
+      basculerAide,
+      autoActif,
+      theme,
+      densite,
+      ajouter,
+      exporterRapportSante,
+      changerIntervalleAuto,
+      basculerPleinEcran,
+      basculerSon,
+      pleinEcran,
+      sonActif,
+      filtrerSitesEtOuvrir,
+    ],
   );
 
   /**
@@ -594,8 +738,11 @@ export function AdminDashboard() {
       const controleur = new AbortController();
       annulation.current = controleur;
       setRafraichit(true);
+      const debut = typeof performance !== "undefined" ? performance.now() : Date.now();
       try {
         const reponse = await demanderSections(filtresActuels.current, sections, controleur.signal);
+        const fin = typeof performance !== "undefined" ? performance.now() : Date.now();
+        setLatenceMs(Math.round(fin - debut));
         // Une reponse perimee ne touche pas l'ecran : voir `sequence`.
         if (maSequence !== sequence.current) return true;
 
@@ -949,7 +1096,12 @@ export function AdminDashboard() {
    * ecriture en cours, ou une lecture en vol, ajourne le declenchement au
    * cycle suivant. Voir `actualisation.ts` pour les trois gardes.
    */
-  const secondesRestantes = useActualisationAutomatique(autoActif && enLigne, rafraichir, busy || rafraichit);
+  const secondesRestantes = useActualisationAutomatique(
+    autoActif && enLigne,
+    rafraichir,
+    busy || rafraichit,
+    intervalleAuto,
+  );
 
   // « R » relit l'onglet et les mesures, sauf pendant une saisie, une modale,
   // une ecriture ou une lecture deja en vol. Le bouton reste la reference pour
@@ -1099,9 +1251,9 @@ export function AdminDashboard() {
             */}
             <span
               className={styles.statutPlateforme}
-              data-etat={enLigne ? "en-ligne" : "hors-ligne"}
-              title={enLigne ? "Console connectée à la plateforme" : "Console hors ligne"}>
-              {enLigne ? "En ligne" : "Hors ligne"}
+              data-etat={enLigne ? (latenceMs && latenceMs > 1000 ? "degrade" : "en-ligne") : "hors-ligne"}
+              title={enLigne ? `Console connectée · Latence : ${latenceMs !== null ? `${latenceMs} ms` : "inconnue"}` : "Console hors ligne"}>
+              {enLigne ? (latenceMs !== null ? `${latenceMs} ms` : "En ligne") : "Hors ligne"}
             </span>
             {busy && (
               <span className="muted" role="status" aria-live="polite" style={{ fontSize: 12 }}>
@@ -1116,6 +1268,22 @@ export function AdminDashboard() {
               onClick={() => setPaletteOuverte(true)}>
               Commandes
               <kbd className={styles.raccourciBouton} aria-hidden="true">⌘⇧K</kbd>
+            </button>
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              title={pleinEcran ? "Quitter le mode plein écran (F)" : "Mode plein écran / Kiosk (F)"}
+              onClick={basculerPleinEcran}>
+              {pleinEcran ? "Quitter" : "Plein écran"}
+              <kbd className={styles.raccourciBouton} aria-hidden="true">F</kbd>
+            </button>
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              title={sonActif ? "Couper le son des alertes (M)" : "Activer le son des alertes (M)"}
+              onClick={basculerSon}>
+              {sonActif ? "🔊" : "🔇"}
+              <kbd className={styles.raccourciBouton} aria-hidden="true">M</kbd>
             </button>
             <button
               className="ui-bouton-fantome"
@@ -1237,14 +1405,32 @@ export function AdminDashboard() {
             comme un etat de la console, au meme rang que le bouton qui la rend
             inutile pendant une minute.
           */}
-          <button
-            type="button"
-            className={`button-secondary ${autoActif ? styles.basculeActive : ""}`}
-            aria-pressed={autoActif}
-            title={`Relit les mesures et l'onglet ouvert toutes les ${INTERVALLE_AUTO_S} secondes. En pause tant que cet écran n'est pas visible, et pendant une écriture.`}
-            onClick={() => setAutoActif((valeur) => !valeur)}>
-            {autoActif ? "Arrêter l'auto-relecture" : `Auto-relecture (${INTERVALLE_AUTO_S} s)`}
-          </button>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className={`button-secondary ${autoActif ? styles.basculeActive : ""}`}
+              aria-pressed={autoActif}
+              title={`Relit les mesures et l'onglet ouvert toutes les ${intervalleAuto} secondes. En pause tant que cet écran n'est pas visible, et pendant une écriture.`}
+              onClick={() => setAutoActif((valeur) => !valeur)}>
+              {autoActif ? `Auto-relecture (${secondesRestantes} s)` : `Auto-relecture (${intervalleAuto} s)`}
+            </button>
+            <select
+              aria-label="Cadence d'actualisation automatique"
+              value={intervalleAuto}
+              onChange={(e) => changerIntervalleAuto(Number(e.target.value) as IntervalleAuto)}
+              style={{
+                padding: "6px 8px",
+                fontSize: 12,
+                borderRadius: "var(--rayon)",
+                border: "1px solid var(--line-fort)",
+                background: "var(--surface)",
+                color: "var(--ink)",
+              }}>
+              {INTERVALLES_AUTO_DISPONIBLES.map((cadence) => (
+                <option key={cadence} value={cadence}>{cadence} s</option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -1292,6 +1478,7 @@ export function AdminDashboard() {
             actualisation={rafraichit}
             onNaviguer={naviguerVersOnglet}
             onReessayer={rafraichir}
+            onExporterRapport={exporterRapportSante}
           />
         </PanneauOnglet>
       )}
@@ -1398,6 +1585,8 @@ export function AdminDashboard() {
           <AdminSecurite />
         </PanneauOnglet>
       )}
+
+      
 
       {onglet === "email_templates" && (
         <PanneauOnglet id="email_templates" occupe={false}>

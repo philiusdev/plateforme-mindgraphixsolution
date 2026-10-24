@@ -1,0 +1,97 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { authenticateSite } from "@/lib/site-auth";
+
+const schemaMaj = z.object({
+  url: z.string().url().optional(),
+  secret: z.string().min(16).optional(),
+  evenements: z.array(z.string()).optional(),
+  actif: z.boolean().optional(),
+});
+
+/**
+ * Détail et modification d'un webhook.
+ *
+ * GET   : retourne le détail d'un webhook (sans le secret)
+ * PATCH : met à jour la configuration
+ * DELETE: supprime le webhook
+ */
+export async function GET(
+  request: Request,
+  contexte: { params: Promise<{ id: string }> },
+) {
+  const auth = await authenticateSite(request);
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  const { id } = await contexte.params;
+  const { supabase, siteId } = auth;
+
+  const { data, error } = await supabase
+    .from("webhooks_config")
+    .select("id, url, evenements, actif, dernier_envoi, nombre_envois, nombre_echecs, created_at, updated_at")
+    .eq("id", id)
+    .eq("site_id", siteId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return NextResponse.json({ error: "Webhook introuvable." }, { status: 404 });
+  }
+
+  return NextResponse.json({ webhook: data });
+}
+
+export async function PATCH(
+  request: Request,
+  contexte: { params: Promise<{ id: string }> },
+) {
+  const auth = await authenticateSite(request);
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  const { id } = await contexte.params;
+  const { supabase, siteId } = auth;
+  const parsed = schemaMaj.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Données invalides.", champs: parsed.error.issues }, { status: 400 });
+  }
+
+  const { data, error } = await supabase
+    .from("webhooks_config")
+    .update({
+      ...parsed.data,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("site_id", siteId)
+    .select()
+    .single();
+
+  if (error || !data) {
+    return NextResponse.json({ error: "Webhook introuvable ou impossible à mettre à jour." }, { status: 404 });
+  }
+
+  return NextResponse.json({ webhook: data });
+}
+
+export async function DELETE(
+  request: Request,
+  contexte: { params: Promise<{ id: string }> },
+) {
+  const auth = await authenticateSite(request);
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  const { id } = await contexte.params;
+  const { supabase, siteId } = auth;
+
+  const { error } = await supabase
+    .from("webhooks_config")
+    .delete()
+    .eq("id", id)
+    .eq("site_id", siteId);
+
+  if (error) {
+    return NextResponse.json({ error: "Impossible de supprimer le webhook." }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true, message: "Webhook supprimé." });
+}
