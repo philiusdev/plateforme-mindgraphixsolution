@@ -238,7 +238,7 @@ export function useRaccourciActualiser(onActualiser: () => void, actif = true) {
  * pas faire sauter le focus dans la recherche. Les `contenteditable` y sont pour
  * la meme raison — la console en a pour les textes riches.
  */
-function saisieEnCours(cible: EventTarget | null): boolean {
+export function saisieEnCours(cible: EventTarget | null): boolean {
   if (!(cible instanceof HTMLElement)) return false;
   if (cible.isContentEditable) return true;
   return cible.tagName === "INPUT" || cible.tagName === "TEXTAREA" || cible.tagName === "SELECT";
@@ -314,3 +314,29 @@ export function useRaccourciRecherche(tab: Tab, rechercheGlobaleAutorisee = true
     return () => window.removeEventListener("keydown", surTouche);
   }, [tab, rechercheGlobaleAutorisee]);
 }
+
+/**
+ * La touche qui ouvre la palette de commandes.
+ *
+ * Ctrl/Cmd + Maj + K, sans Alt. Elle suit la meme logique que la recherche
+ * globale (Ctrl/Cmd + K) mais ajoute Maj pour ne pas entrer en conflit avec
+ * le champ de recherche globale : les deux cohabitent dans le meme ecran.
+ *
+ * La combinaison porte sur `key`, pas sur `code` : elle doit fonctionner sur
+ * toutes les dispositions, et « k » est la lettre finale dans tous les cas.
+ */
+export function estTouchePalette(touche: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return (
+    touche.key.toLowerCase() === "k" &&
+    (touche.ctrlKey || touche.metaKey) &&
+    touche.shiftKey &&
+    !touche.altKey
+  );
+}
+

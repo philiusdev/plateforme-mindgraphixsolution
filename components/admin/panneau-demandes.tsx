@@ -8,7 +8,7 @@
  * reste un filtre local de la page affichee et son libelle le precise.
  */
 
-import { ChampRecherche, EtatVide, Pagination } from "@/components/ui";
+import { ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
 import { useState, type ReactNode } from "react";
 
 import styles from "../admin-dashboard.module.css";
@@ -40,16 +40,14 @@ function ResumeFile({
 }) {
   return (
     <div className={styles.enteteFile}>
-      <p className="muted" role="status">
-        {chargement ? (
-          <>Chargement des {libelleTotal}…</>
-        ) : (
-          <>
-            <strong>{nombre(total)}</strong> {libelleTotal} au total
-            {ouvertes === null ? "." : <> ; <strong>{nombre(ouvertes)}</strong> en attente.</>}
-          </>
-        )}
-      </p>
+      {chargement ? (
+        <Squelette lignes={1} />
+      ) : (
+        <p className="muted" role="status">
+          <strong>{nombre(total)}</strong> {libelleTotal} au total
+          {ouvertes === null ? "." : <> ; <strong>{nombre(ouvertes)}</strong> en attente.</>}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,0 +1,159 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import styles from "./sante-plateforme.module.css";
+
+import type { StatutSante, Verification } from "@/lib/health-severite";
+
+type Sante = {
+  status: StatutSante;
+  resume: string;
+  duree_ms: number;
+  verifications: Verification[];
+  sites: { total: number; injoignables: number; sans_adresse: number; non_verifies: number; tests_perimes: number } | null;
+  activite: { fenetre_minutes: number; actives: number; inactives: number } | null;
+};
+
+const COULEUR_STATUT: Record<Sante["status"], string> = {
+  ok: "vert",
+  degrade: "orange",
+  hs: "rouge",
+};
+
+const LIBELLE_STATUT: Record<Sante["status"], string> = {
+  ok: "Opérationnelle",
+  degrade: "Dégradée",
+  hs: "Hors service",
+};
+
+const COULEUR_SEVERITE: Record<Verification["severite"], string> = {
+  bloquante: "rouge",
+  a_surveiller: "orange",
+  information: "neutre",
+};
+
+export function SantePlateforme() {
+  const [sante, setSante] = useState<Sante | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [chargement, setChargement] = useState(false);
+  const [derniere, setDerniere] = useState<Date | null>(null);
+  const controleur = useRef<AbortController | null>(null);
+
+  const sonder = useCallback(async () => {
+    controleur.current?.abort();
+    const c = new AbortController();
+    controleur.current = c;
+    setChargement(true);
+    setErreur(null);
+    try {
+      const reponse = await fetch("/api/health", { cache: "no-store", signal: c.signal });
+      const corps = await reponse.json().catch(() => null);
+      // Une réponse 503 porte aussi un corps valide (statut « hs ») : c'est
+      // précisément le cas où le diagnostic compte le plus. On n'écarte donc
+      // que les corps mal formés, pas les statuts HTTP d'erreur.
+      const corpsValide =
+        !!corps &&
+        typeof corps.status === "string" &&
+        Array.isArray(corps.verifications);
+      if (!corpsValide) {
+        throw new Error(typeof corps?.resume === "string" ? corps.resume : "Sonde indisponible.");
+      }
+      setSante(corps as Sante);
+      setDerniere(new Date());
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      setErreur(e instanceof Error ? e.message : "Sonde indisponible.");
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let actif = true;
+    queueMicrotask(() => {
+      if (!actif) return;
+      void sonder();
+    });
+    return () => {
+      actif = false;
+      controleur.current?.abort();
+    };
+  }, [sonder]);
+
+  const statut = sante?.status ?? (erreur ? "hs" : null);
+
+  return (
+    <section className={styles.panneau} aria-labelledby="titre-sante">
+      <div className={styles.entete}>
+        <div>
+          <p className="eyebrow">SANTÉ DE LA PLATEFORME</p>
+          <h3 id="titre-sante">Diagnostic en direct</h3>
+        </div>
+        <div className={styles.actions}>
+          {derniere && (
+            <span className={styles.horodatage} aria-live="polite">
+              Dernière sonde : {derniere.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            </span>
+          )}
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => void sonder()}
+            disabled={chargement}
+            aria-busy={chargement}>
+            {chargement ? "Sonde en cours…" : "Resonder"}
+          </button>
+        </div>
+      </div>
+
+      {erreur && !sante && (
+        <p className={styles.erreur} role="alert">
+          {erreur}
+        </p>
+      )}
+
+      {sante && (
+        <>
+          <div className={styles.resume}>
+            <span className={`${styles.badge} ${styles["badge_" + COULEUR_STATUT[sante.status]]}`}>
+              {LIBELLE_STATUT[sante.status]}
+            </span>
+            <p className={styles.resumeTexte}>{sante.resume}</p>
+            <span className={styles.duree}>{sante.duree_ms} ms</span>
+          </div>
+
+          <ul className={styles.controles} aria-label="Contrôles de santé">
+            {sante.verifications.map((v) => (
+              <li key={v.nom} className={styles.controle}>
+                <span className={`${styles.pastille} ${styles["pastille_" + COULEUR_SEVERITE[v.severite]]}`} aria-hidden="true" />
+                <div className={styles.controleCorps}>
+                  <strong>{v.nom}</strong>
+                  {v.detail && <span className={styles.detail}>{v.detail}</span>}
+                </div>
+                <span className={styles.etat}>{v.ok ? "OK" : "Échec"}</span>
+              </li>
+            ))}
+          </ul>
+
+          {sante.sites && (
+            <div className={styles.mesures}>
+              <div><span>Sites</span><strong>{sante.sites.total}</strong></div>
+              <div><span>Injoignables</span><strong>{sante.sites.injoignables}</strong></div>
+              <div><span>Sans adresse</span><strong>{sante.sites.sans_adresse}</strong></div>
+              <div><span>Non vérifiés</span><strong>{sante.sites.non_verifies}</strong></div>
+            </div>
+          )}
+
+          {sante.activite && (
+            <p className={styles.activite}>
+              Activité : {sante.activite.actives} boutique(s) active(s) sur {sante.activite.actives + sante.activite.inactives} joignable(s) (fenêtre {sante.activite.fenetre_minutes} min).
+            </p>
+          )}
+        </>
+      )}
+
+      {chargement && !sante && <p className={styles.chargement} role="status">Sonde de la plateforme en cours…</p>}
+    </section>
+  );
+}

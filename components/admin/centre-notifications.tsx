@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { displayDate } from "./affichage";
 import { compterAlertes, FILTRES_ALERTES, filtrerAlertes, type FiltreAlerte } from "./alertes";
 import type { Tab } from "./contrat";
+import { Squelette } from "@/components/ui";
 import styles from "./centre-notifications.module.css";
 
 type Notification = {
@@ -379,7 +380,7 @@ export function CentreNotifications({
           ) : null}
 
           {chargement ? (
-            <p className="muted">Chargement…</p>
+            <Squelette lignes={3} />
           ) : nonConfigure ? (
             <p className="muted">Le stockage des notifications n’est pas encore configuré.</p>
           ) : alertes.length && alertesAffichees.length ? (

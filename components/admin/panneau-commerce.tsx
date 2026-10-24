@@ -17,7 +17,7 @@
  * sous chaque bloc.
  */
 
-import { EtatVide, Pagination } from "@/components/ui";
+import { EtatVide, Pagination, Squelette } from "@/components/ui";
 
 import styles from "../admin-dashboard.module.css";
 import { exporterListeCsv } from "./export-csv";
@@ -77,7 +77,13 @@ export function PanneauCommerce({
         le slug a la place du nom des que la liste aurait ete paginee.
       */}
       <div className="commerce-grid">
-        {boutiques.map((boutique) => (
+        {chargement
+          ? Array.from({ length: 6 }).map((_, i) => (
+              <article className="commerce-card" key={`sk-${i}`}>
+                <Squelette lignes={3} />
+              </article>
+            ))
+          : boutiques.map((boutique) => (
           <article className="commerce-card" key={boutique.tenant_id}>
             <p className="eyebrow">{boutique.slug}</p>
             <h3>{boutique.name}</h3>

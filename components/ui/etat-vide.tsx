@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactElement, ReactNode } from "react";
 
 /**
@@ -16,13 +18,24 @@ export function EtatVide({
   titre,
   description,
   children,
+  icone,
 }: {
   titre: string;
   description?: string;
   children?: ReactNode;
+  icone?: ReactNode;
 }): ReactElement {
   return (
     <div className="ui-vide">
+      <div className="ui-vide-icone" aria-hidden="true">
+        {icone ?? (
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M3 10h18" />
+            <path d="M8 2v4M16 2v4" />
+          </svg>
+        )}
+      </div>
       <p className="ui-vide-titre">{titre}</p>
       {description ? <p className="muted ui-vide-description">{description}</p> : null}
       {children ? <div className="ui-vide-action">{children}</div> : null}
