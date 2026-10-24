@@ -1175,8 +1175,9 @@ export async function GET(request: Request) {
     }
     return NextResponse.json(corps);
   } catch (error) {
+    // La pile reste dans les journaux serveur : le client n'a pas besoin des
+    // details internes, mais l'exploitant doit pouvoir retrouver l'origine.
     console.error("[mgs-admin] Dashboard failed.", error);
-    console.error("[mgs-admin] Dashboard failed stack:", error instanceof Error ? error.stack : String(error));
     if (error instanceof ConfigurationSupabaseManquante) {
       return NextResponse.json(
         {
@@ -1186,7 +1187,7 @@ export async function GET(request: Request) {
         { status: 503 },
       );
     }
-    return NextResponse.json({ error: "Le tableau de bord est momentanément indisponible.", detail: error instanceof Error ? error.message : String(error) }, { status: 503 });
+    return NextResponse.json({ error: "Le tableau de bord est momentanément indisponible." }, { status: 503 });
   }
 }
 

@@ -483,14 +483,72 @@ export function AdminDashboard() {
         executer: () => void copierLien(),
       },
       {
+        id: "action-basculer-auto",
+        label: autoActif ? "Désactiver l'actualisation automatique" : "Activer l'actualisation automatique",
+        groupe: "Actions",
+        executer: () => setAutoActif((v) => !v),
+      },
+      {
+        id: "action-bascule-theme",
+        label: theme === "dark" ? "Passer en thème clair" : "Passer en thème sombre",
+        groupe: "Affichage",
+        executer: () => {
+          const suivant = theme === "dark" ? "light" : "dark";
+          setTheme(suivant);
+          try {
+            window.localStorage.setItem("mgs:theme", suivant);
+          } catch {}
+          document.documentElement.dataset.theme = suivant;
+        },
+      },
+      {
+        id: "action-bascule-densite",
+        label: densite === "confort" ? "Passer en densité compacte" : "Passer en densité confort",
+        groupe: "Affichage",
+        executer: () => {
+          const suivant = densite === "confort" ? "compact" : "confort";
+          setDensite(suivant);
+          try {
+            window.localStorage.setItem("mgs:densite", suivant);
+          } catch {}
+          document.documentElement.dataset.densite = suivant;
+        },
+      },
+      {
         id: "action-aide",
         label: "Ouvrir l'aide des raccourcis",
-        groupe: "Actions",
+        groupe: "Aide",
         raccourci: "?",
         executer: basculerAide,
       },
+      {
+        id: "action-retour-haut",
+        label: "Retour en haut de la page",
+        groupe: "Navigation",
+        executer: () => window.scrollTo({ top: 0, behavior: "smooth" }),
+      },
+      {
+        id: "action-deconnexion",
+        label: "Se déconnecter",
+        groupe: "Session",
+        executer: () => {
+          void (async () => {
+            try {
+              const response = await fetch("/api/admin/deconnexion", { method: "POST" });
+              const resultat = await response.json().catch(() => null);
+              if (response.ok && resultat?.ok === true) {
+                window.location.replace("/connexion");
+                return;
+              }
+              ajouter("rouge", typeof resultat?.error === "string" ? resultat.error : "La déconnexion n’a pas été confirmée.");
+            } catch {
+              ajouter("rouge", "La déconnexion n’a pas abouti.");
+            }
+          })();
+        },
+      },
     ],
-    [visibles, naviguerVersOnglet, copierLien, basculerAide],
+    [visibles, naviguerVersOnglet, copierLien, basculerAide, autoActif, theme, densite, ajouter],
   );
 
   /**
@@ -901,7 +959,7 @@ export function AdminDashboard() {
   // La session est un cookie `httpOnly` : seule la route serveur peut l'effacer.
   // `replace` et non `push` pour que le bouton « precedent » ne ramene pas au
   // tableau de bord sur une session morte.
-  async function deconnexion() {
+  const deconnexion = useCallback(async () => {
     setBusy(true);
     try {
       const response = await fetch("/api/admin/deconnexion", { method: "POST" });
@@ -921,9 +979,10 @@ export function AdminDashboard() {
           ? erreur.message
           : "La déconnexion n’a pas abouti. Vérifiez votre connexion puis réessayez.",
       );
+    } finally {
       setBusy(false);
     }
-  }
+  }, [ajouter]);
 
 /**
    * Un onglet qui disparait sous les doigts ne laisse pas l'ecran vide.
