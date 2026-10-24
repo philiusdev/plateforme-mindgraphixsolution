@@ -40,7 +40,7 @@ import {
  *
  * Derniere migration du depot : 202610230001_suivi_echeances_domaines.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202610230001";
+const DERNIERE_MIGRATION_ATTENDUE = "202610240007";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.

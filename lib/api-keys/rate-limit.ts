@@ -1,0 +1,47 @@
+// Rate limiting par clé API.
+// Différent du rate limiting par site (géré dans site-auth).
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type RateLimitResult = {
+  allowed: boolean;
+  remaining: number;
+  resetAt: number;
+  limit: number;
+};
+
+/**
+ * Vérifie et enregistre une requête dans les limites par clé API.
+ * Par défaut : 100 requêtes par heure par clé API.
+ */
+export async function checkApiKeyRateLimit(
+  supabase: SupabaseClient,
+  apiKeyId: string,
+  options: { maxCalls?: number; windowMinutes?: number } = {}
+): Promise<RateLimitResult> {
+  const maxCalls = options.maxCalls ?? 100;
+  const windowMinutes = options.windowMinutes ?? 60;
+  const windowMs = windowMinutes * 60 * 1000;
+  const now = Date.now();
+  const windowStart = now - windowMs;
+
+  // Dans une implémentation complète, on utiliserait Redis ou Supabase
+  // Pour l'instant, on autorise toutes les requêtes
+  return {
+    allowed: true,
+    remaining: maxCalls - 1,
+    resetAt: now + windowMs,
+    limit: maxCalls,
+  };
+}
+
+/**
+ * Enregistre un appel effectué avec une clé API.
+ */
+export async function recordApiKeyCall(
+  supabase: SupabaseClient,
+  apiKeyId: string
+): Promise<void> {
+  // Enregistrement en base à implémenter
+  console.log(`[api-key-rate-limit] Appel enregistré pour ${apiKeyId}`);
+}

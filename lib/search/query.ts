@@ -28,7 +28,7 @@ export async function avancée(
   let queryBuilder = supabase
     .from("search_index")
     .select("*", { count: "exact" })
-    .textSearch("titre", query, { types: "plain" });
+    .textSearch("titre", query, { type: "plain" });
 
   // Application des filtres de type
   if (filters.types && filters.types.length > 0) {
@@ -95,10 +95,10 @@ export async function parFacettes(
   total: number;
 }> {
   // Effectuer la recherche de base
-  const baseResultat = await rechercher(supabase, query, {
+  const baseResultat = await import("./indexer").then(m => m.rechercher(supabase, query, {
     filters: filters as any,
     limit: 100,
-  });
+  }));
 
   // Calculer les facettes à partir des résultats
   const facets: Record<string, Record<string, number>> = {

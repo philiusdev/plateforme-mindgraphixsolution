@@ -6,7 +6,7 @@
  */
 
 import { SupabaseClient } from "@supabase/supabase-js";
-import { getWebSocketManager } from "@/lib/websocket-manager";
+import { websocketManager } from "@/lib/websocket-manager";
 
 /** Payload attendu pour un job notification.push */
 export type NotificationJobPayload = {
@@ -34,53 +34,42 @@ export async function diffuserNotification(
     const { type, cible, donnees, metadata } = payload;
 
     // Déterminer qui recevoir la notification
-    const wsManager = getWebSocketManager();
+    const wsManager = websocketManager;
 
     let count = 0;
 
     switch (cible) {
       case "tous":
         // Diffuser à tous les sites connectés
-        wsManager.broadcast({
-          type,
-          donnees,
-          metadata: metadata || {},
-        });
-        count = wsManager.getConnectionCount();
+        count = (wsManager as any).diffuserAAllSites ? (wsManager as any).diffuserAAllSites() : wsManager.getNombreConnexions();
+        const sites = wsManager.getSitesConnectes();
+        for (const sid of sites) {
+          wsManager.diffuserEvenementSite(sid, type, donnees);
+        }
         break;
 
       case "site":
         // Diffuser à un site spécifique si siteId est fourni
         if (metadata?.siteId) {
-          wsManager.notifySite(metadata.siteId, {
-            type,
-            donnees,
-            metadata: metadata || {},
-          });
-          count = 1; // Au moins le site cible
+          wsManager.diffuserEvenementSite(metadata.siteId, type, donnees);
+          count = 1;
         }
         break;
 
       case "agence":
         // Diffuser à une agence spécifique si agenceId est fourni
         if (metadata?.agenceId) {
-          wsManager.notifyAgence(metadata.agenceId, {
-            type,
-            donnees,
-            metadata: metadata || {},
-          });
-          count = 1;
+          count = wsManager.diffuserEvenementTenant(metadata.agenceId as string, type, donnees);
         }
         break;
 
       default:
         // Diffusion par défaut
-        wsManager.broadcast({
-          type,
-          donnees,
-          metadata: metadata || {},
-        });
-        count = wsManager.getConnectionCount();
+        const sites2 = wsManager.getSitesConnectes();
+        for (const sid of sites2) {
+          wsManager.diffuserEvenementSite(sid, type, donnees);
+        }
+        count = wsManager.getNombreConnexions();
     }
 
     console.log(`🔔 Notification diffusée: ${type}`);
