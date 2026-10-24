@@ -488,7 +488,15 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   background: var(--primary); color: var(--sur-accent);
   font: italic 26px Georgia, "Times New Roman", serif;
 }
-.account { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.marque-logo {
+  display: block;
+  flex: none;
+  width: 42px;
+  height: 46px;
+  object-fit: contain;
+}
+.account { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; flex-wrap: nowrap; min-width: 0; }
+.account > * { flex-shrink: 0; }
 
 /* L'anneau de focus des onglets est visible meme sur l'onglet actif, dont le
    fond clair rendrait un anneau sombre invisible. */

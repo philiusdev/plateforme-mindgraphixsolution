@@ -1233,7 +1233,7 @@ export function AdminDashboard() {
       <div className={`entete-console${enteteOmbre ? " entete-console--ombre" : ""}`}>
         <header className="topbar">
           <div className="topbar-titre">
-            <span className="marque-pastille" aria-hidden="true">M</span>
+            <img src="/images/logo-mark.png" alt="" className="marque-logo" aria-hidden="true" />
             <div>
               <p className="eyebrow">MINDGRAPHIXSOLUTION</p>
               <h1>Centre de contrôle</h1>
@@ -1263,59 +1263,61 @@ export function AdminDashboard() {
             <span className="muted" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }} aria-label="Heure actuelle">
               {heure.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
             </span>
-            <button
-              title="Palette de commandes (Ctrl/Cmd+Maj+K)"
-              onClick={() => setPaletteOuverte(true)}>
-              Commandes
-              <kbd className={styles.raccourciBouton} aria-hidden="true">⌘⇧K</kbd>
-            </button>
-            <button
-              className="ui-bouton-fantome"
-              type="button"
-              title={pleinEcran ? "Quitter le mode plein écran (F)" : "Mode plein écran / Kiosk (F)"}
-              onClick={basculerPleinEcran}>
-              {pleinEcran ? "Quitter" : "Plein écran"}
-              <kbd className={styles.raccourciBouton} aria-hidden="true">F</kbd>
-            </button>
-            <button
-              className="ui-bouton-fantome"
-              type="button"
-              title={sonActif ? "Couper le son des alertes (M)" : "Activer le son des alertes (M)"}
-              onClick={basculerSon}>
-              {sonActif ? "🔊" : "🔇"}
-              <kbd className={styles.raccourciBouton} aria-hidden="true">M</kbd>
-            </button>
-            <button
-              className="ui-bouton-fantome"
-              type="button"
-              title="Imprimer la console (Ctrl/Cmd+P)"
-              onClick={() => window.print()}>
-              Imprimer
-            </button>
-            <button
-              className="ui-bouton-fantome"
-              type="button"
-              title={theme === "dark" ? "Passer au thème clair" : "Passer au thème sombre"}
-              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
-              {theme === "dark" ? "Clair" : "Sombre"}
-            </button>
-            <button
-              className="ui-bouton-fantome"
-              type="button"
-              title={densite === "confort" ? "Mode compact" : "Mode confort"}
-              onClick={() => setDensite((d) => (d === "confort" ? "compact" : "confort"))}>
-              {densite === "confort" ? "Compact" : "Confort"}
-            </button>
-            <button
-              className="ui-bouton-fantome"
-              type="button"
-              aria-haspopup="dialog"
-              aria-expanded={aideOuverte}
-              title="Afficher les raccourcis clavier (?)"
-              onClick={basculerAide}>
-              Raccourcis
-              <kbd className={styles.raccourciBouton} aria-hidden="true">?</kbd>
-            </button>
+            <div className={styles.actionsGroupe}>
+              <button
+                title="Palette de commandes (Ctrl/Cmd+Maj+K)"
+                onClick={() => setPaletteOuverte(true)}>
+                Commandes
+                <kbd className={styles.raccourciBouton} aria-hidden="true">⌘⇧K</kbd>
+              </button>
+              <button
+                className="ui-bouton-fantome"
+                type="button"
+                title={pleinEcran ? "Quitter le mode plein écran (F)" : "Mode plein écran / Kiosk (F)"}
+                onClick={basculerPleinEcran}>
+                {pleinEcran ? "Quitter" : "Plein écran"}
+                <kbd className={styles.raccourciBouton} aria-hidden="true">F</kbd>
+              </button>
+              <button
+                className="ui-bouton-fantome"
+                type="button"
+                title={sonActif ? "Couper le son des alertes (M)" : "Activer le son des alertes (M)"}
+                onClick={basculerSon}>
+                {sonActif ? "🔊" : "🔇"}
+                <kbd className={styles.raccourciBouton} aria-hidden="true">M</kbd>
+              </button>
+              <button
+                className="ui-bouton-fantome"
+                type="button"
+                title="Imprimer la console (Ctrl/Cmd+P)"
+                onClick={() => window.print()}>
+                Imprimer
+              </button>
+              <button
+                className="ui-bouton-fantome"
+                type="button"
+                title={theme === "dark" ? "Passer au thème clair" : "Passer au thème sombre"}
+                onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
+                {theme === "dark" ? "Clair" : "Sombre"}
+              </button>
+              <button
+                className="ui-bouton-fantome"
+                type="button"
+                title={densite === "confort" ? "Mode compact" : "Mode confort"}
+                onClick={() => setDensite((d) => (d === "confort" ? "compact" : "confort"))}>
+                {densite === "confort" ? "Compact" : "Confort"}
+              </button>
+              <button
+                className="ui-bouton-fantome"
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={aideOuverte}
+                title="Afficher les raccourcis clavier (?)"
+                onClick={basculerAide}>
+                Raccourcis
+                <kbd className={styles.raccourciBouton} aria-hidden="true">?</kbd>
+              </button>
+            </div>
             <GestionnaireVues
               ongletCourant={onglet}
               nomOnglet={libelleOnglet}
