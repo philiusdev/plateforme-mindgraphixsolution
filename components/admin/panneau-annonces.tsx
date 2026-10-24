@@ -17,7 +17,7 @@
  * confirmation de l'ecran, et il disparait au profit de la primitive.
  */
 
-import { Badge, EtatVide } from "@/components/ui";
+import { Badge, EtatVide, Squelette } from "@/components/ui";
 import { useEffect, useState } from "react";
 
 import { displayDate } from "./affichage";
@@ -332,7 +332,7 @@ export function PanneauAnnonces({
         <h2>Annonces publiées</h2>
 
         {chargement ? (
-          <p className="muted" role="status">Chargement des annonces…</p>
+          <Squelette lignes={4} />
         ) : (
           annonces.map((annonce) => (
             <div className="record" key={annonce.id}>

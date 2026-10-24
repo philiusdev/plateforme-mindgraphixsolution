@@ -17,7 +17,7 @@
  * comme la facturation sont limites aux espaces affiches.
  */
 
-import { Pagination } from "@/components/ui";
+import { Pagination, Squelette } from "@/components/ui";
 import { AdminBillingPanel, type Facturation } from "../admin-billing";
 
 import { nombre } from "./affichage";
@@ -71,18 +71,16 @@ export function PanneauFacturation({
           continue de decrire la page d'espaces affichee, qui n'a pas change. Seul
           le premier ecran, ou la section n'a jamais ete lue, a rien a decrire.
         */}
-        <p className="notice" role={facturation ? undefined : "status"}>
-          {facturation ? (
-            <>
-              Abonnements et revenu mensuel : {espaces.length} espace(s) affiché(s) sur{" "}
-              {nombre(pagination.total)}. Les factures impayées ne sont pas tronquées : elles sont au
-              nombre de <strong>{nombre(facturation.factures_impayees_pagination.total)}</strong>, et se
-              consultent page par page dans l’écran de facturation.
-            </>
-          ) : (
-            <>Chargement des abonnements et de la facturation…</>
-          )}
-        </p>
+        {facturation ? (
+          <p className="notice">
+            Abonnements et revenu mensuel : {espaces.length} espace(s) affiché(s) sur{" "}
+            {nombre(pagination.total)}. Les factures impayées ne sont pas tronquées : elles sont au
+            nombre de <strong>{nombre(facturation.factures_impayees_pagination.total)}</strong>, et se
+            consultent page par page dans l’écran de facturation.
+          </p>
+        ) : (
+          <Squelette lignes={1} />
+        )}
 
         <Pagination
           page={pagination.page}

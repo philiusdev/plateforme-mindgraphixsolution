@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Drawer, EtatVide } from "@/components/ui";
+import { Drawer, EtatVide, Squelette } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
@@ -142,7 +142,7 @@ export function FicheSite({
           ))}
         </nav>
 
-        {chargement && <p role="status">Chargement de la fiche du site…</p>}
+        {chargement && <Squelette lignes={3} />}
         {erreur && (
           <div>
             <p className="notice warning" role="alert">{erreur}</p>

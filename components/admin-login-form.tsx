@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 /** Codes courts produits par `/connexion/termine` vers des messages lisibles. */
@@ -15,11 +15,26 @@ const MESSAGES: Record<string, string> = {
 
 export function AdminLoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.localStorage.getItem("mgs:dernier-email") ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [code, setCode] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const [occupe, setOccupe] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (email) window.localStorage.setItem("mgs:dernier-email", email);
+    } catch {
+      // idem
+    }
+  }, [email]);
 
   // Le lien renvoie vers `/connexion?erreur=…` quand il n'a pas pu être
   // utilisé. Sans cette lecture, la page se réafficherait sans rien dire.
@@ -58,16 +73,17 @@ export function AdminLoginForm() {
     }
   }
 
-  async function verifierCode(evenement: React.FormEvent) {
-    evenement.preventDefault();
+  async function verifierCode(evenement: React.FormEvent, jeton?: string) {
+    evenement?.preventDefault?.();
     if (occupe) return;
+    const codeAVerifier = jeton ?? code;
     setOccupe(true);
     setErreur(null);
     try {
       const reponse = await fetch("/api/admin/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, token: code }),
+        body: JSON.stringify({ email, token: codeAVerifier }),
       });
       const resultat = (await reponse.json().catch(() => null)) as { error?: string } | null;
       if (!reponse.ok) {
@@ -99,7 +115,15 @@ export function AdminLoginForm() {
               maxLength={8}
               required
               value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={(event) => {
+                const suivant = event.target.value.replace(/\D/g, "").slice(0, 8);
+                setCode(suivant);
+                if (suivant.length === 8) {
+                  // Auto-soumission quand le code complet est saisi : evite un clic
+                  // supplementaire sur un ecran de verification.
+                  void verifierCode(new Event("submit") as unknown as React.FormEvent, suivant);
+                }
+              }}
             />
           </label>
           {erreur && <p className="notice" role="alert">{erreur}</p>}

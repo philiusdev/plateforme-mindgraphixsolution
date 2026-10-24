@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   estToucheActualiser,
   estToucheAide,
+  estTouchePalette,
   hintRaccourciOnglet,
   positionRaccourciOnglet,
 } from "../components/admin/clavier.ts";
@@ -45,4 +46,14 @@ test("actualisation : R seul, sans modificateur ni repetition de commande", () =
   assert.equal(estToucheActualiser({ key: "r", ctrlKey: false, metaKey: false, altKey: true, shiftKey: false }), false);
   assert.equal(estToucheActualiser({ key: "R", ctrlKey: false, metaKey: false, altKey: false, shiftKey: true }), false);
   assert.equal(estToucheActualiser({ key: "s", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }), false);
+
+test("palette : Ctrl/Cmd + Maj + K, sans Alt", () => {
+  assert.equal(estTouchePalette({ key: "k", ctrlKey: true, metaKey: false, shiftKey: true, altKey: false }), true);
+  assert.equal(estTouchePalette({ key: "K", ctrlKey: false, metaKey: true, shiftKey: true, altKey: false }), true);
+  assert.equal(estTouchePalette({ key: "k", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }), false);
+  assert.equal(estTouchePalette({ key: "k", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }), false);
+  assert.equal(estTouchePalette({ key: "k", ctrlKey: true, metaKey: false, shiftKey: true, altKey: true }), false);
+  assert.equal(estTouchePalette({ key: "j", ctrlKey: true, metaKey: false, shiftKey: true, altKey: false }), false);
+});
+
 });

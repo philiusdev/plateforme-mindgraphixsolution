@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
-import { getAdminClient } from "@/lib/supabase-admin";
+import { getAdminClient, ConfigurationSupabaseManquante } from "@/lib/supabase-admin";
 import { situationFacturation } from "@/lib/billing/provider";
 import { enregistrerProbes, siteEstActif, FENETRE_ACTIVITE_MS } from "@/lib/site-availability";
 import { journaliserAction } from "@/lib/admin-journal";
@@ -1176,7 +1176,17 @@ export async function GET(request: Request) {
     return NextResponse.json(corps);
   } catch (error) {
     console.error("[mgs-admin] Dashboard failed.", error);
-    return NextResponse.json({ error: "Le tableau de bord est momentanément indisponible." }, { status: 503 });
+    console.error("[mgs-admin] Dashboard failed stack:", error instanceof Error ? error.stack : String(error));
+    if (error instanceof ConfigurationSupabaseManquante) {
+      return NextResponse.json(
+        {
+          error: "Le tableau de bord est momentanément indisponible : la configuration serveur est incomplète (clé de service Supabase absente).",
+          code: "CONFIGURATION_SERVEUR_INCOMPLETE",
+        },
+        { status: 503 },
+      );
+    }
+    return NextResponse.json({ error: "Le tableau de bord est momentanément indisponible.", detail: error instanceof Error ? error.message : String(error) }, { status: 503 });
   }
 }
 

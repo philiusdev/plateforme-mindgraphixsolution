@@ -29,6 +29,10 @@ const RACCOURCIS: { touches: string[]; description: string }[] = [
     description: "Ouvrir la recherche globale depuis n’importe quel onglet.",
   },
   {
+    touches: ["Ctrl", "Maj", "K"],
+    description: "Ouvrir la palette de commandes (navigation, actualisation, aide).",
+  },
+  {
     touches: ["Alt", "1…9"],
     description: "Ouvrir le premier au neuvième onglet visible, selon le rôle connecté.",
   },

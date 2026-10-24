@@ -1,6 +1,6 @@
 "use client";
 
-import { Confirmation, FileMessages } from "@/components/ui";
+import { Confirmation, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -16,6 +16,7 @@ import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
 import { AideRaccourcis } from "./admin/aide-raccourcis";
 import { GestionnaireVues } from "./admin/vues";
+import { PaletteCommandes, type Commande } from "./admin/palette-commandes";
 import { CentreNotifications } from "./admin/centre-notifications";
 import { MenuCompte } from "./admin/menu-compte";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
@@ -29,6 +30,8 @@ import { displayHorodatage } from "./admin/affichage";
 import {
   CHAMP_RECHERCHE_GLOBALE,
   dialogueModalOuvert,
+  estTouchePalette,
+  saisieEnCours,
   useRaccourciActualiser,
   useRaccourciAide,
   useRaccourcisOnglets,
@@ -51,7 +54,7 @@ import {
   type Tab,
 } from "./admin/contrat";
 import { bornerPage, demanderSections } from "./admin/donnees";
-import { patcherFiltres, useConfirmation, useFileMessages } from "./admin/etats";
+import { patcherFiltres, useConfirmation } from "./admin/etats";
 import { lienOnglet } from "./admin/liens";
 import { useEnLigne } from "./admin/reseau";
 import { NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
@@ -153,6 +156,31 @@ export function AdminDashboard() {
    * l'aide doit rester lisible par-dessus celui qui est ouvert.
    */
   const [aideOuverte, setAideOuverte] = useState(false);
+  const [paletteOuverte, setPaletteOuverte] = useState(false);
+  const [retourHautVisible, setRetourHautVisible] = useState(false);
+  const [progressionDefilement, setProgressionDefilement] = useState(0);
+  const [enteteOmbre, setEnteteOmbre] = useState(false);
+  const [heure, setHeure] = useState(() => new Date());
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    if (typeof window === "undefined") return "dark";
+    try {
+      const sauve = window.localStorage.getItem("mgs:theme");
+      if (sauve === "light" || sauve === "dark") return sauve;
+    } catch {
+      // ignore
+    }
+    return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  });
+  const [densite, setDensite] = useState<"confort" | "compact">(() => {
+    if (typeof window === "undefined") return "confort";
+    try {
+      const sauve = window.localStorage.getItem("mgs:densite");
+      if (sauve === "confort" || sauve === "compact") return sauve;
+    } catch {
+      // ignore
+    }
+    return "confort";
+  });
 
   /**
    * Le nombre d'alertes non lues, tenu par la cloche.
@@ -206,7 +234,8 @@ export function AdminDashboard() {
    */
   const mesures = dashboard?.metrics ?? null;
 
-  const { messages, ajouter, retirer } = useFileMessages();
+  const { toast } = useToast();
+  const ajouter = useCallback((ton: "neutre" | "vert" | "orange" | "rouge" | "bleu", texte: string) => toast(texte, ton), [toast]);
   const { demande, enCours, demander, fermer, confirmer } = useConfirmation();
 
   /**
@@ -327,6 +356,85 @@ export function AdminDashboard() {
     setAideOuverte(true);
   }, [aideOuverte]);
   useRaccourciAide(basculerAide);
+  const paletteOuverteRef = useRef(paletteOuverte);
+  const rafraichirRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    paletteOuverteRef.current = paletteOuverte;
+  }, [paletteOuverte]);
+  useEffect(() => {
+    const cible = document.getElementById("contenu");
+    if (cible) cible.focus({ preventScroll: true });
+  }, [onglet]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem("mgs:theme", theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.densite = densite;
+    try {
+      window.localStorage.setItem("mgs:densite", densite);
+    } catch {
+      // ignore
+    }
+  }, [densite]);
+  useEffect(() => {
+    const id = window.setInterval(() => setHeure(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    function surDefilement() {
+      setRetourHautVisible(window.scrollY > 400);
+      setEnteteOmbre(window.scrollY > 8);
+      const hauteur = document.documentElement.scrollHeight - window.innerHeight;
+      setProgressionDefilement(hauteur > 0 ? Math.min(1, window.scrollY / hauteur) : 0);
+    }
+    window.addEventListener("scroll", surDefilement, { passive: true });
+    surDefilement();
+    return () => window.removeEventListener("scroll", surDefilement);
+  }, []);
+  useEffect(() => {
+    function surToucheR(e: KeyboardEvent) {
+      if (e.key.toLowerCase() !== "r") return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (saisieEnCours(e.target)) return;
+      if (dialogueModalOuvert()) return;
+      if (rafraichit) return;
+      e.preventDefault();
+      rafraichirRef.current?.();
+    }
+    window.addEventListener("keydown", surToucheR);
+    return () => window.removeEventListener("keydown", surToucheR);
+  }, [rafraichit]);
+
+  useEffect(() => {
+    function surVisibilite() {
+      if (document.visibilityState === "visible" && autoActif && enLigne) {
+        rafraichirRef.current?.();
+      }
+    }
+    document.addEventListener("visibilitychange", surVisibilite);
+    return () => document.removeEventListener("visibilitychange", surVisibilite);
+  }, [autoActif, enLigne]);
+
+  useEffect(() => {
+    function surTouche(e: KeyboardEvent) {
+      if (!estTouchePalette(e)) return;
+      if (saisieEnCours(e.target)) return;
+      // La palette est elle-meme une boite modale : on doit pouvoir la fermer
+      // avec le meme raccourci. On ne bloque que si une AUTRE modale est ouverte.
+      if (!paletteOuverteRef.current && dialogueModalOuvert()) return;
+      e.preventDefault();
+      setPaletteOuverte((v) => !v);
+    }
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, []);
   const fermerAide = useCallback(() => setAideOuverte(false), []);
   const recevoirNonLues = useCallback((nombre: number) => {
     setNotificationsNonLues(Number.isFinite(nombre) ? Math.max(0, Math.floor(nombre)) : 0);
@@ -352,6 +460,38 @@ export function AdminDashboard() {
       ajouter("orange", "La copie automatique est désactivée par le navigateur. L’adresse de la barre contient déjà cette section.");
     }
   }, [ajouter, onglet]);
+
+  const commandesPalette = useMemo<Commande[]>(
+    () => [
+      ...visibles.map((item) => ({
+        id: `onglet-${item.id}`,
+        label: `Ouvrir ${item.label}`,
+        groupe: "Navigation",
+        executer: () => naviguerVersOnglet(item.id),
+      })),
+      {
+        id: "action-actualiser",
+        label: "Actualiser les données",
+        groupe: "Actions",
+        raccourci: "R",
+        executer: () => void rafraichirRef.current(),
+      },
+      {
+        id: "action-copier-lien",
+        label: "Copier le lien de cette section",
+        groupe: "Actions",
+        executer: () => void copierLien(),
+      },
+      {
+        id: "action-aide",
+        label: "Ouvrir l'aide des raccourcis",
+        groupe: "Actions",
+        raccourci: "?",
+        executer: basculerAide,
+      },
+    ],
+    [visibles, naviguerVersOnglet, copierLien, basculerAide],
+  );
 
   /**
    * L'onglet actif voyage dans le fragment de l'adresse.
@@ -736,10 +876,12 @@ export function AdminDashboard() {
     return sectionsNonLues(onglet, role, lues);
   }
 
-  /** Relire tout ce que l'onglet ouvert montre, mesures comprises. */
-  function rafraichir() {
+  const rafraichir = useCallback(() => {
     void lire([...sectionsOnglet(onglet, role), "metrics"]);
-  }
+  }, [lire, onglet, role]);
+  useEffect(() => {
+    rafraichirRef.current = rafraichir;
+  });
 
   /**
    * Le compte a rebours de l'actualisation automatique.
@@ -816,7 +958,6 @@ export function AdminDashboard() {
               <a className="button-secondary" href="/connexion">Recevoir mon lien de connexion</a>
             </p>
           )}
-          <FileMessages messages={messages} onEffacer={retirer} />
           <p className="auth-bas">Accès réservé à l’administrateur</p>
         </section>
       </main>
@@ -849,7 +990,21 @@ export function AdminDashboard() {
   const chargement = rafraichit && sectionsOuvertes().length > 0;
 
   return (
-    <main className="dashboard" id="contenu">
+    <main className="dashboard" id="contenu" tabIndex={-1} role="main">
+      <div
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          height: 3,
+          width: `${progressionDefilement * 100}%`,
+          background: "var(--primary)",
+          zIndex: 60,
+          transition: "width 100ms linear",
+          pointerEvents: "none",
+        }}
+      />
       <aside className={styles.navigationConsole} aria-label="Navigation principale du centre de contrôle">
         <p className={styles.titreNavigation}>Navigation</p>
         <NavigationOnglets
@@ -859,18 +1014,23 @@ export function AdminDashboard() {
           onChange={setTab}
         />
       </aside>
-      <div className={styles.zoneConsole}>
+      <div className={styles.zoneConsole} id="contenu">
       {/*
         Le bandeau reste dans le flux normal : coller ensemble le titre, la
         recherche et les onglets masquait le debut du contenu en defilant.
       */}
-      <div className="entete-console">
+      <div className={`entete-console${enteteOmbre ? " entete-console--ombre" : ""}`}>
         <header className="topbar">
           <div className="topbar-titre">
             <span className="marque-pastille" aria-hidden="true">M</span>
             <div>
               <p className="eyebrow">MINDGRAPHIXSOLUTION</p>
               <h1>Centre de contrôle</h1>
+              <nav className="muted" aria-label="Fil d'Ariane" style={{ fontSize: 12, marginTop: 2 }}>
+                <span>Console</span>
+                <span aria-hidden="true"> / </span>
+                <span aria-current="page">{libelleOnglet}</span>
+              </nav>
             </div>
           </div>
           <div className="account">
@@ -878,6 +1038,47 @@ export function AdminDashboard() {
               Le bouton rend le raccourci decouvrable : « ? » ne s'affiche nulle
               part, et une commande que personne ne connait ne raccourcit rien.
             */}
+            <span
+              className={styles.statutPlateforme}
+              data-etat={enLigne ? "en-ligne" : "hors-ligne"}
+              title={enLigne ? "Console connectée à la plateforme" : "Console hors ligne"}>
+              {enLigne ? "En ligne" : "Hors ligne"}
+            </span>
+            {busy && (
+              <span className="muted" role="status" aria-live="polite" style={{ fontSize: 12 }}>
+                Actualisation…
+              </span>
+            )}
+            <span className="muted" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }} aria-label="Heure actuelle">
+              {heure.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+            <button
+              title="Palette de commandes (Ctrl/Cmd+Maj+K)"
+              onClick={() => setPaletteOuverte(true)}>
+              Commandes
+              <kbd className={styles.raccourciBouton} aria-hidden="true">⌘⇧K</kbd>
+            </button>
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              title="Imprimer la console (Ctrl/Cmd+P)"
+              onClick={() => window.print()}>
+              Imprimer
+            </button>
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              title={theme === "dark" ? "Passer au thème clair" : "Passer au thème sombre"}
+              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
+              {theme === "dark" ? "Clair" : "Sombre"}
+            </button>
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              title={densite === "confort" ? "Mode compact" : "Mode confort"}
+              onClick={() => setDensite((d) => (d === "confort" ? "compact" : "confort"))}>
+              {densite === "confort" ? "Compact" : "Confort"}
+            </button>
             <button
               className="ui-bouton-fantome"
               type="button"
@@ -886,6 +1087,7 @@ export function AdminDashboard() {
               title="Afficher les raccourcis clavier (?)"
               onClick={basculerAide}>
               Raccourcis
+              <kbd className={styles.raccourciBouton} aria-hidden="true">?</kbd>
             </button>
             <GestionnaireVues
               ongletCourant={onglet}
@@ -986,8 +1188,6 @@ export function AdminDashboard() {
           </button>
         </div>
       </div>
-
-      <FileMessages messages={messages} onEffacer={retirer} />
 
       {!enLigne && (
         <p className="notice warning" role="alert">
@@ -1372,6 +1572,25 @@ export function AdminDashboard() {
       />
 
       <AideRaccourcis ouvert={aideOuverte} onFermer={fermerAide} />
+      <PaletteCommandes commandes={commandesPalette} ouvert={paletteOuverte} onFermer={() => setPaletteOuverte(false)} />
+
+      {retourHautVisible && (
+        <button
+          type="button"
+          className="ui-bouton-fantome"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Retour en haut de la page"
+          style={{
+            position: "fixed",
+            bottom: 24,
+            right: 24,
+            zIndex: 40,
+            borderRadius: "999px",
+            boxShadow: "var(--ombre-2)",
+          }}>
+          ↑ Haut
+        </button>
+      )}
 
       <footer className="dashboard-footer">
         Console d’administration · Créé par{" "}

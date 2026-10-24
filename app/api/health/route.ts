@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminClient } from "@/lib/supabase-admin";
+import { getAdminClient, configurationServiceDisponible as configurationSondeComplete } from "@/lib/supabase-admin";
 import {
   siteEstActif,
   urlEstTestable,
@@ -209,13 +209,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
 const FENETRE_ACTIVITE_MINUTES = Math.round(FENETRE_ACTIVITE_MS / 60_000);
-
-function configurationSondeComplete(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
-  );
-}
 
 /**
  * PostgREST signale une relation absente de son cache par ces deux codes, et

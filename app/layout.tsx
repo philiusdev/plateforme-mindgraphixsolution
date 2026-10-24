@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Bodoni_Moda, Instrument_Serif } from "next/font/google";
 
 import "./globals.css";
+import { ToastProvider } from "@/components/ui";
 import "@/components/ui/tokens.css";
 
 /*
@@ -44,6 +45,13 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#14161c",
+  colorScheme: "light dark",
+};
+
 export const metadata: Metadata = {
   title: "MindGraphixSolution · Centre de contrôle",
   description:
@@ -61,9 +69,15 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
       lang="fr"
       className={`${archivo.variable} ${bodoniModa.variable} ${instrumentSerif.variable}`}
       suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('mgs:theme');if(!t){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;var d=localStorage.getItem('mgs:densite');if(d==='compact'||d==='confort'){document.documentElement.dataset.densite=d;}else{document.documentElement.dataset.densite='confort';}}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.dataset.densite='confort';}})();`,
+          }}
+        />
+      </head>
       <body>
         {/*
-          LE LIEN D'EVITEMENT.
 
           Sans lui, un operateur qui navigue au clavier doit traverser toute la
           barre de navigation avant d'atteindre le contenu : sur un panneau
@@ -72,7 +86,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
           l'a — sur l'accent, en encre de la marque.
         */}
         <a className="saut-contenu" href="#contenu">Aller au contenu principal</a>
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

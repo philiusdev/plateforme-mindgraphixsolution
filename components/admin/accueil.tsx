@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useEffect, useState } from "react";
 
-import { KpiCard, Timeline, type EntreeTimeline } from "@/components/ui";
+import { KpiCard, Squelette, Timeline, EtatVide, type EntreeTimeline } from "@/components/ui";
 import { formaterMontant } from "@/lib/agency-shared-contract";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
@@ -10,6 +10,7 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import styles from "./accueil.module.css";
 import type { Facturation } from "../admin-billing";
 import { nombre, ratioSitesJoignables } from "./affichage";
+import { SantePlateforme } from "./sante-plateforme";
 import type { Mesures, Tab } from "./contrat";
 
 type EntreeJournal = {
@@ -79,6 +80,15 @@ export function AccueilConsole({
   const [entrees, setEntrees] = useState<EntreeJournal[] | null>(null);
   const [erreurJournal, setErreurJournal] = useState(false);
   const [nouvelEssai, setNouvelEssai] = useState(0);
+  const [derniereActualisation, setDerniereActualisation] = useState<Date | null>(null);
+  const chargementPrecedent = useRef(actualisation);
+
+  useEffect(() => {
+    if (chargementPrecedent.current && !actualisation) {
+      setDerniereActualisation(new Date());
+    }
+    chargementPrecedent.current = actualisation;
+  }, [actualisation]);
 
   useEffect(() => {
     if (!voirJournal) return;
@@ -139,6 +149,11 @@ export function AccueilConsole({
         </p>
       </header>
 
+      {derniereActualisation && (
+        <p className="muted" style={{ fontSize: 12, margin: "0 0 8px" }} role="status" aria-live="polite">
+          Dernière actualisation : {derniereActualisation.toLocaleTimeString("fr-FR")}
+        </p>
+      )}
       <section className={styles.indicateurs} aria-label="Indicateurs disponibles">
         {voirClients && (
           <KpiCard libelle="Clients actifs" valeur={nombre(mesures?.active_tenants ?? null)} />
@@ -265,11 +280,11 @@ export function AccueilConsole({
                 </button>
               </div>
             ) : entrees === null ? (
-              <p className="muted" role="status">Chargement de l’activité récente…</p>
+              <Squelette lignes={4} colonnes={2} />
             ) : activite.length ? (
               <Timeline items={activite} label="Activité récente de la plateforme" />
             ) : (
-              <p className="muted">Aucune activité enregistrée.</p>
+              <EtatVide titre="Aucune activité enregistrée." description="Les actions récentes apparaîtront ici." />
             )}
           </section>
         )}
@@ -290,6 +305,8 @@ export function AccueilConsole({
           </button>
         ))}
       </nav>
+
+      {voirSites && <SantePlateforme />}
     </section>
   );
 }

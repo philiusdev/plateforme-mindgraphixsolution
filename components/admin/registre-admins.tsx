@@ -357,7 +357,7 @@ export function PanneauAdmins({
           ) : null}
 
           {chargementMembres ? (
-            <p className="muted" role="status">Chargement des membres…</p>
+            <Squelette lignes={4} />
           ) : messageErreurMembres ? (
             <div className="notice warning" role="alert">
               <p>{messageErreurMembres}</p>

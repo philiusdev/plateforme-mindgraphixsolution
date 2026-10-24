@@ -33,7 +33,7 @@ export default function ErreurAdmin({
   }, [error]);
 
   return (
-    <main className="dashboard" id="contenu">
+    <main className="dashboard" id="contenu" role="main">
       <section className="panneau">
         <div className="panel-contenu">
           <h1>Cet onglet n’a pas pu s’afficher</h1>
