@@ -3,12 +3,6 @@
 // des recherches rapides et pertinentes avec filtres.
 
 import { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@supabase/supabase-js";
-
-type PublicTable<T = any> = keyof Database["public"]["Tables"];
-
-type TableInsert<T extends PublicTable<any>> = Database["public"]["Tables"][T]["Insert"];
-type TableSelect<T extends PublicTable<any>> = Database["public"]["Tables"][T]["Select"];
 
 /** Résultat d'une recherche full-text. */
 export type SearchResult = {

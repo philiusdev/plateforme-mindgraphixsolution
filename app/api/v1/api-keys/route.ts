@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { authenticateSite } from "@/lib/site-auth";
-import { verifyCléApi, createCléApi, revokeCléApi, verifyRateLimite, registerAppelCléApi } from "@/lib/api-keys/manager";
+import { createCléApi, revokeCléApi, registerAppelCléApi } from "@/lib/api-keys/manager";
 
 const schemaCreer = z.object({
   name: z.string().min(3),
   expiresAt: z.string().datetime().optional(),
   allowedDomains: z.array(z.string()).optional(),
   allowedEvents: z.array(z.string()).optional(),
-  metadata: z.record(z.string()).optional(),
+  metadata: z.record(z.string(), z.any()).optional(),
 });
 
 /** GET /api/v1/api-keys - Liste des clés API du site */
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
 }
 
 /** GET /api/v1/api-keys/[id] - Détail d'une clé */
-export async function GETid(request: Request, contexte: { params: Promise<{ id: string }> }) {
+export async function GETid(request: Request, contexte: any) {
   try {
     const auth = await authenticateSite(request);
     if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -84,7 +84,7 @@ export async function GETid(request: Request, contexte: { params: Promise<{ id: 
 }
 
 /** PATCH /api/v1/api-keys/[id] - Mise à jour */
-export async function PATCH(request: Request, contexte: { params: Promise<{ id: string }> }) {
+export async function PATCH(request: Request, contexte: any) {
   try {
     const auth = await authenticateSite(request);
     if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -98,7 +98,7 @@ export async function PATCH(request: Request, contexte: { params: Promise<{ id: 
 }
 
 /** DELETE /api/v1/api-keys/[id] - Révoquer */
-export async function DELETE(request: Request, contexte: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, contexte: any) {
   try {
     const auth = await authenticateSite(request);
     if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
