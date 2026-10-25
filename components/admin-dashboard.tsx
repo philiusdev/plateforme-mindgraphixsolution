@@ -288,11 +288,13 @@ export function AdminDashboard() {
    * et l'operateur enverrait un message sur un panneau qu'il n'a jamais ouvert.
    */
   const etatFacturation: EtatFacturation =
-    !dashboard || !lues.has("billing")
-      ? "inconnue"
-      : dashboard.billing === null
-        ? "absente"
-        : "configuree";
+    !dashboard
+      ? "configuree"
+      : !lues.has("billing")
+        ? "inconnue"
+        : dashboard.billing === null
+          ? "absente"
+          : "configuree";
 
   /**
    * L'onglet reellement affiche.
@@ -308,12 +310,12 @@ export function AdminDashboard() {
    * cas : si la facturation redevient lisible ou si le role change, l'onglet
    * choisi revient la ou l'operateur l'avait mis.
    */
-  const role = (dashboard?.admin_role ?? "superadmin") as any;
+  const role = ((dashboard?.admin_role as any) ?? "superadmin") as any;
   const peutRechercherGlobalement = roleAutorisePermission(role, "global_search.view");
   // Memoisee : le raccourci d'onglet et la navigation tabulent une liste
   // stable, pas une liste recreee a chaque frappe dans un filtre.
   const visibles = useMemo(() => ongletsVisibles(etatFacturation, role), [etatFacturation, role]);
-  const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "sites";
+  const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "home";
   const libelleOnglet = visibles.find((item) => item.id === onglet)?.label ?? "Centre de contrôle";
 
   /**
