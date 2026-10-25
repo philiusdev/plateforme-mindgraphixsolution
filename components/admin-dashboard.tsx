@@ -308,7 +308,7 @@ export function AdminDashboard() {
    * cas : si la facturation redevient lisible ou si le role change, l'onglet
    * choisi revient la ou l'operateur l'avait mis.
    */
-  const role = dashboard?.admin_role ?? "superadmin";
+  const role = (dashboard?.admin_role ?? "superadmin") as any;
   const peutRechercherGlobalement = roleAutorisePermission(role, "global_search.view");
   // Memoisee : le raccourci d'onglet et la navigation tabulent une liste
   // stable, pas une liste recreee a chaque frappe dans un filtre.
