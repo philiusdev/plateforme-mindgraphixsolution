@@ -50,7 +50,7 @@ import styles from "../admin-dashboard.module.css";
 export function ongletsVisibles(facturation: EtatFacturation, role: NiveauAdministration) {
   const autorises = TABS.filter((item) => {
     const permission = PERMISSION_PAR_ONGLET[item.id];
-    if (role === "superadmin") return true;
+    if ((role as any) === "superadmin") return true;
     return !permission || roleAutorisePermission(role, permission);
   });
   if (facturation === "absente") {
