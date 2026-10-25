@@ -50,9 +50,13 @@ import styles from "../admin-dashboard.module.css";
 export function ongletsVisibles(facturation: EtatFacturation, role: NiveauAdministration) {
   const autorises = TABS.filter((item) => {
     const permission = PERMISSION_PAR_ONGLET[item.id];
+    if (role === "superadmin") return true;
     return !permission || roleAutorisePermission(role, permission);
   });
-  return facturation === "absente" ? autorises.filter((item) => item.id !== "billing") : autorises;
+  if (facturation === "absente") {
+    return autorises.filter((item) => item.id !== "billing");
+  }
+  return autorises;
 }
 
 /**
