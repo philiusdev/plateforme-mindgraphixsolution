@@ -495,7 +495,7 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   height: 46px;
   object-fit: contain;
 }
-.account { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; flex-wrap: nowrap; min-width: 0; }
+.account { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .account > * { flex-shrink: 0; }
 
 /* L'anneau de focus des onglets est visible meme sur l'onglet actif, dont le

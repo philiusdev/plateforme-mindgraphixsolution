@@ -1263,7 +1263,7 @@ export function AdminDashboard() {
             <span className="muted" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }} aria-label="Heure actuelle">
               {heure.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
             </span>
-            <div className={styles.actionsGroupe}>
+            <div className={styles.accountActions}>
               <button
                 title="Palette de commandes (Ctrl/Cmd+Maj+K)"
                 onClick={() => setPaletteOuverte(true)}>
