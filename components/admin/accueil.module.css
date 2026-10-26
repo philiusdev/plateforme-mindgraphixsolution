@@ -1,42 +1,25 @@
 .accueil {
   display: grid;
-  gap: var(--ui-space-5);
+  gap: 16px;
 }
 
-.accueil > header {
-  display: grid;
-  gap: var(--ui-space-2);
-}
-
-.accueil h2,
 .accueil h3,
 .accueil p {
   margin: 0;
 }
 
-.accueil h2 {
-  font-size: var(--ui-text-page-heading);
-  line-height: 1.15;
-}
-
-.indicateurs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ui-card-min-width)), 1fr));
-  gap: var(--ui-space-3);
-}
-
 .panneaux {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ui-card-min-width)), 1fr));
-  gap: var(--ui-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
 }
 
 .panneau {
   display: grid;
   align-content: start;
-  gap: var(--ui-space-3);
+  gap: 12px;
   min-width: 0;
-  padding: var(--ui-space-4);
+  padding: 18px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-large);
   background: var(--surface);
@@ -50,24 +33,29 @@
 }
 
 .entetePanneau h3 {
-  font-size: var(--ui-text-heading);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .entetePanneau button,
 .actions button,
 .etatErreur button {
-  min-height: var(--ui-target);
-  padding: var(--ui-space-2) var(--ui-space-3);
+  min-height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius);
-  background: var(--surface-2);
-  color: var(--ink);
+  background: transparent;
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .entetePanneau button:hover,
 .actions button:hover,
 .etatErreur button:hover {
-  border-color: var(--primary);
+  border-color: var(--line-fort);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .actions {
@@ -82,9 +70,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-space-3);
-  padding-block: var(--ui-space-2);
+  gap: 12px;
+  padding-block: 10px;
   border-bottom: 1px solid var(--line);
+  color: var(--ink-doux);
+  font-size: 12.5px;
 }
 
 .actions li:last-child {
@@ -95,71 +85,6 @@
   display: grid;
   justify-items: start;
   gap: var(--ui-space-2);
-}
-
-.raccourcis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ui-card-min-width)), 1fr));
-  gap: var(--ui-space-3);
-}
-
-.raccourci {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: var(--ui-space-2);
-  min-width: 0;
-  min-height: var(--ui-card-min-height);
-  padding: var(--ui-space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--surface);
-  color: var(--ink);
-  text-align: left;
-  transition:
-    border-color var(--ui-motion-fast) var(--ease),
-    background var(--ui-motion-fast) var(--ease),
-    transform var(--ui-motion-fast) var(--ease);
-}
-
-.raccourci:hover {
-  transform: translateY(-1px);
-  border-color: var(--primary);
-  background: var(--surface-2);
-}
-
-.raccourci:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.raccourci strong {
-  font-size: var(--ui-text-heading);
-}
-
-.domaine {
-  color: var(--primary);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
-}
-
-.description {
-  color: var(--muted);
-  line-height: 1.5;
-}
-
-.action {
-  align-self: end;
-  margin-top: auto;
-  color: var(--primary);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .raccourci {
-    transition: none;
-  }
 }
 
 @media (max-width: 600px) {
@@ -174,40 +99,38 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-space-4);
-  padding: var(--ui-space-4);
+  gap: 16px;
+  padding: 18px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-large);
-  background: color-mix(in srgb, var(--surface) 92%, var(--primary) 8%);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  background: var(--surface);
 }
 
 .santeScoreBox {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  min-width: 74px;
-  padding: 8px 12px;
-  border-radius: var(--ui-radius);
-  background: var(--surface-2);
-  border: 1px solid var(--line-fort);
+  min-width: 72px;
+  padding-right: 16px;
+  border-right: 1px solid var(--line);
 }
 
 .santePourcentage {
-  font-size: 24px;
-  font-weight: 800;
-  color: var(--primary);
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--ink);
   line-height: 1;
+  letter-spacing: -0.035em;
 }
 
 .santeLibelle {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
   margin-top: 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .santeDetails {
@@ -217,21 +140,21 @@
 }
 
 .santeTitre {
-  font-size: 15px;
-  font-weight: 700;
   color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .santeDescription {
-  font-size: 13px;
   color: var(--muted);
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 /* Actions rapides immédiates */
 .actionsRapides {
   display: grid;
-  gap: var(--ui-space-2);
+  gap: 8px;
 }
 
 .titreActionsRapides {
@@ -242,44 +165,71 @@
 
 .grilleActionsRapides {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: var(--ui-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr));
+  gap: 8px;
 }
 
 .boutonActionRapide {
   display: flex;
   align-items: center;
-  gap: var(--ui-space-3);
-  padding: var(--ui-space-3);
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius);
   background: var(--surface);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--ui-motion-fast) var(--ease), transform var(--ui-motion-fast) var(--ease), background var(--ui-motion-fast) var(--ease);
+  transition: border-color var(--ui-motion-fast) var(--ease), background var(--ui-motion-fast) var(--ease);
 }
 
 .boutonActionRapide:hover {
-  border-color: var(--primary);
+  border-color: var(--line-fort);
   background: var(--surface-2);
-  transform: translateY(-1px);
 }
 
 .boutonActionRapide strong {
   display: block;
-  font-size: 13px;
   color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
 .boutonActionRapide small {
   display: block;
-  font-size: 11px;
   color: var(--muted);
+  font-size: 11px;
 }
 
 .iconeActionRapide {
-  font-size: 20px;
-  line-height: 1;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink-doux);
 }
 
+.iconeActionRapide svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+
+@media (max-width: 520px) {
+  .santeScoreBox {
+    min-width: 100%;
+    padding: 0 0 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

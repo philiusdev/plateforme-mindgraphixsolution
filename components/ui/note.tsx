@@ -12,7 +12,7 @@ export function Note({ valeur, max = 5, onChange }: { valeur: number; max?: numb
           onClick={() => onChange?.(n)}
           aria-checked={n <= valeur}
           role="radio"
-          style={{ border: "none", background: "transparent", cursor: onChange ? "pointer" : "default", color: n <= valeur ? "var(--warning)" : "var(--border)", fontSize: 16, padding: 0 }}>
+          style={{ border: "none", background: "transparent", cursor: onChange ? "pointer" : "default", color: n <= valeur ? "var(--warning)" : "var(--line-fort)", fontSize: 16, padding: 0 }}>
           ★
         </button>
       ))}

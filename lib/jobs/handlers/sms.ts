@@ -1,49 +1,83 @@
-/** Handler pour envoi de SMS asynchrone via la file d'attente de jobs.
- * 
- * Ce module est appelé par le worker (`worker.ts`) pour traiter les jobs
- * de type "sms.send". Il utilise un service SMS (Twilio, Vonage, etc.) pour l'envoi réel.
+/** Handler d'envoi de SMS asynchrone via la file d'attente de jobs.
+ *
+ * Le worker traite les jobs `sms.send` avec le meme prestataire que la route
+ * `/api/v1/notifications/sms` (Wave ou Orange Money). Sans cle configuree, le
+ * job echoue au lieu d'etre marque « envoye » sans envoi reel.
  */
 
-import { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Payload attendu pour un job sms.send */
 export type SmsJobPayload = {
-  to: string; // Numéro de téléphone international au format E.164 (ex: +1234567890)
+  to: string; // Numero de telephone international au format E.164 (ex: +1234567890)
   message: string;
-  brand?: string; // Nom de l'expéditeur (optionnel)
-  reference?: string; // Référence interne pour suivi
+  brand?: string; // Nom de l'expediteur (optionnel)
+  reference?: string; // Reference interne pour suivi
+  canal?: "wave" | "orange_money";
 };
 
-/** Envoie un SMS via le service configuré.
- * 
- * @param supabase Client Supabase pour accéder aux config/services
- * @param payload Données du SMS à envoyer
- * @returns Résultat de l'envoi
- */
+/** Envoie un SMS via le prestataire configure. */
 export async function envoyerSMS(
-  supabase: SupabaseClient,
+  _supabase: SupabaseClient,
   payload: SmsJobPayload
 ): Promise<{ success: boolean; sid: string; error?: string }> {
+  const to = typeof payload.to === "string" ? payload.to.trim() : "";
+  const message = typeof payload.message === "string" ? payload.message.trim() : "";
+
+  if (to.length < 8 || !message) {
+    return {
+      success: false,
+      sid: "",
+      error: "Numero et message sont requis pour envoyer un SMS.",
+    };
+  }
+
+  const provider = payload.canal ?? process.env.MGS_SMS_PROVIDEUR ?? "wave";
+  const apiKey = provider === "wave"
+    ? process.env.WAVE_API_KEY
+    : process.env.ORANGE_MONEY_API_KEY;
+
+  if (!apiKey) {
+    return {
+      success: false,
+      sid: "",
+      error: `Le prestataire SMS ${provider} n'est pas configure.`,
+    };
+  }
+
   try {
-    // Ici, on utiliserait Twilio, Vonage ou un service SMS similaire
-    // Pour l'instant, simulation avec logging
-    console.log(`📱 Envoi SMS vers ${payload.to}`);
-    console.log(`   Message: ${payload.message.substring(0, 50)}${payload.message.length > 50 ? "..." : ""}`);
+    const endpoint = provider === "wave"
+      ? "https://api.wave.com/v1/sms"
+      : "https://api.orangemoney.com/v1/sms";
+    const body = provider === "wave"
+      ? { phone: to, message, api_key: apiKey }
+      : { destinataire: to, contenu: message, cle_api: apiKey };
 
-    // TODO: Remplacer par l'appel réel au service SMS
-    // Exemple: await supabase.rpc('send_sms', { ... });
-    // ou utiliser l'API Twilio directement
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
 
-    const sid = `SM_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    if (!response.ok) {
+      const corps = await response.text().catch(() => "");
+      return {
+        success: false,
+        sid: "",
+        error: `Le prestataire SMS a refuse l'envoi (HTTP ${response.status})${corps ? ` : ${corps.slice(0, 200)}` : ""}.`,
+      };
+    }
 
+    const resultat = (await response.json().catch(() => null)) as { sid?: string; id?: string } | null;
     return {
       success: true,
-      sid,
+      sid: resultat?.sid ?? resultat?.id ?? `sms_${Date.now()}`,
     };
   } catch (error) {
     const msg =
       error instanceof Error ? error.message : "Erreur inconnue lors de l'envoi SMS";
-    console.error(`❌ Erreur envoi SMS: ${msg}`);
+    console.error(`Erreur envoi SMS: ${msg}`);
     return {
       success: false,
       sid: "",
@@ -52,7 +86,7 @@ export async function envoyerSMS(
   }
 }
 
-/** Alias pour compatibilité avec le worker existant */
+/** Alias pour compatibilite avec le worker existant */
 export async function envoyerSmsLegacy(
   payload: { to: string; message: string }
 ): Promise<Record<string, unknown>> {
@@ -61,9 +95,9 @@ export async function envoyerSmsLegacy(
     payload as SmsJobPayload
   );
   return {
-    statut: result.success ? "envoyé" : "échec",
+    statut: result.success ? "envoye" : "echec",
     sid: result.sid,
     error: result.error,
-    envoyéLe: new Date().toISOString(),
+    envoyeLe: new Date().toISOString(),
   };
 }

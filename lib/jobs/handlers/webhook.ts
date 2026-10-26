@@ -7,6 +7,7 @@
 
 import { SupabaseClient } from "@supabase/supabase-js";
 import { construireEnTetesWebhook, type WebhookDelivery } from "@/lib/webhooks/signing";
+import { verifierDestinationWebhook } from "@/lib/webhooks/url";
 
 /** Payload attendu pour un job webhook.deliver */
 export type WebhookJobPayload = {
@@ -26,10 +27,46 @@ export type WebhookJobPayload = {
  */
 export async function deliverWebhook(
   supabase: SupabaseClient,
-  payload: WebhookJobPayload
+  payload: WebhookJobPayload,
+  siteIdImpose?: string | null
 ): Promise<{ success: boolean; status: number; error?: string }> {
   try {
-    const { webhookId, url, secret, evenement, donnees, retry = 1 } = payload;
+    let { webhookId, url, secret } = payload;
+    const { evenement, donnees, retry = 1 } = payload;
+
+    // Un job rattache a une boutique ne choisit ni l'URL ni le secret : ils
+    // viennent de `webhooks_config`, sinon un job pourrait appeler une adresse
+    // interne (SSRF) ou signer avec un secret arbitraire.
+    if (siteIdImpose) {
+      if (!webhookId) {
+        return { success: false, status: 0, error: "webhookId absent." };
+      }
+      const { data: config, error } = await supabase
+        .from("webhooks_config")
+        .select("id,url,secret,actif")
+        .eq("id", webhookId)
+        .eq("site_id", siteIdImpose)
+        .maybeSingle();
+      if (error) {
+        return { success: false, status: 0, error: error.message };
+      }
+      if (!config || !config.actif) {
+        return { success: false, status: 0, error: "Webhook introuvable ou inactif." };
+      }
+      webhookId = String(config.id);
+      url = String(config.url);
+      secret = String(config.secret);
+    }
+
+    if (!url) {
+      return { success: false, status: 0, error: "URL de webhook absente." };
+    }
+
+    const urlRefusee = await verifierDestinationWebhook(url);
+    if (urlRefusee) {
+      return { success: false, status: 0, error: urlRefusee };
+    }
+    const urlSure = new URL(url).toString();
 
     // Générer le payload et les en-têtes de signature
     const timestampMs = Date.now();
@@ -49,7 +86,7 @@ export async function deliverWebhook(
     );
 
     // Effectuer l'appel HTTP
-    const response = await fetch(url, {
+    const response = await fetch(urlSure, {
       method: "POST",
       headers: headers,
       body: webhookPayload,
@@ -61,7 +98,7 @@ export async function deliverWebhook(
 
     // Journaliser le résultat
     console.log(`🔗 Webhook diffusé → ${evenement}`);
-    console.log(`   URL: ${url.substring(0, 50)}${url.length > 50 ? "..." : ""}`);
+    console.log(`   URL: ${urlSure.substring(0, 50)}${urlSure.length > 50 ? "..." : ""}`);
     console.log(`   Statut: ${status}`);
 
     return {

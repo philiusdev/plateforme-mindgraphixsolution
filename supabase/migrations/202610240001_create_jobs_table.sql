@@ -1,5 +1,5 @@
--- Création de la table `jobs` pour la file d'attente asynchrone.
--- 202610240001 — Jobs asynchrones (emails, SMS, webhooks, rapports, sauvegardes).
+-- Creation de la table `jobs` pour la file d'attente asynchrone.
+-- 202610240001 - Jobs asynchrones (emails, SMS, webhooks, rapports, sauvegardes).
 
 create table if not exists public.jobs (
   id text primary key,
@@ -26,30 +26,40 @@ create table if not exists public.jobs (
   meta jsonb default '{}'::jsonb
 );
 
--- Index pour accélérer la prise du prochain job.
+-- Index pour accelerer la prise du prochain job.
 create index if not exists idx_jobs_status_priority_created
   on public.jobs (status, priority, created_at)
   where status = 'en_attente';
 
--- Index pour les jobs en échec (dead-letter queue).
+-- Index pour les jobs en echec (dead-letter queue).
 create index if not exists idx_jobs_echec_termine_le
   on public.jobs (termine_le desc)
   where status = 'echec';
 
--- Fonction de mise à jour automatique de `updated_at`.
+-- Fonction de mise a jour automatique de `updated_at`.
+--
+-- `search_path` vide : la fonction n'appelle que `pg_catalog.now()`, mais un
+-- chemin mutable resterait un point d'injection pour tout futur appel non
+-- qualifie ajoute ici.
 create or replace function public.mettre_a_jour_updated_at()
-returns trigger as $$
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
 begin
-  new.updated_at = now();
+  new.updated_at = pg_catalog.now();
   return new;
 end;
-$$ language plpgsql;
+$$;
 
-create trigger jobs_updated_at
+create or replace trigger jobs_updated_at
   before update on public.jobs
   for each row
   execute function public.mettre_a_jour_updated_at();
 
--- Commentaires.
 comment on table public.jobs is 'File d attente de jobs asynchrones de la plateforme MGS.';
-comment on column public.jobs.disponible_a is 'Date à partir de laquelle le job peut être exécuté (pour planification différée).';
+comment on column public.jobs.disponible_a is 'Date a partir de laquelle le job peut etre execute (pour planification differee).';
+
+alter table public.jobs enable row level security;
+revoke all on table public.jobs from anon, authenticated;
+grant select, insert, update, delete on table public.jobs to service_role;

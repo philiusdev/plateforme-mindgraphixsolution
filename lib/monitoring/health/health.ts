@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { workerState } from "@/lib/jobs/worker";
 import { listerWebhooksActifs } from "@/lib/webhooks";
 import { type SanteComposant, type SanteGlobale } from "@/lib/monitoring/health-check";
 
@@ -52,25 +51,33 @@ export async function verifierSanteGlobalePhase2(
     derniereVerification: maintenant,
   });
 
-  // 2. File d'attente des jobs (WorkerState)
+  // 2. File d'attente des jobs (lue en base, pas dans la memoire du worker :
+  // une fonction serverless n'a pas de memoire partagee entre les appels).
   let jobsStatut: "ok" | "degrade" | "panne" = "ok";
   let jobsMessage: string | undefined;
+  let jobsEnCours = 0;
+  let jobsEchec = 0;
+  let jobsEnAttente = 0;
   try {
-    const maxConcurrent = workerState.getMaxConcurrent();
-    const enCours = workerState.getProcessingCount();
-    const echecTotal = workerState.getFailedCount();
-
-    if (enCours > maxConcurrent * 0.8) {
-      jobsStatut = "degrade";
-      jobsMessage = `Taux d'occupation élevé : ${enCours}/${maxConcurrent} jobs en cours.`;
+    const [enCours, echec, enAttente] = await Promise.all([
+      supabase.from("jobs").select("id", { count: "exact", head: true }).eq("status", "en_cours"),
+      supabase.from("jobs").select("id", { count: "exact", head: true }).eq("status", "echec"),
+      supabase.from("jobs").select("id", { count: "exact", head: true }).in("status", ["en_attente", "planifie"]),
+    ]);
+    if (enCours.error || echec.error || enAttente.error) {
+      throw new Error((enCours.error ?? echec.error ?? enAttente.error)?.message);
     }
-    if (echecTotal > 50) {
-      if (!jobsMessage) jobsMessage = "";
-      jobsMessage += `${echecTotal} jobs en échec total. `;
+    jobsEnCours = enCours.count ?? 0;
+    jobsEchec = echec.count ?? 0;
+    jobsEnAttente = enAttente.count ?? 0;
+
+    if (jobsEchec > 50) {
+      jobsStatut = "degrade";
+      jobsMessage = `${jobsEchec} jobs en échec en attente de reprise.`;
     }
   } catch {
     jobsStatut = "panne";
-    jobsMessage = "Worker inaccessible.";
+    jobsMessage = "Table jobs inaccessible.";
   }
   composants.push({
     nom: "file_attente_jobs",
@@ -78,35 +85,28 @@ export async function verifierSanteGlobalePhase2(
     message: jobsMessage,
     derniereVerification: maintenant,
     détails: {
-      enCours: workerState.getProcessingCount(),
-      maxConcurrent: workerState.getMaxConcurrent(),
-      echecTotal: workerState.getFailedCount(),
+      enCours: jobsEnCours,
+      echecTotal: jobsEchec,
+      enAttente: jobsEnAttente,
     },
   });
 
   // 3. Webhooks sortants
   let webhooksStatut: "ok" | "degrade" | "panne" = "ok";
   let webhooksMessage: string | undefined;
+  let webhooksActifs = 0;
+  let webhooksTotal = 0;
   try {
     const webhooks = await listerWebhooksActifs(supabase, 50);
-    const webhooksList = webhooks as any[];
-    const actifsCount = webhooksList.filter((w: any) => w.statut === "actif").length;
-    const totalCount = webhooksList.length;
+    const webhooksList = webhooks as Array<{ statut?: string }>;
+    webhooksActifs = webhooksList.filter((webhook) => webhook.statut === "actif").length;
+    webhooksTotal = webhooksList.length;
 
-    // Mise à jour du composant existant
-    const index = composants.findIndex((c) => c.nom === "webhooks_sortants");
-    if (index !== -1) {
-      composants[index].détails = {
-        actifs: actifsCount,
-        total: totalCount,
-      };
-    }
-
-    if (actifsCount === 0) {
+    if (webhooksActifs === 0) {
       webhooksStatut = "degrade";
       webhooksMessage = "Aucun webhook actif configuré.";
     } else {
-      webhooksMessage = `${actifsCount} webhook(s) actif(s) sur ${totalCount} total.`;
+      webhooksMessage = `${webhooksActifs} webhook(s) actif(s) sur ${webhooksTotal} total.`;
     }
   } catch {
     webhooksStatut = "panne";
@@ -118,8 +118,8 @@ export async function verifierSanteGlobalePhase2(
     message: webhooksMessage,
     derniereVerification: maintenant,
     détails: {
-      actifs: 0,
-      total: 0,
+      actifs: webhooksActifs,
+      total: webhooksTotal,
     },
   });
 
@@ -146,10 +146,10 @@ export async function verifierSanteGlobalePhase2(
       tauxReussiteGlobal,
     },
     metrics: {
-      jobs_en_cours: workerState.getProcessingCount(),
-      jobs_echec_totaux: workerState.getFailedCount(),
-      webhooks_actifs: 0,
+      jobs_en_cours: jobsEnCours,
+      jobs_echec_totaux: jobsEchec,
+      webhooks_actifs: webhooksActifs,
       webhooks_en_attente: 0,
-    } as SanteGlobalePhase2["metrics"],
+    },
   };
 }

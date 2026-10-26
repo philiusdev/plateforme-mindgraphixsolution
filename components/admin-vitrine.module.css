@@ -78,7 +78,7 @@
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.55;
   resize: vertical;

@@ -1,5 +1,5 @@
--- Création de la table `backups` pour le suivi des sauvegardes.
--- 202610240007 — Sauvegardes et restauration.
+-- Creation de la table `backups` pour le suivi des sauvegardes.
+-- 202610240007 - Sauvegardes et restauration.
 
 create table if not exists public.backups (
   id text primary key,
@@ -16,3 +16,7 @@ create index if not exists idx_backups_created_at on public.backups (created_at 
 create index if not exists idx_backups_statut on public.backups (statut);
 
 comment on table public.backups is 'Historique des sauvegardes de la plateforme MGS.';
+
+alter table public.backups enable row level security;
+revoke all on table public.backups from anon, authenticated;
+grant select, insert, update, delete on table public.backups to service_role;

@@ -71,16 +71,16 @@ export async function verifierSanteGlobale(
   let jobsStatut: "ok" | "degrade" | "panne" = "ok";
   let jobsMessage: string | undefined;
   try {
-    const { data: jobsEchec, error } = await supabase
+    const { count, error } = await supabase
       .from("jobs")
       .select("id", { count: "exact", head: true })
       .eq("status", "echec");
     if (error) {
       jobsStatut = "degrade";
       jobsMessage = error.message;
-    } else if ((jobsEchec as unknown as { count: number })?.count ?? 0 > 10) {
+    } else if ((count ?? 0) > 10) {
       jobsStatut = "degrade";
-      jobsMessage = `Plus de 10 jobs en échec en attente de traitement.`;
+      jobsMessage = `${count} jobs en échec en attente de traitement.`;
     }
   } catch {
     jobsStatut = "panne";
@@ -123,9 +123,9 @@ export async function verifierSanteGlobale(
     if (error) {
       webhooksStatut = "degrade";
       webhooksMessage = error.message;
-    } else if ((count as unknown as { count: number })?.count > 50) {
+    } else if ((count ?? 0) > 50) {
       webhooksStatut = "degrade";
-      webhooksMessage = `Plus de 50 deliveries webhook en échec (taux d'échec préoccupant).`;
+      webhooksMessage = `${count} deliveries webhook en échec (taux d'échec préoccupant).`;
     }
   } catch {
     webhooksStatut = "panne";

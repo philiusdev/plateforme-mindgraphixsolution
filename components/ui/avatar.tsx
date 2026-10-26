@@ -33,7 +33,7 @@ export function Avatar({ nom, src, taille = 32 }: { nom: string; src?: string; t
         alignItems: "center",
         justifyContent: "center",
         background: "var(--primary)",
-        color: "var(--primary-ink)",
+        color: "var(--sur-accent)",
         fontSize: taille * 0.4,
         fontWeight: 600,
       }}>

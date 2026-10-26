@@ -11,6 +11,13 @@ import styles from "./menu-compte.module.css";
  * l'en-tete la mettait au meme niveau que la navigation. Ici elle apparait au
  * clic sur l'adresse, qui est deja l'identite de la session.
  */
+function initiales(email: string): string {
+  const local = email.split("@")[0] ?? "";
+  const morceaux = local.split(/[._-]+/).filter(Boolean);
+  if (morceaux.length > 1) return `${morceaux[0][0]}${morceaux[1][0]}`.toUpperCase();
+  return (local.slice(0, 2) || "?").toUpperCase();
+}
+
 export function MenuCompte({
   email,
   onDeconnexion,
@@ -52,16 +59,15 @@ export function MenuCompte({
         className={styles.bouton}
         type="button"
         aria-label={`Compte de ${email}`}
+        aria-haspopup="dialog"
         aria-expanded={ouvert}
+        title={email}
         onClick={() => setOuvert((valeur) => !valeur)}>
-        <span className={styles.email}>{email}</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <span className={styles.avatar} aria-hidden="true">{initiales(email)}</span>
       </button>
 
       {ouvert && (
-        <div className={styles.panneau}>
+        <div className={styles.panneau} role="dialog" aria-label="Compte">
           <p className={styles.identite}>
             <small>Connecté en tant que</small>
             <span>{email}</span>

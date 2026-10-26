@@ -253,7 +253,7 @@ export function AdminAgencyDevis() {
       titre: "",
       aligne: "droite",
       rendu: (l) => (
-        <button type="button" className="ui-lien" onClick={() => setOuvert(l.id)}>
+        <button type="button" className="text-button" onClick={() => setOuvert(l.id)}>
           {ouvert === l.id ? "Refermer" : "Ouvrir"}
         </button>
       ),
@@ -550,7 +550,7 @@ function DevisDetail({
 
         {devis.status === "envoye" ? (
           <>
-            <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")} className="ui-lien">
+            <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")} className="text-button">
               {confirmer === "encaisser" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
             </button>
           </>
@@ -574,7 +574,7 @@ function DevisDetail({
           </button>
         ) : null}
 
-        <button type="button" className="ui-lien" onClick={onFermer}>
+        <button type="button" className="text-button" onClick={onFermer}>
           Fermer
         </button>
       </div>
@@ -623,7 +623,7 @@ function DevisDetail({
             <button type="button" disabled={occupe !== null} onClick={() => void enregistrerDecision()}>
               Enregistrer la décision
             </button>
-            <button type="button" className="ui-lien" onClick={() => setConfirmer(null)}>
+            <button type="button" className="text-button" onClick={() => setConfirmer(null)}>
               Annuler
             </button>
           </div>

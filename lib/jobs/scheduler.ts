@@ -1,50 +1,75 @@
-// Planificateur de jobs récurrents (cron-like).
+// Planificateur de jobs recurrents (cron-like).
 //
-// Permet de déclarer des jobs qui se répètent selon une expression cron ou un
-// intervalle fixe. Le planificateur est appelé par une route cron Vercel.
+// Le registre vit en memoire, mais l'idempotence ne depend pas de la memoire :
+// chaque job recurrent recoit une cle de creneau (`job.id:numero-de-creneau`).
+// Un redemarrage a froid recalcule le meme creneau et `creerJob` renvoie le job
+// deja cree au lieu d'en empiler un doublon.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { creerJob, type JobCreate, type JobType, type JobPriority } from "./queue";
 
-/** Définition d'un job récurrent. */
+/** Definition d'un job recurrent. */
 export type JobRecurrent = {
   id: string;
   type: JobType;
   payload: Record<string, unknown>;
   priority: JobPriority;
-  /** Expression cron (ex: "0 9 * * *") ou intervalle en minutes. */
+  /** Intervalle en minutes, ou expression `*\/N * * * *`. */
   cron: string;
-  /** Dernière exécution connue. */
+  /** Derniere execution connue (information, pas source d'idempotence). */
   derniereExecution: string | null;
-  /** Actif ou désactivé. */
   actif: boolean;
 };
 
-/** Registre des jobs récurrents en mémoire. */
+/** Registre des jobs recurrents en memoire. */
 const jobsRecurrents = new Map<string, JobRecurrent>();
 
-/**
- * Enregistre un job récurrent.
- */
+/** Enregistre un job recurrent. */
 export function enregistrerJobRecurrent(job: JobRecurrent): void {
   jobsRecurrents.set(job.id, job);
 }
 
-/** Supprime un job récurrent. */
+/** Supprime un job recurrent. */
 export function supprimerJobRecurrent(id: string): void {
   jobsRecurrents.delete(id);
 }
 
-/** Retourne tous les jobs récurrents actifs. */
+/** Retourne tous les jobs recurrents actifs. */
 export function listerJobsRecurrentsActifs(): JobRecurrent[] {
-  return Array.from(jobsRecurrents.values()).filter((j) => j.actif);
+  return Array.from(jobsRecurrents.values()).filter((job) => job.actif);
 }
 
 /**
- * Vérifie quels jobs récurrents doivent être créés maintenant.
+ * Calcule le creneau courant d'un job recurrent.
  *
- * Doit être appelé régulièrement (ex: toutes les minutes par un cron).
- * Retourne les jobs créés.
+ * Retourne une cle stable pendant tout le creneau. Deux appels dans la meme
+ * minute (ou la meme journee pour un intervalle de 1440 minutes) produisent la
+ * meme cle, donc le meme identifiant de job.
+ */
+function cleExecution(job: JobRecurrent, maintenant: Date): string | null {
+  const intervalle = Number(job.cron);
+  if (Number.isFinite(intervalle) && intervalle > 0) {
+    const creneau = Math.floor(maintenant.getTime() / (intervalle * 60_000));
+    return `${job.id}:${creneau}`;
+  }
+
+  const match = job.cron.match(/^\*\/(\d+) \* \* \* \*$/);
+  if (match) {
+    const minutes = Number(match[1]);
+    if (Number.isFinite(minutes) && minutes > 0) {
+      const creneau = Math.floor(maintenant.getTime() / (minutes * 60_000));
+      return `${job.id}:${creneau}`;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Cree les jobs recurrents dus dans le creneau courant.
+ *
+ * A appeler apres une requete API ou depuis le cron. Les jobs deja crees pour
+ * le creneau sont ignores par la cle d'idempotence.
  */
 export async function verifierEtCreerJobs(
   supabase: SupabaseClient,
@@ -54,27 +79,32 @@ export async function verifierEtCreerJobs(
   const erreurs: string[] = [];
 
   for (const job of listerJobsRecurrentsActifs()) {
-    try {
-      const doitExecuter = doitExecuterMaintenant(job, maintenant);
-      if (!doitExecuter) continue;
+    const cle = cleExecution(job, maintenant);
+    if (!cle) {
+      erreurs.push(`${job.id}: expression de planification illisible (${job.cron}).`);
+      continue;
+    }
 
-      const { error } = await creerJob(supabase, {
+    try {
+      const { error, cree } = await creerJob(supabase, {
         type: job.type,
         payload: job.payload,
         priority: job.priority,
+        idempotencyKey: cle,
+        meta: { jobRecurrentId: job.id },
       });
       if (error) {
         erreurs.push(`${job.id}: ${error}`);
         continue;
       }
+      if (!cree) continue;
 
       crees.push({
         type: job.type,
         payload: job.payload,
         priority: job.priority,
+        idempotencyKey: cle,
       });
-
-      // Mettre à jour la dernière exécution.
       job.derniereExecution = maintenant.toISOString();
       jobsRecurrents.set(job.id, job);
     } catch (erreur) {
@@ -86,69 +116,30 @@ export async function verifierEtCreerJobs(
 }
 
 /**
- * Détermine si un job récurrent doit être exécuté maintenant.
+ * Prepare les jobs recurrents par defaut.
  *
- * Implémentation simplifiée : supporte les intervalles en minutes et des
- * expressions cron basiques (pattern etoile-slash-N pour chaque N minutes).
- */
-function doitExecuterMaintenant(job: JobRecurrent, maintenant: Date): boolean {
-  if (!job.actif) return false;
-
-  // Si jamais exécuté, on exécute immédiatement.
-  if (!job.derniereExecution) return true;
-
-  const derniere = new Date(job.derniereExecution);
-  const diffMinutes = (maintenant.getTime() - derniere.getTime()) / 60_000;
-
-  // Intervalle en minutes (ex: "60" = chaque heure).
-  const intervalle = Number(job.cron);
-  if (Number.isFinite(intervalle) && intervalle > 0) {
-    return diffMinutes >= intervalle;
-  }
-
-  // Expression cron simple : "*/N * * * *" → chaque N minutes.
-  const match = job.cron.match(/^\/\*\/(\d+) \* \* \* \*$/);
-  if (match) {
-    const n = Number(match[1]);
-    return diffMinutes >= n;
-  }
-
-  // Par défaut, on ne sait pas interpréter, on ne fait rien.
-  return false;
-}
-
-/**
- * Prépare les jobs récurrents par défaut de la plateforme MGS.
- *
- * À appeler au démarrage de l'application.
+ * Les relances de factures et les alertes d'abonnement ne sont pas des jobs
+ * d'envoi sans destinataire : ce sont des regles metier (`lib/workflow/rules`)
+ * qui creent leurs propres jobs avec un vrai contenu. Les declarations
+ * ci-dessous ne gardent donc que ce qui est reellement executable en l'etat.
  */
 export function preparerJobsParDefaut(): void {
   enregistrerJobRecurrent({
     id: "backup-quotidien",
     type: "backup.create",
-    payload: {},
+    payload: { type: "complete" },
     priority: "basse",
-    cron: "1440", // toutes les 24 heures
+    cron: "1440",
     derniereExecution: null,
     actif: true,
   });
 
   enregistrerJobRecurrent({
-    id: "verification-abonnements-expirants",
-    type: "notification.push",
-    payload: { canal: "email", sujet: "Votre abonnement expire bientôt" },
-    priority: "normale",
-    cron: "60", // toutes les heures
-    derniereExecution: null,
-    actif: true,
-  });
-
-  enregistrerJobRecurrent({
-    id: "relance-factures-impayees",
-    type: "email.send",
-    payload: { template: "relance_facture" },
-    priority: "haute",
-    cron: "120", // toutes les 2 heures
+    id: "rapport-quotidien",
+    type: "report.generate",
+    payload: { periode: "24h" },
+    priority: "basse",
+    cron: "1440",
     derniereExecution: null,
     actif: true,
   });

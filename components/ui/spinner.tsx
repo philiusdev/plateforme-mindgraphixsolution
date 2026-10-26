@@ -10,7 +10,7 @@ export function Spinner({ taille = 16, libelle = "Chargement" }: { taille?: numb
         style={{
           width: taille,
           height: taille,
-          border: "2px solid var(--border)",
+          border: "2px solid var(--line)",
           borderTopColor: "var(--primary)",
           borderRadius: "50%",
           display: "inline-block",

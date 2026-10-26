@@ -28,17 +28,25 @@ export type NotificationJobPayload = {
  */
 export async function diffuserNotification(
   supabase: SupabaseClient,
-  payload: NotificationJobPayload
+  payload: NotificationJobPayload,
+  siteIdImpose?: string | null
 ): Promise<{ success: boolean; count: number; error?: string }> {
   try {
     const { type, cible, donnees, metadata } = payload;
+
+    // Un job rattache a une boutique ne peut pas diffuser chez les autres :
+    // la cible "tous" et le siteId du payload sont ignores.
+    const cibleEffective = siteIdImpose ? "site" : cible;
+    const metadataEffective = siteIdImpose
+      ? { ...metadata, siteId: siteIdImpose }
+      : metadata;
 
     // Déterminer qui recevoir la notification
     const wsManager = websocketManager;
 
     let count = 0;
 
-    switch (cible) {
+    switch (cibleEffective) {
       case "tous":
         // Diffuser à tous les sites connectés
         count = (wsManager as any).diffuserAAllSites ? (wsManager as any).diffuserAAllSites() : wsManager.getNombreConnexions();
@@ -50,16 +58,16 @@ export async function diffuserNotification(
 
       case "site":
         // Diffuser à un site spécifique si siteId est fourni
-        if (metadata?.siteId) {
-          wsManager.diffuserEvenementSite(metadata.siteId, type, donnees);
+        if (metadataEffective?.siteId) {
+          wsManager.diffuserEvenementSite(metadataEffective.siteId, type, donnees);
           count = 1;
         }
         break;
 
       case "agence":
         // Diffuser à une agence spécifique si agenceId est fourni
-        if (metadata?.agenceId) {
-          count = wsManager.diffuserEvenementTenant(metadata.agenceId as string, type, donnees);
+        if (metadataEffective?.agenceId) {
+          count = wsManager.diffuserEvenementTenant(metadataEffective.agenceId as string, type, donnees);
         }
         break;
 
@@ -73,7 +81,7 @@ export async function diffuserNotification(
     }
 
     console.log(`🔔 Notification diffusée: ${type}`);
-    console.log(`   Cible: ${cible}`);
+    console.log(`   Cible: ${cibleEffective}`);
     console.log(`   Destinataires: ${count}`);
 
     return {

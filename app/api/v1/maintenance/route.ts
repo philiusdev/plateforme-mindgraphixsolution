@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { autoriserCron } from "@/lib/cron-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import {
   LIMITE_EXECUTION_MS,
@@ -25,8 +26,8 @@ import {
  *
  * Une seule tache planifiee
  * -------------------------
- * `vercel.json` ne declare qu'un cron, le plus tot possible dans la nuit. Il y
- * en avait quatre : les sous-frequences ne sont disponibles que sur les plans
+ * `vercel.json` ne declare que des crons quotidiens, le plus tot possible dans
+ * la nuit. Il y en avait quatre : les sous-frequences ne sont disponibles que sur les plans
  * payants, et Vercel ne les refuse pas sur l'offre gratuite — il les executes
  * une fois par jour. Une configuration qui annonce quatre purges et n'en fait
  * qu'une ment sur sa propre capacite : le reliquat mesure par la reponse
@@ -112,28 +113,13 @@ const BUDGET_PURGE_MS = LIMITE_EXECUTION_MS - MARGE_REPONSE_MS;
  */
 const PASSAGES_MAX = 6;
 
-function autorise(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  // Un secret absent ne doit pas desactiver la protection : au pire la route
-  // refuse tout le monde tant qu'il n'est pas configure.
-  if (!secret) return false;
-
-  const fourni = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  const attendu = Buffer.from(secret, "utf8");
-  const recu = Buffer.from(fourni, "utf8");
-  // timingSafeEqual exige deuxtampons de meme longueur : comparer d'abord les
-  // longueurs evite de lever, et ne fuit rien de utile.
-  if (attendu.length !== recu.length) return false;
-  return timingSafeEqual(attendu, recu);
-}
-
 // CRC utilise quand aucun secret n'est configure, uniquement pour le journal.
 function empreinte(source: string) {
   return createHmac("sha256", "mgs-maintenance").update(source).digest("hex").slice(0, 8);
 }
 
 export async function GET(request: Request) {
-  if (!autorise(request)) {
+  if (!autoriserCron(request)) {
     return NextResponse.json(
       {
         error: "Non autorisé.",

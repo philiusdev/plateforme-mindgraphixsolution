@@ -119,12 +119,15 @@ export function GestionnaireVues({
   return (
     <div className={styles.zone}>
       <button
-        className="ui-bouton-fantome"
+        className={styles.bouton}
         type="button"
+        aria-label="Vues enregistrées"
         aria-expanded={ouvert}
         title="Enregistrer ou ouvrir une vue locale"
         onClick={() => setOuvert((valeur) => !valeur)}>
-        Vues
+        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+          <path d="M6 4h12v16l-6-4-6 4V4z" />
+        </svg>
       </button>
       {ouvert ? (
         <section className={styles.panneau} role="dialog" aria-label="Vues enregistrées">

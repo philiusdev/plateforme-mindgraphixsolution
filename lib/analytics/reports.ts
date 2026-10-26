@@ -38,12 +38,16 @@ export async function genererRapportActivite(
   dateFin: string,
   siteId?: string,
 ): Promise<{ rapport: RapportActivite; error: string | null }> {
-  const { data: evenements, error } = await supabase
+  let requete = supabase
     .from("evenements_analytics")
     .select("*")
     .gte("created_at", dateDebut)
     .lte("created_at", dateFin)
     .order("created_at", { ascending: true });
+
+  if (siteId) requete = requete.eq("site_id", siteId);
+
+  const { data: evenements, error } = await requete;
 
   if (error) {
     return { rapport: null as unknown as RapportActivite, error: error.message };

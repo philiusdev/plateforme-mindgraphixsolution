@@ -5,7 +5,7 @@ import Link from "next/link";
 export default function Introuvable() {
   return (
     <main className="dashboard" id="contenu" role="main">
-      <section className="panneau">
+      <section className="panneau panneau--seule">
         <div className="panel-contenu" style={{ textAlign: "center", padding: "48px 20px" }}>
           <p className="eyebrow">ERREUR 404</p>
           <h1>Cette page n’existe pas</h1>
@@ -14,7 +14,7 @@ export default function Introuvable() {
             reprendre votre travail.
           </p>
           <div className="actions" style={{ justifyContent: "center" }}>
-            <Link className="button-primary" href="/">
+            <Link className="ui-bouton" href="/">
               Retour au centre de contrôle
             </Link>
           </div>

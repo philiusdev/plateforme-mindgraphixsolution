@@ -1,11 +1,11 @@
-/** Handler pour envoi d'email asynchrone via la file d'attente de jobs.
- * 
- * Ce module est appelé par le worker (`worker.ts`) pour traiter les jobs
- * de type "email.send". Il utilise Supabase SendGrid ou un service d'email
- * transactionnel pour l'envoi réel.
+/** Handler d'envoi d'email asynchrone via la file d'attente de jobs.
+ *
+ * Le worker traite les jobs `email.send` en appelant Resend. Sans
+ * `RESEND_API_KEY`, le job echoue avec un message explicite : il ne doit pas
+ * etre marque « envoye » alors que rien n'est parti.
  */
 
-import { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Payload attendu pour un job email.send */
 export type EmailJobPayload = {
@@ -17,38 +17,68 @@ export type EmailJobPayload = {
   variables?: Record<string, unknown>;
 };
 
-/** Envoie un email via le service configuré.
- * 
- * @param supabase Client Supabase pour accéder aux config/services
- * @param payload Données de l'email à envoyer
- * @returns Résultat de l'envoi
- */
+/** Envoie un email via Resend. */
 export async function envoyerEmail(
-  supabase: SupabaseClient,
+  _supabase: SupabaseClient,
   payload: EmailJobPayload
 ): Promise<{ success: boolean; messageId: string; error?: string }> {
+  const to = typeof payload.to === "string" ? payload.to.trim() : "";
+  const subject = typeof payload.subject === "string" ? payload.subject.trim() : "";
+  const html = typeof payload.html === "string" ? payload.html : "";
+  const text = typeof payload.text === "string" ? payload.text : undefined;
+
+  if (!to || !subject || (!html && !text)) {
+    return {
+      success: false,
+      messageId: "",
+      error: "Destinataire, sujet et contenu sont requis pour envoyer un email.",
+    };
+  }
+
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return {
+      success: false,
+      messageId: "",
+      error: "RESEND_API_KEY n'est pas configurée.",
+    };
+  }
+
   try {
-    // Ici, on utiliserait SendGrid, Mailgun ou un service similaire
-    // Pour l'instant, simulation avec logging
-    console.log(`📧 Envoi d'email vers ${payload.to}`);
-    console.log(`   Sujet: ${payload.subject}`);
-    console.log(`   Template: ${payload.template || "personnalisé"}`);
-    console.log(`   Variables: ${JSON.stringify(payload.variables || {})}`);
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: process.env.MGS_EMAIL_FROM || "MindGraphixSolution <noreply@mindgraphixsolution.com>",
+        to,
+        subject,
+        text: text ?? html,
+        html: html || text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
 
-    // TODO: Remplacer par l'appel réel au service d'email
-    // Exemple: await supabase.rpc('send_email', { ... });
-    // ou utiliser l'API SendGrid directement
+    if (!response.ok) {
+      const corps = await response.text().catch(() => "");
+      return {
+        success: false,
+        messageId: "",
+        error: `Resend a refuse l'email (HTTP ${response.status})${corps ? ` : ${corps.slice(0, 200)}` : ""}.`,
+      };
+    }
 
-    const messageId = `email_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
+    const resultat = (await response.json().catch(() => null)) as { id?: string } | null;
     return {
       success: true,
-      messageId,
+      messageId: resultat?.id ?? `email_${Date.now()}`,
     };
   } catch (error) {
     const msg =
       error instanceof Error ? error.message : "Erreur inconnue lors de l'envoi d'email";
-    console.error(`❌ Erreur envoi email: ${msg}`);
+    console.error(`Erreur envoi email: ${msg}`);
     return {
       success: false,
       messageId: "",
@@ -57,7 +87,7 @@ export async function envoyerEmail(
   }
 }
 
-/** Alias pour compatibilité avec le worker existant */
+/** Alias pour compatibilite avec le worker existant */
 export async function envoyerEmailLegacy(
   payload: { to: string; subject: string; html: string; text?: string }
 ): Promise<Record<string, unknown>> {
@@ -66,9 +96,9 @@ export async function envoyerEmailLegacy(
     payload as EmailJobPayload
   );
   return {
-    statut: result.success ? "envoyé" : "échec",
+    statut: result.success ? "envoye" : "echec",
     messageId: result.messageId,
     error: result.error,
-    envoyéLe: new Date().toISOString(),
+    envoyeLe: new Date().toISOString(),
   };
 }

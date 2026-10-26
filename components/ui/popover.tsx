@@ -17,7 +17,7 @@ export function Popover({ declencheur, contenu }: { declencheur: ReactElement; c
     <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
       <span onClick={() => setOuvert((v) => !v)}>{declencheur}</span>
       {ouvert ? (
-        <div style={{ position: "absolute", top: "100%", left: 0, marginTop: 6, padding: 12, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--rayon)", zIndex: 100, minWidth: 200 }}>
+        <div style={{ position: "absolute", top: "100%", left: 0, marginTop: 6, padding: 12, background: "var(--surface)", border: "1px solid var(--line-fort)", borderRadius: "var(--rayon)", boxShadow: "var(--ombre)", zIndex: 100, minWidth: 200 }}>
           {contenu}
         </div>
       ) : null}

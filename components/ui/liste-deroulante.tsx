@@ -11,7 +11,7 @@ export function ListeDeroulante<T extends string>({ valeur, onChange, options, l
   return (
     <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
       {libelle ? <span style={{ fontSize: 12, color: "var(--muted)" }}>{libelle}</span> : null}
-      <select value={valeur} onChange={(e) => onChange(e.target.value as T)} style={{ padding: "6px 8px", borderRadius: "var(--rayon)", border: "1px solid var(--border)", background: "var(--fond)" }}>
+      <select value={valeur} onChange={(e) => onChange(e.target.value as T)} style={{ padding: "6px 8px", borderRadius: "var(--rayon)", border: "1px solid var(--line-fort)", background: "var(--surface)" }}>
         {options.map((o) => (
           <option key={o.valeur} value={o.valeur}>{o.libelle}</option>
         ))}

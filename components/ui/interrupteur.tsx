@@ -15,7 +15,7 @@ export function Interrupteur({ coche, onChange, libelle }: { coche: boolean; onC
           height: 20,
           borderRadius: 999,
           border: "none",
-          background: coche ? "var(--primary)" : "var(--border)",
+          background: coche ? "var(--primary)" : "var(--line-fort)",
           position: "relative",
           cursor: "pointer",
           transition: "background 0.2s ease",
@@ -28,7 +28,7 @@ export function Interrupteur({ coche, onChange, libelle }: { coche: boolean; onC
             width: 16,
             height: 16,
             borderRadius: "50%",
-            background: "white",
+            background: "var(--ink)",
             transition: "left 0.2s ease",
           }}
         />

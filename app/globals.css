@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Centre de controle MindGraphixSolution — theme sombre de la vitrine.
-   Charbon bleute, creme, un seul accent orange : la console porte desormais
-   exactement la palette de la vitrine (site-vitrine-mindgraphixsolution),
-   posee une seule fois ici.
+   Centre de controle MindGraphixSolution.
+   Une interface neutre, dense et lisible : fonds presque noirs, filets fins,
+   un seul bleu d'action et une echelle typographique serree. Les jetons sont
+   poses une seule fois ici et alimentent toute la console.
    ========================================================================== */
 
 :root {
@@ -15,9 +15,8 @@
      LES VALEURS SONT CELLES DE LA VITRINE, PAS DES COPIES APPROCHEES.
      `--fond`, `--surface`, `--surface-2`, `--surface-3`, `--ink`, `--ink-doux`,
      `--primary`, `--corail`, `--success`, `--warning`, `--danger` et les
-     filets sont les valeurs exactes de `app/globals.css` et de
-     `app/vitrine.css` cote vitrine. Une meme marque ne peut pas avoir deux
-     oranges.
+     filets suivent la meme echelle neutre et le meme accent bleu que la
+     vitrine. Une meme marque ne peut pas avoir deux accents.
      ========================================================================== */
 
   /* Les elements natifs (listes deroulantes, champs, barres de defilement,
@@ -25,73 +24,61 @@
      `<select>` ouvert s'affiche en blanc sur blanc. */
   color-scheme: dark;
 
-  /* Fonds — le charbon bleute de la vitrine */
-  --fond: #14161c;
-  --surface: #1b1e26;
-  --surface-2: #232733;
-  --surface-3: #2d323f;
+  /* Fonds neutres, du plus profond au plus eleve. */
+  --fond: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #111111;
+  --surface-3: #1a1a1a;
 
-  /* Texte — le creme de la vitrine
-   *
-   * `--muted` porte des libelles, dates et valeurs de statut : sur fond
-   * sombre, un gris trop pale tombe sous 4.5:1 et ces informations
-   * secondaires disparaissent. Les trois tons ci-dessous sont releves au
-   * point de contraste maximal de la palette, pas choisis a l'oeil.
-   */
-  --ink: #ece4d6;
-  --ink-doux: #c0bbad;
-  --muted: #a09c93;
+  /* Texte : trois niveaux de gris, verifies sur le fond noir. */
+  --ink: #ededed;
+  --ink-doux: #a1a1a1;
+  --muted: #8f8f8f;
 
   /* Filets — les memes que la vitrine */
-  --line: rgba(236, 228, 214, 0.14);
-  --line-fort: rgba(236, 228, 214, 0.32);
+  --line: #1f1f1f;
+  --line-fort: #333333;
 
   /* Accent
    *
-   * L'orange de la marque : l'accent unique du produit. Il sert a deux
-   * choses seulement — designer l'action principale, et designer le survol.
-   *
-   * `--sur-accent` est le contenu pose sur un aplat orange. C'est le charbon
-   * de la vitrine, jamais le blanc : le blanc sur `--primary` ne donnerait que
-   * 2.5:1, la ou l'encre en donne 6.3.
+   * Un seul bleu pour l'action principale et le lien actif. Le texte pose
+   * dessus est blanc ; les pastilles d'etat ont leurs propres encres.
    */
-  --primary: #ff6b00;
-  --primary-vif: #ff8a2a;
-  --primary-profond: #e25600;
-  --sur-accent: #14161c;
+  --primary: #2563eb;
+  --primary-vif: #1d4ed8;
+  --primary-profond: #1e40af;
+  --sur-accent: #ffffff;
 
-  /* Le bleu froid de la vitrine : la seule couleur froide du produit. Il est
-     reserve aux etats de service et aux liens, pour qu'on ne les confonde pas
-     avec une action. */
-  --corail: #7fb4c9;
-  --info: #7fb4c9;
+  /* Le bleu d'information, reserve aux etats de service et aux liens. */
+  --corail: #60a5fa;
+  --info: #60a5fa;
 
-  /* Etats
-   *
-   * Assez clairs pour se lire en TEXTE sur le charbon (>= 4.5) ET assez
-   * sombres pour porter de l'encre en pastille pleine.
-   */
-  --success: #79d8a2;
-  --warning: #e7b95a;
-  --danger: #ff786f;
-  --danger-fonce: #ff9a93;
+  /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
+     pastilles pleines. */
+  --success: #3fb950;
+  --warning: #d29922;
+  --danger: #f85149;
+  --danger-fonce: #ff7b72;
   --neutral: var(--ink-doux);
+  --sur-succes: #0a0a0a;
+  --sur-danger: #0a0a0a;
+  --sur-warning: #0a0a0a;
 
   /* Les deux lueurs decoratives du heros de la vitrine. Elles ne portent
      aucune information : elles donnent au fond sa profondeur. */
-  --halo-violet: rgba(157, 145, 255, 0.16);
-  --halo-corail: rgba(255, 112, 88, 0.12);
+  --halo-violet: transparent;
+  --halo-corail: transparent;
 
   /* Voile : assombrit le contenu derriere une superposition. En theme
      sombre, un voile clair eclairerait au lieu d'assombrir. */
-  --voile: rgba(6, 8, 13, 0.68);
+  --voile: rgba(0, 0, 0, 0.72);
 
   /* Forme tactile, coherente avec le site vitrine */
-  --rayon: 8px;
-  --rayon-lg: 16px;
+  --rayon: 6px;
+  --rayon-lg: 8px;
   --puce: 999px;
   --cible-tactile: 44px;
-  --navigation-largeur: 15rem;
+  --navigation-largeur: 240px;
   --espace-1: 4px;
   --espace-2: 8px;
   --espace-3: 12px;
@@ -99,45 +86,50 @@
   --espace-5: 24px;
 
   /* Elevation et mouvement — ombres portees dans le noir, jamais du gris plat */
-  --ombre: 0 18px 55px rgba(0, 0, 0, 0.35);
-  --ombre-forte: 0 35px 90px -42px rgba(0, 0, 0, 0.9);
-  --lueur: 0 0 0 1px rgba(255, 107, 0, 0.35), 0 18px 50px -22px rgba(255, 107, 0, 0.26);
+  --ombre: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --ombre-forte: 0 20px 60px rgba(0, 0, 0, 0.55);
+  --lueur: 0 0 0 1px rgba(37, 99, 235, 0.35), 0 18px 50px -22px rgba(37, 99, 235, 0.26);
   --transition: 200ms;
   --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
 
   --largeur: 1200px;
 
-  /* Les trois familles de la vitrine, posees par `next/font` dans
-     `app/layout.tsx` : le grotesque d'affichage pour les titres, le serif
-     d'accent pour les mots en italique, la sans de labeur pour le texte. */
-  --font-sans: var(--police-sans, "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif);
-  --font-display: var(--police-display, Georgia, "Times New Roman", serif);
-  --font-accent: var(--police-serif, Georgia, "Times New Roman", serif);
+  /* Geist porte l'interface, Geist Mono les valeurs techniques. */
+  --font-sans: var(--police-sans, "Geist", "Segoe UI", system-ui, sans-serif);
+  --font-display: var(--police-sans, "Geist", "Segoe UI", system-ui, sans-serif);
+  --font-accent: var(--police-sans, "Geist", "Segoe UI", system-ui, sans-serif);
+  --font-mono: var(--police-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 }
 
 /* Thème clair : inversion contrôlée de la palette, mêmes jetons. */
 [data-theme="light"] {
   color-scheme: light;
-  --fond: #f4efe6;
-  --surface: #fbf7f0;
-  --surface-2: #efe8dd;
-  --surface-3: #e4dccf;
-  --ink: #1a1c22;
-  --ink-doux: #3a3d46;
-  --muted: #5a5750;
-  --line: rgba(26, 28, 34, 0.12);
-  --line-fort: rgba(26, 28, 34, 0.28);
-  --primary: #e25600;
-  --primary-vif: #ff6b00;
-  --primary-profond: #c24a00;
-  --sur-accent: #fbf7f0;
-  --corail: #2f6f85;
-  --info: #2f6f85;
-  --success: #2f7a4a;
-  --warning: #8a6a1f;
-  --danger: #b33a33;
-  --danger-fonce: #8f2a24;
+  --fond: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f5f5f5;
+  --surface-3: #eaeaea;
+  --ink: #000000;
+  --ink-doux: #444444;
+  --muted: #666666;
+  --line: #eaeaea;
+  --line-fort: #d4d4d4;
+  --primary: #0070f3;
+  --primary-vif: #0060df;
+  --primary-profond: #0059c9;
+  --sur-accent: #ffffff;
+  --corail: #0070f3;
+  --info: #0070f3;
+  --success: #0f7b3f;
+  --warning: #9a6700;
+  --danger: #cf222e;
+  --danger-fonce: #a40e26;
   --neutral: var(--ink-doux);
+  --sur-succes: #ffffff;
+  --sur-danger: #ffffff;
+  --sur-warning: #ffffff;
+  --voile: rgba(0, 0, 0, 0.48);
+  --ombre: 0 8px 24px rgba(0, 0, 0, 0.06);
+  --ombre-forte: 0 16px 48px rgba(0, 0, 0, 0.12);
 }
 
 [data-densite="compact"] {
@@ -192,40 +184,23 @@ button { cursor: pointer; }
  * reste du produit refine : les primitives `.ui-bouton*`, le bouton
  * secondaire `.button-secondary`, le lien d'action `.text-button`, et la
  * regle de contexte plus bas qui donne au bouton d'un formulaire l'accent
- * orange de l'action principale.
+ * de l'action principale.
  *
  * Toutes ces regles sont plus specifiques que `button`, donc aucune d'elles
  * n'a a négocier avec elle : la base ne fait que le fond. */
 button {
-  padding: 8px 12px;
-  border: 1px solid var(--line-fort); border-radius: var(--rayon);
+  padding: 7px 12px;
+  border: 1px solid var(--line); border-radius: var(--rayon);
   background: var(--surface-2); color: var(--ink);
+  font-size: 13px; font-weight: 500;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease);
 }
-button:hover:not(:disabled) { border-color: var(--primary); color: var(--ink); }
+button:hover:not(:disabled) { border-color: var(--line-fort); background: var(--surface-3); color: var(--ink); }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
 a { color: var(--primary); text-decoration: none; }
 a:hover { color: var(--primary-vif); }
 
-/* L'encre de la vitrine : l'orange en fond, le charbon en texte. Le blanc
-   donnerait 2.5:1 la ou l'encre en donne 6.3. */
 ::selection { background: var(--primary); color: var(--sur-accent); }
-
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  z-index: 1000;
-  padding: 8px 12px;
-  background: var(--primary);
-  color: #fff;
-  border-radius: var(--rayon);
-  font-weight: 600;
-}
-.skip-link:focus {
-  left: 8px;
-  top: 8px;
-}
 
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--rayon); }
 
@@ -239,7 +214,7 @@ a:hover { color: var(--primary-vif); }
   border: 3px solid transparent; border-radius: var(--puce);
   background: var(--surface-3); background-clip: content-box;
 }
-*::-webkit-scrollbar-thumb:hover { background: #3c4353; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--surface-3) 55%, var(--ink-doux)); background-clip: content-box; }
 
 /* ---------- Echelle typographique ----------
  *
@@ -252,8 +227,8 @@ h1, h2, h3, h4 {
   color: var(--ink);
   font-family: var(--font-sans);
   font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 
 code {
@@ -262,7 +237,7 @@ code {
   font-size: 12px;
 }
 
-main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
+main { max-width: var(--largeur); margin: auto; padding: 24px; }
 
 .muted { color: var(--muted); }
 
@@ -277,87 +252,70 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 .saut-contenu:focus {
   left: 16px; top: 16px; z-index: 100;
   width: auto; height: auto; padding: 12px 18px;
-  /* L'encre de la marque sur l'orange, et non le blanc : le blanc sur
-     `--primary` ne donnerait que 2.5:1. */
   background: var(--primary); color: var(--sur-accent);
-  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  font-size: 12.5px; font-weight: 500;
 }
 
 /* ---------- Sur-titre façon console ---------- */
 
 .eyebrow {
-  display: flex; align-items: center; gap: 9px;
-  margin: 0 0 10px;
-  color: var(--primary); font-size: 11px; font-weight: 700;
-  letter-spacing: 0.16em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 6px;
+  color: var(--muted); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase;
 }
-.eyebrow::before { content: ""; display: inline-block; width: 20px; height: 1px; background: var(--primary); }
 
 /* ---------- Ecran de connexion ---------- */
 
-/* Le meme fond que la console, avec les deux lueurs du heros de la vitrine :
-   l'ecran de connexion ne doit pas etre un autre produit. */
 .auth-shell {
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(ellipse at 78% 10%, var(--halo-violet), transparent 44%),
-    radial-gradient(ellipse at 10% 90%, var(--halo-corail), transparent 40%),
-    var(--fond);
+  background: var(--fond);
 }
 
-/* La marque au-dessus de la carte : la pastille orange sur le mot-marque en
-   capitales, comme sur la vitrine. */
-.auth-cadre { width: min(100%, 460px); display: grid; gap: 20px; }
+.auth-cadre { width: min(100%, 440px); display: grid; gap: 20px; }
 
 .auth-marque {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 11px;
+  gap: 10px;
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
 }
-.auth-marque .marque-pastille { width: 34px; height: 34px; font-size: 22px; }
 /* Le logo de la vitrine, tel quel : un PNG transparent, donc largeur seule pour
    garder le rapport 368x400. */
 .auth-marque img { width: 32px; height: auto; }
 
 .auth-card {
-  padding: 34px 30px;
+  padding: 30px;
   border: 1px solid var(--line);
   border-radius: var(--rayon-lg);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: var(--ombre-forte);
-  backdrop-filter: blur(18px);
+  background: var(--surface);
+  box-shadow: var(--ombre);
 }
-/* Le titre de l'ecran de connexion est un moment de marque : il prend le
-   didone de la vitrine, comme le titre de la console. Partout ailleurs, les
-   titres restent en grotesque — ce sont des titres de travail. */
-.auth-card h1 { margin: 0 0 12px; font: 500 clamp(28px, 5vw, 38px) / 1.06 var(--font-display); letter-spacing: -0.02em; }
+.auth-card h1 { margin: 0 0 10px; font: 600 clamp(26px, 4vw, 32px) / 1.12 var(--font-sans); letter-spacing: -0.03em; }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
    propre couleur : sur-titre, notice d'état, mention de bas de carte. */
 .auth-card > p { margin: 0 0 8px; }
 .auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) { color: var(--ink-doux); line-height: 1.65; }
 .auth-card .auth-titre { margin-bottom: 6px; color: var(--primary); }
 .auth-bas {
-  margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--line);
-  color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: 12px;
 }
 
 /* ---------- Formulaires ---------- */
 
 .stack { display: grid; gap: 12px; margin-top: 24px; }
-.stack label { color: var(--ink-doux); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.stack label { color: var(--ink-doux); font-size: 12px; font-weight: 500; }
 .stack input, .stack textarea, .stack select, .record select {
-  width: 100%; min-height: 44px; padding: 10px 12px;
-  border: 1px solid var(--line-fort); border-radius: var(--rayon);
-  background: var(--fond); color: var(--ink); font-size: 14px;
+  width: 100%; min-height: 40px; padding: 8px 11px;
+  border: 1px solid var(--line); border-radius: var(--rayon);
+  background: var(--surface); color: var(--ink); font-size: 13px;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
 .stack textarea { resize: vertical; }
@@ -388,21 +346,21 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
  * `.ui-bouton`, `.ui-bouton-fantome` et `.ui-bouton-danger`.
  *
  * Sans ces exclusions, un bouton fantome place dans un en-tete de panneau se
- * retrouvait orange — deux boutons principaux dans le meme en-tete, et un
- * « Deconnexion » qui ressemblait a l'action principale. */
+ * retrouvait avec l'accent — deux boutons principaux dans le meme en-tete, et
+ * un « Deconnexion » qui ressemblait a l'action principale. */
 .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
 .tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger) {
-  min-height: var(--cible-tactile); padding: 0 16px;
+  min-height: 36px; padding: 0 12px;
   border: 1px solid transparent; border-radius: var(--rayon);
   background: var(--primary); color: var(--sur-accent);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
 .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
 .tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled) {
-  background: var(--primary-vif); color: var(--sur-accent); transform: translateY(-1px);
+  background: var(--primary-vif); color: var(--sur-accent);
 }
 .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
@@ -412,21 +370,22 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
  * dependante de l'endroit ou il se trouve : il doit avoir la meme allure dans
  * un en-tete de panneau, dans une barre d'actions ou dans un tiroir. */
 .button-secondary {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: var(--cible-tactile); padding: 0 14px;
-  border: 1px solid var(--line-fort); border-radius: var(--rayon);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--rayon);
   background: transparent; color: var(--ink);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
-.button-secondary:hover:not(:disabled) { border-color: var(--primary); background: var(--surface-2); color: var(--ink); }
-.button-secondary:active:not(:disabled) { transform: scale(0.97); }
+.button-secondary:hover:not(:disabled) { border-color: var(--line-fort); background: var(--surface-2); color: var(--ink); }
+.button-secondary:active:not(:disabled) { transform: scale(0.99); }
 
 .text-button {
-  padding: 5px 8px; border: 0; background: transparent;
-  color: var(--primary); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-  transition: color var(--transition) var(--ease);
+  padding: 4px 6px; border: 0; background: transparent;
+  color: var(--primary); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
+  transition: color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
+.text-button:hover:not(:disabled) { background: transparent; }
 .text-button:hover:not(:disabled) { color: var(--primary-vif); text-decoration: underline; text-underline-offset: 3px; }
 .text-button.danger { color: var(--danger); }
 .text-button.danger:hover:not(:disabled) { color: var(--danger-fonce); }
@@ -435,11 +394,13 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 .notice {
   margin: 0; padding: 12px 15px;
-  border: 1px solid var(--line-fort); border-left: 3px solid var(--primary); border-radius: var(--rayon);
+  border: 1px solid var(--line); border-left: 3px solid var(--primary); border-radius: var(--rayon);
   background: var(--surface-2); color: var(--ink-doux); line-height: 1.5;
   animation: notice-enter 0.22s var(--ease) both;
 }
 .notice.warning { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, var(--surface)); color: var(--warning); }
+.notice.error { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger); }
+.notice.error strong { color: var(--ink); }
 /* La réussite avait sa classe dans deux écrans et nulle part dans cette feuille :
    le message de confirmation s'affichait donc en gris, avec le liseré neutre. */
 .notice.success { border-left-color: var(--success); background: color-mix(in srgb, var(--success) 10%, var(--surface)); }
@@ -449,15 +410,12 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 .dashboard {
   display: grid;
-  grid-template-columns: minmax(13rem, var(--navigation-largeur)) minmax(0, 1fr);
+  grid-template-columns: var(--navigation-largeur) minmax(0, 1fr);
   max-width: 1600px;
   min-width: 0;
-  gap: 18px;
-  /* Les deux lueurs du heros de la vitrine : elles donnent de la profondeur
-     au fond sans jamaisnuire a la lisibilite du texte. */
-  background:
-    radial-gradient(ellipse at 12% 2%, var(--halo-violet), transparent 38rem),
-    radial-gradient(ellipse at 92% 22%, var(--halo-corail), transparent 34rem);
+  gap: 24px;
+  padding: 24px;
+  background: var(--fond);
 }
 
 .entete-console {
@@ -466,37 +424,20 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 }
 
 .entete-console--ombre {
-  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--voile) 65%, transparent);
   transition: box-shadow var(--transition) var(--ease);
 }
 
 .topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding-bottom: 18px; border-bottom: 1px solid var(--line);
+  min-height: 48px; padding-bottom: 14px; border-bottom: 1px solid var(--line);
 }
-/* Le titre de la console porte le didone de la vitrine : c'est le seul moment
-   ou la console parle en marque plutot qu'en outil. */
 .topbar h1 {
   margin: 0;
-  font: 500 clamp(24px, 3.2vw, 32px) / 1.08 var(--font-display);
-  letter-spacing: -0.02em;
+  font: 600 20px / 1.2 var(--font-sans);
+  letter-spacing: -0.025em;
 }
-.topbar-titre { display: flex; align-items: center; gap: 13px; min-width: 0; }
-.marque-pastille {
-  display: grid; place-items: center; flex: none;
-  width: 42px; height: 42px; border-radius: 50%;
-  background: var(--primary); color: var(--sur-accent);
-  font: italic 26px Georgia, "Times New Roman", serif;
-}
-.marque-logo {
-  display: block;
-  flex: none;
-  width: 42px;
-  height: 46px;
-  object-fit: contain;
-}
-.account { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
-.account > * { flex-shrink: 0; }
+.topbar-titre { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
 /* L'anneau de focus des onglets est visible meme sur l'onglet actif, dont le
    fond clair rendrait un anneau sombre invisible. */
@@ -512,11 +453,11 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 
 /* ---------- Indicateurs ---------- */
 
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .panel, .commerce-card {
-  padding: 18px; border: 1px solid var(--line); border-radius: var(--rayon-lg);
+  padding: 20px; border: 1px solid var(--line); border-radius: var(--rayon-lg);
   background: var(--surface);
-  transition: border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
+  transition: border-color var(--transition) var(--ease);
 }
 
 /* ---------- Onglets ---------- */
@@ -533,28 +474,39 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
   padding-bottom: 4px;
 }
 .tabs button {
-  flex: 0 0 auto; min-height: var(--cible-tactile); padding: 8px 12px;
-  border: 1px solid var(--line); border-radius: var(--rayon);
+  flex: 0 0 auto; min-height: 34px; padding: 6px 10px;
+  border: 1px solid transparent; border-radius: var(--rayon);
   background: transparent; color: var(--muted);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   white-space: nowrap;
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
-.tabs button:hover { border-color: var(--line-fort); color: var(--ink); }
-.tabs button.active { border-color: var(--primary); background: var(--primary); color: var(--sur-accent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.tabs button:hover { border-color: transparent; background: var(--surface-2); color: var(--ink); }
+.tabs button.active { border-color: transparent; background: var(--surface-2); color: var(--ink); box-shadow: none; }
 
 /* ---------- Panneaux ---------- */
 
 /* Le panneau est le point de tabulation du contenu. `outline: none` le
    supprimerait, et l'onglet actif ne serait plus identifiable au clavier -- on
    garde donc un anneau, discret, uniquement au focus clavier. */
+.panneau { grid-column: 1 / -1; min-width: 0; }
+/* Les pages autonomes (404, erreur, chargement) n'ont pas la navigation de la
+   console : leur contenu est centre et garde une largeur de lecture tenable,
+   meme sur un ecran de 2560 px. */
+.panneau--seule {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: calc(100dvh - 60px);
+}
+.panneau--seule > .panel-contenu { width: min(100%, 720px); }
 .panneau:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: var(--rayon); }
-.panneau .panel-contenu { display: grid; gap: 14px; min-width: 0; }
+.panneau .panel-contenu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 
-.panel { min-width: 0; animation: rise-in 0.5s var(--ease) both; }
-.panel h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 6px; font: 700 19px / 1.15 var(--font-sans); letter-spacing: -0.035em; }
-.panel h3 { font: 700 15px / 1.2 var(--font-sans); letter-spacing: -0.025em; }
-.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.panel { min-width: 0; }
+.panel h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; font: 600 16px / 1.3 var(--font-sans); letter-spacing: -0.02em; }
+.panel h3 { font: 600 14px / 1.3 var(--font-sans); letter-spacing: -0.015em; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .panel-heading p { margin: 5px 0 0; font-size: 12.5px; }
 
 /* ---------- Tableaux ---------- */
@@ -562,8 +514,8 @@ main { max-width: var(--largeur); margin: auto; padding: 30px 20px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; box-shadow: 0 1px 0 var(--line); }
-th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-th { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-size: 11.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 td strong { color: var(--ink); font-weight: 700; }
 tbody tr { transition: background var(--transition) var(--ease); }
 tbody tr:hover { background: var(--surface-2); }
@@ -572,7 +524,6 @@ tbody tr:hover { background: var(--surface-2); }
 
 .ui-toast-region { position: fixed; right: 16px; bottom: 16px; z-index: 1000; width: min(360px, calc(100vw - 32px)); display: grid; gap: 8px; }
 
-tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 tbody tr:hover { background: var(--surface-3, var(--surface-2)); }
 
 td small, .tenant-row small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; }
@@ -581,17 +532,17 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 .badge {
   display: inline-flex; align-items: center;
-  padding: 4px 9px; border-radius: var(--rayon);
+  padding: 2px 8px; border-radius: var(--rayon);
   background: var(--surface-2); color: var(--ink-doux);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  font-size: 11.5px; font-weight: 500;
 }
-.badge.good { background: var(--success); color: var(--sur-accent); }
+.badge.good { background: var(--success); color: var(--sur-succes); }
 /* Panne reelle : l'adresse de la boutique ne repond plus. Ce qui etait
    annonce « hors ligne » sans que rien ne soit casse.
    *
    * Le texte sombre garde un contraste eleve sur le fond rouge lumineux.
    */
-.badge.danger { background: var(--danger); color: var(--sur-accent); }
+.badge.danger { background: var(--danger); color: var(--sur-danger); }
 .muted-badge { background: var(--surface-3); color: var(--muted); }
 
 /* ---------- Accès aux clients ---------- */
@@ -689,14 +640,12 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   main { padding: 20px 14px; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .topbar { align-items: flex-start; flex-direction: column; }
-  .account { width: 100%; justify-content: space-between; }
   .metric { padding: 15px; }
   .metric strong { font-size: 27px; }
   .panel { padding: 15px; }
   .tenant-row { grid-template-columns: 1fr auto; }
   .tenant-row .badge { grid-column: 2; grid-row: 1; justify-self: end; }
   .tenant-row button { grid-column: 2; }
-  .marque-pastille { width: 34px; height: 34px; font-size: 22px; }
   .auth-card { padding: 26px 20px; }
 }
 
@@ -724,22 +673,22 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
    les primitives sont rendues hors de `.stack` — dans un panneau, une boite de
    dialogue, une barre d'outils — et y heritaient sinon de rien du tout. */
 .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger {
-  min-height: var(--cible-tactile); padding: 0 14px;
+  min-height: 36px; padding: 0 12px;
   border: 1px solid transparent; border-radius: var(--rayon);
   background: var(--primary); color: var(--sur-accent);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
-.ui-bouton:hover:not(:disabled) { background: var(--primary-vif); color: var(--sur-accent); transform: translateY(-1px); }
-.ui-bouton:active:not(:disabled) { transform: scale(0.97); }
+.ui-bouton:hover:not(:disabled) { background: var(--primary-vif); color: var(--sur-accent); }
+.ui-bouton:active:not(:disabled) { transform: scale(0.99); }
 
-.ui-bouton-fantome { border-color: var(--line-fort); background: transparent; color: var(--ink); }
-.ui-bouton-fantome:hover:not(:disabled) { border-color: var(--primary); background: transparent; color: var(--primary); }
+.ui-bouton-fantome { border-color: var(--line); background: transparent; color: var(--ink); }
+.ui-bouton-fantome:hover:not(:disabled) { border-color: var(--line-fort); background: var(--surface-2); color: var(--ink); }
 
 /* `--danger` porte du blanc a 4.74:1 : un bouton d'action destructive peut donc
    afficher son libelle en clair, comme les autres aplats. */
-.ui-bouton-danger { background: var(--danger); color: var(--sur-accent); }
-.ui-bouton-danger:hover:not(:disabled) { background: var(--danger-fonce); color: var(--sur-accent); }
+.ui-bouton-danger { background: var(--danger); color: var(--sur-danger); }
+.ui-bouton-danger:hover:not(:disabled) { background: var(--danger-fonce); color: var(--sur-danger); }
 
 /* ---------- Tableau ---------- */
 
@@ -802,14 +751,14 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
    place du bouton sans sortir le champ du flux. */
 .ui-recherche { position: relative; display: flex; }
 .ui-recherche input {
-  width: 100%; min-height: 44px;
-  padding: 10px 40px 10px 12px;
-  border: 1px solid var(--line-fort); border-radius: var(--rayon);
-  background: var(--fond); color: var(--ink); font-size: 14px;
+  width: 100%; min-height: 36px;
+  padding: 8px 36px 8px 11px;
+  border: 1px solid var(--line); border-radius: var(--rayon);
+  background: var(--surface); color: var(--ink); font-size: 13px;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
 .ui-recherche input::placeholder { color: var(--muted); }
-.ui-recherche input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.ui-recherche input:focus-visible { border-color: var(--line-fort); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); }
 /* Le navigateur ajoute sa propre croix dans un `type="search"` : deux boutons
    d'effacement pour la meme action, dont un que le style du site ne maitrise
    pas. On garde le notre, il a un nom accessible. */
@@ -838,6 +787,8 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 /* ---------- Squelette ---------- */
 
+.ui-squelette { display: block; min-width: 0; }
+.ui-squelette-table { width: 100%; border-collapse: collapse; }
 .ui-squelette-table th, .ui-squelette-table td { padding: 12px 10px; }
 .ui-squelette-cellule {
   display: block; height: 12px; border-radius: var(--rayon);
@@ -858,10 +809,16 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
    - Fond teinte (neutre, orange, bleu) : le fond est un melange sombre du ton
      avec la surface, et c'est le ton lui-meme qui sert de texte, lisible
      4.5:1 sur le fond comme sur la teinte. */
+.ui-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: var(--puce);
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0;
+  text-transform: none; white-space: nowrap;
+}
 .ui-badge--neutre { background: var(--surface-3); color: var(--ink-doux); }
-.ui-badge--vert { background: var(--success); color: var(--sur-accent); }
+.ui-badge--vert { background: var(--success); color: var(--sur-succes); }
 .ui-badge--orange { background: color-mix(in srgb, var(--warning) 18%, var(--surface)); color: var(--warning); }
-.ui-badge--rouge { background: var(--danger); color: var(--sur-accent); }
+.ui-badge--rouge { background: var(--danger); color: var(--sur-danger); }
 .ui-badge--bleu { background: color-mix(in srgb, var(--info) 14%, var(--surface)); color: var(--info); }
 
 /* ---------- Bandeaux ---------- */
@@ -922,24 +879,15 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 .ui-stat {
   position: relative; overflow: hidden;
-  display: grid; gap: 8px; align-content: start; padding: 16px 18px;
+  display: grid; gap: 6px; align-content: start; padding: 18px 20px;
   border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface);
-  transition: border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
+  transition: border-color var(--transition) var(--ease);
 }
-/* Le filet orange qui se deploie sous la tuile : le meme geste que les cartes
-   de la vitrine, a l'echelle d'un tableau de bord. */
-.ui-stat::after {
-  content: ""; position: absolute; inset: auto 0 0 0; height: 2px; width: 0;
-  background: var(--primary); transition: width 420ms var(--ease);
-}
-.ui-stat:hover { transform: translateY(-2px); border-color: var(--line-fort); }
-.ui-stat:hover::after { width: 100%; }
-.ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
-/* Les chiffres s'alignent colonne par colonne : une mesure qui change ne doit
-   pas deplacer les autres. */
-.ui-stat-valeur { margin: 0; color: var(--primary); font-size: 30px; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; }
-.ui-stat-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ui-stat:hover { border-color: var(--line-fort); }
+.ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }
+.ui-stat-action:hover { color: var(--primary-vif); text-decoration: underline; text-underline-offset: 3px; }
 .ui-stat-action:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 2px; }
 .ui-stat[data-ton="vert"] .ui-stat-valeur { color: var(--success); }
 .ui-stat[data-ton="orange"] .ui-stat-valeur { color: var(--warning); }
