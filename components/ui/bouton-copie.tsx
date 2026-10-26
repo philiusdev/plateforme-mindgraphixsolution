@@ -16,7 +16,7 @@ export function BoutonCopie({ texte, libelle = "Copier" }: { texte: string; libe
           // ignore
         }
       }}
-      style={{ padding: "4px 8px", borderRadius: "var(--rayon)", border: "1px solid var(--border)", background: "transparent", cursor: "pointer", fontSize: 12 }}>
+      style={{ padding: "4px 8px", borderRadius: "var(--rayon)", border: "1px solid var(--line)", background: "transparent", cursor: "pointer", fontSize: 12 }}>
       {copie ? "Copié" : libelle}
     </button>
   );

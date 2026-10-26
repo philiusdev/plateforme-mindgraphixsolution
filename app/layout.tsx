@@ -1,54 +1,33 @@
 import type { Metadata } from "next";
-import { Archivo, Bodoni_Moda, Instrument_Serif } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
 import "@/components/ui/tokens.css";
 
 /*
-  LES MEMES TROIS FAMILLES QUE LA VITRINE.
+  UNE SEULE FAMILLE DE TRAVAIL, CELLE DE LA CONSOLE.
 
-  Le centre de controle et le site vitrine sont un seul produit : ils doivent
-  se reconnaitre au premier ecran. Les deux utilisent donc les memes familles,
-  chargees par `next/font` (telechargees a la compilation, servies depuis le
-  propre domaine, avec `swap` pour ne jamais peindre de page blanche) :
-
-    - `Archivo` est la sans de labeur : elle porte les libelles, les tableaux
-      et tous les textes de travail de la console ;
-    - `Bodoni Moda` est le titre : la console ne l'emploie que sur les deux
-      moments de marque — le titre de l'ecran de connexion et celui de la
-      console — et jamais dans un tableau ou un formulaire ;
-    - `Instrument Serif` est le mot d'accent en italique.
-
-  Les variables sont posees sur `<html>`, donc disponibles partout ; le nom de
-  chacune dit son office, et non son origine.
+  `Geist` porte l'interface entiere — titres, tableaux, formulaires — et
+  `Geist Mono` les valeurs techniques. Les anciennes familles d'affichage
+  n'ont plus d'office ici : la console est un outil, pas une page de marque.
 */
-const archivo = Archivo({
+const geist = Geist({
   subsets: ["latin", "latin-ext"],
   variable: "--police-sans",
   display: "swap",
 });
 
-const bodoniModa = Bodoni_Moda({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--police-display",
-  display: "swap",
-});
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin", "latin-ext"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--police-serif",
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--police-mono",
   display: "swap",
 });
 
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#14161c",
+  themeColor: "#000000",
   colorScheme: "light dark",
 };
 
@@ -67,7 +46,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
   return (
     <html
       lang="fr"
-      className={`${archivo.variable} ${bodoniModa.variable} ${instrumentSerif.variable}`}
+      className={`${geist.variable} ${geistMono.variable}`}
       suppressHydrationWarning>
       <head>
         <script

@@ -1,9 +1,9 @@
--- Création de la table `factures` pour la facturation.
--- 202610240006 — Factures clients.
+-- Creation de la table `factures` pour la facturation.
+-- 202610240006 - Factures clients.
 
 create table if not exists public.factures (
   id text primary key,
-  site_id text not null references public.sites(id) on delete cascade,
+  site_id uuid not null references public.sites(id) on delete cascade,
   numero text not null,
   montant integer not null, -- en centimes
   devise text not null default 'XOF',
@@ -25,5 +25,9 @@ create or replace trigger factures_updated_at
   for each row
   execute function public.mettre_a_jour_updated_at();
 
-comment on table public.factures is 'Factures émises aux sites clients.';
-comment on column public.factures.montant is 'Montant en centimes (devise par défaut XOF).';
+comment on table public.factures is 'Factures emises aux sites clients.';
+comment on column public.factures.montant is 'Montant en centimes (devise par defaut XOF).';
+
+alter table public.factures enable row level security;
+revoke all on table public.factures from anon, authenticated;
+grant select, insert, update, delete on table public.factures to service_role;

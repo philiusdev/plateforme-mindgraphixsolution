@@ -39,7 +39,7 @@
  * le composant remplit ce qu'il recoit. */
 .barreRecherche {
   display: flex;
-  margin-bottom: 10px;
+  min-width: 0;
 }
 
 .barreRecherche > * {
@@ -51,27 +51,109 @@
    basse unique sur mobile. Les vues existantes restent des onglets ARIA. */
 .navigationConsole {
   position: sticky;
-  top: var(--espace-4);
+  top: 24px;
   display: grid;
   align-content: start;
-  gap: var(--espace-3);
+  gap: 12px;
   grid-column: 1;
   min-width: 0;
-  max-height: calc(100dvh - var(--espace-5));
+  max-height: calc(100dvh - 48px);
   overflow-y: auto;
-  padding: var(--espace-3);
+  padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--rayon-lg);
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  background: var(--surface);
+  scrollbar-width: thin;
+}
+
+.marqueConsole {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.logoConsole {
+  width: 26px;
+  height: 28px;
+  flex: none;
+  object-fit: contain;
+}
+
+.marqueConsole > div {
+  display: grid;
+  min-width: 0;
+}
+
+.marqueConsole strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marqueConsole span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.piedNavigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 10px 6px 2px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  text-transform: capitalize;
+}
+
+.iconeOnglet {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+  opacity: 0.8;
 }
 
 .titreNavigation {
-  margin: 0;
+  margin: 4px 6px 0;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+/* Les commandes secondaires de l'entete forment leur propre rangee.
+ *
+ * Sans cette regle, le groupe restait un bloc anonyme : ses boutons
+ * s'alignaient sur la ligne de base du texte, sans gouttiere commune, et le
+ * groupe refusait de se replier dans la place laissee par le titre. Sur un
+ * ecran large, les derniers controles passaient donc seuls a la ligne alors
+ * que la console gardait des marges vides de chaque cote. */
+.accountActions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.etatAction {
+  color: var(--muted);
+  font-size: 11.5px;
 }
 
 .zoneConsole {
@@ -83,52 +165,100 @@
 
 .groupeOnglets {
   display: grid;
-  gap: var(--espace-1);
+  gap: 1px;
   min-width: 0;
+}
+
+.groupeOnglets + .groupeOnglets {
+  margin-top: 10px;
 }
 
 .navigationConsole :global(.tabs) {
   display: grid;
+  gap: 1px;
   overflow: visible;
+  padding: 0;
+}
+
+.navigationConsole :global(.tabs button) {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.navigationConsole :global(.tabs button:hover) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.navigationConsole :global(.tabs button.active) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.navigationConsole :global(.tabs button.active) .iconeOnglet {
+  opacity: 1;
 }
 
 .libelleGroupeOnglets {
-  padding: var(--espace-1) var(--espace-2);
+  padding: 4px 8px;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-/* La rangee des onglets et du bouton d'actualisation.
- *
- * Le jeu d'onglets occupe ce qui reste et le bouton garde sa largeur : a 320 px,
- * le bouton passe sous les onglets plutot que de les comprimer. Sans cette
- * separation, un `display: flex` sur les deux l'alignerait par le bas — les deux
- * ont des hauteurs differentes, et l'onglet actif se retrouverait decale de
- * quelques pixels par rapport a sa pastille. */
-.ligneOnglets {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+/* L'heure de la derniere lecture se lit sous la recherche, comme l'etat de la
+ * console ; les actions restent alignees sur le haut de la barre. */
+.etatActualisation {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
-.ligneOnglets > * {
+.barreOutils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.colonneRecherche {
+  display: grid;
+  flex: 1 1 320px;
+  gap: 5px;
   min-width: 0;
 }
 
-/* L'heure de la derniere lecture, poussee a gauche par son `margin-right: auto`
- * : elle se lit comme l'etat de la console, les actions restent a droite. Sur
- * une rangee repliee, elle passe au-dessus des boutons, ce qui est son ordre de
- * lecture naturel. */
-.etatActualisation {
-  margin: 0 auto 0 0;
-  color: var(--muted);
+.actionsOutils {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 38px;
+  min-width: 0;
+}
+
+.cadence {
+  min-height: 36px;
+  padding: 0 26px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 12px;
-  white-space: nowrap;
 }
 
 /* L'etat active de la bascule d'auto-relecture.
@@ -137,9 +267,10 @@
  * reinventer l'apparence d'un bouton d'entete, seulement dire qu'elle est
  * armee. La bordure primaire ne suffit pas comme signal (mode contraste), d'ou
  * le libelle qui change aussi. */
-.ligneOnglets .basculeActive {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
+.basculeActive {
+  border-color: var(--line-fort);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 /* Une rangee qui se replie plutot qu'une grille fixe : a 320 px de large, la
@@ -175,20 +306,20 @@
 }
 
 .champ > label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--muted);
 }
 
 .champ > select {
   min-width: 180px;
-  padding: 8px 10px;
-  border: 1px solid var(--line-fort);
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink);
+  font-size: 12.5px;
 }
 
 .champ > select:focus-visible {
@@ -486,11 +617,13 @@
     border-radius: 0;
     background: color-mix(in srgb, var(--surface) 96%, transparent);
     backdrop-filter: blur(16px);
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 -10px 30px color-mix(in srgb, var(--voile) 70%, transparent);
   }
 
   .titreNavigation,
-  .libelleGroupeOnglets {
+  .libelleGroupeOnglets,
+  .marqueConsole,
+  .piedNavigation {
     display: none;
   }
 
@@ -520,12 +653,17 @@
   .navigationConsole :global(.tabs button) {
     flex: 1 0 auto;
     min-width: 110px;
+    min-height: 44px;
     justify-content: center;
   }
 
   .zoneConsole {
     grid-column: 1;
     padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .etatActualisation {
+    white-space: normal;
   }
 }
 
@@ -726,7 +864,7 @@
   border-right: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
-  font: 12px ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 12px var(--font-mono);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -755,7 +893,7 @@
   padding: 12px 9px;
   border-right: 1px solid var(--line);
   color: var(--muted);
-  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 12px/1.55 var(--font-mono);
   text-align: right;
   overflow: hidden;
   user-select: none;
@@ -773,7 +911,7 @@
   outline: 0;
   background: transparent;
   color: var(--ink);
-  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 12px/1.55 var(--font-mono);
   tab-size: 2;
   white-space: pre;
 }
@@ -857,7 +995,7 @@
   border-radius: var(--rayon);
   background: var(--fond);
   color: var(--ink);
-  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 12px/1.55 var(--font-mono);
   tab-size: 2;
   white-space: pre;
 }
@@ -886,7 +1024,7 @@
   border-radius: var(--rayon);
   background: var(--fond);
   color: var(--ink);
-  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 12px/1.55 var(--font-mono);
   tab-size: 2;
   white-space: pre;
 }
@@ -960,7 +1098,7 @@
   border-radius: var(--rayon);
   background: var(--fond);
   color: var(--ink);
-  font: 12px ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 12px var(--font-mono);
 }
 
 .assistantContexteAjout button {
@@ -1057,7 +1195,7 @@
 }
 
 .formulairePullRequest textarea {
-  font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 12px/1.55 var(--font-mono);
 }
 
 .formulairePullRequest input:focus-visible,
@@ -1091,6 +1229,30 @@
   outline-offset: 2px;
 }
 
+@media (max-width: 760px) {
+  .accountActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .barreOutils {
+    align-items: stretch;
+  }
+
+  .actionsOutils {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .colonneRecherche {
+    flex-basis: 100%;
+  }
+
+  .etatActualisation {
+    white-space: normal;
+  }
+}
+
 @media (max-width: 480px) {
   .formulaireEdition { padding: 18px; }
   .actionsEdition > button { flex: 1 1 130px; }
@@ -1115,7 +1277,7 @@
   border-radius: 4px;
   background: var(--surface-2);
   color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
   line-height: 1.4;
@@ -1126,30 +1288,29 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  min-height: 26px;
+  margin-right: 4px;
+  padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  color: var(--ink-doux);
-  font-size: 12px;
-  font-weight: 600;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
 }
 
 .statutPlateforme::before {
   content: "";
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 20%, transparent);
 }
 
 .statutPlateforme[data-etat="hors-ligne"]::before {
   background: var(--danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent);
 }
 
 .statutPlateforme[data-etat="degrade"]::before {
   background: var(--warning);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 20%, transparent);
 }

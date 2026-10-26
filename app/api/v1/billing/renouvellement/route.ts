@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
+import { autoriserCron } from "@/lib/cron-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { budgetTient, ecouleMs, journaliser, ouvrirBudget, LIMITE_EXECUTION_MS, MARGE_REPONSE_MS } from "@/lib/observabilite";
 
@@ -66,30 +66,8 @@ const PREFIXE = "mgs-renouvellement";
 /** Jours avant echeance accordes a la facture emise. Aligne sur `creer_facture()`. */
 const JOURS_ECHEANCE = 15;
 
-/**
- * Comparaison a temps constant, identique a celle de `v1/maintenance`.
- *
- * Reprise telle quelle plutot que reecrite : deux implementations de la meme
- * comparaison finissent par divergir, et celle qui reste en `===` est celle que
- * personne ne relit.
- */
-function autorise(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  // Un secret absent ne doit pas desactiver la protection : au pire la route
-  // refuse tout le monde tant qu'il n'est pas configure.
-  if (!secret) return false;
-
-  const fourni = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  const attendu = Buffer.from(secret, "utf8");
-  const recu = Buffer.from(fourni, "utf8");
-  // timingSafeEqual exige deux tampons de meme longueur : comparer d'abord les
-  // longueurs evite de lever, et ne fuit rien de utile.
-  if (attendu.length !== recu.length) return false;
-  return timingSafeEqual(attendu, recu);
-}
-
 export async function GET(request: Request) {
-  if (!autorise(request)) {
+  if (!autoriserCron(request)) {
     return NextResponse.json(
       {
         error: "Non autorisé.",

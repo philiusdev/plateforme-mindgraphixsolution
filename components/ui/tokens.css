@@ -9,7 +9,7 @@
   --ui-target: var(--cible-tactile);
   --ui-text-small: 12px;
   --ui-text-heading: 18px;
-  --ui-text-kpi: clamp(24px, 4vw, 30px);
+  --ui-text-kpi: 32px;
   --ui-text-page-heading: clamp(1.4rem, 3vw, 2rem);
   --ui-card-min-width: 15rem;
   --ui-card-min-height: 10rem;
@@ -31,18 +31,25 @@
 
 .ui-tabs-list button {
   flex: 0 0 auto;
-  min-height: var(--ui-target);
-  padding: var(--ui-space-2) var(--ui-space-3);
-  border: 1px solid var(--line);
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
   border-radius: var(--ui-radius);
   background: transparent;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ui-tabs-list button:hover {
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .ui-tabs-list button[aria-selected="true"] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--sur-accent);
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .ui-stat-valeur {
@@ -169,7 +176,7 @@
 .ui-data-field > span {
   color: var(--muted);
   font-size: var(--ui-text-small);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 @media (max-width: 600px) {

@@ -1,105 +1,157 @@
+/* Palette de commandes.
+ *
+ * Meme grammaire visuelle que les boites de dialogue de `globals.css` : voile,
+ * surface, filet fort, rayon large et ombre forte. Aucune couleur propre au
+ * module, donc le theme clair fonctionne sans seconde palette. */
+
 .fond {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 12vh;
+  padding: max(10vh, calc(env(safe-area-inset-top) + 16px)) 16px 16px;
+  background: var(--voile);
+  backdrop-filter: blur(6px);
 }
 
 .boite {
-  width: min(36rem, 92vw);
-  background: var(--surface-2, #141922);
-  border: 1px solid var(--border-soft, rgba(255, 255, 255, 0.1));
-  border-radius: 1rem;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-  max-height: 70vh;
+  width: min(36rem, 100%);
+  max-height: min(70dvh, 560px);
+  overflow: hidden;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+  box-shadow: var(--ombre-forte);
 }
 
 .champ {
   width: 100%;
-  padding: 0.95rem 1.1rem;
-  font-size: 1rem;
-  border: none;
-  border-bottom: 1px solid var(--border-soft, rgba(255, 255, 255, 0.08));
+  min-height: var(--cible-tactile);
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
   background: transparent;
-  color: inherit;
+  color: var(--ink);
+  font-size: 15px;
   outline: none;
 }
 
+.champ::placeholder {
+  color: var(--muted);
+}
+
+.champ:focus-visible {
+  border-bottom-color: var(--primary);
+  box-shadow: inset 0 -2px 0 var(--primary);
+}
+
 .liste {
-  list-style: none;
-  margin: 0;
-  padding: 0.35rem;
-  overflow-y: auto;
   flex: 1;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
 }
 
 .item {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--rayon);
+  color: var(--ink);
+  font-size: 13px;
   cursor: pointer;
-  font-size: 0.9rem;
+}
+
+.item:hover {
+  background: var(--surface-2);
 }
 
 .itemActif {
-  background: var(--surface-3, rgba(255, 255, 255, 0.06));
+  border-color: var(--line);
+  background: var(--surface-2);
 }
 
 .groupe {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted, #9aa0a6);
   min-width: 5rem;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .label {
-  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 
 .raccourci {
-  font-size: 0.7rem;
-  padding: 0.15rem 0.4rem;
-  border-radius: 0.35rem;
-  background: var(--surface-3, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--border-soft, rgba(255, 255, 255, 0.1));
-  font-family: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 600 10px / 1.4 var(--font-mono);
 }
 
 .vide {
-  padding: 1rem;
+  padding: 24px 16px;
+  color: var(--muted);
+  font-size: 13px;
   text-align: center;
-  color: var(--text-muted, #9aa0a6);
-  font-size: 0.88rem;
 }
 
 .aide {
   margin: 0;
-  padding: 0.5rem 1rem;
-  font-size: 0.72rem;
-  color: var(--text-muted, #9aa0a6);
-  border-top: 1px solid var(--border-soft, rgba(255, 255, 255, 0.06));
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
 .groupeEntete {
-  padding: 0.5rem 0.75rem 0.25rem;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted, #9aa0a6);
+  margin-top: 4px;
+  padding: 12px 12px 6px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 700;
-  border-bottom: 1px solid var(--line, rgba(255,255,255,0.06));
-  margin-top: 0.25rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   list-style: none;
+}
+
+.groupeEntete:first-child {
+  margin-top: 0;
+  padding-top: 6px;
+  border-top: 0;
+}
+
+@media (max-width: 480px) {
+  .fond {
+    padding: 8px;
+  }
+
+  .boite {
+    max-height: calc(100dvh - 16px);
+  }
+
+  .groupe {
+    display: none;
+  }
+
+  .item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }

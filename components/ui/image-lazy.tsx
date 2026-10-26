@@ -23,7 +23,7 @@ export function ImageLazy({ src, alt, largeur, hauteur }: { src: string; alt: st
       width={largeur}
       height={hauteur}
       loading="lazy"
-      style={{ width: largeur, height: hauteur, objectFit: "cover", background: "var(--border)" }}
+      style={{ width: largeur, height: hauteur, objectFit: "cover", background: "var(--surface-2)" }}
     />
   );
 }

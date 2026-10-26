@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authenticateSite } from "@/lib/site-auth";
 import { genererWebhookId } from "@/lib/webhooks/signing";
 import { WEBHOOK_EVENTS, type WebhookEventName } from "@/lib/webhooks/events";
+import { verifierUrlWebhook } from "@/lib/webhooks/url";
 
 const schemaCreer = z.object({
   url: z.string().url("L'URL du webhook est invalide."),
@@ -48,6 +49,11 @@ export async function POST(request: Request) {
       { error: "Données invalides.", champs: parsed.error.issues },
       { status: 400 },
     );
+  }
+
+  const urlRefusee = verifierUrlWebhook(parsed.data.url);
+  if (urlRefusee) {
+    return NextResponse.json({ error: urlRefusee }, { status: 400 });
   }
 
   const id = genererWebhookId();

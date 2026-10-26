@@ -2,14 +2,13 @@
 
 import { useRef, useEffect, useState } from "react";
 
-import { KpiCard, Squelette, Timeline, EtatVide, type EntreeTimeline } from "@/components/ui";
-import { formaterMontant } from "@/lib/agency-shared-contract";
+import { Squelette, Timeline, EtatVide, type EntreeTimeline } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import styles from "./accueil.module.css";
 import type { Facturation } from "../admin-billing";
-import { nombre, ratioSitesJoignables } from "./affichage";
+import { nombre } from "./affichage";
 import { SantePlateforme } from "./sante-plateforme";
 import type { Mesures, Tab } from "./contrat";
 
@@ -51,6 +50,28 @@ function lireEntreesJournal(valeur: unknown): EntreeJournal[] {
       cible: ligne.cible,
     };
   });
+}
+
+function IconeAction({ type }: { type: "sites" | "registre" | "announcements" | "support" | "billing" }) {
+  const trace = (() => {
+    switch (type) {
+      case "sites":
+        return <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>;
+      case "registre":
+        return <><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3z" /><path d="m9 12 2 2 4-4" /></>;
+      case "announcements":
+        return <><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>;
+      case "support":
+        return <><path d="M20 15a3 3 0 0 1-3 3H8l-4 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9z" /><path d="M8 9h8M8 13h5" /></>;
+      case "billing":
+        return <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h3" /></>;
+    }
+  })();
+  return (
+    <span className={styles.iconeActionRapide} aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">{trace}</svg>
+    </span>
+  );
 }
 
 export function AccueilConsole({
@@ -123,26 +144,19 @@ export function AccueilConsole({
     date: entree.at,
     description: `${entree.acteur} · ${humaniser(entree.cible)}`,
   }));
-  const raccourcis = destinations.filter(({ id }) => id !== "home");
   const ticketsOuverts = mesures?.open_tickets ?? null;
   const sitesInjoignables = voirSites ? mesures?.unreachable_sites ?? null : null;
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
-  const revenuMensuel = facturationLue && facturation?.disponible
-    ? formaterMontant(facturation.revenu_mensuel_cents, facturation.reglage?.default_currency)
-    : facturationLue
-      ? "Non configuré"
-      : "—";
   const impayesLibelle = facturationLue
     ? facturation?.disponible
       ? nombre(facturesImpayees)
       : "Non configuré"
     : "—";
 
-  // Score de santé synthétique
-  let scoreSante = 100;
-  if (mesures) {
+  let scoreSante: number | null = mesures ? 100 : null;
+  if (mesures && scoreSante !== null) {
     const totalSites = (mesures.live_sites ?? 0) + (mesures.unreachable_sites ?? 0);
     if (mesures.unreachable_sites && totalSites > 0) {
       scoreSante -= Math.round((mesures.unreachable_sites / totalSites) * 50);
@@ -150,42 +164,32 @@ export function AccueilConsole({
     if (mesures.open_tickets) {
       scoreSante -= Math.min(25, mesures.open_tickets * 5);
     }
+    scoreSante = Math.max(0, Math.min(100, scoreSante));
   }
-  scoreSante = Math.max(0, Math.min(100, scoreSante));
+  const santeTitre =
+    scoreSante === null
+      ? "Mesures en cours"
+      : scoreSante >= 90
+        ? "Tous les systèmes opérationnels"
+        : scoreSante >= 60
+          ? "Attention requise sur certains services"
+          : "Incident ou dégradation constatée";
+  const santeDescription =
+    scoreSante === null
+      ? "Les mesures de la plateforme ne sont pas encore disponibles."
+      : `${sitesInjoignables && sitesInjoignables > 0 ? `${sitesInjoignables} site(s) injoignable(s). ` : "Tous les sites mesurés répondent. "}${ticketsOuverts && ticketsOuverts > 0 ? `${ticketsOuverts} ticket(s) ouvert(s) à traiter.` : "Aucun ticket en attente."}`;
 
   return (
-    <section className={styles.accueil} aria-labelledby="titre-accueil">
-      <header>
-        <p className="eyebrow">VUE D’ENSEMBLE</p>
-        <h2 id="titre-accueil">Votre activité, au même endroit.</h2>
-        <p className="muted">
-          Les chiffres affichés proviennent des données accessibles à votre rôle. Les suivis non disponibles
-          restent signalés comme tels.
-        </p>
-      </header>
-
+    <section className={styles.accueil} aria-label="Vue d’ensemble">
       {/* Bannière de santé globale de la plateforme */}
       <div className={styles.banniereSante}>
         <div className={styles.santeScoreBox}>
-          <span className={styles.santePourcentage}>{scoreSante}%</span>
+          <span className={styles.santePourcentage}>{scoreSante === null ? "—" : `${scoreSante}%`}</span>
           <span className={styles.santeLibelle}>Santé</span>
         </div>
         <div className={styles.santeDetails}>
-          <p className={styles.santeTitre}>
-            {scoreSante >= 90
-              ? "Tous les systèmes opérationnels"
-              : scoreSante >= 60
-              ? "Attention requise sur certains services"
-              : "Incident ou dégradation constatée"}
-          </p>
-          <p className={styles.santeDescription}>
-            {sitesInjoignables && sitesInjoignables > 0
-              ? `${sitesInjoignables} site(s) injoignable(s). `
-              : "Tous les sites mesurés répondent. "}
-            {ticketsOuverts && ticketsOuverts > 0
-              ? `${ticketsOuverts} ticket(s) ouvert(s) à traiter.`
-              : "Aucun ticket en attente."}
-          </p>
+          <p className={styles.santeTitre}>{santeTitre}</p>
+          <p className={styles.santeDescription}>{santeDescription}</p>
         </div>
         {onExporterRapport && (
           <button
@@ -209,7 +213,7 @@ export function AccueilConsole({
               type="button"
               className={styles.boutonActionRapide}
               onClick={() => onNaviguer("sites")}>
-              <span className={styles.iconeActionRapide} aria-hidden="true">🌐</span>
+              <IconeAction type="sites" />
               <div>
                 <strong>Gérer les sites</strong>
                 <small>Disponibilité, domaines, clés</small>
@@ -221,7 +225,7 @@ export function AccueilConsole({
               type="button"
               className={styles.boutonActionRapide}
               onClick={() => onNaviguer("registre")}>
-              <span className={styles.iconeActionRapide} aria-hidden="true">👥</span>
+              <IconeAction type="registre" />
               <div>
                 <strong>Accès plateforme</strong>
                 <small>Rôles et membres MGS</small>
@@ -233,7 +237,7 @@ export function AccueilConsole({
               type="button"
               className={styles.boutonActionRapide}
               onClick={() => onNaviguer("announcements")}>
-              <span className={styles.iconeActionRapide} aria-hidden="true">📢</span>
+              <IconeAction type="announcements" />
               <div>
                 <strong>Publier une annonce</strong>
                 <small>Communication aux boutiques</small>
@@ -245,7 +249,7 @@ export function AccueilConsole({
               type="button"
               className={styles.boutonActionRapide}
               onClick={() => onNaviguer("support")}>
-              <span className={styles.iconeActionRapide} aria-hidden="true">🎫</span>
+              <IconeAction type="support" />
               <div>
                 <strong>File support</strong>
                 <small>{ticketsOuverts ?? 0} ticket(s) en attente</small>
@@ -257,7 +261,7 @@ export function AccueilConsole({
               type="button"
               className={styles.boutonActionRapide}
               onClick={() => onNaviguer("billing")}>
-              <span className={styles.iconeActionRapide} aria-hidden="true">💳</span>
+              <IconeAction type="billing" />
               <div>
                 <strong>Facturation</strong>
                 <small>{impayesLibelle} impayé(s)</small>
@@ -272,50 +276,6 @@ export function AccueilConsole({
           Dernière actualisation : {derniereActualisation.toLocaleTimeString("fr-FR")}
         </p>
       )}
-      <section className={styles.indicateurs} aria-label="Indicateurs disponibles">
-        {voirClients && (
-          <KpiCard libelle="Clients actifs" valeur={nombre(mesures?.active_tenants ?? null)} />
-        )}
-        {voirSites && (
-          <KpiCard
-            libelle="Sites en service"
-            valeur={nombre(mesures?.live_sites ?? null)}
-            precision="au dernier test"
-            action={{ libelle: "Voir les sites", declencher: () => onNaviguer("sites") }}
-          />
-        )}
-        {voirSites && (
-          <KpiCard
-            libelle="Échéances des domaines"
-            valeur="Suivi actif"
-            precision="Dates à renseigner dans Sites · alertes à 30 jours"
-            action={{ libelle: "Gérer les domaines", declencher: () => onNaviguer("sites") }}
-          />
-        )}
-        {voirSupport && (
-          <KpiCard
-            libelle="Tickets ouverts"
-            valeur={nombre(ticketsOuverts ?? null)}
-            action={{ libelle: "Voir les tickets", declencher: () => onNaviguer("support") }}
-          />
-        )}
-        {voirFacturation && (
-          <>
-            <KpiCard
-              libelle="Factures impayées"
-              valeur={impayesLibelle}
-              precision={facturationLue && !facturation?.disponible ? "Module de facturation non disponible" : undefined}
-              action={facturation?.disponible ? { libelle: "Voir les factures", declencher: () => onNaviguer("billing") } : undefined}
-            />
-            <KpiCard
-              libelle="Revenus du mois"
-              valeur={revenuMensuel}
-              precision={facturationLue && !facturation?.disponible ? "Module de facturation non disponible" : undefined}
-            />
-          </>
-        )}
-      </section>
-
       <div className={styles.panneaux}>
         {(voirSites || voirSupport || voirFacturation) && (
           <section className={styles.panneau} aria-labelledby="titre-a-traiter">
@@ -408,38 +368,7 @@ export function AccueilConsole({
         )}
       </div>
 
-      <nav className={styles.raccourcis} aria-label="Accès rapides aux domaines">
-        {raccourcis.map(({ id, label, group }) => (
-          <button
-            className={styles.raccourci}
-            key={id}
-            type="button"
-            onClick={() => onNaviguer(id)}
-            aria-label={`Ouvrir ${label}`}>
-            <span className={styles.domaine}>{group}</span>
-            <strong>{label}</strong>
-            <span className={styles.description}>{DESCRIPTIONS[id] ?? "Ouvrir cette section."}</span>
-            <span className={styles.action} aria-hidden="true">Ouvrir la section →</span>
-          </button>
-        ))}
-      </nav>
-
       {voirSites && <SantePlateforme />}
     </section>
   );
 }
-
-const DESCRIPTIONS: Partial<Record<Tab, string>> = {
-  sites: "Consulter l’état des sites, les dépôts reliés et les déploiements.",
-  support: "Traiter les tickets et demandes commerciales.",
-  commerce: "Consulter les boutiques rattachées aux espaces clients.",
-  admins: "Gérer les accès des membres aux espaces clients.",
-  client_activity: "Consulter l’activité client actuellement collectée.",
-  billing: "Consulter les abonnements et factures disponibles.",
-  agency: "Gérer les prestations et les demandes de l’agence.",
-  vitrine: "Mettre à jour le contenu public de l’agence.",
-  announcements: "Gérer les annonces destinées aux sites.",
-  journal: "Consulter les changements enregistrés dans le journal.",
-  security: "Consulter les appels API acceptés et les identifiants de sites.",
-  registre: "Gérer les comptes et rôles de la plateforme.",
-};

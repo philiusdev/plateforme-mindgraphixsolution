@@ -2,6 +2,7 @@
 
 import { Confirmation, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "./admin-dashboard.module.css";
@@ -19,6 +20,7 @@ import { GestionnaireVues } from "./admin/vues";
 import { PaletteCommandes, type Commande } from "./admin/palette-commandes";
 import { CentreNotifications } from "./admin/centre-notifications";
 import { MenuCompte } from "./admin/menu-compte";
+import { MenuOptions } from "./admin/menu-options";
 import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
 import {
   ecrireAutoRelecture,
@@ -176,7 +178,6 @@ export function AdminDashboard() {
   const [retourHautVisible, setRetourHautVisible] = useState(false);
   const [progressionDefilement, setProgressionDefilement] = useState(0);
   const [enteteOmbre, setEnteteOmbre] = useState(false);
-  const [heure, setHeure] = useState(() => new Date());
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     if (typeof window === "undefined") return "dark";
     try {
@@ -310,7 +311,7 @@ export function AdminDashboard() {
    * cas : si la facturation redevient lisible ou si le role change, l'onglet
    * choisi revient la ou l'operateur l'avait mis.
    */
-  const role = ((dashboard?.admin_role as any) ?? "superadmin") as any;
+  const role: Dashboard["admin_role"] = dashboard?.admin_role ?? "read_only";
   const peutRechercherGlobalement = roleAutorisePermission(role, "global_search.view");
   // Memoisee : le raccourci d'onglet et la navigation tabulent une liste
   // stable, pas une liste recreee a chaque frappe dans un filtre.
@@ -376,6 +377,7 @@ export function AdminDashboard() {
   useRaccourciAide(basculerAide);
   const paletteOuverteRef = useRef(paletteOuverte);
   const rafraichirRef = useRef<() => void>(() => {});
+  const filtrerSitesEtOuvrirRef = useRef<(etat: string) => void>(() => {});
   useEffect(() => {
     paletteOuverteRef.current = paletteOuverte;
   }, [paletteOuverte]);
@@ -400,11 +402,6 @@ export function AdminDashboard() {
       // ignore
     }
   }, [densite]);
-  useEffect(() => {
-    const id = window.setInterval(() => setHeure(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
   useEffect(() => {
     function surDefilement() {
       setRetourHautVisible(window.scrollY > 400);
@@ -642,7 +639,7 @@ export function AdminDashboard() {
         id: "action-filtrer-injoignables",
         label: "Sites : Afficher les sites injoignables",
         groupe: "Navigation",
-        executer: () => filtrerSitesEtOuvrir("injoignable"),
+        executer: () => filtrerSitesEtOuvrirRef.current("injoignable"),
       },
       {
         id: "action-aide",
@@ -693,7 +690,6 @@ export function AdminDashboard() {
       basculerSon,
       pleinEcran,
       sonActif,
-      filtrerSitesEtOuvrir,
     ],
   );
 
@@ -868,37 +864,6 @@ export function AdminDashboard() {
     if (sections.length) void lire_(sections);
   }, [charge, lues, onglet, role]);
 
-  /** Un filtre pose ramene a la premiere page : la page 5 d'une liste filtree est vide. */
-  function patcherSites(patch: Partial<typeof filtresSites>) {
-    const filtres = patcherFiltres(filtresSites, patch);
-    filtresActuels.current = { ...filtresActuels.current, sites: filtres };
-    setFiltresSites(filtres);
-    void relireApresFiltre("sites");
-  }
-
-  /** Ouvre la liste des sites deja filtree sur l'etat d'une mesure. */
-  function filtrerSitesEtOuvrir(etat: string) {
-    patcherSites({ etat });
-    naviguerVersOnglet("sites");
-  }
-
-  /** Le meme patch sur la liste des espaces, partagee par quatre onglets. */
-  function patcherEspaces(patch: Partial<typeof filtresEspaces>) {
-    const filtres = patcherFiltres(filtresEspaces, patch);
-    filtresActuels.current = { ...filtresActuels.current, espaces: filtres };
-    setFiltresEspaces(filtres);
-    void relireApresFiltre("tenants");
-  }
-
-  function pageDemandes(liste: "leads" | "tickets", page: number, taille?: number) {
-    filtresActuels.current[liste] = {
-      ...filtresActuels.current[liste],
-      page,
-      ...(taille === undefined ? {} : { taille }),
-    };
-    void lire([liste]);
-  }
-
   function relireApresFiltre(liste: "sites" | "tenants") {
     const sections = new Set<Section>();
     if (charge) {
@@ -916,6 +881,40 @@ export function AdminDashboard() {
       if (lues.has("billing")) sections.add("billing");
     }
     if (sections.size) void lire([...sections]);
+  }
+
+  /** Un filtre pose ramene a la premiere page : la page 5 d'une liste filtree est vide. */
+  function patcherSites(patch: Partial<typeof filtresSites>) {
+    const filtres = patcherFiltres(filtresSites, patch);
+    filtresActuels.current = { ...filtresActuels.current, sites: filtres };
+    setFiltresSites(filtres);
+    void relireApresFiltre("sites");
+  }
+
+  /** Ouvre la liste des sites deja filtree sur l'etat d'une mesure. */
+  function filtrerSitesEtOuvrir(etat: string) {
+    patcherSites({ etat });
+    naviguerVersOnglet("sites");
+  }
+  useEffect(() => {
+    filtrerSitesEtOuvrirRef.current = filtrerSitesEtOuvrir;
+  });
+
+  /** Le meme patch sur la liste des espaces, partagee par quatre onglets. */
+  function patcherEspaces(patch: Partial<typeof filtresEspaces>) {
+    const filtres = patcherFiltres(filtresEspaces, patch);
+    filtresActuels.current = { ...filtresActuels.current, espaces: filtres };
+    setFiltresEspaces(filtres);
+    void relireApresFiltre("tenants");
+  }
+
+  function pageDemandes(liste: "leads" | "tickets", page: number, taille?: number) {
+    filtresActuels.current[liste] = {
+      ...filtresActuels.current[liste],
+      page,
+      ...(taille === undefined ? {} : { taille }),
+    };
+    void lire([liste]);
   }
 
   /**
@@ -1219,15 +1218,35 @@ export function AdminDashboard() {
         }}
       />
       <aside className={styles.navigationConsole} aria-label="Navigation principale du centre de contrôle">
-        <p className={styles.titreNavigation}>Navigation</p>
+        <div className={styles.marqueConsole}>
+          <Image
+            src="/images/logo-mark.png"
+            alt=""
+            width={368}
+            height={400}
+            priority
+            className={styles.logoConsole}
+            aria-hidden="true"
+          />
+          <div>
+            <strong>MindGraphixSolution</strong>
+            <span>Centre de contrôle</span>
+          </div>
+        </div>
+        <p className={styles.titreNavigation}>Sections</p>
         <NavigationOnglets
           onglet={onglet}
           facturation={etatFacturation}
           role={role}
           onChange={setTab}
         />
+        <div className={styles.piedNavigation}>
+          <span>{enLigne ? "En ligne" : "Hors ligne"}</span>
+          <span aria-hidden="true">·</span>
+          <span>{role.replaceAll("_", " ")}</span>
+        </div>
       </aside>
-      <div className={styles.zoneConsole} id="contenu">
+      <div className={styles.zoneConsole}>
       {/*
         Le bandeau reste dans le flux normal : coller ensemble le titre, la
         recherche et les onglets masquait le debut du contenu en defilant.
@@ -1235,96 +1254,27 @@ export function AdminDashboard() {
       <div className={`entete-console${enteteOmbre ? " entete-console--ombre" : ""}`}>
         <header className="topbar">
           <div className="topbar-titre">
-            <img src="/images/logo-mark.png" alt="" className="marque-logo" aria-hidden="true" />
             <div>
-              <p className="eyebrow">MINDGRAPHIXSOLUTION</p>
-              <h1>Centre de contrôle</h1>
-              <nav className="muted" aria-label="Fil d'Ariane" style={{ fontSize: 12, marginTop: 2 }}>
-                <span>Console</span>
-                <span aria-hidden="true"> / </span>
-                <span aria-current="page">{libelleOnglet}</span>
-              </nav>
+              <p className="eyebrow">Centre de contrôle</p>
+              <h1>{libelleOnglet}</h1>
             </div>
           </div>
-          <div className="account">
-            {/*
-              Le bouton rend le raccourci decouvrable : « ? » ne s'affiche nulle
-              part, et une commande que personne ne connait ne raccourcit rien.
-            */}
+          <div className={styles.accountActions}>
             <span
               className={styles.statutPlateforme}
               data-etat={enLigne ? (latenceMs && latenceMs > 1000 ? "degrade" : "en-ligne") : "hors-ligne"}
               title={enLigne ? `Console connectée · Latence : ${latenceMs !== null ? `${latenceMs} ms` : "inconnue"}` : "Console hors ligne"}>
-              {enLigne ? (latenceMs !== null ? `${latenceMs} ms` : "En ligne") : "Hors ligne"}
+              {enLigne ? "En ligne" : "Hors ligne"}
             </span>
             {busy && (
-              <span className="muted" role="status" aria-live="polite" style={{ fontSize: 12 }}>
+              <span className={styles.etatAction} role="status" aria-live="polite">
                 Actualisation…
               </span>
             )}
-            <span className="muted" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }} aria-label="Heure actuelle">
-              {heure.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
-            </span>
-            <div className={styles.accountActions}>
-              <button
-                title="Palette de commandes (Ctrl/Cmd+Maj+K)"
-                onClick={() => setPaletteOuverte(true)}>
-                Commandes
-                <kbd className={styles.raccourciBouton} aria-hidden="true">⌘⇧K</kbd>
-              </button>
-              <button
-                className="ui-bouton-fantome"
-                type="button"
-                title={pleinEcran ? "Quitter le mode plein écran (F)" : "Mode plein écran / Kiosk (F)"}
-                onClick={basculerPleinEcran}>
-                {pleinEcran ? "Quitter" : "Plein écran"}
-                <kbd className={styles.raccourciBouton} aria-hidden="true">F</kbd>
-              </button>
-              <button
-                className="ui-bouton-fantome"
-                type="button"
-                title={sonActif ? "Couper le son des alertes (M)" : "Activer le son des alertes (M)"}
-                onClick={basculerSon}>
-                {sonActif ? "🔊" : "🔇"}
-                <kbd className={styles.raccourciBouton} aria-hidden="true">M</kbd>
-              </button>
-              <button
-                className="ui-bouton-fantome"
-                type="button"
-                title="Imprimer la console (Ctrl/Cmd+P)"
-                onClick={() => window.print()}>
-                Imprimer
-              </button>
-              <button
-                className="ui-bouton-fantome"
-                type="button"
-                title={theme === "dark" ? "Passer au thème clair" : "Passer au thème sombre"}
-                onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}>
-                {theme === "dark" ? "Clair" : "Sombre"}
-              </button>
-              <button
-                className="ui-bouton-fantome"
-                type="button"
-                title={densite === "confort" ? "Mode compact" : "Mode confort"}
-                onClick={() => setDensite((d) => (d === "confort" ? "compact" : "confort"))}>
-                {densite === "confort" ? "Compact" : "Confort"}
-              </button>
-              <button
-                className="ui-bouton-fantome"
-                type="button"
-                aria-haspopup="dialog"
-                aria-expanded={aideOuverte}
-                title="Afficher les raccourcis clavier (?)"
-                onClick={basculerAide}>
-                Raccourcis
-                <kbd className={styles.raccourciBouton} aria-hidden="true">?</kbd>
-              </button>
-            </div>
             <GestionnaireVues
               ongletCourant={onglet}
               nomOnglet={libelleOnglet}
               onOuvrir={(cibleOnglet, hash) => {
-                // Le fragment dicte l'onglet, et hashchange se chargera s'il change.
                 if (window.location.hash !== hash) {
                   window.history.replaceState(null, "", hash || `#${cibleOnglet}`);
                 }
@@ -1333,103 +1283,70 @@ export function AdminDashboard() {
               }}
             />
             <CentreNotifications onNavigate={naviguerVersOnglet} onNonLuesChange={recevoirNonLues} />
+            <MenuOptions
+              theme={theme}
+              densite={densite}
+              pleinEcran={pleinEcran}
+              sonActif={sonActif}
+              onPalette={() => setPaletteOuverte(true)}
+              onPleinEcran={basculerPleinEcran}
+              onSon={basculerSon}
+              onImprimer={() => window.print()}
+              onTheme={() => setTheme((valeur) => (valeur === "dark" ? "light" : "dark"))}
+              onDensite={() => setDensite((valeur) => (valeur === "confort" ? "compact" : "confort"))}
+              onAide={basculerAide}
+            />
             <MenuCompte email={dashboard.admin_email} onDeconnexion={deconnexion} occupe={busy} />
           </div>
         </header>
 
-        {/*
-          La recherche globale est dans l'entete de la console, et pas dans un onglet.
-
-          Elle est le seul moyen de trouver un client sans savoir dans quel onglet
-          il est : les six familles qu'elle interroge sont celle de la plateforme,
-          pas d'un panneau. Elle est ici plutot que dans un onglet pour deux
-          raisons — elle reste atteignable sans changer d'onglet, et `/` peut
-          toujours y revenir (voir `CHAMP_RECHERCHE_GLOBALE`), ce qui n'aurait pas
-          ete possible si elle avait disparu avec le contenu d'un onglet.
-
-          Le conteneur porte `data-champ-recherche` : c'est le contrat que le
-          raccourci cherche, et il n'a pas d'autre moyen de la viser puisque la
-          primitive d'interface genere son propre `id`.
-        */}
-        {peutRechercherGlobalement ? (
-          <div className={styles.barreRecherche} data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
-            {/*
-            `raccourci={false}` : le crochet `useRaccourciRecherche` est deja pose
-            et couvre les onglets, `/` et Ctrl/Cmd+K. Deux ecouteurs feraient
-            bouger le focus deux fois pour une seule touche.
-            */}
-            <AdminRecherche onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
+        <div className={styles.barreOutils}>
+          <div className={styles.colonneRecherche}>
+            {peutRechercherGlobalement ? (
+              <div className={styles.barreRecherche} data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
+                <AdminRecherche onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
+              </div>
+            ) : null}
+            <p className={styles.etatActualisation}>
+              Dernière lecture : {displayHorodatage(derniereLecture)}
+              {autoActif && enLigne
+                ? ` · relecture dans ${secondesRestantes} s`
+                : autoActif
+                  ? " · en pause hors ligne"
+                  : ""}
+            </p>
           </div>
-        ) : null}
-
-        <div className={styles.ligneOnglets}>
-          {/*
-            L'heure de la derniere lecture, annoncee avant le bouton qui la
-            provoque. Sans elle, un chiffre affiche ne porte aucune date :
-            l'operateur ne peut pas savoir si « 3 tickets ouverts » est vrai
-            depuis une minute ou depuis trois heures, et le doute se leve en
-            rechargement manuel, encore et encore.
-          */}
-          <p className={styles.etatActualisation}>
-            Dernière lecture : {displayHorodatage(derniereLecture)}
-            {autoActif && enLigne
-              ? ` · relecture dans ${secondesRestantes} s`
-              : autoActif
-                ? " · en pause hors ligne"
-                : ""}
-          </p>
-          {/*
-            Le rafraichissement est un BOUTON et pas seulement un `aria-busy`.
-            L'ecran relit ses sections a chaque filtre et chaque changement de
-            page, donc l'administrateur n'a pas de moyen de forcer une relecture
-            quand il soupconne que l'ecran ment — par exemple apres une panne
-            reseau qui aurait laisse une liste vide. Le libelle dit ce qui va se
-            passer, et l'etat `aria-busy` reste pose sur le panneau qu'il relit.
-          */}
-          <button
-            className="button-secondary"
-            type="button"
-            title="Copier l’adresse de cet onglet"
-            onClick={() => void copierLien()}>
-            Copier le lien
-          </button>
-          <button
-            className="button-secondary"
-            type="button"
-            title="Relire les mesures et cet onglet (R)"
-            aria-keyshortcuts="r"
-            onClick={rafraichir}
-            disabled={rafraichit}
-            aria-busy={rafraichit}>
-            {rafraichit ? "Actualisation…" : "Actualiser"}
-          </button>
-          {/*
-            La bascule d'actualisation automatique est un bouton `aria-pressed`,
-            pas une case a cocher perdue dans l'entete : son etat doit se lire
-            comme un etat de la console, au meme rang que le bouton qui la rend
-            inutile pendant une minute.
-          */}
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <div className={styles.actionsOutils}>
+            <button
+              className="button-secondary"
+              type="button"
+              title="Copier l’adresse de cet onglet"
+              onClick={() => void copierLien()}>
+              Copier le lien
+            </button>
+            <button
+              className="button-secondary"
+              type="button"
+              title="Relire les mesures et cet onglet (R)"
+              aria-keyshortcuts="r"
+              onClick={rafraichir}
+              disabled={rafraichit}
+              aria-busy={rafraichit}>
+              {rafraichit ? "Actualisation…" : "Actualiser"}
+            </button>
             <button
               type="button"
               className={`button-secondary ${autoActif ? styles.basculeActive : ""}`}
               aria-pressed={autoActif}
               title={`Relit les mesures et l'onglet ouvert toutes les ${intervalleAuto} secondes. En pause tant que cet écran n'est pas visible, et pendant une écriture.`}
               onClick={() => setAutoActif((valeur) => !valeur)}>
-              {autoActif ? `Auto-relecture (${secondesRestantes} s)` : `Auto-relecture (${intervalleAuto} s)`}
+              {autoActif ? `Auto (${secondesRestantes} s)` : `Auto (${intervalleAuto} s)`}
             </button>
             <select
               aria-label="Cadence d'actualisation automatique"
               value={intervalleAuto}
               onChange={(e) => changerIntervalleAuto(Number(e.target.value) as IntervalleAuto)}
-              style={{
-                padding: "6px 8px",
-                fontSize: 12,
-                borderRadius: "var(--rayon)",
-                border: "1px solid var(--line-fort)",
-                background: "var(--surface)",
-                color: "var(--ink)",
-              }}>
+              className={styles.cadence}>
               {INTERVALLES_AUTO_DISPONIBLES.map((cadence) => (
                 <option key={cadence} value={cadence}>{cadence} s</option>
               ))}
@@ -1838,7 +1755,7 @@ export function AdminDashboard() {
             right: 24,
             zIndex: 40,
             borderRadius: "999px",
-            boxShadow: "var(--ombre-2)",
+            boxShadow: "var(--ombre)",
           }}>
           ↑ Haut
         </button>

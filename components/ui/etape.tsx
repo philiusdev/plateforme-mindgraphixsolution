@@ -15,8 +15,8 @@ export function Etape({ etapes, actuel }: { etapes: string[]; actuel: number }) 
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              background: i < actuel ? "var(--success)" : i === actuel ? "var(--primary)" : "var(--border)",
-              color: i <= actuel ? "white" : "var(--muted)",
+              background: i < actuel ? "var(--success)" : i === actuel ? "var(--primary)" : "var(--surface-2)",
+              color: i <= actuel ? "var(--sur-accent)" : "var(--muted)",
               fontSize: 12,
               fontWeight: 600,
             }}>

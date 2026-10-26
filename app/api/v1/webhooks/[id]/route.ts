@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { authenticateSite } from "@/lib/site-auth";
+import { verifierUrlWebhook } from "@/lib/webhooks/url";
 
 const schemaMaj = z.object({
   url: z.string().url().optional(),
@@ -53,6 +54,13 @@ export async function PATCH(
   const parsed = schemaMaj.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Données invalides.", champs: parsed.error.issues }, { status: 400 });
+  }
+
+  if (parsed.data.url) {
+    const urlRefusee = verifierUrlWebhook(parsed.data.url);
+    if (urlRefusee) {
+      return NextResponse.json({ error: urlRefusee }, { status: 400 });
+    }
   }
 
   const { data, error } = await supabase

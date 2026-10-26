@@ -5,7 +5,7 @@ import { useState, type ReactElement, type ReactNode } from "react";
 export function Accordeon({ titre, children, ouvertParDefaut = false }: { titre: string; children: ReactNode; ouvertParDefaut?: boolean }) {
   const [ouvert, setOuvert] = useState(ouvertParDefaut);
   return (
-    <div style={{ border: "1px solid var(--border)", borderRadius: "var(--rayon)", overflow: "hidden" }}>
+    <div style={{ border: "1px solid var(--line)", borderRadius: "var(--rayon)", overflow: "hidden" }}>
       <button
         type="button"
         onClick={() => setOuvert((v) => !v)}

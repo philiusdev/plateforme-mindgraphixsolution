@@ -25,6 +25,50 @@ import { PERMISSION_PAR_ONGLET, TABS, type EtatFacturation, type Tab } from "./c
 import { hintRaccourciOnglet } from "./clavier";
 import styles from "../admin-dashboard.module.css";
 
+function IconeOnglet({ id }: { id: Tab }) {
+  const contenu = (() => {
+    switch (id) {
+      case "home":
+        return <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>;
+      case "sites":
+        return <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>;
+      case "commerce":
+        return <><path d="M5 8h14l-1 12H6L5 8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>;
+      case "admins":
+        return <><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20" /><circle cx="9" cy="7" r="4" /><path d="M22 20v-1.5a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>;
+      case "support":
+        return <><path d="M20 15a3 3 0 0 1-3 3H8l-4 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9z" /><path d="M8 9h8M8 13h5" /></>;
+      case "billing":
+        return <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h3" /></>;
+      case "agency":
+        return <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18" /></>;
+      case "vitrine":
+        return <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 9v11" /></>;
+      case "announcements":
+        return <><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>;
+      case "client_activity":
+        return <><path d="M3 12h4l3-8 4 16 3-8h4" /></>;
+      case "journal":
+        return <><path d="M4 6h16M4 12h16M4 18h10" /></>;
+      case "security":
+        return <><circle cx="8" cy="15" r="4" /><path d="m10.8 12.2 8.2-8.2M17 4l3 3M15 6l3 3" /></>;
+      case "email_templates":
+        return <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>;
+      case "registre":
+      case "plateforme":
+        return <><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3z" /><path d="m9 12 2 2 4-4" /></>;
+      default:
+        return <circle cx="12" cy="12" r="8" />;
+    }
+  })();
+
+  return (
+    <svg className={styles.iconeOnglet} aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+      {contenu}
+    </svg>
+  );
+}
+
 /**
  * Les onglets reellement affichables.
  *
@@ -146,7 +190,8 @@ export function NavigationOnglets({
               }}
               onClick={() => onChange(item.id)}
             >
-              {item.label}
+              <IconeOnglet id={item.id} />
+              <span>{item.label}</span>
             </button>
           ))}
         </div>
