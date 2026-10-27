@@ -192,26 +192,26 @@ export function PanneauDemandes({
     <SuiviDossiers type="lead" ids={devis.map((ligne) => ligne.id)}>
     <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
     <section className="console-page">
-      <header className="panel-heading" style={{padding: '20px 24px'}}>
-        <div>
-          <h1 style={{fontSize: '18px', fontWeight: 600, letterSpacing: '-0.01em', margin: 0}}>Demandes &amp; tickets</h1>
-          <p style={{marginTop: '4px', color: 'var(--ink-doux)'}}>Devis du site vitrine et tickets clients dans une vue unifiée.</p>
+      <div className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Demandes &amp; tickets</h2>
+            <p>Gérez les devis et les tickets depuis un même espace.</p>
+          </div>
         </div>
-      </header>
-      <div className="panel" style={{padding: '16px 20px'}}>
-        <div className="toolbar" style={{border: 'none', background: 'transparent', padding: 0}} data-champ-recherche="demandes">
+        <div className="toolbar" data-champ-recherche="demandes">
           <ChampRecherche
             valeur={recherche}
             onChange={(valeur) => onRecherche(bornerRecherche(valeur))}
             libelle="Rechercher"
-            placeholder="Rechercher par nom, e-mail, boutique ou mot-clé…"
+            placeholder="Nom, e-mail, boutique ou contenu"
             onClear={() => onRecherche("")}
           />
         </div>
-        <div className="tabs" style={{marginTop: '12px'}} role="group" aria-label="Files de réception affichées">
+        <div className="tabs" role="group" aria-label="Files affichées">
           {([
             ["tout", "Tout"],
-            ["demandes", "Demandes commerciales"],
+            ["demandes", "Demandes"],
             ["tickets", "Tickets"],
           ] as const).map(([identifiant, libelle]) => (
             <button
