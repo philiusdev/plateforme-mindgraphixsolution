@@ -33,14 +33,14 @@
   /* ---------- Tokens "carte" style Vercel ---------- */
   /* Fond des cartes : un cran plus clair que --surface pour detacher le
      contenu sans casser l'obscurite du theme. */
-  --carte: #0f0f0f;
-  /* Bordure tres fine des cartes, presque invisible sur fond sombre. */
-  --carte-border: #1a1a1a;
-  /* Ombre tres douce sous les cartes (jamais de gris plat). */
-  --carte-ombre: 0 1px 0 rgba(255, 255, 255, 0.04) inset,
-                 0 8px 24px -10px rgba(0, 0, 0, 0.45);
-  /* Rayon des cartes, legerement plus arrondi que les boutons. */
-  --carte-rayon: 8px;
+  --carte: #141414;
+  /* Bordure fine des cartes, visible sur fond sombre. */
+  --carte-border: #252525;
+  /* Ombre douce sous les cartes. */
+  --carte-ombre: 0 1px 0 rgba(255, 255, 255, 0.06) inset,
+                 0 12px 32px -14px rgba(0, 0, 0, 0.5);
+  /* Rayon des cartes, plus arrondi pour le look moderne. */
+  --carte-rayon: 10px;
 
   /* Texte : trois niveaux de gris, verifies sur le fond noir. */
   --ink: #ededed;
