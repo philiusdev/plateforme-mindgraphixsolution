@@ -9,20 +9,16 @@
 }
 
 /**
- * Detail d'un devis.
+ * Contenu du devis dans son tiroir.
  *
- * `position: sticky` sur l'en-tete : le devis porte un total et un contrat, on
- * ne doit pas avoir a remonter dans la page pour relire le montant qu'on est
- * en train d'approuver. Le motif est purement `no-print` : un devis imprime
- * doit commencer par son numero.
+ * Le numero, la date d'emission et la validite vivent dans l'en-tete du tiroir.
+ * Le corps garde donc seulement l'etat, le total et les decisions, sans cadre
+ * imbrique qui ferait croire a une seconde fenetre.
  */
 .detail {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  padding: 1rem;
 }
 
 .detailEntete {

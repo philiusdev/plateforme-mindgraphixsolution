@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import {
   Badge,
+  Drawer,
   EtatVide,
   Pagination,
   Squelette,
@@ -382,7 +383,7 @@ export function AdminJournal() {
     entrees: Entree[];
     pagination: PaginationJournal;
   } | null>(null);
-  /** Id de l'entree dont le detail est deploye, ou `null`. Une seule a la fois. */
+  /** Id de l'entree dont l'aperçu est ouvert, ou `null`. Une seule à la fois. */
   const [detailOuvert, setDetailOuvert] = useState<number | null>(null);
   const [erreurLecture, setErreurLecture] = useState<{ cle: string; texte: string } | null>(null);
   const [tentative, setTentative] = useState(0);
@@ -537,9 +538,9 @@ export function AdminJournal() {
         if (!champs.length) {
           return <span className={styles.rien}>{entree.apres === null && entree.avant ? "Supprimé." : "Aucun changement de valeur."}</span>;
         }
-        // Trois champs suffisent a comprendre un changement ; les suivants sont
-        // dans le detail deploye. Une cellule de dix lignes ferait exploser la
-        // page et cacherait les actions voisines.
+        // Trois champs suffisent à comprendre un changement ; les suivants sont
+        // dans l’aperçu. Une cellule de dix lignes ferait exploser la page et
+        // cacherait les actions voisines.
         const apercu = champs.slice(0, 3);
         return (
           <ul className={styles.champs}>
@@ -566,17 +567,21 @@ export function AdminJournal() {
         <button
           type="button"
           className={styles.boutonDetail}
-          aria-expanded={detailOuvert === entree.id}
-          aria-controls={idDetail}
-          onClick={() => setDetailOuvert((actuel) => (actuel === entree.id ? null : entree.id))}>
-          {detailOuvert === entree.id ? "Masquer" : "Voir"}
+          aria-haspopup="dialog"
+          aria-label={`Voir le détail de l’action ${libelleAction(entree.action)} sur ${libelleCible(entree.cible)}`}
+          onClick={() => setDetailOuvert(entree.id)}>
+          Voir
         </button>
       ),
     },
   ];
 
+  const entreeDetail = detailOuvert === null
+    ? null
+    : entrees.find((entree) => entree.id === detailOuvert) ?? null;
+
   return (
-    <section className={styles.ecran} aria-labelledby={`${idDetail}-titre`}>
+    <section className={styles.ecran} aria-label="Journal d’administration">
       <form
         className={styles.filtres}
         onSubmit={(evenement) => {
@@ -728,7 +733,15 @@ export function AdminJournal() {
             />
           </TableauDonnees>
 
-          {detailOuvert !== null ? <DetailEntree id={idDetail} entree={entrees.find((e) => e.id === detailOuvert) ?? null} onFermer={() => setDetailOuvert(null)} /> : null}
+          <Drawer
+            open={entreeDetail !== null}
+            title={entreeDetail
+              ? `${libelleAction(entreeDetail.action)} · ${libelleCible(entreeDetail.cible)}${entreeDetail.cible_id ? ` (${entreeDetail.cible_id})` : ""}`
+              : "Détail du journal"}
+            description={entreeDetail ? `${dateLisible(entreeDetail.at)} par ${entreeDetail.acteur}` : undefined}
+            onClose={() => setDetailOuvert(null)}>
+            {entreeDetail ? <DetailEntree entree={entreeDetail} /> : null}
+          </Drawer>
 
           <Pagination
             page={pagination.page}
@@ -753,36 +766,22 @@ export function AdminJournal() {
 }
 
 /**
- * Le detail d'une entree, deploye sous le tableau.
+ * Le détail d’une entrée, affiché dans un tiroir.
  *
  * Il porte tout : tous les champs de `avant` et de `apres` — y compris ceux qui
- * n'ont pas change, parce qu'une ligne de journal qui montre une valeur figee
- * est ce qui permet de reconstituer l'etat — et le champ libre `detail`, que
- * les ecrans remplissent avec le numero d'une facture, un identifiant, une
- * periode.
+ * n'ont pas changé, parce qu'une ligne de journal qui montre une valeur figée
+ * est ce qui permet de reconstituer l'état — et le champ libre `detail`, que
+ * les écrans remplissent avec le numéro d'une facture, un identifiant, une
+ * période.
  */
-function DetailEntree({ id, entree, onFermer }: { id: string; entree: Entree | null; onFermer: () => void }) {
-  if (!entree) return null;
+function DetailEntree({ entree }: { entree: Entree }) {
   const champs = difference(entree.avant, entree.apres);
   const avant = objetOuNull(entree.avant);
   const apres = objetOuNull(entree.apres);
   const brut = objetOuNull(entree.detail);
 
   return (
-    <div className={styles.detail} id={id}>
-      <div className={styles.detailEntete}>
-        <h3 className={styles.detailTitre}>
-          {libelleAction(entree.action)} — {libelleCible(entree.cible)}
-          {entree.cible_id ? ` (${entree.cible_id})` : ""}
-        </h3>
-        <button type="button" className={styles.boutonDetail} onClick={onFermer}>
-          Fermer
-        </button>
-      </div>
-      <p className={styles.detailQuand}>
-        {dateLisible(entree.at)} par {entree.acteur}
-      </p>
-
+    <div className={styles.detail}>
       {champs.length ? (
         <table className={styles.detailTableau}>
           <caption className="visually-hidden">État avant et après, champ par champ</caption>

@@ -2,6 +2,8 @@
 
 import { useId, useState, type FormEvent } from "react";
 
+import { Drawer } from "@/components/ui";
+
 import styles from "./admin-agency-requests.module.css";
 
 type Message = {
@@ -120,7 +122,6 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
     }
   }
 
-  const idListe = `${idChamp}-liste`;
   const idErreur = `${idChamp}-erreur`;
 
   return (
@@ -128,16 +129,20 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
       <button
         className="text-button"
         type="button"
-        aria-expanded={ouvert}
-        aria-controls={idListe}
+        aria-haspopup="dialog"
+        aria-label={`Messages avec le client pour la demande ${reference}`}
         onClick={() => void basculer()}
       >
-        {ouvert ? "Fermer la conversation" : "Messages avec le client"}
+        Messages avec le client
       </button>
-      {ouvert && (
-        <div className={styles.messagesPanel} id={idListe}>
-          <div className="panel-heading">
-            <h3>Conversation · {reference}</h3>
+      <Drawer
+        open={ouvert}
+        title={`Conversation · ${reference}`}
+        description="Messages échangés avec le client"
+        onClose={() => setOuvert(false)}>
+        <div className={styles.messagesPanel}>
+          <div className={styles.messagesEntete}>
+            <p className="muted">Répondez au client sans quitter le dossier.</p>
             <button className="button-secondary" type="button" disabled={chargement} onClick={() => void charger()}>
               {chargement ? "Actualisation…" : "Actualiser"}
             </button>
@@ -194,7 +199,7 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
           {erreur && <span className="visually-hidden" id={idErreur}>{erreur}</span>}
           {avertissement && <p className="notice warning" role="status">{avertissement}</p>}
         </div>
-      )}
+      </Drawer>
     </section>
   );
 }

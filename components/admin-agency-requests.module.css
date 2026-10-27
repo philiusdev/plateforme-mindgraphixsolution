@@ -145,10 +145,18 @@
 .messagesPanel {
   display: grid;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon-lg);
-  background: var(--surface-2);
+}
+
+.messagesEntete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.messagesEntete p {
+  margin: 0;
 }
 
 .messagesListe {

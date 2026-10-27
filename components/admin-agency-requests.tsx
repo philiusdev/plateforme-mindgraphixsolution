@@ -7,6 +7,7 @@ import {
   Badge,
   ChampRecherche,
   Confirmation,
+  Drawer,
   EtatVide,
   FileMessages,
   Pagination,
@@ -1338,7 +1339,7 @@ export function AdminAgencyRequests() {
   }
 
   function basculerSuivi(demande: Demande, ouvert: boolean) {
-    setOuverts((current) => ({ ...current, [demande.id]: !ouvert }));
+    setOuverts(ouvert ? {} : { [demande.id]: true });
     if (ouvert || demande.evenements !== null || historiques[demande.id] || suivis[demande.id]) return;
     void lireSuivi(demande.id);
   }
@@ -1663,7 +1664,6 @@ export function AdminAgencyRequests() {
             const enAttente = enCours === demande.id;
             const indisponible = ouvert && demande.evenements === null && suivi === "indisponible";
             const identifiantMotif = `motif-blocage-${demande.id}`;
-            const identifiantSuivi = `suivi-${demande.id}`;
             const autreActionEnCours = enTraitement && !enAttente;
 
             return (
@@ -1766,10 +1766,10 @@ export function AdminAgencyRequests() {
                     <button
                       className="text-button"
                       type="button"
-                      aria-expanded={ouvert}
-                      aria-controls={identifiantSuivi}
+                      aria-haspopup="dialog"
+                      aria-label={`Voir l’historique de la demande ${demande.reference}`}
                       onClick={() => basculerSuivi(demande, ouvert)}>
-                      {ouvert ? "Masquer l’historique" : "Voir l’historique"}
+                      Voir l’historique
                     </button>
                   </div>
                 )}
@@ -1796,15 +1796,17 @@ export function AdminAgencyRequests() {
                   />
                 ) : null}
 
-                {ouvert ? (
-                  <div id={identifiantSuivi}>
-                    <Historique
-                      evenements={demande.evenements ?? historiques[demande.id] ?? null}
-                      indisponible={indisponible ? motifs[demande.id] ?? "Réponse illisible." : null}
-                      onReessayer={() => void lireSuivi(demande.id)}
-                    />
-                  </div>
-                ) : null}
+                <Drawer
+                  open={ouvert}
+                  title={`Historique · ${demande.reference}`}
+                  description={`${demande.subject} · ${demande.requester_name}`}
+                  onClose={() => setOuverts({})}>
+                  <Historique
+                    evenements={demande.evenements ?? historiques[demande.id] ?? null}
+                    indisponible={indisponible ? motifs[demande.id] ?? "Réponse illisible." : null}
+                    onReessayer={() => void lireSuivi(demande.id)}
+                  />
+                </Drawer>
 
                 <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} />
               </div>
