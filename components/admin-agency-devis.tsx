@@ -79,8 +79,8 @@ type Contrat = { id: string; number: string; status: string; signed_by_name: str
 type Facture = { id: string; number: string; status: string; total_cents: number; total_lisible?: string };
 
 type Detail = {
-  devis: Devis & { notes: string | null; declined_reason: string | null };
-  lignes: LigneDevis[];
+  devis: (Devis & { notes: string | null; declined_reason: string | null; lignes?: LigneDevis[] });
+  lignes?: LigneDevis[];
   contrat: Contrat | null;
   factures: Facture[];
 };
@@ -453,7 +453,8 @@ function DevisDetail({
     );
   }
 
-  const { devis, lignes, contrat, factures } = detail;
+  const { devis, contrat, factures } = detail;
+  const lignes = devis.lignes ?? detail.lignes ?? [];
   const factureEmise = factures[0];
 
   async function enregistrerDecision() {

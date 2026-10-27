@@ -1298,7 +1298,7 @@ export async function PATCH(request: Request) {
   if (payload.kind === "billing_subscription") {
     // Allonger la periode de grace, sans jamais la raccourcir par accident.
     const valeurs: Record<string, unknown> = { status: payload.status };
-    if (payload.current_period_end) {
+    if (Object.prototype.hasOwnProperty.call(payload, "current_period_end")) {
       valeurs.current_period_end = payload.current_period_end;
     }
     if (payload.cancel_at_period_end !== undefined) valeurs.cancel_at_period_end = payload.cancel_at_period_end;
@@ -1343,9 +1343,12 @@ export async function PATCH(request: Request) {
       valeurs.cancel_at_period_end = false;
     }
     if (
-      payload.current_period_end === null &&
-      (payload.status === "active" || payload.status === "trialing")
+      payload.status === "active" || payload.status === "trialing"
     ) {
+      if (
+        Object.prototype.hasOwnProperty.call(payload, "current_period_end") &&
+        payload.current_period_end === null
+      ) {
       const plan = Array.isArray(avant.plan) ? avant.plan[0] : avant.plan;
       const intervalle = plan?.billing_interval;
       if (intervalle !== "month" && intervalle !== "year") {
@@ -1357,6 +1360,7 @@ export async function PATCH(request: Request) {
       const debut = new Date();
       valeurs.current_period_start = debut.toISOString();
       valeurs.current_period_end = addBillingInterval(debut, intervalle).toISOString();
+      }
     }
 
     const { data: apres, error } = await supabase

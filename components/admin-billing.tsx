@@ -403,7 +403,11 @@ function SelecteurEspace({
             pages: typeof pageLue.pages === "number" ? pageLue.pages : 1,
             recherche: typeof pageLue.recherche === "string" ? pageLue.recherche : null,
             totalHorsRecherche:
-              typeof pageLue.totalHorsRecherche === "number" ? pageLue.totalHorsRecherche : null,
+              typeof (pageLue as any).total_hors_recherche === "number"
+                ? (pageLue as any).total_hors_recherche
+                : typeof (pageLue as any).totalHorsRecherche === "number"
+                  ? (pageLue as any).totalHorsRecherche
+                  : null,
           },
           panne: null,
         });
