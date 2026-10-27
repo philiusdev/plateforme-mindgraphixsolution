@@ -11,21 +11,34 @@
   padding-bottom: var(--ui-space-1);
 }
 
+.navigation {
+  border-bottom: 1px solid var(--line);
+  padding: 0 0 1px;
+}
+
 .navigation button,
 .action {
   min-height: var(--ui-target);
   flex: 0 0 auto;
   padding: var(--ui-space-2) var(--ui-space-3);
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-  color: var(--ink);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
 }
 
 .navigation button[aria-current="page"] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--sur-accent);
+  border-bottom-color: var(--primary);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.navigation button:hover,
+.action:hover {
+  color: var(--ink);
+  background: var(--surface-2);
 }
 
 .navigation button:focus-visible,
@@ -42,7 +55,10 @@
   border: 1px solid var(--line);
   border-radius: var(--rayon-lg);
   background: var(--surface);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+  transition: border-color var(--ui-motion-fast) ease;
 }
+.panneau:hover { border-color: var(--line-fort); }
 
 .panneau h3,
 .panneau p {
