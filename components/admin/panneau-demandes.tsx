@@ -206,7 +206,7 @@ export function PanneauDemandes({
             <h2>Demandes &amp; tickets</h2>
             <p>
               Gérez les devis du site vitrine et les tickets clients depuis la même
-              vue. La recherche porte sur les lignes affichées de la page courante.
+              vue. Filtrez rapidement ou basculez entre les files.
             </p>
           </div>
         </div>
@@ -215,7 +215,7 @@ export function PanneauDemandes({
             valeur={recherche}
             onChange={(valeur) => onRecherche(bornerRecherche(valeur))}
             libelle="Rechercher dans les lignes affichées des demandes et des tickets"
-            placeholder="Nom, adresse, boutique, mot du message…"
+            placeholder="Rechercher par nom, e-mail, boutique ou contenu…"
             onClear={() => onRecherche("")}
           />
         </div>
