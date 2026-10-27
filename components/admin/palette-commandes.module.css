@@ -64,20 +64,25 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--rayon);
-  color: var(--ink);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
   font-size: 13px;
   cursor: pointer;
+  transition: border-color var(--ui-motion-fast) ease, color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease;
 }
 
 .item:hover {
   background: var(--surface-2);
+  color: var(--ink);
 }
 
 .itemActif {
-  border-color: var(--line);
-  background: var(--surface-2);
+  border-bottom-color: var(--primary);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .groupe {

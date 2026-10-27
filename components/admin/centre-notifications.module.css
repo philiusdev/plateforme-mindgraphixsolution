@@ -71,6 +71,7 @@
   border-radius: var(--rayon-lg);
   background: var(--surface);
   box-shadow: var(--ombre-forte);
+  transition: border-color var(--ui-motion-fast) ease;
 }
 
 /* Le focus est pose par le code a l'ouverture : l'anneau autour du panneau

@@ -161,25 +161,27 @@
 .zoneConsole {
   display: grid;
   grid-column: 2;
-  gap: var(--espace-4);
+  gap: var(--espace-5);
   min-width: 0;
 }
 
 .groupeOnglets {
   display: grid;
-  gap: 1px;
+  gap: 4px;
   min-width: 0;
 }
 
 .groupeOnglets + .groupeOnglets {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
 .navigationConsole :global(.tabs) {
-  display: grid;
-  gap: 1px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   overflow: visible;
   padding: 0;
+  border-bottom: none;
 }
 
 .navigationConsole :global(.tabs button) {
@@ -188,32 +190,33 @@
   justify-content: flex-start;
   gap: 9px;
   width: 100%;
-  min-height: 34px;
-  padding: 7px 9px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  color: var(--ink-doux);
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 0;
+  border-right: 2px solid transparent;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
   text-align: left;
+  background: transparent;
 }
 
 .navigationConsole :global(.tabs button:hover) {
-  border-color: var(--line);
   background: var(--surface-2);
   color: var(--ink);
 }
 
 .navigationConsole :global(.tabs button:hover) .iconeOnglet {
-  opacity: 0.86;
+  opacity: 0.9;
 }
 
 .navigationConsole :global(.tabs button.active) {
-  border-color: var(--line);
-  background: var(--surface-2);
+  border-right-color: var(--primary);
   color: var(--ink);
   font-weight: 600;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 
 .navigationConsole :global(.tabs button.active) .iconeOnglet {

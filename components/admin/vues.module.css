@@ -47,6 +47,7 @@
   border-radius: var(--rayon-lg);
   background: var(--surface);
   box-shadow: var(--ombre-forte);
+  transition: border-color var(--ui-motion-fast) ease;
 }
 
 .entete {
@@ -100,7 +101,9 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
+  transition: border-color var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
 }
+.ligne:hover { border-color: var(--line-fort); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 
 .ouvrir {
   flex: 1 1 auto;

@@ -17,13 +17,16 @@
 .panneau {
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
-  padding: 18px;
+  padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-large);
   background: var(--surface);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+  transition: border-color var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
 }
+.panneau:hover { border-color: var(--line-fort); }
 
 .entetePanneau {
   display: flex;
@@ -100,11 +103,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 16px;
-  padding: 18px;
+  padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-large);
   background: var(--surface);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+  transition: border-color var(--ui-motion-fast) ease;
 }
+.banniereSante:hover { border-color: var(--line-fort); }
 
 .santeScoreBox {
   display: flex;
@@ -181,12 +187,13 @@
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--ui-motion-fast) var(--ease), background var(--ui-motion-fast) var(--ease);
+  transition: border-color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
 }
 
 .boutonActionRapide:hover {
   border-color: var(--line-fort);
   background: var(--surface-2);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
 .boutonActionRapide strong {
