@@ -44,11 +44,11 @@
   gap: 14px;
   width: min(272px, calc(100vw - 24px));
   padding: 12px;
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-  box-shadow: var(--ombre-forte);
-  transition: border-color var(--ui-motion-fast) ease;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color 150ms ease;
 }
 
 .entete {

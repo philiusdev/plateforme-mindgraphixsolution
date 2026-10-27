@@ -47,11 +47,11 @@
   gap: var(--ui-space-2);
   width: min(280px, calc(100vw - 24px));
   padding: var(--ui-space-3);
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-  box-shadow: var(--ombre-forte);
-  transition: border-color var(--ui-motion-fast) ease;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color 150ms ease;
 }
 
 .identite {
