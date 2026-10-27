@@ -30,6 +30,18 @@
   --surface-2: #111111;
   --surface-3: #1a1a1a;
 
+  /* ---------- Tokens "carte" style Vercel ---------- */
+  /* Fond des cartes : un cran plus clair que --surface pour detacher le
+     contenu sans casser l'obscurite du theme. */
+  --carte: #0f0f0f;
+  /* Bordure tres fine des cartes, presque invisible sur fond sombre. */
+  --carte-border: #1a1a1a;
+  /* Ombre tres douce sous les cartes (jamais de gris plat). */
+  --carte-ombre: 0 1px 0 rgba(255, 255, 255, 0.04) inset,
+                 0 8px 24px -10px rgba(0, 0, 0, 0.45);
+  /* Rayon des cartes, legerement plus arrondi que les boutons. */
+  --carte-rayon: 8px;
+
   /* Texte : trois niveaux de gris, verifies sur le fond noir. */
   --ink: #ededed;
   --ink-doux: #a1a1a1;
@@ -454,47 +466,48 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 /* ---------- Indicateurs ---------- */
 
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.panel, .commerce-card {
-  padding: 20px; border: 1px solid var(--line); border-radius: var(--rayon-lg);
-  background: var(--surface);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
-  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+.commerce-card {
+  padding: 20px; border: 1px solid var(--carte-border); border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.panel:hover, .commerce-card:hover { border-color: var(--line-fort); }
+.commerce-card:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
 
 /* ---------- Onglets ---------- */
 
-/* La navigation reste defilable horizontalement quand les onglets ne tiennent
-   pas dans l'ecran, sans elargir le tableau de bord lui-meme. */
-/* Redesign Vercel : onglets soulignés, indicateur fin sous l'actif, contenu
-   en carte sobre. */
+/* Style Vercel : une barre de navigation avec un sous-lignement fin couleur
+   primary sous l'onglet actif. Aucun fond sur les onglets inactifs. Le
+   defilement horizontal reste un detail d'ecran. */
 .tabs {
   display: flex; gap: 2px;
   overflow-x: auto; overscroll-behavior-x: contain;
   scrollbar-width: thin;
   padding: 0 0 1px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--carte-border);
 }
 .tabs button {
-  flex: 0 0 auto; min-height: 36px; padding: 8px 12px;
+  flex: 0 0 auto; min-height: 38px; padding: 10px 14px;
   border: 0; border-bottom: 2px solid transparent; border-radius: 0;
-  background: transparent; color: var(--muted);
-  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
+  background: transparent; color: var(--ink-doux);
+  font-size: 13px; font-weight: 500; letter-spacing: -0.01em; text-transform: none;
   white-space: nowrap;
-  transition: border-color var(--transition) var(--ease), color var(--transition) var(--ease), background var(--transition) var(--ease);
+  transition: border-color 150ms ease, color 150ms ease;
 }
-.tabs button:hover { color: var(--ink); background: var(--surface-2); }
-.tabs button.active { border-bottom-color: var(--primary); color: var(--ink); font-weight: 600; background: transparent; box-shadow: none; }
+.tabs button:hover { color: var(--ink); }
+.tabs button.active {
+  border-bottom-color: var(--primary);
+  color: #ffffff;
+  font-weight: 600;
+  background: transparent;
+}
 
-/* ---------- Panneaux ---------- */
+/* ---------- Panneaux (cartes style Vercel) ---------- */
 
-/* Le panneau est le point de tabulation du contenu. `outline: none` le
-   supprimerait, et l'onglet actif ne serait plus identifiable au clavier -- on
-   garde donc un anneau, discret, uniquement au focus clavier. */
+/* Le panneau est le point de tabulation du contenu. */
 .panneau { grid-column: 1 / -1; min-width: 0; }
-/* Les pages autonomes (404, erreur, chargement) n'ont pas la navigation de la
-   console : leur contenu est centre et garde une largeur de lecture tenable,
-   meme sur un ecran de 2560 px. */
+
+/* Pages autonomes (404, erreur, chargement) : contenu centre. */
 .panneau--seule {
   display: grid;
   align-content: center;
@@ -503,13 +516,32 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 }
 .panneau--seule > .panel-contenu { width: min(100%, 720px); }
 .panneau:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: var(--rayon); }
-.panneau .panel-contenu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; padding: 4px 0 0; }
+.panneau .panel-contenu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; padding: 4px 0 0; }
 
-.panel { min-width: 0; }
-.panel h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; font: 600 16px / 1.3 var(--font-sans); letter-spacing: -0.02em; }
-.panel h3 { font: 600 14px / 1.3 var(--font-sans); letter-spacing: -0.015em; }
-.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.panel-heading h2 { margin: 0; font: 600 16px / 1.3 var(--font-sans); letter-spacing: -0.02em; color: var(--ink); }
+/* Carte de base : fond --carte (un cran plus clair que surface), bordure
+   tres fine, ombre douce interieure. C'est le look "carte" de Vercel. */
+.panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.panel:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
+
+.panel h2 {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 10px;
+  font: 600 17px / 1.3 var(--font-sans); letter-spacing: -0.02em; color: #ffffff;
+}
+.panel h3 { font: 600 14px / 1.3 var(--font-sans); letter-spacing: -0.015em; color: #ffffff; }
+
+.panel-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;
+}
+.panel-heading h2 { margin: 0; font: 600 17px / 1.3 var(--font-sans); letter-spacing: -0.02em; color: #ffffff; }
 .panel-heading p { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-doux); }
 .panel-heading > *:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
@@ -517,14 +549,12 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
-thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; box-shadow: 0 1px 0 var(--line); }
-th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-th { color: var(--muted); font-size: 11.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-td strong { color: var(--ink); font-weight: 700; }
-tbody tr { transition: background var(--transition) var(--ease); }
+thead th { position: sticky; top: 0; background: var(--carte); z-index: 2; box-shadow: 0 1px 0 var(--carte-border); }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--carte-border); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { color: var(--ink-doux); font-size: 11.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+td strong { color: #ffffff; font-weight: 700; }
+tbody tr { transition: background 150ms ease; }
 tbody tr:hover { background: var(--surface-2); }
-.panel { transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease); }
-.panel:hover { border-color: var(--line-fort); }
 
 .ui-toast-region { position: fixed; right: 16px; bottom: 16px; z-index: 1000; width: min(360px, calc(100vw - 32px)); display: grid; gap: 8px; }
 
@@ -589,8 +619,8 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 /* ---------- Enregistrements (devis, tickets, offres) ---------- */
 
-.record { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface); overflow-wrap: anywhere; animation: notice-enter 0.24s var(--ease) both; transition: border-color var(--transition) var(--ease); }
-.record:hover { border-color: var(--line-fort); }
+.record { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte); overflow-wrap: anywhere; animation: notice-enter 0.24s var(--ease) both; transition: border-color 150ms ease, box-shadow 150ms ease; box-shadow: var(--carte-ombre); }
+.record:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
 .record:first-of-type { border-top: 0; }
 .record-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .record-title strong { color: var(--ink); font-size: 14px; }
@@ -885,10 +915,10 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-stat {
   position: relative; overflow: hidden;
   display: grid; gap: 6px; align-content: start; padding: 18px 20px;
-  border: 1px solid var(--line); border-radius: var(--rayon-lg); background: var(--surface);
-  transition: border-color var(--transition) var(--ease);
+  border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte);
+  transition: border-color 150ms ease, box-shadow 150ms ease; box-shadow: var(--carte-ombre);
 }
-.ui-stat:hover { border-color: var(--line-fort); }
+.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
 .ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }

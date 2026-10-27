@@ -43,11 +43,11 @@
   gap: var(--ui-space-2);
   width: min(320px, calc(100vw - 32px));
   padding: var(--ui-space-3);
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-  box-shadow: var(--ombre-forte);
-  transition: border-color var(--ui-motion-fast) ease;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color 150ms ease;
 }
 
 .entete {
@@ -98,12 +98,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
   overflow: hidden;
-  transition: border-color var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
+  background: var(--carte);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.ligne:hover { border-color: var(--line-fort); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.ligne:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
 
 .ouvrir {
   flex: 1 1 auto;

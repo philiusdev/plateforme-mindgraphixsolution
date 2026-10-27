@@ -59,6 +59,8 @@
 .ui-tabs-panel {
   padding: var(--ui-space-4) 0 0;
   min-width: 0;
+  background: var(--carte);
+  border-radius: var(--carte-rayon);
 }
 
 .ui-stat-valeur {

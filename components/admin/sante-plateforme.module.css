@@ -9,13 +9,13 @@
   gap: var(--espace-4);
   margin-top: var(--espace-2);
   padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
-  transition: border-color var(--ui-motion-fast) ease;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color 150ms ease;
 }
-.panneau:hover { border-color: var(--line-fort); }
+.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
 
 .entete {
   display: flex;
@@ -113,12 +113,12 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-  transition: border-color var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.controle:hover { border-color: var(--line-fort); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.controle:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
 
 .pastille {
   width: 8px;
@@ -180,12 +180,12 @@
   display: grid;
   gap: 2px;
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-  transition: border-color var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.mesures > div:hover { border-color: var(--line-fort); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.mesures > div:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
 
 .mesures span {
   color: var(--muted);

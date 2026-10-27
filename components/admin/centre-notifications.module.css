@@ -67,11 +67,11 @@
   max-height: min(70vh, 440px);
   overflow: auto;
   padding: var(--ui-space-3);
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-  box-shadow: var(--ombre-forte);
-  transition: border-color var(--ui-motion-fast) ease;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color 150ms ease;
 }
 
 /* Le focus est pose par le code a l'ouverture : l'anneau autour du panneau

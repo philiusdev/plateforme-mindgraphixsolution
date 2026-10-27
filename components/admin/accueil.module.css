@@ -17,16 +17,16 @@
 .panneau {
   display: grid;
   align-content: start;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
   padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--surface);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
-  transition: border-color var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.panneau:hover { border-color: var(--line-fort); }
+.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
 
 .entetePanneau {
   display: flex;
