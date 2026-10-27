@@ -513,7 +513,7 @@ export function PanneauSites({
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <h2>Clients et sites</h2>
+            <h2>Sites</h2>
             <p className="muted">
               État de liaison, activité récente et accès des boutiques. Les dépôts et déploiements se consultent en lecture seule depuis la fiche de chaque site.
             </p>
