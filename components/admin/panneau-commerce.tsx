@@ -56,11 +56,12 @@ export function PanneauCommerce({
   const totalCommandes = boutiques.reduce((total, boutique) => total + boutique.orders, 0);
 
   return (
-    <section className="panel">
+    <section className="console-page">
+    <article className="panel">
       <div className="panel-heading">
         <div>
-          <h2>Activité des boutiques</h2>
-          <p className="muted">Vue consolidée des catalogues et commandes du backend partagé.</p>
+          <h2>Boutiques</h2>
+          <p>Vue consolidée des catalogues et commandes du backend partagé. La liste est paginée : utilisez les filtres pour cibler un espace.</p>
         </div>
         <button
           className="ui-bouton-fantome"
@@ -158,6 +159,7 @@ export function PanneauCommerce({
         onTaille={(taille) => onFiltres({ taille })}
         tailles={TAILLES_PAGE}
       />
+    </article>
     </section>
   );
 }
