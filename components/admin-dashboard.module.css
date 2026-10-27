@@ -370,6 +370,61 @@
   min-width: 168px;
 }
 
+/* Les actions secondaires d'une ligne sont repliees dans un menu natif
+ * (`<details>`) : clavier et lecteur d'ecran le gerent sans script. La colonne
+ * « Acces » garde ainsi une seule action visible au lieu de six boutons
+ * empiles, ce qui resserre le tableau comme dans la liste de projets Vercel. */
+.plusActions {
+  position: relative;
+}
+
+.plusActions > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: var(--rayon);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+  transition: color var(--transition) var(--ease), background var(--transition) var(--ease);
+}
+
+.plusActions > summary::-webkit-details-marker { display: none; }
+.plusActions > summary::after { content: "▾"; font-size: 10px; }
+.plusActions[open] > summary::after { content: "▴"; }
+.plusActions > summary:hover { background: var(--surface-2); color: var(--ink); }
+.plusActions > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Le menu se deplie dans la cellule, en flux normal : `.table-wrap` a un
+ * `overflow: auto`, un menu en `position: absolute` y serait coupe. */
+.menuActions {
+  display: grid;
+  gap: 2px;
+  min-width: 190px;
+  margin-top: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  white-space: normal;
+}
+
+.menuActions > button {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--rayon);
+  text-align: left;
+}
+
+.menuActions > button:hover:not(:disabled) {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
 /* ---------- En-tete d'une file bornee par le serveur ---------- */
 
 /* Un bloc separe du contenu qu'il annonce. Il ne porte pas de bordure : sa

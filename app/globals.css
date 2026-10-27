@@ -1039,30 +1039,10 @@ html { scroll-behavior: smooth; }
   border: 1px solid var(--carte-border);
 }
 
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px;
-  border-radius: calc(var(--carte-rayon) - 2px);
-  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
-  border: 1px solid var(--carte-border);
-  width: fit-content;
-}
-
-.tabs button {
-  border-radius: 8px;
-  padding: 6px 12px;
-  border: none;
-  background: transparent;
-  color: var(--ink-doux);
-}
-
-.tabs button.active {
-  background: var(--surface-3);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line-fort);
-}
+/* Les onglets gardent le style Vercel defini plus haut (soulignement fin sous
+   l'onglet actif) : aucune surcharge en pilule ici, elle ecrasait la regle
+   `.tabs` de la section « Onglets » et faisait deux apparences pour le meme
+   composant. */
 
 .table-wrap {
   border-radius: var(--carte-rayon);
@@ -1078,19 +1058,45 @@ html { scroll-behavior: smooth; }
 
 .table-wrap table th {
   background: color-mix(in srgb, var(--surface-2) 65%, transparent);
-  color: var(--ink-doux);
-  font-weight: 600;
-  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 11.5px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--carte-border);
   text-align: left;
 }
 
 .table-wrap table td {
-  padding: 10px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--carte-border);
   vertical-align: middle;
 }
+
+/* Un controle pose dans une cellule (type de site, par exemple) suit les
+   memes champs que les formulaires : meme hauteur, meme filet, meme focus. */
+.table-wrap table td select {
+  min-height: 32px;
+  padding: 4px 28px 4px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.table-wrap table td select:hover:not(:disabled) { border-color: var(--muted); }
+.table-wrap table td select:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.table-wrap table td select:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.table-wrap table td a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-fort); text-underline-offset: 3px; }
+.table-wrap table td a:hover { color: var(--primary); text-decoration-color: var(--primary); }
+
+/* Les onglets de filtre d'une liste (Tous, En service, Ne repond pas...) se
+   posent entre l'en-tete du panneau et la recherche, avec le meme filet. */
+.panel > .tabs { margin-bottom: 14px; }
 
 .table-wrap table tr:hover td {
   background: color-mix(in srgb, var(--surface-2) 40%, transparent);

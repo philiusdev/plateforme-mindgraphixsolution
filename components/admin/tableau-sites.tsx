@@ -341,29 +341,8 @@ export function PanneauSites({
           <option value="custom">Plateforme / personnalisé</option>
         </select>
       ),
-      triable: true,
-      triActif: filtres.tri === "site_type",
-      sensTri: filtres.sens,
-      onTri: () => onFiltres(prochainTri(filtres.tri, filtres.sens, "site_type", "name")),
-    },{
-      cle: "etat",
-      titre: "État",
-      rendu: (site) => etatSiteBadge(site)
     },
-    {
-      cle: "appel",
-      titre: "Dernier appel",
-      rendu: (site) => (
-        <>,
-          <span className={site.actif ? "" : "muted"}>{site.actif ? "Actif" : "En attente de visite"}</span>
-          <small>Dernier appel {displayDate(site.last_seen_at)}</small>
-        </>,
-      ),
-      triable: true,
-      triActif: filtres.tri === "last_seen_at",
-      sensTri: filtres.sens,
-      onTri: () => onFiltres(prochainTri(filtres.tri, filtres.sens, "last_seen_at", "name")),
-    },
+    { cle: "etat", titre: "État", rendu: (site) => etatSiteBadge(site) },
     {
       cle: "adresse",
       titre: "Adresse publique",
@@ -434,7 +413,8 @@ export function PanneauSites({
       onTri: () => onFiltres(prochainTri(filtres.tri, filtres.sens, "last_seen_at", "name")),
     },
     { cle: "version", titre: "Version", rendu: (site) => site.template_version },
-    cle: "acces",
+    {
+      cle: "acces",
       titre: "Accès",
       rendu: (site) => (
         <>
@@ -443,6 +423,9 @@ export function PanneauSites({
             <button className="text-button" type="button" disabled={busy} onClick={() => setSiteFiche(site)}>
               Fiche du site
             </button>
+            <details className={styles.plusActions}>
+              <summary>Plus d’actions</summary>
+              <div className={styles.menuActions}>
             {projetPossible(site) ? (
               <button
                 className="text-button"
@@ -501,6 +484,8 @@ export function PanneauSites({
             >
               {actionEnCours === site.id ? "Renouvellement…" : "Renouveler les clés"}
             </button>
+              </div>
+            </details>
           </div>
         </>
       ),
