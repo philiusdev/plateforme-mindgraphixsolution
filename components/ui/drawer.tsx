@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactElement, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -32,7 +33,20 @@ export function Drawer({
     document.body.style.overflow = "hidden";
     panel.current?.focus();
 
+    function auDessus(): boolean {
+      const current = panel.current;
+      if (!current) return false;
+      if (current.querySelector('[aria-modal="true"]')) return false;
+      const rect = current.getBoundingClientRect();
+      for (const couche of document.elementsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)) {
+        const modale = couche.closest('[aria-modal="true"]');
+        if (modale) return modale === current;
+      }
+      return false;
+    }
+
     function handleKeyDown(event: KeyboardEvent) {
+      if (!auDessus()) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onCloseRef.current();
@@ -65,9 +79,9 @@ export function Drawer({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       className="ui-drawer-overlay"
       onMouseDown={(event) => {
@@ -92,6 +106,7 @@ export function Drawer({
         </header>
         <div className="ui-drawer-content">{children}</div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

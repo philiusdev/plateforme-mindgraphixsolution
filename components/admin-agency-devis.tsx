@@ -11,6 +11,7 @@ import { z } from "zod";
 import {
   Badge,
   Confirmation,
+  Drawer,
   EtatVide,
   FileMessages,
   Pagination,
@@ -253,8 +254,13 @@ export function AdminAgencyDevis() {
       titre: "",
       aligne: "droite",
       rendu: (l) => (
-        <button type="button" className="text-button" onClick={() => setOuvert(l.id)}>
-          {ouvert === l.id ? "Refermer" : "Ouvrir"}
+        <button
+          type="button"
+          className="text-button"
+          aria-haspopup="dialog"
+          aria-label={`Voir le détail du devis ${l.number}`}
+          onClick={() => setOuvert(l.id)}>
+          Voir
         </button>
       ),
     },
@@ -421,20 +427,30 @@ function DevisDetail({
     }
   }
 
+  const titre = detail ? `Devis ${detail.devis.number}` : "Devis";
+  const description = detail
+    ? `Émis le ${jour(detail.devis.issued_at ?? detail.devis.created_at)}${detail.devis.valid_until ? ` · valide jusqu’au ${jour(detail.devis.valid_until)}` : ""}`
+    : "Chargement du devis…";
+
   if (!detail) {
-    if (messages.length > 0) {
-      return (
-        <>
-          <FileMessages messages={messages} onEffacer={retirer} />
-          <button type="button" onClick={() => void relire().catch((raison: unknown) =>
-            ajouter("rouge", raison instanceof Error ? raison.message : "Ce devis est momentanément indisponible."),
-          )}>
-            Réessayer
-          </button>
-        </>
-      );
-    }
-    return <Squelette lignes={4} />;
+    return (
+      <Drawer open title={titre} description={description} onClose={onFermer}>
+        <div className={styles.detail}>
+          {messages.length > 0 ? (
+            <>
+              <FileMessages messages={messages} onEffacer={retirer} />
+              <button type="button" onClick={() => void relire().catch((raison: unknown) =>
+                ajouter("rouge", raison instanceof Error ? raison.message : "Ce devis est momentanément indisponible."),
+              )}>
+                Réessayer
+              </button>
+            </>
+          ) : (
+            <Squelette lignes={4} />
+          )}
+        </div>
+      </Drawer>
+    );
   }
 
   const { devis, lignes, contrat, factures } = detail;
@@ -459,189 +475,179 @@ function DevisDetail({
   }
 
   return (
-    <section className={styles.detail}>
-      <header className={styles.detailEntete}>
-        <div>
-          <h3>{devis.number}</h3>
-          <p className="muted">
-            Émis le {jour(devis.issued_at ?? devis.created_at)}
-            {devis.valid_until ? ` · valide jusqu’au ${jour(devis.valid_until)}` : ""}
-          </p>
-        </div>
-        <div>
+    <Drawer open title={titre} description={description} onClose={onFermer}>
+      <section className={styles.detail}>
+        <header className={styles.detailEntete}>
           <Badge ton={TON[devis.status]}>{LIBELLE[devis.status]}</Badge>
           <p className={styles.detailTotal}>
             {devis.total_cents === null ? LIBELLE_PRIX_DEVIS : montant(devis.total_cents, devis.currency)}
           </p>
-        </div>
-      </header>
+        </header>
 
-      {lignes.length === 0 ? (
-        <p className="muted">Ce devis n’a aucune ligne. Il ne peut pas être envoyé : il n’y a rien à faire facturer.</p>
-      ) : (
-        <TableauDonnees
-          lignes={lignes}
-          cleLigne={(l) => l.id}
-          colonnes={[
-            { cle: "label", titre: "Prestation", rendu: (l) => l.label },
-            { cle: "qte", titre: "Quantité", aligne: "droite", rendu: (l) => l.quantity },
-            {
-              cle: "pu",
-              titre: "Prix unitaire",
-              aligne: "droite",
-              rendu: (l) => montant(l.unit_price_cents, devis.currency),
-            },
-            {
-              cle: "total",
-              titre: "Total",
-              aligne: "droite",
-              rendu: (l) => montant(l.amount_cents, devis.currency),
-            },
-          ]}
-        />
-      )}
+        {lignes.length === 0 ? (
+          <p className="muted">Ce devis n’a aucune ligne. Il ne peut pas être envoyé : il n’y a rien à faire facturer.</p>
+        ) : (
+          <TableauDonnees
+            lignes={lignes}
+            cleLigne={(l) => l.id}
+            colonnes={[
+              { cle: "label", titre: "Prestation", rendu: (l) => l.label },
+              { cle: "qte", titre: "Quantité", aligne: "droite", rendu: (l) => l.quantity },
+              {
+                cle: "pu",
+                titre: "Prix unitaire",
+                aligne: "droite",
+                rendu: (l) => montant(l.unit_price_cents, devis.currency),
+              },
+              {
+                cle: "total",
+                titre: "Total",
+                aligne: "droite",
+                rendu: (l) => montant(l.amount_cents, devis.currency),
+              },
+            ]}
+          />
+        )}
 
-      {devis.notes ? <p>{devis.notes}</p> : null}
-      {devis.declined_reason ? (
-        <p className="muted">Motif du refus : {devis.declined_reason}</p>
-      ) : null}
-
-      {contrat ? (
-        <SuiviDossiers type="contract" ids={[contrat.id]}>
-          <p>
-            Contrat <strong>{contrat.number}</strong> signé par {contrat.signed_by_name} le{" "}
-            {jour(contrat.signed_at)}.
-          </p>
-          <SelecteurSuivi id={contrat.id} libelle={`le contrat ${contrat.number}`} />
-        </SuiviDossiers>
-      ) : null}
-
-      {factureEmise ? (
-        <SuiviDossiers type="agency_invoice" ids={[factureEmise.id]}>
-          <p>
-            Facture <strong>{factureEmise.number}</strong> — {factureEmise.status === "payee" ? "payée" : "émise, non encaissée"}{" "}
-            ({montant(factureEmise.total_cents, devis.currency)}).
-          </p>
-          <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} />
-        </SuiviDossiers>
-      ) : null}
-
-      <FileMessages messages={messages} onEffacer={retirer} />
-      {lecturePerimee ? (
-        <p className="notice warning" role="alert">
-          Les données de ce devis ne sont peut-être plus à jour. Aucune autre action n’est autorisée avant actualisation.
-          {" "}
-          <button type="button" disabled={occupe !== null} onClick={() => void actualiserDetail()}>
-            {occupe === "actualisation" ? "Actualisation…" : "Actualiser le devis"}
-          </button>
-        </p>
-      ) : null}
-
-      <div className={styles.actions}>
-        {devis.status === "brouillon" ? (
-          <button
-            type="button"
-            disabled={lignes.length === 0 || occupe !== null || lecturePerimee}
-            onClick={() => setConfirmer("envoyer")}
-          >
-            Envoyer au client
-          </button>
+        {devis.notes ? <p>{devis.notes}</p> : null}
+        {devis.declined_reason ? (
+          <p className="muted">Motif du refus : {devis.declined_reason}</p>
         ) : null}
 
-        {devis.status === "envoye" ? (
-          <>
-            <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")} className="text-button">
-              {confirmer === "encaisser" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
+        {contrat ? (
+          <SuiviDossiers type="contract" ids={[contrat.id]}>
+            <p>
+              Contrat <strong>{contrat.number}</strong> signé par {contrat.signed_by_name} le{" "}
+              {jour(contrat.signed_at)}.
+            </p>
+            <SelecteurSuivi id={contrat.id} libelle={`le contrat ${contrat.number}`} />
+          </SuiviDossiers>
+        ) : null}
+
+        {factureEmise ? (
+          <SuiviDossiers type="agency_invoice" ids={[factureEmise.id]}>
+            <p>
+              Facture <strong>{factureEmise.number}</strong> — {factureEmise.status === "payee" ? "payée" : "émise, non encaissée"}{" "}
+              ({montant(factureEmise.total_cents, devis.currency)}).
+            </p>
+            <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} />
+          </SuiviDossiers>
+        ) : null}
+
+        <FileMessages messages={messages} onEffacer={retirer} />
+        {lecturePerimee ? (
+          <p className="notice warning" role="alert">
+            Les données de ce devis ne sont peut-être plus à jour. Aucune autre action n’est autorisée avant actualisation.
+            {" "}
+            <button type="button" disabled={occupe !== null} onClick={() => void actualiserDetail()}>
+              {occupe === "actualisation" ? "Actualisation…" : "Actualiser le devis"}
             </button>
-          </>
+          </p>
         ) : null}
 
-        {devis.status === "accepte" && contrat && !factureEmise ? (
-          <button
-            type="button"
-            disabled={occupe !== null || lecturePerimee}
-            onClick={async () => {
-              await appeler(`/api/admin/agency/contrats/${contrat.id}/facture`, "POST", { jours_echeance: 15 }, "facture");
-            }}
-          >
-            {occupe === "facture" ? "Émission…" : "Émettre la facture"}
-          </button>
+        <div className={styles.actions}>
+          {devis.status === "brouillon" ? (
+            <button
+              type="button"
+              disabled={lignes.length === 0 || occupe !== null || lecturePerimee}
+              onClick={() => setConfirmer("envoyer")}
+            >
+              Envoyer au client
+            </button>
+          ) : null}
+
+          {devis.status === "envoye" ? (
+            <>
+              <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")} className="text-button">
+                {confirmer === "encaisser" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
+              </button>
+            </>
+          ) : null}
+
+          {devis.status === "accepte" && contrat && !factureEmise ? (
+            <button
+              type="button"
+              disabled={occupe !== null || lecturePerimee}
+              onClick={async () => {
+                await appeler(`/api/admin/agency/contrats/${contrat.id}/facture`, "POST", { jours_echeance: 15 }, "facture");
+              }}
+            >
+              {occupe === "facture" ? "Émission…" : "Émettre la facture"}
+            </button>
+          ) : null}
+
+          {factureEmise && factureEmise.status === "emise" ? (
+            <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")}>
+              {occupe === "encaisser" ? "Enregistrement…" : "Enregistrer l’encaissement"}
+            </button>
+          ) : null}
+
+        </div>
+
+        {confirmer === "envoyer" ? (
+          <Confirmation
+            ouvert
+            titre={`Envoyer ${devis.number} au client ?`}
+            description="Le montant devient visible du client et ne pourra plus être modifié."
+            libelleConfirmer="Envoyer"
+            enCours={occupe === "envoyer"}
+            onConfirmer={() => void appeler(`/api/admin/agency/devis/${devisId}`, "PATCH", undefined, "envoyer")}
+            onAnnuler={() => setConfirmer(null)}
+          />
         ) : null}
 
-        {factureEmise && factureEmise.status === "emise" ? (
-          <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")}>
-            {occupe === "encaisser" ? "Enregistrement…" : "Enregistrer l’encaissement"}
-          </button>
-        ) : null}
-
-        <button type="button" className="text-button" onClick={onFermer}>
-          Fermer
-        </button>
-      </div>
-
-      {confirmer === "envoyer" ? (
-        <Confirmation
-          ouvert
-          titre={`Envoyer ${devis.number} au client ?`}
-          description="Le montant devient visible du client et ne pourra plus être modifié."
-          libelleConfirmer="Envoyer"
-          enCours={occupe === "envoyer"}
-          onConfirmer={() => void appeler(`/api/admin/agency/devis/${devisId}`, "PATCH", undefined, "envoyer")}
-          onAnnuler={() => setConfirmer(null)}
-        />
-      ) : null}
-
-      {confirmer === "encaisser" && devis.status === "envoye" ? (
-        <div className={styles.decision}>
-          <label>
-            <input
-              type="radio"
-              name={`decision-${devisId}`}
-              checked={accepte}
-              onChange={() => setAccepte(true)}
-            />{" "}
-            Le client accepte
-          </label>
-          {accepte ? (
+        {confirmer === "encaisser" && devis.status === "envoye" ? (
+          <div className={styles.decision}>
             <label>
-              Signataire
               <input
-                type="text"
-                value={signataire}
-                onChange={(e) => setSignataire(e.target.value)}
-                placeholder="Nom et prénom"
-              />
+                type="radio"
+                name={`decision-${devisId}`}
+                checked={accepte}
+                onChange={() => setAccepte(true)}
+              />{" "}
+              Le client accepte
             </label>
-          ) : (
-            <label>
-              Motif du refus
-              <input type="text" value={motif} onChange={(e) => setMotif(e.target.value)} />
-            </label>
-          )}
-          {fauteDecision ? <p className="muted">{fauteDecision}</p> : null}
-          <div className={styles.actions}>
-            <button type="button" disabled={occupe !== null} onClick={() => void enregistrerDecision()}>
-              Enregistrer la décision
-            </button>
-            <button type="button" className="text-button" onClick={() => setConfirmer(null)}>
-              Annuler
-            </button>
+            {accepte ? (
+              <label>
+                Signataire
+                <input
+                  type="text"
+                  value={signataire}
+                  onChange={(e) => setSignataire(e.target.value)}
+                  placeholder="Nom et prénom"
+                />
+              </label>
+            ) : (
+              <label>
+                Motif du refus
+                <input type="text" value={motif} onChange={(e) => setMotif(e.target.value)} />
+              </label>
+            )}
+            {fauteDecision ? <p className="muted">{fauteDecision}</p> : null}
+            <div className={styles.actions}>
+              <button type="button" disabled={occupe !== null} onClick={() => void enregistrerDecision()}>
+                Enregistrer la décision
+              </button>
+              <button type="button" className="text-button" onClick={() => setConfirmer(null)}>
+                Annuler
+              </button>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      {confirmer === "encaisser" && factureEmise ? (
-        <Confirmation
-          ouvert
-          titre={`Enregistrer l’encaissement de ${factureEmise.number} ?`}
-          description="La facture et la demande seront marquées payées dans la même opération."
-          libelleConfirmer="Encaisser"
-          ton="vert"
-          enCours={occupe === "encaisser"}
-          onConfirmer={() => void appeler(`/api/admin/agency/factures/${factureEmise.id}`, "PATCH", {}, "encaisser")}
-          onAnnuler={() => setConfirmer(null)}
-        />
-      ) : null}
-    </section>
+        {confirmer === "encaisser" && factureEmise ? (
+          <Confirmation
+            ouvert
+            titre={`Enregistrer l’encaissement de ${factureEmise.number} ?`}
+            description="La facture et la demande seront marquées payées dans la même opération."
+            libelleConfirmer="Encaisser"
+            ton="vert"
+            enCours={occupe === "encaisser"}
+            onConfirmer={() => void appeler(`/api/admin/agency/factures/${factureEmise.id}`, "PATCH", {}, "encaisser")}
+            onAnnuler={() => setConfirmer(null)}
+          />
+        ) : null}
+      </section>
+    </Drawer>
   );
 }

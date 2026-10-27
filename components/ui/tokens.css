@@ -93,9 +93,15 @@
   background: var(--surface);
 }
 
+.ui-drawer-header > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .ui-drawer-header h2,
 .ui-drawer-header p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .ui-drawer-header p {

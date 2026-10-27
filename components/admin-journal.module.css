@@ -10,10 +10,10 @@
  *    " change / inchange " se lit aussi dans le style de la valeur d'apres.
  *
  * 2. UN JOURNAL SE CONSULTE EN PARCOURANT. La ligne doit tenir en une hauteur
- *    stable, et la ligne qui porte l'identifiant de la cible se replie sur elle-
- *    meme. D'ou des cellules compactes et un detail deploye SOUS le tableau :
- *    une ligne qui s'ouvre in place ferait sauter toutes les suivantes, et on
- *    perdrait la position dans l'historique.
+ *    stable, et le détail complet doit rester consultable sans casser cette
+ *    lecture. D'où des cellules compactes et un aperçu dans un tiroir : ni une
+ *    ligne qui s'ouvre in place, ni un panneau ajouté sous le tableau ne
+ *    doivent déplacer l'historique pendant qu'on compare deux entrées.
  *
  * Aucune couleur n'est redefinie : tout vient de `globals.css`, sinon ce module
  * survivrait au changement de theme.
@@ -185,37 +185,11 @@
   color: var(--primary);
 }
 
-/* Le detail est un panneau sous le tableau, jamais une ligne qui s'ouvre :
-   ouvrir une ligne decale tout ce qui suit, et l'operateur perd sa place dans
-   l'historique au moment precis ou il compare deux entrees. */
+/* Le détail vit dans le tiroir : il ne déplace ni le tableau ni la pagination,
+   et l'opérateur retrouve exactement la même ligne en fermant l'aperçu. */
 .detail {
   display: grid;
-  gap: 12px;
-  padding: 16px 18px;
-  border: 1px solid var(--line-fort);
-  border-left: 3px solid var(--primary);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-  animation: rise-in 0.2s var(--ease) both;
-}
-
-.detailEntete {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.detailTitre {
-  margin: 0;
-  font-size: 14px;
-  letter-spacing: -0.01em;
-}
-
-.detailQuand {
-  margin: -6px 0 0;
-  font-size: 12px;
-  color: var(--muted);
+  gap: 14px;
 }
 
 /*
@@ -313,11 +287,5 @@
   .detailLibre div {
     grid-template-columns: 1fr;
     gap: 2px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .detail {
-    animation: none;
   }
 }
