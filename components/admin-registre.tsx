@@ -325,6 +325,7 @@ export function AdminRegistre() {
 
   const retirer = useCallback(async () => {
     if (!aRetirer || retraitEnCours) return;
+    const estSoi = registre?.moi === aRetirer.email;
     setRetraitEnCours(true);
     setAlerte(null);
     try {
@@ -342,6 +343,12 @@ export function AdminRegistre() {
         setAlerte(message);
         return;
       }
+      if (estSoi) {
+        setMessages((courants) => [{ id: Date.now(), ton: "vert", texte: "Votre compte a été retiré de la plateforme. Redirection vers la page de connexion..." }, ...courants]);
+        setARetirer(null);
+        window.location.assign("/connexion");
+        return;
+      }
       setMessages((courants) => [{ id: Date.now(), ton: "vert", texte: `${aRetirer.email} n’a plus accès à la plateforme.` }, ...courants]);
       setARetirer(null);
       await recharger();
@@ -350,7 +357,7 @@ export function AdminRegistre() {
     } finally {
       setRetraitEnCours(false);
     }
-  }, [aRetirer, recharger, retraitEnCours]);
+  }, [aRetirer, recharger, retraitEnCours, registre?.moi]);
 
   const changerRole = useCallback(async () => {
     if (!aChangerRole || changementRoleEnCours) return;

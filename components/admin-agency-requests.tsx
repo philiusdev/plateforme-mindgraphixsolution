@@ -1223,7 +1223,7 @@ export function AdminAgencyRequests() {
   const pageAffichee = reponse !== null && requete !== null && reponse.cleFiltres === requete;
   const lectureTerminee = reponse !== null && cle !== null && reponse.cle === cle;
   const lectureEnCours = !panne && !lectureInvalide && !lectureTerminee;
-  const totalExact = pageAffichee && pagination.total_exact;
+  const totalExact = Boolean(pagination.total_exact);
   /**
    * Squelette ou liste conservee.
    *
