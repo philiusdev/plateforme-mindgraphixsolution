@@ -1362,17 +1362,21 @@ export function AdminDashboard() {
         </p>
       )}
 
-      <BandeauMesures
-        mesures={mesures}
-        role={role}
-        onNaviguer={naviguerVersOnglet}
-        onFiltrerSites={filtrerSitesEtOuvrir}
-      />
-      {mesuresIncompletes(mesures, role) && (
-        <p className="notice warning" role="alert">
-          Certaines mesures n’ont pas pu être comptées et s’affichent « — ». C’est une lecture
-          impossible, pas une plateforme vide : rechargez avant d’en tirer une conclusion.
-        </p>
+      {onglet === "home" && (
+        <>
+          <BandeauMesures
+            mesures={mesures}
+            role={role}
+            onNaviguer={naviguerVersOnglet}
+            onFiltrerSites={filtrerSitesEtOuvrir}
+          />
+          {mesuresIncompletes(mesures, role) && (
+            <p className="notice warning" role="alert">
+              Certaines mesures n’ont pas pu être comptées et s’affichent « — ». C’est une lecture
+              impossible, pas une plateforme vide : rechargez avant d’en tirer une conclusion.
+            </p>
+          )}
+        </>
       )}
       {/*
         L'avertissement ne s'affiche qu'une fois la section lue, pas avant.

@@ -58,7 +58,16 @@ export function PanneauFacturation({
         l'espace voulu.
       */}
       <section className="panel">
-        <h2>Espace à facturer</h2>
+        <div className="panel-heading">
+          <div>
+            <h2>Espace à facturer</h2>
+            <p>
+              Abonnements et revenus suivent la page d’espaces affichée. Les factures
+              impayées, elles, sont comptées sur toute la base et se consultent page par
+              page dans l’écran de facturation.
+            </p>
+          </div>
+        </div>
         <BarreEspaces
           suffixe="facturation"
           filtres={filtres}
@@ -82,6 +91,7 @@ export function PanneauFacturation({
           <Squelette lignes={1} />
         )}
 
+        <div className="panel-subsection">
         <Pagination
           page={pagination.page}
           pages={pagination.pages}
@@ -92,6 +102,7 @@ export function PanneauFacturation({
           onTaille={(taille) => onFiltres({ taille })}
           tailles={TAILLES_PAGE}
         />
+        </div>
       </section>
 
       {facturation ? (

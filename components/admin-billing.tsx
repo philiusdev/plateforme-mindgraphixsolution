@@ -801,7 +801,12 @@ export function AdminBillingPanel({
   if (!billing.disponible) {
     return (
       <article className="panel">
-        <h2>Facturation</h2>
+        <div className="panel-heading">
+          <div>
+            <h2>Facturation</h2>
+            <p>La configuration de facturation ne peut pas être lue pour le moment.</p>
+          </div>
+        </div>
         <p className="notice warning">
           Les tables de facturation ne sont pas lisibles. La migration{" "}
           <code>202609290010_billing.sql</code> doit être appliquée sur la base.
@@ -866,10 +871,10 @@ export function AdminBillingPanel({
   }
 
   return (
-    <section className="stack" style={{ marginTop: 0 }}>
+    <section className="console-page">
       <FileMessages messages={messages} onEffacer={oublier} />
 
-      <div className="metrics">
+      <div className="metrics auto">
         <Statistique
           libelle="Abonnements actifs"
           valeur={`${actifs.length} / ${espaces.length}`}
@@ -897,14 +902,17 @@ export function AdminBillingPanel({
       </div>
 
       <article className="panel">
-        <h2>Abonnements</h2>
-        <p className="muted">
-          Un espace, une offre, une échéance. Cette liste ne porte que les espaces
-          affichés par le tableau de bord, et le revenu ci-dessus se limite donc à
-          eux. À l’échéance, le renouvellement émet une facture; aucun prélèvement
-          récurrent n’est lancé automatiquement. « Prochaine facture » n’apparaît
-          que si l’abonnement se poursuit.
-        </p>
+        <div className="panel-heading">
+          <div>
+            <h2>Abonnements</h2>
+            <p>
+              Un espace, une offre, une échéance. Cette liste ne porte que les espaces
+              affichés par le tableau de bord, et le revenu ci-dessus se limite donc à
+              eux. À l’échéance, le renouvellement émet une facture ; aucun prélèvement
+              récurrent n’est lancé automatiquement.
+            </p>
+          </div>
+        </div>
         {abonnements.length === 0 ? (
           <EtatVide
             titre="Aucun espace affiché n’est abonné."
@@ -1082,9 +1090,14 @@ export function AdminBillingPanel({
         ) : null}
       </article>
 
+      <div className="panel-grid">
       <article className="panel">
-        <h2>Encaissement</h2>
-        <p className="muted">{billing.situation?.message}</p>
+        <div className="panel-heading">
+          <div>
+            <h2>Encaissement</h2>
+            <p>{billing.situation?.message}</p>
+          </div>
+        </div>
         {billing.situation && !billing.situation.configure ? (
           <p className="notice">
             Aucun prestataire de paiement n’est branché. Les factures sont
@@ -1096,12 +1109,16 @@ export function AdminBillingPanel({
       </article>
 
       <article className="panel">
-        <h2>Coupure d’accès</h2>
-        <p className="muted">
-          Si ce réglage est activé, les routes métier sont suspendues uniquement
-          après l’échéance d’une facture impayée. Une facture encore dans son
-          délai de règlement ne coupe pas l’accès.
-        </p>
+        <div className="panel-heading">
+          <div>
+            <h2>Coupure d’accès</h2>
+            <p>
+              Si ce réglage est activé, les routes métier sont suspendues uniquement
+              après l’échéance d’une facture impayée. Une facture encore dans son
+              délai de règlement ne coupe pas l’accès.
+            </p>
+          </div>
+        </div>
         <label className="switch">
           <input
             type="checkbox"
@@ -1123,13 +1140,19 @@ export function AdminBillingPanel({
           Suspendre les espaces après une facture échue impayée
         </label>
       </article>
+      </div>
 
+      <div className="panel-grid">
       <article className="panel">
-        <h2>Souscrire un espace</h2>
-        <p className="muted">
-          Le selecteur cherche dans les espaces clients : il ne peut pas tous les
-          proposer, ils sont désormais lus une page à la fois.
-        </p>
+        <div className="panel-heading">
+          <div>
+            <h2>Souscrire un espace</h2>
+            <p>
+              Le sélecteur cherche dans les espaces clients : il ne peut pas tous les
+              proposer, ils sont désormais lus une page à la fois.
+            </p>
+          </div>
+        </div>
         <form
           className="stack"
           onSubmit={async (event) => {
@@ -1194,12 +1217,16 @@ export function AdminBillingPanel({
       </article>
 
       <article className="panel">
-        <h2>Émettre une facture</h2>
-        <p className="muted">
-          La facture, son numéro et sa ligne de détail sont écrits par la base, en
-          une transaction. Le serveur renvoie le numéro : s’il est affiché ici, la
-          facture existe.
-        </p>
+        <div className="panel-heading">
+          <div>
+            <h2>Émettre une facture</h2>
+            <p>
+              La facture, son numéro et sa ligne de détail sont écrits par la base, en
+              une transaction. Le serveur renvoie le numéro : s’il est affiché ici, la
+              facture existe.
+            </p>
+          </div>
+        </div>
         <form
           className="stack"
           onSubmit={async (event) => {
@@ -1283,8 +1310,7 @@ export function AdminBillingPanel({
           <button disabled={busy} type="submit">Émettre la facture</button>
         </form>
       </article>
-
-      <AdminBillingFormules />
+      </div>
 
       {factureEmise ? (
         <div className={styles.annonce}>
@@ -1299,14 +1325,18 @@ export function AdminBillingPanel({
         </div>
       ) : null}
 
+      <AdminBillingFormules />
+
       <article className="panel">
-        <h2>Factures impayées</h2>
-        <p className="muted">
-          Registre des dettes, trié par ancienneté d’échéance : c’est la plus
-          ancienne qu’on relance. Le montant ci-dessus est la somme exacte de toute
-          la dette, y compris les factures qui ne sont pas sur cette page.
-        </p>
-        <div className="actions">
+        <div className="panel-heading">
+          <div>
+            <h2>Factures impayées</h2>
+            <p>
+              Registre des dettes, trié par ancienneté d’échéance : c’est la plus
+              ancienne qu’on relance. Le montant ci-dessus est la somme exacte de toute
+              la dette, y compris les factures qui ne sont pas sur cette page.
+            </p>
+          </div>
           <button
             className="ui-bouton-fantome"
             type="button"

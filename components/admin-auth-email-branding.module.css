@@ -1,11 +1,13 @@
-.ecran {
-  display: grid;
-  gap: 16px;
-}
-
 .formulaire {
   display: grid;
   gap: 20px;
+}
+
+.atelier {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);
+  gap: 20px;
+  align-items: start;
 }
 
 .grille {
@@ -20,8 +22,8 @@
   align-content: start;
   gap: 6px;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .grille input,
@@ -70,11 +72,10 @@
 .apercu {
   display: grid;
   gap: 10px;
-  max-width: 560px;
   padding: 20px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--carte-border);
   border-radius: var(--rayon-lg);
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
 .apercu img {
@@ -113,6 +114,10 @@
 .actions {
   display: flex;
   justify-content: flex-end;
+}
+
+@media (max-width: 1000px) {
+  .atelier { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 640px) {

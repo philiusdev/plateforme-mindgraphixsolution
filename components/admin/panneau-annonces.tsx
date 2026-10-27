@@ -143,10 +143,18 @@ export function PanneauAnnonces({
 
   return (
     <SuiviDossiers type="announcement" ids={annonces.map((annonce) => annonce.id)}>
-    <section className="support-grid">
+    <section className="console-page">
+      <div className="panel-grid">
       <article className="panel">
-        <h2>Publier une annonce</h2>
-        <p className="muted">Diffusez une information à tous les sites ou limitez-la à un groupe ciblé.</p>
+        <div className="panel-heading">
+          <div>
+            <h2>Publier une annonce</h2>
+            <p>
+              Diffusez une information à tous les sites ou limitez-la à un groupe ciblé.
+              Les annonces ciblées ne sont visibles que par les sites sélectionnés.
+            </p>
+          </div>
+        </div>
         <form
           className="stack"
           onSubmit={(evenement) => {
@@ -329,7 +337,12 @@ export function PanneauAnnonces({
       </article>
 
       <article className="panel">
-        <h2>Annonces publiées</h2>
+        <div className="panel-heading">
+          <div>
+            <h2>Annonces publiées</h2>
+            <p>Historique des annonces actives et récentes avec leur périmètre de diffusion.</p>
+          </div>
+        </div>
 
         {chargement ? (
           <Squelette lignes={4} />
@@ -370,6 +383,7 @@ export function PanneauAnnonces({
           </EtatVide>
         ) : null}
       </article>
+      </div>
     </section>
     </SuiviDossiers>
   );

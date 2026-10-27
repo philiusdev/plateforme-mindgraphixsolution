@@ -300,6 +300,10 @@
   align-items: flex-end;
   gap: 12px;
   margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
 }
 
 .barre > * {
@@ -387,28 +391,6 @@
   align-items: end;
   gap: 10px;
   margin: 12px 0;
-}
-
-.vuesBoite {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ui-space-2);
-  margin-top: var(--ui-space-3);
-}
-
-.vuesBoite button {
-  min-height: var(--ui-target);
-  padding-inline: var(--ui-space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-  color: var(--ink);
-}
-
-.vuesBoite button[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--sur-accent);
 }
 
 .filtresBoite {

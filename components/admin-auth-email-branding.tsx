@@ -4,6 +4,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
+import { Squelette } from "@/components/ui";
+
 import styles from "./admin-auth-email-branding.module.css";
 
 type BrandKey = "fasomode" | "royalshop" | "mgs";
@@ -143,7 +145,7 @@ export function AdminAuthEmailBranding({ canManage }: { canManage: boolean }) {
   const disabled = loading || saving || !branding || !canManage;
 
   return (
-    <div className={styles.ecran}>
+    <div className="console-page">
       <section className="panel">
         <div className="panel-heading">
           <div>
@@ -166,7 +168,7 @@ export function AdminAuthEmailBranding({ canManage }: { canManage: boolean }) {
           </label>
         </div>
 
-        {loading && <p role="status">Chargement du modèle…</p>}
+        {loading ? <Squelette lignes={5} colonnes={2} /> : null}
         {error && <p className="notice warning" role="alert">{error}</p>}
         {saved && <p className="notice success" role="status">Modèle enregistré et utilisé pour les prochains e-mails.</p>}
         {!canManage && !loading && !error && (
@@ -175,6 +177,7 @@ export function AdminAuthEmailBranding({ canManage }: { canManage: boolean }) {
 
         {branding && (
           <form className={styles.formulaire} onSubmit={(event) => void enregistrer(event)}>
+            <div className={styles.atelier}>
             <div className={styles.grille}>
               <label>
                 Nom de la marque
@@ -239,6 +242,7 @@ export function AdminAuthEmailBranding({ canManage }: { canManage: boolean }) {
               <span style={{ borderColor: branding.accent_color }}>Code OTP et lien de connexion</span>
               <small>{branding.footer_text}</small>
             </aside>
+            </div>
 
             {canManage && (
               <div className={styles.actions}>

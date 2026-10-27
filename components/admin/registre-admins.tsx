@@ -261,215 +261,217 @@ export function PanneauAdmins({
         </p>
       </section>
 
-      <section className="panel">
-        <h2>Espaces affichés</h2>
-        <p className="muted">
-          Choisissez un espace pour consulter ses membres et gérer ses accès. Un seul registre est
-          affiché à la fois, même lorsque la liste des boutiques grandit. Le total exact n’est demandé
-          que pour l’espace sélectionné ; le tableau n’affiche pas de comptes partiels.
-        </p>
-
-        {chargement ? (
-          <Squelette lignes={6} colonnes={4} />
-        ) : (
-          <TableauDonnees colonnes={colonnes} lignes={espaces} cleLigne={(espace) => espace.id} resume="espaces">
-            <EtatVide
-              titre={filtres.saisie || filtres.etat ? "Aucun espace ne correspond à cette recherche." : "Aucun espace client."}>
-              {filtres.saisie || filtres.etat ? (
-                <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
-                  Effacer la recherche et le filtre
-                </button>
-              ) : null}
-            </EtatVide>
-          </TableauDonnees>
-        )}
-
-        <Pagination
-          page={pagination.page}
-          pages={pagination.pages}
-          total={pagination.total}
-          taille={pagination.taille}
-          libelle="espaces"
-          onPage={(page) => onFiltres({ page })}
-          onTaille={(taille) => onFiltres({ taille })}
-          tailles={TAILLES_PAGE}
-        />
-      </section>
-
-      {espaceActif ? (
+      <div className="master-detail">
         <section className="panel">
-          <div className={styles.enteteEspace}>
-            <div>
-              <h2>{espaceActif.name}</h2>
-              <p className="muted">
-                {espaceActif.slug} ·{" "}
-                {paginationMembres
-                  ? `${nombre(paginationMembres.total)} membre(s)`
-                  : chargementMembres
-                    ? "Comptage des membres…"
-                    : "Total des membres indisponible"}
-              </p>
+          <h2>Espaces affichés</h2>
+          <p className="muted">
+            Choisissez un espace pour consulter ses membres et gérer ses accès. Un seul registre est
+            affiché à la fois, même lorsque la liste des boutiques grandit. Le total exact n’est demandé
+            que pour l’espace sélectionné ; le tableau n’affiche pas de comptes partiels.
+          </p>
+
+          {chargement ? (
+            <Squelette lignes={6} colonnes={4} />
+          ) : (
+            <TableauDonnees colonnes={colonnes} lignes={espaces} cleLigne={(espace) => espace.id} resume="espaces">
+              <EtatVide
+                titre={filtres.saisie || filtres.etat ? "Aucun espace ne correspond à cette recherche." : "Aucun espace client."}>
+                {filtres.saisie || filtres.etat ? (
+                  <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
+                    Effacer la recherche et le filtre
+                  </button>
+                ) : null}
+              </EtatVide>
+            </TableauDonnees>
+          )}
+
+          <Pagination
+            page={pagination.page}
+            pages={pagination.pages}
+            total={pagination.total}
+            taille={pagination.taille}
+            libelle="espaces"
+            onPage={(page) => onFiltres({ page })}
+            onTaille={(taille) => onFiltres({ taille })}
+            tailles={TAILLES_PAGE}
+          />
+        </section>
+
+        {espaceActif ? (
+          <section className="panel">
+            <div className={styles.enteteEspace}>
+              <div>
+                <h2>{espaceActif.name}</h2>
+                <p className="muted">
+                  {espaceActif.slug} ·{" "}
+                  {paginationMembres
+                    ? `${nombre(paginationMembres.total)} membre(s)`
+                    : chargementMembres
+                      ? "Comptage des membres…"
+                      : "Total des membres indisponible"}
+                </p>
+              </div>
+              <label className={styles.selecteurEspace}>
+                Espace à gérer
+                <select
+                  value={espaceActif.id}
+                  onChange={(evenement) => {
+                    setEspaceSelectionne(evenement.target.value);
+                    setRechercheMembres("");
+                    setPageMembres(1);
+                  }}>
+                  {espaces.map((espace) => (
+                    <option key={espace.id} value={espace.id}>
+                      {espace.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <label className={styles.selecteurEspace}>
-              Espace à gérer
-              <select
-                value={espaceActif.id}
-                onChange={(evenement) => {
-                  setEspaceSelectionne(evenement.target.value);
-                  setRechercheMembres("");
+            {espaceActif.status !== "active" && (
+              <p className="notice warning">
+                Cet espace est suspendu : son administration est coupée, et une nomination n’y
+                redonnera pas l’accès.
+              </p>
+            )}
+
+            {(paginationMembres?.total ?? 0) > 5 && (
+              <label className={`stack ${styles.rechercheMembres}`}>
+                Rechercher dans cette page de membres
+                <input
+                  type="search"
+                  value={rechercheMembres}
+                  onChange={(evenement) => setRechercheMembres(evenement.target.value)}
+                  placeholder="E-mail ou droit"
+                />
+              </label>
+            )}
+
+            {paginationMembres && paginationMembres.total > 0 ? (
+              <button
+                className="ui-bouton-fantome"
+                type="button"
+                disabled={!membresFiltres.length || chargementMembres || Boolean(messageErreurMembres)}
+                onClick={exporterMembres}>
+                Exporter les membres affichés en CSV ({membresFiltres.length})
+              </button>
+            ) : null}
+
+            {chargementMembres ? (
+              <Squelette lignes={4} />
+            ) : messageErreurMembres ? (
+              <div className="notice warning" role="alert">
+                <p>{messageErreurMembres}</p>
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => setActualisationMembres((valeur) => valeur + 1)}>
+                  Réessayer
+                </button>
+              </div>
+            ) : membresActifs.length ? (
+              <SuiviDossiers
+                type="member"
+                ids={membresFiltres.map((membre) => `${membre.tenant_id}:${membre.user_id}`)}>
+              <div
+                className={styles.listeMembres}
+                role="region"
+                aria-label={`Membres de ${espaceActif.name}`}>
+                {membresFiltres.map((membre) => {
+                  const identite = libelleMembre(membre);
+                  const precision = precisionMembre(membre);
+                  return (
+                    <div key={membre.user_id} className={styles.carteMembre}>
+                      <div className={styles.carteMembreTexte}>
+                        <strong>{identite.principal}</strong>{" "}
+                        <Badge ton={identite.ton}>{droitMembre(membre)}</Badge>
+                        {precision ? <small>{precision}</small> : null}
+                        <small>Depuis le {displayDate(membre.joined_at)}</small>
+                        {identite.detail ? <small className="muted">{identite.detail}</small> : null}
+                        <SelecteurSuivi
+                          id={`${membre.tenant_id}:${membre.user_id}`}
+                          libelle={`la nomination de ${identite.principal}`}
+                        />
+                      </div>
+                      <button
+                        className="text-button danger"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => demanderRetrait(espaceActif, membre)}>
+                        Retirer
+                      </button>
+                    </div>
+                  );
+                })}
+                {membresFiltres.length === 0 && <p className="muted">Aucun membre ne correspond.</p>}
+              </div>
+              </SuiviDossiers>
+            ) : (
+              <p className="muted">
+                {paginationMembres?.total === 0
+                  ? "Personne pour l’instant. L’administrateur MGS reste seul à y accéder."
+                  : "Aucun membre ne correspond à cette recherche."}
+              </p>
+            )}
+            {paginationMembres && paginationMembres.total > 0 ? (
+              <Pagination
+                page={paginationMembres.page}
+                pages={paginationMembres.pages}
+                total={paginationMembres.total}
+                taille={paginationMembres.taille}
+                libelle="membres"
+                onPage={setPageMembres}
+                onTaille={(taille) => {
+                  setTaillePageMembres(taille);
                   setPageMembres(1);
-                }}>
-                {espaces.map((espace) => (
-                  <option key={espace.id} value={espace.id}>
-                    {espace.name}
+                }}
+                tailles={TAILLES_PAGE}
+              />
+            ) : null}
+
+            <form
+              className={`stack ${styles.pileEtroite}`}
+              onSubmit={(evenement) => {
+                evenement.preventDefault();
+                const adresse = (saisies[espaceActif.id] ?? "").trim();
+                if (!adresse) return;
+                void onNomme(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
+                  if (reussi) {
+                    setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
+                    setActualisationMembres((valeur) => valeur + 1);
+                  }
+                });
+              }}>
+              <label htmlFor={`email-${espaceActif.id}`}>Adresse e-mail de la personne à nommer</label>
+              <input
+                id={`email-${espaceActif.id}`}
+                type="email"
+                required
+                maxLength={254}
+                placeholder="prenom.nom@exemple.com"
+                value={saisies[espaceActif.id] ?? ""}
+                onChange={(evenement) =>
+                  setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }))
+                }
+              />
+              <label htmlFor={`role-${espaceActif.id}`}>Droit</label>
+              <select
+                id={`role-${espaceActif.id}`}
+                value={droits[espaceActif.id] ?? "admin"}
+                onChange={(evenement) =>
+                  setDroits((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value as Droit }))
+                }>
+                {DROITS.map((droit) => (
+                  <option key={droit.valeur} value={droit.valeur}>
+                    {droit.libelle}
                   </option>
                 ))}
               </select>
-            </label>
-          </div>
-          {espaceActif.status !== "active" && (
-            <p className="notice warning">
-              Cet espace est suspendu : son administration est coupée, et une nomination n’y
-              redonnera pas l’accès.
-            </p>
-          )}
-
-          {(paginationMembres?.total ?? 0) > 5 && (
-            <label className={`stack ${styles.rechercheMembres}`}>
-              Rechercher dans cette page de membres
-              <input
-                type="search"
-                value={rechercheMembres}
-                onChange={(evenement) => setRechercheMembres(evenement.target.value)}
-                placeholder="E-mail ou droit"
-              />
-            </label>
-          )}
-
-          {paginationMembres && paginationMembres.total > 0 ? (
-            <button
-              className="ui-bouton-fantome"
-              type="button"
-              disabled={!membresFiltres.length || chargementMembres || Boolean(messageErreurMembres)}
-              onClick={exporterMembres}>
-              Exporter les membres affichés en CSV ({membresFiltres.length})
-            </button>
-          ) : null}
-
-          {chargementMembres ? (
-            <Squelette lignes={4} />
-          ) : messageErreurMembres ? (
-            <div className="notice warning" role="alert">
-              <p>{messageErreurMembres}</p>
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => setActualisationMembres((valeur) => valeur + 1)}>
-                Réessayer
-              </button>
-            </div>
-          ) : membresActifs.length ? (
-            <SuiviDossiers
-              type="member"
-              ids={membresFiltres.map((membre) => `${membre.tenant_id}:${membre.user_id}`)}>
-            <div
-              className={styles.listeMembres}
-              role="region"
-              aria-label={`Membres de ${espaceActif.name}`}>
-              {membresFiltres.map((membre) => {
-                const identite = libelleMembre(membre);
-                const precision = precisionMembre(membre);
-                return (
-                  <div key={membre.user_id} className={styles.carteMembre}>
-                    <div className={styles.carteMembreTexte}>
-                      <strong>{identite.principal}</strong>{" "}
-                      <Badge ton={identite.ton}>{droitMembre(membre)}</Badge>
-                      {precision ? <small>{precision}</small> : null}
-                      <small>Depuis le {displayDate(membre.joined_at)}</small>
-                      {identite.detail ? <small className="muted">{identite.detail}</small> : null}
-                      <SelecteurSuivi
-                        id={`${membre.tenant_id}:${membre.user_id}`}
-                        libelle={`la nomination de ${identite.principal}`}
-                      />
-                    </div>
-                    <button
-                      className="text-button danger"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => demanderRetrait(espaceActif, membre)}>
-                      Retirer
-                    </button>
-                  </div>
-                );
-              })}
-              {membresFiltres.length === 0 && <p className="muted">Aucun membre ne correspond.</p>}
-            </div>
-            </SuiviDossiers>
-          ) : (
-            <p className="muted">
-              {paginationMembres?.total === 0
-                ? "Personne pour l’instant. L’administrateur MGS reste seul à y accéder."
-                : "Aucun membre ne correspond à cette recherche."}
-            </p>
-          )}
-          {paginationMembres && paginationMembres.total > 0 ? (
-            <Pagination
-              page={paginationMembres.page}
-              pages={paginationMembres.pages}
-              total={paginationMembres.total}
-              taille={paginationMembres.taille}
-              libelle="membres"
-              onPage={setPageMembres}
-              onTaille={(taille) => {
-                setTaillePageMembres(taille);
-                setPageMembres(1);
-              }}
-              tailles={TAILLES_PAGE}
-            />
-          ) : null}
-
-          <form
-            className={`stack ${styles.pileEtroite}`}
-            onSubmit={(evenement) => {
-              evenement.preventDefault();
-              const adresse = (saisies[espaceActif.id] ?? "").trim();
-              if (!adresse) return;
-              void onNomme(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
-                if (reussi) {
-                  setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
-                  setActualisationMembres((valeur) => valeur + 1);
-                }
-              });
-            }}>
-            <label htmlFor={`email-${espaceActif.id}`}>Adresse e-mail de la personne à nommer</label>
-            <input
-              id={`email-${espaceActif.id}`}
-              type="email"
-              required
-              maxLength={254}
-              placeholder="prenom.nom@exemple.com"
-              value={saisies[espaceActif.id] ?? ""}
-              onChange={(evenement) =>
-                setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }))
-              }
-            />
-            <label htmlFor={`role-${espaceActif.id}`}>Droit</label>
-            <select
-              id={`role-${espaceActif.id}`}
-              value={droits[espaceActif.id] ?? "admin"}
-              onChange={(evenement) =>
-                setDroits((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value as Droit }))
-              }>
-              {DROITS.map((droit) => (
-                <option key={droit.valeur} value={droit.valeur}>
-                  {droit.libelle}
-                </option>
-              ))}
-            </select>
-            <button type="submit" disabled={busy}>Nommer</button>
-          </form>
-        </section>
-      ) : null}
+              <button type="submit" disabled={busy}>Nommer</button>
+            </form>
+          </section>
+        ) : null}
+      </div>
     </>
   );
 }

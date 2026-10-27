@@ -19,29 +19,12 @@
  * survivrait au changement de theme.
  */
 
-.ecran {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-
 /*
  * Les filtres sont sur une seule ligne et passent a la ligne plutot que
  * d'ecraser les champs : cinq filtres dans une largeur contrainte finiraient
  * par devenir illisibles, et un filtre qu'on ne peut pas lire est un filtre
  * qu'on ne pose pas.
  */
-.filtres {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-}
-
 .champFiltre {
   display: grid;
   gap: 4px;
@@ -76,12 +59,6 @@
 .champFiltre input[type="date"] {
   appearance: none;
   min-height: 34px;
-}
-
-.stats {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 /* Horodatage : chiffre tabulaire, sinon la colonne de dates " respire " et les

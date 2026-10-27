@@ -581,9 +581,20 @@ export function AdminJournal() {
     : entrees.find((entree) => entree.id === detailOuvert) ?? null;
 
   return (
-    <section className={styles.ecran} aria-label="Journal d’administration">
+    <section className="console-page" aria-label="Journal d’administration">
+      <article className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Filtrer le journal</h2>
+            <p>
+              Cinq filtres suffisent à retrouver une action : qui, sur quoi, quoi, et
+              sur quelle période. Un filtre ne supprime jamais l’historique, il en
+              change seulement la page.
+            </p>
+          </div>
+        </div>
       <form
-        className={styles.filtres}
+        className="toolbar"
         onSubmit={(evenement) => {
           // Le filtrage est automatique, mais le formulaire reste soumettable
           // au clavier : sans `preventDefault` son action rechargerait la page.
@@ -671,17 +682,11 @@ export function AdminJournal() {
           }}>
           {chargement ? "Actualisation…" : "Actualiser"}
         </button>
-        <button
-          type="button"
-          className="ui-bouton-fantome"
-          disabled={chargement || Boolean(erreurCourante) || !entrees.length || !aJour}
-          onClick={exporterJournal}>
-          Exporter cette page en CSV ({aJour ? entrees.length : 0})
-        </button>
       </form>
+      </article>
 
       {!erreurCourante && !chargement ? (
-        <div className={styles.stats}>
+        <div className="metrics auto">
           <Statistique
             libelle="Entrées au journal"
             valeur={nombreFr(pagination.total)}
@@ -695,6 +700,24 @@ export function AdminJournal() {
           />
         </div>
       ) : null}
+
+      <article className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Entrées du journal</h2>
+            <p>
+              Chaque ligne dit l’action, son auteur et ce qui a changé. Le détail complet
+              s’ouvre dans un tiroir, sans déplacer l’historique.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="ui-bouton-fantome"
+            disabled={chargement || Boolean(erreurCourante) || !entrees.length || !aJour}
+            onClick={exporterJournal}>
+            Exporter en CSV ({aJour ? entrees.length : 0})
+          </button>
+        </div>
 
       {erreurCourante ? (
         <div className="notice warning" role="alert">
@@ -743,6 +766,7 @@ export function AdminJournal() {
             {entreeDetail ? <DetailEntree entree={entreeDetail} /> : null}
           </Drawer>
 
+          <div className="panel-subsection">
           <Pagination
             page={pagination.page}
             pages={pagination.pages}
@@ -759,8 +783,10 @@ export function AdminJournal() {
               setPage(1);
             }}
           />
+          </div>
         </>
       )}
+      </article>
     </section>
   );
 }

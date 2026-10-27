@@ -10,7 +10,6 @@ import { badgeExpirationDomaine, displayDate, displayDateSeule, etatSiteBadge } 
 import { exporterListeCsv } from "./export-csv";
 import {
   bornerRecherche,
-  ETATS_SITE,
   prochainTri,
   TAILLES_PAGE,
   type FiltresEspaces,
@@ -24,6 +23,17 @@ import type { DemandeConfirmation } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
 import { FicheSite } from "./fiche-site";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
+
+/** Les etats de la liste, en onglets internes : le select redondant disparait. */
+const ETATS_SITE_AFFICHES = [
+  { valeur: "", libelle: "Tous" },
+  { valeur: "joignable", libelle: "En service" },
+  { valeur: "injoignable", libelle: "Ne répond pas" },
+  { valeur: "inconnu", libelle: "Jamais testé" },
+  { valeur: "actif", libelle: "Actif" },
+  { valeur: "sans-visite", libelle: "Sans visite" },
+  { valeur: "jamais-appele", libelle: "Jamais appelée" },
+] as const;
 
 export type IdentifiantsRenouveles = { nom: string; key: string; secret: string };
 
@@ -518,59 +528,17 @@ export function PanneauSites({
           </button>
         </div>
 
-        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
-          <button
-            type="button"
-            className="ui-bouton-fantome"
-            style={{
-              fontSize: 12,
-              padding: "3px 10px",
-              borderRadius: 999,
-              borderColor: filtres.etat === "" ? "var(--primary)" : undefined,
-              fontWeight: filtres.etat === "" ? 700 : 500,
-            }}
-            onClick={() => onFiltres({ etat: "", page: 1 })}>
-            Tous les sites
-          </button>
-          <button
-            type="button"
-            className="ui-bouton-fantome"
-            style={{
-              fontSize: 12,
-              padding: "3px 10px",
-              borderRadius: 999,
-              borderColor: filtres.etat === "joignable" ? "var(--primary)" : undefined,
-              fontWeight: filtres.etat === "joignable" ? 700 : 500,
-            }}
-            onClick={() => onFiltres({ etat: "joignable", page: 1 })}>
-            🟢 En service
-          </button>
-          <button
-            type="button"
-            className="ui-bouton-fantome"
-            style={{
-              fontSize: 12,
-              padding: "3px 10px",
-              borderRadius: 999,
-              borderColor: filtres.etat === "injoignable" ? "var(--primary)" : undefined,
-              fontWeight: filtres.etat === "injoignable" ? 700 : 500,
-            }}
-            onClick={() => onFiltres({ etat: "injoignable", page: 1 })}>
-            🔴 Injoignables
-          </button>
-          <button
-            type="button"
-            className="ui-bouton-fantome"
-            style={{
-              fontSize: 12,
-              padding: "3px 10px",
-              borderRadius: 999,
-              borderColor: filtres.etat === "actif" ? "var(--primary)" : undefined,
-              fontWeight: filtres.etat === "actif" ? 700 : 500,
-            }}
-            onClick={() => onFiltres({ etat: "actif", page: 1 })}>
-            ⚡ Récemment actifs
-          </button>
+        <div className="tabs" role="group" aria-label="Filtrer les sites par état">
+          {ETATS_SITE_AFFICHES.map((option) => (
+            <button
+              key={option.valeur || "tous"}
+              type="button"
+              className={filtres.etat === option.valeur ? "active" : ""}
+              aria-pressed={filtres.etat === option.valeur}
+              onClick={() => onFiltres({ etat: option.valeur, page: 1 })}>
+              {option.libelle}
+            </button>
+          ))}
         </div>
 
         <div className={styles.barre} data-champ-recherche="sites">
@@ -581,14 +549,6 @@ export function PanneauSites({
             placeholder="Nom de la boutique ou adresse publique"
             onClear={() => onFiltres({ saisie: "" })}
           />
-          <div className={styles.champ}>
-            <label htmlFor="etat-sites">État</label>
-            <select id="etat-sites" value={filtres.etat} onChange={(evenement) => onFiltres({ etat: evenement.target.value })}>
-              {ETATS_SITE.map((option) => (
-                <option key={option.valeur} value={option.valeur}>{option.libelle}</option>
-              ))}
-            </select>
-          </div>
         </div>
 
         {chargement ? (
