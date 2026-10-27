@@ -1615,13 +1615,13 @@ export function AdminDashboard() {
         </PanneauOnglet>
       )}
 
-      {onglet === "vitrine" && (
-        <PanneauOnglet id="vitrine" occupe={false}>
+      {onglet === "vitrine" && pret("vitrine") && (
+        <PanneauOnglet id="vitrine" occupe={rafraichit}>
           <AdminVitrine />
         </PanneauOnglet>
       )}
 
-      {onglet === "agency" && (
+      {onglet === "agency" && pret("agency") && (
         <section
           className="panneau"
           id="panneau-agency"
@@ -1630,7 +1630,7 @@ export function AdminDashboard() {
           tabIndex={0}>
           <div className="panel-contenu">
           <AdminAgencyPanel
-            offres={dashboard.offres}
+            offres={dashboard.offres ?? []}
             busy={busy}
             onAction={(methode, corps) => ecrireSimple(methode, corps, sectionsDe(corps))}
             onMessage={(texte) => ajouter("neutre", texte)}
