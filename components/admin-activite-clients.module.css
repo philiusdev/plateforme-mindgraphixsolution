@@ -1,37 +1,9 @@
 .controles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
+  display: grid;
   gap: 12px;
-  margin: 16px 0;
+  margin: 0;
 }
 
-.vues {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.vues button {
-  min-height: 38px;
-  padding: 8px 14px;
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.vues button[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--sur-accent);
-}
-
-.vues button:focus-visible,
 .boutique select:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -39,19 +11,19 @@
 
 .boutique {
   display: grid;
-  min-width: min(100%, 240px);
+  min-width: min(100%, 220px);
   gap: 4px;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .boutique select {
   min-height: 38px;
   padding: 7px 10px;
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
 }
@@ -63,16 +35,16 @@
   gap: 4px;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .recherche input {
   width: 100%;
   min-height: 38px;
   padding: 7px 10px;
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
 }
@@ -82,34 +54,7 @@
   outline-offset: 2px;
 }
 
-.statistiques {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
-  gap: 10px;
-  margin: 18px 0;
-}
 
-.statistiques > div {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-}
-
-.statistiques dt {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.statistiques dd {
-  margin: 8px 0 0;
-  color: var(--ink);
-  font-size: clamp(18px, 3vw, 24px);
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
 
 .contact {
   display: block;
@@ -129,13 +74,8 @@
 }
 
 @media (max-width: 640px) {
-  .controles,
-  .vues {
+  .controles {
     width: 100%;
-  }
-
-  .vues button {
-    flex: 1 1 140px;
   }
 
   .boutique {

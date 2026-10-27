@@ -1,21 +1,10 @@
-.entete {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.entete h2 { margin-bottom: 4px; }
-.entete p { margin: 0; max-width: 680px; }
-
 .formulaire {
-  margin: 20px 0;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  margin: 0 0 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--carte-border);
 }
 
-.formulaire h3 { margin: 0; font-size: 17px; }
+.formulaire h3 { margin: 0; font: 600 15px / 1.35 var(--font-sans); letter-spacing: -0.015em; }
 
 .grille {
   display: grid;
@@ -61,7 +50,6 @@
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
 
 @media (max-width: 760px) {
-  .entete,
   .ligne { flex-direction: column; }
   .grille { grid-template-columns: minmax(0, 1fr); }
   .large { grid-column: auto; }

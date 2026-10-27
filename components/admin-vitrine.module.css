@@ -1,23 +1,6 @@
 .conteneur {
   display: grid;
-  gap: 18px;
-}
-
-.entete {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.entete h2 {
-  margin: 0 0 6px;
-}
-
-.entete p {
-  max-width: 760px;
-  margin: 0;
-  color: var(--muted);
+  gap: 16px;
 }
 
 .actions,
@@ -37,9 +20,6 @@
 .media {
   display: grid;
   gap: 12px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
 }
 
 .media label,
@@ -92,13 +72,11 @@
 
 .pied {
   justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--carte-border);
 }
 
 @media (max-width: 760px) {
-  .entete {
-    flex-direction: column;
-  }
-
   .urlImage {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -280,11 +280,13 @@ export function AdminBillingFormules() {
 
   return (
     <article className="panel">
-      <div className={styles.entete}>
+      <div className="panel-heading">
         <div>
           <h2>Forfaits de l’agence</h2>
-          <p className="muted">
-            Les frais de création sont ponctuels et confirmés au devis; le prix par période est l’entretien récurrent. Les changements d’abonnement s’appliquent aux prochaines factures.
+          <p>
+            Les frais de création sont ponctuels et confirmés au devis ; le prix par période
+            est l’entretien récurrent. Les changements d’abonnement s’appliquent aux
+            prochaines factures.
           </p>
         </div>
         <div className={styles.actions}>

@@ -373,11 +373,15 @@ export function AdminActiviteClients() {
   }
 
   return (
-    <section className="panel">
+    <section className="console-page">
+    <article className="panel">
       <div className="panel-heading">
         <div>
           <h2>Activité des clients</h2>
-          <p className="muted">Achats, connexions et actions métier enregistrés sur les boutiques.</p>
+          <p>
+            Achats, connexions et actions métier enregistrés sur les boutiques. Les
+            indicateurs suivent la boutique sélectionnée, mais pas la recherche textuelle.
+          </p>
         </div>
       </div>
 
@@ -397,43 +401,53 @@ export function AdminActiviteClients() {
       </p>
 
       <div className={styles.controles}>
-        <div className={styles.vues} role="group" aria-label="Type d’activité">
-          <button type="button" aria-pressed={type === "achats"} onClick={() => changerType("achats")}>
+        <div className="tabs" role="group" aria-label="Type d’activité">
+          <button
+            type="button"
+            className={type === "achats" ? "active" : ""}
+            aria-pressed={type === "achats"}
+            onClick={() => changerType("achats")}>
             Achats
           </button>
-          <button type="button" aria-pressed={type === "actions"} onClick={() => changerType("actions")}>
+          <button
+            type="button"
+            className={type === "actions" ? "active" : ""}
+            aria-pressed={type === "actions"}
+            onClick={() => changerType("actions")}>
             Toutes les actions
           </button>
         </div>
-        <label className={styles.boutique}>
-          Boutique
-          <select
-            value={tenantId}
-            onChange={(event) => {
-              setTenantId(event.target.value);
-              setPage(1);
-            }}>
-            <option value="">Toutes les boutiques</option>
-            {(resultat?.boutiques ?? reponse?.resultat.boutiques ?? []).map((boutique) => (
-              <option key={boutique.id} value={boutique.id}>
-                {boutique.name} · {boutique.actions_90_jours
-                  ? `${boutique.actions_90_jours} action${boutique.actions_90_jours > 1 ? "s" : ""} / 90 j`
-                  : boutique.identifiants_actifs ? "aucune activité / 90 j · identifiants actifs" : "aucun identifiant actif"}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.recherche}>
-          Rechercher une personne, commande ou un article
-          <input
-            type="search"
-            value={saisie}
-            onChange={(event) => setSaisie(event.target.value)}
-            placeholder="Nom, e-mail, référence, produit, statut…"
-            maxLength={120}
-            autoComplete="off"
-          />
-        </label>
+        <div className="toolbar" style={{ flex: 1, justifyContent: "space-between" }}>
+          <label className={styles.boutique}>
+            Boutique
+            <select
+              value={tenantId}
+              onChange={(event) => {
+                setTenantId(event.target.value);
+                setPage(1);
+              }}>
+              <option value="">Toutes les boutiques</option>
+              {(resultat?.boutiques ?? reponse?.resultat.boutiques ?? []).map((boutique) => (
+                <option key={boutique.id} value={boutique.id}>
+                  {boutique.name} · {boutique.actions_90_jours
+                    ? `${boutique.actions_90_jours} action${boutique.actions_90_jours > 1 ? "s" : ""} / 90 j`
+                    : boutique.identifiants_actifs ? "aucune activité / 90 j · identifiants actifs" : "aucun identifiant actif"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.recherche}>
+            Rechercher une personne, commande ou un article
+            <input
+              type="search"
+              value={saisie}
+              onChange={(event) => setSaisie(event.target.value)}
+              placeholder="Nom, e-mail, référence, produit, statut…"
+              maxLength={120}
+              autoComplete="off"
+            />
+          </label>
+        </div>
         <button
           className="button-secondary"
           type="button"
@@ -449,7 +463,7 @@ export function AdminActiviteClients() {
           onClick={() => {
             if (resultat) exporterActivite(resultat);
           }}>
-          Exporter cette page en CSV ({resultat?.lignes.length ?? 0})
+          Exporter en CSV ({resultat?.lignes.length ?? 0})
         </button>
       </div>
 
@@ -459,30 +473,29 @@ export function AdminActiviteClients() {
             Chiffres sur les {resultat.statistiques.periode_jours} derniers jours
             {tenantId ? " pour la boutique sélectionnée." : " pour toutes les boutiques."}
           </p>
-          <dl className={styles.statistiques} aria-label={`Chiffres d’activité sur ${resultat.statistiques.periode_jours} jours`}>
-            <div>
+          <dl className="metrics auto" aria-label={`Chiffres d’activité sur ${resultat.statistiques.periode_jours} jours`}>
+            <div className="commerce-card">
               <dt>Actions enregistrées</dt>
               <dd>{resultat.statistiques.actions.toLocaleString("fr-FR")}</dd>
             </div>
-            <div>
+            <div className="commerce-card">
               <dt>Clients identifiés</dt>
               <dd>{resultat.statistiques.clients.toLocaleString("fr-FR")}</dd>
             </div>
-            <div>
+            <div className="commerce-card">
               <dt>Commandes créées</dt>
               <dd>{resultat.statistiques.commandes.toLocaleString("fr-FR")}</dd>
             </div>
-            <div>
+            <div className="commerce-card">
               <dt>Montant des commandes créées</dt>
               <dd>{montantLisible(resultat.statistiques.montant)}</dd>
             </div>
-            <div>
+            <div className="commerce-card">
               <dt>Boutiques avec activité</dt>
               <dd>{resultat.statistiques.boutiques_actives.toLocaleString("fr-FR")}</dd>
             </div>
           </dl>
           <p className="muted">
-            Les indicateurs suivent la boutique sélectionnée, mais pas la recherche textuelle.
             Commandes et montants incluent toutes les commandes créées sur la période,
             quel que soit leur statut de paiement ou de livraison.
           </p>
@@ -582,20 +595,23 @@ export function AdminActiviteClients() {
       ) : null}
 
       {resultat ? (
-        <Pagination
-          page={resultat.pagination.page}
-          pages={resultat.pagination.pages}
-          total={resultat.pagination.total}
-          taille={resultat.pagination.taille}
-          libelle={type === "achats" ? "achats" : "actions"}
-          onPage={setPage}
-          onTaille={(nouvelleTaille) => {
-            setTaille(nouvelleTaille);
-            setPage(1);
-          }}
-          totalApproximatif={!resultat.pagination.total_exact}
-        />
+        <div className="panel-subsection">
+          <Pagination
+            page={resultat.pagination.page}
+            pages={resultat.pagination.pages}
+            total={resultat.pagination.total}
+            taille={resultat.pagination.taille}
+            libelle={type === "achats" ? "achats" : "actions"}
+            onPage={setPage}
+            onTaille={(nouvelleTaille) => {
+              setTaille(nouvelleTaille);
+              setPage(1);
+            }}
+            totalApproximatif={!resultat.pagination.total_exact}
+          />
+        </div>
       ) : null}
+    </article>
     </section>
   );
 }

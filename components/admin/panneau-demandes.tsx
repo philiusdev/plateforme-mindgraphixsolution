@@ -56,7 +56,9 @@ function ResumeFile({
 function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: ReactNode; children: ReactNode }) {
   return (
     <article className="panel">
-      <h2>{titre}</h2>
+      <div className="panel-heading">
+        <div><h2>{titre}</h2></div>
+      </div>
       {fenetre}
       {children}
     </article>
@@ -212,7 +214,7 @@ export function PanneauDemandes({
           La recherche porte sur les lignes affichées de la page courante. Utilisez la pagination
           de chaque file pour parcourir les autres demandes.
         </p>
-        <div className={styles.vuesBoite} role="group" aria-label="Files de réception affichées">
+        <div className="tabs" role="group" aria-label="Files de réception affichées">
           {([
             ["tout", "Tout"],
             ["demandes", "Demandes commerciales"],
@@ -221,6 +223,7 @@ export function PanneauDemandes({
             <button
               key={identifiant}
               type="button"
+              className={vue === identifiant ? "active" : ""}
               aria-pressed={vue === identifiant}
               onClick={() => setVue(identifiant)}>
               {libelle}

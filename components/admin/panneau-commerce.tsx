@@ -17,7 +17,7 @@
  * sous chaque bloc.
  */
 
-import { EtatVide, Pagination, Squelette } from "@/components/ui";
+import { EtatVide, Pagination, Squelette, Statistique } from "@/components/ui";
 
 import styles from "../admin-dashboard.module.css";
 import { exporterListeCsv } from "./export-csv";
@@ -52,6 +52,9 @@ export function PanneauCommerce({
     );
   }
 
+  const totalProduits = boutiques.reduce((total, boutique) => total + boutique.products, 0);
+  const totalCommandes = boutiques.reduce((total, boutique) => total + boutique.orders, 0);
+
   return (
     <section className="panel">
       <div className="panel-heading">
@@ -66,6 +69,24 @@ export function PanneauCommerce({
           onClick={exporterCsv}>
           Exporter cette page en CSV ({boutiques.length})
         </button>
+      </div>
+
+      <div className="metrics trois">
+        <Statistique
+          libelle="Boutiques affichées"
+          valeur={nombre(boutiques.length)}
+          precision={`sur ${nombre(pagination.total)} au total`}
+        />
+        <Statistique
+          libelle="Produits"
+          valeur={nombre(totalProduits)}
+          precision="sur cette page"
+        />
+        <Statistique
+          libelle="Commandes"
+          valeur={nombre(totalCommandes)}
+          precision="sur cette page"
+        />
       </div>
 
       <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} />

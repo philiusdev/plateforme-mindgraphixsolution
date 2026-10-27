@@ -127,18 +127,18 @@ export function AdminVitrine() {
   }
 
   return (
-    <section className={styles.conteneur} aria-labelledby="vitrine-titre">
-      <header className={styles.entete}>
+    <section className={`${styles.conteneur} panel`} aria-labelledby="vitrine-titre">
+      <header className="panel-heading">
         <div>
-          <p className="eyebrow">Agence · site public</p>
           <h2 id="vitrine-titre">Contenu de la vitrine</h2>
           <p>
-            Modifiez les textes, coordonnées, services, projets, équipe, méthode, questions et liens.
-            Les pages légales restent inchangées. Les tarifs viennent de l’onglet Facturation.
+            Modifiez les textes, coordonnées, services, projets, équipe, méthode, questions
+            et liens. Les pages légales restent inchangées ; les tarifs viennent de l’onglet
+            Facturation.
           </p>
         </div>
         <div className={styles.actions}>
-          <a href="https://mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
+          <a className="button-secondary" href="https://mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
             Prévisualiser le site
           </a>
           <button type="button" onClick={() => void relire()} disabled={chargement || enregistrement}>
@@ -151,7 +151,8 @@ export function AdminVitrine() {
       {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
       {info ? <p className="notice" role="status">{info}</p> : null}
 
-      <div className={styles.media}>
+      <div className={`${styles.media} panel-subsection`}>
+        <h3>Images</h3>
         <label>
           Ajouter une image
           <input
@@ -172,7 +173,7 @@ export function AdminVitrine() {
         ) : null}
       </div>
 
-      <label className={styles.editeur} htmlFor="vitrine-json">
+      <label className={`${styles.editeur} panel-subsection`} htmlFor="vitrine-json">
         Document de contenu (JSON)
         <textarea
           id="vitrine-json"

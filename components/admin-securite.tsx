@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { EtatVide, Statistique } from "@/components/ui";
+import { EtatVide, Pagination, Squelette, Statistique } from "@/components/ui";
 
 import styles from "./admin-securite.module.css";
 import { displayDate, nombre } from "./admin/affichage";
@@ -115,14 +115,14 @@ export function AdminSecurite() {
   }, [charger, tentative]);
 
   return (
-    <div className={styles.ecran}>
-      <section className={styles.indicateurs} aria-label="Indicateurs de sécurité">
+    <div className="console-page">
+      <section className="metrics auto" aria-label="Indicateurs de sécurité">
         <Statistique libelle={`Accès API authentifiés · ${jours} jours`} valeur={donnees?.acces ? nombre(donnees.acces.pagination.total) : "—"} />
         <Statistique libelle="Identifiants de site actifs" valeur={donnees?.identifiants ? nombre(donnees.identifiants.actifs) : "—"} />
         <Statistique libelle="Identifiants révoqués conservés" valeur={donnees?.identifiants ? nombre(donnees.identifiants.revoques) : "—"} />
       </section>
 
-      {charge && <p role="status">Chargement des données de sécurité…</p>}
+      {charge ? <Squelette lignes={4} colonnes={3} /> : null}
       {erreur && (
         <div className="notice warning" role="alert">
           <p>{erreur}</p>
@@ -133,10 +133,19 @@ export function AdminSecurite() {
       )}
 
       <section className="panel">
-        <h2>Cycle de vie des identifiants</h2>
+        <div className="panel-heading">
+          <div>
+            <h2>Cycle de vie des identifiants</h2>
+            <p>
+              Les clés techniques des sites, de leur création à leur révocation. Aucun
+              secret n’est affiché : seule la date et l’état de chaque identifiant sont
+              conservés.
+            </p>
+          </div>
+        </div>
         {donnees?.identifiants?.historique.length ? (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
+          <div className="table-wrap">
+            <table>
               <thead>
                 <tr>
                   <th>Espace / site</th>
@@ -165,8 +174,16 @@ export function AdminSecurite() {
       </section>
 
       <section className="panel">
-        <div className={styles.filtre}>
-          <label>
+        <div className="panel-heading">
+          <div>
+            <h2>Accès API authentifiés</h2>
+            <p>
+              {donnees?.portee ?? "Les événements affichés proviennent uniquement des appels de site authentifiés."}{" "}
+              Aucune clé, aucun secret, aucune empreinte réseau ni contenu envoyé par le
+              client n’est affiché ici.
+            </p>
+          </div>
+          <label className={styles.filtre}>
             Période observée
             <select
               value={jours}
@@ -181,15 +198,11 @@ export function AdminSecurite() {
             </select>
           </label>
         </div>
-        <p className="muted">
-          {donnees?.portee ?? "Les événements affichés proviennent uniquement des appels de site authentifiés."}
-        </p>
-        <p className="muted">Aucune clé, aucun identifiant d’accès, secret, empreinte réseau ou contenu envoyé par le client n’est affiché ici.</p>
 
         {donnees?.acces?.lignes.length ? (
           <>
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
+            <div className="table-wrap">
+              <table>
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -210,28 +223,15 @@ export function AdminSecurite() {
                 </tbody>
               </table>
             </div>
-            <div className={styles.pagination}>
-              <span className="muted">
-                Page {donnees.acces.pagination.page} / {donnees.acces.pagination.pages} · {nombre(donnees.acces.pagination.total)} événements
-              </span>
-              <div>
-                <button
-                  type="button"
-                  disabled={charge || page <= 1}
-                  onClick={() => {
-                    setPage((current) => Math.max(1, current - 1));
-                  }}>
-                  Précédent
-                </button>{" "}
-                <button
-                  type="button"
-                  disabled={charge || page >= (donnees.acces?.pagination.pages ?? 1)}
-                  onClick={() => {
-                    setPage((current) => Math.min(donnees.acces?.pagination.pages ?? current, current + 1));
-                  }}>
-                  Suivant
-                </button>
-              </div>
+            <div className="panel-subsection">
+              <Pagination
+                page={donnees.acces.pagination.page}
+                pages={donnees.acces.pagination.pages}
+                total={donnees.acces.pagination.total}
+                taille={donnees.acces.pagination.taille}
+                libelle="événements"
+                onPage={setPage}
+              />
             </div>
           </>
         ) : donnees?.acces && !charge ? (
