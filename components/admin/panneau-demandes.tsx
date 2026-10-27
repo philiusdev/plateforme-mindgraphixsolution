@@ -192,34 +192,23 @@ export function PanneauDemandes({
     <SuiviDossiers type="lead" ids={devis.map((ligne) => ligne.id)}>
     <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
     <section className="console-page">
-      {/*
-        UNE recherche pour les deux files, posee une fois au-dessus des deux
-        cartes : deux champs qui pilotent la meme valeur feraient croire a deux
-        filtres alors qu'il n'y en a qu'un. Elle est posee ici et non dans une
-        carte pour que `data-champ-recherche` ne designe qu'un seul element du
-        document — le raccourci « / » cherche le premier, et un doublon serait
-        une definition qui tient par hasard.
-      */}
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Demandes &amp; tickets</h2>
-            <p>
-              Gérez les devis du site vitrine et les tickets clients depuis la même
-              vue. Filtrez rapidement ou basculez entre les files.
-            </p>
-          </div>
+      <header className="panel-heading" style={{padding: '20px 24px'}}>
+        <div>
+          <h1 style={{fontSize: '18px', fontWeight: 600, letterSpacing: '-0.01em', margin: 0}}>Demandes &amp; tickets</h1>
+          <p style={{marginTop: '4px', color: 'var(--ink-doux)'}}>Devis du site vitrine et tickets clients dans une vue unifiée.</p>
         </div>
-        <div className="toolbar" data-champ-recherche="demandes">
+      </header>
+      <div className="panel" style={{padding: '16px 20px'}}>
+        <div className="toolbar" style={{border: 'none', background: 'transparent', padding: 0}} data-champ-recherche="demandes">
           <ChampRecherche
             valeur={recherche}
             onChange={(valeur) => onRecherche(bornerRecherche(valeur))}
-            libelle="Rechercher dans les lignes affichées des demandes et des tickets"
-            placeholder="Rechercher par nom, e-mail, boutique ou contenu…"
+            libelle="Rechercher"
+            placeholder="Rechercher par nom, e-mail, boutique ou mot-clé…"
             onClear={() => onRecherche("")}
           />
         </div>
-        <div className="tabs" role="group" aria-label="Files de réception affichées">
+        <div className="tabs" style={{marginTop: '12px'}} role="group" aria-label="Files de réception affichées">
           {([
             ["tout", "Tout"],
             ["demandes", "Demandes commerciales"],
@@ -235,7 +224,7 @@ export function PanneauDemandes({
             </button>
           ))}
         </div>
-      </article>
+      </div>
 
       <div className="panel-grid">
       {vue !== "tickets" && (
