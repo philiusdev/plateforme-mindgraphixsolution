@@ -246,20 +246,25 @@ export function PanneauAdmins({
   ];
 
   return (
-    <>
-      <section className="panel">
-        <h2>Administrer les accès de vos clients</h2>
-        <p className="muted">
-          Vous ({adminEmail}) restez administrateur de tous les espaces, quoi que vous retiriez d’ici. Les
-          personnes nommées ici n’accèdent qu’à l’espace indiqué.
-        </p>
+    <section className="console-page">
+      <article className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Accès clients</h2>
+            <p>
+              Vous ({adminEmail}) restez administrateur de tous les espaces, quoi que vous
+              retiriez d’ici. Les personnes nommées ici n’accèdent qu’à l’espace indiqué.
+              Chaque nomination ne vaut que pour l’espace sélectionné : « Administrateur »
+              donne accès à son administration, « Client » donne un accès client.
+            </p>
+          </div>
+        </div>
         <p className="notice">
-          Chaque nomination ne vaut que pour l’espace sélectionné : « Administrateur » donne accès à son
-          administration, « Client » donne un accès client. Le lien de connexion est envoyé automatiquement
-          après la nomination. Le client doit avoir une adresse de site HTTPS enregistrée pour recevoir son lien.
-          Si l’envoi échoue, l’accès reste attribué et un avertissement vous indique comment réessayer.
+          Le lien de connexion est envoyé automatiquement après la nomination. Le client doit
+          avoir une adresse de site HTTPS enregistrée pour recevoir son lien. Si l’envoi échoue,
+          l’accès reste attribué et un avertissement vous indique comment réessayer.
         </p>
-      </section>
+      </article>
 
       <div className="master-detail">
         <section className="panel">
@@ -472,6 +477,6 @@ export function PanneauAdmins({
           </section>
         ) : null}
       </div>
-    </>
+    </section>
   );
 }

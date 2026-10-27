@@ -191,7 +191,7 @@ export function PanneauDemandes({
   return (
     <SuiviDossiers type="lead" ids={devis.map((ligne) => ligne.id)}>
     <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
-    <section className="support-grid">
+    <section className="console-page">
       {/*
         UNE recherche pour les deux files, posee une fois au-dessus des deux
         cartes : deux champs qui pilotent la meme valeur feraient croire a deux
@@ -200,8 +200,17 @@ export function PanneauDemandes({
         document — le raccourci « / » cherche le premier, et un doublon serait
         une definition qui tient par hasard.
       */}
-      <div className="pleine-largeur" data-champ-recherche="demandes">
-        <div className={styles.barre}>
+      <article className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Demandes &amp; tickets</h2>
+            <p>
+              Gérez les devis du site vitrine et les tickets clients depuis la même
+              vue. La recherche porte sur les lignes affichées de la page courante.
+            </p>
+          </div>
+        </div>
+        <div className="toolbar" data-champ-recherche="demandes">
           <ChampRecherche
             valeur={recherche}
             onChange={(valeur) => onRecherche(bornerRecherche(valeur))}
@@ -210,10 +219,6 @@ export function PanneauDemandes({
             onClear={() => onRecherche("")}
           />
         </div>
-        <p className="muted">
-          La recherche porte sur les lignes affichées de la page courante. Utilisez la pagination
-          de chaque file pour parcourir les autres demandes.
-        </p>
         <div className="tabs" role="group" aria-label="Files de réception affichées">
           {([
             ["tout", "Tout"],
@@ -230,8 +235,9 @@ export function PanneauDemandes({
             </button>
           ))}
         </div>
-      </div>
+      </article>
 
+      <div className="panel-grid">
       {vue !== "tickets" && (
       <CarteFile
         titre="Devis du site vitrine"
@@ -539,6 +545,7 @@ export function PanneauDemandes({
         ) : null}
       </CarteFile>
       )}
+      </div>
     </section>
     </SuiviDossiers>
     </SuiviDossiers>
