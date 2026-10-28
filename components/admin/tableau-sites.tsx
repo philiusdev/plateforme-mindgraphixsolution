@@ -313,43 +313,26 @@ export function PanneauSites({
   const colonnes: ColonneTableau<Site>[] = [
     {
       cle: "boutique",
-      titre: "Boutique",
+      titre: "Site",
       rendu: (site) => (
-        <>
-          <strong>{site.name}</strong>
-          <small>{site.tenant?.name ?? "Client"} · {site.tenant?.slug ?? ""}</small>
-        </>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <strong style={{ fontWeight: 600 }}>{site.name}</strong>
+          <small className="muted">{site.tenant?.name ?? "Client"} · {site.tenant?.slug ?? ""}</small>
+        </div>
       ),
       triable: true,
       triActif: filtres.tri === "name",
       sensTri: filtres.sens,
       onTri: () => onFiltres(prochainTri(filtres.tri, filtres.sens, "name", "name")),
     },
-    {
-      cle: "type",
-      titre: "Type de site",
-      rendu: (site) => (
-        <select
-          aria-label={`Type du site ${site.name}`}
-          value={site.site_type}
-          disabled={busy}
-          onChange={(event) => onTypeSite(site, event.target.value as Site["site_type"])}
-        >
-          <option value="boutique">Boutique e-commerce</option>
-          <option value="vitrine">Site vitrine</option>
-          <option value="application">Application / mobile</option>
-          <option value="custom">Plateforme / personnalisé</option>
-        </select>
-      ),
-    },
     { cle: "etat", titre: "État", rendu: (site) => etatSiteBadge(site) },
     {
       cle: "adresse",
-      titre: "Adresse publique",
+      titre: "Adresse",
       rendu: (site) => {
         const urlSite = urlHttpExterne(site.url);
         return site.url ? (
-          <>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {urlSite ? (
               <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                 <a href={urlSite} target="_blank" rel="noreferrer noopener">
@@ -359,17 +342,17 @@ export function PanneauSites({
               </div>
             ) : <span>{site.url}</span>}
             {site.deploiement ? (
-              <small>
+              <small className="muted">
                 <a href={`https://github.com/${site.deploiement.github_repository}`} target="_blank" rel="noreferrer noopener">
-                  Dépôt GitHub
+                  GitHub
                 </a>
                 {" · "}
-                {site.deploiement.statut === "queued" ? "premier déploiement lancé" : "projet configuré"}
+                {site.deploiement.statut === "queued" ? "Premier déploiement" : "Configuré"}
               </small>
             ) : null}
-          </>
+          </div>
         ) : (
-          <span className="muted">Adresse inconnue</span>
+          <span className="muted">—</span>
         );
       },
     },
