@@ -383,94 +383,49 @@ export function PanneauSites({
     },
     {
       cle: "appel",
-      titre: "Dernier appel",
+      titre: "Dernière activité",
       rendu: (site) => (
-        <>
-          <span className={site.actif ? "" : "muted"}>{site.actif ? "Actif" : "En attente de visite"}</span>
-          <small>Dernier appel {displayDate(site.last_seen_at)}</small>
-        </>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <span>{site.actif ? "Actif" : "Sans activité récente"}</span>
+          <small className="muted">Dernier appel {displayDate(site.last_seen_at)}</small>
+        </div>
       ),
       triable: true,
       triActif: filtres.tri === "last_seen_at",
       sensTri: filtres.sens,
       onTri: () => onFiltres(prochainTri(filtres.tri, filtres.sens, "last_seen_at", "name")),
     },
-    { cle: "version", titre: "Version", rendu: (site) => site.template_version },
+    { cle: "version", titre: "Version", rendu: (site) => <span className="muted">{site.template_version || "—"}</span> },
     {
       cle: "acces",
-      titre: "Accès",
+      titre: "Actions",
       rendu: (site) => (
-        <>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <button className="ui-bouton-fantome" type="button" disabled={busy} onClick={() => setSiteFiche(site)}>
+            Fiche
+          </button>
+          <button className="ui-bouton-fantome" type="button" disabled={busy} onClick={() => setEdition({ site, champ: "nom", valeur: site.name })}>
+            Renommer
+          </button>
+          <button className="ui-bouton-fantome" type="button" disabled={busy} onClick={() => setEdition({ site, champ: "adresse", valeur: site.url ?? "" })}>
+            Modifier l’adresse
+          </button>
+          <button
+            className="ui-bouton-fantome"
+            type="button"
+            disabled={busy || actionEnCours !== null}
+            onClick={() => confirmer({
+              titre: `Renouveler les identifiants de « ${site.name} » ?`,
+              description: "Les anciennes clés seront révoquées. De nouvelles clés seront générées.",
+              libelleConfirmer: "Renouveler",
+              ton: "rouge",
+              action: () => renouvelerIdentifiants(site),
+            })}
+          >
+            {actionEnCours === site.id ? "…" : "Renouveler les clés"}
+          </button>
           <SelecteurSuivi id={site.id} libelle={`le site ${site.name}`} />
-          <div className={styles.actionsCellule}>
-            <button className="text-button" type="button" disabled={busy} onClick={() => setSiteFiche(site)}>
-              Fiche du site
-            </button>
-            <details className={styles.plusActions}>
-              <summary>Plus d’actions</summary>
-              <div className={styles.menuActions}>
-            {projetPossible(site) ? (
-              <button
-                className="text-button"
-                type="button"
-                disabled={busy || actionEnCours !== null}
-                onClick={() => confirmer({
-                  titre: `Créer le projet GitHub/Vercel de « ${site.name} » ?`,
-                  description: site.url
-                    ? `Le dépôt, le projet Vercel et ses accès seront créés à partir du nom du site. Son adresse publique sera remplacée par celle du projet Vercel, et ses clés techniques seront renouvelées.`
-                    : "Le dépôt, le projet Vercel et ses accès seront créés à partir du nom du site, et ses clés techniques seront renouvelées.",
-                  libelleConfirmer: "Créer le projet",
-                  action: () => creerProjet(site),
-                })}
-              >
-                {actionEnCours === site.id ? "Création du projet…" : "Créer le projet"}
-              </button>
-            ) : null}
-            {site.deploiement ? (
-              <button
-                className="ui-bouton-fantome"
-                type="button"
-                disabled={busy}
-                onClick={() => setSiteIntegrations(site)}
-                aria-label={`Voir les intégrations et déploiements de ${site.name}`}
-              >
-                Intégrations et déploiements
-              </button>
-            ) : null}
-            <button
-              className="text-button"
-              type="button"
-              disabled={busy}
-              onClick={() => setEdition({ site, champ: "nom", valeur: site.name })}
-            >
-              Renommer
-            </button>
-            <button
-              className="text-button"
-              type="button"
-              disabled={busy}
-              onClick={() => setEdition({ site, champ: "adresse", valeur: site.url ?? "" })}
-            >
-              Modifier l’adresse
-            </button>
-            <button
-              className="text-button"
-              type="button"
-              disabled={busy || actionEnCours !== null}
-              onClick={() => confirmer({
-                titre: `Renouveler les identifiants de « ${site.name} » ?`,
-                description: "Les anciennes clés seront révoquées immédiatement. Vous devrez mettre à jour le site avec les nouvelles clés affichées ensuite.",
-                libelleConfirmer: "Renouveler les clés",
-                ton: "rouge",
-                action: () => renouvelerIdentifiants(site),
-              })}
-            >
-              {actionEnCours === site.id ? "Renouvellement…" : "Renouveler les clés"}
-            </button>
-              </div>
-            </details>
-          </div>
-        </>
+        </div>
       ),
     },
   ];
