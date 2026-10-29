@@ -1488,7 +1488,7 @@ export function AdminDashboard() {
       {onglet === "commerce" && pret("commerce") && (
         <PanneauOnglet id="commerce" occupe={rafraichit}>
           <PanneauCommerce
-            boutiques={dashboard.commerce}
+            boutiques={dashboard.commerce ?? []}
             espaces={espaces.lignes}
             pagination={espaces.pagination}
             filtres={filtresEspaces}
@@ -1524,11 +1524,11 @@ export function AdminDashboard() {
       {onglet === "support" && pret("support") && (
         <PanneauOnglet id="support" occupe={rafraichit}>
           <PanneauDemandes
-            devis={dashboard.leads.lignes}
-            tickets={dashboard.tickets.lignes}
+            devis={dashboard.leads?.lignes ?? []}
+            tickets={dashboard.tickets?.lignes ?? []}
             espaces={espaces.lignes}
-            devisPagination={dashboard.leads.pagination}
-            ticketsPagination={dashboard.tickets.pagination}
+            devisPagination={dashboard.leads?.pagination ?? { page: 1, taille: 20, total: 0, pages: 0 }}
+            ticketsPagination={dashboard.tickets?.pagination ?? { page: 1, taille: 20, total: 0, pages: 0 }}
             openLeads={mesures?.open_leads ?? null}
             openTickets={mesures?.open_tickets ?? null}
             chargement={chargement}
