@@ -435,7 +435,7 @@ export function PanneauSites({
   const totalSites = pagination.total || sites.length;
   const sitesSains = sites.filter((site) => site.joignable === "joignable").length;
   const sitesAutomatises = sites.filter(
-    (site) => Boolean(site.deploiement?.vercel_project_id || site.deploiement?.github_repository),
+    (site) => Boolean(site.deploiement?.vercel_project_id && site.deploiement?.github_repository),
   ).length;
   const totalEspaces = paginationEspaces.total || espaces.length;
   const tauxEnService = sites.length > 0 ? Math.round((sitesSains / sites.length) * 100) : 0;
@@ -503,9 +503,9 @@ export function PanneauSites({
                 <Icone nom="globe" taille={17} />
               </div>
               <div className={styles.kpiContenu}>
-                <span className={styles.kpiEntete}>Total projets</span>
+                <span className={styles.kpiEntete}>Sites correspondants</span>
                 <strong className={styles.kpiValeur}>{totalSites}</strong>
-                <span className={styles.kpiNote}>Sites et vitrines clients gérés</span>
+                <span className={styles.kpiNote}>Selon les filtres appliqués</span>
               </div>
             </div>
 
@@ -529,7 +529,7 @@ export function PanneauSites({
               <div className={styles.kpiContenu}>
                 <span className={styles.kpiEntete}>Automatisés</span>
                 <strong className={styles.kpiValeur}>{sitesAutomatises}</strong>
-                <span className={styles.kpiNote}>Reliés à GitHub &amp; Vercel</span>
+                <span className={styles.kpiNote}>GitHub et Vercel · page actuelle</span>
               </div>
             </div>
 
@@ -538,9 +538,9 @@ export function PanneauSites({
                 <Icone nom="batiment" taille={17} />
               </div>
               <div className={styles.kpiContenu}>
-                <span className={styles.kpiEntete}>Espaces clients</span>
+                <span className={styles.kpiEntete}>Espaces correspondants</span>
                 <strong className={styles.kpiValeur}>{totalEspaces}</strong>
-                <span className={styles.kpiNote}>Tenants enregistrés</span>
+                <span className={styles.kpiNote}>Selon les filtres appliqués</span>
               </div>
             </div>
           </div>
