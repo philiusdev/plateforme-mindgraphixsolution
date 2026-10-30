@@ -899,6 +899,179 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
    region `role="status"`. */
 @keyframes ui-balayage { from { background-position: 130% 0; } to { background-position: -30% 0; } }
 
+/* ---------- Chargement de la console ---------- */
+
+/* Un chargement qui porte la marque, sans occuper l'ecran comme une page
+   d'attente publicitaire : le logo respire, un anneau tourne lentement, une
+   barre fine dit que la lecture avance. Aucune couleur en dur : le meme bloc
+   fonctionne en clair et en sombre par les seuls jetons. */
+.ui-chargement {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--ui-space-4);
+  min-width: 0;
+  padding: var(--ui-space-5);
+  color: var(--ink);
+  text-align: center;
+  animation: ui-chargement-entree 420ms var(--ease) both;
+}
+
+.ui-chargement--plein {
+  width: 100%;
+  min-height: 100dvh;
+}
+
+.ui-chargement--panneau {
+  min-height: clamp(280px, 46vh, 460px);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-large);
+  background:
+    radial-gradient(ellipse at 50% 12%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 60%),
+    var(--surface);
+  box-shadow: var(--carte-ombre);
+}
+
+.ui-chargement--compact {
+  min-height: 180px;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4);
+}
+
+.ui-chargement-marque {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+}
+
+.ui-chargement-halo {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 28%, transparent), transparent 68%);
+  filter: blur(2px);
+  animation: ui-chargement-halo 2.6s ease-in-out infinite;
+}
+
+.ui-chargement-medaillon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border: 1px solid var(--line-fort);
+  border-radius: 20px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ink) 6%, var(--surface-2)), var(--surface));
+  box-shadow:
+    0 10px 24px -14px color-mix(in srgb, var(--primary) 55%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.ui-chargement-medaillon::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 1px solid transparent;
+  border-top-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  border-right-color: color-mix(in srgb, var(--primary) 18%, transparent);
+  border-radius: 25px;
+  animation: ui-chargement-rotation 2.4s linear infinite;
+}
+
+.ui-chargement-logo {
+  width: 36px;
+  height: auto;
+  object-fit: contain;
+  animation: ui-chargement-respiration 2.6s ease-in-out infinite;
+}
+
+.ui-chargement-texte {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: 46ch;
+}
+
+.ui-chargement-titre {
+  margin: 0;
+  font-size: clamp(15px, 2.2vw, 18px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ui-chargement-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ui-chargement-barre {
+  position: relative;
+  width: min(220px, 72%);
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--puce);
+  background: var(--surface-3);
+}
+
+.ui-chargement-barre > span {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 45%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--primary), color-mix(in srgb, var(--primary) 60%, transparent));
+  animation: ui-chargement-barre 1.5s var(--ease) infinite;
+}
+
+.ui-chargement-detail {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@keyframes ui-chargement-entree {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ui-chargement-halo {
+  0%, 100% { opacity: 0.45; transform: scale(0.92); }
+  50% { opacity: 0.9; transform: scale(1.08); }
+}
+
+@keyframes ui-chargement-rotation {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ui-chargement-respiration {
+  0%, 100% { transform: scale(0.98); }
+  50% { transform: scale(1.03); }
+}
+
+@keyframes ui-chargement-barre {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(320%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-chargement-halo,
+  .ui-chargement-medaillon::before,
+  .ui-chargement-logo,
+  .ui-chargement-barre > span {
+    animation: none;
+  }
+}
+
 /* ---------- Pastilles ---------- */
 
 /* Deux familles de pastilles, deux lectures.

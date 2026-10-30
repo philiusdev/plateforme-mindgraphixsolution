@@ -1,94 +1,713 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 
+import { Badge, FileMessages, Tabs, type Ton } from "@/components/ui";
+import {
+  avecChemin,
+  estObjet,
+  normaliserContenuVitrine,
+  type ContenuVitrine,
+  type CreationVitrine,
+  type EtudeDeCasVitrine,
+  type MembreVitrine,
+  type OffreCarteVitrine,
+  type ProjetVitrine,
+  type ServiceVitrine,
+  type TextesVitrine,
+  type TitreHeroVitrine,
+} from "@/lib/vitrine-content";
+
+import { useFileMessages } from "./admin/etats";
 import styles from "./admin-vitrine.module.css";
+
+/**
+ * Contenu public de la vitrine MGS.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI UN EDITEUR PAR SECTIONS
+ * ---------------------------------------------------------------------------
+ * Cette route a d'abord ete un simple champ JSON. Il permettait de tout
+ * modifier, mais il demandait a l'administrateur de connaitre la forme exacte
+ * du document, ses tableaux imbriques et ses cles optionnelles. Une virgule
+ * oubliee faisait perdre la publication, et une section absente ne se voyait
+ * qu'apres avoir ouvert le site public.
+ *
+ * L'editeur garde le JSON comme onglet « avance », mais le travail courant se
+ * fait par sections : agence, hero, services, tarifs, realisations, equipe,
+ * FAQ, navigation et pied de page. Les champs sont les memes que ceux lus par
+ * le site ; aucun libelle n'est invente ici.
+ *
+ * ---------------------------------------------------------------------------
+ * CE QUE L'ECRAN NE FAIT PAS
+ * ---------------------------------------------------------------------------
+ *  - il ne publie pas a chaque frappe : le brouillon reste local jusqu'au clic
+ *    sur « Enregistrer et publier » ;
+ *  - il ne remplace pas un document par un formulaire vide : la lecture part
+ *    du contenu enregistre, complete par les valeurs publiques du site ;
+ *  - il ne perd pas les cles qu'il ne connait pas : la route fusionne le
+ *    document saisi avec l'ancien, et le JSON avance les conserve ;
+ *  - il ne pretend pas previsualiser le theme du site : l'apercu montre le
+ *    contenu et sa hierarchie, pas les couleurs ni la typographie finales.
+ */
+
+const URL_VITRINE = "/api/admin/agency/vitrine";
+const URL_MEDIA = "/api/admin/agency/vitrine/media";
+const URL_PUBLIQUE = "https://mindgraphixsolution.vercel.app/";
 
 type ReponseContenu = {
   content?: unknown;
   updated_at?: unknown;
   updated_by?: unknown;
   source?: unknown;
+  defaults?: unknown;
   error?: unknown;
 };
 
-function objet(valeur: unknown): valeur is Record<string, unknown> {
-  return Boolean(valeur && typeof valeur === "object" && !Array.isArray(valeur));
+type ChampTexte = {
+  cle: string;
+  libelle: string;
+  aide?: string;
+  zone?: boolean;
+};
+
+const CHAMPS_HERO: ChampTexte[] = [
+  { cle: "heroEyebrow", libelle: "Sur-titre du hero" },
+  { cle: "heroIntro", libelle: "Introduction du hero", zone: true },
+  { cle: "heroWorkLink", libelle: "Lien « découvrir le travail »" },
+  { cle: "heroContactLink", libelle: "Lien « parler du projet »" },
+  { cle: "heroPrimaryCta", libelle: "Bouton principal" },
+  { cle: "heroServiceLink", libelle: "Raccourci « services »" },
+  { cle: "heroMethodLink", libelle: "Raccourci « méthode »" },
+  { cle: "heroAgencyLink", libelle: "Raccourci « agence »" },
+  { cle: "heroRingLabel", libelle: "Libellé de l’anneau" },
+  { cle: "heroResponse", libelle: "Promesse de réponse", zone: true },
+  { cle: "heroSignature", libelle: "Signature", aide: "Le texte {city} est remplacé par la ville de l’agence." },
+  { cle: "manifestePhrase", libelle: "Phrase du manifeste", zone: true },
+  { cle: "manifesteReponse", libelle: "Réponse du manifeste" },
+];
+
+const CHAMPS_TARIFS: ChampTexte[] = [
+  { cle: "tariffsEyebrow", libelle: "Sur-titre des tarifs" },
+  { cle: "tariffsTitle", libelle: "Titre des tarifs", zone: true },
+  { cle: "tariffsIntro", libelle: "Introduction des tarifs", zone: true },
+  { cle: "tariffsCreateLabel", libelle: "Libellé « création »" },
+  { cle: "tariffsIncludedLabel", libelle: "Libellé « incluse »" },
+  { cle: "tariffsMonthLabel", libelle: "Libellé du mois" },
+  { cle: "tariffsTalkLabel", libelle: "Bouton « parler du projet »" },
+  { cle: "tariffsNoneLabel", libelle: "Aucune formule publiée", zone: true },
+  { cle: "tariffsUnavailableLabel", libelle: "Tarifs indisponibles", zone: true },
+  { cle: "tariffsMoreLabel", libelle: "Autres formules", zone: true },
+  { cle: "tariffsDetails", libelle: "Détails sous les tarifs", zone: true },
+];
+
+const CHAMPS_NAVIGATION: ChampTexte[] = [
+  { cle: "navigationClient", libelle: "Lien « se connecter »" },
+  { cle: "navigationEspaceClient", libelle: "Lien « espace client »" },
+  { cle: "navigationMenu", libelle: "Bouton du menu" },
+  { cle: "navigationClose", libelle: "Bouton de fermeture" },
+  { cle: "navigationDialogTitle", libelle: "Titre du menu plein écran" },
+];
+
+const CHAMPS_CONTACT: ChampTexte[] = [
+  { cle: "contactEyebrow", libelle: "Sur-titre du contact" },
+  { cle: "contactTitle", libelle: "Titre du contact" },
+  { cle: "contactIntro", libelle: "Introduction du contact", zone: true },
+  { cle: "contactEyebrowOld", libelle: "Ancien sur-titre du contact" },
+  { cle: "contactTitleOld", libelle: "Ancien titre du contact" },
+  { cle: "contactIntroOld", libelle: "Ancienne introduction du contact", zone: true },
+  { cle: "contactPhoneLabel", libelle: "Libellé téléphone" },
+  { cle: "contactEmailLabel", libelle: "Libellé e-mail" },
+  { cle: "contactAddressLabel", libelle: "Libellé adresse" },
+  { cle: "contactHoursLabel", libelle: "Libellé horaires" },
+  { cle: "contactWhatsAppLabel", libelle: "Libellé WhatsApp" },
+  { cle: "contactTitre", libelle: "Titre de la section contact" },
+  { cle: "contactTexte", libelle: "Texte de la section contact", zone: true },
+  { cle: "contactLabelWhatsApp", libelle: "Libellé WhatsApp (section)" },
+  { cle: "contactLabelAdresse", libelle: "Libellé adresse (section)" },
+  { cle: "contactAdresseValeur", libelle: "Adresse affichée" },
+  { cle: "contactLabelSuivre", libelle: "Libellé « suivre »" },
+  { cle: "contactBriefTitle", libelle: "Titre de la carte brief" },
+  { cle: "contactBriefIntro", libelle: "Introduction de la carte brief", zone: true },
+  { cle: "contactBriefButton", libelle: "Bouton de la carte brief" },
+  { cle: "contactBriefNote", libelle: "Note de la carte brief", zone: true },
+  { cle: "contactBriefSeparator", libelle: "Séparateur du brief" },
+  { cle: "contactBriefWhatsApp", libelle: "Lien WhatsApp du brief" },
+];
+
+const CHAMPS_PIED: ChampTexte[] = [
+  { cle: "footerAddress", libelle: "Titre « adresse » du pied" },
+  { cle: "footerHours", libelle: "Titre « horaires » du pied" },
+  { cle: "footerContact", libelle: "Titre « contact » du pied" },
+  { cle: "footerSocial", libelle: "Titre « réseaux » du pied" },
+  { cle: "piedAppel", libelle: "Appel du pied de page" },
+  { cle: "piedDroits", libelle: "Mention des droits" },
+];
+
+const CHAMPS_CTA: ChampTexte[] = [
+  { cle: "ctaEyebrow", libelle: "Sur-titre de l’appel final" },
+  { cle: "ctaTitle", libelle: "Titre de l’appel final" },
+  { cle: "ctaIntro", libelle: "Introduction de l’appel final", zone: true },
+  { cle: "ctaPrimary", libelle: "Bouton principal de l’appel final" },
+  { cle: "ctaSecondary", libelle: "Bouton secondaire de l’appel final" },
+];
+
+const GROUPES_AUTRES_TEXTES: { titre: string; description?: string; champs: ChampTexte[] }[] = [
+  {
+    titre: "Services",
+    champs: [
+      { cle: "servicesEyebrow", libelle: "Sur-titre" },
+      { cle: "servicesTitle", libelle: "Titre", zone: true },
+      { cle: "servicesIntro", libelle: "Introduction", zone: true },
+      { cle: "servicesMore", libelle: "Lien « en savoir plus »" },
+      { cle: "servicesDevis", libelle: "Bouton « demander un devis »" },
+      { cle: "servicesEyebrowOld", libelle: "Ancien sur-titre" },
+      { cle: "servicesTitleOld", libelle: "Ancien titre" },
+      { cle: "servicesIntroOld", libelle: "Ancienne introduction", zone: true },
+    ],
+  },
+  {
+    titre: "Réalisations",
+    champs: [
+      { cle: "projectsEyebrow", libelle: "Sur-titre" },
+      { cle: "projectsTitle", libelle: "Titre" },
+      { cle: "projectsIntro", libelle: "Introduction", zone: true },
+      { cle: "projectsTitleOld", libelle: "Ancien titre" },
+      { cle: "projectsIntroOld", libelle: "Ancienne introduction", zone: true },
+      { cle: "portfolioLabel", libelle: "Lien portfolio" },
+      { cle: "creationsTitle", libelle: "Titre des créations" },
+      { cle: "creationsIntro", libelle: "Introduction des créations", zone: true },
+      { cle: "creationsVoir", libelle: "Lien « voir le projet »" },
+    ],
+  },
+  {
+    titre: "Méthode",
+    champs: [
+      { cle: "methodEyebrow", libelle: "Sur-titre" },
+      { cle: "methodTitle", libelle: "Titre" },
+      { cle: "methodIntro", libelle: "Introduction", zone: true },
+      { cle: "methodEyebrowOld", libelle: "Ancien sur-titre" },
+      { cle: "methodTitleOld", libelle: "Ancien titre" },
+      { cle: "methodeTitle", libelle: "Titre de la méthode" },
+    ],
+  },
+  {
+    titre: "Agence",
+    champs: [
+      { cle: "agencyEyebrow", libelle: "Sur-titre" },
+      { cle: "agencyTitle", libelle: "Titre" },
+      { cle: "agencyIntro", libelle: "Introduction", zone: true },
+      { cle: "agencyEyebrowOld", libelle: "Ancien sur-titre" },
+      { cle: "agencyTitleOld", libelle: "Ancien titre" },
+      { cle: "agencyIntroOld", libelle: "Ancienne introduction", zone: true },
+      { cle: "agenceTitre", libelle: "Titre de la section agence" },
+      { cle: "agenceTexte", libelle: "Premier paragraphe", zone: true },
+      { cle: "agenceTexteSuite", libelle: "Second paragraphe", zone: true },
+      { cle: "agenceRepereBase", libelle: "Repère « basée à »" },
+      { cle: "agenceRepereBaseValeur", libelle: "Valeur « basée à »" },
+      { cle: "agenceRepereClients", libelle: "Repère « clients »" },
+      { cle: "agenceRepereClientsValeur", libelle: "Valeur « clients »" },
+      { cle: "agenceRepereFondateur", libelle: "Repère « fondateurs »" },
+      { cle: "agenceRepereFondateurValeur", libelle: "Valeur « fondateurs »" },
+    ],
+  },
+  {
+    titre: "FAQ",
+    champs: [
+      { cle: "faqEyebrow", libelle: "Sur-titre" },
+      { cle: "faqTitle", libelle: "Titre" },
+      { cle: "faqEyebrowOld", libelle: "Ancien sur-titre" },
+      { cle: "faqTitleOld", libelle: "Ancien titre" },
+      { cle: "questionsTitle", libelle: "Titre de la section questions" },
+    ],
+  },
+  {
+    titre: "Confiance, avantages et conseils",
+    champs: [
+      { cle: "trustEyebrow", libelle: "Sur-titre « ils nous font confiance »" },
+      { cle: "trustIntro", libelle: "Introduction « ils nous font confiance »", zone: true },
+      { cle: "trustClientsLabel", libelle: "Libellé « nos clients »" },
+      { cle: "advantagesEyebrow", libelle: "Sur-titre des avantages" },
+      { cle: "advantagesTitle", libelle: "Titre des avantages" },
+      { cle: "advantagesIntro", libelle: "Introduction des avantages", zone: true },
+      { cle: "tipsEyebrow", libelle: "Sur-titre des conseils" },
+      { cle: "tipsTitle", libelle: "Titre des conseils" },
+      { cle: "tipsIntro", libelle: "Introduction des conseils", zone: true },
+      { cle: "detailsEyebrow", libelle: "Sur-titre du détail" },
+      { cle: "detailsTitle", libelle: "Titre du détail" },
+      { cle: "detailsIntro", libelle: "Introduction du détail", zone: true },
+    ],
+  },
+];
+
+function texteDe(textes: TextesVitrine, cle: string): string {
+  const valeur = textes[cle];
+  return typeof valeur === "string" ? valeur : "";
 }
 
-export function AdminVitrine() {
-  const [json, setJson] = useState("");
-  const [chargement, setChargement] = useState(true);
-  const [enregistrement, setEnregistrement] = useState(false);
-  const [envoi, setEnvoi] = useState(false);
-  const [urlImage, setUrlImage] = useState("");
-  const [info, setInfo] = useState<string | null>(null);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [source, setSource] = useState<string | null>(null);
+function formaterPrix(prix: number): string {
+  return `${new Intl.NumberFormat("fr-FR").format(prix)} FCFA`;
+}
 
-  async function relire() {
-    setChargement(true);
-    setErreur(null);
-    try {
-      const response = await fetch("/api/admin/agency/vitrine", { cache: "no-store" });
-      const resultat = await response.json().catch(() => null) as ReponseContenu | null;
-      if (!response.ok || !objet(resultat?.content)) {
-        setErreur(typeof resultat?.error === "string"
-          ? resultat.error
-          : "Le contenu actuel de la vitrine n’a pas pu être chargé.");
-        return;
-      }
-      setJson(JSON.stringify(resultat.content, null, 2));
-      setSource(resultat.source === "enregistre" ? "Contenu publié enregistré" : "Valeurs actuelles du site");
-      setInfo(null);
-    } catch {
-      setErreur("La vitrine n’a pas pu être jointe. Vérifiez la connexion puis réessayez.");
-    } finally {
-      setChargement(false);
-    }
+function Champ({
+  libelle,
+  valeur,
+  onChange,
+  aide,
+  zone = false,
+  type = "text",
+  placeholder,
+}: {
+  libelle: string;
+  valeur: string;
+  onChange: (valeur: string) => void;
+  aide?: string;
+  zone?: boolean;
+  type?: "text" | "email" | "url" | "number";
+  placeholder?: string;
+}) {
+  const id = useId();
+  const aideId = `${id}-aide`;
+  return (
+    <label className={styles.champ} htmlFor={id}>
+      <span>{libelle}</span>
+      {zone ? (
+        <textarea
+          id={id}
+          rows={3}
+          value={valeur}
+          placeholder={placeholder}
+          aria-describedby={aide ? aideId : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <input
+          id={id}
+          type={type}
+          value={valeur}
+          placeholder={placeholder}
+          aria-describedby={aide ? aideId : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+      {aide ? (
+        <small id={aideId} className="muted">
+          {aide}
+        </small>
+      ) : null}
+    </label>
+  );
+}
+
+function ChampNombre({
+  libelle,
+  valeur,
+  onChange,
+  aide,
+}: {
+  libelle: string;
+  valeur: number;
+  onChange: (valeur: number) => void;
+  aide?: string;
+}) {
+  return (
+    <Champ
+      libelle={libelle}
+      type="number"
+      valeur={String(valeur)}
+      aide={aide}
+      onChange={(texte) => {
+        const nombre = Number(texte);
+        onChange(texte.trim() === "" || !Number.isFinite(nombre) ? 0 : Math.max(0, nombre));
+      }}
+    />
+  );
+}
+
+function ListeChaines({
+  libelle,
+  valeurs,
+  onChange,
+  ajout = "Ajouter une ligne",
+  aide,
+}: {
+  libelle: string;
+  valeurs: string[];
+  onChange: (valeurs: string[]) => void;
+  ajout?: string;
+  aide?: string;
+}) {
+  return (
+    <div className={`stack ${styles.listeChaines}`}>
+      <div className={styles.enteteSousListe}>
+        <span>{libelle}</span>
+        <button className="text-button" type="button" onClick={() => onChange([...valeurs, ""])}>
+          {ajout}
+        </button>
+      </div>
+      {valeurs.length === 0 ? <p className="muted">Aucune valeur.</p> : null}
+      {valeurs.map((valeur, index) => (
+        <div className={styles.ligneChaine} key={index}>
+          <input
+            value={valeur}
+            onChange={(event) =>
+              onChange(valeurs.map((element, position) => (position === index ? event.target.value : element)))
+            }
+          />
+          <button
+            className="text-button danger"
+            type="button"
+            onClick={() => onChange(valeurs.filter((_, position) => position !== index))}
+          >
+            Retirer
+          </button>
+        </div>
+      ))}
+      {aide ? <small className="muted">{aide}</small> : null}
+    </div>
+  );
+}
+
+function BlocListe<T>({
+  titre,
+  description,
+  elements,
+  onChange,
+  creer,
+  rendu,
+  libelleAjout,
+}: {
+  titre: string;
+  description?: string;
+  elements: T[];
+  onChange: (elements: T[]) => void;
+  creer: () => T;
+  rendu: (element: T, index: number, changer: (patch: Partial<T>) => void) => ReactNode;
+  libelleAjout: string;
+}) {
+  function deplacer(index: number, direction: -1 | 1) {
+    const cible = index + direction;
+    if (cible < 0 || cible >= elements.length) return;
+    const copie = elements.slice();
+    [copie[index], copie[cible]] = [copie[cible], copie[index]];
+    onChange(copie);
   }
 
-  useEffect(() => {
-    const initialisation = window.setTimeout(() => void relire(), 0);
-    return () => window.clearTimeout(initialisation);
-  }, []);
+  return (
+    <section className="panel-subsection">
+      <div className={styles.enteteListe}>
+        <div>
+          <h4>{titre}</h4>
+          {description ? <p className="muted">{description}</p> : null}
+        </div>
+        <button type="button" onClick={() => onChange([...elements, creer()])}>
+          + {libelleAjout}
+        </button>
+      </div>
 
-  async function enregistrer() {
-    setEnregistrement(true);
-    setErreur(null);
-    setInfo(null);
-    let content: unknown;
+      {elements.length === 0 ? <p className="muted">Aucun élément.</p> : null}
+
+      {elements.map((element, index) => (
+        <article className={styles.fiche} key={index}>
+          <div className={styles.ficheActions}>
+            <span className={styles.ficheNumero}>{index + 1}</span>
+            <div className="actions">
+              <button
+                className="text-button"
+                type="button"
+                disabled={index === 0}
+                onClick={() => deplacer(index, -1)}
+              >
+                Monter
+              </button>
+              <button
+                className="text-button"
+                type="button"
+                disabled={index === elements.length - 1}
+                onClick={() => deplacer(index, 1)}
+              >
+                Descendre
+              </button>
+              <button
+                className="text-button danger"
+                type="button"
+                onClick={() => onChange(elements.filter((_, position) => position !== index))}
+              >
+                Supprimer
+              </button>
+            </div>
+          </div>
+          <div className="stack">
+            {rendu(element, index, (patch) =>
+              onChange(elements.map((courant, position) => (position === index ? { ...courant, ...patch } : courant))),
+            )}
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function GroupeTextes({
+  textes,
+  champs,
+  onChange,
+}: {
+  textes: TextesVitrine;
+  champs: ChampTexte[];
+  onChange: (cle: string, valeur: string) => void;
+}) {
+  return (
+    <>
+      {champs.map((champ) => (
+        <Champ
+          key={champ.cle}
+          libelle={champ.libelle}
+          valeur={texteDe(textes, champ.cle)}
+          aide={champ.aide}
+          zone={champ.zone}
+          onChange={(valeur) => onChange(champ.cle, valeur)}
+        />
+      ))}
+    </>
+  );
+}
+
+function Section({
+  titre,
+  description,
+  children,
+}: {
+  titre: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="panel-subsection">
+      <div>
+        <h4>{titre}</h4>
+        {description ? <p className="muted">{description}</p> : null}
+      </div>
+      <div className="stack">{children}</div>
+    </section>
+  );
+}
+
+function EditeurJson({
+  contenu,
+  onAppliquer,
+}: {
+  contenu: ContenuVitrine;
+  onAppliquer: (contenu: ContenuVitrine) => void;
+}) {
+  const [texte, setTexte] = useState(() => JSON.stringify(contenu, null, 2));
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  function appliquer() {
+    let brut: unknown;
     try {
-      content = JSON.parse(json);
+      brut = JSON.parse(texte);
     } catch {
-      setErreur("Le document contient une erreur JSON. Corrigez-la avant de publier.");
-      setEnregistrement(false);
+      setErreur("Le document contient une erreur JSON. Corrigez-la avant de l’appliquer.");
       return;
     }
-    if (!objet(content)) {
+    if (!estObjet(brut)) {
       setErreur("Le document complet doit être un objet JSON.");
-      setEnregistrement(false);
       return;
     }
+    setErreur(null);
+    onAppliquer(normaliserContenuVitrine(brut));
+  }
 
-    try {
-      const response = await fetch("/api/admin/agency/vitrine", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ content }),
-      });
-      const resultat = await response.json().catch(() => null);
-      if (!response.ok || resultat?.ok !== true) {
-        setErreur(typeof resultat?.error === "string" ? resultat.error : "Le contenu n’a pas été publié.");
-        return;
-      }
-      setSource("Contenu publié enregistré");
-      setInfo("Le contenu est enregistré. Le site public le récupérera sous 30 secondes.");
-    } catch {
-      setErreur("L’enregistrement a échoué. Vérifiez la connexion avant de réessayer.");
-    } finally {
-      setEnregistrement(false);
-    }
+  return (
+    <div className="stack">
+      <p className="muted">
+        Le JSON brut reste disponible pour les modifications ponctuelles. Il conserve toutes les
+        sections et les clés inconnues. « Appliquer » met le document dans le brouillon ; il faut
+        ensuite cliquer sur « Enregistrer et publier ».
+      </p>
+      {erreur ? (
+        <p className="notice warning" role="alert">
+          {erreur}
+        </p>
+      ) : null}
+      <label className={styles.editeur} htmlFor="vitrine-json">
+        <span>Document de contenu (JSON)</span>
+        <textarea
+          id="vitrine-json"
+          rows={28}
+          spellCheck={false}
+          value={texte}
+          onChange={(event) => setTexte(event.target.value)}
+        />
+      </label>
+      <div className="actions">
+        <button type="button" onClick={appliquer}>
+          Appliquer au brouillon
+        </button>
+        <button
+          className="text-button"
+          type="button"
+          onClick={() => {
+            try {
+              setTexte(JSON.stringify(JSON.parse(texte), null, 2));
+              setErreur(null);
+            } catch {
+              setErreur("Le document contient une erreur JSON : il ne peut pas être formaté.");
+            }
+          }}
+        >
+          Formater
+        </button>
+        <button className="text-button" type="button" onClick={() => setTexte(JSON.stringify(contenu, null, 2))}>
+          Recharger le brouillon
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ApercuVitrine({ contenu }: { contenu: ContenuVitrine }) {
+  const titre = contenu.textes.heroTitle;
+  return (
+    <div className={styles.apercu}>
+      <p className="muted">
+        Aperçu de contenu, pas du thème : la mise en page reprend la hiérarchie des sections, les
+        couleurs et la typographie finales restent celles du site.
+      </p>
+
+      <div className={styles.apercuCadre}>
+        <header className={styles.apercuEntete}>
+          <strong>{contenu.agency.short || contenu.agency.name}</strong>
+          <nav aria-label="Navigation de l’aperçu">
+            {contenu.navigation.slice(0, 6).map((lien) => (
+              <span key={`${lien.label}-${lien.href}`}>{lien.label}</span>
+            ))}
+          </nav>
+        </header>
+
+        <section className={styles.apercuHero}>
+          <p className="eyebrow">{texteDe(contenu.textes, "heroEyebrow")}</p>
+          <h2>
+            {titre.length === 0
+              ? "Titre du hero à compléter"
+              : titre.map((ligne, index) => (
+                  <span className={ligne.accent ? styles.apercuAccent : undefined} key={index}>
+                    {ligne.texte}{" "}
+                  </span>
+                ))}
+          </h2>
+          <p>{texteDe(contenu.textes, "heroIntro")}</p>
+          <div className={styles.apercuActions}>
+            <span className={styles.apercuBouton}>{texteDe(contenu.textes, "heroPrimaryCta") || "Démarrer"}</span>
+            <span className={styles.apercuLien}>{texteDe(contenu.textes, "heroWorkLink")}</span>
+          </div>
+        </section>
+
+        <section className={styles.apercuSection}>
+          <p className="eyebrow">{texteDe(contenu.textes, "servicesEyebrow")}</p>
+          <h3>{texteDe(contenu.textes, "servicesTitle") || "Services"}</h3>
+          <div className={styles.apercuGrille}>
+            {contenu.offresCartes.length > 0
+              ? contenu.offresCartes.map((carte) => (
+                  <article className={styles.apercuCarte} key={carte.id || carte.titre}>
+                    <h4>{carte.titre}</h4>
+                    <p>{carte.description}</p>
+                    <ul>
+                      {carte.prestations.slice(0, 3).map((prestation) => (
+                        <li key={prestation}>{prestation}</li>
+                      ))}
+                    </ul>
+                    {carte.offres[0] ? <strong>à partir de {formaterPrix(carte.offres[0].prix)}</strong> : null}
+                  </article>
+                ))
+              : contenu.services.map((service) => (
+                  <article className={styles.apercuCarte} key={service.id || service.title}>
+                    <h4>{service.title}</h4>
+                    <p>{service.description}</p>
+                    <strong>{formaterPrix(service.fromPrice)}</strong>
+                  </article>
+                ))}
+          </div>
+        </section>
+
+        <section className={styles.apercuSection}>
+          <p className="eyebrow">{texteDe(contenu.textes, "projectsEyebrow")}</p>
+          <h3>{texteDe(contenu.textes, "projectsTitle") || "Réalisations"}</h3>
+          <div className={styles.apercuGrille}>
+            {contenu.projects.slice(0, 4).map((projet) => (
+              <article className={styles.apercuCarte} key={projet.slug || projet.title}>
+                <h4>{projet.title}</h4>
+                <p>{projet.description}</p>
+                <small>{projet.category}</small>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.apercuSection}>
+          <p className="eyebrow">{texteDe(contenu.textes, "agencyEyebrow")}</p>
+          <h3>{texteDe(contenu.textes, "agencyTitle") || "Équipe"}</h3>
+          <div className={styles.apercuGrille}>
+            {contenu.team.map((membre) => (
+              <article className={styles.apercuCarte} key={membre.name}>
+                <h4>{membre.name}</h4>
+                <p>{membre.role}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.apercuSection}>
+          <p className="eyebrow">{texteDe(contenu.textes, "faqEyebrow")}</p>
+          <h3>{texteDe(contenu.textes, "faqTitle") || "Questions"}</h3>
+          <ul className={styles.apercuFaq}>
+            {contenu.faqs.slice(0, 5).map((faq) => (
+              <li key={faq.q}>{faq.q}</li>
+            ))}
+          </ul>
+        </section>
+
+        <footer className={styles.apercuPied}>
+          <span>{contenu.agency.name}</span>
+          <span>{contenu.agency.address}</span>
+          <span>{contenu.agency.phone}</span>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function EditeurVitrine({
+  contenu,
+  modifie,
+  enregistrement,
+  onEnregistrer,
+  onRetablir,
+  onMessage,
+  maj,
+}: {
+  contenu: ContenuVitrine;
+  modifie: boolean;
+  enregistrement: boolean;
+  onEnregistrer: () => void;
+  onRetablir: () => void;
+  onMessage: (ton: Ton, texte: string) => void;
+  maj: (chemin: readonly (string | number)[], valeur: unknown) => void;
+}) {
+  const [onglet, setOnglet] = useState("agence");
+  const [urlImage, setUrlImage] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+
+  function changerTexte(cle: string, valeur: string) {
+    maj(["textes", cle], valeur);
   }
 
   async function envoyerImage(event: ChangeEvent<HTMLInputElement>) {
@@ -97,21 +716,22 @@ export function AdminVitrine() {
     if (!fichier) return;
 
     setEnvoi(true);
-    setErreur(null);
-    setInfo(null);
     const donnees = new FormData();
     donnees.set("fichier", fichier);
     try {
-      const response = await fetch("/api/admin/agency/vitrine/media", { method: "POST", body: donnees });
+      const response = await fetch(URL_MEDIA, { method: "POST", body: donnees });
       const resultat = await response.json().catch(() => null);
       if (!response.ok || typeof resultat?.url !== "string") {
-        setErreur(typeof resultat?.error === "string" ? resultat.error : "L’image n’a pas été envoyée.");
+        onMessage(
+          "rouge",
+          typeof resultat?.error === "string" ? resultat.error : "L’image n’a pas été envoyée.",
+        );
         return;
       }
       setUrlImage(resultat.url);
-      setInfo("Image envoyée. Copiez son URL dans projects[].caseStudy.cover, puis publiez le document.");
+      onMessage("vert", "Image envoyée. Copiez son URL dans le champ image ou couverture voulu.");
     } catch {
-      setErreur("L’envoi de l’image a échoué. Vérifiez la connexion puis réessayez.");
+      onMessage("rouge", "L’envoi de l’image a échoué. Vérifiez la connexion puis réessayez.");
     } finally {
       setEnvoi(false);
     }
@@ -120,9 +740,638 @@ export function AdminVitrine() {
   async function copierUrl() {
     try {
       await navigator.clipboard.writeText(urlImage);
-      setInfo("URL de l’image copiée.");
+      onMessage("vert", "URL de l’image copiée.");
     } catch {
-      setErreur("La copie automatique est refusée par le navigateur. Sélectionnez et copiez l’URL.");
+      onMessage("orange", "La copie automatique est refusée par le navigateur. Sélectionnez et copiez l’URL.");
+    }
+  }
+
+  const titreHeroValide = contenu.textes.heroTitle.some((ligne) => ligne.texte.trim().length > 0);
+
+  const onglets = [
+    {
+      id: "agence",
+      label: "Agence",
+      content: (
+        <div className="stack">
+          <p className="muted">
+            Ces coordonnées sont celles affichées sur le site public. L’identité de facturation
+            (nom légal, WhatsApp des devis) reste réglée dans « Mon agence ».
+          </p>
+          <Section titre="Identité" description="Nom, ville, coordonnées et domaine public.">
+            <Champ libelle="Nom complet" valeur={contenu.agency.name} onChange={(valeur) => maj(["agency", "name"], valeur)} />
+            <Champ libelle="Nom court" valeur={contenu.agency.short} onChange={(valeur) => maj(["agency", "short"], valeur)} />
+            <Champ libelle="Ville" valeur={contenu.agency.city} onChange={(valeur) => maj(["agency", "city"], valeur)} />
+            <Champ libelle="Pays" valeur={contenu.agency.country} onChange={(valeur) => maj(["agency", "country"], valeur)} />
+            <Champ libelle="E-mail public" type="email" valeur={contenu.agency.email} onChange={(valeur) => maj(["agency", "email"], valeur)} />
+            <Champ libelle="Téléphone public" valeur={contenu.agency.phone} onChange={(valeur) => maj(["agency", "phone"], valeur)} />
+            <Champ libelle="Adresse" valeur={contenu.agency.address} onChange={(valeur) => maj(["agency", "address"], valeur)} />
+            <Champ libelle="Horaires" valeur={contenu.agency.hours} onChange={(valeur) => maj(["agency", "hours"], valeur)} />
+            <Champ libelle="Domaine" valeur={contenu.agency.domain} onChange={(valeur) => maj(["agency", "domain"], valeur)} />
+          </Section>
+          <Section titre="Réseaux sociaux" description="Laissez vide ou « # » pour masquer un réseau.">
+            <Champ libelle="Facebook" type="url" valeur={contenu.agency.social.facebook} onChange={(valeur) => maj(["agency", "social", "facebook"], valeur)} />
+            <Champ libelle="Instagram" type="url" valeur={contenu.agency.social.instagram} onChange={(valeur) => maj(["agency", "social", "instagram"], valeur)} />
+            <Champ libelle="LinkedIn" type="url" valeur={contenu.agency.social.linkedin} onChange={(valeur) => maj(["agency", "social", "linkedin"], valeur)} />
+            <Champ libelle="X (Twitter)" type="url" valeur={contenu.agency.social.x} onChange={(valeur) => maj(["agency", "social", "x"], valeur)} />
+          </Section>
+        </div>
+      ),
+    },
+    {
+      id: "hero",
+      label: "Hero",
+      content: (
+        <div className="stack">
+          <BlocListe
+            titre="Titre du hero"
+            description="Chaque ligne est un fragment du grand titre. Une ligne accentuée reçoit la couleur du site."
+            elements={contenu.textes.heroTitle}
+            onChange={(lignes) => maj(["textes", "heroTitle"], lignes)}
+            creer={() => ({ texte: "", accent: false })}
+            libelleAjout="une ligne"
+            rendu={(ligne: TitreHeroVitrine, _index, changer) => (
+              <>
+                <Champ libelle="Texte" valeur={ligne.texte} onChange={(valeur) => changer({ texte: valeur })} />
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={ligne.accent === true}
+                    onChange={(event) => changer({ accent: event.target.checked })}
+                  />
+                  Ligne accentuée
+                </label>
+              </>
+            )}
+          />
+          <Section titre="Textes du hero" description="Les liens et promesses affichés sous le titre.">
+            <GroupeTextes textes={contenu.textes} champs={CHAMPS_HERO} onChange={changerTexte} />
+          </Section>
+        </div>
+      ),
+    },
+    {
+      id: "services",
+      label: "Services",
+      content: (
+        <div className="stack">
+          <BlocListe
+            titre="Catalogue de services"
+            description="Les prestations présentées dans la section services et dans l’espace agence."
+            elements={contenu.services}
+            onChange={(services) => maj(["services"], services)}
+            creer={() => ({ id: "", title: "", tagline: "", description: "", features: [], fromPrice: 0 })}
+            libelleAjout="un service"
+            rendu={(service: ServiceVitrine, _index, changer) => (
+              <>
+                <Champ libelle="Identifiant" valeur={service.id} onChange={(valeur) => changer({ id: valeur })} aide="Minuscules, chiffres, tiret et souligné." />
+                <Champ libelle="Titre" valeur={service.title} onChange={(valeur) => changer({ title: valeur })} />
+                <Champ libelle="Accroche" valeur={service.tagline} onChange={(valeur) => changer({ tagline: valeur })} />
+                <Champ libelle="Description" zone valeur={service.description} onChange={(valeur) => changer({ description: valeur })} />
+                <ChampNombre libelle="Prix de départ (FCFA)" valeur={service.fromPrice} onChange={(valeur) => changer({ fromPrice: valeur })} />
+                <ListeChaines libelle="Points forts" valeurs={service.features} onChange={(features) => changer({ features })} />
+              </>
+            )}
+          />
+
+          <BlocListe
+            titre="Cartes métiers"
+            description="Les trois grandes cartes de l’accueil, avec leurs prestations et leurs prix de départ."
+            elements={contenu.offresCartes}
+            onChange={(cartes) => maj(["offresCartes"], cartes)}
+            creer={(): OffreCarteVitrine => ({
+              id: "",
+              titre: "",
+              description: "",
+              prestations: [],
+              offres: [],
+              dessin: "navigateur",
+              preset: "",
+            })}
+            libelleAjout="une carte"
+            rendu={(carte: OffreCarteVitrine, _index, changer) => (
+              <>
+                <Champ libelle="Identifiant" valeur={carte.id} onChange={(valeur) => changer({ id: valeur })} />
+                <Champ libelle="Titre" valeur={carte.titre} onChange={(valeur) => changer({ titre: valeur })} />
+                <Champ libelle="Description" zone valeur={carte.description} onChange={(valeur) => changer({ description: valeur })} />
+                <ListeChaines libelle="Prestations" valeurs={carte.prestations} onChange={(prestations) => changer({ prestations })} />
+                <label className={styles.champ}>
+                  <span>Dessin</span>
+                  <select
+                    value={carte.dessin}
+                    onChange={(event) => changer({ dessin: event.target.value as OffreCarteVitrine["dessin"] })}
+                  >
+                    <option value="navigateur">Navigateur</option>
+                    <option value="application">Application</option>
+                    <option value="affiches">Affiches</option>
+                  </select>
+                </label>
+                <Champ libelle="Preset du brief" valeur={carte.preset} onChange={(valeur) => changer({ preset: valeur })} />
+                <BlocListe
+                  titre="Offres chiffrées"
+                  elements={carte.offres}
+                  onChange={(offres) => changer({ offres })}
+                  creer={() => ({ label: "", prix: 0 })}
+                  libelleAjout="une offre"
+                  rendu={(offre, _position, changerOffre) => (
+                    <>
+                      <Champ libelle="Libellé" valeur={offre.label} onChange={(valeur) => changerOffre({ label: valeur })} />
+                      <ChampNombre libelle="Prix (FCFA)" valeur={offre.prix} onChange={(valeur) => changerOffre({ prix: valeur })} />
+                    </>
+                  )}
+                />
+              </>
+            )}
+          />
+
+          <BlocListe
+            titre="Étapes de la méthode"
+            description="Les quatre étapes vécues par le client."
+            elements={contenu.etapesProjet}
+            onChange={(etapes) => maj(["etapesProjet"], etapes)}
+            creer={() => ({ num: "", title: "", description: "" })}
+            libelleAjout="une étape"
+            rendu={(etape, _index, changer) => (
+              <>
+                <Champ libelle="Numéro" valeur={etape.num} onChange={(valeur) => changer({ num: valeur })} />
+                <Champ libelle="Titre" valeur={etape.title} onChange={(valeur) => changer({ title: valeur })} />
+                <Champ libelle="Description" zone valeur={etape.description} onChange={(valeur) => changer({ description: valeur })} />
+              </>
+            )}
+          />
+
+          <BlocListe
+            titre="Processus interne"
+            description="Les jalons du travail de l’agence (analyse, design, développement)."
+            elements={contenu.processSteps}
+            onChange={(etapes) => maj(["processSteps"], etapes)}
+            creer={() => ({ num: "", title: "", desc: "" })}
+            libelleAjout="un jalon"
+            rendu={(etape, _index, changer) => (
+              <>
+                <Champ libelle="Numéro" valeur={etape.num} onChange={(valeur) => changer({ num: valeur })} />
+                <Champ libelle="Titre" valeur={etape.title} onChange={(valeur) => changer({ title: valeur })} />
+                <Champ libelle="Description" zone valeur={etape.desc} onChange={(valeur) => changer({ desc: valeur })} />
+              </>
+            )}
+          />
+
+          <BlocListe
+            titre="Conseils"
+            description="Les onglets « bien démarrer » de la page d’accueil."
+            elements={contenu.conseils}
+            onChange={(conseils) => maj(["conseils"], conseils)}
+            creer={() => ({ id: "", label: "", title: "", description: "", points: [] })}
+            libelleAjout="un conseil"
+            rendu={(conseil, _index, changer) => (
+              <>
+                <Champ libelle="Identifiant" valeur={conseil.id} onChange={(valeur) => changer({ id: valeur })} />
+                <Champ libelle="Étiquette" valeur={conseil.label} onChange={(valeur) => changer({ label: valeur })} />
+                <Champ libelle="Titre" valeur={conseil.title} onChange={(valeur) => changer({ title: valeur })} />
+                <Champ libelle="Description" zone valeur={conseil.description} onChange={(valeur) => changer({ description: valeur })} />
+                <ListeChaines libelle="Points" valeurs={conseil.points} onChange={(points) => changer({ points })} />
+              </>
+            )}
+          />
+        </div>
+      ),
+    },
+    {
+      id: "tarifs",
+      label: "Tarifs",
+      content: (
+        <div className="stack">
+          <p className="notice">
+            Les cartes de formules et leurs montants sont lus depuis la facturation de la
+            plateforme. Cet onglet règle les textes qui les entourent et les prix de départ des
+            cartes métiers (onglet Services).
+          </p>
+          <Section titre="Textes des tarifs">
+            <GroupeTextes textes={contenu.textes} champs={CHAMPS_TARIFS} onChange={changerTexte} />
+          </Section>
+        </div>
+      ),
+    },
+    {
+      id: "realisations",
+      label: "Réalisations",
+      content: (
+        <div className="stack">
+          <Section titre="Images" description="Envoyez un visuel puis copiez son URL dans une couverture ou une création.">
+            <label className={styles.champ}>
+              <span>Ajouter une image</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                onChange={(event) => void envoyerImage(event)}
+                disabled={envoi}
+              />
+              <small className="muted">JPEG, PNG, WebP ou AVIF, maximum 5 Mo.</small>
+            </label>
+            {envoi ? <span role="status">Envoi de l’image…</span> : null}
+            {urlImage ? (
+              <div className={styles.urlImage}>
+                <label htmlFor="vitrine-image-url">URL de l’image envoyée</label>
+                <input id="vitrine-image-url" value={urlImage} readOnly onFocus={(event) => event.currentTarget.select()} />
+                <button type="button" onClick={() => void copierUrl()}>
+                  Copier l’URL
+                </button>
+              </div>
+            ) : null}
+          </Section>
+
+          <BlocListe
+            titre="Projets"
+            description="Les réalisations listées sur l’accueil et leurs pages d’étude de cas."
+            elements={contenu.projects}
+            onChange={(projets) => maj(["projects"], projets)}
+            creer={() => ({ slug: "", title: "", category: "", description: "", tags: [], link: "" })}
+            libelleAjout="un projet"
+            rendu={(projet: ProjetVitrine, _index, changer) => (
+              <>
+                <Champ libelle="Slug" valeur={projet.slug} onChange={(valeur) => changer({ slug: valeur })} aide="Identifiant de l’URL, stable dans le temps." />
+                <Champ libelle="Titre" valeur={projet.title} onChange={(valeur) => changer({ title: valeur })} />
+                <Champ libelle="Catégorie" valeur={projet.category} onChange={(valeur) => changer({ category: valeur })} />
+                <Champ libelle="Description" zone valeur={projet.description} onChange={(valeur) => changer({ description: valeur })} />
+                <Champ libelle="Lien" type="url" valeur={projet.link} onChange={(valeur) => changer({ link: valeur })} />
+                <ListeChaines libelle="Technologies / étiquettes" valeurs={projet.tags} onChange={(tags) => changer({ tags })} />
+                {projet.caseStudy ? (
+                  <div className={styles.sousBloc}>
+                    <div className={styles.enteteSousListe}>
+                      <strong>Étude de cas</strong>
+                      <button className="text-button danger" type="button" onClick={() => changer({ caseStudy: undefined })}>
+                        Retirer l’étude
+                      </button>
+                    </div>
+                    <Champ libelle="Couverture" valeur={projet.caseStudy.cover} onChange={(valeur) => changer({ caseStudy: { ...projet.caseStudy!, cover: valeur } })} />
+                    <Champ libelle="Texte alternatif de la couverture" valeur={projet.caseStudy.coverAlt} onChange={(valeur) => changer({ caseStudy: { ...projet.caseStudy!, coverAlt: valeur } })} />
+                    <Champ libelle="Introduction" zone valeur={projet.caseStudy.introduction} onChange={(valeur) => changer({ caseStudy: { ...projet.caseStudy!, introduction: valeur } })} />
+                    <BlocListe
+                      titre="Faits"
+                      elements={projet.caseStudy.facts}
+                      onChange={(facts) => changer({ caseStudy: { ...projet.caseStudy!, facts } })}
+                      creer={() => ({ label: "", value: "" })}
+                      libelleAjout="un fait"
+                      rendu={(fait, _position, changerFait) => (
+                        <>
+                          <Champ libelle="Libellé" valeur={fait.label} onChange={(valeur) => changerFait({ label: valeur })} />
+                          <Champ libelle="Valeur" valeur={fait.value} onChange={(valeur) => changerFait({ value: valeur })} />
+                        </>
+                      )}
+                    />
+                    <BlocListe
+                      titre="Sections"
+                      elements={projet.caseStudy.sections}
+                      onChange={(sections) => changer({ caseStudy: { ...projet.caseStudy!, sections } })}
+                      creer={() => ({ title: "", description: "" })}
+                      libelleAjout="une section"
+                      rendu={(section, _position, changerSection) => (
+                        <>
+                          <Champ libelle="Titre" valeur={section.title} onChange={(valeur) => changerSection({ title: valeur })} />
+                          <Champ libelle="Description" zone valeur={section.description} onChange={(valeur) => changerSection({ description: valeur })} />
+                        </>
+                      )}
+                    />
+                  </div>
+                ) : (
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() =>
+                      changer({
+                        caseStudy: {
+                          cover: "",
+                          coverAlt: "",
+                          introduction: "",
+                          facts: [],
+                          sections: [],
+                        } satisfies EtudeDeCasVitrine,
+                      })
+                    }
+                  >
+                    Ajouter une étude de cas
+                  </button>
+                )}
+              </>
+            )}
+          />
+
+          <BlocListe
+            titre="Créations"
+            description="Les affiches et les outils présentés dans le bandeau des créations."
+            elements={contenu.creations}
+            onChange={(creations) => maj(["creations"], creations)}
+            creer={(): CreationVitrine => ({ titre: "", legende: "" })}
+            libelleAjout="une création"
+            rendu={(creation: CreationVitrine, _index, changer) => (
+              <>
+                <Champ libelle="Titre" valeur={creation.titre} onChange={(valeur) => changer({ titre: valeur })} />
+                <Champ libelle="Légende" valeur={creation.legende} onChange={(valeur) => changer({ legende: valeur })} />
+                <Champ libelle="Image" valeur={creation.image ?? ""} onChange={(valeur) => changer({ image: valeur })} aide="URL renvoyée par l’envoi d’image, ou chemin local du site." />
+                <Champ libelle="Texte alternatif" valeur={creation.alt ?? ""} onChange={(valeur) => changer({ alt: valeur })} />
+                <Champ libelle="Description" zone valeur={creation.description ?? ""} onChange={(valeur) => changer({ description: valeur })} />
+                <Champ libelle="Lien" valeur={creation.lien ?? ""} onChange={(valeur) => changer({ lien: valeur })} />
+                <ListeChaines libelle="Étiquettes" valeurs={creation.tags ?? []} onChange={(tags) => changer({ tags })} />
+              </>
+            )}
+          />
+
+          <BlocListe
+            titre="Chiffres clés"
+            description="Les repères affichés en grand sur l’accueil."
+            elements={contenu.statistiques}
+            onChange={(statistiques) => maj(["statistiques"], statistiques)}
+            creer={() => ({ value: "", label: "" })}
+            libelleAjout="un chiffre"
+            rendu={(statistique, _index, changer) => (
+              <>
+                <Champ libelle="Valeur" valeur={statistique.value} onChange={(valeur) => changer({ value: valeur })} />
+                <Champ libelle="Libellé" valeur={statistique.label} onChange={(valeur) => changer({ label: valeur })} />
+              </>
+            )}
+          />
+        </div>
+      ),
+    },
+    {
+      id: "equipe",
+      label: "Équipe",
+      content: (
+        <div className="stack">
+          <BlocListe
+            titre="Membres de l’équipe"
+            description="Les personnes présentées dans la section agence."
+            elements={contenu.team}
+            onChange={(team) => maj(["team"], team)}
+            creer={() => ({ name: "", role: "", bio: "", skills: [] })}
+            libelleAjout="un membre"
+            rendu={(membre: MembreVitrine, _index, changer) => (
+              <>
+                <Champ libelle="Nom" valeur={membre.name} onChange={(valeur) => changer({ name: valeur })} />
+                <Champ libelle="Rôle" valeur={membre.role} onChange={(valeur) => changer({ role: valeur })} />
+                <Champ libelle="Biographie" zone valeur={membre.bio} onChange={(valeur) => changer({ bio: valeur })} />
+                <Champ libelle="Portfolio" type="url" valeur={membre.portfolio ?? ""} onChange={(valeur) => changer({ portfolio: valeur })} />
+                <ListeChaines libelle="Compétences" valeurs={membre.skills} onChange={(skills) => changer({ skills })} />
+              </>
+            )}
+          />
+          <BlocListe
+            titre="Chronologie"
+            description="Les étapes de l’histoire de l’agence."
+            elements={contenu.timeline}
+            onChange={(timeline) => maj(["timeline"], timeline)}
+            creer={() => ({ year: "", event: "" })}
+            libelleAjout="une entrée"
+            rendu={(entree, _index, changer) => (
+              <>
+                <Champ libelle="Année" valeur={entree.year} onChange={(valeur) => changer({ year: valeur })} />
+                <Champ libelle="Événement" zone valeur={entree.event} onChange={(valeur) => changer({ event: valeur })} />
+              </>
+            )}
+          />
+          <BlocListe
+            titre="Avantages"
+            description="Les raisons de travailler avec l’agence."
+            elements={contenu.avantages}
+            onChange={(avantages) => maj(["avantages"], avantages)}
+            creer={() => ({ title: "", description: "" })}
+            libelleAjout="un avantage"
+            rendu={(avantage, _index, changer) => (
+              <>
+                <Champ libelle="Titre" valeur={avantage.title} onChange={(valeur) => changer({ title: valeur })} />
+                <Champ libelle="Description" zone valeur={avantage.description} onChange={(valeur) => changer({ description: valeur })} />
+              </>
+            )}
+          />
+        </div>
+      ),
+    },
+    {
+      id: "faq",
+      label: "FAQ",
+      content: (
+        <div className="stack">
+          <BlocListe
+            titre="Questions fréquentes"
+            description="Les questions affichées sur l’accueil. L’ordre est celui du site."
+            elements={contenu.faqs}
+            onChange={(faqs) => maj(["faqs"], faqs)}
+            creer={() => ({ q: "", a: "" })}
+            libelleAjout="une question"
+            rendu={(faq, _index, changer) => (
+              <>
+                <Champ libelle="Question" valeur={faq.q} onChange={(valeur) => changer({ q: valeur })} />
+                <Champ libelle="Réponse" zone valeur={faq.a} onChange={(valeur) => changer({ a: valeur })} />
+              </>
+            )}
+          />
+          <Section titre="Textes de la FAQ">
+            <GroupeTextes
+              textes={contenu.textes}
+              champs={[
+                { cle: "faqEyebrow", libelle: "Sur-titre" },
+                { cle: "faqTitle", libelle: "Titre" },
+                { cle: "questionsTitle", libelle: "Titre de la section questions" },
+              ]}
+              onChange={changerTexte}
+            />
+          </Section>
+        </div>
+      ),
+    },
+    {
+      id: "navigation",
+      label: "Navigation & pied",
+      content: (
+        <div className="stack">
+          <BlocListe
+            titre="Liens de navigation"
+            description="Le plan du site, repris dans l’en-tête, le menu plein écran et le pied de page."
+            elements={contenu.navigation}
+            onChange={(navigation) => maj(["navigation"], navigation)}
+            creer={() => ({ label: "", href: "" })}
+            libelleAjout="un lien"
+            rendu={(lien, _index, changer) => (
+              <>
+                <Champ libelle="Libellé" valeur={lien.label} onChange={(valeur) => changer({ label: valeur })} />
+                <Champ libelle="Destination" valeur={lien.href} onChange={(valeur) => changer({ href: valeur })} aide="Une ancre (#services) ou une URL complète." />
+              </>
+            )}
+          />
+          <Section titre="Libellés de navigation">
+            <GroupeTextes textes={contenu.textes} champs={CHAMPS_NAVIGATION} onChange={changerTexte} />
+          </Section>
+          <Section titre="Contact">
+            <GroupeTextes textes={contenu.textes} champs={CHAMPS_CONTACT} onChange={changerTexte} />
+          </Section>
+          <Section titre="Pied de page">
+            <GroupeTextes textes={contenu.textes} champs={CHAMPS_PIED} onChange={changerTexte} />
+          </Section>
+          <Section titre="Appel final">
+            <GroupeTextes textes={contenu.textes} champs={CHAMPS_CTA} onChange={changerTexte} />
+          </Section>
+        </div>
+      ),
+    },
+    {
+      id: "textes",
+      label: "Autres textes",
+      content: (
+        <div className="stack">
+          <p className="muted">
+            Les titres et introductions des sections qui ne sont pas couvertes par les onglets
+            précédents. Les champs vides gardent la valeur du site.
+          </p>
+          {GROUPES_AUTRES_TEXTES.map((groupe) => (
+            <Section key={groupe.titre} titre={groupe.titre} description={groupe.description}>
+              <GroupeTextes textes={contenu.textes} champs={groupe.champs} onChange={changerTexte} />
+            </Section>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: "apercu",
+      label: "Aperçu",
+      content: <ApercuVitrine contenu={contenu} />,
+    },
+    {
+      id: "avance",
+      label: "JSON avancé",
+      content: <EditeurJson contenu={contenu} onAppliquer={(document) => maj([], document)} />,
+    },
+  ];
+
+  return (
+    <>
+      <div className={styles.barreEtat}>
+        <Badge ton={modifie ? "orange" : "vert"}>{modifie ? "Modifications non publiées" : "À jour"}</Badge>
+        <span className="muted">
+          {modifie
+            ? "Le brouillon n’est pas encore visible sur le site public."
+            : "Le contenu affiché est celui qui est publié."}
+        </span>
+      </div>
+
+      {titreHeroValide ? null : (
+        <p className="notice warning" role="alert">
+          Le titre du hero est vide : ajoutez au moins une ligne dans l’onglet Hero avant de publier.
+        </p>
+      )}
+
+      <Tabs items={onglets} selectedId={onglet} onChange={setOnglet} label="Sections du contenu de la vitrine" />
+
+      <div className={styles.pied}>
+        <span className="muted">
+          {modifie ? "Les modifications restent dans ce navigateur jusqu’à la publication." : "Aucune modification en attente."}
+        </span>
+        <div className="actions">
+          <button className="text-button" type="button" disabled={!modifie || enregistrement} onClick={onRetablir}>
+            Rétablir
+          </button>
+          <button
+            type="button"
+            disabled={enregistrement || !modifie || !titreHeroValide}
+            onClick={onEnregistrer}
+          >
+            {enregistrement ? "Publication…" : "Enregistrer et publier"}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function AdminVitrine() {
+  const [contenu, setContenu] = useState<ContenuVitrine | null>(null);
+  const [initial, setInitial] = useState("");
+  const [chargement, setChargement] = useState(true);
+  const [enregistrement, setEnregistrement] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [source, setSource] = useState<string | null>(null);
+  const { messages, ajouter, retirer } = useFileMessages();
+
+  const charger = useCallback(async () => {
+    setChargement(true);
+    setErreur(null);
+    try {
+      const response = await fetch(URL_VITRINE, { cache: "no-store" });
+      const resultat = (await response.json().catch(() => null)) as ReponseContenu | null;
+      if (!response.ok || !estObjet(resultat?.content)) {
+        setErreur(
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "Le contenu actuel de la vitrine n’a pas pu être chargé.",
+        );
+        setContenu(null);
+        return;
+      }
+      const normalise = normaliserContenuVitrine(resultat.content);
+      setContenu(normalise);
+      setInitial(JSON.stringify(normalise));
+      setSource(
+        resultat.source === "enregistre"
+          ? resultat.defaults === true
+            ? "Contenu publié enregistré, complété par les valeurs actuelles du site"
+            : "Contenu publié enregistré"
+          : "Valeurs actuelles du site",
+      );
+    } catch {
+      setErreur("La vitrine n’a pas pu être jointe. Vérifiez la connexion puis réessayez.");
+      setContenu(null);
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialisation = window.setTimeout(() => void charger(), 0);
+    return () => window.clearTimeout(initialisation);
+  }, [charger]);
+
+  const modifie = contenu !== null && JSON.stringify(contenu) !== initial;
+
+  function maj(chemin: readonly (string | number)[], valeur: unknown) {
+    setContenu((courant) => (courant ? avecChemin(courant, chemin, valeur) : courant));
+  }
+
+  function retablir() {
+    if (!initial) return;
+    try {
+      setContenu(JSON.parse(initial) as ContenuVitrine);
+      setErreur(null);
+      ajouter("neutre", "Brouillon rétabli depuis la dernière lecture.");
+    } catch {
+      setErreur("Le brouillon initial n’est plus lisible. Rechargez le contenu.");
+    }
+  }
+
+  async function enregistrer() {
+    if (!contenu) return;
+    setEnregistrement(true);
+    setErreur(null);
+    try {
+      const response = await fetch(URL_VITRINE, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ content: contenu }),
+      });
+      const resultat = await response.json().catch(() => null);
+      if (!response.ok || resultat?.ok !== true) {
+        setErreur(
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "Le contenu n’a pas été publié.",
+        );
+        return;
+      }
+      setInitial(JSON.stringify(contenu));
+      setSource("Contenu publié enregistré");
+      ajouter("vert", "Le contenu est enregistré. Le site public le récupérera sous 30 secondes.");
+    } catch {
+      setErreur("L’enregistrement a échoué. Vérifiez la connexion avant de réessayer.");
+    } finally {
+      setEnregistrement(false);
     }
   }
 
@@ -130,72 +1379,58 @@ export function AdminVitrine() {
     <section className={`${styles.conteneur} panel`} aria-labelledby="vitrine-titre">
       <header className="panel-heading">
         <div>
+          <p className="eyebrow">SITE PUBLIC</p>
           <h2 id="vitrine-titre">Contenu de la vitrine</h2>
           <p>
-            Modifiez les textes, coordonnées, services, projets, équipe, méthode, questions
-            et liens. Les pages légales restent inchangées ; les tarifs viennent de l’onglet
-            Facturation.
+            Modifiez les textes, coordonnées, services, tarifs, projets, équipe, questions,
+            navigation et pied de page. Les pages légales restent inchangées ; les formules
+            facturées viennent de l’onglet Facturation.
           </p>
         </div>
         <div className={styles.actions}>
-          <a className="button-secondary" href="https://mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
-            Prévisualiser le site
+          <a className="button-secondary" href={URL_PUBLIQUE} target="_blank" rel="noopener noreferrer">
+            Ouvrir le site
           </a>
-          <button type="button" onClick={() => void relire()} disabled={chargement || enregistrement}>
-            Recharger
+          <button type="button" onClick={() => void charger()} disabled={chargement || enregistrement}>
+            {chargement ? "Lecture…" : "Recharger"}
           </button>
         </div>
       </header>
 
+      <FileMessages messages={messages} onEffacer={retirer} />
+
       {source ? <p className={styles.source}>{source}</p> : null}
-      {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
-      {info ? <p className="notice" role="status">{info}</p> : null}
+      {erreur ? (
+        <p className="notice error" role="alert">
+          {erreur}
+        </p>
+      ) : null}
 
-      <div className={`${styles.media} panel-subsection`}>
-        <h3>Images</h3>
-        <label>
-          Ajouter une image
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif"
-            onChange={(event) => void envoyerImage(event)}
-            disabled={envoi}
-          />
-          <small>JPEG, PNG, WebP ou AVIF, maximum 5 Mo. Le fichier est contrôlé et stocké dans l’espace média public.</small>
-        </label>
-        {envoi ? <span role="status">Envoi de l’image…</span> : null}
-        {urlImage ? (
-          <div className={styles.urlImage}>
-            <label htmlFor="vitrine-image-url">URL de l’image envoyée</label>
-            <input id="vitrine-image-url" value={urlImage} readOnly onFocus={(event) => event.currentTarget.select()} />
-            <button type="button" onClick={() => void copierUrl()}>Copier l’URL</button>
-          </div>
-        ) : null}
-      </div>
+      {chargement && !contenu ? (
+        <p className="muted" role="status">
+          Chargement du contenu de la vitrine…
+        </p>
+      ) : null}
 
-      <label className={`${styles.editeur} panel-subsection`} htmlFor="vitrine-json">
-        Document de contenu (JSON)
-        <textarea
-          id="vitrine-json"
-          rows={28}
-          spellCheck={false}
-          value={json}
-          onChange={(event) => setJson(event.target.value)}
-          disabled={chargement || enregistrement}
-          aria-busy={chargement}
+      {!chargement && !contenu ? (
+        <div className="actions">
+          <button type="button" onClick={() => void charger()}>
+            Réessayer
+          </button>
+        </div>
+      ) : null}
+
+      {contenu ? (
+        <EditeurVitrine
+          contenu={contenu}
+          modifie={modifie}
+          enregistrement={enregistrement}
+          onEnregistrer={() => void enregistrer()}
+          onRetablir={retablir}
+          onMessage={ajouter}
+          maj={maj}
         />
-        <small>
-          Conservez toutes les sections et les champs attendus. Le bouton « Recharger » restaure le
-          dernier contenu enregistré ou les valeurs actuelles du site; l’enregistrement publie
-          immédiatement. Limite : 250 Ko.
-        </small>
-      </label>
-
-      <div className={styles.pied}>
-        <button type="button" onClick={() => void enregistrer()} disabled={chargement || enregistrement || json.length === 0}>
-          {enregistrement ? "Publication…" : "Enregistrer et publier"}
-        </button>
-      </div>
+      ) : null}
     </section>
   );
 }

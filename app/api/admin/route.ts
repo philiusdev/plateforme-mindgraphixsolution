@@ -383,6 +383,15 @@ type FiltresDemandes = z.infer<typeof paginationDemandes>;
 type Pagination = { page: number; taille: number; total: number; pages: number };
 
 /**
+ * Forme unique des listes paginees.
+ *
+ * `lignes` est toujours un tableau, `pagination` toujours un objet complet :
+ * une section en erreur partielle renvoie donc une enveloppe vide, jamais
+ * `undefined`, jamais un tableau nu, et jamais une pagination trouee.
+ */
+type EnveloppeLignes<T> = { lignes: T[]; pagination: Pagination };
+
+/**
  * Les sept mesures du bandeau.
  *
  * Chacune est un `count(*)` sur la table entiere, jamais la longueur d'un
@@ -401,6 +410,14 @@ type Mesures = {
 };
 
 type LigneTenant = { id: string; slug: string; name: string; status: string; created_at: string };
+
+type LigneCommerce = {
+  tenant_id: string;
+  slug: string;
+  name: string;
+  products: number;
+  orders: number;
+};
 
 type LigneSite = {
   id: string;
@@ -490,10 +507,91 @@ function joint<Ligne extends object>(valeur: Ligne | Ligne[] | null | undefined)
   return Array.isArray(valeur) ? (valeur[0] ?? null) : valeur;
 }
 
+/** Entier positif borne, ou la valeur de repli si l'entree n'est pas un nombre. */
+function entierPositif(valeur: unknown, repli: number, max: number): number {
+  if (typeof valeur !== "number" || !Number.isFinite(valeur)) return repli;
+  const entier = Math.trunc(valeur);
+  if (entier < 1) return repli;
+  return Math.min(entier, max);
+}
+
+/**
+ * Pagination normalisee.
+ *
+ * `count` peut valoir `null` quand PostgREST ne rend pas le total, et une page
+ * peut arriver `undefined` si un appelant oublie de la fournir. Les quatre
+ * champs sont donc toujours des entiers finis : le client ne recoit jamais
+ * `undefined`, `null` ou `NaN` dans une enveloppe.
+ */
+function normaliserPagination(
+  page: unknown,
+  taille: unknown,
+  total: unknown,
+  affichees: number,
+): Pagination {
+  const pageSure = entierPositif(page, 1, PAGE_MAX);
+  const tailleSure = entierPositif(taille, TAILLE_PAGE_PAR_DEFAUT, TAILLE_PAGE_MAX);
+  const totalSur =
+    typeof total === "number" && Number.isFinite(total) && total >= 0
+      ? Math.trunc(total)
+      : Math.max(0, Number.isFinite(affichees) ? Math.trunc(affichees) : 0);
+  return {
+    page: pageSure,
+    taille: tailleSure,
+    total: totalSur,
+    pages: Math.max(1, Math.ceil(totalSur / tailleSure)),
+  };
+}
+
 /** Enveloppe de page : le total exact compte, et la page jamais au-dela du total. */
-function enveloppe(page: number, taille: number, total: number | null, affichees: number) {
-  const effectif = total ?? affichees;
-  return { page, taille, total: effectif, pages: Math.max(1, Math.ceil(effectif / taille)) };
+function enveloppe(page: number, taille: number, total: number | null | undefined, affichees: number): Pagination {
+  return normaliserPagination(page, taille, total, affichees);
+}
+
+/** Enveloppe de repli, deja conforme a la forme attendue par le client. */
+function enveloppeVide<T>(page = 1, taille = TAILLE_PAGE_PAR_DEFAUT): EnveloppeLignes<T> {
+  return { lignes: [], pagination: normaliserPagination(page, taille, 0, 0) };
+}
+
+/** Ramene une lecture a une enveloppe complete, meme si elle est partielle. */
+function normaliserEnveloppe<T>(
+  valeur: { lignes?: T[] | null; pagination?: Partial<Pagination> | null } | null | undefined,
+  page: number,
+  taille: number,
+): EnveloppeLignes<T> {
+  const lignes = Array.isArray(valeur?.lignes) ? valeur.lignes : [];
+  const pagination = valeur?.pagination;
+  return {
+    lignes,
+    pagination: normaliserPagination(
+      pagination?.page ?? page,
+      pagination?.taille ?? taille,
+      pagination?.total,
+      lignes.length,
+    ),
+  };
+}
+
+/**
+ * Lit une section sans laisser son echec emporter les autres.
+ *
+ * Une erreur partielle — une table illisible, une jointure refusee — ne doit
+ * pas transformer toute la reponse en `{ error }` : la section concernee
+ * revient vide, avec une pagination valide, et le reste du tableau de bord
+ * reste consultable. L'incident est journalise pour l'exploitant.
+ */
+async function lireEnveloppe<T>(
+  nom: string,
+  page: number,
+  taille: number,
+  lecture: () => Promise<EnveloppeLignes<T>>,
+): Promise<EnveloppeLignes<T>> {
+  try {
+    return normaliserEnveloppe(await lecture(), page, taille);
+  } catch (error) {
+    console.error(`[mgs-admin] ${nom} indisponibles, enveloppe vide renvoyee.`, error);
+    return enveloppeVide<T>(page, taille);
+  }
 }
 
 /**
@@ -502,7 +600,10 @@ function enveloppe(page: number, taille: number, total: number | null, affichees
  * Cette lecture alimente les sites, `commerce` et `billing` : ces sections
  * s'appuient sur les espaces de la page courante.
  */
-async function lireTenants(supabase: SupabaseClient<any, any, any>, filtres: FiltresTenants) {
+async function lireTenants(
+  supabase: SupabaseClient<any, any, any>,
+  filtres: FiltresTenants,
+): Promise<EnveloppeLignes<LigneTenant>> {
   let requete = supabase.from("tenants").select("id,slug,name,status,created_at", { count: "exact" });
   if (filtres.q) {
     const motif = `%${echapperRecherche(filtres.q)}%`;
@@ -524,7 +625,7 @@ async function lireTenants(supabase: SupabaseClient<any, any, any>, filtres: Fil
     console.error("[mgs-admin] Espaces illisibles.", error.message);
     throw new Error("ESPACES_ILLISIBLES");
   }
-  const lignes = (data ?? []) as LigneTenant[];
+  const lignes = Array.isArray(data) ? (data as LigneTenant[]) : [];
   return { lignes, pagination: enveloppe(filtres.page, filtres.taille, count, lignes.length) };
 }
 
@@ -591,7 +692,7 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     console.error("[mgs-admin] Sites illisibles.", error.message);
     throw new Error("SITES_ILLISIBLES");
   }
-  const sites = (data ?? []) as unknown as LigneSite[];
+  const sites = Array.isArray(data) ? (data as unknown as LigneSite[]) : [];
 
   // Deux grandeurs distinctes, et non un seul « en ligne / hors ligne ».
   //
@@ -613,12 +714,12 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
   const lignes = sites.map((site) => ({
     id: site.id,
     name: site.name,
-    tenant: joint(site.tenant),
-    url: site.url,
+    tenant: joint(site.tenant) ?? null,
+    url: site.url ?? null,
     site_type: site.site_type,
-    domain_expires_at: site.domain_expires_at,
-    last_seen_at: site.last_seen_at,
-    template_version: site.template_version,
+    domain_expires_at: site.domain_expires_at ?? null,
+    last_seen_at: site.last_seen_at ?? null,
+    template_version: site.template_version ?? "",
     joignable: etatsParSite.get(site.id) ?? "inconnu",
     actif: siteEstActif(site.last_seen_at, maintenant),
     // Le projet n'est presente que s'il existe : son absence est ce qui distingue
@@ -627,8 +728,8 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     deploiement: site.github_repository
       ? {
           github_repository: site.github_repository,
-          vercel_project_id: site.vercel_project_id,
-          statut: site.deployment_status,
+          vercel_project_id: site.vercel_project_id ?? null,
+          statut: site.deployment_status ?? null,
         }
       : null,
   }));
@@ -726,7 +827,10 @@ async function lireMesures(supabase: SupabaseClient<any, any, any>): Promise<Mes
 }
 
 /** Une page de devis, avec son compte exact pour parcourir toute la file. */
-async function lireLeads(supabase: SupabaseClient<any, any, any>, filtres: FiltresDemandes) {
+async function lireLeads(
+  supabase: SupabaseClient<any, any, any>,
+  filtres: FiltresDemandes,
+): Promise<EnveloppeLignes<Record<string, unknown>>> {
   const debut = (filtres.leads_page - 1) * filtres.leads_taille;
   const { data, error, count } = await supabase
     .from("leads")
@@ -738,11 +842,16 @@ async function lireLeads(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     console.error("[mgs-admin] Demandes de devis illisibles.", error.message);
     throw new Error("DEVIS_ILLISIBLES");
   }
-  const lignes = data ?? [];
+  const lignes = Array.isArray(data) ? data : [];
   return {
     lignes: lignes.map((ligne) => {
       const demande = Array.isArray(ligne.agency_request) ? ligne.agency_request[0] : ligne.agency_request;
-      return { ...ligne, agency_request_id: demande?.id ?? null };
+      return {
+        ...ligne,
+        email: ligne.email ?? null,
+        phone: ligne.phone ?? null,
+        agency_request_id: demande?.id ?? null,
+      };
     }),
     pagination: enveloppe(filtres.leads_page, filtres.leads_taille, count, lignes.length),
   };
@@ -771,7 +880,10 @@ type LigneTicket = {
  * une boutique qui n'est pas sur la page courante, et il resterait alors sans
  * nom — ou porterait celui d'une autre.
  */
-async function lireTickets(supabase: SupabaseClient<any, any, any>, filtres: FiltresDemandes) {
+async function lireTickets(
+  supabase: SupabaseClient<any, any, any>,
+  filtres: FiltresDemandes,
+): Promise<EnveloppeLignes<LigneTicket>> {
   const debut = (filtres.tickets_page - 1) * filtres.tickets_taille;
   const { data, error, count } = await supabase
     .from("tickets")
@@ -785,11 +897,17 @@ async function lireTickets(supabase: SupabaseClient<any, any, any>, filtres: Fil
     console.error("[mgs-admin] Tickets illisibles.", error.message);
     throw new Error("TICKETS_ILLISIBLES");
   }
-  const lignes = (data ?? []) as unknown as (Omit<LigneTicket, "site_name"> & {
-    site: { name: string } | { name: string }[] | null;
-  })[];
+  const lignes = Array.isArray(data)
+    ? (data as unknown as (Omit<LigneTicket, "site_name"> & {
+        site: { name: string } | { name: string }[] | null;
+      })[])
+    : [];
   return {
-    lignes: lignes.map((ticket) => ({ ...ticket, site_name: joint(ticket.site)?.name ?? "Site inconnu" })),
+    lignes: lignes.map((ticket) => ({
+      ...ticket,
+      site_name: joint(ticket.site)?.name ?? "Site inconnu",
+      assigned_to: ticket.assigned_to ?? null,
+    })),
     pagination: enveloppe(filtres.tickets_page, filtres.tickets_taille, count, lignes.length),
   };
 }
@@ -803,9 +921,9 @@ async function lireAnnonces(supabase: SupabaseClient<any, any, any>) {
     .limit(20);
   if (error) {
     console.error("[mgs-admin] Annonces illisibles.", error.message);
-    throw new Error("ANNONCES_ILLISIBLES");
+    return [];
   }
-  return data ?? [];
+  return Array.isArray(data) ? data : [];
 }
 
 /**
@@ -835,7 +953,7 @@ async function lireOffres(supabase: SupabaseClient<any, any, any>) {
   if (total > PLAFOND_CATALOGUE) {
     console.error("[mgs-admin] Catalogue d'offres tronque.", { total, renvoys: PLAFOND_CATALOGUE });
   }
-  return data ?? [];
+  return Array.isArray(data) ? data : [];
 }
 
 /**
@@ -846,29 +964,45 @@ async function lireOffres(supabase: SupabaseClient<any, any, any>) {
  * la taille de la base. C'est ce qui la rend constante — elle ne fait plus un
  * compte par espace, comme avant.
  */
-async function lireCommerce(tenants: { lignes: LigneTenant[] } | null) {
-  const lignes = tenants?.lignes ?? [];
-  return Promise.all(
-    lignes.map(async (tenant) => {
+async function lireCommerce(tenants: EnveloppeLignes<LigneTenant>): Promise<EnveloppeLignes<LigneCommerce>> {
+  const lignes = await Promise.all(
+    tenants.lignes.map(async (tenant): Promise<LigneCommerce> => {
       const schema = schemaByTenant[tenant.slug as keyof typeof schemaByTenant];
-      const vide = { tenant_id: tenant.id, slug: tenant.slug, name: tenant.name, products: 0, orders: 0 };
+      const vide: LigneCommerce = {
+        tenant_id: tenant.id,
+        slug: tenant.slug,
+        name: tenant.name,
+        products: 0,
+        orders: 0,
+      };
       if (!schema) return vide;
 
-      const tenantClient = clientTenant(schema);
-      const [products, orders] = await Promise.all([
-        tenantClient.from("products").select("id", { count: "exact", head: true }),
-        tenantClient.from("orders").select("id", { count: "exact", head: true }),
-      ]);
-      if (products.error || orders.error) {
-        console.error("[mgs-admin] Statistiques de boutique illisibles.", {
+      try {
+        const tenantClient = clientTenant(schema);
+        const [products, orders] = await Promise.all([
+          tenantClient.from("products").select("id", { count: "exact", head: true }),
+          tenantClient.from("orders").select("id", { count: "exact", head: true }),
+        ]);
+        if (products.error || orders.error) {
+          console.error("[mgs-admin] Statistiques de boutique illisibles.", {
+            tenant: tenant.slug,
+            error: products.error ?? orders.error,
+          });
+          return vide;
+        }
+        return { ...vide, products: products.count ?? 0, orders: orders.count ?? 0 };
+      } catch (error) {
+        // L'echec d'une boutique ne doit pas emporter les compteurs des autres :
+        // celle-ci revient a zero, les suivantes restent mesurees.
+        console.error("[mgs-admin] Statistiques de boutique indisponibles.", {
           tenant: tenant.slug,
-          error: products.error ?? orders.error,
+          error,
         });
-        throw new Error("COMMERCE_ILLISIBLE");
+        return vide;
       }
-      return { ...vide, products: products.count ?? 0, orders: orders.count ?? 0 };
     }),
   );
+  return { lignes, pagination: tenants.pagination };
 }
 
 /**
@@ -1119,27 +1253,44 @@ export async function GET(request: Request) {
     const veutTenants = veut("tenants") || veut("commerce") || veut("billing");
 
     const [tenantsPage, sitesPage, mesures, devis, tickets, annonces, offres] = await Promise.all([
-      veutTenants ? lireTenants(supabase, tenants.data) : null,
-      veut("sites") ? lireSites(supabase, sites.data) : null,
+      veutTenants
+        ? lireEnveloppe("Espaces", tenants.data.page, tenants.data.taille, () =>
+            lireTenants(supabase, tenants.data),
+          )
+        : null,
+      veut("sites")
+        ? lireEnveloppe("Sites", sites.data.page, sites.data.taille, () =>
+            lireSites(supabase, sites.data),
+          )
+        : null,
       veut("metrics") ? lireMesures(supabase) : null,
-      veut("leads") ? lireLeads(supabase, filtresDemandes.data) : null,
-      veut("tickets") ? lireTickets(supabase, filtresDemandes.data) : null,
+      veut("leads")
+        ? lireEnveloppe("Demandes de devis", filtresDemandes.data.leads_page, filtresDemandes.data.leads_taille, () =>
+            lireLeads(supabase, filtresDemandes.data),
+          )
+        : null,
+      veut("tickets")
+        ? lireEnveloppe("Tickets", filtresDemandes.data.tickets_page, filtresDemandes.data.tickets_taille, () =>
+            lireTickets(supabase, filtresDemandes.data),
+          )
+        : null,
       veut("announcements") ? lireAnnonces(supabase) : null,
       veut("offres") ? lireOffres(supabase) : null,
     ]);
 
-    // Une section demandee et absente de la reponse est une section en panne :
-    // elle doit se voir, plutot que de laisser croire a un tableau de bord vide.
-    if (veutTenants && !tenantsPage) throw new Error("ESPACES_ILLISIBLES");
-    if (veut("sites") && !sitesPage) throw new Error("SITES_ILLISIBLES");
-    if (veut("metrics") && !mesures) throw new Error("MESURES_ILLISIBLES");
-    if (veut("leads") && !devis) throw new Error("DEVIS_ILLISIBLES");
-    if (veut("tickets") && !tickets) throw new Error("TICKETS_ILLISIBLES");
-    if (veut("announcements") && !annonces) throw new Error("ANNONCES_ILLISIBLES");
-
     const idsTenants = tenantsPage?.lignes.map((tenant) => tenant.id) ?? [];
     const [commerce, facturation] = await Promise.all([
-      veut("commerce") ? lireCommerce(tenantsPage) : null,
+      veut("commerce")
+        ? lireEnveloppe(
+            "Statistiques de boutique",
+            tenants.data.page,
+            tenants.data.taille,
+            () =>
+              lireCommerce(
+                tenantsPage ?? enveloppeVide<LigneTenant>(tenants.data.page, tenants.data.taille),
+              ),
+          )
+        : null,
       veut("billing") ? lireFacturation(supabase, idsTenants, filtresFacturation.data) : null,
     ]);
 
@@ -1156,12 +1307,24 @@ export async function GET(request: Request) {
       admin_email: authorization.email,
       admin_role: authorization.role,
     };
-    if (tenantsPage) corps.tenants = tenantsPage;
-    if (sitesPage) corps.sites = sitesPage;
+    if (veutTenants) {
+      corps.tenants = tenantsPage ?? enveloppeVide<LigneTenant>(tenants.data.page, tenants.data.taille);
+    }
+    if (veut("sites")) {
+      corps.sites = sitesPage ?? enveloppeVide(sites.data.page, sites.data.taille);
+    }
     if (mesures) corps.metrics = filtrerMesuresParRole(authorization.role, mesures);
-    if (commerce) corps.commerce = commerce;
-    if (devis) corps.leads = devis;
-    if (tickets) corps.tickets = tickets;
+    if (veut("commerce")) {
+      corps.commerce = commerce ?? enveloppeVide(tenants.data.page, tenants.data.taille);
+    }
+    if (veut("leads")) {
+      corps.leads =
+        devis ?? enveloppeVide(filtresDemandes.data.leads_page, filtresDemandes.data.leads_taille);
+    }
+    if (veut("tickets")) {
+      corps.tickets =
+        tickets ?? enveloppeVide(filtresDemandes.data.tickets_page, filtresDemandes.data.tickets_taille);
+    }
     if (annonces) corps.announcements = annonces;
     // `offres` peut valoir `null` : la table est lue avec tolerance, et son absence
     // doit se voir. Tester `if (offres)` la ferait disparaitre de la reponse, donc

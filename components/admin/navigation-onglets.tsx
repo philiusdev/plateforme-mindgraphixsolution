@@ -23,6 +23,7 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { PERMISSION_PAR_ONGLET, TABS, type EtatFacturation, type Tab } from "./contrat";
 import { hintRaccourciOnglet } from "./clavier";
+import { OngletErrorBoundary } from "./onglet-error-boundary";
 import styles from "../admin-dashboard.module.css";
 
 function IconeOnglet({ id }: { id: Tab }) {
@@ -210,6 +211,10 @@ export function NavigationOnglets({
  *
  * L'anneau de focus est conserve — `outline: none` le supprimerait, et l'onglet
  * actif ne serait plus identifiable au clavier.
+ *
+ * La frontiere d'erreur est ici, et non dans chaque panneau : un onglet fautif
+ * affiche son message a la place de son contenu sans emporter la navigation ni
+ * les autres onglets.
  */
 export function PanneauOnglet({
   id,
@@ -228,7 +233,9 @@ export function PanneauOnglet({
       aria-labelledby={`onglet-${id}`}
       tabIndex={0}
       aria-busy={occupe}>
-      <div className="panel-contenu">{children}</div>
+      <div className="panel-contenu">
+        <OngletErrorBoundary>{children}</OngletErrorBoundary>
+      </div>
     </section>
   );
 }

@@ -13,6 +13,8 @@ export { Pagination } from "./pagination";
 export { ChampRecherche } from "./recherche";
 export { EtatVide } from "./etat-vide";
 export { Squelette } from "./squelette";
+export { ChargementConsole } from "./chargement-console";
+export type { ChargementConsoleProps } from "./chargement-console";
 export { Badge } from "./badge";
 export { FileMessages } from "./bandeau";
 export type { MessageBandeau } from "./bandeau";

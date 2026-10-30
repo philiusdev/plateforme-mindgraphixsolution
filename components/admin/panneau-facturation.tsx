@@ -21,26 +21,26 @@ import { Pagination, Squelette } from "@/components/ui";
 import { AdminBillingPanel, type Facturation } from "../admin-billing";
 
 import { nombre } from "./affichage";
-import { TAILLES_PAGE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
+import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
 export function PanneauFacturation({
-  facturation,
-  espaces,
-  pagination,
-  filtres,
+  facturation = null,
+  espaces = [],
+  pagination = PAGE_VIDE,
+  filtres = FILTRES_ESPACES_DEFAUT,
   onFiltres,
-  busy,
+  busy = false,
   onAction,
   onActionCorps,
 }: {
   /** `null` tant que la section n'a pas ete lue : rien a afficher, pas une panne. */
-  facturation: Facturation | null;
-  espaces: Tenant[];
-  pagination: Page;
-  filtres: FiltresEspaces;
+  facturation?: Facturation | null;
+  espaces?: Tenant[];
+  pagination?: Page;
+  filtres?: FiltresEspaces;
   onFiltres: (patch: Partial<FiltresEspaces>) => void;
-  busy: boolean;
+  busy?: boolean;
   onAction: (corps: Record<string, unknown>) => Promise<boolean>;
   /** Seule voie qui rend le corps d'une reponse : une facture emise y porte son numero. */
   onActionCorps: (
@@ -84,7 +84,7 @@ export function PanneauFacturation({
           <p className="notice">
             Abonnements et revenu mensuel : {espaces.length} espace(s) affiché(s) sur{" "}
             {nombre(pagination.total)}. Les factures impayées ne sont pas tronquées : elles sont au
-            nombre de <strong>{nombre(facturation.factures_impayees_pagination.total)}</strong>, et se
+            nombre de <strong>{nombre(facturation.factures_impayees_pagination?.total ?? 0)}</strong>, et se
             consultent page par page dans l’écran de facturation.
           </p>
         ) : (
