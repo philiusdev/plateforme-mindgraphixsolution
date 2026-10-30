@@ -230,7 +230,8 @@ export function PanneauOnglet({
       role="tabpanel"
       aria-labelledby={`onglet-${id}`}
       tabIndex={0}
-      aria-busy={occupe}>
+      aria-busy={occupe}
+      data-onglet-console={id}>
       <div className="panel-contenu">
         <OngletErrorBoundary>{children}</OngletErrorBoundary>
       </div>
