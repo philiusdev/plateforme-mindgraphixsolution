@@ -1372,3 +1372,98 @@
 .statutPlateforme[data-etat="degrade"]::before {
   background: var(--warning);
 }
+
+/* La meme direction visuelle que l'onglet Sites, appliquee aux autres
+   surfaces de travail sans toucher a leurs contrats ni a leurs controles. */
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) {
+  --rayon-panneau-travail: 18px;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel) {
+  border: 1px solid color-mix(in srgb, var(--line-fort) 48%, var(--carte-border));
+  border-radius: var(--rayon-panneau-travail);
+  background:
+    radial-gradient(900px 240px at 0% 0%, color-mix(in srgb, var(--primary) 5%, transparent), transparent 70%),
+    linear-gradient(160deg, color-mix(in srgb, var(--carte) 98%, var(--surface)), var(--carte));
+  box-shadow: var(--carte-ombre), 0 1px 0 color-mix(in srgb, white 3%, transparent) inset;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel:hover) {
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--carte-border));
+  box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel-heading) {
+  gap: 14px 22px;
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-color: color-mix(in srgb, var(--line-fort) 55%, transparent);
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel-heading h2) {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel-heading p) {
+  max-width: 72ch;
+  line-height: 1.65;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel-grid) {
+  gap: 18px;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.ui-stat) {
+  border-color: color-mix(in srgb, var(--line-fort) 42%, var(--carte-border));
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--primary) 5%, var(--carte)), var(--carte));
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record) {
+  gap: 10px;
+  margin-block: 10px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--line-fort) 42%, var(--carte-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 44%, var(--carte));
+  animation: none;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record:first-of-type) {
+  padding-top: 16px;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record-title) {
+  align-items: flex-start;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record-title strong) {
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.commerce-card) {
+  border-radius: 16px;
+  background:
+    radial-gradient(700px 180px at 0% 0%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 72%),
+    var(--carte);
+  box-shadow: var(--carte-ombre);
+}
+
+.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.toolbar) {
+  border-color: color-mix(in srgb, var(--line-fort) 45%, var(--carte-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 36%, var(--carte));
+}
+
+@media (max-width: 760px) {
+  .zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel) {
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record) {
+    padding: 13px;
+  }
+}
