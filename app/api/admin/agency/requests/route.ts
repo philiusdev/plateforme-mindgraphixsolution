@@ -20,15 +20,15 @@ import { premierMessage, schemaActions, schemaFiltres } from "@/lib/agency-valid
  * qu'a restreindre la portee, jamais a l'elargir : un espace hors portee est
  * refuse, pas silencieusement vide.
  *
- * Le `PATCH` de collection est l'action d'agent en lot. Il passe par le meme
- * code de transition que la route sur un identifiant : memes regles, meme
- * evenement de suivi, meme verification de cloture.
+ * Les transitions du `PATCH` de collection passent par le meme code que la
+ * route sur un identifiant : memes regles, meme evenement de suivi, meme
+ * verification de cloture. Son action `archiver` ne change que `archived_at` :
+ * elle range la demande sans effacer son statut ni son historique.
  *
- * La table ne porte que deux lectures ici — la liste et l'action unitaire — et
- * aucune ne cree de ligne : les demandes naissent sur les boutiques et
- * meurent seules. Il n'y a donc aucun audit a ecrire dans cette route ; voir
- * `lib/agency-requests.ts` pour pourquoi les transitions gardent leur propre
- * journal.
+ * L'archivage n'est pas une transition metier et n'ajoute pas d'evenement :
+ * les evenements de suivi decrivent le travail pour le client, pas le rangement
+ * interne de la file. Les transitions gardent leur journal dans
+ * `lib/agency-requests.ts`.
  */
 
 function parametre(url: URL, cle: string): string | undefined {
@@ -55,15 +55,18 @@ function echapperRecherche(valeur: string): string {
 }
 
 /**
- * Filtres de la file, et les trois qui s'y ajoutent ici.
+ * Filtres propres a la file, ajoutes au schema partage.
  *
  * `schemaFiltres` vit dans `lib/agency-validation.ts`, hors des fichiers
  * modifiables de ce lot : il n'est ni modifie ni recopie. Un `z.object` retire
  * les cles inconnues, donc ajouter `q`, `depuis` et `jusqua` a son parsing sans
  * les declarer les effacerait en silence — la route accepterait le parametre et
- * ne filtrerait rien. `extend` les declare ici, ou le triplement existe.
+ * ne filtrerait rien. `extend` les declare ici.
  */
 const schemaFiltresFile = schemaFiltres.extend({
+  archive: z.enum(["actifs", "archives", "tous"], {
+    error: "Filtre d’archive invalide.",
+  }).default("actifs"),
   /**
    * recherche sur le sujet et l'adresse du demandeur.
    *
@@ -108,6 +111,16 @@ const schemaFiltresFile = schemaFiltres.extend({
   { error: "La période commence après sa fin.", path: ["depuis"] },
 );
 
+const schemaArchivage = z.object({
+  action: z.literal("archiver"),
+  ids: z
+    .array(z.string().uuid("Identifiant de demande invalide."))
+    .min(1, "Indiquez au moins une demande.")
+    .max(50, "Archivez au plus cinquante demandes à la fois.")
+    .refine((ids) => new Set(ids).size === ids.length, "Une demande ne peut être indiquée qu’une fois."),
+  archived: z.boolean({ error: "État d’archive invalide." }),
+}).strict();
+
 /**
  * Le lendemain d'une date, en `AAAA-MM-JJ`, sans passer par une locale.
  *
@@ -132,6 +145,7 @@ export async function GET(request: Request) {
   const parsed = schemaFiltresFile.safeParse({
     statut: parametre(url, "statut"),
     tenant: parametre(url, "tenant"),
+    archive: parametre(url, "archive"),
     q: parametre(url, "q"),
     depuis: parametre(url, "depuis"),
     jusqua: parametre(url, "jusqua"),
@@ -170,6 +184,8 @@ export async function GET(request: Request) {
   if (agent.portee) requete = requete.in("tenant_id", agent.portee);
   if (filtres.tenant) requete = requete.eq("tenant_id", filtres.tenant);
   if (filtres.statut) requete = requete.eq("status", filtres.statut);
+  if (filtres.archive === "actifs") requete = requete.is("archived_at", null);
+  else if (filtres.archive === "archives") requete = requete.not("archived_at", "is", null);
   // Les bornes sont derivees ici et non par la validation, pour que le schema
   // ne reconnaisse que `AAAA-MM-JJ` — une seule forme acceptee, un message
   // d'erreur unique — et que la conversion vers le `timestamptz` reste visible
@@ -269,7 +285,54 @@ export async function PATCH(request: Request) {
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 
-  const parsed = schemaActions.safeParse(await request.json().catch(() => null));
+  const corps = await request.json().catch(() => null);
+  if (corps && typeof corps === "object" && (corps as Record<string, unknown>).action === "archiver") {
+    const archivage = schemaArchivage.safeParse(corps);
+    if (!archivage.success) {
+      return NextResponse.json(
+        { error: premierMessage(archivage.error, "Action d’archive invalide.") },
+        { status: 400 },
+      );
+    }
+
+    const { ids, archived } = archivage.data;
+    let verification = agent.supabase
+      .from("agency_requests")
+      .select("id,tenant_id")
+      .in("id", ids);
+    if (agent.portee) verification = verification.in("tenant_id", agent.portee);
+    const { data: demandesVisibles, error: erreurLecture } = await verification;
+    if (erreurLecture) {
+      console.error("[mgs-agence] Portée des demandes illisible.", erreurLecture.message);
+      return NextResponse.json(
+        { error: "Les demandes sont momentanément indisponibles." },
+        { status: 503 },
+      );
+    }
+    if ((demandesVisibles ?? []).length !== ids.length) {
+      return NextResponse.json({ error: "Une ou plusieurs demandes ne sont pas accessibles." }, { status: 403 });
+    }
+
+    let miseAJour = agent.supabase
+      .from("agency_requests")
+      .update({ archived_at: archived ? new Date().toISOString() : null })
+      .in("id", ids);
+    if (agent.portee) miseAJour = miseAJour.in("tenant_id", agent.portee);
+    const { data: demandesModifiees, error: erreurEcriture } = await miseAJour.select("id");
+    if (erreurEcriture) {
+      console.error("[mgs-agence] Archivage des demandes impossible.", erreurEcriture.message);
+      return NextResponse.json(
+        { error: "L’archive des demandes est momentanément indisponible." },
+        { status: 503 },
+      );
+    }
+    if ((demandesModifiees ?? []).length !== ids.length) {
+      return NextResponse.json({ error: "Une ou plusieurs demandes ne sont pas accessibles." }, { status: 403 });
+    }
+    return NextResponse.json({ demandes_modifiees: ids.length, archive: archived });
+  }
+
+  const parsed = schemaActions.safeParse(corps);
   if (!parsed.success) {
     return NextResponse.json(
       { error: premierMessage(parsed.error, "Action invalide.") },

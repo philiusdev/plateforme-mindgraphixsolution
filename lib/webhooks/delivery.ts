@@ -4,6 +4,7 @@
 // signature HMAC, et gestion des échecs.
 
 import { construireEnTetesWebhook, genererWebhookId, signerPayload } from "./signing";
+import { verifierDestinationWebhook } from "./url";
 
 /** Résultat d'une tentative de livraison. */
 export type ResultatLivraison = {
@@ -40,6 +41,11 @@ export async function livrerWebhook(
     "x-mgs-timestamp": String(timestamp),
     "x-mgs-signature": `t=${timestamp},v1=${signature}`,
   };
+
+  const destinationRefusee = await verifierDestinationWebhook(url);
+  if (destinationRefusee) {
+    return { ok: false, erreur: destinationRefusee };
+  }
 
   try {
     const response = await fetch(url, {

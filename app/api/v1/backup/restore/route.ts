@@ -2,53 +2,27 @@ import { NextResponse } from "next/server";
 
 import { authenticateSite } from "@/lib/site-auth";
 import {
-  exporterToutesLesDonnees,
+  exporterDonneesSite,
   serialiserExport,
 } from "@/lib/backup/exporter";
-import { restaurerDonnees, validerExport } from "@/lib/backup/importer";
-import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * API de restauration.
  *
  * POST /api/v1/backup/restore
- * Body: { exportJson: string } — JSON de l'export à restaurer
+ *
+ * La restauration reste fermee depuis une cle de site : un upsert par `id`
+ * peut ecraser la ligne d'un autre espace, et corriger ce risque demande un
+ * format d'import qui n'existe pas encore.
  */
 export async function POST(request: Request) {
   const auth = await authenticateSite(request);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const { supabase } = auth;
-  const body = await request.json().catch(() => ({}));
-  const exportJson = body.exportJson;
-
-  if (!exportJson || typeof exportJson !== "string") {
-    return NextResponse.json({ error: "exportJson requis." }, { status: 400 });
-  }
-
-  let exportData: unknown;
-  try {
-    exportData = JSON.parse(exportJson);
-  } catch {
-    return NextResponse.json({ error: "JSON invalide." }, { status: 400 });
-  }
-
-  if (!validerExport(exportData)) {
-    return NextResponse.json({ error: "Structure d'export invalide." }, { status: 400 });
-  }
-
-  const { tablesRestaurees, lignesRestaurees, erreurs } =
-    await restaurerDonnees(supabase, exportData);
-
-  return NextResponse.json({
-    ok: erreurs.length === 0,
-    tablesRestaurees,
-    lignesRestaurees,
-    erreurs,
-    message: erreurs.length > 0
-      ? "Restauration partielle : certaines tables ont échoué."
-      : "Restauration terminée avec succès.",
-  });
+  return NextResponse.json(
+    { error: "La restauration est réservée à la plateforme." },
+    { status: 403 },
+  );
 }
 
 /**
@@ -64,8 +38,10 @@ export async function GET(request: Request) {
   const action = searchParams.get("action");
 
   if (action === "export") {
-    const supabase = getAdminClient();
-    const exportData = await exporterToutesLesDonnees(supabase);
+    const exportData = await exporterDonneesSite(auth.supabase, {
+      siteId: auth.siteId,
+      tenantId: auth.tenantId,
+    });
     const json = serialiserExport(exportData);
 
     return new NextResponse(json, {

@@ -35,6 +35,45 @@ export async function POST(request: Request) {
 
   const { to, message, demandeId, canal } = parsed.data;
 
+  if (demandeId) {
+    const { data: demande, error: erreurDemande } = await auth.supabase
+      .from("agency_requests")
+      .select("id")
+      .eq("id", demandeId)
+      .eq("tenant_id", auth.tenantId)
+      .eq("site_id", auth.siteId)
+      .maybeSingle();
+    if (erreurDemande) {
+      return NextResponse.json(
+        { error: "Impossible de vérifier la demande." },
+        { status: 503 },
+      );
+    }
+    if (!demande) {
+      return NextResponse.json({ error: "Demande introuvable." }, { status: 404 });
+    }
+  }
+
+  const heurePrecedente = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { count, error: erreurComptage } = await auth.supabase
+    .from("notifications_envoyees")
+    .select("id", { count: "exact", head: true })
+    .eq("site_id", auth.siteId)
+    .eq("type", "sms")
+    .gte("created_at", heurePrecedente);
+  if (erreurComptage) {
+    return NextResponse.json(
+      { error: "Le quota d'envoi ne peut pas être vérifié." },
+      { status: 503 },
+    );
+  }
+  if ((count ?? 0) >= 30) {
+    return NextResponse.json(
+      { error: "Quota d'envoi de SMS atteint pour cette heure." },
+      { status: 429 },
+    );
+  }
+
   const provider = canal ?? process.env.MGS_SMS_PROVIDEUR ?? "wave";
   const apiKey = provider === "wave"
     ? process.env.WAVE_API_KEY
@@ -80,6 +119,21 @@ export async function POST(request: Request) {
         { error: "L'envoi du SMS a échoué." },
         { status: 502 },
       );
+    }
+
+    // Le quota ne compte que les envois acceptes par le prestataire. Un echec
+    // ne doit pas consommer le droit d'envoyer le message suivant.
+    const { error: erreurJournal } = await auth.supabase
+      .from("notifications_envoyees")
+      .insert({
+        type: "sms",
+        destinataire: to,
+        contenu: message,
+        statut: "envoye",
+        site_id: auth.siteId,
+      });
+    if (erreurJournal) {
+      console.error("[mgs-notification] Impossible d'enregistrer le SMS envoyé.", erreurJournal.message);
     }
 
     // Si la notification est liée à une demande, on enregistre l'événement.

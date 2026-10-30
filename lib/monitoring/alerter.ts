@@ -58,17 +58,19 @@ export async function creerAlerte(
 export async function resoudreAlerte(
   supabase: SupabaseClient,
   alerteId: number,
-  resoluPar?: string,
+  resoluPar: string | null,
+  siteId: string,
 ): Promise<{ ok: boolean; error: string | null }> {
   const { error } = await supabase
     .from("monitoring_alertes")
     .update({
       resolu: true,
       resolu_le: new Date().toISOString(),
-      resolu_par: resoluPar ?? null,
+      resolu_par: resoluPar,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", alerteId);
+    .eq("id", alerteId)
+    .eq("site_id", siteId);
 
   if (error) {
     return { ok: false, error: error.message };
@@ -77,15 +79,20 @@ export async function resoudreAlerte(
 }
 
 /**
- * Liste les alertes non résolues.
+ * Liste les alertes non résolues d'un site.
+ *
+ * Les alertes globales de la plateforme (`site_id` nul) ne sont pas visibles
+ * depuis une cle de site : elles ne concernent pas son espace.
  */
 export async function listerAlertesNonResolues(
   supabase: SupabaseClient,
+  siteId: string,
 ): Promise<{ alertes: unknown[]; error: string | null }> {
   const { data, error } = await supabase
     .from("monitoring_alertes")
     .select("*")
     .eq("resolu", false)
+    .eq("site_id", siteId)
     .order("severite", { ascending: true })
     .order("created_at", { ascending: false });
 

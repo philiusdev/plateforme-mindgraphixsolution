@@ -54,6 +54,7 @@ export type Site = {
   url: string | null;
   site_type: "boutique" | "vitrine" | "application" | "custom";
   domain_expires_at: string | null;
+  archived_at: string | null;
   last_seen_at: string | null;
   template_version: string;
   joignable: "joignable" | "injoignable" | "inconnu";
@@ -68,7 +69,7 @@ export type Site = {
    * ne pretendra pas davantage.
    */
   deploiement: {
-    github_repository: string;
+    github_repository: string | null;
     vercel_project_id: string | null;
     statut: "queued" | "ready" | "error" | null;
   } | null;
@@ -79,6 +80,7 @@ export type Lead = {
   // demande pas, et la colonne accepte desormais NULL.
   id: string; name: string; email: string | null; phone: string | null;
   message: string; status: string; created_at: string; updated_at: string;
+  archived_at: string | null;
   agency_request_id: string | null;
 };
 export type ClientTenant = Pick<Tenant, "id" | "name" | "status">;
@@ -87,7 +89,7 @@ export type Ticket = {
   id: string; site_id: string; site_name: string; requester_name: string;
   requester_email: string; category: string; subject: string; message: string;
   status: string; priority: "urgent" | "high" | "normal" | "low";
-  assigned_to: string | null; created_at: string;
+  assigned_to: string | null; created_at: string; archived_at: string | null;
 };
 
 export type Announcement = {
@@ -143,7 +145,7 @@ export type Mesures = {
 export type Page = { page: number; taille: number; total: number; pages: number };
 
 export type SitesLues = { lignes: Site[]; pagination: Page };
-export type EspacesLus = { lignes: Tenant[]; pagination: Page };
+export type EspacesLus = { lignes: Tenant[]; pagination: Page; erreur?: string };
 export type LeadsLus = { lignes: Lead[]; pagination: Page };
 export type TicketsLus = { lignes: Ticket[]; pagination: Page };
 export type CommerceLues = { lignes: Commerce[]; pagination: Page };
@@ -203,8 +205,8 @@ export const TOUTES_SECTIONS: Section[] = [
  * la surcharge est le seul comportement sur en cas de doute.
  */
 export const SECTIONS_PAR_KIND: Record<string, Section[]> = {
-  site: ["sites"],
-  tenant: ["tenants", "metrics"],
+  site: ["sites", "metrics"],
+  tenant: ["tenants", "sites", "metrics"],
   lead: ["leads", "metrics"],
   ticket: ["tickets", "metrics"],
   announcement: ["announcements"],
@@ -229,7 +231,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 export type Tab =
   | "home" | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
-  | "email_templates" | "plateforme";
+  | "plateforme";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -251,7 +253,6 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "client_activity", label: "Activité clients", group: "Activité et journal" },
   { id: "journal", label: "Journal", group: "Activité et journal" },
   { id: "security", label: "Accès API", group: "Paramètres et accès" },
-  { id: "email_templates", label: "Modèles d’e-mails", group: "Paramètres et accès" },
   { id: "registre", label: "Accès plateforme", group: "Paramètres et accès" },
   ];
 
@@ -279,7 +280,6 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
   client_activity: "analytics.view",
   journal: "audit.view",
   security: "security.view",
-  email_templates: "auth_email_branding.view",
   registre: "platform_admins.manage",
   plateforme: "platform_admins.manage",
 };
@@ -315,7 +315,6 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   journal: [],
   registre: [],
   security: [],
-  email_templates: [],
   client_activity: [],
   plateforme: [],
 };
@@ -452,20 +451,23 @@ export type FiltresListe<Tri extends string> = {
 };
 
 export const FILTRES_SITES_DEFAUT: FiltresSites = {
-  saisie: "", etat: "", page: 1, taille: TAILLE_PAGE_DEFAUT, tri: TRI_DEFAUT_SITES, sens: "asc",
+  saisie: "", etat: "", archive: "actifs", page: 1, taille: TAILLE_PAGE_DEFAUT, tri: TRI_DEFAUT_SITES, sens: "asc",
 };
 
 export const FILTRES_ESPACES_DEFAUT: FiltresEspaces = {
   saisie: "", etat: "", page: 1, taille: TAILLE_PAGE_DEFAUT, tri: TRI_DEFAUT_ESPACES, sens: "asc",
 };
 
+/** Ce que l'on montre des archives : rien, elles seules, ou les deux. */
+export type FiltreArchive = "actifs" | "archives" | "tous";
+
 export const FILTRES_DEMANDES_DEFAUT = {
-  leads: { page: 1, taille: TAILLE_PAGE_DEFAUT },
-  tickets: { page: 1, taille: TAILLE_PAGE_DEFAUT },
+  leads: { page: 1, taille: TAILLE_PAGE_DEFAUT, archive: "actifs" as FiltreArchive },
+  tickets: { page: 1, taille: TAILLE_PAGE_DEFAUT, archive: "actifs" as FiltreArchive },
 };
 
 /** Les deux listes, nommees comme elles le sont dans l'URL de l'API. */
-export type FiltresSites = FiltresListe<TriSites>;
+export type FiltresSites = FiltresListe<TriSites> & { archive: FiltreArchive };
 export type FiltresEspaces = FiltresListe<TriEspaces>;
 
 /**

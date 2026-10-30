@@ -74,8 +74,6 @@ export const PERMISSIONS_ADMINISTRATION = [
   "dossier_tracking.view",
   "dossier_tracking.manage",
   "platform_admins.manage",
-  "auth_email_branding.manage",
-  "auth_email_branding.view",
 ] as const;
 
 export type PermissionAdministration = (typeof PERMISSIONS_ADMINISTRATION)[number];
@@ -147,7 +145,6 @@ const PERMISSIONS_PAR_ROLE: Record<NiveauAdministration, ReadonlySet<PermissionA
     "security.view",
     "global_search.view",
     "dossier_tracking.view",
-    "auth_email_branding.view",
   ]),
 };
 

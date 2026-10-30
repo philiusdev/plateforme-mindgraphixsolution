@@ -5,6 +5,7 @@ import { z } from "zod";
 import { journaliserAction } from "@/lib/admin-journal";
 import { resoudreIdentites } from "@/lib/admin-membres-cache";
 import { nomProjetSite } from "@/lib/site-naming";
+import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { renouvelerIdentifiantsSite } from "@/lib/site-credentials";
@@ -53,6 +54,7 @@ type SiteLie = {
   github_repository: string | null;
   vercel_project_id: string | null;
   deployment_status: string | null;
+  archived_at: string | null;
   tenant: { id: string; status: string } | { id: string; status: string }[] | null;
 };
 
@@ -60,18 +62,21 @@ type SiteLie = {
 type SiteTenu = Omit<SiteLie, "tenant"> & { tenant: { id: string; status: string } | null };
 
 /** Ce que la creation rend a l'ecran, quel que soit le chemin qui l'a appelee. */
-type ProjetCree = {
+export type ProjetCree = {
   github_repository: string;
   vercel_project: string;
   website_url: string;
   invitation_sent: boolean;
+  deployment_status: "queued";
+  deployment_id: string | null;
+  avertissement: string | null;
 };
 
 const API_GITHUB = "https://api.github.com";
 const API_VERCEL = "https://api.vercel.com";
 const PLATEFORME_URL = "https://plateforme-mindgraphixsolution.vercel.app";
 
-function configuration() {
+export function configuration() {
   const githubToken = process.env.MGS_GITHUB_TOKEN?.trim();
   const githubOwner = process.env.MGS_GITHUB_OWNER?.trim();
   const templateRepo = process.env.MGS_GITHUB_TEMPLATE_REPO?.trim();
@@ -110,7 +115,7 @@ type Configuration = ReturnType<typeof configuration>;
  * type, chaque appel GitHub ou Vercel porterait un `string | undefined` que rien
  * ne garantit. `teamId` reste facultatif — Vercel l'accepte absent.
  */
-type ConfigurationPrete = Configuration & {
+export type ConfigurationPrete = Configuration & {
   githubToken: string;
   githubOwner: string;
   templateOwner: string;
@@ -122,7 +127,7 @@ type ConfigurationPrete = Configuration & {
 };
 
 /** `null` des qu'un secret manque : l'ecran doit alors dire quoi ajouter. */
-function configurationPrete(config: Configuration): ConfigurationPrete | null {
+export function configurationPrete(config: Configuration): ConfigurationPrete | null {
   return config.ready && config.githubToken && config.githubOwner && config.templateOwner &&
     config.templateName && config.vercelToken && config.supabaseUrl && config.supabaseAnonKey &&
     config.serviceRoleKey
@@ -238,7 +243,7 @@ async function lireSiteLie(
 ): Promise<SiteTenu | null> {
   const { data, error } = await admin
     .from("sites")
-    .select("id,name,site_type,url,github_repository,vercel_project_id,deployment_status,tenant:tenants(id,status)")
+    .select("id,name,site_type,url,github_repository,vercel_project_id,deployment_status,archived_at,tenant:tenants(id,status)")
     .eq("id", siteId)
     .maybeSingle();
   if (error) {
@@ -293,18 +298,73 @@ type EntreesCreation = {
 };
 
 /**
+ * Demarre le premier build de production dans Vercel.
+ *
+ * La creation d'un projet relie le depot Git mais ne lance pas forcement un
+ * deploiement. Sans cet appel, le site resterait indefiniment « queued » alors
+ * que le depot et le projet existent. Un second essai couvre le delai pendant
+ * lequel GitHub n'a pas encore rendu le nouveau depot visible a Vercel.
+ */
+async function declencherPremierDeploiement(
+  config: ConfigurationPrete,
+  projetId: string,
+  repoName: string,
+  depot: { id: number; default_branch: string },
+): Promise<{ id: string | null; avertissement: string | null }> {
+  const corps = JSON.stringify({
+    name: repoName,
+    project: projetId,
+    target: "production",
+    gitSource: {
+      type: "github",
+      repoId: String(depot.id),
+      ref: depot.default_branch,
+    },
+  });
+
+  for (let tentative = 0; tentative < 2; tentative += 1) {
+    try {
+      const deploiement = await vercelRequest<{ id?: string; uid?: string }>(
+        "/v13/deployments",
+        config.vercelToken,
+        config.vercelTeamId,
+        { method: "POST", body: corps },
+      );
+      const id = typeof deploiement.id === "string"
+        ? deploiement.id
+        : typeof deploiement.uid === "string" ? deploiement.uid : null;
+      return id
+        ? { id, avertissement: null }
+        : { id: null, avertissement: "Vercel n’a pas confirmé l’identifiant du premier déploiement." };
+    } catch (error) {
+      if (tentative === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        continue;
+      }
+      console.error("[mgs-project-deploy] Premier deploiement non demarre.", error);
+      return {
+        id: null,
+        avertissement: "Le dépôt et le projet existent, mais Vercel n’a pas confirmé le démarrage du premier déploiement. Vérifiez l’intégration GitHub du compte Vercel.",
+      };
+    }
+  }
+
+  return { id: null, avertissement: null };
+}
+
+/**
  * Le projet GitHub/Vercel, du depot au premier deploiement.
  *
  * Les deux chemins — creation immediate et reprise — passent par ici, donc le
- * depot, les variables, le nettoyage en cas d'echec et l'ecriture des references
+ * depot, les variables, la conservation en cas d'echec et l'ecriture des references
  * n'existent qu'une fois. Une divergence entre les deux se verrait sur le client
  * d'un site deploye par l'un et jamais par l'autre.
  *
  * Elle leve, elle ne repond pas : les erreurs viennent de GitHub ou de Vercel et
- * ont chacune leur message. Le nettoyage des ressources creees est fait ici,
- * parce que c'est le seul endroit qui sache ce qui a ete cree et quand.
+ * ont chacune leur message. Les ressources externes ne sont jamais supprimees
+ * automatiquement, meme si une etape ulterieure echoue.
  */
-async function creerProjet(
+export async function creerProjet(
   admin: ReturnType<typeof getAdminClient>,
   config: ConfigurationPrete,
   authorization: { email: string },
@@ -318,10 +378,6 @@ async function creerProjet(
   const websiteUrl = `https://${repoName}.vercel.app`;
   const githubRepository = `${config.githubOwner}/${repoName}`;
 
-  let repoCreated = false;
-  let vercelProjectId: string | null = null;
-  let conserverRessources = false;
-
   try {
     await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
     await githubRequest(
@@ -329,7 +385,7 @@ async function creerProjet(
       config.githubToken,
       { method: "PATCH", body: JSON.stringify({ is_template: true }) },
     );
-    await githubRequest(
+    const depotGenere = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
       `/repos/${config.templateOwner}/${config.templateName}/generate`,
       config.githubToken,
       {
@@ -343,8 +399,16 @@ async function creerProjet(
         }),
       },
     );
-    repoCreated = true;
-
+    if (
+      typeof depotGenere?.id !== "number" ||
+      !Number.isSafeInteger(depotGenere.id) ||
+      typeof depotGenere.full_name !== "string"
+    ) {
+      throw new Error("GitHub n’a pas confirmé le dépôt généré.");
+    }
+    const brancheParDefaut = typeof depotGenere.default_branch === "string" && depotGenere.default_branch
+      ? depotGenere.default_branch
+      : "main";
     const targets = ["production", "preview", "development"];
     const environmentVariables = [
       { key: "MGS_PLATFORM_URL", value: PLATEFORME_URL, type: "plain", target: targets },
@@ -378,8 +442,6 @@ async function creerProjet(
       },
     );
     if (!project.id) throw new Error("Vercel n’a pas confirmé l’identifiant du projet.");
-    vercelProjectId = project.id;
-
     const { data: savedSite, error: updateError } = await admin
       .from("sites")
       .update({
@@ -395,7 +457,27 @@ async function creerProjet(
       console.error("[mgs-project-deploy] Cannot save project references.", updateError?.message);
       throw new Error("Le projet est créé, mais ses références ne peuvent pas être enregistrées dans le tableau de bord.");
     }
-    conserverRessources = true;
+
+    const premierDeploiement = await declencherPremierDeploiement(
+      config,
+      project.id,
+      repoName,
+      { id: depotGenere.id, default_branch: brancheParDefaut },
+    );
+    if (premierDeploiement.id) {
+      const { error: deploymentError } = await admin
+        .from("sites")
+        .update({
+          deployment_status: "queued",
+          deployment_id: premierDeploiement.id,
+          deployment_updated_at: new Date().toISOString(),
+        })
+        .eq("id", entrees.site_id)
+        .is("deployment_id", null);
+      if (deploymentError) {
+        console.error("[mgs-project-deploy] Cannot save the first deployment reference.", deploymentError.message);
+      }
+    }
 
     const { error: invitationError } = await admin.auth.admin.inviteUserByEmail(entrees.admin_email, {
       redirectTo: `${PLATEFORME_URL}/auth/site-callback?site_id=${encodeURIComponent(entrees.site_id)}`,
@@ -410,11 +492,18 @@ async function creerProjet(
       cible: "sites",
       cible_id: entrees.site_id,
       avant: null,
-      apres: { github_repository: githubRepository, vercel_project_id: project.id, url: websiteUrl, deployment_status: "queued" },
+      apres: {
+        github_repository: githubRepository,
+        vercel_project_id: project.id,
+        url: websiteUrl,
+        deployment_status: "queued",
+        deployment_id: premierDeploiement.id,
+      },
       detail: {
         admin_email: entrees.admin_email,
         invitation_sent: invitationSent,
         identifiants_renouveles: entrees.identifiantsRenouveles === true,
+        avertissement: premierDeploiement.avertissement,
       },
     });
 
@@ -423,24 +512,14 @@ async function creerProjet(
       vercel_project: `https://vercel.com/dashboard/projects/${project.id}`,
       website_url: websiteUrl,
       invitation_sent: invitationSent,
+      deployment_status: "queued",
+      deployment_id: premierDeploiement.id,
+      avertissement: premierDeploiement.avertissement,
     };
   } catch (error) {
-    if (vercelProjectId && !conserverRessources) {
-      try {
-        const projectPath = `/v9/projects/${encodeURIComponent(vercelProjectId)}`;
-        await vercelRequest(projectPath, config.vercelToken, config.vercelTeamId, { method: "DELETE" });
-      } catch (cleanupError) {
-        console.error("[mgs-project-deploy] Vercel cleanup failed after setup error.", cleanupError);
-      }
-    }
-    if (repoCreated && !conserverRessources) {
-      try {
-        await githubRequest(`/repos/${githubRepository}`, config.githubToken, { method: "DELETE" });
-      } catch (cleanupError) {
-        console.error("[mgs-project-deploy] GitHub cleanup failed after setup error.", cleanupError);
-      }
-    }
-    throw error;
+    const message = error instanceof Error ? error.message : "Le projet n’a pas pu être créé.";
+    console.error("[mgs-project-deploy] Echec de la creation, ressources externes conservees.", message);
+    throw new Error(`${message} Aucune ressource GitHub ou Vercel n’a été supprimée automatiquement ; vérifiez les deux plateformes avant un nouvel essai.`);
   }
 }
 
@@ -496,7 +575,7 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const { data: credential, error: credentialError } = await admin
     .from("site_credentials")
-    .select("secret_hash,site:sites(site_type,url,github_repository,vercel_project_id,deployment_status,tenant:tenants(status))")
+    .select("secret_hash,site:sites(site_type,url,github_repository,vercel_project_id,deployment_status,archived_at,tenant:tenants(status))")
     .eq("site_id", input.site_id)
     .eq("key_id", input.site_key)
     .is("revoked_at", null)
@@ -514,7 +593,7 @@ export async function POST(request: Request) {
   }
   const linkedSite = Array.isArray(credential?.site) ? credential.site[0] : credential?.site;
   const tenant = Array.isArray(linkedSite?.tenant) ? linkedSite.tenant[0] : linkedSite?.tenant;
-  if (!linkedSite || tenant?.status === "suspended") {
+  if (!linkedSite || linkedSite.archived_at || tenant?.status === "suspended") {
     return NextResponse.json({ error: "Ce site n’existe plus ou son espace client est suspendu." }, { status: 409 });
   }
   if (linkedSite.site_type === "application") {
@@ -597,12 +676,21 @@ async function reprendre(
       { status: 409 },
     );
   }
+  if (site.archived_at) {
+    return NextResponse.json({ error: "Ce site est archivé. Restaurez-le avant de reprendre son déploiement." }, { status: 409 });
+  }
   if (site.tenant?.status === "suspended") {
     return NextResponse.json({ error: "L’espace client de ce site est suspendu." }, { status: 409 });
   }
   if (site.site_type === "application") {
     return NextResponse.json(
       { error: "Le gabarit Next.js ne crée pas une application mobile. Utilisez un gabarit mobile dédié pour ce type de site." },
+      { status: 409 },
+    );
+  }
+  if (!adresseCompatibleAvecProjet(site.url, site.name)) {
+    return NextResponse.json(
+      { error: "L’adresse publique actuelle est conservée. Modifiez-la vers l’adresse Vercel prévue avant de reprendre ce déploiement." },
       { status: 409 },
     );
   }

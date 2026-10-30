@@ -11,12 +11,14 @@ import { addBillingInterval } from "@/lib/billing/dates";
 import {
   instantaneAuditTicket,
   roleAutoriseAttributionTicket,
+  STATUTS_TICKET_SUPPRIMABLES_PAR_SUPPORT,
 } from "@/lib/admin-ticket-policy";
 import {
   filtrerMesuresParRole,
   roleAutorisePermission,
   type PermissionAdministration,
 } from "@/lib/permissions-administration";
+import { chercherSiteAvecUrlHttps } from "@/lib/site-invitation";
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -34,13 +36,19 @@ const updateSchema = z.discriminatedUnion("kind", [
     ]).optional(),
   }),
   z.object({ kind: z.literal("tenant"), id: z.string().uuid(), status: z.enum(["active", "suspended"]) }),
-  z.object({ kind: z.literal("lead"), id: z.string().uuid(), status: z.enum(["nouveau", "contacte", "termine", "converti", "transfere_agence"]) }),
+  z.object({
+    kind: z.literal("lead"),
+    id: z.string().uuid(),
+    status: z.enum(["nouveau", "contacte", "termine", "converti", "transfere_agence"]).optional(),
+    archived: z.boolean().optional(),
+  }),
   z.object({
     kind: z.literal("ticket"),
     id: z.string().uuid(),
     status: z.enum(["ouvert", "en_cours", "resolu"]).optional(),
     priority: z.enum(["urgent", "high", "normal", "low"]).optional(),
     assigned_to: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
+    archived: z.boolean().optional(),
   }),
   // Les offres restent gerees ici, et ici seulement : `agency_offers` n'a pas
   // d'autre ecrivain. Le reste de la configuration de l'agence — identite,
@@ -110,7 +118,11 @@ const createSchema = z.discriminatedUnion("kind", [
 const deleteSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("announcement"), id: z.string().uuid() }),
   z.object({ kind: z.literal("offer"), id: z.string().uuid() }),
+  z.object({ kind: z.literal("lead"), id: z.string().uuid() }),
+  z.object({ kind: z.literal("ticket"), id: z.string().uuid() }),
   z.object({ kind: z.literal("site_admin"), tenant_id: z.string().uuid(), user_id: z.string().uuid() }),
+  z.object({ kind: z.literal("site"), id: z.string().uuid() }),
+  z.object({ kind: z.literal("tenant"), id: z.string().uuid() }),
 ]);
 
 const schemaByTenant = {
@@ -327,6 +339,7 @@ const sensTri = z.enum(["asc", "desc"], { error: "Sens de tri inconnu." });
 
 const filtresSites = pagination.extend({
   q: z.string().trim().max(RECHERCHE_MAX, "Recherche trop longue.").optional(),
+  archive: z.enum(["actifs", "archives", "tous"], { error: "Filtre d’archivage inconnu." }).default("actifs"),
   statut: z
     .enum(["joignable", "injoignable", "inconnu", "actif", "sans-visite", "jamais-appele"], {
       error: "État de boutique inconnu.",
@@ -367,11 +380,24 @@ const paginationFacturation = z.object({
     .default(TAILLE_PAGE_PAR_DEFAUT),
 });
 
+/**
+ * Filtre d'archivage des files de support.
+ *
+ * `actifs` est le defaut : une console ouverte sur un onglet de travail ne doit
+ * pas melanger les dossiers ranges. Une valeur inconnue est refusee, comme les
+ * autres filtres, plutot que lue comme le defaut.
+ */
+const filtreArchive = z.enum(["actifs", "archives", "tous"], {
+  error: "Filtre d’archivage inconnu.",
+});
+
 const paginationDemandes = z.object({
   leads_page: z.coerce.number().int().min(1).max(PAGE_MAX).default(1),
   leads_taille: z.coerce.number().int().min(1).max(TAILLE_PAGE_MAX).default(TAILLE_PAGE_PAR_DEFAUT),
+  leads_archive: filtreArchive.default("actifs"),
   tickets_page: z.coerce.number().int().min(1).max(PAGE_MAX).default(1),
   tickets_taille: z.coerce.number().int().min(1).max(TAILLE_PAGE_MAX).default(TAILLE_PAGE_PAR_DEFAUT),
+  tickets_archive: filtreArchive.default("actifs"),
 });
 
 type FiltresSites = z.infer<typeof filtresSites>;
@@ -389,7 +415,7 @@ type Pagination = { page: number; taille: number; total: number; pages: number }
  * une section en erreur partielle renvoie donc une enveloppe vide, jamais
  * `undefined`, jamais un tableau nu, et jamais une pagination trouee.
  */
-type EnveloppeLignes<T> = { lignes: T[]; pagination: Pagination };
+type EnveloppeLignes<T> = { lignes: T[]; pagination: Pagination; erreur?: string };
 
 /**
  * Les sept mesures du bandeau.
@@ -432,6 +458,7 @@ type LigneSite = {
   github_repository: string | null;
   vercel_project_id: string | null;
   deployment_status: string | null;
+  archived_at: string | null;
   tenant: { name: string; slug: string } | { name: string; slug: string }[] | null;
 };
 
@@ -555,7 +582,11 @@ function enveloppeVide<T>(page = 1, taille = TAILLE_PAGE_PAR_DEFAUT): EnveloppeL
 
 /** Ramene une lecture a une enveloppe complete, meme si elle est partielle. */
 function normaliserEnveloppe<T>(
-  valeur: { lignes?: T[] | null; pagination?: Partial<Pagination> | null } | null | undefined,
+  valeur: {
+    lignes?: T[] | null;
+    pagination?: Partial<Pagination> | null;
+    erreur?: string;
+  } | null | undefined,
   page: number,
   taille: number,
 ): EnveloppeLignes<T> {
@@ -569,6 +600,7 @@ function normaliserEnveloppe<T>(
       pagination?.total,
       lignes.length,
     ),
+    ...(valeur?.erreur ? { erreur: valeur.erreur } : {}),
   };
 }
 
@@ -590,7 +622,10 @@ async function lireEnveloppe<T>(
     return normaliserEnveloppe(await lecture(), page, taille);
   } catch (error) {
     console.error(`[mgs-admin] ${nom} indisponibles, enveloppe vide renvoyee.`, error);
-    return enveloppeVide<T>(page, taille);
+    return {
+      ...enveloppeVide<T>(page, taille),
+      erreur: `${nom} temporairement indisponibles. Réessayez la lecture.`,
+    };
   }
 }
 
@@ -650,9 +685,14 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     .from("sites")
     .select(
       "id,name,url,site_type,domain_expires_at,last_seen_at,template_version,probed_at,reachable," +
-      "github_repository,vercel_project_id,deployment_status,tenant:tenants(name,slug)",
+      "github_repository,vercel_project_id,deployment_status,archived_at,tenant:tenants(name,slug)",
       { count: "exact" },
     );
+  requete = filtres.archive === "actifs"
+    ? requete.is("archived_at", null)
+    : filtres.archive === "archives"
+      ? requete.not("archived_at", "is", null)
+      : requete;
   if (filtres.q) {
     const motif = `%${echapperRecherche(filtres.q)}%`;
     requete = requete.or(`name.ilike.${motif},url.ilike.${motif}`);
@@ -707,7 +747,9 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
   // parfaitement fonctionnelles comme eteintes des qu'elles n'avaient pas eu
   // de visite depuis deux heures.
   const probes = await enregistrerProbes(
-    sites.map((site) => ({ id: site.id, url: site.url, probed_at: site.probed_at, reachable: site.reachable })),
+    sites
+      .filter((site) => !site.archived_at)
+      .map((site) => ({ id: site.id, url: site.url, probed_at: site.probed_at, reachable: site.reachable })),
   );
   const etatsParSite = new Map(probes.map((probe) => [probe.siteId, probe.etat]));
   const maintenant = Date.now();
@@ -725,9 +767,10 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     // Le projet n'est presente que s'il existe : son absence est ce qui distingue
     // « site a deployer » de « site en service », et deux colonnes booleennes
     // obligeraient l'ecran a recomposer cette distinction.
-    deploiement: site.github_repository
+    archived_at: site.archived_at ?? null,
+    deploiement: site.github_repository || site.vercel_project_id
       ? {
-          github_repository: site.github_repository,
+          github_repository: site.github_repository ?? null,
           vercel_project_id: site.vercel_project_id ?? null,
           statut: site.deployment_status ?? null,
         }
@@ -832,9 +875,12 @@ async function lireLeads(
   filtres: FiltresDemandes,
 ): Promise<EnveloppeLignes<Record<string, unknown>>> {
   const debut = (filtres.leads_page - 1) * filtres.leads_taille;
-  const { data, error, count } = await supabase
+  let requete = supabase
     .from("leads")
-    .select("id,name,email,phone,message,status,created_at,updated_at,agency_request:agency_requests(id)", { count: "exact" })
+    .select("id,name,email,phone,message,status,created_at,updated_at,archived_at,agency_request:agency_requests(id)", { count: "exact" });
+  if (filtres.leads_archive === "actifs") requete = requete.is("archived_at", null);
+  else if (filtres.leads_archive === "archives") requete = requete.not("archived_at", "is", null);
+  const { data, error, count } = await requete
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
     .range(debut, debut + filtres.leads_taille - 1);
@@ -870,6 +916,7 @@ type LigneTicket = {
   priority: "urgent" | "high" | "normal" | "low";
   assigned_to: string | null;
   created_at: string;
+  archived_at: string | null;
 };
 
 /**
@@ -885,9 +932,12 @@ async function lireTickets(
   filtres: FiltresDemandes,
 ): Promise<EnveloppeLignes<LigneTicket>> {
   const debut = (filtres.tickets_page - 1) * filtres.tickets_taille;
-  const { data, error, count } = await supabase
+  let requete = supabase
     .from("tickets")
-    .select("id,site_id,requester_name,requester_email,category,subject,message,status,priority,assigned_to,created_at,site:sites(name)", { count: "exact" })
+    .select("id,site_id,requester_name,requester_email,category,subject,message,status,priority,assigned_to,created_at,archived_at,site:sites(name)", { count: "exact" });
+  if (filtres.tickets_archive === "actifs") requete = requete.is("archived_at", null);
+  else if (filtres.tickets_archive === "archives") requete = requete.not("archived_at", "is", null);
+  const { data, error, count } = await requete
     .order("status_rank", { ascending: true })
     .order("priority_rank", { ascending: true })
     .order("created_at", { ascending: false })
@@ -1211,6 +1261,7 @@ export async function GET(request: Request) {
       taille: parametre(url, "sites_taille"),
       q: parametre(url, "sites_q"),
       statut: parametre(url, "sites_statut"),
+      archive: parametre(url, "sites_archive"),
       tri: parametre(url, "sites_tri"),
       sens: parametre(url, "sites_sens"),
     });
@@ -1241,8 +1292,10 @@ export async function GET(request: Request) {
     const filtresDemandes = paginationDemandes.safeParse({
       leads_page: parametre(url, "leads_page"),
       leads_taille: parametre(url, "leads_taille"),
+      leads_archive: parametre(url, "leads_archive"),
       tickets_page: parametre(url, "tickets_page"),
       tickets_taille: parametre(url, "tickets_taille"),
+      tickets_archive: parametre(url, "tickets_archive"),
     });
     if (!filtresDemandes.success) {
       return NextResponse.json({ error: messageErreur(filtresDemandes.error, "Pagination des demandes invalide.") }, { status: 400 });
@@ -1636,6 +1689,9 @@ export async function PATCH(request: Request) {
   }
 
   const { kind, id, ...values } = payload;
+  const demandeArchivage = kind === "lead" || kind === "ticket"
+    ? (values as { archived?: boolean }).archived
+    : undefined;
   const expirationExplicite = "domain_expires_at" in payload && payload.domain_expires_at !== undefined;
   const table = kind === "site" ? "sites" : kind === "tenant" ? "tenants" : kind === "lead" ? "leads" : kind === "ticket" ? "tickets" : "agency_offers";
   const cleanValues = Object.fromEntries(
@@ -1643,6 +1699,13 @@ export async function PATCH(request: Request) {
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => [key, key === "url" && value === "" ? null : value]),
   );
+  // `archived` est le vocabulaire de l'API ; la base ne connait que la date.
+  // Archiver maintenant et restaurer en posant NULL evite deux colonnes pour
+  // une seule question et laisse le statut metier intact.
+  if (demandeArchivage !== undefined) {
+    cleanValues.archived_at = demandeArchivage ? new Date().toISOString() : null;
+    delete cleanValues.archived;
+  }
   if (!Object.keys(cleanValues).length) return NextResponse.json({ error: "Modification invalide." }, { status: 400 });
 
   // Ces cinq cibles sont toutes filtrees par une cle primaire, donc le
@@ -1773,6 +1836,10 @@ export async function PATCH(request: Request) {
         ? "site_type_modifie"
         : kind === "site" && cleanValues.url !== undefined
           ? "site_url_modifie"
+          : kind === "lead" && demandeArchivage !== undefined
+            ? demandeArchivage ? "demande_archivee" : "demande_restauree"
+          : kind === "ticket" && demandeArchivage !== undefined
+            ? demandeArchivage ? "ticket_archive" : "ticket_restaure"
           : kind === "ticket" && (cleanValues.priority !== undefined || cleanValues.assigned_to !== undefined)
             ? "ticket_triage_modifie"
           : (actions[kind] ?? "enregistrement_modifie"),
@@ -1807,25 +1874,25 @@ export async function POST(request: Request) {
     const { tenant_id, email, role } = payload;
     const admin = getAdminClient();
 
-    const { data: sites, error: siteError } = await admin
-      .from("sites")
-      .select("id,url")
-      .eq("tenant_id", tenant_id)
-      .not("url", "is", null)
-      .limit(20);
-    if (siteError) {
-      console.error("[mgs-admin] Adresse du site client illisible.", siteError.message);
+    let site: { id: string; url: string | null } | null;
+    try {
+      site = await chercherSiteAvecUrlHttps(async (debut, taille) => {
+        const { data, error } = await admin
+          .from("sites")
+          .select("id,url")
+          .eq("tenant_id", tenant_id)
+          .not("url", "is", null)
+          .order("id", { ascending: true })
+          .range(debut, debut + taille - 1);
+        return { sites: data, erreur: error };
+      });
+    } catch (error) {
+      console.error(
+        "[mgs-admin] Adresse du site client illisible.",
+        error instanceof Error ? error.message : "Erreur inconnue.",
+      );
       return NextResponse.json({ error: "L’adresse du site client ne peut pas être vérifiée." }, { status: 503 });
     }
-    const site = (sites ?? []).find((candidate) => {
-      if (!candidate.url) return false;
-      try {
-        const url = new URL(candidate.url);
-        return url.protocol === "https:" && !url.username && !url.password;
-      } catch {
-        return false;
-      }
-    });
     if (!site) {
       return NextResponse.json(
         { error: "Enregistrez d’abord une adresse HTTPS pour ce client afin de lui envoyer son lien d’accès." },
@@ -1843,21 +1910,6 @@ export async function POST(request: Request) {
 
     let userId: string | null = found ?? null;
     let cree = false;
-    let membreAvant: { tenant_id: string; user_id: string; role: string } | null = null;
-
-    if (userId) {
-      const { data: existant, error: membershipError } = await admin
-        .from("tenant_memberships")
-        .select("tenant_id,user_id,role")
-        .eq("tenant_id", tenant_id)
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (membershipError) {
-        console.error("[mgs-admin] Accès client actuel illisible.", membershipError.message);
-        return NextResponse.json({ error: "Les droits actuels du client ne peuvent pas être vérifiés." }, { status: 503 });
-      }
-      membreAvant = existant;
-    }
 
     if (!userId) {
       // Compte absent : on le cree en « non confirme ». La personne n'a pas
@@ -1878,13 +1930,43 @@ export async function POST(request: Request) {
       cree = true;
     }
 
-    const { error: upsertError } = await admin
-      .from("tenant_memberships")
-      .upsert({ tenant_id, user_id: userId, role }, { onConflict: "tenant_id,user_id" });
+    const { data: mutation, error: upsertError } = await admin.rpc("modifier_membre_tenant", {
+      p_tenant_id: tenant_id,
+      p_user_id: userId,
+      p_operation: "upsert",
+      p_role: role,
+    });
     if (upsertError) {
       console.error("[mgs-admin] Attribution impossible.", upsertError.message);
+      if (cree) {
+        const { error: cleanupError } = await admin.auth.admin.deleteUser(userId);
+        if (cleanupError) console.error("[mgs-admin] Nettoyage du compte non rattache impossible.", cleanupError.message);
+      }
       return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503 });
     }
+    const resultatMutation = mutation as {
+      outcome?: string;
+      previous?: { tenant_id: string; user_id: string; role: string } | null;
+    } | null;
+    if (resultatMutation?.outcome === "last_admin") {
+      if (cree) {
+        const { error: cleanupError } = await admin.auth.admin.deleteUser(userId);
+        if (cleanupError) console.error("[mgs-admin] Nettoyage du compte non rattache impossible.", cleanupError.message);
+      }
+      return NextResponse.json(
+        { error: "Impossible de rétrograder le dernier administrateur de cet espace. Nommez d’abord quelqu’un d’autre." },
+        { status: 409 },
+      );
+    }
+    if (resultatMutation?.outcome !== "upserted") {
+      console.error("[mgs-admin] Attribution refusee par la base.", resultatMutation?.outcome);
+      if (cree) {
+        const { error: cleanupError } = await admin.auth.admin.deleteUser(userId);
+        if (cleanupError) console.error("[mgs-admin] Nettoyage du compte non rattache impossible.", cleanupError.message);
+      }
+      return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503 });
+    }
+    const membreAvant = resultatMutation.previous ?? null;
 
     let invitationEnvoyee = false;
     let avertissementInvitation: string | null = null;
@@ -2192,75 +2274,139 @@ export async function DELETE(request: Request) {
     const { tenant_id, user_id } = parsed.data;
     const admin = getAdminClient();
 
-    // Retirer le dernier administrateur d'un espace le laisserait sans personne
-    // nommee pour le piloter. L'administrateur MGS reste accessible par son
-    // registre, mais l'espace lui-meme ne doit pas se retrouver sans gestion.
-    const { data: admins, error: adminsError } = await admin
-      .from("tenant_memberships")
-      .select("user_id")
-      .eq("tenant_id", tenant_id)
-      .in("role", ["owner", "admin"]);
-    if (adminsError) {
-      console.error("[mgs-admin] Lecture des administrateurs impossible.", adminsError.message);
-      return NextResponse.json({ error: "Suppression impossible." }, { status: 503 });
+    const { data: mutation, error } = await admin.rpc("modifier_membre_tenant", {
+      p_tenant_id: tenant_id,
+      p_user_id: user_id,
+      p_operation: "delete",
+      p_role: null,
+    });
+    if (error) {
+      console.error("[mgs-admin] Retrait impossible.", error.message);
+      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
     }
-    if ((admins ?? []).length <= 1 && (admins ?? []).some((row) => row.user_id === user_id)) {
+    const resultatMutation = mutation as {
+      outcome?: string;
+      previous?: { tenant_id: string; user_id: string; role: string } | null;
+    } | null;
+    if (resultatMutation?.outcome === "last_admin") {
       return NextResponse.json(
         { error: "Impossible de retirer le dernier administrateur de cet espace. Nommez d’abord quelqu’un d’autre." },
         { status: 409 },
       );
     }
-
-    // Le `select("*")` n'est pas un empressement d'ecrire la ligne : c'est la
-    // seule facon de distinguer « supprime » de « n'existait pas ». Un `delete`
-    // sans retour ne repond pas, et l'ecran peut alors afficher « retire »
-    // pour une personne qui ne l'etait plus depuis la veille.
-    const { data: supprime, error } = await admin
-      .from("tenant_memberships")
-      .delete()
-      .eq("tenant_id", tenant_id)
-      .eq("user_id", user_id)
-      .select("tenant_id,user_id,role");
-    if (error) {
-      console.error("[mgs-admin] Retrait impossible.", error.message);
-      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
-    }
-    if (!(supprime ?? []).length) {
+    if (resultatMutation?.outcome === "target_missing") {
       return NextResponse.json({ error: "Administrateur introuvable." }, { status: 404 });
+    }
+    if (resultatMutation?.outcome !== "deleted" || !resultatMutation.previous) {
+      console.error("[mgs-admin] Retrait refuse par la base.", resultatMutation?.outcome);
+      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
     }
 
     await journaliserAction(admin, authorization.email, {
       action: "membre_retire",
       cible: "tenant_membership",
       cible_id: user_id,
-      avant: supprime?.[0] ?? null,
+      avant: resultatMutation.previous,
       apres: null,
       detail: { tenant_id },
     });
     return NextResponse.json({ ok: true });
   }
 
-  const { id } = parsed.data;
-  const table = kind === "offer" ? "agency_offers" : "announcements";
-  const admin = getAdminClient();
-  const { data: supprime, error } = await admin
-    .from(table)
-    .delete()
-    .eq("id", id)
-    .select("*");
-  if (error) {
-    console.error("[mgs-admin] Record deletion failed.", { kind, error });
-    return NextResponse.json({ error: kind === "offer" ? "Offre non supprimée." : "Annonce non supprimée." }, { status: 503 });
+  if (kind === "site") {
+    return NextResponse.json(
+      { error: "Les sites ne peuvent pas être supprimés. Archivez-les pour désactiver l’accès en conservant leurs données et projets." },
+      { status: 409 },
+    );
   }
-  if (!(supprime ?? []).length) {
-    return NextResponse.json({ error: kind === "offer" ? "Offre introuvable." : "Annonce introuvable." }, { status: 404 });
+  if (kind === "tenant") {
+    return NextResponse.json(
+      { error: "Les espaces clients ne peuvent pas être supprimés. Suspendez-les pour désactiver l’accès sans perdre leurs données." },
+      { status: 409 },
+    );
   }
 
+  const { id } = parsed.data;
+  const table = kind === "offer"
+    ? "agency_offers"
+    : kind === "lead"
+      ? "leads"
+      : kind === "ticket"
+        ? "tickets"
+        : "announcements";
+  const admin = getAdminClient();
+
+  // Une demande convertie ou transferee porte la trace d'un dossier agence.
+  // La supprimer effacerait cette provenance (`agency_requests.lead_id` passe a
+  // NULL), donc l'archivage est propose a sa place. Les autres demandes se
+  // suppriment normalement.
+  if (kind === "lead") {
+    const { data: demande, error: erreurDemande } = await admin
+      .from("leads")
+      .select("id,status")
+      .eq("id", id)
+      .maybeSingle();
+    if (erreurDemande) {
+      console.error("[mgs-admin] Demande illisible avant suppression.", erreurDemande.message);
+      return NextResponse.json({ error: "Demande non supprimée." }, { status: 503 });
+    }
+    if (!demande) {
+      return NextResponse.json({ error: "Demande introuvable." }, { status: 404 });
+    }
+    if (demande.status === "converti" || demande.status === "transfere_agence") {
+      return NextResponse.json(
+        { error: "Cette demande est liée à un dossier agence. Archivez-la plutôt que de la supprimer." },
+        { status: 409 },
+      );
+    }
+  }
+
+  const suppression = admin
+    .from(table)
+    .delete()
+    .eq("id", id);
+  const requeteSuppression = kind === "ticket" && authorization.role === "support"
+    ? suppression.in("status", [...STATUTS_TICKET_SUPPRIMABLES_PAR_SUPPORT]).select("*")
+    : suppression.select("*");
+  const { data: supprime, error } = await requeteSuppression;
+  const messages = {
+    offer: { echec: "Offre non supprimée.", introuvable: "Offre introuvable." },
+    announcement: { echec: "Annonce non supprimée.", introuvable: "Annonce introuvable." },
+    lead: { echec: "Demande non supprimée.", introuvable: "Demande introuvable." },
+    ticket: { echec: "Ticket non supprimé.", introuvable: "Ticket introuvable." },
+  } as const;
+  const message = messages[kind];
+  if (error) {
+    console.error("[mgs-admin] Record deletion failed.", { kind, error });
+    return NextResponse.json({ error: message.echec }, { status: 503 });
+  }
+  if (!(supprime ?? []).length) {
+    // Le support ne voit pas la difference entre « deja supprime » et « statut
+    // interdit » : la requete filtre les deux. On nomme la regle plutot que de
+    // repondre « introuvable » a un ticket qui est bien la.
+    if (kind === "ticket" && authorization.role === "support") {
+      return NextResponse.json(
+        { error: "Le support ne peut supprimer qu’un ticket ouvert ou en cours. Archivez les autres." },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json({ error: message.introuvable }, { status: 404 });
+  }
+
+  const action = kind === "offer"
+    ? "offre_supprimee"
+    : kind === "lead"
+      ? "demande_supprimee"
+      : kind === "ticket"
+        ? "ticket_supprime"
+        : "annonce_supprimee";
   await journaliserAction(admin, authorization.email, {
-    action: kind === "offer" ? "offre_supprimee" : "annonce_supprimee",
+    action,
     cible: table,
     cible_id: id,
-    avant: supprime?.[0] ?? null,
+    avant: kind === "ticket" && supprime?.[0]
+      ? instantaneAuditTicket(supprime[0])
+      : supprime?.[0] ?? null,
     apres: null,
     detail: null,
   });

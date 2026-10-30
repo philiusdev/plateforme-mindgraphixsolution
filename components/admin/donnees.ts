@@ -17,14 +17,14 @@
  * vol par un script injecte dans la page.
  */
 
-import type { Dashboard, FiltresListe, Section, TriEspaces, TriSites } from "./contrat";
+import type { Dashboard, FiltreArchive, FiltresEspaces, FiltresSites, Section } from "./contrat";
 
 /** Les deux listes paginees de l'ecran, dans l'etat ou elles sont envoyees. */
 export type FiltresEcran = {
-  sites: FiltresListe<TriSites>;
-  espaces: FiltresListe<TriEspaces>;
-  leads: { page: number; taille: number };
-  tickets: { page: number; taille: number };
+  sites: FiltresSites;
+  espaces: FiltresEspaces;
+  leads: { page: number; taille: number; archive: FiltreArchive };
+  tickets: { page: number; taille: number; archive: FiltreArchive };
 };
 
 /**
@@ -40,6 +40,7 @@ export function construireParametres({ sites, espaces, leads, tickets }: Filtres
   const parametres = new URLSearchParams();
   parametres.set("sites_page", String(sites.page));
   parametres.set("sites_taille", String(sites.taille));
+  parametres.set("sites_archive", sites.archive);
   if (sites.saisie) parametres.set("sites_q", sites.saisie);
   if (sites.etat) parametres.set("sites_statut", sites.etat);
   parametres.set("sites_tri", sites.tri);
@@ -52,8 +53,10 @@ export function construireParametres({ sites, espaces, leads, tickets }: Filtres
   parametres.set("tenants_sens", espaces.sens);
   parametres.set("leads_page", String(leads.page));
   parametres.set("leads_taille", String(leads.taille));
+  parametres.set("leads_archive", leads.archive);
   parametres.set("tickets_page", String(tickets.page));
   parametres.set("tickets_taille", String(tickets.taille));
+  parametres.set("tickets_archive", tickets.archive);
   return parametres;
 }
 

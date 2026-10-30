@@ -106,7 +106,9 @@ export type PropsListeEspaces = {
   pagination: Page;
   lignes: Tenant[];
   busy: boolean;
+  peutGerer?: boolean;
   onStatut: (espace: Tenant, statut: string) => void;
+  onSupprimer?: (espace: Tenant) => void;
   confirmer: (demande: DemandeConfirmation) => void;
 };
 
@@ -125,7 +127,9 @@ export function ListeEspaces({
   pagination,
   lignes,
   busy,
+  peutGerer = false,
   onStatut,
+  onSupprimer,
   confirmer,
 }: PropsListeEspaces) {
   const filtre = filtres.saisie || filtres.etat;
@@ -160,7 +164,7 @@ export function ListeEspaces({
       rendu: (espace) => (
         <>
           {etatEspaceBadge(espace.status)}
-          <SelecteurSuivi id={espace.id} libelle={`l’espace ${espace.name}`} />
+          <SelecteurSuivi id={espace.id} libelle={`l’espace ${espace.name}`} lectureSeule={!peutGerer} />
         </>
       ),
     },
@@ -168,16 +172,32 @@ export function ListeEspaces({
       cle: "action",
       titre: "",
       rendu: (espace) => (
-        <button
-          className="text-button"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            if (espace.status === "active") confirmer(cloture(espace, onStatut));
-            else onStatut(espace, "active");
-          }}>
-          {espace.status === "active" ? "Clôturer" : "Réactiver"}
-        </button>
+        peutGerer ? (
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+            <button
+              className="text-button"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (espace.status === "active") confirmer(cloture(espace, onStatut));
+                else onStatut(espace, "active");
+              }}>
+              {espace.status === "active" ? "Clôturer" : "Réactiver"}
+            </button>
+            {onSupprimer && (
+              <button
+                className="text-button"
+                type="button"
+                disabled={busy}
+                style={{ color: "var(--danger)" }}
+                onClick={() => onSupprimer(espace)}>
+                Supprimer
+              </button>
+            )}
+          </div>
+        ) : (
+          <span className="muted" aria-label="Aucune action disponible">—</span>
+        )
       ),
     },
   ];

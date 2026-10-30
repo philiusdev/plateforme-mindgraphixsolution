@@ -21,6 +21,8 @@ export type SearchFilters = {
   statut?: string;
   clientId?: string;
   agenceId?: string;
+  siteId?: string;
+  tenantId?: string;
 };
 
 /** Options de recherche. */
@@ -76,6 +78,12 @@ export async function rechercher(
   }
   if (filters.agenceId) {
     queryBuilder = queryBuilder.eq("agence_id", filters.agenceId);
+  }
+  if (filters.siteId) {
+    queryBuilder = queryBuilder.eq("site_id", filters.siteId);
+  }
+  if (filters.tenantId) {
+    queryBuilder = queryBuilder.eq("tenant_id", filters.tenantId);
   }
 
   // Tri et pagination

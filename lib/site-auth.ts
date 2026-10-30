@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getAdminClient } from "./supabase-admin";
 import { noterPresenceSite } from "./site-presence";
+import { sitePeutEtreAuthentifie } from "./site-archive-policy";
 
 /**
  * Authentification d'une requete de boutique : la porte la plus chaude de la
@@ -114,7 +115,7 @@ export async function authenticateSite(
 
   const { data: site, error: siteError } = await supabase
     .from("sites")
-    .select("tenant_id,tenant:tenants(status)")
+    .select("tenant_id,archived_at,tenant:tenants(status)")
     .eq("id", credential.site_id)
     .maybeSingle();
   if (siteError) {
@@ -123,6 +124,9 @@ export async function authenticateSite(
   }
   if (!site?.tenant_id) {
     return { error: "Boutique non rattachée au backend commun", status: 409 } as const;
+  }
+  if (!sitePeutEtreAuthentifie(site.archived_at ?? null)) {
+    return { error: "Site désactivé", status: 403 } as const;
   }
   const tenant = Array.isArray(site.tenant) ? site.tenant[0] : site.tenant;
   if (tenant?.status === "suspended") {

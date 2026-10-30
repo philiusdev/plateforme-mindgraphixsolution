@@ -39,6 +39,8 @@ export type Workflow = {
   actions: TypeAction[];
   parametres: Record<string, unknown>;
   actif: boolean;
+  /** Site proprietaire. Absent pour les workflows internes de la plateforme. */
+  siteId?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -51,12 +53,20 @@ export function enregistrerWorkflow(workflow: Workflow): void {
   workflows.set(workflow.id, workflow);
 }
 
-/** Retourne tous les workflows actifs pour un déclencheur donné. */
+/**
+ * Retourne les workflows actifs pour un declencheur et une portee donnes.
+ *
+ * Sans `siteId`, seuls les workflows internes de la plateforme sont rendus :
+ * un workflow cree par un site ne doit jamais s'executer pour un autre.
+ */
 export function getWorkflowsParDeclencheur(
   declencheur: TypeDeclencheur,
+  siteId?: string,
 ): Workflow[] {
-  return Array.from(workflows.values()).filter(
-    (w) => w.actif && w.declencheur === declencheur,
+  return Array.from(workflows.values()).filter((w) =>
+    w.actif &&
+    w.declencheur === declencheur &&
+    (siteId ? w.siteId === siteId : w.siteId === undefined)
   );
 }
 
@@ -70,6 +80,13 @@ export async function executerWorkflow(
   const erreurs: string[] = [];
 
   const siteId = typeof donnees.siteId === "string" ? donnees.siteId : null;
+  if (workflow.siteId && workflow.siteId !== siteId) {
+    return {
+      creees: 0,
+      erreurs: ["workflow: portee site absente ou differente."],
+    };
+  }
+
   // La meme facture, le meme abonnement ou la meme demande ne doit pas creer
   // un job a chaque passage du cron. La cle est stable tant que les donnees
   // metier le sont.

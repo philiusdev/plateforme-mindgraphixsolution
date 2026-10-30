@@ -1,7 +1,7 @@
 // Vérification de santé globale de la plateforme.
 //
 // Agrège les métriques, les alertes et l'état des composants pour produire
-// un statut de santé lisible par les sites clients et le dashboard admin.
+// un statut de santé lisible par le dashboard admin et les tâches de supervision.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -99,39 +99,6 @@ export async function verifierSanteGlobale(
     notifMessage = "Aucun prestataire de notification configuré.";
   }
   composants.push({ nom: "notifications", statut: notifStatut, message: notifMessage, dernierCheck: maintenant });
-
-  // 5. Clés API (vérification du taux d'utilisation et des revocations)
-  let apiKeysStatut: "ok" | "degrade" | "panne" = "ok";
-  let apiKeysMessage: string | undefined;
-  try {
-    const { count, error } = await supabase.from("api_keys").select("*", { count: "exact", head: true });
-    if (error) {
-      apiKeysStatut = "degrade";
-      apiKeysMessage = error.message;
-    }
-  } catch {
-    apiKeysStatut = "panne";
-    apiKeysMessage = "Table api_keys inaccessible.";
-  }
-  composants.push({ nom: "api_keys", statut: apiKeysStatut, message: apiKeysMessage, dernierCheck: maintenant });
-
-  // 6. Webhooks sortants (taux d'échec des deliveries)
-  let webhooksStatut: "ok" | "degrade" | "panne" = "ok";
-  let webhooksMessage: string | undefined;
-  try {
-    const { count, error } = await supabase.from("webhook_deliveries").select("*", { count: "exact", head: true }).eq("status", "failed");
-    if (error) {
-      webhooksStatut = "degrade";
-      webhooksMessage = error.message;
-    } else if ((count ?? 0) > 50) {
-      webhooksStatut = "degrade";
-      webhooksMessage = `${count} deliveries webhook en échec (taux d'échec préoccupant).`;
-    }
-  } catch {
-    webhooksStatut = "panne";
-    webhooksMessage = "Table webhook_deliveries inaccessible.";
-  }
-  composants.push({ nom: "webhooks", statut: webhooksStatut, message: webhooksMessage, dernierCheck: maintenant });
 
   // Calcul du statut global.
   const enPanne = composants.filter((c) => c.statut === "panne").length;

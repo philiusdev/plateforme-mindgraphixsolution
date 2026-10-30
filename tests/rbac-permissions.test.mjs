@@ -72,7 +72,7 @@ test("les permissions inconnues sont refoulees sans ambiguite", () => {
   assert.equal(estPermissionAdministration("sites.view"), true);
   assert.equal(estPermissionAdministration("unknown.permission"), false);
   assert.ok(PERMISSIONS_ADMINISTRATION.includes("dashboard.view"));
-  assert.ok(PERMISSIONS_ADMINISTRATION.includes("auth_email_branding.manage"));
+  assert.equal(estPermissionAdministration("auth_email_branding.manage"), false);
 });
 
 test("les mesures du tableau de bord suivent les permissions de chaque rôle", () => {

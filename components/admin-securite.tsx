@@ -72,7 +72,13 @@ function reponseValide(valeur: unknown): valeur is Reponse {
     ));
 }
 
-export function AdminSecurite() {
+export function AdminSecurite({
+  relecture = 0,
+  onChargementChange,
+}: {
+  relecture?: number;
+  onChargementChange?: (enCours: boolean) => void;
+}) {
   const [jours, setJours] = useState(7);
   const [page, setPage] = useState(1);
   const [tentative, setTentative] = useState(0);
@@ -82,6 +88,7 @@ export function AdminSecurite() {
 
   const charger = useCallback(async (signal: AbortSignal) => {
     setCharge(true);
+    onChargementChange?.(true);
     setErreur(null);
     setDonnees(null);
     try {
@@ -105,14 +112,15 @@ export function AdminSecurite() {
       setErreur("Les données de sécurité sont momentanément indisponibles.");
     } finally {
       if (!signal.aborted) setCharge(false);
+      onChargementChange?.(false);
     }
-  }, [jours, page]);
+  }, [jours, onChargementChange, page]);
 
   useEffect(() => {
     const controller = new AbortController();
     void charger(controller.signal);
     return () => controller.abort();
-  }, [charger, tentative]);
+  }, [charger, relecture, tentative]);
 
   return (
     <div className="console-page">
@@ -135,11 +143,11 @@ export function AdminSecurite() {
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <h2>Cycle de vie des identifiants</h2>
+            <h2>Identifiants récents</h2>
             <p>
-              Les clés techniques des sites, de leur création à leur révocation. Aucun
-              secret n’est affiché : seule la date et l’état de chaque identifiant sont
-              conservés.
+              Les 25 identifiants les plus récemment créés. L’historique affiché est
+              limité à cette fenêtre ; aucun secret n’est exposé, seules les dates et
+              l’état des identifiants sont conservés.
             </p>
           </div>
         </div>

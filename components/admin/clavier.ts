@@ -60,7 +60,6 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   // recherche globale, qui est le meme besoin a un cran plus large.
   journal: null,
   security: null,
-  email_templates: null,
   registre: null,
   plateforme: null,
 };

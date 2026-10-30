@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const result = await rechercher(auth.supabase, query, {
     page,
     limit,
-    filters: type ? { type } : {},
+    filters: { siteId: auth.siteId, tenantId: auth.tenantId, ...(type ? { type } : {}) },
   });
 
   return NextResponse.json(result);

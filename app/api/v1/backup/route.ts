@@ -1,49 +1,25 @@
 import { NextResponse } from "next/server";
 
 import { authenticateSite } from "@/lib/site-auth";
-import { declencherSauvegarde, listerSauvegardes } from "@/lib/backup/scheduler";
+
+const MESSAGE_PLATEFORME =
+  "Les sauvegardes globales sont réservées à la plateforme.";
 
 /**
- * API de sauvegarde.
+ * API de sauvegarde globale.
  *
- * POST /api/v1/backup
- * Body: { type: "complete" | "partielle" }
+ * La table `backups` ne porte aucune colonne de site et le job exporte toutes
+ * les tables de la plateforme. Une cle de site ne peut donc ni declencher cette
+ * operation ni lire son historique.
  */
 export async function POST(request: Request) {
   const auth = await authenticateSite(request);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-  const { supabase } = auth;
-  const body = await request.json().catch(() => ({}));
-  const type = body.type === "partielle" ? "partielle" : "complete";
-
-  const { sauvegardeId, jobId, error } = await declencherSauvegarde(supabase, type);
-  if (error) {
-    return NextResponse.json({ error }, { status: 500 });
-  }
-
-  return NextResponse.json({
-    ok: true,
-    sauvegardeId,
-    jobId,
-    type,
-    message: "Sauvegarde lancée en arrière-plan.",
-  }, { status: 202 });
+  return NextResponse.json({ error: MESSAGE_PLATEFORME }, { status: 403 });
 }
 
-/**
- * Liste les sauvegardes effectuees.
- *
- * GET /api/v1/backup
- */
 export async function GET(request: Request) {
   const auth = await authenticateSite(request);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-  const { sauvegardes, error } = await listerSauvegardes(auth.supabase);
-  if (error) {
-    return NextResponse.json({ error: "Impossible de lister les sauvegardes." }, { status: 500 });
-  }
-
-  return NextResponse.json({ sauvegardes, total: sauvegardes.length });
+  return NextResponse.json({ error: MESSAGE_PLATEFORME }, { status: 403 });
 }

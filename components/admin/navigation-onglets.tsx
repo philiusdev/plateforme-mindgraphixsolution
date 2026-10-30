@@ -53,8 +53,6 @@ function IconeOnglet({ id }: { id: Tab }) {
         return <><path d="M4 6h16M4 12h16M4 18h10" /></>;
       case "security":
         return <><circle cx="8" cy="15" r="4" /><path d="m10.8 12.2 8.2-8.2M17 4l3 3M15 6l3 3" /></>;
-      case "email_templates":
-        return <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>;
       case "registre":
       case "plateforme":
         return <><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3z" /><path d="m9 12 2 2 4-4" /></>;

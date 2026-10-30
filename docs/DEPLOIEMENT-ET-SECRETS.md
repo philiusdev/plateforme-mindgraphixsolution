@@ -89,14 +89,14 @@ Forme des placeholders, à ne jamais remplir dans un document :
 `SUPABASE_SERVICE_ROLE_KEY=<secret-service-role-supabase>`,
 `CRON_SECRET=<secret-aleatoire-32-octets>` (`openssl rand -hex 32`).
 
-### Envoi des e-mails Auth personnalisés (Supabase Edge Function)
+### Envoi des e-mails Auth (Supabase Edge Function)
 
 Le transport SMTP Gmail est implémenté et vérifié dans le code. Son workflow
 copie les identifiants Gmail des secrets GitHub vers l'Edge Function avant le
 déploiement; le hook Auth reste indépendant et n'est activé qu'après un test
 d'envoi réussi.
 
-Pour le transport Gmail du hook Auth personnalisé, ces valeurs doivent être définies dans
+Pour le transport Gmail du hook Auth, ces valeurs doivent être définies dans
 **Supabase Dashboard → Edge Functions → Secrets** :
 
 | Secret | Usage |
@@ -226,7 +226,7 @@ temporairement les notifications : l'URL de notification doit être réenregistr
 côté prestataire avec le nouveau secret.
 
 `RESEND_API_KEY` reste réservé au script et au workflow historiques qui
-diagnostiquent/configurent Resend; le hook Auth personnalisé utilise le compte
+diagnostiquent/configurent Resend; le hook Auth utilise le compte
 Gmail configuré dans les secrets Edge Function décrits ci-dessus. Pour tourner
 un mot de passe d'application Google, créer le nouveau mot de passe chez Google,
 mettre à jour `AUTH_EMAIL_SMTP_PASS` dans Supabase, puis révoquer l'ancien

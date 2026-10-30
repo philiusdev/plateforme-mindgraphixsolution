@@ -265,6 +265,7 @@ export function FicheSite({
                   ))}
                 </ul>
               ) : <EtatVide titre="Aucun identifiant technique enregistré." />}
+
             </section>
           )
         )}

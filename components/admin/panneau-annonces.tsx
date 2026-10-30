@@ -48,6 +48,7 @@ export function PanneauAnnonces({
   annonces = [],
   chargement = false,
   busy = false,
+  peutGerer = false,
   onPublier,
   onSupprimer,
   confirmer,
@@ -55,6 +56,7 @@ export function PanneauAnnonces({
   annonces?: Announcement[];
   chargement?: boolean;
   busy?: boolean;
+  peutGerer?: boolean;
   /** Rend `true` quand l'annonce a ete publiee : le formulaire ne se vide qu'alors. */
   onPublier: (brouillon: BrouillonAnnonce) => Promise<boolean>;
   onSupprimer: (annonce: Announcement) => Promise<boolean>;
@@ -146,7 +148,7 @@ export function PanneauAnnonces({
     <SuiviDossiers type="announcement" ids={annonces.map((annonce) => annonce.id)}>
     <section className="console-page">
       <div className="panel-grid">
-      <article className="panel">
+      {peutGerer ? <article className="panel">
         <div className="panel-heading">
           <div>
             <h2>Publier une annonce</h2>
@@ -335,7 +337,7 @@ export function PanneauAnnonces({
             {portee === "all" ? "Publier sur tous les sites" : `Publier aux ${cibles.size} sites sélectionnés`}
           </button>
         </form>
-      </article>
+      </article> : null}
 
       <article className="panel">
         <div className="panel-heading">
@@ -365,13 +367,15 @@ export function PanneauAnnonces({
                   ? `Ciblée sur ${annonce.target_site_ids.length} site(s)`
                   : "Tous les sites"}
               </small>
-              <SelecteurSuivi id={annonce.id} libelle={`l’annonce ${annonce.title}`} />
-              <button
-                className="text-button danger"
-                disabled={busy}
-                onClick={() => demanderSuppression(annonce)}>
-                Supprimer
-              </button>
+              <SelecteurSuivi id={annonce.id} libelle={`l’annonce ${annonce.title}`} lectureSeule={!peutGerer} />
+              {peutGerer ? (
+                <button
+                  className="text-button danger"
+                  disabled={busy}
+                  onClick={() => demanderSuppression(annonce)}>
+                  Supprimer
+                </button>
+              ) : null}
             </div>
           ))
         )}
@@ -380,7 +384,7 @@ export function PanneauAnnonces({
           <EtatVide
             titre="Aucune annonce publiée."
             description="Les sites destinataires voient les annonces pendant leur période de publication.">
-            <a className="button-secondary" href="#annonce-titre">Écrire la première annonce</a>
+            {peutGerer ? <a className="button-secondary" href="#annonce-titre">Écrire la première annonce</a> : null}
           </EtatVide>
         ) : null}
       </article>

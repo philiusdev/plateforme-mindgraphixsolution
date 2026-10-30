@@ -34,6 +34,45 @@ export async function POST(request: Request) {
 
   const { to, subject, texte, html, demandeId } = parsed.data;
 
+  if (demandeId) {
+    const { data: demande, error: erreurDemande } = await auth.supabase
+      .from("agency_requests")
+      .select("id")
+      .eq("id", demandeId)
+      .eq("tenant_id", auth.tenantId)
+      .eq("site_id", auth.siteId)
+      .maybeSingle();
+    if (erreurDemande) {
+      return NextResponse.json(
+        { error: "Impossible de vérifier la demande." },
+        { status: 503 },
+      );
+    }
+    if (!demande) {
+      return NextResponse.json({ error: "Demande introuvable." }, { status: 404 });
+    }
+  }
+
+  const heurePrecedente = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { count, error: erreurComptage } = await auth.supabase
+    .from("notifications_envoyees")
+    .select("id", { count: "exact", head: true })
+    .eq("site_id", auth.siteId)
+    .eq("type", "email")
+    .gte("created_at", heurePrecedente);
+  if (erreurComptage) {
+    return NextResponse.json(
+      { error: "Le quota d'envoi ne peut pas être vérifié." },
+      { status: 503 },
+    );
+  }
+  if ((count ?? 0) >= 30) {
+    return NextResponse.json(
+      { error: "Quota d'envoi d'e-mails atteint pour cette heure." },
+      { status: 429 },
+    );
+  }
+
   const resendApiKey = process.env.RESEND_API_KEY;
   if (!resendApiKey) {
     return NextResponse.json(
@@ -69,6 +108,20 @@ export async function POST(request: Request) {
     }
 
     const resultat = await response.json();
+
+    const { error: erreurJournal } = await auth.supabase
+      .from("notifications_envoyees")
+      .insert({
+        type: "email",
+        destinataire: to,
+        sujet: subject,
+        contenu: texte,
+        statut: "envoye",
+        site_id: auth.siteId,
+      });
+    if (erreurJournal) {
+      console.error("[mgs-notification] Impossible d'enregistrer l'e-mail envoyé.", erreurJournal.message);
+    }
 
     // Si la notification est liée à une demande, on enregistre l'événement.
     if (demandeId && auth.supabase) {
