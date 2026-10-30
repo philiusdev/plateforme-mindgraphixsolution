@@ -2,46 +2,39 @@
 
 Faso Mode, Royal Shop, MindGraphix Solution et les sites clients partagent le
 projet Supabase Auth `cfzkeffycmwcigznmjgj`. Le hook d'e-mail est actif en
-production. Il garde la même adresse d'expédition, et le nom d'expéditeur, le
-sujet et le contenu sont personnalisés par plateforme et par espace client. Le
-message reste sobre :
-fond blanc, texte noir, code et liens sans soulignement; seul le lien de
-confirmation d'inscription est bleu. Aucun changement de modèle ne
-peut garantir la décision du filtre Gmail.
+production. Il utilise des identites fixes definies dans le code : aucun nom
+d'expediteur, sujet, logo ou contenu ne vient de la base ni d'un ecran
+d'administration. Le message reste sobre : fond blanc, texte noir, code et
+liens sans soulignement. Aucun changement de modele ne peut garantir la
+decision du filtre Gmail.
 
-## Gestion des modèles
+## Modeles fixes
 
-L'éditeur de modèles a été retiré du centre de contrôle. Les modèles déjà
-enregistrés restent dans `public.auth_email_branding` et peuvent toujours être
-lus par le hook d'envoi; leur gestion n'est plus disponible dans l'interface
-administrateur.
+Les sujets, textes et couleurs sont definis dans
+`supabase/functions/auth-send-email/templates.ts` et dans les identites
+statiques de `supabase/functions/auth-send-email/index.ts`. Aucun modele n'est
+lu en base; l'ancienne table `public.auth_email_branding` n'est plus utilisee
+par le hook et ne recoit plus de nouvelle ligne.
 
-Les modèles sont stockés dans `public.auth_email_branding`, inaccessible aux
-rôles `anon` et `authenticated`. Seules les routes serveur MGS avec la clé
-`service_role` peuvent les lire ou les modifier. Les valeurs de modèle sont du
-texte échappé; le HTML arbitraire n'est jamais accepté.
+Chaque action Auth possede un objet, un texte et un libelle de code; les liens
+sont des boutons sobres, sans soulignement. Le rendu n'utilise ni logo ni
+couleur decorative, seulement une palette noire et grise. Le code et le lien
+disposent d'une version texte equivalente.
 
-Chaque action Auth possède un objet, un texte et un libellé de code; les liens
-sont du texte sans soulignement, jamais des boutons. Le lien de confirmation
-d'inscription est bleu et les autres liens sont noirs. Les notifications de sécurité
-n'affichent pas de bouton d'action hors sujet. Le code et le lien disposent
-d'une version texte équivalente.
-
-Les courriels de confirmation précisent qu'une inscription a été demandée et
-que le destinataire peut ignorer le message s'il n'en est pas à l'origine; les
-autres liens d'authentification donnent la même consigne. Cela peut limiter les
-signalements par erreur, mais ne garantit pas le classement en boîte de
-réception.
+Les courriels de confirmation precisent qu'une inscription a ete demandee et
+que le destinataire peut ignorer le message s'il n'en est pas a l'origine; les
+autres liens d'authentification donnent la meme consigne. Cela peut limiter les
+signalements par erreur, mais ne garantit pas le classement en boite de
+reception.
 
 ## SMTP Gmail et alias d'expédition
 
 Le transport Gmail SMTP natif de Supabase Auth est configuré sur le port 587.
-Le hook utilise le même compte par connexion TLS au port 465. Chaque plateforme
-et chaque espace client utilisent le nom d'expéditeur enregistré dans leur
-modèle; l'adresse d'envoi Gmail reste commune. Le rendu reste limité au
-noir et blanc, à l'exception du lien de confirmation bleu; aucun lien n'est
-souligné. Il n'y a ni bouton, ni logo, ni couleur décorative. Modifier le texte seul ne garantit
-pas l'arrivée en boîte de réception.
+Le hook utilise le même compte par connexion TLS au port 465. Le nom
+d'expéditeur est fixé par plateforme dans le code; l'adresse d'envoi Gmail reste
+commune. Le rendu reste limité au noir, au blanc et au gris; aucun lien n'est
+souligné. Il n'y a ni bouton décoratif, ni logo, ni couleur de marque.
+Modifier le texte seul ne garantit pas l'arrivée en boîte de réception.
 Recommandations de délivrabilité : [exigences Google pour les expéditeurs](https://support.google.com/mail/answer/81126) et [guide SMTP et délivrabilité Supabase](https://supabase.com/docs/guides/auth/auth-smtp).
 
 L'adresse expéditrice `mgsweb.services@gmail.com` est une adresse Gmail, pas un
@@ -81,11 +74,11 @@ Pour tenter SendGrid sans nom de domaine :
    Aucune demande de connexion ne doit servir de test sans autorisation
    explicite.
 
-La configuration SendGrid conserve la même adresse `From`, le même nom
-d'expéditeur, le contenu par plateforme et les alternatives texte/HTML. Une
-réponse HTTP d'acceptation SendGrid confirme seulement la prise en charge, pas
-la livraison en boîte principale. Gmail peut encore classer le message en spam;
-l'authentification DKIM/DMARC d'un domaine contrôlé reste la solution robuste.
+La configuration SendGrid conserve la même adresse `From`, les mêmes identités
+fixes et les alternatives texte/HTML. Une réponse HTTP d'acceptation SendGrid
+confirme seulement la prise en charge, pas la livraison en boîte principale.
+Gmail peut encore classer le message en spam; l'authentification DKIM/DMARC d'un
+domaine contrôlé reste la solution robuste.
 
 Le workflow de déploiement copie le compte et
 le mot de passe depuis les secrets GitHub Actions `SUPABASE_SMTP_USER` et
@@ -112,12 +105,13 @@ variable `NEXT_PUBLIC_*` ou un message :
 | `AUTH_EMAIL_SMTP_PASS` | Mot de passe d'application Google, jamais le mot de passe de connexion |
 
 L'adresse `mgsweb.services@gmail.com` est configurée comme expéditeur commun des
-plateformes et des sites clients. Le nom visible de l'expéditeur suit le champ
-`sender_name` du modèle : « Faso Mode », « Royal Shop », « MGS Agence », ou le
-nom du site client. Tous les envois restent issus du même compte Google. Si un alias vérifié
-doit être utilisé ultérieurement pour une plateforme, l'ajouter dans le secret
-optionnel `AUTH_EMAIL_FROM_FASOMODE`, `AUTH_EMAIL_FROM_ROYALSHOP` ou
-`AUTH_EMAIL_FROM_MGS` (adresse seule, sans nom ni chevrons).
+plateformes et des sites clients. Le nom visible est fixé par plateforme dans le
+code : « Faso Mode », « Royal Shop » ou « MindGraphix Solution ». Aucun espace
+client ne choisit son nom ni son contenu. Tous les envois restent issus du même
+compte Google. Si un alias vérifié doit être utilisé ultérieurement pour une
+plateforme, l'ajouter dans le secret optionnel `AUTH_EMAIL_FROM_FASOMODE`,
+`AUTH_EMAIL_FROM_ROYALSHOP` ou `AUTH_EMAIL_FROM_MGS` (adresse seule, sans nom ni
+chevrons).
 
 Le mot de passe utilisé est celui du secret `SUPABASE_SMTP_PASS`, et non le mot
 de passe de connexion Google. Le révoquer ou le remplacer exige de mettre à jour
@@ -154,12 +148,9 @@ ce secret GitHub puis de redéployer la fonction.
    noir et blanc ne garantit pas la boîte de réception ni n'empêche les filtres
    anti-spam.
 
-Le hook classe la marque depuis le callback Auth signé; pour les sites clients,
-il lit `site_id` dans le callback central et sélectionne la variante du tenant.
-Le trigger `tenants_creer_modele_email` prépare cette variante dans la même
-transaction que la création de tout nouvel espace client. Les espaces déjà
-créés sont initialisés par la migration et les identités Faso Mode/Royal Shop
-ne sont pas remplacées.
+Le hook classe la marque depuis le callback Auth signé et choisit une identité
+fixe définie dans le code. Il ne lit ni `site_id` ni aucune table de modèles, et
+aucun trigger ne prépare de contenu par espace client.
 Il transmet le jeton et l'OTP reçus de Supabase sans les écrire dans les logs.
 Le message porte un `Message-ID` stable dérivé de l'identifiant signé du
 webhook. Le protocole SMTP ne fournit pas de clé d'idempotence : une reprise
@@ -172,7 +163,7 @@ explicites côté Auth.
 Gmail est un compte grand public, pas un service transactionnel. Les quotas
 quotidiens, les limites anti-abus et la délivrabilité de Google s'appliquent;
 l'envoi d'e-mails d'authentification peut être suspendu si ces limites sont
-atteintes. Suivre les erreurs des Edge Functions et tester les trois alias
+atteintes. Suivre les erreurs des Edge Functions et tester les trois identités
 avant la mise en production.
 
 ## Flux d'authentification conservé

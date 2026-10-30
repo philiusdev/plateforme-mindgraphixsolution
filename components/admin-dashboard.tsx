@@ -12,7 +12,6 @@ import { AdminVitrine } from "./admin-vitrine";
 import { AdminJournal } from "./admin-journal";
 import { AdminActiviteClients } from "./admin-activite-clients";
 import { AdminSecurite } from "./admin-securite";
-import { AdminAuthEmailBranding } from "./admin-auth-email-branding";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
 import { AideRaccourcis } from "./admin/aide-raccourcis";
@@ -60,9 +59,11 @@ import {
   TOUTES_SECTIONS,
   type Dashboard,
   type EtatFacturation,
+  type FiltreArchive,
   type Section,
   type Site,
   type Tab,
+  type Tenant,
 } from "./admin/contrat";
 import { bornerPage, demanderSections } from "./admin/donnees";
 import { patcherFiltres, useConfirmation } from "./admin/etats";
@@ -131,6 +132,9 @@ export function AdminDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [charge, setCharge] = useState(true);
   const [expiree, setExpiree] = useState(false);
+  const [erreurInitiale, setErreurInitiale] = useState<string | null>(null);
+  const [relectureSecurite, setRelectureSecurite] = useState(0);
+  const [securiteEnCours, setSecuriteEnCours] = useState(false);
   // L'onglet vient de l'adresse des le premier rendu client. Le rendu serveur
   // ne montre que l'ecran de chargement, donc les deux marquages coincident
   // malgre des valeurs differentes — l'hydratation ne voit aucune difference.
@@ -223,10 +227,13 @@ export function AdminDashboard() {
    */
   const [filtresSites, setFiltresSites] = useState(FILTRES_SITES_DEFAUT);
   const [filtresEspaces, setFiltresEspaces] = useState(FILTRES_ESPACES_DEFAUT);
+  const [archiveDevis, setArchiveDevis] = useState<FiltreArchive>(FILTRES_DEMANDES_DEFAUT.leads.archive);
+  const [archiveTickets, setArchiveTickets] = useState<FiltreArchive>(FILTRES_DEMANDES_DEFAUT.tickets.archive);
   const filtresActuels = useRef({
     sites: filtresSites,
     espaces: filtresEspaces,
-    ...FILTRES_DEMANDES_DEFAUT,
+    leads: { ...FILTRES_DEMANDES_DEFAUT.leads, archive: archiveDevis },
+    tickets: { ...FILTRES_DEMANDES_DEFAUT.tickets, archive: archiveTickets },
   });
 
   /** Recherche locale des lignes visibles dans les deux files paginees. */
@@ -345,6 +352,10 @@ export function AdminDashboard() {
    * depuis le bandeau pour retrouver sa place.
    */
   const naviguerVersOnglet = useCallback((cible: Tab) => {
+    const fragment = `#${cible}`;
+    if (window.location.hash !== fragment) {
+      window.history.pushState(null, "", fragment);
+    }
     setTab(cible);
     requestAnimationFrame(() => {
       document.getElementById(`panneau-${cible}`)?.focus();
@@ -749,13 +760,16 @@ export function AdminDashboard() {
           if (reponse.sessionExpiree) {
             setExpiree(true);
             setDashboard(null);
+            setErreurInitiale(null);
           } else {
+            setErreurInitiale(reponse.message);
             ajouter("rouge", reponse.message);
           }
           return false;
         }
 
         setExpiree(false);
+        setErreurInitiale(null);
         setDerniereLecture(new Date().toISOString());
         setDashboard((actuel) => {
           // Une lecture ciblee ne renvoie que les sections qu'elle a relues : le
@@ -811,6 +825,7 @@ export function AdminDashboard() {
         // Une annulation n'est pas une erreur : la lecture qu'elle a interrompue
         // est celle d'un filtre plus recent, dont le resultat va la remplacer.
         if (erreur instanceof DOMException && erreur.name === "AbortError") return true;
+        setErreurInitiale(erreur instanceof Error ? erreur.message : "Chargement impossible.");
         ajouter("rouge", erreur instanceof Error ? erreur.message : "Chargement impossible.");
         return false;
       } finally {
@@ -915,6 +930,14 @@ export function AdminDashboard() {
       page,
       ...(taille === undefined ? {} : { taille }),
     };
+    void lire([liste]);
+  }
+
+  /** Changer d'archive ramene a la premiere page, comme tout filtre. */
+  function filtrerArchive(liste: "leads" | "tickets", archive: FiltreArchive) {
+    filtresActuels.current[liste] = { ...filtresActuels.current[liste], archive, page: 1 };
+    if (liste === "leads") setArchiveDevis(archive);
+    else setArchiveTickets(archive);
     void lire([liste]);
   }
 
@@ -1041,15 +1064,83 @@ export function AdminDashboard() {
         github_repository: String(corps.github_repository ?? ""),
         vercel_project: String(corps.vercel_project ?? ""),
         website_url: String(corps.website_url ?? ""),
+        deployment_status: corps.deployment_status === "queued" || corps.deployment_status === "ready" || corps.deployment_status === "error"
+          ? corps.deployment_status
+          : null,
       };
       if (!projet.github_repository || !projet.vercel_project || !projet.website_url) {
         ajouter("orange", "Le projet a été créé, mais le tableau de bord n’a pas reçu ses liens. Consultez GitHub et Vercel.");
-        return { projet, identifiants: { nom: site.name, key: "", secret: "" } };
       }
       if (typeof credential?.key !== "string" || typeof credential.secret !== "string") {
-        return { projet, identifiants: { nom: site.name, key: "", secret: "" } };
+        ajouter("rouge", "Le projet a peut-être été créé, mais les identifiants renouvelés n’ont pas été reçus. Vérifiez le site avant toute nouvelle reprise.");
+        return null;
       }
       return { projet, identifiants: { nom: site.name, key: credential.key, secret: credential.secret } };
+    },
+    [ajouter, ecrire],
+  );
+
+  const changerArchiveSite = useCallback(
+    async (site: Site, action: "archiver" | "restaurer"): Promise<boolean> => {
+      const reponse = await ecrire(
+        "POST",
+        { site_id: site.id, action },
+        SECTIONS_PAR_KIND.site,
+        "/api/admin/sites/archive",
+      );
+      if (!reponse.ok) return false;
+      const succes = action === "archiver"
+        ? `« ${site.name} » archivé ; ses ressources et son historique sont conservés.`
+        : `« ${site.name} » restauré.`;
+      ajouter(
+        reponse.rafraichie ? "vert" : "orange",
+        reponse.rafraichie
+          ? succes
+          : `${succes} L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+      );
+      return true;
+    },
+    [ajouter, ecrire],
+  );
+
+  const supprimerSite = useCallback(
+    async (site: Site, confirmation: string): Promise<boolean> => {
+      const reponse = await ecrire(
+        "POST",
+        { cible: "site", id: site.id, confirmation },
+        SECTIONS_PAR_KIND.site,
+        "/api/admin/sites/suppression",
+      );
+      if (!reponse.ok) return false;
+      const succes = `« ${site.name} » supprimé définitivement. Les dépôts GitHub et projets Vercel restent en place.`;
+      ajouter(
+        reponse.rafraichie ? "vert" : "orange",
+        reponse.rafraichie
+          ? succes
+          : `${succes} L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+      );
+      return true;
+    },
+    [ajouter, ecrire],
+  );
+
+  const supprimerEspace = useCallback(
+    async (espace: Tenant, confirmation: string): Promise<boolean> => {
+      const reponse = await ecrire(
+        "POST",
+        { cible: "tenant", id: espace.id, confirmation },
+        SECTIONS_PAR_KIND.tenant,
+        "/api/admin/sites/suppression",
+      );
+      if (!reponse.ok) return false;
+      const succes = `Espace « ${espace.name} » supprimé définitivement.`;
+      ajouter(
+        reponse.rafraichie ? "vert" : "orange",
+        reponse.rafraichie
+          ? succes
+          : `${succes} L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+      );
+      return true;
     },
     [ajouter, ecrire],
   );
@@ -1084,8 +1175,13 @@ export function AdminDashboard() {
   }
 
   const rafraichir = useCallback(() => {
+    if (onglet === "security") {
+      setRelectureSecurite((numero) => numero + 1);
+      return;
+    }
     void lire([...sectionsOnglet(onglet, role), "metrics"]);
   }, [lire, onglet, role]);
+  const actualisationEnCours = rafraichit || (onglet === "security" && securiteEnCours);
   useEffect(() => {
     rafraichirRef.current = rafraichir;
   });
@@ -1172,8 +1268,21 @@ export function AdminDashboard() {
           <p className="muted" role="status">
             {expiree
               ? "Votre session a expiré. Demandez un nouveau lien pour reprendre là où vous en étiez."
-              : "Connexion requise."}
+              : erreurInitiale
+                ? `Le centre de contrôle n’a pas pu être chargé : ${erreurInitiale}`
+                : "Connexion requise."}
           </p>
+          {erreurInitiale && !expiree ? (
+            <button
+              type="button"
+              disabled={charge}
+              onClick={() => {
+                setCharge(true);
+                void lire(["metrics"]).finally(() => setCharge(false));
+              }}>
+              {charge ? "Nouvelle tentative…" : "Réessayer"}
+            </button>
+          ) : null}
           {
             /* Le formulaire de connexion vit sur sa propre page : `/connexion`.
                Le dupliquer ici obligerait le composant a manipuler la session
@@ -1222,6 +1331,7 @@ export function AdminDashboard() {
   const espaces = {
     lignes: dashboard.tenants?.lignes ?? [],
     pagination: dashboard.tenants?.pagination ?? PAGE_VIDE,
+    erreur: dashboard.tenants?.erreur,
   };
   const sites = {
     lignes: dashboard.sites?.lignes ?? [],
@@ -1279,7 +1389,7 @@ export function AdminDashboard() {
           onglet={onglet}
           facturation={etatFacturation}
           role={role}
-          onChange={setTab}
+          onChange={naviguerVersOnglet}
         />
         <div className={styles.piedNavigation}>
           <span>{enLigne ? "En ligne" : "Hors ligne"}</span>
@@ -1316,8 +1426,8 @@ export function AdminDashboard() {
               ongletCourant={onglet}
               nomOnglet={libelleOnglet}
               onOuvrir={(cibleOnglet, hash) => {
-                if (window.location.hash !== hash) {
-                  window.history.replaceState(null, "", hash || `#${cibleOnglet}`);
+                if (window.location.hash !== (hash || `#${cibleOnglet}`)) {
+                  window.history.pushState(null, "", hash || `#${cibleOnglet}`);
                 }
                 const cible = ongletDepuisFragment(hash || `#${cibleOnglet}`);
                 if (cible) setTab(cible);
@@ -1371,9 +1481,9 @@ export function AdminDashboard() {
               title="Relire les mesures et cet onglet (R)"
               aria-keyshortcuts="r"
               onClick={rafraichir}
-              disabled={rafraichit}
-              aria-busy={rafraichit}>
-              {rafraichit ? "Actualisation…" : "Actualiser"}
+              disabled={actualisationEnCours}
+              aria-busy={actualisationEnCours}>
+              {actualisationEnCours ? "Actualisation…" : "Actualiser"}
             </button>
             <button
               type="button"
@@ -1443,6 +1553,14 @@ export function AdminDashboard() {
       {dashboard.billing_configured === false && (
         <p className="notice warning">La facturation et les abonnements ne sont pas encore paramétrés dans la base.</p>
       )}
+      {dashboard.tenants.erreur ? (
+        <p className="notice warning" role="alert">
+          {dashboard.tenants.erreur}{" "}
+          <button className="text-button" type="button" disabled={rafraichit} onClick={rafraichir}>
+            Réessayer
+          </button>
+        </p>
+      ) : null}
 
       {onglet === "home" && (
         <PanneauOnglet id="home" occupe={false}>
@@ -1471,6 +1589,7 @@ export function AdminDashboard() {
             paginationEspaces={espaces.pagination}
             filtresEspaces={filtresEspaces}
             onFiltresEspaces={patcherEspaces}
+            erreurEspaces={espaces.erreur}
             busy={busy || rafraichit}
             role={role}
             chargement={chargement}
@@ -1509,6 +1628,9 @@ export function AdminDashboard() {
             }
             onRenouvelerCles={renouvelerCles}
             onCreerProjet={creerProjet}
+            onChangerArchive={changerArchiveSite}
+            onSupprimerSite={supprimerSite}
+            onSupprimerEspace={supprimerEspace}
             onNavigate={naviguerVersOnglet}
             onStatutEspace={(espace, statut) =>
               ecrireSimple(
@@ -1520,20 +1642,6 @@ export function AdminDashboard() {
             }
             confirmer={demander}
           />
-          {/*
-            Le provisionnement est un panneau FRER de la liste, dans le meme
-            panneau d'onglet. Il etait rendu DANS le panneau des sites : la liste
-            se terminait alors par un formulaire de huit champs, et sa pagination
-            se retrouvait sous ce formulaire, detachee du tableau qu'elle regit.
-            Deux panneaux distincts donnent aussi deux titres distincts, la ou un
-            seul panneau en portait deux.
-          */}
-          {onglet === "sites" ? (
-            <ProvisionnerSite
-              onProvisioned={() => void lire(["sites", "tenants", "metrics"])}
-              confirmer={demander}
-            />
-          ) : null}
         </PanneauOnglet>
       )}
 
@@ -1559,16 +1667,9 @@ export function AdminDashboard() {
 
       {onglet === "security" && (
         <PanneauOnglet id="security" occupe={false}>
-          <AdminSecurite />
-        </PanneauOnglet>
-      )}
-
-      
-
-      {onglet === "email_templates" && (
-        <PanneauOnglet id="email_templates" occupe={false}>
-          <AdminAuthEmailBranding
-            canManage={roleAutorisePermission(role, "auth_email_branding.manage")}
+          <AdminSecurite
+            relecture={relectureSecurite}
+            onChargementChange={setSecuriteEnCours}
           />
         </PanneauOnglet>
       )}
@@ -1576,6 +1677,7 @@ export function AdminDashboard() {
       {onglet === "support" && pret("support") && (
         <PanneauOnglet id="support" occupe={rafraichit}>
           <PanneauDemandes
+            role={role}
             devis={leads.lignes}
             tickets={tickets.lignes}
             espaces={espaces.lignes}
@@ -1627,8 +1729,49 @@ export function AdminDashboard() {
               );
               return true;
             }}
+            archiveDevis={archiveDevis}
+            archiveTickets={archiveTickets}
+            onArchiveDevis={(archive) => filtrerArchive("leads", archive)}
+            onArchiveTickets={(archive) => filtrerArchive("tickets", archive)}
+            onArchiverDevis={(devis, archive) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "lead", id: devis.id, archived: archive },
+                sectionsDe({ kind: "lead" }),
+                archive
+                  ? `Demande de ${devis.name} archivée.`
+                  : `Demande de ${devis.name} restaurée.`,
+              )
+            }
+            onSupprimerDevis={(devis) =>
+              ecrireSimple(
+                "DELETE",
+                { kind: "lead", id: devis.id },
+                sectionsDe({ kind: "lead" }),
+                `Demande de ${devis.name} supprimée.`,
+              )
+            }
+            onArchiverTicket={(ticket, archive) =>
+              ecrireSimple(
+                "PATCH",
+                { kind: "ticket", id: ticket.id, archived: archive },
+                sectionsDe({ kind: "ticket" }),
+                archive
+                  ? `Ticket « ${ticket.subject} » archivé.`
+                  : `Ticket « ${ticket.subject} » restauré.`,
+              )
+            }
+            onSupprimerTicket={(ticket) =>
+              ecrireSimple(
+                "DELETE",
+                { kind: "ticket", id: ticket.id },
+                sectionsDe({ kind: "ticket" }),
+                `Ticket « ${ticket.subject} » supprimé.`,
+              )
+            }
             onPageDevis={(page, taille) => pageDemandes("leads", page, taille)}
             onPageTickets={(page, taille) => pageDemandes("tickets", page, taille)}
+            confirmer={demander}
           />
         </PanneauOnglet>
       )}
@@ -1639,6 +1782,7 @@ export function AdminDashboard() {
             annonces={annonces}
             chargement={chargement}
             busy={busy}
+            peutGerer={roleAutorisePermission(dashboard.admin_role, "announcements.manage")}
             onPublier={async (brouillon: BrouillonAnnonce) =>
               ecrireSimple(
                 "POST",
@@ -1700,6 +1844,7 @@ export function AdminDashboard() {
             filtres={filtresEspaces}
             onFiltres={patcherEspaces}
             busy={busy}
+            peutGerer={roleAutorisePermission(dashboard.admin_role, "billing.manage")}
             onAction={(corps) => ecrireSimple(methodeDe(corps), corps, sectionsDe(corps))}
             onActionCorps={(corps) => ecrire(methodeDe(corps), corps, sectionsDe(corps))}
           />

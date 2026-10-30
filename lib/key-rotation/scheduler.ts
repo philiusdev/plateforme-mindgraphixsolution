@@ -30,6 +30,10 @@ export async function rotateApiKey(
   supabase: SupabaseClient,
   keyId: string
 ): Promise<{ ok: boolean; newKey?: string; error?: string }> {
-  console.log(`[key-rotation] Rotation de la clé ${keyId}`);
-  return { ok: true, newKey: "new_key_placeholder" };
+  void supabase;
+  void keyId;
+  return {
+    ok: false,
+    error: "La rotation des cles API n'est pas configuree sur cette plateforme.",
+  };
 }

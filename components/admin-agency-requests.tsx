@@ -73,11 +73,12 @@ import styles from "./admin-agency-requests.module.css";
  * Contrat appele, celui de `app/api/admin/agency/requests` et de sa route par
  * identifiant :
  *
- *   GET    /api/admin/agency/requests?page=&taille=&statut=&q=&depuis=&jusqua=
+ *   GET    /api/admin/agency/requests?page=&taille=&statut=&q=&depuis=&jusqua=&archive=
  *          -> 200 { demandes: [ ... ], pagination: { page, taille, total, pages, total_exact } }
  *          `q` porte sur le sujet et l'e-mail du demandeur. `depuis` est inclus
  *          et `jusqua` exclu : le serveur ajoute lui-meme le lendemain, et cet
- *          ecran ne l'ajoute pas. `total_exact: false` signifie que `total` vient
+ *          ecran ne l'ajoute pas. `archive` vaut `actifs` par defaut, `archives`
+ *          ou `tous`. `total_exact: false` signifie que `total` vient
  *          du plan de requete, donc que c'est une borne et non un compte.
  *          Chaque demande porte ses colonnes brutes, `statut_libelle`,
  *          `service_title`, `site_name`, `peut_etre_cloturee` et le tableau
@@ -92,7 +93,8 @@ import styles from "./admin-agency-requests.module.css";
  *          marquer_payee. Le serveur decide du statut et de l'evenement ecrit ;
  *          le navigateur n'en invente aucun. Une note libre se depose par
  *          l'action `note` (texte), que cet ecran enchaine quand l'action
- *          principale ne porte pas de champ de texte.
+ *          principale ne porte pas de champ de texte. `archiver` (ids, archived)
+ *          range ou restaure une demande sans changer son statut ni son suivi.
  *
  *   GET    /api/admin/agency/requests/{id}
  *          -> { demande: {...}, evenements: [ ... ] }
@@ -137,6 +139,7 @@ const TAILLE_PAR_DEFAUT = 20;
  */
 const schemaFile = schemaFiltres
   .extend({
+    archive: z.enum(["actifs", "archives", "tous"]),
     q: z
       .string({ error: "Recherche invalide." })
       .trim()
@@ -158,6 +161,7 @@ const schemaFile = schemaFiltres
 
 /** Ce que l'agent saisit. Une chaine vide est une absence de filtre, jamais une valeur. */
 type Saisies = {
+  archive: "actifs" | "archives" | "tous";
   q: string;
   statut: string;
   depuis: string;
@@ -170,6 +174,7 @@ type Saisies = {
 type Filtres = Saisies;
 
 const FILTRES_VIDES: Filtres = {
+  archive: "actifs",
   q: "",
   statut: "",
   depuis: "",
@@ -200,6 +205,7 @@ function patcher(filtres: Filtres, patch: Partial<Filtres>): Filtres {
  */
 function lireFiltres(saisies: Filtres) {
   const parse = schemaFile.safeParse({
+    archive: saisies.archive,
     q: saisies.q.trim() || undefined,
     statut: saisies.statut || undefined,
     depuis: saisies.depuis || undefined,
@@ -223,6 +229,7 @@ function lireFiltres(saisies: Filtres) {
  */
 function construireRequete(filtres: z.infer<typeof schemaFile>): string {
   const parametres = new URLSearchParams();
+  parametres.set("archive", filtres.archive);
   if (filtres.q) parametres.set("q", filtres.q);
   if (filtres.statut) parametres.set("statut", filtres.statut);
   if (filtres.depuis) parametres.set("depuis", filtres.depuis);
@@ -514,6 +521,7 @@ type Demande = {
   paiement_renseigne: boolean;
   paid_at: string | null;
   due_at: string | null;
+  archived_at: string | null;
   created_at: string;
   evenements: Evenement[] | null;
   /** Reponse de `agency_demande_peut_etre_cloturee`, telle qu'envoyee par l'API. */
@@ -601,6 +609,7 @@ function normaliser(ligne: Record<string, unknown>): Demande | null {
     paiement_renseigne: paye !== null,
     paid_at: texte(ligne.paid_at, "") || null,
     due_at: texte(ligne.due_at, "") || null,
+    archived_at: texte(ligne.archived_at, "") || null,
     created_at: creee,
     evenements: lireEvenementsDe(ligne.evenements ?? ligne.events),
     cloturable:
@@ -1238,19 +1247,24 @@ export function AdminAgencyRequests() {
 
   const triees = useMemo(() => [...demandes].sort(comparerFile), [demandes]);
   const aTraiter = useMemo(() => triees.filter((demande) => !estClose(demande.status)), [triees]);
-  const visibles = onglet === "a_traiter" ? aTraiter : triees;
+  const visibles = filtres.archive === "archives" || onglet === "toutes" ? triees : aTraiter;
   const bloquees = useMemo(
     () => aTraiter.filter((demande) => estPayante(demande) && (!demande.is_paid || !demande.paiement_renseigne)),
     [aTraiter],
   );
   const jamaisVues = useMemo(() => aTraiter.filter((demande) => demande.status === "nouvelle"), [aTraiter]);
-  // Un filtre est pose des que l'un des quatre champs porte quelque chose. La
+  // Un filtre est pose des qu'un champ de recherche ou d'etat porte quelque chose. La
   // recherche est jugee apres coupure : une suite d'espaces est un clic dans le
   // vide, pas une recherche, et elle ne doit pas faire crier « aucun resultat »
   // sur une lecture sans filtre.
-  const filtrePose = filtres.q.trim() !== "" || filtres.statut !== "" || filtres.depuis !== "" || filtres.jusqua !== "";
+  const filtrePose =
+    filtres.archive !== "actifs" ||
+    filtres.q.trim() !== "" ||
+    filtres.statut !== "" ||
+    filtres.depuis !== "" ||
+    filtres.jusqua !== "";
   const pageVide = demandes.length === 0;
-  const aTraiterVide = onglet === "a_traiter" && !pageVide && aTraiter.length === 0;
+  const aTraiterVide = filtres.archive !== "archives" && onglet === "a_traiter" && !pageVide && aTraiter.length === 0;
   // Ce qui reste ailleurs. Ce n'est plus une troncature : la pagination va
   // chercher le reste, et c'est ce qu'il faut dire.
   const autresPages = pageAffichee ? Math.max(0, pagination.total - demandes.length) : 0;
@@ -1276,6 +1290,34 @@ export function AdminAgencyRequests() {
     });
     const resultat = await reponse.json().catch(() => null);
     if (!reponse.ok) throw erreurDeReponse(reponse, resultat);
+  }
+
+  async function modifierArchive(demande: Demande, archived: boolean) {
+    setEnCours(demande.id);
+    try {
+      await envoyer({ action: "archiver", ids: [demande.id], archived });
+      setRelance((actuel) => actuel + 1);
+      ajouter("vert", archived
+        ? `Demande « ${demande.subject} » archivée. Elle reste consultable dans les demandes archivées.`
+        : `Demande « ${demande.subject} » restaurée dans la file active.`);
+    } catch (erreur) {
+      ajouter("rouge", `Échec — ${raisonDe(erreur)}`);
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  function demanderChangementArchive(demande: Demande) {
+    const archived = !demande.archived_at;
+    demander({
+      titre: archived ? `Archiver « ${demande.subject} » ?` : `Restaurer « ${demande.subject} » ?`,
+      description: archived
+        ? "La demande sera masquée de la file active, sans modifier son statut ni son historique. Vous pourrez la restaurer depuis les archives."
+        : "La demande réapparaîtra dans la file active, sans modifier son statut ni son historique.",
+      libelleConfirmer: archived ? "Archiver la demande" : "Restaurer la demande",
+      ton: "neutre",
+      action: () => modifierArchive(demande, archived),
+    });
   }
 
   /**
@@ -1487,6 +1529,18 @@ export function AdminAgencyRequests() {
           />
         </div>
 
+        <div className={styles.champ}>
+          <label htmlFor={`${idFiltres}-archive`}>Archives</label>
+          <select
+            id={`${idFiltres}-archive`}
+            value={filtres.archive}
+            onChange={(evenement) => changerFiltre({ archive: evenement.target.value as Filtres["archive"] })}>
+            <option value="actifs">Demandes actives</option>
+            <option value="archives">Demandes archivées</option>
+            <option value="tous">Toutes les demandes</option>
+          </select>
+        </div>
+
         <button
           type="button"
           className="ui-bouton-fantome"
@@ -1569,7 +1623,7 @@ export function AdminAgencyRequests() {
         lecture en cours les laisse en place, elle : ils decrivent toujours la
         meme page.
       */}
-      {reponse !== null ? (
+      {reponse !== null && filtres.archive !== "archives" ? (
         <div className="tabs" role="group" aria-label="Filtrer la page de demandes affichée">
           <button type="button" className={onglet === "a_traiter" ? "active" : ""} aria-pressed={onglet === "a_traiter"} onClick={() => setOnglet("a_traiter")}>
             À traiter ({nombre(aTraiter.length)} sur cette page)
@@ -1580,7 +1634,7 @@ export function AdminAgencyRequests() {
         </div>
       ) : null}
 
-      {pageAffichee ? (
+      {pageAffichee && filtres.archive !== "archives" ? (
         <div className="badges">
           <Badge ton="bleu">{pluriel(jamaisVues.length, "nouvelle", "nouvelles")} sur cette page</Badge>
           {bloquees.length ? (
@@ -1589,7 +1643,7 @@ export function AdminAgencyRequests() {
         </div>
       ) : null}
 
-      {pageAffichee ? (
+      {pageAffichee && filtres.archive !== "archives" ? (
         <p className="muted">
           Ordre de la page : d’abord les impayées dont l’échéance est dépassée, puis les
           nouvelles, celles en cours, les impayées à encaisser, celles en attente du
@@ -1630,13 +1684,25 @@ export function AdminAgencyRequests() {
           </p>
         ) : pageVide ? (
           <EtatVide
-            titre={filtrePose ? "Aucune demande ne correspond à ces filtres." : "Aucune demande enregistrée."}
+            titre={
+              filtres.archive === "archives"
+                ? "Aucune demande archivée."
+                : filtrePose
+                  ? "Aucune demande ne correspond à ces filtres."
+                  : "Aucune demande enregistrée."
+            }
             description={
-              filtrePose
-                ? "C’est la réponse de l’API pour cette recherche, ce statut et cette période — pas une file vide. Élargissez la période, changez de statut, ou effacez la recherche."
-                : "C’est la réponse de l’API, pas un écran vide : tout ce que les clients ont envoyé est bien enregistré."
+              filtres.archive === "archives"
+                ? "Les demandes archivées restent consultables ici et peuvent être restaurées."
+                : filtrePose
+                  ? "C’est la réponse de l’API pour cette recherche, ce statut et cette période — pas une file vide. Élargissez la période, changez de statut, ou effacez la recherche."
+                  : "C’est la réponse de l’API, pas un écran vide : tout ce que les clients ont envoyé est bien enregistré."
             }>
-            {filtrePose ? (
+            {filtres.archive !== "actifs" ? (
+              <button className="text-button" type="button" onClick={() => changerFiltre({ archive: "actifs" })}>
+                Voir les demandes actives
+              </button>
+            ) : filtrePose ? (
               <button className="text-button" type="button" onClick={() => setFiltres(FILTRES_VIDES)}>
                 Effacer les filtres
               </button>
@@ -1672,6 +1738,7 @@ export function AdminAgencyRequests() {
                   <strong>{demande.subject}</strong>
                   <span className="badges">
                     <Badge ton={TON_STATUT[demande.status] ?? "neutre"}>{demande.statut_libelle ?? decrireStatutAgent(demande.status)}</Badge>
+                    {demande.archived_at ? <Badge>Archivée le {jour(demande.archived_at)}</Badge> : null}
                     <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
                   </span>
                 </div>
@@ -1773,6 +1840,16 @@ export function AdminAgencyRequests() {
                     </button>
                   </div>
                 )}
+
+                <div className="actions">
+                  <button
+                    className="text-button"
+                    type="button"
+                    disabled={enTraitement}
+                    onClick={() => demanderChangementArchive(demande)}>
+                    {demande.archived_at ? "Restaurer dans la file active" : "Archiver la demande"}
+                  </button>
+                </div>
 
                 {saisie ? (
                   <BlocConfirmation

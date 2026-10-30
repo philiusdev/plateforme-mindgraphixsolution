@@ -11,7 +11,7 @@ test("fragment d'onglet : un identifiant connu ouvre l'onglet", () => {
 
 test("fragment d'onglet : la forme avec barre oblique initiale est acceptee", () => {
   assert.equal(ongletDepuisFragment("#/journal"), "journal");
-  assert.equal(ongletDepuisFragment("#/email_templates"), "email_templates");
+  assert.equal(ongletDepuisFragment("#/security"), "security");
 });
 
 test("fragment d'onglet : un fragment absent ou inconnu ne choisit rien", () => {

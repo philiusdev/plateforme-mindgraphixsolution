@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { authenticateSite } from "@/lib/site-auth";
-import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * Export des données brutes au format JSON ou CSV.
@@ -24,6 +23,7 @@ export async function GET(request: Request) {
   const { data, error } = await supabase
     .from("evenements_analytics")
     .select("*")
+    .eq("site_id", auth.siteId)
     .order("created_at", { ascending: false })
     .limit(1000);
 

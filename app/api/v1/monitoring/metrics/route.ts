@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { authenticateSite } from "@/lib/site-auth";
+import { autoriserCron } from "@/lib/cron-auth";
+import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { lireMetriques } from "@/lib/monitoring/collector";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -13,8 +14,10 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * par un serveur de monitoring externe.
  */
 export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!autoriserCron(request)) {
+    const autorisation = await requirePlatformPermission(request, "security.view");
+    if ("response" in autorisation) return autorisation.response;
+  }
 
   const supabase = getAdminClient();
   const { metriques, error } = await lireMetriques(supabase);

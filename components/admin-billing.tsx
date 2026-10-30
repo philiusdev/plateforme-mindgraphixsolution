@@ -586,12 +586,14 @@ export function AdminBillingPanel({
   billing,
   espaces,
   busy,
+  peutGerer = false,
   onAction,
   onActionCorps,
 }: {
   billing: Facturation;
   espaces: Espace[];
   busy: boolean;
+  peutGerer?: boolean;
   onAction: (body: Record<string, unknown>) => Promise<boolean>;
   /**
    * Meme ecriture, avec le corps de la reponse.
@@ -964,7 +966,11 @@ export function AdminBillingPanel({
                       <Badge ton={ACTIF.has(a.status) ? "vert" : EN_RETARD.has(a.status) ? "orange" : "neutre"}>
                         {LIBELLES[a.status] ?? a.status}
                       </Badge>
-                      <SelecteurSuivi id={a.id} libelle={`l’abonnement de ${a.tenant?.name ?? nomDe(a.tenant_id)}`} />
+                      <SelecteurSuivi
+                        id={a.id}
+                        libelle={`l’abonnement de ${a.tenant?.name ?? nomDe(a.tenant_id)}`}
+                        lectureSeule={!peutGerer}
+                      />
                       {echueApres && ACTIF.has(a.status) ? <small>période échue</small> : null}
                     </>
                   );
@@ -1019,6 +1025,7 @@ export function AdminBillingPanel({
                 cle: "actions",
                 titre: "Actions",
                 rendu: (a) => {
+                  if (!peutGerer) return <span className="muted" aria-label="Aucune action disponible">—</span>;
                   const nom = a.tenant?.name ?? nomDe(a.tenant_id);
                   return (
                     <div className="actions">
@@ -1074,19 +1081,18 @@ export function AdminBillingPanel({
                     <small>Sans offre</small>
                   </span>
                   <span className="muted-badge">Aucun abonnement</span>
-                  <button
-                    className="text-button"
-                    disabled={busy}
-                    onClick={() => {
-                      // Le nom est transmis avec l'identifiant : le selecteur
-                      // affiche une page d'espaces, et celle-ci peut ne pas
-                      // contenir l'espace qu'on vient de choisir.
-                      choisirEspace(e.id, e.name);
-                      setAmene(true);
-                    }}
-                  >
-                    Abonner
-                  </button>
+                  {peutGerer ? (
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      onClick={() => {
+                        choisirEspace(e.id, e.name);
+                        setAmene(true);
+                      }}
+                    >
+                      Abonner
+                    </button>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -1123,7 +1129,7 @@ export function AdminBillingPanel({
             </p>
           </div>
         </div>
-        <label className="switch">
+        {peutGerer ? <label className="switch">
           <input
             type="checkbox"
             checked={billing.reglage?.require_active_subscription ?? false}
@@ -1142,11 +1148,15 @@ export function AdminBillingPanel({
             }}
           />
           Suspendre les espaces après une facture échue impayée
-        </label>
+        </label> : (
+          <p className="muted">
+            Coupure d’accès : {billing.reglage?.require_active_subscription ? "activée" : "désactivée"}.
+          </p>
+        )}
       </article>
       </div>
 
-      <div className="panel-grid">
+      {peutGerer ? <div className="panel-grid">
       <article className="panel">
         <div className="panel-heading">
           <div>
@@ -1314,7 +1324,7 @@ export function AdminBillingPanel({
           <button disabled={busy} type="submit">Émettre la facture</button>
         </form>
       </article>
-      </div>
+      </div> : null}
 
       {factureEmise ? (
         <div className={styles.annonce}>
@@ -1329,7 +1339,7 @@ export function AdminBillingPanel({
         </div>
       ) : null}
 
-      <AdminBillingFormules />
+      <AdminBillingFormules peutGerer={peutGerer} />
 
       <article className="panel">
         <div className="panel-heading">
@@ -1437,7 +1447,7 @@ export function AdminBillingPanel({
                 rendu: (f) => (
                   <>
                     <Badge ton={TON_STATUT[f.status] ?? "neutre"}>{LIBELLES[f.status] ?? f.status}</Badge>
-                    <SelecteurSuivi id={f.id} libelle={`la facture ${f.number}`} />
+                    <SelecteurSuivi id={f.id} libelle={`la facture ${f.number}`} lectureSeule={!peutGerer} />
                   </>
                 ),
               },
@@ -1450,7 +1460,7 @@ export function AdminBillingPanel({
               {
                 cle: "actions",
                 titre: "Actions",
-                rendu: (f) => (
+                rendu: (f) => peutGerer ? (
                   <button
                     disabled={busy}
                     onClick={() =>
@@ -1464,7 +1474,7 @@ export function AdminBillingPanel({
                   >
                     Marquer payée
                   </button>
-                ),
+                ) : <span className="muted" aria-label="Aucune action disponible">—</span>,
               },
             ]}
           />

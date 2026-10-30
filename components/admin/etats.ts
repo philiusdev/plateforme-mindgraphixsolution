@@ -138,9 +138,9 @@ export function useConfirmation() {
  * alors que sa recherche n'a rien trouve. La page demandee est donc toujours
  * la premiere, sauf quand le changement porte lui-meme sur la page.
  */
-export function patcherFiltres<T extends string>(
-  actuel: FiltresListe<T>,
-  patch: Partial<FiltresListe<T>>,
-): FiltresListe<T> {
+export function patcherFiltres<T extends string, L extends FiltresListe<T>>(
+  actuel: L,
+  patch: Partial<L>,
+): L {
   return { ...actuel, ...patch, page: patch.page ?? 1 };
 }

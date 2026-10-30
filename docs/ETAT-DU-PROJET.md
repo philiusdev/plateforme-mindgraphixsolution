@@ -348,9 +348,9 @@ Le modèle de connexion MGS est livré dans
 Il est publié sur le projet commun `cfzkeffycmwcigznmjgj` et contient le lien à
 usage unique ainsi que le code OTP. L'utilisateur a confirmé la réception et
 l'ouverture du courriel MGS, ainsi que la connexion Faso Mode par e-mail. Les
-modèles propres à Faso Mode, Royal Shop et MGS sont rendus par le hook
-`auth-send-email` selon l'URL de retour et la table `auth_email_branding`, plutôt
-que par le modèle global unique de Supabase Auth.
+identités de Faso Mode, Royal Shop et MGS sont rendues par le hook
+`auth-send-email` selon l'URL de retour, à partir de modèles fixes définis dans
+le code, plutôt que par le modèle global unique de Supabase Auth.
 
 Faso Mode utilise maintenant l'e-mail uniquement : le client reçoit le code OTP
 et le lien de connexion dans le même message, sans parcours de connexion par
@@ -503,8 +503,8 @@ l’utilisateur a confirmé un échange complet avec des comptes de test.
   410 ont été vérifiés sur Supabase.
 - [x] Confirmer avec l’utilisateur la connexion Faso Mode par e-mail avec une
   adresse déjà inscrite ; aucun code OTP ni identifiant n’a été collecté.
-- [x] Créer et activer les modèles de connexion dédiés à Faso Mode, Royal Shop
-  et MGS via le hook `auth-send-email` et les modèles de `auth_email_branding`.
+- [x] Activer les identités de connexion dédiées à Faso Mode, Royal Shop et MGS
+  via le hook `auth-send-email`, à partir de modèles fixes définis dans le code.
   Les réglages SMTP n’ont pas été modifiés par cette vérification.
 - [x] Diagnostiquer les URLs de redirection Supabase Auth de Faso Mode sur web
   et mobile : le workflow en lecture seule

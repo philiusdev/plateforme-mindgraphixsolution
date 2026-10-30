@@ -131,7 +131,15 @@ export function SuiviDossiers({
   );
 }
 
-export function SelecteurSuivi({ id, libelle }: { id: string; libelle: string }) {
+export function SelecteurSuivi({
+  id,
+  libelle,
+  lectureSeule = false,
+}: {
+  id: string;
+  libelle: string;
+  lectureSeule?: boolean;
+}) {
   const contexte = useContext(Contexte);
   if (!contexte) throw new Error("SelecteurSuivi doit être rendu dans SuiviDossiers.");
   const statut = contexte.etats[id] ?? "a_faire";
@@ -141,7 +149,7 @@ export function SelecteurSuivi({ id, libelle }: { id: string; libelle: string })
       <select
         aria-label={`État de suivi de ${libelle}`}
         value={statut}
-        disabled={contexte.occupes.has(id)}
+        disabled={lectureSeule || contexte.occupes.has(id)}
         onChange={(event) => void contexte.changer(id, event.target.value as StatutSuivi)}>
         {OPTIONS.map((option) => (
           <option key={option.valeur} value={option.valeur}>{option.libelle}</option>

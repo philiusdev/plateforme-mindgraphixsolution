@@ -36,7 +36,7 @@ export async function POST(
   const workflows = (globalThis as any).__mgsWorkflows ?? new Map();
   const workflow = workflows.get(id) as Workflow | undefined;
 
-  if (!workflow) {
+  if (!workflow || workflow.siteId !== auth.siteId) {
     return NextResponse.json({ error: "Workflow introuvable." }, { status: 404 });
   }
 

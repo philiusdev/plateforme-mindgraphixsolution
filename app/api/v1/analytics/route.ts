@@ -4,13 +4,11 @@ import { z } from "zod";
 import { authenticateSite } from "@/lib/site-auth";
 import { compterEvenementsParType } from "@/lib/analytics/tracker";
 import { genererRapportActivite, exporterRapportCSV } from "@/lib/analytics/reports";
-import { getAdminClient } from "@/lib/supabase-admin";
 
 const schemaQuery = z.object({
   dateDebut: z.string().datetime().optional(),
   dateFin: z.string().datetime().optional(),
   format: z.enum(["json", "csv"]).optional(),
-  siteId: z.string().optional(),
 });
 
 /**
@@ -22,7 +20,9 @@ const schemaQuery = z.object({
  *   - dateDebut : date de début (ISO)
  *   - dateFin : date de fin (ISO)
  *   - format : json (défaut) ou csv
- *   - siteId : filtrer par site
+ *
+ * Le perimetre vient uniquement de la cle de site authentifiee. Un `siteId`
+ * fourni par l'appelant ne peut donc pas elargir la lecture a un autre espace.
  */
 export async function GET(request: Request) {
   const auth = await authenticateSite(request);
@@ -34,7 +34,6 @@ export async function GET(request: Request) {
     dateDebut: searchParams.get("dateDebut") ?? undefined,
     dateFin: searchParams.get("dateFin") ?? undefined,
     format: searchParams.get("format") ?? "json",
-    siteId: searchParams.get("siteId") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -45,7 +44,7 @@ export async function GET(request: Request) {
   const dateFin = parsed.data.dateFin ?? new Date().toISOString();
 
   const { stats, error: statsError } = await compterEvenementsParType(supabase, {
-    siteId: parsed.data.siteId,
+    siteId: auth.siteId,
     dateDebut,
     dateFin,
   });
@@ -58,7 +57,7 @@ export async function GET(request: Request) {
     supabase,
     dateDebut,
     dateFin,
-    parsed.data.siteId,
+    auth.siteId,
   );
 
   if (rapportError) {

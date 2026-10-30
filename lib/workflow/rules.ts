@@ -14,7 +14,8 @@ export async function declencherWorkflow(
   declencheur: Parameters<typeof getWorkflowsParDeclencheur>[0],
   donnees: Record<string, unknown>,
 ): Promise<{ totalCrees: number; totalErreurs: number; details: string[] }> {
-  const workflows = getWorkflowsParDeclencheur(declencheur);
+  const siteId = typeof donnees.siteId === "string" ? donnees.siteId : undefined;
+  const workflows = getWorkflowsParDeclencheur(declencheur, siteId);
   let totalCrees = 0;
   let totalErreurs = 0;
   const details: string[] = [];

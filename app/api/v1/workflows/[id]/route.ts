@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { authenticateSite } from "@/lib/site-auth";
+import type { Workflow } from "@/lib/workflow/engine";
 
 const schemaMaj = z.object({
   nom: z.string().min(1).max(100).optional(),
@@ -27,9 +28,9 @@ export async function GET(
 
   const { id } = await contexte.params;
   const workflows = (globalThis as any).__mgsWorkflows ?? new Map();
-  const workflow = workflows.get(id);
+  const workflow = workflows.get(id) as Workflow | undefined;
 
-  if (!workflow) {
+  if (!workflow || workflow.siteId !== auth.siteId) {
     return NextResponse.json({ error: "Workflow introuvable." }, { status: 404 });
   }
 
@@ -50,9 +51,9 @@ export async function PATCH(
   }
 
   const workflows = (globalThis as any).__mgsWorkflows ?? new Map();
-  const existant = workflows.get(id);
+  const existant = workflows.get(id) as Workflow | undefined;
 
-  if (!existant) {
+  if (!existant || existant.siteId !== auth.siteId) {
     return NextResponse.json({ error: "Workflow introuvable." }, { status: 404 });
   }
 
@@ -76,8 +77,9 @@ export async function DELETE(
 
   const { id } = await contexte.params;
   const workflows = (globalThis as any).__mgsWorkflows ?? new Map();
+  const workflow = workflows.get(id) as Workflow | undefined;
 
-  if (!workflows.has(id)) {
+  if (!workflow || workflow.siteId !== auth.siteId) {
     return NextResponse.json({ error: "Workflow introuvable." }, { status: 404 });
   }
 

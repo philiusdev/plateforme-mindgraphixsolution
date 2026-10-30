@@ -23,6 +23,7 @@ import {
   type Action,
   type ActionCharge,
 } from "@/lib/agency-validation";
+import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
 import { roleAdministrationPlateforme } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission, type PermissionAdministration } from "@/lib/permissions-administration";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -128,6 +129,7 @@ export type LigneDemande = {
   formation_initiale_incluse: boolean;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
   service: ServiceLie | ServiceLie[] | null;
 };
 
@@ -257,6 +259,7 @@ export function presenterDemandeAgent(
       (prixDemande(demande).gratuite || demande.is_paid),
     created_at: demande.created_at,
     updated_at: demande.updated_at,
+    archived_at: demande.archived_at ?? null,
     evenements: evenements.map((evenement) => ({
       id: evenement.id,
       event_type: evenement.event_type,
@@ -337,6 +340,11 @@ export async function exigerEspaceAdmin(
   request: Request,
   permission: PermissionAdministration,
 ): Promise<Acces> {
+  const origine = verifierOrigineMutation(request);
+  if (!origine.autorise) {
+    return { agent: null, reponse: reponseOrigineRefusee(origine.motif) };
+  }
+
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return {
       agent: null,

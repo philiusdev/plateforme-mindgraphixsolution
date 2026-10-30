@@ -1,7 +1,3 @@
-import {
-  createClient,
-  type SupabaseClient,
-} from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { type GmailSmtpConfig, sendGmailSmtp } from "./smtp.ts";
 import { envoyerAvecSendGrid } from "./sendgrid.ts";
@@ -19,13 +15,7 @@ type EvenementAuth = {
     email_action_type?: string;
   };
 };
-type IdentiteEmail = AuthEmailBranding & {
-  scope_key: string;
-  brand_key: Marque;
-};
-
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const DEFAULT_AUTH_EMAIL_SENDER = "mgsweb.services@gmail.com";
 const AUTH_EMAIL_PROVIDER = Deno.env.get("AUTH_EMAIL_PROVIDER")?.trim() ||
   "gmail";
@@ -40,6 +30,52 @@ const SMTP_CONFIG: GmailSmtpConfig = {
       DEFAULT_AUTH_EMAIL_SENDER,
     mgs: Deno.env.get("AUTH_EMAIL_FROM_MGS")?.trim() ||
       DEFAULT_AUTH_EMAIL_SENDER,
+  },
+};
+
+/**
+ * Identites fixes des courriels d'authentification.
+ *
+ * Aucune valeur ne vient de la base : un expediteur, un objet ou un logo
+ * personnalises cassent l'alignement DMARC et font classer le message en spam.
+ * Les couleurs restent neutres et le logo absent, pour la meme raison.
+ */
+const IDENTITES_PAR_DEFAUT: Record<Marque, AuthEmailBranding> = {
+  fasomode: {
+    brand_name: "Faso Mode",
+    sender_name: "Faso Mode",
+    reply_to_email: null,
+    subject: "Votre lien de connexion",
+    heading: "Connexion à Faso Mode",
+    body_text: "Utilisez le lien ou le code ci-dessous pour vous connecter.",
+    footer_text: "L’équipe Faso Mode",
+    logo_url: null,
+    primary_color: "#111111",
+    accent_color: "#666666",
+  },
+  royalshop: {
+    brand_name: "Royal Shop",
+    sender_name: "Royal Shop",
+    reply_to_email: null,
+    subject: "Votre lien de connexion",
+    heading: "Connexion à Royal Shop",
+    body_text: "Utilisez le lien ou le code ci-dessous pour vous connecter.",
+    footer_text: "L’équipe Royal Shop",
+    logo_url: null,
+    primary_color: "#111111",
+    accent_color: "#666666",
+  },
+  mgs: {
+    brand_name: "MindGraphix Solution",
+    sender_name: "MindGraphix Solution",
+    reply_to_email: null,
+    subject: "Votre lien de connexion",
+    heading: "Connexion à MindGraphix Solution",
+    body_text: "Utilisez le lien ou le code ci-dessous pour vous connecter.",
+    footer_text: "L’équipe MindGraphix Solution",
+    logo_url: null,
+    primary_color: "#111111",
+    accent_color: "#666666",
   },
 };
 
@@ -76,62 +112,12 @@ function verifyPayload(
   return null;
 }
 
-function getClient(): SupabaseClient {
-  if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
-    throw new Error("Supabase server credentials are not configured.");
-  }
-  return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
-
-function resolutionBrand(
-  redirectTo: string,
-): { brand: Marque; tenantId: string | null } {
+function resolutionBrand(redirectTo: string): Marque {
   const redirect = new URL(redirectTo);
-  if (redirect.protocol === "fasomode:") {
-    return { brand: "fasomode", tenantId: null };
-  }
-  if (redirect.hostname === "fasomodeofficielle.vercel.app") {
-    return { brand: "fasomode", tenantId: null };
-  }
-  if (redirect.hostname === "friperie-app.vercel.app") {
-    return { brand: "royalshop", tenantId: null };
-  }
-
-  const tenantId =
-    redirect.hostname === "plateforme-mindgraphixsolution.vercel.app" &&
-      redirect.pathname === "/auth/site-callback" &&
-      [...redirect.searchParams.keys()].length === 1 &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-        .test(redirect.searchParams.get("site_id") ?? "")
-      ? redirect.searchParams.get("site_id")
-      : null;
-  return { brand: "mgs", tenantId };
-}
-
-async function getBranding(
-  supabase: SupabaseClient,
-  brand: Marque,
-  tenantId: string | null,
-): Promise<IdentiteEmail> {
-  if (tenantId) {
-    const { data: tenantOverride, error } = await supabase.from(
-      "auth_email_branding",
-    )
-      .select("*").eq("scope_key", `tenant:${tenantId}`).maybeSingle();
-    if (error) {
-      throw new Error("The client email branding could not be loaded.");
-    }
-    if (tenantOverride) return tenantOverride as IdentiteEmail;
-  }
-
-  const { data, error } = await supabase.from("auth_email_branding")
-    .select("*").eq("scope_key", `platform:${brand}`).single();
-  if (error || !data) {
-    throw new Error("The platform email branding could not be loaded.");
-  }
-  return data as IdentiteEmail;
+  if (redirect.protocol === "fasomode:") return "fasomode";
+  if (redirect.hostname === "fasomodeofficielle.vercel.app") return "fasomode";
+  if (redirect.hostname === "friperie-app.vercel.app") return "royalshop";
+  return "mgs";
 }
 
 function linkForToken(
@@ -149,7 +135,7 @@ function linkForToken(
 
 async function envoyerCourriel(
   destination: string,
-  branding: IdentiteEmail,
+  branding: AuthEmailBranding,
   actionType: string,
   otp: string,
   actionLink: string,
@@ -173,7 +159,7 @@ async function envoyerCourriel(
     subject: content.subject,
     html: content.html,
     text: content.text,
-    replyTo: branding.reply_to_email,
+    replyTo: null,
     messageId: `${messageId}@${from.split("@")[1]}`,
   };
 
@@ -223,9 +209,8 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const supabase = getClient();
-    const { brand, tenantId } = resolutionBrand(redirectTo);
-    const branding = await getBranding(supabase, brand, tenantId);
+    const brand = resolutionBrand(redirectTo);
+    const branding = IDENTITES_PAR_DEFAUT[brand];
     if (actionType === "email_change") {
       const newEmail = event.user?.new_email?.trim().toLowerCase() ?? "";
       if (!newEmail) {

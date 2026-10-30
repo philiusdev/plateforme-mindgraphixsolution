@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { authenticateSite } from "@/lib/site-auth";
 import { listerAlertesNonResolues } from "@/lib/monitoring/alerter";
-import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * API des alertes de monitoring.
@@ -13,8 +12,7 @@ export async function GET(request: Request) {
   const auth = await authenticateSite(request);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const supabase = getAdminClient();
-  const { alertes, error } = await listerAlertesNonResolues(supabase);
+  const { alertes, error } = await listerAlertesNonResolues(auth.supabase, auth.siteId);
   if (error) {
     return NextResponse.json({ error: "Impossible de lister les alertes." }, { status: 500 });
   }

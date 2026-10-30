@@ -6,6 +6,9 @@ import { TYPES_SITE } from "@/lib/agency-shared-contract";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { journaliserAction } from "@/lib/admin-journal";
+import { nomProjetSite } from "@/lib/site-naming";
+import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
+import { configuration, configurationPrete, creerProjet, type ProjetCree } from "../deploy/route";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -24,6 +27,7 @@ const schema = z.object({
       }
     }, "L’adresse existante doit être une URL HTTPS valide."),
   plan_id: z.string().uuid().optional().or(z.literal("")),
+  auto_deploy: z.boolean().default(true).optional(),
 });
 
 type ProvisionResult = { tenant_id?: string; site_id?: string };
@@ -79,6 +83,15 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
+  const automatisationDemandee = input.auto_deploy !== false && input.site_type !== "application";
+  const nomProjet = nomProjetSite(input.site_name);
+  if (automatisationDemandee && !nomProjet) {
+    return NextResponse.json(
+      { error: "Le nom public du site doit contenir au moins une lettre ou un chiffre pour créer le dépôt GitHub et le projet Vercel." },
+      { status: 400 },
+    );
+  }
+
   const admin = getAdminClient();
   const keyId = `mgs_${randomBytes(18).toString("base64url")}`;
   const secret = randomBytes(32).toString("base64url");
@@ -249,6 +262,44 @@ export async function POST(request: Request) {
     },
   });
 
+  let deploiement: ProjetCree | null = null;
+  let deploiementErreur: string | null = null;
+
+  if (automatisationDemandee) {
+    if (!adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
+      deploiementErreur = "L’adresse publique existante a été conservée. Modifiez-la vers l’adresse Vercel prévue avant de créer le projet.";
+    } else {
+      const configBrute = configuration();
+      const config = configurationPrete(configBrute);
+      if (config) {
+        try {
+          deploiement = await creerProjet(admin, config, authorization, {
+            site_id: provision.site_id,
+            site_name: input.site_name,
+            site_key: keyId,
+            site_secret: secret,
+            admin_email: input.admin_email,
+          });
+          if (deploiement.avertissement) {
+            deploiementErreur = deploiement.avertissement;
+          }
+        } catch (cause) {
+          deploiementErreur = cause instanceof Error ? cause.message : "Erreur de déploiement GitHub / Vercel.";
+          console.error("[mgs-admin-provision] Auto-deploy warning:", deploiementErreur);
+        }
+      } else {
+        const manquants = [
+          !configBrute.githubToken && "MGS_GITHUB_TOKEN",
+          !configBrute.githubOwner && "MGS_GITHUB_OWNER",
+          !(configBrute.templateOwner && configBrute.templateName) && "MGS_GITHUB_TEMPLATE_REPO",
+          !configBrute.vercelToken && "MGS_VERCEL_TOKEN",
+          !(configBrute.supabaseUrl && configBrute.supabaseAnonKey && configBrute.serviceRoleKey) && "configuration Supabase partagée",
+        ].filter((valeur): valeur is string => Boolean(valeur));
+        deploiementErreur = `Automatisation GitHub / Vercel non configurée : ${manquants.join(", ")}.`;
+      }
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     tenant_id: provision.tenant_id,
@@ -260,5 +311,7 @@ export async function POST(request: Request) {
       existing_account: existingAccount,
     },
     credential: { key: keyId, secret },
+    deploiement,
+    deploiement_erreur: deploiementErreur,
   }, { status: 201, headers: { "cache-control": "no-store, private" } });
 }

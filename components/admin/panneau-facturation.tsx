@@ -31,6 +31,7 @@ export function PanneauFacturation({
   filtres = FILTRES_ESPACES_DEFAUT,
   onFiltres,
   busy = false,
+  peutGerer = false,
   onAction,
   onActionCorps,
 }: {
@@ -41,6 +42,7 @@ export function PanneauFacturation({
   filtres?: FiltresEspaces;
   onFiltres: (patch: Partial<FiltresEspaces>) => void;
   busy?: boolean;
+  peutGerer?: boolean;
   onAction: (corps: Record<string, unknown>) => Promise<boolean>;
   /** Seule voie qui rend le corps d'une reponse : une facture emise y porte son numero. */
   onActionCorps: (
@@ -110,6 +112,7 @@ export function PanneauFacturation({
           billing={facturation}
           espaces={espaces.map((espace) => ({ id: espace.id, name: espace.name, slug: espace.slug }))}
           busy={busy}
+          peutGerer={peutGerer}
           onAction={onAction}
           onActionCorps={onActionCorps}
         />

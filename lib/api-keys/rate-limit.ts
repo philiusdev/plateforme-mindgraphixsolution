@@ -25,11 +25,14 @@ export async function checkApiKeyRateLimit(
   const now = Date.now();
   const windowStart = now - windowMs;
 
-  // Dans une implémentation complète, on utiliserait Redis ou Supabase
-  // Pour l'instant, on autorise toutes les requêtes
+  // Aucun stockage de compteur n'existe encore : refuser est le seul defaut
+  // sur. Une limite qui accepte tout ne protege rien.
+  void supabase;
+  void apiKeyId;
+  void windowStart;
   return {
-    allowed: true,
-    remaining: maxCalls - 1,
+    allowed: false,
+    remaining: 0,
     resetAt: now + windowMs,
     limit: maxCalls,
   };

@@ -4,7 +4,6 @@ import { z } from "zod";
 import { authenticateSite } from "@/lib/site-auth";
 import {
   enregistrerWorkflow,
-  getWorkflowsParDeclencheur,
   type Workflow,
 } from "@/lib/workflow/engine";
 
@@ -47,14 +46,13 @@ export async function GET(request: Request) {
     | "nouvelle_demande" | "demande_acceptee" | "nouveau_client" | "paiement_echec"
     | undefined;
 
-  const workflows = declencheur
-    ? getWorkflowsParDeclencheur(declencheur)
-    : [];
-
-  // Retourne tous les workflows enregistrés (tous actifs/inactifs)
-  const tous = declencheur
-    ? workflows
-    : Array.from(((globalThis as any).__mgsWorkflows ?? new Map()).values?.() ?? []);
+  const tous = Array.from(
+    ((globalThis as any).__mgsWorkflows ?? new Map()).values?.() ?? [],
+  ).filter((workflow) => {
+    const w = workflow as Workflow;
+    return w.siteId === auth.siteId &&
+      (!declencheur || w.declencheur === declencheur);
+  });
 
   return NextResponse.json({ workflows: tous, total: tous.length });
 }
@@ -82,6 +80,7 @@ export async function POST(request: Request) {
     actions: parsed.data.actions,
     parametres: parsed.data.parametres ?? {},
     actif: parsed.data.actif ?? true,
+    siteId: auth.siteId,
     createdAt: maintenant,
     updatedAt: maintenant,
   };

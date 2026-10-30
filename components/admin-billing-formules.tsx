@@ -148,7 +148,7 @@ function brouillonDepuis(formule: Formule): Formulaire {
   };
 }
 
-export function AdminBillingFormules() {
+export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolean }) {
   const [formules, setFormules] = useState<Formule[]>([]);
   const [tronque, setTronque] = useState(false);
   const [formulaire, setFormulaire] = useState<Formulaire | null>(null);
@@ -298,13 +298,13 @@ export function AdminBillingFormules() {
           >
             {chargement ? "Actualisation…" : "Actualiser"}
           </button>
-          <button
+          {peutGerer ? <button
             type="button"
             disabled={chargement || ecriture}
             onClick={() => setFormulaire(formulaire ? null : { ...VIDE })}
           >
             {formulaire ? "Fermer" : "Créer un forfait"}
-          </button>
+          </button> : null}
         </div>
       </div>
 
@@ -315,7 +315,7 @@ export function AdminBillingFormules() {
         </p>
       ) : null}
 
-      {formulaire ? (
+      {formulaire && peutGerer ? (
         <form className={`stack ${styles.formulaire}`} onSubmit={(event) => void enregistrer(event)}>
           <h3>{formulaire.id ? "Modifier le forfait" : "Nouveau forfait"}</h3>
           <div className={styles.grille}>
@@ -496,7 +496,7 @@ export function AdminBillingFormules() {
                         : " · aucune prestation rattachée"}
                   </p>
                 </div>
-                <div className={styles.actions}>
+                {peutGerer ? <div className={styles.actions}>
                   <button
                     className="text-button"
                     type="button"
@@ -524,14 +524,14 @@ export function AdminBillingFormules() {
                       Réactiver
                     </button>
                   )}
-                </div>
+                </div> : null}
               </li>
             );
           })}
         </ul>
       ) : null}
 
-      <Confirmation
+      {peutGerer ? <Confirmation
         ouvert={confirmation !== null}
         titre="Retirer ce forfait du catalogue ?"
         description={confirmation
@@ -544,7 +544,7 @@ export function AdminBillingFormules() {
           if (confirmation) void definirActif(confirmation, false);
         }}
         onAnnuler={() => setConfirmation(null)}
-      />
+      /> : null}
     </article>
   );
 }

@@ -16,7 +16,7 @@ export async function POST(request: Request) {
 
   const result = await rotateApiKey(auth.supabase, keyId);
   if (!result.ok) {
-    return NextResponse.json({ error: result.error ?? "Échec de la rotation." }, { status: 500 });
+    return NextResponse.json({ error: result.error ?? "Échec de la rotation." }, { status: 503 });
   }
 
   return NextResponse.json({
