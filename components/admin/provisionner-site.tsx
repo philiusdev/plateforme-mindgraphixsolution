@@ -70,6 +70,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const [plans, setPlans] = useState<Plan[]>([]);
   const [adminEmail, setAdminEmail] = useState("");
   const [creerProjetAutomatique, setCreerProjetAutomatique] = useState(true);
+  const [erreurPlans, setErreurPlans] = useState<string | null>(null);
+  const [plansChargees, setPlansChargees] = useState(false);
 
   // États du flux
   const [busy, setBusy] = useState(false);
@@ -85,6 +87,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const [erreurVerification, setErreurVerification] = useState<string | null>(null);
   const [secondesEcoulees, setSecondesEcoulees] = useState(0);
   const [copied, setCopied] = useState(false);
+  const plansEnCours = formulaireOuvert && !plansChargees && !erreurPlans;
   const liensDeploiement = deploiement
     ? {
         site: urlHttpExterne(deploiement.website_url),
@@ -104,29 +107,48 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   );
 
   const modalRef = useRef<HTMLDivElement>(null);
-  const lu = useRef(false);
   const onProvisionedRef = useRef(onProvisioned);
   const statutPrecedent = useRef<"queued" | "ready" | "error" | null>(null);
 
-  // Charger les forfaits au premier affichage
+  // Charger les forfaits à l’ouverture et rendre l’échec réessayable.
   useEffect(() => {
-    if (!formulaireOuvert || lu.current) return;
-    lu.current = true;
+    if (!formulaireOuvert || plansChargees || erreurPlans) return;
     let actif = true;
+    const controleur = new AbortController();
 
-    void fetch("/api/admin/sites/provision", { cache: "no-store" })
-      .then(async (response) => {
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin/sites/provision", {
+          cache: "no-store",
+          signal: controleur.signal,
+        });
         const data = await response.json().catch(() => null);
-        if (response.ok && actif) {
-          setPlans(Array.isArray(data?.plans) ? (data.plans as Plan[]) : []);
+        if (!response.ok) {
+          throw new Error(
+            typeof data?.error === "string"
+              ? data.error
+              : "Le catalogue des forfaits ne peut pas être chargé.",
+          );
         }
-      })
-      .catch(() => {});
+        if (!Array.isArray(data?.plans)) {
+          throw new Error("La réponse du catalogue des forfaits est invalide.");
+        }
+        if (actif) {
+          setPlans(data.plans as Plan[]);
+          setPlansChargees(true);
+        }
+      } catch (cause) {
+        if (actif && !(cause instanceof DOMException && cause.name === "AbortError")) {
+          setErreurPlans(cause instanceof Error ? cause.message : "Le catalogue des forfaits ne peut pas être chargé.");
+        }
+      }
+    })();
 
     return () => {
       actif = false;
+      controleur.abort();
     };
-  }, [formulaireOuvert]);
+  }, [erreurPlans, formulaireOuvert, plansChargees]);
 
   useEffect(() => {
     onProvisionedRef.current = onProvisioned;
@@ -411,6 +433,22 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
         <div className={styles.modalCorps}>
           {error && <div className="notice warning" role="alert">{error}</div>}
           {avertissement && <div className="notice warning" role="status">{avertissement}</div>}
+          {plansEnCours && (
+            <p className="muted" role="status">Chargement du catalogue des forfaits…</p>
+          )}
+          {erreurPlans && (
+            <div className="notice warning" role="alert">
+              {erreurPlans}{" "}
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => {
+                  setErreurPlans(null);
+                }}>
+                Réessayer
+              </button>
+            </div>
+          )}
 
           {busy && (
             <div className={styles.progressionConteneur} role="status" aria-live="polite">
