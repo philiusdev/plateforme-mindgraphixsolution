@@ -108,7 +108,6 @@ export type PropsListeEspaces = {
   busy: boolean;
   peutGerer?: boolean;
   onStatut: (espace: Tenant, statut: string) => void;
-  onSupprimer?: (espace: Tenant) => void;
   confirmer: (demande: DemandeConfirmation) => void;
 };
 
@@ -129,7 +128,6 @@ export function ListeEspaces({
   busy,
   peutGerer = false,
   onStatut,
-  onSupprimer,
   confirmer,
 }: PropsListeEspaces) {
   const filtre = filtres.saisie || filtres.etat;
@@ -184,16 +182,6 @@ export function ListeEspaces({
               }}>
               {espace.status === "active" ? "Clôturer" : "Réactiver"}
             </button>
-            {onSupprimer && (
-              <button
-                className="text-button"
-                type="button"
-                disabled={busy}
-                style={{ color: "var(--danger)" }}
-                onClick={() => onSupprimer(espace)}>
-                Supprimer
-              </button>
-            )}
           </div>
         ) : (
           <span className="muted" aria-label="Aucune action disponible">—</span>

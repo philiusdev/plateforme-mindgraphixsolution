@@ -26,7 +26,6 @@ import {
 import type { DemandeConfirmation } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
 import { FicheSite } from "./fiche-site";
-import { SuppressionDefinitive } from "./suppression-definitive";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 import { ProvisionnerSite } from "./provisionner-site";
 
@@ -77,8 +76,6 @@ export type PropsPanneauSites = {
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
-  onSupprimerSite: (site: Site, confirmation: string) => Promise<boolean>;
-  onSupprimerEspace: (espace: Tenant, confirmation: string) => Promise<boolean>;
   onStatutEspace: (espace: Tenant, statut: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
   onNavigate: (tab: Tab) => void;
@@ -245,8 +242,6 @@ export function PanneauSites({
   onRenouvelerCles,
   onCreerProjet,
   onChangerArchive,
-  onSupprimerSite,
-  onSupprimerEspace,
   onStatutEspace,
   confirmer,
   onNavigate,
@@ -267,9 +262,6 @@ export function PanneauSites({
   } | null>(null);
   const [sauvegardeEdition, setSauvegardeEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
-  const [suppression, setSuppression] = useState<
-    { type: "site"; site: Site } | { type: "tenant"; espace: Tenant } | null
-  >(null);
 
   const dialogueEdition = useRef<HTMLDialogElement>(null);
 
@@ -365,16 +357,6 @@ export function PanneauSites({
     } finally {
       setActionEnCours(null);
     }
-  }
-
-  async function confirmerSuppression(confirmation: string): Promise<boolean> {
-    if (!suppression) return false;
-    const supprime =
-      suppression.type === "site"
-        ? await onSupprimerSite(suppression.site, confirmation)
-        : await onSupprimerEspace(suppression.espace, confirmation);
-    if (supprime) setSuppression(null);
-    return supprime;
   }
 
   async function changerArchivage(site: Site, action: "archiver" | "restaurer") {
@@ -905,16 +887,6 @@ export function PanneauSites({
                               </button>
                               {peutModifierSites && (
                                 <button
-                                  className={styles.boutonSupprimerLigne}
-                                  type="button"
-                                  disabled={actionEnCours === site.id}
-                                  onClick={() => setSuppression({ type: "site", site })}>
-                                  <Icone nom="alerte" taille={14} />
-                                  Supprimer
-                                </button>
-                              )}
-                              {peutModifierSites && (
-                                <button
                                   className={styles.boutonIcone}
                                   type="button"
                                   data-menu-site={site.id}
@@ -1051,18 +1023,6 @@ export function PanneauSites({
                                   {site.archived_at ? "Restaurer le site" : "Archiver le site"}
                                 </button>
 
-                                <button
-                                  className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                                  type="button"
-                                  role="menuitem"
-                                  disabled={actionEnCours === site.id}
-                                  onClick={() => {
-                                    setMenuOuvertId(null);
-                                    setSuppression({ type: "site", site });
-                                  }}>
-                                  <Icone nom="alerte" taille={14} />
-                                  Supprimer le site
-                                </button>
                               </div>
                             )}
                           </td>
@@ -1086,9 +1046,6 @@ export function PanneauSites({
               busy={busy}
               peutGerer={peutGererClients}
               onStatut={onStatutEspace}
-              onSupprimer={
-                peutGererClients ? (espace) => setSuppression({ type: "tenant", espace }) : undefined
-              }
               confirmer={confirmer}
             />
           </div>
@@ -1196,17 +1153,6 @@ export function PanneauSites({
               </button>
             </div>
           </div>
-        )}
-
-        {suppression && (
-          <SuppressionDefinitive
-            key={suppression.type === "site" ? suppression.site.id : suppression.espace.id}
-            ouvert
-            type={suppression.type}
-            nom={suppression.type === "site" ? suppression.site.name : suppression.espace.name}
-            onFermer={() => setSuppression(null)}
-            onConfirmer={confirmerSuppression}
-          />
         )}
 
         <ProvisionnerSite
