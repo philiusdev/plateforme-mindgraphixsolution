@@ -146,6 +146,7 @@ export type SitesLues = { lignes: Site[]; pagination: Page };
 export type EspacesLus = { lignes: Tenant[]; pagination: Page };
 export type LeadsLus = { lignes: Lead[]; pagination: Page };
 export type TicketsLus = { lignes: Ticket[]; pagination: Page };
+export type CommerceLues = { lignes: Commerce[]; pagination: Page };
 
 /**
  * La facturation, telle que le serveur la renvoie.
@@ -164,7 +165,7 @@ export type Dashboard = {
   tickets: TicketsLus;
   announcements: Announcement[];
   offres: AgencyOffer[] | null;
-  commerce: Commerce[];
+  commerce: CommerceLues;
   billing: Facturation | null;
   metrics: Mesures;
   billing_configured: boolean;
@@ -362,6 +363,15 @@ export function ongletDepuisFragment(fragment: string): Tab | null {
 export const TAILLE_PAGE_DEFAUT = 20;
 export const TAILLE_PAGE_MAX = 100;
 export const TAILLES_PAGE = [10, 20, 50, 100];
+
+/**
+ * Page de repli quand une section n'a pas encore repondu.
+ *
+ * Une liste absente n'est pas une liste vide : elle ne doit ni planter le rendu
+ * ni afficher une pagination inventee. Ce repli donne des compteurs a zero et
+ * une page unique, ce que les panneaux savent deja afficher.
+ */
+export const PAGE_VIDE: Page = { page: 1, taille: TAILLE_PAGE_DEFAUT, total: 0, pages: 0 };
 
 /** Plafond de saisie d'une recherche : au-dela, l'API refuse la requete. */
 export const RECHERCHE_MAX = 120;

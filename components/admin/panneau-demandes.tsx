@@ -19,6 +19,7 @@ import {
   ETIQUETTE_CATEGORIE_TICKET,
   ETIQUETTE_STATUT_DEVIS,
   ETIQUETTE_STATUT_TICKET,
+  PAGE_VIDE,
   TAILLES_PAGE_DEMANDES,
   type Lead,
   type Page,
@@ -74,15 +75,15 @@ function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: React
  * pas ici — il le voit immediatement, plutot que de croire a une base vide.
  */
 export function PanneauDemandes({
-  devis,
-  tickets,
-  espaces,
-  devisPagination,
-  ticketsPagination,
-  openLeads,
-  openTickets,
-  chargement,
-  recherche,
+  devis = [],
+  tickets = [],
+  espaces = [],
+  devisPagination = PAGE_VIDE,
+  ticketsPagination = PAGE_VIDE,
+  openLeads = null,
+  openTickets = null,
+  chargement = false,
+  recherche = "",
   onRecherche,
   onStatutDevis,
   onStatutTicket,
@@ -90,18 +91,18 @@ export function PanneauDemandes({
   onConvertir,
   onPageDevis,
   onPageTickets,
-  busy,
+  busy = false,
 }: {
-  devis: Lead[];
-  tickets: Ticket[];
-  espaces: ClientTenant[];
-  devisPagination: Page;
-  ticketsPagination: Page;
-  openLeads: number | null;
-  openTickets: number | null;
+  devis?: Lead[];
+  tickets?: Ticket[];
+  espaces?: ClientTenant[];
+  devisPagination?: Page;
+  ticketsPagination?: Page;
+  openLeads?: number | null;
+  openTickets?: number | null;
   /** Premiere lecture des deux files : aucune ne s'annonce encore. */
-  chargement: boolean;
-  recherche: string;
+  chargement?: boolean;
+  recherche?: string;
   onRecherche: (valeur: string) => void;
   onStatutDevis: (devis: Lead, statut: string) => void;
   onStatutTicket: (ticket: Ticket, statut: string) => void;

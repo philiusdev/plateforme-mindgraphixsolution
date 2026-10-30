@@ -1,13 +1,14 @@
-import { Squelette } from "@/components/ui";
+import { ChargementConsole } from "@/components/ui";
 
 export default function Chargement() {
   return (
-    <main className="dashboard" id="contenu" aria-busy="true" role="main">
-      <section className="panneau panneau--seule">
-        <div className="panel-contenu">
-          <Squelette lignes={6} colonnes={3} />
-        </div>
-      </section>
+    <main className="auth-shell" id="contenu" aria-busy="true" style={{ padding: 0 }}>
+      <ChargementConsole
+        variante="plein"
+        titre="Chargement du centre de contrôle"
+        description="Nous préparons les données de votre plateforme."
+        detail="MindGraphixSolution · Espace privé"
+      />
     </main>
   );
 }

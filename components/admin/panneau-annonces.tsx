@@ -45,16 +45,16 @@ export type BrouillonAnnonce = {
 };
 
 export function PanneauAnnonces({
-  annonces,
-  chargement,
-  busy,
+  annonces = [],
+  chargement = false,
+  busy = false,
   onPublier,
   onSupprimer,
   confirmer,
 }: {
-  annonces: Announcement[];
-  chargement: boolean;
-  busy: boolean;
+  annonces?: Announcement[];
+  chargement?: boolean;
+  busy?: boolean;
   /** Rend `true` quand l'annonce a ete publiee : le formulaire ne se vide qu'alors. */
   onPublier: (brouillon: BrouillonAnnonce) => Promise<boolean>;
   onSupprimer: (annonce: Announcement) => Promise<boolean>;
@@ -87,15 +87,16 @@ export function PanneauAnnonces({
         if (!response.ok) {
           throw new Error(typeof data?.error === "string" ? data.error : "Impossible de charger les sites.");
         }
+        const pagination = data?.pagination;
         if (!Array.isArray(data?.sites) || !data.sites.every(estSiteCible) ||
-          !Number.isInteger(data?.pagination?.total) ||
-          !Number.isInteger(data?.pagination?.pages) || !Number.isInteger(data?.pagination?.page)) {
+          !Number.isInteger(pagination?.total) ||
+          !Number.isInteger(pagination?.pages) || !Number.isInteger(pagination?.page)) {
           throw new Error("La liste des sites reçue est invalide.");
         }
         setSites(data.sites);
-        setTotalSites(data.pagination.total);
-        setPagesSites(data.pagination.pages);
-        if (data.pagination.page !== pageSites) setPageSites(data.pagination.page);
+        setTotalSites(pagination.total);
+        setPagesSites(pagination.pages);
+        if (pagination.page !== pageSites) setPageSites(pagination.page);
       })
       .catch((cause) => {
         if (!controller.signal.aborted) {

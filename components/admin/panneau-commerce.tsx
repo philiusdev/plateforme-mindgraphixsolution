@@ -22,25 +22,25 @@ import { EtatVide, Pagination, Squelette, Statistique } from "@/components/ui";
 import styles from "../admin-dashboard.module.css";
 import { exporterListeCsv } from "./export-csv";
 import { nombre } from "./affichage";
-import { TAILLES_PAGE, type Commerce, type FiltresEspaces, type Page, type Tenant } from "./contrat";
+import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type Commerce, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
 export function PanneauCommerce({
-  boutiques,
-  espaces,
-  pagination,
-  filtres,
+  boutiques = [],
+  espaces = [],
+  pagination = PAGE_VIDE,
+  filtres = FILTRES_ESPACES_DEFAUT,
   onFiltres,
-  chargement,
-  busy,
+  chargement = false,
+  busy = false,
 }: {
-  boutiques: Commerce[];
-  espaces: Tenant[];
-  pagination: Page;
-  filtres: FiltresEspaces;
+  boutiques?: Commerce[];
+  espaces?: Tenant[];
+  pagination?: Page;
+  filtres?: FiltresEspaces;
   onFiltres: (patch: Partial<FiltresEspaces>) => void;
-  chargement: boolean;
-  busy: boolean;
+  chargement?: boolean;
+  busy?: boolean;
 }) {
   /** Exporte les boutiques de la page courante, avec leurs compteurs. */
   function exporterCsv() {

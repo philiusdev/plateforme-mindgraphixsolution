@@ -4,10 +4,147 @@ import { z } from "zod";
 import { journaliserAction } from "@/lib/admin-journal";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { fusionnerProfond } from "@/lib/vitrine-content";
 
 const TAILLE_CONTENU_MAX = 250_000;
 const URL_VITRINE_DEFAUT = "https://mindgraphixsolution.vercel.app";
 const chaine = z.string().max(5000);
+const nombre = z.number().finite().nonnegative();
+const texteHero = z.object({ texte: chaine, accent: z.boolean().optional() }).passthrough();
+
+/**
+ * Les textes de section connus aujourd'hui.
+ *
+ * La liste est volontairement separee du schema : elle sert aussi a verifier,
+ * dans l'editeur, qu'aucun libelle courant n'a ete oublie. Les cles absentes
+ * restent optionnelles pour qu'un document enregistre avant l'ajout d'un texte
+ * continue d'etre accepte.
+ */
+const CLES_TEXTES = [
+  "heroEyebrow",
+  "heroIntro",
+  "heroWorkLink",
+  "heroContactLink",
+  "heroPrimaryCta",
+  "heroServiceLink",
+  "heroMethodLink",
+  "heroAgencyLink",
+  "heroRingLabel",
+  "heroResponse",
+  "heroSignature",
+  "servicesEyebrow",
+  "servicesTitle",
+  "servicesIntro",
+  "servicesMore",
+  "servicesDevis",
+  "servicesEyebrowOld",
+  "servicesTitleOld",
+  "servicesIntroOld",
+  "projectsEyebrow",
+  "projectsTitle",
+  "projectsIntro",
+  "projectsTitleOld",
+  "projectsIntroOld",
+  "methodEyebrow",
+  "methodTitle",
+  "methodIntro",
+  "methodEyebrowOld",
+  "methodTitleOld",
+  "methodeTitle",
+  "agencyEyebrow",
+  "agencyTitle",
+  "agencyIntro",
+  "agencyEyebrowOld",
+  "agencyTitleOld",
+  "agencyIntroOld",
+  "agenceTitre",
+  "agenceTexte",
+  "agenceTexteSuite",
+  "agenceRepereBase",
+  "agenceRepereBaseValeur",
+  "agenceRepereClients",
+  "agenceRepereClientsValeur",
+  "agenceRepereFondateur",
+  "agenceRepereFondateurValeur",
+  "faqEyebrow",
+  "faqTitle",
+  "faqEyebrowOld",
+  "faqTitleOld",
+  "questionsTitle",
+  "portfolioLabel",
+  "contactEyebrow",
+  "contactTitle",
+  "contactIntro",
+  "contactPhoneLabel",
+  "contactEmailLabel",
+  "contactAddressLabel",
+  "contactHoursLabel",
+  "contactWhatsAppLabel",
+  "contactBriefTitle",
+  "contactBriefIntro",
+  "contactBriefButton",
+  "contactBriefNote",
+  "contactBriefSeparator",
+  "contactBriefWhatsApp",
+  "contactEyebrowOld",
+  "contactTitleOld",
+  "contactIntroOld",
+  "contactTitre",
+  "contactTexte",
+  "contactLabelWhatsApp",
+  "contactLabelAdresse",
+  "contactAdresseValeur",
+  "contactLabelSuivre",
+  "tariffsEyebrow",
+  "tariffsTitle",
+  "tariffsIntro",
+  "tariffsCreateLabel",
+  "tariffsIncludedLabel",
+  "tariffsMonthLabel",
+  "tariffsTalkLabel",
+  "tariffsNoneLabel",
+  "tariffsUnavailableLabel",
+  "tariffsMoreLabel",
+  "tariffsDetails",
+  "trustEyebrow",
+  "trustIntro",
+  "trustClientsLabel",
+  "advantagesEyebrow",
+  "advantagesTitle",
+  "advantagesIntro",
+  "tipsEyebrow",
+  "tipsTitle",
+  "tipsIntro",
+  "detailsEyebrow",
+  "detailsTitle",
+  "detailsIntro",
+  "manifestePhrase",
+  "manifesteReponse",
+  "creationsTitle",
+  "creationsIntro",
+  "creationsVoir",
+  "navigationClient",
+  "navigationEspaceClient",
+  "navigationMenu",
+  "navigationClose",
+  "navigationDialogTitle",
+  "footerAddress",
+  "footerHours",
+  "footerContact",
+  "footerSocial",
+  "piedAppel",
+  "piedDroits",
+  "ctaEyebrow",
+  "ctaTitle",
+  "ctaIntro",
+  "ctaPrimary",
+  "ctaSecondary",
+] as const;
+
+const champsTextes = Object.fromEntries(
+  CLES_TEXTES.map((cle) => [cle, chaine.optional()]),
+);
+
 const schemaContenu = z.object({
   agency: z.object({
     name: chaine,
@@ -19,17 +156,45 @@ const schemaContenu = z.object({
     address: chaine,
     hours: chaine,
     domain: chaine,
-    social: z.object({ facebook: chaine, instagram: chaine, linkedin: chaine, x: chaine }),
-  }),
+    social: z.object({ facebook: chaine, instagram: chaine, linkedin: chaine, x: chaine }).passthrough(),
+  }).passthrough(),
   services: z.array(z.object({
     id: chaine,
     title: chaine,
     tagline: chaine,
     description: chaine,
     features: z.array(chaine).max(30),
-    fromPrice: z.number().finite().nonnegative(),
-  })).max(50),
-  processSteps: z.array(z.object({ num: chaine, title: chaine, desc: chaine })).max(50),
+    fromPrice: nombre,
+  }).passthrough()).max(50),
+  processSteps: z.array(z.object({ num: chaine, title: chaine, desc: chaine }).passthrough()).max(50),
+  etapesProjet: z.array(z.object({ num: chaine, title: chaine, description: chaine }).passthrough()).max(50).optional(),
+  offresCartes: z.array(z.object({
+    id: chaine,
+    titre: chaine,
+    description: chaine,
+    prestations: z.array(chaine).max(30),
+    offres: z.array(z.object({ label: chaine, prix: nombre }).passthrough()).max(10),
+    dessin: z.enum(["navigateur", "application", "affiches"]),
+    preset: chaine,
+  }).passthrough()).max(20).optional(),
+  creations: z.array(z.object({
+    titre: chaine,
+    legende: chaine,
+    image: chaine.optional(),
+    alt: chaine.optional(),
+    description: chaine.optional(),
+    tags: z.array(chaine).max(30).optional(),
+    lien: chaine.optional(),
+  }).passthrough()).max(50).optional(),
+  statistiques: z.array(z.object({ value: chaine, label: chaine }).passthrough()).max(50).optional(),
+  avantages: z.array(z.object({ title: chaine, description: chaine }).passthrough()).max(50).optional(),
+  conseils: z.array(z.object({
+    id: chaine,
+    label: chaine,
+    title: chaine,
+    description: chaine,
+    points: z.array(chaine).max(30),
+  }).passthrough()).max(50).optional(),
   projects: z.array(z.object({
     slug: chaine,
     title: chaine,
@@ -41,73 +206,25 @@ const schemaContenu = z.object({
       cover: chaine,
       coverAlt: chaine,
       introduction: chaine,
-      facts: z.array(z.object({ label: chaine, value: chaine })).max(30),
-      sections: z.array(z.object({ title: chaine, description: chaine })).max(30),
-    }).optional(),
-  })).max(50),
+      facts: z.array(z.object({ label: chaine, value: chaine }).passthrough()).max(30),
+      sections: z.array(z.object({ title: chaine, description: chaine }).passthrough()).max(30),
+    }).passthrough().optional(),
+  }).passthrough()).max(50),
   team: z.array(z.object({
     name: chaine,
     role: chaine,
     bio: chaine,
     skills: z.array(chaine).max(30),
     portfolio: chaine.optional(),
-  })).max(50),
-  timeline: z.array(z.object({ year: chaine, event: chaine })).max(100),
-  faqs: z.array(z.object({ q: chaine, a: chaine })).max(100),
-  navigation: z.array(z.object({ label: chaine, href: chaine })).max(30),
+  }).passthrough()).max(50),
+  timeline: z.array(z.object({ year: chaine, event: chaine }).passthrough()).max(100),
+  faqs: z.array(z.object({ q: chaine, a: chaine }).passthrough()).max(100),
+  navigation: z.array(z.object({ label: chaine, href: chaine }).passthrough()).max(30),
   textes: z.object({
-    heroTitle: z.array(z.object({ texte: chaine, accent: z.boolean().optional() })).min(1).max(20),
-    heroIntro: chaine,
-    heroWorkLink: chaine,
-    heroContactLink: chaine,
-    heroResponse: chaine,
-    heroSignature: chaine,
-    servicesEyebrow: chaine,
-    servicesTitle: chaine,
-    servicesIntro: chaine,
-    servicesMore: chaine,
-    projectsEyebrow: chaine,
-    projectsTitle: chaine,
-    projectsIntro: chaine,
-    methodEyebrow: chaine,
-    methodTitle: chaine,
-    methodIntro: chaine,
-    agencyEyebrow: chaine,
-    agencyTitle: chaine,
-    agencyIntro: chaine,
-    faqEyebrow: chaine,
-    faqTitle: chaine,
-    portfolioLabel: chaine,
-    contactEyebrow: chaine,
-    contactTitle: chaine,
-    contactIntro: chaine,
-    contactPhoneLabel: chaine,
-    contactEmailLabel: chaine,
-    contactAddressLabel: chaine,
-    contactHoursLabel: chaine,
-    contactWhatsAppLabel: chaine,
-    tariffsEyebrow: chaine,
-    tariffsTitle: chaine,
-    tariffsIntro: chaine,
-    tariffsCreateLabel: chaine,
-    tariffsIncludedLabel: chaine,
-    tariffsMonthLabel: chaine,
-    tariffsTalkLabel: chaine,
-    tariffsNoneLabel: chaine,
-    tariffsUnavailableLabel: chaine,
-    tariffsMoreLabel: chaine,
-    tariffsDetails: chaine,
-    navigationQuote: chaine,
-    navigationClient: chaine,
-    navigationMenu: chaine,
-    navigationClose: chaine,
-    navigationDialogTitle: chaine,
-    footerAddress: chaine,
-    footerHours: chaine,
-    footerContact: chaine,
-    footerSocial: chaine,
-  }),
-});
+    heroTitle: z.array(texteHero).min(1).max(20),
+    ...champsTextes,
+  }).passthrough(),
+}).passthrough();
 const schema = z.object({
   content: schemaContenu,
 });
@@ -116,7 +233,25 @@ function reponseErreur(statut: number, message: string) {
   return NextResponse.json({ error: message }, { status: statut });
 }
 
+/**
+ * Cache court des valeurs publiques de depart.
+ *
+ * La lecture complete du contenu enregistre est fusionnee avec ces valeurs :
+ * c'est ce qui permet a l'editeur de montrer une section ajoutee sur le site
+ * apres la derniere publication. Sans cache, chaque ouverture de l'onglet
+ * appellerait le site public. Le cache est volontairement court : une valeur
+ * par defaut corrigee sur le site doit reapparaitre vite dans la console.
+ */
+const DUREE_CACHE_DEFAUTS_MS = 5 * 60_000;
+const DUREE_CACHE_ECHEC_MS = 30_000;
+let cacheValeursInitiales: { valeur: Record<string, unknown> | null; expiration: number } | null = null;
+
 async function chargerValeursInitiales(): Promise<Record<string, unknown> | null> {
+  const maintenant = Date.now();
+  if (cacheValeursInitiales && cacheValeursInitiales.expiration > maintenant) {
+    return cacheValeursInitiales.valeur;
+  }
+
   const origine = process.env.MGS_AGENCY_SHOWCASE_URL ?? URL_VITRINE_DEFAUT;
   let endpoint: URL;
   try {
@@ -127,6 +262,7 @@ async function chargerValeursInitiales(): Promise<Record<string, unknown> | null
     endpoint = new URL("/api/vitrine/contenu-par-defaut", base.origin);
   } catch (error) {
     console.error("[mgs-vitrine-admin] Origine de vitrine invalide.", error);
+    cacheValeursInitiales = { valeur: null, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
     return null;
   }
 
@@ -134,16 +270,26 @@ async function chargerValeursInitiales(): Promise<Record<string, unknown> | null
     const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(5000) });
     if (!response.ok) {
       console.error(`[mgs-vitrine-admin] Valeurs initiales indisponibles (HTTP ${response.status}).`);
+      cacheValeursInitiales = { valeur: null, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
       return null;
     }
     const corps: unknown = await response.json();
-    if (!corps || typeof corps !== "object" || Array.isArray(corps)) return null;
+    if (!corps || typeof corps !== "object" || Array.isArray(corps)) {
+      cacheValeursInitiales = { valeur: null, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
+      return null;
+    }
     const contenu = (corps as Record<string, unknown>).content;
-    return contenu && typeof contenu === "object" && !Array.isArray(contenu)
+    const valeur = contenu && typeof contenu === "object" && !Array.isArray(contenu)
       ? contenu as Record<string, unknown>
       : null;
+    cacheValeursInitiales = {
+      valeur,
+      expiration: maintenant + (valeur ? DUREE_CACHE_DEFAUTS_MS : DUREE_CACHE_ECHEC_MS),
+    };
+    return valeur;
   } catch (error) {
     console.error("[mgs-vitrine-admin] Impossible de lire les valeurs initiales.", error);
+    cacheValeursInitiales = { valeur: null, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
     return null;
   }
 }
@@ -165,7 +311,15 @@ export async function GET(request: Request) {
 
   const enregistre = data.content && typeof data.content === "object"
     && !Array.isArray(data.content) && Object.keys(data.content).length > 0;
-  const contenu = enregistre ? data.content : await chargerValeursInitiales();
+  const valeursInitiales = await chargerValeursInitiales();
+  // Le contenu enregistre prime, mais les sections qu'il ne porte pas encore
+  // viennent des valeurs publiques : l'editeur voit ainsi toutes les sections,
+  // et une publication ne remplace pas un champ inconnu par du vide.
+  const contenu = enregistre
+    ? (valeursInitiales
+      ? fusionnerProfond(valeursInitiales, data.content) as Record<string, unknown>
+      : data.content as Record<string, unknown>)
+    : valeursInitiales;
   if (!contenu) {
     return reponseErreur(503, "Les valeurs actuelles de la vitrine ne peuvent pas être chargées. Réessayez après le déploiement du site vitrine.");
   }
@@ -175,6 +329,7 @@ export async function GET(request: Request) {
     updated_at: data.updated_at,
     updated_by: data.updated_by,
     source: enregistre ? "enregistre" : "valeurs_actuelles",
+    defaults: Boolean(valeursInitiales),
   });
 }
 
@@ -197,7 +352,7 @@ export async function PATCH(request: Request) {
   if (!analyse.success) {
     return reponseErreur(400, "Le document doit contenir un objet « content ».");
   }
-  const contenu = analyse.data.content;
+  const contenuSaisi = analyse.data.content;
 
   const supabase = getAdminClient();
   const { data: avant, error: erreurLecture } = await supabase
@@ -209,6 +364,10 @@ export async function PATCH(request: Request) {
     console.error("[mgs-vitrine-admin] Valeur avant modification illisible.", erreurLecture?.message);
     return reponseErreur(503, "Le contenu n’a pas pu être relu avant sa modification.");
   }
+
+  // Une cle que la console ne connait pas encore survit a la publication :
+  // le document saisi complete l'ancien au lieu de le remplacer en entier.
+  const contenu = fusionnerProfond(avant.content, contenuSaisi) as Record<string, unknown>;
 
   const { error } = await supabase
     .from("agency_site_content")

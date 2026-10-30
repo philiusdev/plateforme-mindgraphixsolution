@@ -1,6 +1,6 @@
 "use client";
 
-import { Confirmation, useToast } from "@/components/ui";
+import { ChargementConsole, Confirmation, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +53,7 @@ import {
   FILTRES_SITES_DEFAUT,
   KINDS_CREATION_UNIQUE,
   ongletDepuisFragment,
+  PAGE_VIDE,
   SECTIONS_PAR_KIND,
   SECTIONS_PAR_ONGLET,
   TABS,
@@ -1150,26 +1151,37 @@ export function AdminDashboard() {
   // permet a TypeScript de savoir que les donnees existent plus bas, sans
   // Nullable sur chaque acces.
   if (!dashboard) {
+    if (charge && !expiree) {
+      return (
+        <main className="auth-shell" id="contenu" aria-busy="true" style={{ padding: 0 }}>
+          <ChargementConsole
+            variante="plein"
+            titre="Chargement du centre de contrôle"
+            description="Nous préparons les données de votre plateforme."
+            detail="MindGraphixSolution · Espace privé"
+          />
+        </main>
+      );
+    }
+
     return (
-      <main className="auth-shell">
+      <main className="auth-shell" id="contenu">
         <section className="auth-card">
           <p className="eyebrow">MINDGRAPHIXSOLUTION · ESPACE PRIVÉ</p>
           <h1 className="auth-titre">Votre activité, au même endroit.</h1>
           <p className="muted" role="status">
             {expiree
               ? "Votre session a expiré. Demandez un nouveau lien pour reprendre là où vous en étiez."
-              : charge
-                ? "Chargement du tableau de bord…"
-                : "Connexion requise."}
+              : "Connexion requise."}
           </p>
-          {(expiree || !charge) && (
+          {
             /* Le formulaire de connexion vit sur sa propre page : `/connexion`.
                Le dupliquer ici obligerait le composant a manipuler la session
                dans le navigateur, ce que le cookie `httpOnly` interdit. */
             <p className="stack">
               <a className="button-secondary" href="/connexion">Recevoir mon lien de connexion</a>
             </p>
-          )}
+          }
           <p className="auth-bas">Accès réservé à l’administrateur</p>
         </section>
       </main>
@@ -1193,9 +1205,38 @@ export function AdminDashboard() {
    */
   const pret = (onglet: Tab) => SECTIONS_PAR_ONGLET[onglet].every((section) => lues.has(section));
 
-  const espaces = dashboard.tenants;
-  const sites = dashboard.sites;
-  const facturation = dashboard.billing;
+  /**
+   * L'onglet ouvert attend encore ses sections.
+   *
+   * Sans cet etat, le clic sur un onglet non lu ne montait aucun panneau : le
+   * titre changeait, le contenu restait vide, et la console semblait avoir
+   * perdu la section demandee. La facturation garde son propre repli de
+   * chargement, deja porte par son panneau.
+   */
+  const ongletEnAttente = onglet !== "home" && onglet !== "billing" && !pret(onglet);
+
+  // Chaque section peut manquer tant qu'elle n'a pas ete lue — et une reponse
+  // partielle peut aussi omettre une section deja demandee. Ces replis locaux
+  // garantissent que les panneaux recoivent toujours une liste et une page
+  // valides, meme quand l'API ne renvoie rien pour cette cle.
+  const espaces = {
+    lignes: dashboard.tenants?.lignes ?? [],
+    pagination: dashboard.tenants?.pagination ?? PAGE_VIDE,
+  };
+  const sites = {
+    lignes: dashboard.sites?.lignes ?? [],
+    pagination: dashboard.sites?.pagination ?? PAGE_VIDE,
+  };
+  const leads = {
+    lignes: dashboard.leads?.lignes ?? [],
+    pagination: dashboard.leads?.pagination ?? PAGE_VIDE,
+  };
+  const tickets = {
+    lignes: dashboard.tickets?.lignes ?? [],
+    pagination: dashboard.tickets?.pagination ?? PAGE_VIDE,
+  };
+  const annonces = dashboard.announcements ?? [];
+  const facturation = dashboard.billing ?? null;
   // Un onglet dont les sections n'ont pas ete lues affiche un squelette, pas un
   // tableau vide : une liste sans ligne se lit comme un resultat, pas comme une
   // lecture en cours.
@@ -1362,6 +1403,17 @@ export function AdminDashboard() {
         </p>
       )}
 
+      {ongletEnAttente && (
+        <PanneauOnglet id={onglet} occupe>
+          <ChargementConsole
+            variante="panneau"
+            titre={`Chargement de « ${libelleOnglet} »`}
+            description="Les données de cette section arrivent. Le reste de la console reste disponible."
+            detail="Lecture sécurisée"
+          />
+        </PanneauOnglet>
+      )}
+
       {onglet === "home" && (
         <>
           <BandeauMesures
@@ -1398,7 +1450,7 @@ export function AdminDashboard() {
             destinations={visibles}
             role={role}
             mesures={mesures}
-            facturation={dashboard.billing}
+            facturation={facturation}
             facturationLue={lues.has("billing")}
             actualisation={rafraichit}
             onNaviguer={naviguerVersOnglet}
@@ -1488,9 +1540,9 @@ export function AdminDashboard() {
       {onglet === "commerce" && pret("commerce") && (
         <PanneauOnglet id="commerce" occupe={rafraichit}>
           <PanneauCommerce
-            boutiques={dashboard.commerce ?? []}
+            boutiques={dashboard.commerce?.lignes ?? []}
             espaces={espaces.lignes}
-            pagination={espaces.pagination}
+            pagination={dashboard.commerce?.pagination ?? espaces.pagination}
             filtres={filtresEspaces}
             onFiltres={patcherEspaces}
             chargement={chargement}
@@ -1524,11 +1576,11 @@ export function AdminDashboard() {
       {onglet === "support" && pret("support") && (
         <PanneauOnglet id="support" occupe={rafraichit}>
           <PanneauDemandes
-            devis={dashboard.leads?.lignes ?? []}
-            tickets={dashboard.tickets?.lignes ?? []}
+            devis={leads.lignes}
+            tickets={tickets.lignes}
             espaces={espaces.lignes}
-            devisPagination={dashboard.leads?.pagination ?? { page: 1, taille: 20, total: 0, pages: 0 }}
-            ticketsPagination={dashboard.tickets?.pagination ?? { page: 1, taille: 20, total: 0, pages: 0 }}
+            devisPagination={leads.pagination}
+            ticketsPagination={tickets.pagination}
             openLeads={mesures?.open_leads ?? null}
             openTickets={mesures?.open_tickets ?? null}
             chargement={chargement}
@@ -1584,7 +1636,7 @@ export function AdminDashboard() {
       {onglet === "announcements" && pret("announcements") && (
         <PanneauOnglet id="announcements" occupe={rafraichit}>
           <PanneauAnnonces
-            annonces={dashboard.announcements}
+            annonces={annonces}
             chargement={chargement}
             busy={busy}
             onPublier={async (brouillon: BrouillonAnnonce) =>
@@ -1622,13 +1674,7 @@ export function AdminDashboard() {
       )}
 
       {onglet === "agency" && pret("agency") && (
-        <section
-          className="panneau"
-          id="panneau-agency"
-          aria-labelledby="onglet-agency"
-          aria-busy={rafraichit}
-          tabIndex={0}>
-          <div className="panel-contenu">
+        <PanneauOnglet id="agency" occupe={rafraichit}>
           <AdminAgencyPanel
             offres={dashboard.offres ?? []}
             busy={busy}
@@ -1636,8 +1682,7 @@ export function AdminDashboard() {
             onMessage={(texte) => ajouter("neutre", texte)}
             confirmer={demander}
           />
-          </div>
-        </section>
+        </PanneauOnglet>
       )}
 
       {/*
