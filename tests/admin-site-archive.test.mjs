@@ -7,11 +7,6 @@ import {
   sitePossedeEspace,
   transitionArchiveSite,
 } from "../lib/site-archive-policy.ts";
-import {
-  blocageSuppressionEspace,
-  blocageSuppressionSite,
-  confirmationSuppressionValide,
-} from "../lib/site-deletion-policy.ts";
 import { construireParametres } from "../components/admin/donnees.ts";
 
 const routeArchive = readFileSync(new URL("../app/api/admin/sites/archive/route.ts", import.meta.url), "utf8");
@@ -54,56 +49,17 @@ test("l'ecriture exige un site rattache au tenant joint et la permission sites.m
   assert.doesNotMatch(routeArchive, /\.delete\(/);
 });
 
-test("la suppression directe reste refusee, la suppression definitive passe par sa route dediee", () => {
+test("les suppressions definitives sont bloquees, sans supprimer les donnees clients", () => {
   assert.match(routeAdmin, /if \(kind === "site"\) \{[\s\S]{0,250}status: 409/);
   assert.match(routeAdmin, /if \(kind === "tenant"\) \{[\s\S]{0,250}status: 409/);
   assert.doesNotMatch(routeAdmin, /\.from\("sites"\)\s*\.delete\(/);
   assert.doesNotMatch(routeAdmin, /\.from\("tenants"\)\s*\.delete\(/);
 
   assert.match(routeSuppression, /requirePlatformPermission\(request, "sites\.manage"\)/);
-  assert.match(routeSuppression, /z\.discriminatedUnion\("cible"/);
-  assert.match(routeSuppression, /confirmationSuppressionValide/);
-  assert.match(routeSuppression, /blocageSuppressionSite/);
-  assert.match(routeSuppression, /blocageSuppressionEspace/);
-  assert.match(routeSuppression, /journaliserAction/);
-  assert.match(routeSuppression, /client\.manage|clients\.manage/);
-
-  assert.match(panneauSites, /onSupprimerSite|onSupprimerEspace|Supprimer le site/);
+  assert.match(routeSuppression, /status: 409/);
+  assert.doesNotMatch(routeSuppression, /\.delete\(/);
+  assert.doesNotMatch(panneauSites, /onSupprimerSite|onSupprimerEspace|Supprimer le site|Supprimer l’espace client/);
   assert.doesNotMatch(ficheSite, /onSupprimer|Supprimer ce site/);
-});
-
-test("la confirmation de suppression exige le nom exact", () => {
-  assert.equal(confirmationSuppressionValide("Atelier Nord", "Atelier Nord"), true);
-  assert.equal(confirmationSuppressionValide("Atelier Nord", "  Atelier Nord  "), true);
-  assert.equal(confirmationSuppressionValide("Atelier Nord", "atelier nord"), false);
-  assert.equal(confirmationSuppressionValide("Atelier Nord", ""), false);
-});
-
-test("les factures bloquent la suppression d'un site, les dependances suivent la cascade", () => {
-  assert.equal(
-    blocageSuppressionSite({ factures: 0, tickets: 3, identifiants: 1, deploiements: 2, webhooks: 1, jobs: 0 }),
-    null,
-  );
-  assert.equal(
-    blocageSuppressionSite({ factures: 1, tickets: 0, identifiants: 0, deploiements: 0, webhooks: 0, jobs: 0 })?.code,
-    "factures_presentes",
-  );
-});
-
-test("un espace garde ses sites, son abonnement et ses factures", () => {
-  assert.equal(blocageSuppressionEspace({ sites: 0, membres: 2, abonnements: 0, factures: 0 }), null);
-  assert.equal(
-    blocageSuppressionEspace({ sites: 1, membres: 0, abonnements: 0, factures: 0 })?.code,
-    "sites_presents",
-  );
-  assert.equal(
-    blocageSuppressionEspace({ sites: 0, membres: 0, abonnements: 1, factures: 0 })?.code,
-    "abonnement_present",
-  );
-  assert.equal(
-    blocageSuppressionEspace({ sites: 0, membres: 0, abonnements: 0, factures: 1 })?.code,
-    "factures_presentes",
-  );
 });
 
 test("le filtre archive est transmis et le defaut reste actif", () => {

@@ -1103,48 +1103,6 @@ export function AdminDashboard() {
     [ajouter, ecrire],
   );
 
-  const supprimerSite = useCallback(
-    async (site: Site, confirmation: string): Promise<boolean> => {
-      const reponse = await ecrire(
-        "POST",
-        { cible: "site", id: site.id, confirmation },
-        SECTIONS_PAR_KIND.site,
-        "/api/admin/sites/suppression",
-      );
-      if (!reponse.ok) return false;
-      const succes = `« ${site.name} » supprimé définitivement. Les dépôts GitHub et projets Vercel restent en place.`;
-      ajouter(
-        reponse.rafraichie ? "vert" : "orange",
-        reponse.rafraichie
-          ? succes
-          : `${succes} L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
-      );
-      return true;
-    },
-    [ajouter, ecrire],
-  );
-
-  const supprimerEspace = useCallback(
-    async (espace: Tenant, confirmation: string): Promise<boolean> => {
-      const reponse = await ecrire(
-        "POST",
-        { cible: "tenant", id: espace.id, confirmation },
-        SECTIONS_PAR_KIND.tenant,
-        "/api/admin/sites/suppression",
-      );
-      if (!reponse.ok) return false;
-      const succes = `Espace « ${espace.name} » supprimé définitivement.`;
-      ajouter(
-        reponse.rafraichie ? "vert" : "orange",
-        reponse.rafraichie
-          ? succes
-          : `${succes} L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
-      );
-      return true;
-    },
-    [ajouter, ecrire],
-  );
-
   /**
    * Les kinds a creation unique sont des POST. Les autres sont des PATCH, sauf
    * les offres et abonnements qui utilisent le meme kind a la creation et a la
@@ -1553,9 +1511,9 @@ export function AdminDashboard() {
       {dashboard.billing_configured === false && (
         <p className="notice warning">La facturation et les abonnements ne sont pas encore paramétrés dans la base.</p>
       )}
-      {dashboard.tenants.erreur ? (
+      {espaces.erreur ? (
         <p className="notice warning" role="alert">
-          {dashboard.tenants.erreur}{" "}
+          {espaces.erreur}{" "}
           <button className="text-button" type="button" disabled={rafraichit} onClick={rafraichir}>
             Réessayer
           </button>
@@ -1629,8 +1587,6 @@ export function AdminDashboard() {
             onRenouvelerCles={renouvelerCles}
             onCreerProjet={creerProjet}
             onChangerArchive={changerArchiveSite}
-            onSupprimerSite={supprimerSite}
-            onSupprimerEspace={supprimerEspace}
             onNavigate={naviguerVersOnglet}
             onStatutEspace={(espace, statut) =>
               ecrireSimple(
