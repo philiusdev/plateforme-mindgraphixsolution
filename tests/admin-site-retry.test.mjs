@@ -6,9 +6,9 @@ const routeDeploy = readFileSync(new URL("../app/api/admin/sites/deploy/route.ts
 const panneauSites = readFileSync(new URL("../components/admin/tableau-sites.tsx", import.meta.url), "utf8");
 const tableauAdmin = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 
-test("la reprise reste sur la route reservee et exige un site sans projet", () => {
+test("la reprise reste sur la route reservee et permet de terminer une association partielle", () => {
   assert.match(routeDeploy, /reprise: z\.literal\(true\)/);
-  assert.match(routeDeploy, /site\.github_repository \|\| site\.vercel_project_id/);
+  assert.match(routeDeploy, /site\.github_repository && site\.vercel_project_id/);
   assert.match(routeDeploy, /adresseCompatibleAvecProjet\(site\.url, site\.name\)/);
   assert.match(tableauAdmin, /site_id: site\.id, reprise: true/);
   assert.match(panneauSites, /roleAutorisePermission\(role, "sites\.provision"\)/);
