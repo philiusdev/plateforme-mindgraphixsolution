@@ -96,6 +96,25 @@ test("les ressources existantes ne sont reprises que si la base les associe au m
   assert.ok(verificationProjet < miseAJourVariables);
 });
 
+test("le nettoyage d’un provisionnement échoué supprime les sites avant l’espace", () => {
+  const debut = routeProvision.indexOf("async function supprimerEspaceIncomplet");
+  const fin = routeProvision.indexOf("export async function GET");
+  assert.notEqual(debut, -1);
+  assert.notEqual(fin, -1);
+  const nettoyage = routeProvision.slice(debut, fin);
+
+  const suppressionSites = nettoyage.indexOf('.from("sites")');
+  const suppressionEspace = nettoyage.indexOf('.from("tenants")');
+  assert.notEqual(suppressionSites, -1);
+  assert.notEqual(suppressionEspace, -1);
+  assert.ok(
+    suppressionSites < suppressionEspace,
+    "les sites doivent être supprimés avant l’espace : sites.tenant_id n’est pas en cascade",
+  );
+  assert.match(nettoyage, /\.eq\("tenant_id", tenantId\)/);
+  assert.match(nettoyage, /\.eq\("id", tenantId\)/);
+});
+
 test("les suppressions directes de sites et d’espaces sont refusées au profit de l’archivage", () => {
   assert.match(routeAdmin, /kind: z\.literal\("site"\)/);
   assert.match(routeAdmin, /kind: z\.literal\("tenant"\)/);
