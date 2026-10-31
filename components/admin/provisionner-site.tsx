@@ -631,8 +631,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <label>Nom du client ou entreprise
+              <div className={styles.formulaireGrille}>
+                <label className={styles.champLabel}>Nom du client ou entreprise
                   <input
                     required
                     minLength={2}
@@ -643,7 +643,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   />
                 </label>
 
-                <label>Nom public du site / marque
+                <label className={styles.champLabel}>Nom public du site / marque
                   <input
                     required
                     minLength={2}
@@ -655,8 +655,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 </label>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <label>Identifiant technique (slug)
+              <div className={styles.formulaireGrille}>
+                <label className={styles.champLabel}>Identifiant technique (slug)
                   <input
                     required
                     pattern="[a-z0-9]+(-[a-z0-9]+)*"
@@ -666,7 +666,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   />
                 </label>
 
-                <label>Email du responsable client
+                <label className={styles.champLabel}>Email du responsable client
                   <input
                     type="email"
                     required
@@ -679,13 +679,14 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
 
               {/* Sélecteur de type de site */}
               <div>
-                <label style={{ marginBottom: 6, display: "block", fontSize: 12.5, fontWeight: 600 }}>Type de projet</label>
-                <div className={styles.grilleTypes}>
+                <span className={styles.typeProjetLabel} id="type-projet-label">Type de projet</span>
+                <div className={styles.grilleTypes} role="group" aria-labelledby="type-projet-label">
                   {TYPES_INFOS.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
+                      aria-pressed={siteType === item.id}
                       onClick={() => setSiteType(item.id)}>
                       <span style={{ fontSize: 20 }}>{item.icon}</span>
                       <div className={styles.carteTypeContenu}>

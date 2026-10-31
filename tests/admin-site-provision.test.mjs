@@ -57,6 +57,8 @@ test("l’invitation d’un nouveau client sans URL attend que son site automati
 test("le callback central transmet les liens d’invitation et de confirmation au site", () => {
   assert.match(routeSiteCallback, /value === "magiclink" \|\| value === "invite" \|\| value === "signup"/);
   assert.match(routeSiteCallback, /destination\.searchParams\.set\("token_hash", tokenHash\)/);
+  assert.match(routeSiteCallback, /destination\.searchParams\.set\("next", "\/espace-client"\)/);
+  assert.doesNotMatch(routeSiteCallback, /searchParams\.set\("next", "\/admin"\)/);
 });
 
 test("l’interface distingue les ressources créées du statut de déploiement confirmé", () => {
