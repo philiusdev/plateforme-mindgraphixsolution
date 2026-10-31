@@ -532,10 +532,12 @@ export async function GET() {
   // D'ou `count: "exact", head: true` : aucune ligne n'est renvoyee (donc aucun
   // octet de donnees, seulement l'en-tete `Content-Range`), et PostgreSQL repond
   // par un parcours d'index. C'est le cout d'un `count(*)`, pas celui d'un
-  // transfert de 10 000 lignes.
+  // transfert de 10 000 lignes. Les sites archives sont exclus des deux
+  // requetes : ils ne sont plus en service et ne doivent ni etre sonder ni
+  // degrader la sante globale faute d'une URL active.
   const [echantillon, comptage] = await Promise.all([
-    supabase.from("sites").select("id,url,probed_at,reachable,last_seen_at").limit(200),
-    supabase.from("sites").select("id", { count: "exact", head: true }),
+    supabase.from("sites").select("id,url,probed_at,reachable,last_seen_at").is("archived_at", null).limit(200),
+    supabase.from("sites").select("id", { count: "exact", head: true }).is("archived_at", null),
   ]);
   let sites = echantillon.data;
   const erreurSites = echantillon.error;
