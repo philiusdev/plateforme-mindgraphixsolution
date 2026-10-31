@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { cookieReauthentificationNom } from "@/lib/admin-step-up";
 import { creerClientServeur } from "@/lib/supabase/server";
 
 /**
@@ -37,5 +38,13 @@ export async function POST() {
     );
   }
 
-  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  const reponse = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  reponse.cookies.set(cookieReauthentificationNom(), "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
+  return reponse;
 }

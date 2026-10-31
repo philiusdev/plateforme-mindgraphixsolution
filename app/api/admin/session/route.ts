@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 
+import {
+  cookieReauthentificationDureeSecondes,
+  cookieReauthentificationNom,
+  valeurCookieReauthentification,
+} from "@/lib/admin-step-up";
 import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 
@@ -108,5 +113,26 @@ export async function POST(request: Request) {
     return typeof code === "string" && /^[A-Z0-9_-]{1,32}$/.test(code) ? code : undefined;
   }
 
-  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  const reponse = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  const reauthentification = otpRequest
+    ? valeurCookieReauthentification(data.session.user.email ?? "")
+    : null;
+  if (reauthentification) {
+    reponse.cookies.set(cookieReauthentificationNom(), reauthentification, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: cookieReauthentificationDureeSecondes(),
+    });
+  } else {
+    reponse.cookies.set(cookieReauthentificationNom(), "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: 0,
+    });
+  }
+  return reponse;
 }
