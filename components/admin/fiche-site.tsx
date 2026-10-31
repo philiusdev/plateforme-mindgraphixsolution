@@ -17,6 +17,8 @@ type DonneesFiche = {
   site: {
     id: string;
     name: string;
+    archived_at: string | null;
+    public_access_disabled: boolean;
     tenant: { name: string; slug: string; status: string } | null;
     url: string | null;
     domain: string | null;
@@ -122,6 +124,13 @@ export function FicheSite({
   const detail = donnees?.site;
   const permissions = donnees?.permissions;
   const urlSite = urlHttpExterne(detail?.url);
+  const statutSite = detail?.archived_at
+    ? detail.public_access_disabled
+      ? "Désactivé · accès public et appels plateforme bloqués"
+      : detail.url || detail.development?.vercel_project_id
+        ? "Ancienne archive · accès public à vérifier"
+        : "Désactivé · aucun déploiement public relié"
+    : "Actif";
 
   return (
     <Drawer
@@ -158,10 +167,15 @@ export function FicheSite({
             <dl>
               <div><dt>Espace client</dt><dd>{detail.tenant?.name ?? "Espace inconnu"}</dd></div>
               <div><dt>État de l’espace</dt><dd>{detail.tenant?.status === "active" ? "Actif" : detail.tenant?.status ?? "Inconnu"}</dd></div>
+              <div><dt>État du site</dt><dd>{statutSite}</dd></div>
               <div><dt>Type de site</dt><dd>{detail.site_type}</dd></div>
               <div><dt>Version du modèle</dt><dd>{detail.template_version || "Non renseignée"}</dd></div>
-              <div><dt>Adresse publique</dt><dd>{urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a> : detail.url ?? "Non renseignée"}</dd></div>
-              <div><dt>Santé mesurée</dt><dd>{etatSante(detail.health.reachable)}</dd></div>
+              <div><dt>Adresse publique</dt><dd>
+                {detail.archived_at
+                  ? detail.url ?? "Non renseignée"
+                  : urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a> : detail.url ?? "Non renseignée"}
+              </dd></div>
+              <div><dt>Santé mesurée</dt><dd>{detail.archived_at ? "Sonde suspendue pendant la désactivation" : etatSante(detail.health.reachable)}</dd></div>
               <div><dt>Dernière activité</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
           </section>
@@ -170,9 +184,9 @@ export function FicheSite({
         {!chargement && !erreur && detail && section === "health" && (
           <section className={styles.panneau} aria-labelledby="fiche-sante">
             <h3 id="fiche-sante">Santé et disponibilité</h3>
-            <p>{etatSante(detail.health.reachable)}</p>
+            <p>{detail.archived_at ? statutSite : etatSante(detail.health.reachable)}</p>
             <dl>
-              <div><dt>Dernier contrôle de disponibilité</dt><dd>{displayDate(detail.health.probed_at)}</dd></div>
+              <div><dt>Dernier contrôle de disponibilité</dt><dd>{detail.archived_at ? "Suspendu pendant la désactivation" : displayDate(detail.health.probed_at)}</dd></div>
               <div><dt>Dernière activité du site</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
             <p className="muted">L’historique des sondes n’est pas conservé dans la fiche actuelle.</p>

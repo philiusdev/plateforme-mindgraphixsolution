@@ -79,6 +79,13 @@ export function ratioSitesJoignables(mesures: Mesures) {
  * mesure pres, pas exactement.
  */
 export function etatSiteBadge(site: Site) {
+  if (site.archived_at) {
+    if (site.public_access_disabled) return <Badge ton="orange">Désactivé · public bloqué</Badge>;
+    if (site.url || site.deploiement?.vercel_project_id) {
+      return <Badge ton="rouge">Ancienne archive · public à vérifier</Badge>;
+    }
+    return <Badge ton="orange">Désactivé · aucun public relié</Badge>;
+  }
   if (site.joignable === "injoignable") return <Badge ton="rouge">Ne répond pas</Badge>;
   if (site.joignable === "inconnu") return <Badge>Adresse inconnue</Badge>;
   // Le site repond, c'est ce qui compte pour un client qui essaie d'y aller.
