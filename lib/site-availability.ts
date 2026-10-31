@@ -39,16 +39,28 @@ export const DUREE_VALIDITE_PROBE_MS = 5 * 60 * 1000;
 export type EtatSite = "joignable" | "injoignable" | "inconnu";
 
 /**
- * Delai maximal accorde a une sonde unitaire. Au-dela on la declare
- * injoignable : ce qui compte pour un client, c'est que la page charge vite,
- * pas qu'elle finisse par repondre un jour.
+ * Delai maximal accorde a une tentative HTTP. Au-dela, la tentative est
+ * abandonnee et une autre methode prend le relais.
  *
- * Chaque methode HTTP est bornee a 2,5 s ; le controle global laisse ensuite
+ * Quatre secondes, et non deux et demi : un demarrage a froid Vercel depasse
+ * regulierement 2,5 s sans que la boutique soit en panne. Une alerte « site
+ * injoignable » doit signaler une indisponibilite reelle, pas une lenteur
+ * passagere. Le budget du lot reste la garde-fou : si les tentatives depassent
+ * sa part reservee aux sondes, le site est rendu `inconnu` et rien n'est ecrit.
+ *
+ * Chaque methode HTTP est bornee a 4 s ; le controle global laisse ensuite
  * une seconde methode (GET) verifier les sites dont la page d'accueil tarde ou
- * refuse HEAD. Le budget du lot garde une marge d'ecriture apres cette paire.
+ * refuse HEAD.
  */
-const DELAI_TENTATIVE_PROBE_MS = 2500;
+const DELAI_TENTATIVE_PROBE_MS = 4000;
 const DELAI_PROBE_MS = DELAI_TENTATIVE_PROBE_MS * 2 + 500;
+
+/**
+ * Pause avant la derniere verification, quand HEAD et GET ont tous deux
+ * echoue. Elle laisse passer un incident reseau d'un instant sans transformer
+ * une lenteur isolee en `reachable = false` persistant.
+ */
+const DELAI_CONFIRMATION_PROBE_MS = 250;
 
 /**
  * Nombre de taches menees de front — d'abord les sondes, puis les ecritures,
@@ -178,8 +190,29 @@ export async function testerUrl(url: string | null | undefined, signal?: AbortSi
       if (controleur.signal.aborted) return "injoignable";
     }
 
-    const statutGet = await demander("GET");
-    return statutGet < 500 ? "joignable" : "injoignable";
+    try {
+      const statutGet = await demander("GET");
+      if (statutGet < 500) return "joignable";
+    } catch {
+      if (controleur.signal.aborted) return "injoignable";
+    }
+
+    // HEAD et GET ont echoue : une seule mesure negative ne suffit pas a
+    // declarer la boutique en panne. Un dernier GET, apres une courte pause,
+    // absorbe l'incident reseau d'un instant. Si le budget du lot a interrompu
+    // la sonde, on ne fabrique pas de verdict : `mesurerSite` traduira l'arret
+    // en `inconnu`.
+    if (!controleur.signal.aborted) {
+      await new Promise((resolve) => setTimeout(resolve, DELAI_CONFIRMATION_PROBE_MS));
+      try {
+        const statutConfirmation = await demander("GET");
+        if (statutConfirmation < 500) return "joignable";
+      } catch {
+        // La confirmation a echoue elle aussi : la boutique reste injoignable.
+      }
+    }
+
+    return "injoignable";
   } catch {
     // Reseau coupe, DNS en panne, certificat expire, delai depasse : dans tous
     // ces cas la boutique n'est pas joignable par le client non plus.
