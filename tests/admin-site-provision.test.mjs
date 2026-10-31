@@ -66,22 +66,32 @@ test("l’interface distingue les ressources créées du statut de déploiement 
   assert.doesNotMatch(interfaceProvision, /100% automatique|déploiement instantané/i);
 });
 
-test("un dépôt et un projet existants sont reliés au lieu d’être recréés", () => {
+test("les ressources existantes ne sont reprises que si la base les associe au même site", () => {
+  assert.match(routeDeploy, /\.select\("github_repository,vercel_project_id"\)/);
   assert.match(routeDeploy, /githubRequestOptionnel<\{[\s\S]{0,120}\}>\(`\/repos\/\$\{githubRepository\}`/);
-  assert.match(routeDeploy, /projetVercelOptionnel\(config, repoName\)/);
+  assert.match(routeDeploy, /projetVercelOptionnel\(config, projetEnregistre \?\? repoName\)/);
   assert.match(routeDeploy, /upsert=true/);
   assert.match(routeDeploy, /lienExistant = true/);
   assert.match(routeDeploy, /lien_existant: lienExistant/);
+  assert.match(routeDeploy, /if \(depotExistant && !depotAssocieAuSite\)/);
+  assert.match(routeDeploy, /if \(projetExistant && \(!projetEnregistre \|\| projetExistant\.id !== projetEnregistre\)\)/);
+  assert.match(routeDeploy, /projetExistant\.link\.org/);
+  assert.match(routeDeploy, /\.is\("github_repository", null\)/);
+  assert.match(routeDeploy, /\.is\("vercel_project_id", null\)/);
+  assert.match(routeDeploy, /if \(site\.github_repository && site\.vercel_project_id\)/);
   const lectureDepot = routeDeploy.indexOf("githubRequestOptionnel<{");
   const generationDepot = routeDeploy.indexOf("/generate`");
   assert.notEqual(lectureDepot, -1);
   assert.notEqual(generationDepot, -1);
   assert.ok(lectureDepot < generationDepot);
-  const lectureProjet = routeDeploy.indexOf("projetVercelOptionnel(config, repoName)");
+  const lectureProjet = routeDeploy.indexOf("projetVercelOptionnel(config, projetEnregistre ?? repoName)");
   const creationProjet = routeDeploy.indexOf("/v11/projects${projectQuery");
   assert.notEqual(lectureProjet, -1);
   assert.notEqual(creationProjet, -1);
   assert.ok(lectureProjet < creationProjet);
+  const verificationProjet = routeDeploy.indexOf("if (projetExistant && (!projetEnregistre");
+  const miseAJourVariables = routeDeploy.indexOf("await ecrireVariablesVercel");
+  assert.ok(verificationProjet < miseAJourVariables);
 });
 
 test("les suppressions directes de sites et d’espaces sont refusées au profit de l’archivage", () => {

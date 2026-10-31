@@ -202,6 +202,87 @@ async function vercelRequest<T>(
   return data as T;
 }
 
+/**
+ * Lecture d'un depot GitHub sans transformer un 404 en echec.
+ *
+ * La creation doit pouvoir distinguer « le depot n'existe pas encore » de
+ * « GitHub refuse le jeton ». Le premier cas est une reprise : le depot a ete
+ * genere lors d'un essai precedent, et le recréer echouerait en 422.
+ */
+async function githubRequestOptionnel<T>(path: string, token: string): Promise<T | null> {
+  const response = await fetch(`${API_GITHUB}${path}`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (response.status === 404) {
+    await response.body?.cancel();
+    return null;
+  }
+  const data = await response.json().catch(() => null) as { message?: string } | null;
+  if (!response.ok) {
+    console.error("[mgs-project-deploy] GitHub lookup failed.", response.status, data?.message);
+    throw new Error("Le dépôt GitHub du site n’a pas pu être vérifié.");
+  }
+  return data as T;
+}
+
+/** Meme distinction cote Vercel : un projet absent n'est pas une panne. */
+async function projetVercelOptionnel(
+  config: ConfigurationPrete,
+  nom: string,
+): Promise<{
+  id?: string;
+  name?: string;
+  link?: { repo?: string; org?: string; type?: string };
+} | null> {
+  const url = new URL(`/v9/projects/${encodeURIComponent(nom)}`, API_VERCEL);
+  if (config.vercelTeamId) url.searchParams.set("teamId", config.vercelTeamId);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${config.vercelToken}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (response.status === 404) {
+    await response.body?.cancel();
+    return null;
+  }
+  const data = await response.json().catch(() => null) as
+    | { id?: string; name?: string; link?: { repo?: string; org?: string; type?: string }; error?: { message?: string } }
+    | null;
+  if (!response.ok) {
+    console.error("[mgs-project-deploy] Vercel project lookup failed.", response.status, data?.error?.message);
+    throw new Error("Le projet Vercel du site n’a pas pu être vérifié.");
+  }
+  return data;
+}
+
+/**
+ * Pose ou remplace les variables du site sur un projet Vercel existant.
+ *
+ * `upsert=true` est ce qui permet de relier un projet deja cree sans le
+ * supprimer : les variables d'un essai precedent sont remplacees par les
+ * identifiants courants, et celles qui manquent sont ajoutees.
+ */
+async function ecrireVariablesVercel(
+  config: ConfigurationPrete,
+  projetId: string,
+  variables: { key: string; value: string; type: string; target: string[] }[],
+): Promise<void> {
+  for (const variable of variables) {
+    await vercelRequest(
+      `/v10/projects/${projetId}/env?upsert=true`,
+      config.vercelToken,
+      config.vercelTeamId,
+      { method: "POST", body: JSON.stringify(variable) },
+    );
+  }
+}
+
 async function verifierModeleConnecteur(owner: string, repo: string, token: string) {
   type EntreeGitHub = { name: string; type: "dir" | "file" };
   const [
@@ -402,36 +483,125 @@ export async function creerProjet(
   const githubRepository = `${config.githubOwner}/${repoName}`;
 
   try {
-    await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
-    await githubRequest(
-      `/repos/${config.templateOwner}/${config.templateName}`,
-      config.githubToken,
-      { method: "PATCH", body: JSON.stringify({ is_template: true }) },
-    );
-    const depotGenere = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
-      `/repos/${config.templateOwner}/${config.templateName}/generate`,
-      config.githubToken,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          owner: config.githubOwner,
-          name: repoName,
-          description: `Site client ${entrees.site_name} — connecteur MindGraphixSolution`,
-          private: true,
-          include_all_branches: false,
-        }),
-      },
-    );
-    if (
-      typeof depotGenere?.id !== "number" ||
-      !Number.isSafeInteger(depotGenere.id) ||
-      typeof depotGenere.full_name !== "string"
-    ) {
-      throw new Error("GitHub n’a pas confirmé le dépôt généré.");
+    const { data: associations, error: associationError } = await admin
+      .from("sites")
+      .select("github_repository,vercel_project_id")
+      .eq("id", entrees.site_id)
+      .maybeSingle();
+    if (associationError || !associations) {
+      throw new Error("Les associations GitHub et Vercel de ce site n’ont pas pu être vérifiées.");
     }
-    const brancheParDefaut = typeof depotGenere.default_branch === "string" && depotGenere.default_branch
-      ? depotGenere.default_branch
-      : "main";
+
+    const depotEnregistre = typeof associations.github_repository === "string"
+      ? associations.github_repository
+      : null;
+    const projetEnregistre = typeof associations.vercel_project_id === "string"
+      ? associations.vercel_project_id
+      : null;
+    if (depotEnregistre && depotEnregistre.toLowerCase() !== githubRepository.toLowerCase()) {
+      throw new Error("Ce site est déjà associé à un autre dépôt GitHub. Aucun projet existant ne sera modifié.");
+    }
+
+    const [depotExistant, projetExistant] = await Promise.all([
+      githubRequestOptionnel<{
+        id?: number;
+        full_name?: string;
+        default_branch?: string;
+      }>(`/repos/${githubRepository}`, config.githubToken),
+      projetVercelOptionnel(config, projetEnregistre ?? repoName),
+    ]);
+
+    if (projetEnregistre && (!projetExistant || projetExistant.id !== projetEnregistre)) {
+      throw new Error("Le projet Vercel associé à ce site est introuvable. Vérifiez la liaison avant de réessayer.");
+    }
+    if (projetExistant && (!projetEnregistre || projetExistant.id !== projetEnregistre)) {
+      throw new Error("Un projet Vercel portant ce nom existe déjà mais n’est pas associé à ce site. Aucune variable ne sera modifiée.");
+    }
+    if (projetExistant && projetExistant.name !== repoName) {
+      throw new Error("Le nom du projet Vercel ne correspond pas à celui attendu pour ce site.");
+    }
+
+    const depotVercel = projetExistant?.link?.type === "github" &&
+      projetExistant.link.org &&
+      projetExistant.link.repo
+      ? `${projetExistant.link.org}/${projetExistant.link.repo}`.toLowerCase()
+      : null;
+    const projetLieAuDepotAttendu = Boolean(
+      projetExistant &&
+      projetExistant.id === projetEnregistre &&
+      depotVercel === githubRepository.toLowerCase(),
+    );
+    if (projetExistant && !projetLieAuDepotAttendu) {
+      throw new Error("Le projet Vercel associé à ce site n’est pas relié au dépôt GitHub attendu.");
+    }
+
+    const depotAssocieAuSite = depotEnregistre?.toLowerCase() === githubRepository.toLowerCase() ||
+      projetLieAuDepotAttendu;
+    if (depotExistant && !depotAssocieAuSite) {
+      throw new Error("Un dépôt GitHub portant ce nom existe déjà mais n’est pas associé à ce site. Aucun projet ne sera réutilisé.");
+    }
+    if (projetExistant && !depotExistant) {
+      throw new Error("Le dépôt GitHub associé au projet Vercel est introuvable. Vérifiez la liaison avant de réessayer.");
+    }
+
+    let depot: { id: number; default_branch: string };
+    if (depotExistant) {
+      if (typeof depotExistant.id !== "number" || !Number.isSafeInteger(depotExistant.id)) {
+        throw new Error("Le dépôt GitHub existant n’a pas confirmé son identifiant.");
+      }
+      depot = {
+        id: depotExistant.id,
+        default_branch: typeof depotExistant.default_branch === "string" && depotExistant.default_branch
+          ? depotExistant.default_branch
+          : "main",
+      };
+    } else {
+      await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
+      await githubRequest(
+        `/repos/${config.templateOwner}/${config.templateName}`,
+        config.githubToken,
+        { method: "PATCH", body: JSON.stringify({ is_template: true }) },
+      );
+      const depotGenere = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
+        `/repos/${config.templateOwner}/${config.templateName}/generate`,
+        config.githubToken,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            owner: config.githubOwner,
+            name: repoName,
+            description: `Site client ${entrees.site_name} — connecteur MindGraphixSolution`,
+            private: true,
+            include_all_branches: false,
+          }),
+        },
+      );
+      if (
+        typeof depotGenere?.id !== "number" ||
+        !Number.isSafeInteger(depotGenere.id) ||
+        typeof depotGenere.full_name !== "string"
+      ) {
+        throw new Error("GitHub n’a pas confirmé le dépôt généré.");
+      }
+      depot = {
+        id: depotGenere.id,
+        default_branch: typeof depotGenere.default_branch === "string" && depotGenere.default_branch
+          ? depotGenere.default_branch
+          : "main",
+      };
+    }
+    if (!depotEnregistre) {
+      const { data: depotEnregistre, error: erreurDepot } = await admin
+        .from("sites")
+        .update({ github_repository: githubRepository })
+        .eq("id", entrees.site_id)
+        .is("github_repository", null)
+        .select("id")
+        .maybeSingle();
+      if (erreurDepot || !depotEnregistre) {
+        throw new Error("Le dépôt GitHub existe, mais son association à ce site n’a pas pu être enregistrée.");
+      }
+    }
     const targets = ["production", "preview", "development"];
     const environmentVariables = [
       { key: "MGS_PLATFORM_URL", value: PLATEFORME_URL, type: "plain", target: targets },
@@ -446,24 +616,46 @@ export async function creerProjet(
       { key: "MGS_SITE_SECRET", value: entrees.site_secret, type: "encrypted", target: ["production"] },
       { key: "MGS_SITE_ADMIN_EMAILS", value: entrees.admin_email, type: "encrypted", target: ["production"] },
     ];
-    const projectQuery = new URLSearchParams();
-    if (config.vercelTeamId) projectQuery.set("teamId", config.vercelTeamId);
-    const projectPath = `/v11/projects${projectQuery.size ? `?${projectQuery}` : ""}`;
-    const project = await vercelRequest<{ id?: string; name?: string }>(
-      projectPath,
-      config.vercelToken,
-      undefined,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          name: repoName,
-          framework: "nextjs",
-          rootDirectory: "templates/next-generic",
-          gitRepository: { type: "github", repo: githubRepository },
-          environmentVariables,
-        }),
-      },
-    );
+    let project: { id?: string; name?: string };
+    let lienExistant = false;
+    if (projetExistant) {
+      if (typeof projetExistant.id !== "string") {
+        throw new Error("Le projet Vercel associé à ce site n’a pas confirmé son identifiant.");
+      }
+      project = projetExistant;
+      lienExistant = true;
+      await ecrireVariablesVercel(config, projetExistant.id, environmentVariables);
+    } else {
+      const projectQuery = new URLSearchParams();
+      if (config.vercelTeamId) projectQuery.set("teamId", config.vercelTeamId);
+      const projectPath = `/v11/projects${projectQuery.size ? `?${projectQuery}` : ""}`;
+      project = await vercelRequest<{ id?: string; name?: string }>(
+        projectPath,
+        config.vercelToken,
+        undefined,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: repoName,
+            framework: "nextjs",
+            rootDirectory: "templates/next-generic",
+            gitRepository: { type: "github", repo: githubRepository },
+            environmentVariables,
+          }),
+        },
+      );
+      if (!project.id) throw new Error("Vercel n’a pas confirmé l’identifiant du projet.");
+      const { data: projetEnregistre, error: erreurProjet } = await admin
+        .from("sites")
+        .update({ vercel_project_id: project.id })
+        .eq("id", entrees.site_id)
+        .is("vercel_project_id", null)
+        .select("id")
+        .maybeSingle();
+      if (erreurProjet || !projetEnregistre) {
+        throw new Error("Le projet Vercel existe, mais son association à ce site n’a pas pu être enregistrée.");
+      }
+    }
     if (!project.id) throw new Error("Vercel n’a pas confirmé l’identifiant du projet.");
     const { data: savedSite, error: updateError } = await admin
       .from("sites")
@@ -485,7 +677,7 @@ export async function creerProjet(
       config,
       project.id,
       repoName,
-      { id: depotGenere.id, default_branch: brancheParDefaut },
+      depot,
     );
     if (premierDeploiement.id) {
       const { error: deploymentError } = await admin
@@ -558,6 +750,7 @@ export async function creerProjet(
         invitation_sent: invitationSent,
         client_user_id: clientUserId,
         identifiants_renouveles: entrees.identifiantsRenouveles === true,
+        lien_existant: lienExistant,
         avertissement,
       },
     });
@@ -705,10 +898,8 @@ export async function POST(request: Request) {
  * LES QUATRE REFUS, ET CEUR QU'ILS PROTÈGENT
  * ---------------------------------------------------------------------------
  *   site absent          404 — rien a deployer.
- *   projet deja configure 409 — la reprise renouvaille les identifiants et
- *                          reecrirait les variables d'un projet en service. Un
- *                          site configure n'a pas besoin d'etre repris : c'est le
- *                          bouton « Renouveler les clés » qui convient.
+ *   projet complet        409 — un site deja deploye n'a pas besoin d'etre repris :
+ *                          c'est le bouton « Renouveler les clés » qui convient.
  *   espace suspendu      409 — coherente avec le chemin de creation.
  *   type « application » 409 — le gabarit Next.js ne fait pas une application
  *                          mobile, exactement comme a la creation.
@@ -728,7 +919,7 @@ async function reprendre(
   if (!site) {
     return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
   }
-  if (site.github_repository || site.vercel_project_id) {
+  if (site.github_repository && site.vercel_project_id) {
     return NextResponse.json(
       { error: "Le projet de ce site est déjà configuré. Utilisez « Renouveler les clés » plutôt que la reprise." },
       { status: 409 },
