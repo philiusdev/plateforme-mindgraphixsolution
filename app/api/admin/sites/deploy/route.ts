@@ -514,9 +514,6 @@ export async function creerProjet(
     if (projetEnregistre && (!projetExistant || projetExistant.id !== projetEnregistre)) {
       throw new Error("Le projet Vercel associé à ce site est introuvable. Vérifiez la liaison avant de réessayer.");
     }
-    if (projetExistant && (!projetEnregistre || projetExistant.id !== projetEnregistre)) {
-      throw new Error("Un projet Vercel portant ce nom existe déjà mais n’est pas associé à ce site. Aucune variable ne sera modifiée.");
-    }
     if (projetExistant && projetExistant.name !== repoName) {
       throw new Error("Le nom du projet Vercel ne correspond pas à celui attendu pour ce site.");
     }
@@ -528,17 +525,10 @@ export async function creerProjet(
       : null;
     const projetLieAuDepotAttendu = Boolean(
       projetExistant &&
-      projetExistant.id === projetEnregistre &&
       depotVercel === githubRepository.toLowerCase(),
     );
-    if (projetExistant && !projetLieAuDepotAttendu) {
-      throw new Error("Le projet Vercel associé à ce site n’est pas relié au dépôt GitHub attendu.");
-    }
-
-    const depotAssocieAuSite = depotEnregistre?.toLowerCase() === githubRepository.toLowerCase() ||
-      projetLieAuDepotAttendu;
-    if (depotExistant && !depotAssocieAuSite) {
-      throw new Error("Un dépôt GitHub portant ce nom existe déjà mais n’est pas associé à ce site. Aucun projet ne sera réutilisé.");
+    if (projetExistant && depotVercel && !projetLieAuDepotAttendu) {
+      throw new Error("Un projet Vercel portant ce nom est relié à un autre dépôt GitHub. Aucun projet ne sera réutilisé.");
     }
     if (projetExistant && !depotExistant) {
       throw new Error("Le dépôt GitHub associé au projet Vercel est introuvable. Vérifiez la liaison avant de réessayer.");
@@ -562,20 +552,32 @@ export async function creerProjet(
         config.githubToken,
         { method: "PATCH", body: JSON.stringify({ is_template: true }) },
       );
-      const depotGenere = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
-        `/repos/${config.templateOwner}/${config.templateName}/generate`,
-        config.githubToken,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            owner: config.githubOwner,
-            name: repoName,
-            description: `Site client ${entrees.site_name} — connecteur MindGraphixSolution`,
-            private: true,
-            include_all_branches: false,
-          }),
-        },
-      );
+      let depotGenere: { id?: number; full_name?: string; default_branch?: string };
+      try {
+        depotGenere = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
+          `/repos/${config.templateOwner}/${config.templateName}/generate`,
+          config.githubToken,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              owner: config.githubOwner,
+              name: repoName,
+              description: `Site client ${entrees.site_name} — connecteur MindGraphixSolution`,
+              private: true,
+              include_all_branches: false,
+            }),
+          },
+        );
+      } catch (error) {
+        // Un autre essai a pu créer le dépôt entre la lecture et la génération :
+        // GitHub répond alors 422 « already exists ». On relie le dépôt present.
+        const concurrent = await githubRequestOptionnel<{ id?: number; full_name?: string; default_branch?: string }>(
+          `/repos/${githubRepository}`,
+          config.githubToken,
+        );
+        if (!concurrent?.id) throw error;
+        depotGenere = concurrent;
+      }
       if (
         typeof depotGenere?.id !== "number" ||
         !Number.isSafeInteger(depotGenere.id) ||
@@ -624,26 +626,64 @@ export async function creerProjet(
       }
       project = projetExistant;
       lienExistant = true;
+      if (!projetLieAuDepotAttendu) {
+        await vercelRequest(
+          `/v9/projects/${projetExistant.id}`,
+          config.vercelToken,
+          config.vercelTeamId,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ gitRepository: { type: "github", repo: githubRepository } }),
+          },
+        );
+      }
       await ecrireVariablesVercel(config, projetExistant.id, environmentVariables);
     } else {
       const projectQuery = new URLSearchParams();
       if (config.vercelTeamId) projectQuery.set("teamId", config.vercelTeamId);
       const projectPath = `/v11/projects${projectQuery.size ? `?${projectQuery}` : ""}`;
-      project = await vercelRequest<{ id?: string; name?: string }>(
-        projectPath,
-        config.vercelToken,
-        undefined,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            name: repoName,
-            framework: "nextjs",
-            rootDirectory: "templates/next-generic",
-            gitRepository: { type: "github", repo: githubRepository },
-            environmentVariables,
-          }),
-        },
-      );
+      try {
+        project = await vercelRequest<{ id?: string; name?: string }>(
+          projectPath,
+          config.vercelToken,
+          config.vercelTeamId,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              name: repoName,
+              framework: "nextjs",
+              rootDirectory: "templates/next-generic",
+              gitRepository: { type: "github", repo: githubRepository },
+              environmentVariables,
+            }),
+          },
+        );
+      } catch (error) {
+        // Course avec un autre essai : le projet vient d'être créé. On le
+        // réutilise seulement s'il est libre ou déjà relié au bon dépôt.
+        const concurrent = await projetVercelOptionnel(config, repoName);
+        if (!concurrent?.id) throw error;
+        const lienConcurrent = concurrent.link?.type === "github" && concurrent.link.org && concurrent.link.repo
+          ? `${concurrent.link.org}/${concurrent.link.repo}`.toLowerCase()
+          : null;
+        if (lienConcurrent && lienConcurrent !== githubRepository.toLowerCase()) {
+          throw new Error("Un projet Vercel portant ce nom est relié à un autre dépôt GitHub. Aucun projet ne sera réutilisé.");
+        }
+        project = concurrent;
+        lienExistant = true;
+        if (!lienConcurrent) {
+          await vercelRequest(
+            `/v9/projects/${concurrent.id}`,
+            config.vercelToken,
+            config.vercelTeamId,
+            {
+              method: "PATCH",
+              body: JSON.stringify({ gitRepository: { type: "github", repo: githubRepository } }),
+            },
+          );
+        }
+        await ecrireVariablesVercel(config, concurrent.id, environmentVariables);
+      }
       if (!project.id) throw new Error("Vercel n’a pas confirmé l’identifiant du projet.");
       const { data: projetEnregistre, error: erreurProjet } = await admin
         .from("sites")
