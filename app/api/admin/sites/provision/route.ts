@@ -45,9 +45,28 @@ async function supprimerEspaceIncomplet(
   admin: ReturnType<typeof getAdminClient>,
   tenantId: string,
 ): Promise<boolean> {
+  // `sites.tenant_id` est une clé étrangère sans `on delete cascade` : supprimer
+  // l'espace avant ses sites échoue toujours en SQLSTATE 23503 et laisse les
+  // lignes orphelines. On retire donc les sites d'abord ; leurs dépendances
+  // (identifiants, tickets, journaux…) suivent en cascade ou sont détachées.
+  const { error: erreurSites } = await admin
+    .from("sites")
+    .delete()
+    .eq("tenant_id", tenantId);
+  if (erreurSites) {
+    console.error("[mgs-admin-provision] Nettoyage des sites incomplet.", {
+      tenant_id: tenantId,
+      code: erreurSites.code,
+    });
+    return false;
+  }
+
   const { error } = await admin.from("tenants").delete().eq("id", tenantId);
   if (error) {
-    console.error("[mgs-admin-provision] Nettoyage incomplet du site.", { tenant_id: tenantId });
+    console.error("[mgs-admin-provision] Nettoyage incomplet du site.", {
+      tenant_id: tenantId,
+      code: error.code,
+    });
     return false;
   }
   return true;
