@@ -6,12 +6,20 @@ const routeProvision = readFileSync(
   new URL("../app/api/admin/sites/provision/route.ts", import.meta.url),
   "utf8",
 );
+const routeDeploy = readFileSync(
+  new URL("../app/api/admin/sites/deploy/route.ts", import.meta.url),
+  "utf8",
+);
 const interfaceProvision = readFileSync(
   new URL("../components/admin/provisionner-site.tsx", import.meta.url),
   "utf8",
 );
 const routeAdmin = readFileSync(
   new URL("../app/api/admin/route.ts", import.meta.url),
+  "utf8",
+);
+const routeSiteCallback = readFileSync(
+  new URL("../app/auth/site-callback/route.ts", import.meta.url),
   "utf8",
 );
 
@@ -23,6 +31,31 @@ test("le provisionnement déclenche l’automatisation serveur uniquement à la 
   assert.match(interfaceProvision, /data\.deploiement/);
   assert.match(routeProvision, /adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
   assert.doesNotMatch(interfaceProvision, /fetch\("\/api\/admin\/sites\/deploy"/);
+});
+
+test("les accès GitHub/Vercel sont vérifiés avant de créer un client", () => {
+  const verification = routeProvision.indexOf("await verifierConfigurationProvisionnement(config)");
+  const creation = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
+  assert.notEqual(verification, -1);
+  assert.notEqual(creation, -1);
+  assert.ok(verification < creation);
+  assert.match(routeDeploy, /Le jeton Vercel ne donne pas accès au compte/);
+  assert.match(routeProvision, /if \(!automatisationDemandee && !input\.url\)/);
+  assert.match(routeProvision, /automatisationDemandee && !adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
+});
+
+test("l’invitation d’un nouveau client sans URL attend que son site automatique soit prêt", () => {
+  assert.match(routeProvision, /const invitationDifferee = !userId && !input\.url && automatisationDemandee/);
+  assert.match(routeProvision, /inviterResponsable: invitationDifferee/);
+  assert.match(routeDeploy, /if \(entrees\.inviterResponsable\)/);
+  assert.match(routeDeploy, /client_user_id: clientUserId/);
+  assert.match(routeProvision, /if \(deploiement\.client_user_id\)/);
+  assert.doesNotMatch(routeProvision, /admin\.auth\.admin\.createUser\([\s\S]{0,180}automatisationDemandee/);
+});
+
+test("le callback central transmet les liens d’invitation et de confirmation au site", () => {
+  assert.match(routeSiteCallback, /value === "magiclink" \|\| value === "invite" \|\| value === "signup"/);
+  assert.match(routeSiteCallback, /destination\.searchParams\.set\("token_hash", tokenHash\)/);
 });
 
 test("l’interface distingue les ressources créées du statut de déploiement confirmé", () => {

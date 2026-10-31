@@ -4,6 +4,10 @@ import { getAdminClient } from "@/lib/supabase-admin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function typeOtpAutorise(value: string | null): value is "magiclink" | "invite" | "signup" {
+  return value === "magiclink" || value === "invite" || value === "signup";
+}
+
 /**
  * Relais des liens Auth vers un site client deja enregistre.
  *
@@ -54,7 +58,7 @@ export async function GET(request: Request) {
   } else if (
     tokenHash && tokenHash.length <= 256 &&
     /^[A-Za-z0-9_-]+$/.test(tokenHash) &&
-    tokenType === "magiclink"
+    typeOtpAutorise(tokenType)
   ) {
     destination.searchParams.set("token_hash", tokenHash);
     destination.searchParams.set("type", tokenType);

@@ -8,7 +8,13 @@ import { getAdminClient } from "@/lib/supabase-admin";
 import { journaliserAction } from "@/lib/admin-journal";
 import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
-import { configuration, configurationPrete, creerProjet, type ProjetCree } from "../deploy/route";
+import {
+  configuration,
+  configurationPrete,
+  creerProjet,
+  verifierConfigurationProvisionnement,
+  type ProjetCree,
+} from "../deploy/route";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -84,12 +90,48 @@ export async function POST(request: Request) {
 
   const input = parsed.data;
   const automatisationDemandee = input.auto_deploy !== false && input.site_type !== "application";
+  if (!automatisationDemandee && !input.url) {
+    return NextResponse.json(
+      { error: "Indiquez l’adresse HTTPS du site pour envoyer l’invitation, ou activez la création automatique du projet." },
+      { status: 400 },
+    );
+  }
   const nomProjet = nomProjetSite(input.site_name);
   if (automatisationDemandee && !nomProjet) {
     return NextResponse.json(
       { error: "Le nom public du site doit contenir au moins une lettre ou un chiffre pour créer le dépôt GitHub et le projet Vercel." },
       { status: 400 },
     );
+  }
+  if (automatisationDemandee && !adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
+    return NextResponse.json(
+      { error: "L’adresse existante doit correspondre au domaine Vercel prévu avant de créer le projet." },
+      { status: 400 },
+    );
+  }
+
+  if (automatisationDemandee) {
+    const configBrute = configuration();
+    const config = configurationPrete(configBrute);
+    if (!config) {
+      const manquants = [
+        !configBrute.githubToken && "MGS_GITHUB_TOKEN",
+        !configBrute.githubOwner && "MGS_GITHUB_OWNER",
+        !(configBrute.templateOwner && configBrute.templateName) && "MGS_GITHUB_TEMPLATE_REPO",
+        !configBrute.vercelToken && "MGS_VERCEL_TOKEN",
+        !(configBrute.supabaseUrl && configBrute.supabaseAnonKey && configBrute.serviceRoleKey) && "configuration Supabase partagée",
+      ].filter((valeur): valeur is string => Boolean(valeur));
+      return NextResponse.json(
+        { error: `Création automatique indisponible : ${manquants.join(", ")}.` },
+        { status: 503 },
+      );
+    }
+    try {
+      await verifierConfigurationProvisionnement(config);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Les accès GitHub et Vercel ne peuvent pas être vérifiés.";
+      return NextResponse.json({ error: message }, { status: 503 });
+    }
   }
 
   const admin = getAdminClient();
@@ -161,6 +203,7 @@ export async function POST(request: Request) {
   let userId: string | null = typeof utilisateurExistant === "string" ? utilisateurExistant : null;
   let existingAccount = userId !== null;
   let invitationSent = false;
+  const invitationDifferee = !userId && !input.url && automatisationDemandee;
   if (!userId) {
     const invitation = input.url
       ? await admin.auth.admin.inviteUserByEmail(input.admin_email, {
@@ -279,7 +322,12 @@ export async function POST(request: Request) {
             site_key: keyId,
             site_secret: secret,
             admin_email: input.admin_email,
+            inviterResponsable: invitationDifferee,
           });
+          if (deploiement.client_user_id) {
+            userId = deploiement.client_user_id;
+            invitationSent = deploiement.invitation_sent;
+          }
           if (deploiement.avertissement) {
             deploiementErreur = deploiement.avertissement;
           }
@@ -300,6 +348,9 @@ export async function POST(request: Request) {
     }
   }
 
+  const deploiementPublic = deploiement
+    ? (({ client_user_id: _clientUserId, ...projet }) => projet)(deploiement)
+    : null;
   return NextResponse.json({
     ok: true,
     tenant_id: provision.tenant_id,
@@ -307,11 +358,11 @@ export async function POST(request: Request) {
     subscription,
     client_access: {
       email: input.admin_email,
-      invitation_sent: invitationSent,
+      invitation_sent: invitationSent || deploiement?.invitation_sent === true,
       existing_account: existingAccount,
     },
     credential: { key: keyId, secret },
-    deploiement,
+    deploiement: deploiementPublic,
     deploiement_erreur: deploiementErreur,
   }, { status: 201, headers: { "cache-control": "no-store, private" } });
 }

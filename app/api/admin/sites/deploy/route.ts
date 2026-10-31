@@ -67,6 +67,7 @@ export type ProjetCree = {
   vercel_project: string;
   website_url: string;
   invitation_sent: boolean;
+  client_user_id: string | null;
   deployment_status: "queued";
   deployment_id: string | null;
   avertissement: string | null;
@@ -133,6 +134,20 @@ export function configurationPrete(config: Configuration): ConfigurationPrete | 
     config.serviceRoleKey
     ? (config as ConfigurationPrete)
     : null;
+}
+
+export async function verifierAccesVercel(config: ConfigurationPrete): Promise<void> {
+  const response = await fetch(`${API_VERCEL}/v2/user`, {
+    headers: { Authorization: `Bearer ${config.vercelToken}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    console.error("[mgs-project-deploy] Vercel credential preflight failed.", response.status);
+    throw new Error("Le jeton Vercel ne donne pas accès au compte. Aucun client n’a été créé.");
+  }
+  await response.body?.cancel();
 }
 
 async function githubRequest<T>(path: string, token: string, init?: RequestInit): Promise<T> {
@@ -230,6 +245,13 @@ async function verifierModeleConnecteur(owner: string, repo: string, token: stri
   }
 }
 
+export async function verifierConfigurationProvisionnement(config: ConfigurationPrete): Promise<void> {
+  await Promise.all([
+    verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken),
+    verifierAccesVercel(config),
+  ]);
+}
+
 /**
  * Le site et son espace, lus sans passer par la table des identifiants.
  *
@@ -293,6 +315,7 @@ type EntreesCreation = {
   site_key: string;
   site_secret: string;
   admin_email: string;
+  inviterResponsable?: boolean;
   /** Renseignee par la reprise : les identifiants viennent d'etre renouveles. */
   identifiantsRenouveles?: boolean;
 };
@@ -479,13 +502,44 @@ export async function creerProjet(
       }
     }
 
-    const { error: invitationError } = await admin.auth.admin.inviteUserByEmail(entrees.admin_email, {
-      redirectTo: `${PLATEFORME_URL}/auth/site-callback?site_id=${encodeURIComponent(entrees.site_id)}`,
-    });
-    const invitationSent = !invitationError;
+    let invitationSent = false;
+    let clientUserId: string | null = null;
+    let invitationError: { message: string } | null = null;
+    if (entrees.inviterResponsable) {
+      const redirectTo = `${PLATEFORME_URL}/auth/site-callback?site_id=${encodeURIComponent(entrees.site_id)}`;
+      const { data: userId, error: lookupError } = await admin.rpc("user_id_par_email", {
+        p_email: entrees.admin_email,
+      });
+      if (lookupError) {
+        invitationError = { message: "Le compte responsable n’a pas pu être vérifié." };
+      } else if (typeof userId === "string") {
+        clientUserId = userId;
+        const { data: compte, error: compteError } = await admin.auth.admin.getUserById(userId);
+        if (compteError) {
+          invitationError = compteError;
+        } else if (compte.user && !compte.user.email_confirmed_at) {
+          const confirmation = await admin.auth.resend({
+            type: "signup",
+            email: entrees.admin_email,
+            options: { emailRedirectTo: redirectTo },
+          });
+          invitationError = confirmation.error;
+          invitationSent = !confirmation.error;
+        }
+      } else {
+        const invitation = await admin.auth.admin.inviteUserByEmail(entrees.admin_email, { redirectTo });
+        invitationError = invitation.error;
+        invitationSent = !invitation.error;
+        clientUserId = invitation.data.user?.id ?? null;
+      }
+    }
     if (invitationError && !/already registered|already exists|already been registered/i.test(invitationError.message)) {
       console.error("[mgs-project-deploy] Admin invitation could not be sent.", invitationError.message);
     }
+    const avertissement = [
+      premierDeploiement.avertissement,
+      invitationError ? "Le projet est créé, mais l’invitation du responsable n’a pas été envoyée." : null,
+    ].filter((message): message is string => Boolean(message)).join(" ") || null;
 
     await journaliserAction(admin, authorization.email, {
       action: "projet_client_deploye",
@@ -502,8 +556,9 @@ export async function creerProjet(
       detail: {
         admin_email: entrees.admin_email,
         invitation_sent: invitationSent,
+        client_user_id: clientUserId,
         identifiants_renouveles: entrees.identifiantsRenouveles === true,
-        avertissement: premierDeploiement.avertissement,
+        avertissement,
       },
     });
 
@@ -512,9 +567,10 @@ export async function creerProjet(
       vercel_project: `https://vercel.com/dashboard/projects/${project.id}`,
       website_url: websiteUrl,
       invitation_sent: invitationSent,
+      client_user_id: clientUserId,
       deployment_status: "queued",
       deployment_id: premierDeploiement.id,
-      avertissement: premierDeploiement.avertissement,
+      avertissement,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Le projet n’a pas pu être créé.";
@@ -632,8 +688,10 @@ export async function POST(request: Request) {
       site_key: input.site_key,
       site_secret: input.site_secret,
       admin_email: input.admin_email,
+      inviterResponsable: true,
     });
-    return NextResponse.json({ ok: true, ...projet }, { status: 201, headers: { "cache-control": "no-store, private" } });
+    const { client_user_id: _clientUserId, ...projetPublic } = projet;
+    return NextResponse.json({ ok: true, ...projetPublic }, { status: 201, headers: { "cache-control": "no-store, private" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Le nouveau projet n’a pas pu être créé.";
     return NextResponse.json({ error: message }, { status: 502 });
@@ -722,10 +780,12 @@ async function reprendre(
       site_key: rotation.key,
       site_secret: rotation.secret,
       admin_email: adminEmail,
+      inviterResponsable: true,
       identifiantsRenouveles: true,
     });
+    const { client_user_id: _clientUserId, ...projetPublic } = projet;
     return NextResponse.json(
-      { ok: true, ...projet, credential: { key: rotation.key, secret: rotation.secret } },
+      { ok: true, ...projetPublic, credential: { key: rotation.key, secret: rotation.secret } },
       { status: 201, headers: { "cache-control": "no-store, private" } },
     );
   } catch (error) {
