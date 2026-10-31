@@ -54,7 +54,7 @@ export async function GET(request: Request) {
   const tokenType = url.searchParams.get("type");
   if (code && code.length <= 4096) {
     destination.searchParams.set("code", code);
-    destination.searchParams.set("next", "/admin");
+    destination.searchParams.set("next", "/espace-client");
   } else if (
     tokenHash && tokenHash.length <= 256 &&
     /^[A-Za-z0-9_-]+$/.test(tokenHash) &&
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
   ) {
     destination.searchParams.set("token_hash", tokenHash);
     destination.searchParams.set("type", tokenType);
-    destination.searchParams.set("next", "/admin");
+    destination.searchParams.set("next", "/espace-client");
   } else {
     destination.pathname = "/connexion";
     destination.searchParams.set("error", "auth_callback");
