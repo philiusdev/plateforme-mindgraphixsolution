@@ -19,7 +19,7 @@
 
 import { ChampRecherche, EtatVide, Pagination, TableauDonnees, type ColonneTableau } from "@/components/ui";
 
-import styles from "../admin-dashboard.module.css";
+import { BarreFiltres, classesConsole } from "./console-ui";
 import { displayDate, etatEspaceBadge } from "./affichage";
 import {
   bornerRecherche,
@@ -54,16 +54,18 @@ export type PropsBarreEspaces = {
  */
 export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: PropsBarreEspaces) {
   return (
-    <div className={styles.barre} data-champ-recherche={`espaces-${suffixe}`}>
-      <ChampRecherche
-        valeur={filtres.saisie}
-        onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}
-        libelle="Rechercher un espace"
-        placeholder={placeholder}
-        onClear={() => onFiltres({ saisie: "", etat: "" })}
-      />
-      <div className={styles.champ}>
-        <label htmlFor={`etat-espaces-${suffixe}`}>État</label>
+    <BarreFiltres>
+      <div style={{ flex: "1 1 260px", minWidth: 0 }} data-champ-recherche={`espaces-${suffixe}`}>
+        <ChampRecherche
+          valeur={filtres.saisie}
+          onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}
+          libelle="Rechercher un espace"
+          placeholder={placeholder}
+          onClear={() => onFiltres({ saisie: "", etat: "" })}
+        />
+      </div>
+      <div className={classesConsole.groupeFiltre}>
+        <label className={classesConsole.groupeLabel} htmlFor={`etat-espaces-${suffixe}`}>État</label>
         <select
           id={`etat-espaces-${suffixe}`}
           value={filtres.etat}
@@ -73,7 +75,7 @@ export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: Props
           ))}
         </select>
       </div>
-    </div>
+    </BarreFiltres>
   );
 }
 
