@@ -121,8 +121,18 @@ const deleteSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("lead"), id: z.string().uuid() }),
   z.object({ kind: z.literal("ticket"), id: z.string().uuid() }),
   z.object({ kind: z.literal("site_admin"), tenant_id: z.string().uuid(), user_id: z.string().uuid() }),
-  z.object({ kind: z.literal("site"), id: z.string().uuid() }),
-  z.object({ kind: z.literal("tenant"), id: z.string().uuid() }),
+  z.object({
+    kind: z.literal("site"),
+    id: z.string().uuid(),
+    delete_github: z.boolean().optional(),
+    delete_vercel: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal("tenant"),
+    id: z.string().uuid(),
+    delete_github: z.boolean().optional(),
+    delete_vercel: z.boolean().optional(),
+  }),
 ]);
 
 const schemaByTenant = {
