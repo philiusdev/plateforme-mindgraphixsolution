@@ -50,7 +50,8 @@ test("l’invitation d’un nouveau client sans URL attend que son site automati
   assert.match(routeDeploy, /if \(entrees\.inviterResponsable\)/);
   assert.match(routeDeploy, /client_user_id: clientUserId/);
   assert.match(routeProvision, /if \(deploiement\.client_user_id\)/);
-  assert.doesNotMatch(routeProvision, /admin\.auth\.admin\.createUser\([\s\S]{0,180}automatisationDemandee/);
+  assert.match(routeProvision, /if \(!userId && invitationDifferee\)[\s\S]{0,350}admin\.auth\.admin\.createUser/);
+  assert.match(routeProvision, /if \(userId\)[\s\S]{0,220}tenant_memberships/);
 });
 
 test("le callback central transmet les liens d’invitation et de confirmation au site", () => {
@@ -63,6 +64,24 @@ test("l’interface distingue les ressources créées du statut de déploiement 
   assert.match(interfaceProvision, /auto_deploy/);
   assert.match(interfaceProvision, /attend la confirmation du webhook Vercel/);
   assert.doesNotMatch(interfaceProvision, /100% automatique|déploiement instantané/i);
+});
+
+test("un dépôt et un projet existants sont reliés au lieu d’être recréés", () => {
+  assert.match(routeDeploy, /githubRequestOptionnel<\{[\s\S]{0,120}\}>\(`\/repos\/\$\{githubRepository\}`/);
+  assert.match(routeDeploy, /projetVercelOptionnel\(config, repoName\)/);
+  assert.match(routeDeploy, /upsert=true/);
+  assert.match(routeDeploy, /lienExistant = true/);
+  assert.match(routeDeploy, /lien_existant: lienExistant/);
+  const lectureDepot = routeDeploy.indexOf("githubRequestOptionnel<{");
+  const generationDepot = routeDeploy.indexOf("/generate`");
+  assert.notEqual(lectureDepot, -1);
+  assert.notEqual(generationDepot, -1);
+  assert.ok(lectureDepot < generationDepot);
+  const lectureProjet = routeDeploy.indexOf("projetVercelOptionnel(config, repoName)");
+  const creationProjet = routeDeploy.indexOf("/v11/projects${projectQuery");
+  assert.notEqual(lectureProjet, -1);
+  assert.notEqual(creationProjet, -1);
+  assert.ok(lectureProjet < creationProjet);
 });
 
 test("les suppressions directes de sites et d’espaces sont refusées au profit de l’archivage", () => {

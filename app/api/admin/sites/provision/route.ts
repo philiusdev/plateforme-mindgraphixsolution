@@ -204,7 +204,7 @@ export async function POST(request: Request) {
   let existingAccount = userId !== null;
   let invitationSent = false;
   const invitationDifferee = !userId && !input.url && automatisationDemandee;
-  if (!userId) {
+  if (!userId && !invitationDifferee) {
     const invitation = input.url
       ? await admin.auth.admin.inviteUserByEmail(input.admin_email, {
           redirectTo: `https://plateforme-mindgraphixsolution.vercel.app/auth/site-callback?site_id=${encodeURIComponent(provision.site_id)}`,
@@ -253,7 +253,34 @@ export async function POST(request: Request) {
     }
   }
 
-  if (!userId) {
+  if (!userId && invitationDifferee) {
+    const { data: cree, error: erreurCreation } = await admin.auth.admin.createUser({
+      email: input.admin_email,
+      email_confirm: false,
+    });
+    if (!erreurCreation && cree.user) {
+      userId = cree.user.id;
+    } else {
+      const { data: utilisateurConcurrent, error: erreurNouvelleRecherche } = await admin.rpc("user_id_par_email", {
+        p_email: input.admin_email,
+      });
+      if (!erreurNouvelleRecherche && typeof utilisateurConcurrent === "string") {
+        userId = utilisateurConcurrent;
+        existingAccount = true;
+      } else {
+        console.error("[mgs-admin-provision] Création du compte responsable impossible.", erreurCreation?.message);
+        const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
+        return NextResponse.json(
+          { error: nettoyageReussi
+            ? "Le compte responsable n’a pas pu être préparé. Aucun client n’a été conservé."
+            : "Le compte responsable n’a pas pu être préparé et le site nécessite une vérification administrateur." },
+          { status: 503 },
+        );
+      }
+    }
+  }
+
+  if (!userId && !invitationDifferee) {
     console.error("[mgs-admin-provision] L’authentification n’a pas renvoyé l’identifiant du responsable.");
     const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
     return NextResponse.json(
@@ -264,21 +291,23 @@ export async function POST(request: Request) {
     );
   }
 
-  const { error: erreurRattachement } = await admin
-    .from("tenant_memberships")
-    .upsert(
-      { tenant_id: provision.tenant_id, user_id: userId, role: "admin" },
-      { onConflict: "tenant_id,user_id" },
-    );
-  if (erreurRattachement) {
-    console.error("[mgs-admin-provision] Rattachement du responsable impossible.", erreurRattachement.message);
-    const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
-    return NextResponse.json(
-      { error: nettoyageReussi
-        ? "Le responsable n’a pas pu être relié au client. Aucun site n’a été conservé."
-        : "Le responsable n’a pas pu être relié et le site nécessite une vérification administrateur." },
-      { status: 503 },
-    );
+  if (userId) {
+    const { error: erreurRattachement } = await admin
+      .from("tenant_memberships")
+      .upsert(
+        { tenant_id: provision.tenant_id, user_id: userId, role: "admin" },
+        { onConflict: "tenant_id,user_id" },
+      );
+    if (erreurRattachement) {
+      console.error("[mgs-admin-provision] Rattachement du responsable impossible.", erreurRattachement.message);
+      const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
+      return NextResponse.json(
+        { error: nettoyageReussi
+          ? "Le responsable n’a pas pu être relié au client. Aucun site n’a été conservé."
+          : "Le responsable n’a pas pu être relié et le site nécessite une vérification administrateur." },
+        { status: 503 },
+      );
+    }
   }
 
   await journaliserAction(admin, authorization.email, {
@@ -327,6 +356,19 @@ export async function POST(request: Request) {
           if (deploiement.client_user_id) {
             userId = deploiement.client_user_id;
             invitationSent = deploiement.invitation_sent;
+            const { error: erreurRattachementApresInvitation } = await admin
+              .from("tenant_memberships")
+              .upsert(
+                { tenant_id: provision.tenant_id, user_id: userId, role: "admin" },
+                { onConflict: "tenant_id,user_id" },
+              );
+            if (erreurRattachementApresInvitation) {
+              console.error("[mgs-admin-provision] Rattachement apres invitation impossible.", erreurRattachementApresInvitation.message);
+              deploiement.avertissement = [
+                deploiement.avertissement,
+                "L’invitation a été envoyée, mais son rattachement au compte client doit être vérifié.",
+              ].filter((message): message is string => Boolean(message)).join(" ");
+            }
           }
           if (deploiement.avertissement) {
             deploiementErreur = deploiement.avertissement;
