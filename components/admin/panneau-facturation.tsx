@@ -18,9 +18,10 @@
  */
 
 import { Pagination, Squelette } from "@/components/ui";
-import { AdminBillingPanel, type Facturation } from "../admin-billing";
+import { AdminBillingPanel, montant, type Facturation } from "../admin-billing";
 
 import { nombre } from "./affichage";
+import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
@@ -49,8 +50,50 @@ export function PanneauFacturation({
     corps: Record<string, unknown>,
   ) => Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }>;
 }) {
+  const devise = facturation?.reglage?.default_currency ?? null;
+  const abonnementsActifs = facturation
+    ? facturation.abonnements.filter((abonnement) => abonnement.status === "active" || abonnement.status === "trialing").length
+    : null;
+  const facturesImpayees = facturation?.factures_impayees_pagination?.total ?? null;
+
   return (
-    <>
+    <div className="console-page">
+      <EnTeteConsole
+        surtitre="Console · Facturation"
+        titre="Facturation"
+        compteur={nombre(pagination.total)}
+        description="Abonnements et revenus suivent la page d’espaces affichée. Les factures impayées, elles, sont comptées sur toute la base et se consultent page par page."
+      />
+      <GrilleKpi>
+        <KpiConsole
+          icone="facture"
+          ton="bleu"
+          libelle="Revenu mensuel"
+          valeur={facturation ? montant(facturation.revenu_mensuel_cents, devise) : "—"}
+          note="espaces affichés, abonnements actifs"
+        />
+        <KpiConsole
+          icone="users"
+          ton="vert"
+          libelle="Abonnements actifs"
+          valeur={abonnementsActifs === null ? "—" : nombre(abonnementsActifs)}
+          note="sur les espaces affichés"
+        />
+        <KpiConsole
+          icone="alerte"
+          ton={facturesImpayees ? "orange" : "neutre"}
+          libelle="Factures impayées"
+          valeur={facturesImpayees === null ? "—" : nombre(facturesImpayees)}
+          note="sur toute la base"
+        />
+        <KpiConsole
+          icone="archive"
+          ton="neutre"
+          libelle="Montant dû"
+          valeur={facturation ? montant(facturation.total_impaye_cents, devise) : "—"}
+          note="somme exacte, pages comprises"
+        />
+      </GrilleKpi>
       {/*
         La facturation suit la liste des espaces, comme le registre des
         administrateurs : un abonnement par espace, donc dix mille lignes a dix
@@ -59,17 +102,9 @@ export function PanneauFacturation({
         s'ouvre pas, et la recherche ci-dessus est le seul moyen d'atteindre
         l'espace voulu.
       */}
-      <section className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Espace à facturer</h2>
-            <p>
-              Abonnements et revenus suivent la page d’espaces affichée. Les factures
-              impayées, elles, sont comptées sur toute la base et se consultent page par
-              page dans l’écran de facturation.
-            </p>
-          </div>
-        </div>
+      <PanneauConsole
+        titre="Espace à facturer"
+        description="Choisissez la page d’espaces à facturer. Les factures impayées restent comptées sur toute la base, jamais tronquées à la page courante.">
         <BarreEspaces
           suffixe="facturation"
           filtres={filtres}
@@ -105,7 +140,7 @@ export function PanneauFacturation({
           tailles={TAILLES_PAGE}
         />
         </div>
-      </section>
+      </PanneauConsole>
 
       {facturation ? (
         <AdminBillingPanel
@@ -117,6 +152,6 @@ export function PanneauFacturation({
           onActionCorps={onActionCorps}
         />
       ) : null}
-    </>
+    </div>
   );
 }

@@ -21,6 +21,7 @@ import { Badge, EtatVide, Squelette } from "@/components/ui";
 import { useEffect, useState } from "react";
 
 import { displayDate } from "./affichage";
+import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { ETIQUETTE_IMPORTANCE, type Announcement } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
@@ -144,20 +145,29 @@ export function PanneauAnnonces({
     });
   }
 
+  const annoncesCiblees = annonces.filter((annonce) => annonce.target_site_ids).length;
+  const annoncesUrgentes = annonces.filter((annonce) => annonce.severity === "critical").length;
+  const annoncesActives = annonces.filter((annonce) => !annonce.ends_at || new Date(annonce.ends_at) > new Date()).length;
+
   return (
     <SuiviDossiers type="announcement" ids={annonces.map((annonce) => annonce.id)}>
     <section className="console-page">
+      <EnTeteConsole
+        surtitre="Console · Annonces"
+        titre="Annonces"
+        compteur={annonces.length}
+        description="Diffusez une information à tous les sites ou limitez-la à un groupe ciblé. Les annonces ciblées ne sont visibles que par les sites sélectionnés."
+      />
+      <GrilleKpi>
+        <KpiConsole icone="annonce" ton="bleu" libelle="Annonces publiées" valeur={annonces.length} note="historique chargé" />
+        <KpiConsole icone="check" ton="vert" libelle="En cours" valeur={annoncesActives} note="sans date de fin ou non expirées" />
+        <KpiConsole icone="espaces" ton="orange" libelle="Ciblées" valeur={annoncesCiblees} note="limitées à des sites précis" />
+        <KpiConsole icone="alerte" ton={annoncesUrgentes ? "rouge" : "neutre"} libelle="Urgentes" valeur={annoncesUrgentes} note="importance critique" />
+      </GrilleKpi>
       <div className="panel-grid">
-      {peutGerer ? <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Publier une annonce</h2>
-            <p>
-              Diffusez une information à tous les sites ou limitez-la à un groupe ciblé.
-              Les annonces ciblées ne sont visibles que par les sites sélectionnés.
-            </p>
-          </div>
-        </div>
+      {peutGerer ? <PanneauConsole
+        titre="Publier une annonce"
+        description="Diffusez une information à tous les sites ou limitez-la à un groupe ciblé. Les annonces ciblées ne sont visibles que par les sites sélectionnés.">
         <form
           className="stack"
           onSubmit={(evenement) => {
@@ -333,20 +343,15 @@ export function PanneauAnnonces({
               ) : null}
             </div>
           ) : null}
-          <button disabled={busy || (portee === "selection" && cibles.size === 0)} type="submit">
+          <button className="ui-bouton" disabled={busy || (portee === "selection" && cibles.size === 0)} type="submit">
             {portee === "all" ? "Publier sur tous les sites" : `Publier aux ${cibles.size} sites sélectionnés`}
           </button>
         </form>
-      </article> : null}
+      </PanneauConsole> : null}
 
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Annonces publiées</h2>
-            <p>Historique des annonces actives et récentes avec leur périmètre de diffusion.</p>
-          </div>
-        </div>
-
+      <PanneauConsole
+        titre="Annonces publiées"
+        description="Historique des annonces actives et récentes avec leur périmètre de diffusion.">
         {chargement ? (
           <Squelette lignes={4} />
         ) : (
@@ -387,7 +392,7 @@ export function PanneauAnnonces({
             {peutGerer ? <a className="button-secondary" href="#annonce-titre">Écrire la première annonce</a> : null}
           </EtatVide>
         ) : null}
-      </article>
+      </PanneauConsole>
       </div>
     </section>
     </SuiviDossiers>

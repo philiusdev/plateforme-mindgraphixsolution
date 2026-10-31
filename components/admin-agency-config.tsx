@@ -23,6 +23,7 @@ import {
 
 import { useFileMessages } from "./admin/etats";
 import styles from "./admin-agency-config.module.css";
+import { PanneauConsole } from "./admin/console-ui";
 
 /**
  * Configuration de l'agence : identite, bouton flottant, catalogue des
@@ -941,16 +942,17 @@ export function AdminAgencyConfig() {
   }
 
   return (
-    <article className="panel pleine-largeur" id="configuration-agence">
-      <div className="panel-heading">
-        <div>
-          <p className="eyebrow">AGENCE COMMUNE</p>
-          <h2>Identité, bouton flottant et prestations</h2>
-        </div>
+    <PanneauConsole
+      id="configuration-agence"
+      className="pleine-largeur"
+      titre="Identité, bouton flottant et prestations"
+      description="Réglages communs à tous les sites de l’agence : identité et bouton flottant sont globaux, les prestations peuvent être réservées à un espace."
+      actions={
         <button className="button-secondary" type="button" disabled={enTraitement} onClick={relire}>
           {chargement ? "Lecture en cours…" : "Actualiser"}
         </button>
-      </div>
+      }
+    >
 
       <p className="muted">
         Ces réglages s’appliquent à <strong>tous les sites</strong> de l’agence : l’identité et le
@@ -1421,6 +1423,6 @@ export function AdminAgencyConfig() {
           </section>
         </>
       ) : null}
-    </article>
+    </PanneauConsole>
   );
 }

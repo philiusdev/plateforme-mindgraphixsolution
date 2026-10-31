@@ -1,0 +1,463 @@
+/* ==========================================================================
+   Console — primitives partagées par tous les onglets.
+   La direction visuelle vient de l'onglet Sites : un en-tête qui donne le
+   pouls, des indicateurs compacts, puis des panneaux et des tableaux denses.
+   ========================================================================== */
+
+.conteneur {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ---------- En-tête de section ---------- */
+
+.enteteSection {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.titreLigne {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.titreBloc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.surtitre {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.titreBloc h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.compteurTitre {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-doux);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.titreBloc p {
+  max-width: 66ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.actionsEntete {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Boutons ---------- */
+
+.boutonPrimaire,
+.boutonSecondaire {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease,
+    color var(--ui-motion-fast, 150ms) ease, transform var(--ui-motion-fast, 150ms) ease;
+}
+
+.boutonPrimaire {
+  border: 1px solid var(--line-fort);
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.boutonPrimaire:hover:not(:disabled) {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.boutonSecondaire {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.boutonSecondaire:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+}
+
+.boutonPrimaire:disabled,
+.boutonSecondaire:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.boutonPrimaire:focus-visible,
+.boutonSecondaire:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Indicateurs ---------- */
+
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpiGridAuto {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.kpiCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid var(--carte-border);
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--carte) 97%, transparent), var(--carte));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+  transition: border-color var(--ui-motion-fast, 150ms) ease;
+}
+
+.kpiCard:hover {
+  border-color: var(--line-fort);
+}
+
+.kpiIcone {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.kpiIcone svg {
+  width: 18px;
+  height: 18px;
+}
+
+.kpiIconeBleu {
+  color: var(--info);
+  background: color-mix(in srgb, var(--info) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--info) 24%, var(--line));
+}
+
+.kpiIconeVert {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--success) 24%, var(--line));
+}
+
+.kpiIconeOrange {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--warning) 24%, var(--line));
+}
+
+.kpiIconeRouge {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--line));
+}
+
+.kpiIconeNeutre {
+  color: var(--ink-doux);
+  background: var(--surface-2);
+}
+
+.kpiContenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kpiEntete {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kpiValeur {
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiNote {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* ---------- Panneau ---------- */
+
+.panneau {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--carte-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.panneauEntete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 40%, transparent);
+}
+
+.panneauTitre {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.panneauTitre h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.panneauTitre p {
+  max-width: 76ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.panneauActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.panneauCorps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 18px;
+}
+
+.panneauCorpsSansPadding {
+  padding: 0;
+}
+
+/* ---------- Barre de filtres ---------- */
+
+.barreFiltres {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--carte-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 50%, var(--carte));
+}
+
+.barreFiltres > * {
+  min-width: 0;
+}
+
+.groupeFiltre {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.groupeLabel {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* ---------- Cartes ---------- */
+
+.grilleCartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.carte {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--carte-border);
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--carte) 97%, transparent), var(--carte));
+  box-shadow: var(--carte-ombre);
+  transition: border-color var(--ui-motion-fast, 150ms) ease;
+}
+
+.carte:hover {
+  border-color: var(--line-fort);
+}
+
+.carteEntete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.carteTitre {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.carteSousTitre {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.carteValeur {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.carteNote {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.carteStats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.carteStats strong {
+  display: block;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .titreLigne {
+    align-items: flex-start;
+  }
+
+  .titreBloc h2 {
+    font-size: 23px;
+  }
+
+  .actionsEntete {
+    width: 100%;
+  }
+
+  .actionsEntete > button,
+  .actionsEntete > a {
+    flex: 1 1 auto;
+  }
+
+  .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .panneauEntete,
+  .panneauCorps {
+    padding: 14px;
+  }
+}

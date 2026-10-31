@@ -12,6 +12,7 @@ import {
   type TypeSite,
 } from "@/lib/agency-shared-contract";
 import styles from "./admin-billing-formules.module.css";
+import { PanneauConsole } from "./admin/console-ui";
 
 /**
  * Une formule et ce que l'agent doit savoir avant de la toucher.
@@ -279,16 +280,10 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
   }
 
   return (
-    <article className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Forfaits de l’agence</h2>
-          <p>
-            Les frais de création sont ponctuels et confirmés au devis ; le prix par période
-            est l’entretien récurrent. Les changements d’abonnement s’appliquent aux
-            prochaines factures.
-          </p>
-        </div>
+    <PanneauConsole
+      titre="Forfaits de l’agence"
+      description="Les frais de création sont ponctuels et confirmés au devis ; le prix par période est l’entretien récurrent. Les changements d’abonnement s’appliquent aux prochaines factures."
+      actions={
         <div className={styles.actions}>
           <button
             className="button-secondary"
@@ -306,7 +301,8 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             {formulaire ? "Fermer" : "Créer un forfait"}
           </button> : null}
         </div>
-      </div>
+      }
+    >
 
       {erreur ? <p className="notice warning" role="alert">{erreur}</p> : null}
       {tronque ? (
@@ -545,6 +541,6 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
         }}
         onAnnuler={() => setConfirmation(null)}
       /> : null}
-    </article>
+    </PanneauConsole>
   );
 }

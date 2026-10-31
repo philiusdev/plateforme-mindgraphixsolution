@@ -22,6 +22,7 @@ import {
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, nombre } from "./affichage";
+import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
 import {
   bornerRecherche,
@@ -64,16 +65,13 @@ function ResumeFile({
   );
 }
 
-/** Une carte de file : un titre, l'en-tete honnete, et ses lignes. */
+/** Une carte de file : un panneau console, son en-tete, et ses lignes. */
 function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: ReactNode; children: ReactNode }) {
   return (
-    <article className="panel">
-      <div className="panel-heading">
-        <div><h2>{titre}</h2></div>
-      </div>
+    <PanneauConsole titre={titre}>
       {fenetre}
       {children}
-    </article>
+    </PanneauConsole>
   );
 }
 
@@ -253,14 +251,44 @@ export function PanneauDemandes({
     <SuiviDossiers type="lead" ids={devis.map((ligne) => ligne.id)}>
     <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
     <section className="console-page">
-      <div className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Demandes &amp; tickets</h2>
-            <p>Gérez les devis et les tickets depuis un même espace.</p>
-          </div>
-        </div>
-        <div className="toolbar" data-champ-recherche="demandes">
+      <EnTeteConsole
+        surtitre="Console · Support"
+        titre="Demandes et tickets"
+        compteur={devisPagination.total + ticketsPagination.total}
+        description="Gérez les devis et les tickets depuis un même espace. La recherche filtre la page affichée ; les totaux, eux, portent sur toute la file."
+      />
+      <GrilleKpi>
+        <KpiConsole
+          icone="ticket"
+          ton="bleu"
+          libelle="Demandes de devis"
+          valeur={nombre(devisPagination.total)}
+          note={openLeads === null ? "file complète" : `${nombre(openLeads)} ouverte(s)`}
+        />
+        <KpiConsole
+          icone="alerte"
+          ton="orange"
+          libelle="Tickets"
+          valeur={nombre(ticketsPagination.total)}
+          note={openTickets === null ? "file complète" : `${nombre(openTickets)} ouvert(s)`}
+        />
+        <KpiConsole
+          icone="check"
+          ton="vert"
+          libelle="Sur cette page"
+          valeur={devisAffiches.length + ticketsAffiches.length}
+          note="demandes et tickets affichés"
+        />
+        <KpiConsole
+          icone="horloge"
+          ton="neutre"
+          libelle="Vue"
+          valeur={vue === "tout" ? "Tout" : vue === "demandes" ? "Demandes" : "Tickets"}
+          note="filtre d’affichage"
+        />
+      </GrilleKpi>
+      <BarreFiltres>
+        <div style={{ flex: "1 1 260px" }} data-champ-recherche="demandes">
           <ChampRecherche
             valeur={recherche}
             onChange={(valeur) => onRecherche(bornerRecherche(valeur))}
@@ -285,7 +313,7 @@ export function PanneauDemandes({
             </button>
           ))}
         </div>
-      </div>
+      </BarreFiltres>
 
       <div className="panel-grid">
       {vue !== "tickets" && (

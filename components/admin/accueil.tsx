@@ -10,6 +10,7 @@ import styles from "./accueil.module.css";
 import type { Facturation } from "../admin-billing";
 import { nombre } from "./affichage";
 import { SantePlateforme } from "./sante-plateforme";
+import { EnTeteConsole, GrilleKpi, KpiConsole } from "./console-ui";
 import type { Mesures, Tab } from "./contrat";
 
 type EntreeJournal = {
@@ -181,6 +182,48 @@ export function AccueilConsole({
 
   return (
     <section className={styles.accueil} aria-label="Vue d’ensemble">
+      <EnTeteConsole
+        surtitre="Console · Accueil"
+        titre="Vue d’ensemble"
+        description="L’état de la plateforme, les priorités du jour et les raccourcis vers les espaces de travail."
+      />
+      <GrilleKpi auto>
+        <KpiConsole
+          icone="espaces"
+          ton="bleu"
+          libelle="Espaces actifs"
+          valeur={mesures?.active_tenants === null || mesures?.active_tenants === undefined ? "—" : nombre(mesures.active_tenants)}
+          note="clients en service"
+        />
+        <KpiConsole
+          icone="sites"
+          ton="vert"
+          libelle="Sites en ligne"
+          valeur={mesures?.live_sites === null || mesures?.live_sites === undefined ? "—" : nombre(mesures.live_sites)}
+          note={mesures?.total_sites === null || mesures?.total_sites === undefined ? "total indisponible" : `sur ${nombre(mesures.total_sites)} site(s)`}
+        />
+        <KpiConsole
+          icone="alerte"
+          ton={sitesInjoignables ? "orange" : "neutre"}
+          libelle="Sites injoignables"
+          valeur={sitesInjoignables === null ? "—" : nombre(sitesInjoignables)}
+          note="mesure de disponibilité"
+        />
+        <KpiConsole
+          icone="ticket"
+          ton={ticketsOuverts ? "orange" : "vert"}
+          libelle="Tickets ouverts"
+          valeur={ticketsOuverts === null ? "—" : nombre(ticketsOuverts)}
+          note="file support"
+        />
+        <KpiConsole
+          icone="facture"
+          ton={facturesImpayees ? "rouge" : "neutre"}
+          libelle="Factures impayées"
+          valeur={impayesLibelle}
+          note="sur toute la base"
+        />
+      </GrilleKpi>
       {/* Bannière de santé globale de la plateforme */}
       <div className={styles.banniereSante}>
         <div className={styles.santeScoreBox}>
