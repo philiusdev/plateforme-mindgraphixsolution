@@ -9,7 +9,9 @@ import {
   schemaCentreSecuriteAbsent,
   totalExact,
 } from "@/lib/admin-securite";
+import { inventorierVariables } from "@/lib/secret-inventory";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 const schema = z.object({
@@ -40,6 +42,7 @@ export async function GET(request: Request) {
   }
 
   const autorisations = autorisationsCentreSecurite(authorization.role);
+  const autorisationSecrets = roleAutorisePermission(authorization.role, "secrets.view");
   if (!autorisations.acces && !autorisations.identifiants) {
     return reponseErreur("Droits insuffisants pour consulter le centre de sécurité.", "ACCES_REFUSE", 403);
   }
@@ -195,6 +198,15 @@ export async function GET(request: Request) {
             actifs: totalActifs,
             revoques: totalRevoques,
             historique: historiqueIdentifiants,
+          }
+        : null,
+      secrets: autorisationSecrets
+        ? {
+            variables: inventorierVariables(),
+            clesApiGeneriques: {
+              actives: false,
+              motif: "La gestion des clés API génériques reste désactivée tant que son stockage dédié n’est pas configuré.",
+            },
           }
         : null,
       portee: "Les événements API sont inscrits après authentification réussie et admission par la limite de débit. Les refus d’authentification et les réponses métier ne sont pas historisés.",

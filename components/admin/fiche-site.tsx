@@ -251,7 +251,7 @@ export function FicheSite({
             <section className={styles.panneau} aria-labelledby="fiche-technique">
               <h3 id="fiche-technique">Connexion technique</h3>
               <p>Les secrets et identifiants ne sont jamais affichés dans cette fiche.</p>
-              {roleAutorisePermission(role, "sites.credentials.manage") && site && (
+              {roleAutorisePermission(role, "secrets.manage") && site && (
                 <button
                   className={styles.action}
                   type="button"

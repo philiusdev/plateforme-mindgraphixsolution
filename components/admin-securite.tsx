@@ -37,6 +37,16 @@ type Reponse = {
       tenant_name: string;
     }[];
   } | null;
+  secrets: {
+    variables: {
+      nom: string;
+      service: string;
+      nature: "secret" | "configuration" | "publique";
+      source: "plateforme" | "github_actions" | "inactive";
+      configuree: boolean | null;
+    }[];
+    clesApiGeneriques: { actives: boolean; motif: string };
+  } | null;
   portee: string;
 };
 
@@ -55,9 +65,10 @@ function messageErreur(code: string | undefined, status: number): string {
 function reponseValide(valeur: unknown): valeur is Reponse {
   if (!valeur || typeof valeur !== "object") return false;
   const reponse = valeur as Partial<Reponse>;
-  if (reponse.acces === undefined || reponse.identifiants === undefined) return false;
+  if (reponse.acces === undefined || reponse.identifiants === undefined || reponse.secrets === undefined) return false;
   const acces = reponse.acces;
   const identifiants = reponse.identifiants;
+  const secrets = reponse.secrets;
   return typeof reponse.fenetre_jours === "number"
     && typeof reponse.portee === "string"
     && (acces === null || (
@@ -70,6 +81,19 @@ function reponseValide(valeur: unknown): valeur is Reponse {
       typeof identifiants.actifs === "number"
       && typeof identifiants.revoques === "number"
       && Array.isArray(identifiants.historique)
+    ))
+    && (secrets === null || (
+      Array.isArray(secrets.variables)
+      && secrets.variables.every((variable) =>
+        typeof variable.nom === "string"
+        && typeof variable.service === "string"
+        && ["secret", "configuration", "publique"].includes(variable.nature)
+        && ["plateforme", "github_actions", "inactive"].includes(variable.source)
+        && (typeof variable.configuree === "boolean" || variable.configuree === null)
+        && !("valeur" in variable)
+      )
+      && typeof secrets.clesApiGeneriques?.actives === "boolean"
+      && typeof secrets.clesApiGeneriques.motif === "string"
     ));
 }
 
@@ -220,6 +244,58 @@ export function AdminSecurite({
           <p className="muted">Cette section n’est pas autorisée pour votre rôle.</p>
         ) : null}
       </PanneauConsole>
+
+      {donnees?.secrets && (
+        <PanneauConsole
+          titre="Inventaire des secrets"
+          description="État des variables de cette instance uniquement. Aucune valeur n’est lue par l’interface ni renvoyée au navigateur. Gérez chaque variable auprès du fournisseur indiqué, puis redéployez.">
+          <div className="notice">
+            Les identifiants des sites sont conservés sous forme d’empreintes et ne sont pas récupérables. Leur renouvellement est réservé au propriétaire et nécessite une connexion récente par code e-mail ; la nouvelle paire n’est montrée qu’une fois.
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Variable</th>
+                  <th>Type</th>
+                  <th>État sur cette instance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {donnees.secrets.variables.map((variable) => (
+                  <tr key={variable.nom}>
+                    <td>{variable.service}</td>
+                    <td><code>{variable.nom}</code></td>
+                    <td>
+                      {variable.nature === "secret"
+                        ? "Secret privé"
+                        : variable.nature === "publique"
+                          ? "Configuration publique"
+                          : "Configuration"}
+                    </td>
+                    <td>
+                      {variable.source === "plateforme"
+                        ? variable.configuree ? "Présente sur cette instance" : "Non définie sur cette instance"
+                        : variable.source === "github_actions"
+                          ? "Gérée dans GitHub Actions · non vérifiée ici"
+                          : "Inactive · non lue par la plateforme"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="notice warning">
+            <strong>Clés API génériques :</strong> {donnees.secrets.clesApiGeneriques.actives
+              ? "gestion active."
+              : `${donnees.secrets.clesApiGeneriques.motif} Les clés techniques des sites sont suivies séparément ci-dessus.`}
+          </div>
+          <p className="muted">
+            Cet inventaire couvre uniquement l’environnement d’exécution de la plateforme. Les environnements propres aux autres projets Vercel ne sont pas interrogés ici.
+          </p>
+        </PanneauConsole>
+      )}
 
       <PanneauConsole
         titre="Accès API authentifiés"

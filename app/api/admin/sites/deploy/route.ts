@@ -2,8 +2,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { reauthentificationRecente } from "@/lib/admin-step-up";
 import { journaliserAction } from "@/lib/admin-journal";
 import { resoudreIdentites } from "@/lib/admin-membres-cache";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
@@ -806,6 +808,15 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const authorization = await requirePlatformPermission(request, "sites.provision");
   if ("response" in authorization) return authorization.response;
+  if (!roleAutorisePermission(authorization.role, "secrets.manage")) {
+    return NextResponse.json({ error: "Droits insuffisants pour gérer les secrets.", code: "ACCES_REFUSE" }, { status: 403 });
+  }
+  if (!reauthentificationRecente(request, authorization.email)) {
+    return NextResponse.json({
+      error: "Reconnectez-vous avec le code reçu par e-mail, puis réessayez dans les cinq minutes.",
+      code: "AUTH_RECENTE_REQUISE",
+    }, { status: 428, headers: { "cache-control": "no-store, private" } });
+  }
   const config = configurationPrete(configuration());
   if (!config) {
     return NextResponse.json(

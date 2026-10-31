@@ -438,7 +438,9 @@ export function PanneauSites({
   }
 
   const peutModifierSites = roleAutorisePermission(role, "sites.manage");
-  const peutProvisionnerSites = roleAutorisePermission(role, "sites.provision");
+  const peutGererIdentifiants = roleAutorisePermission(role, "secrets.manage");
+  const peutProvisionnerSites =
+    roleAutorisePermission(role, "sites.provision") && peutGererIdentifiants;
   const peutGererClients = roleAutorisePermission(role, "clients.manage");
 
   const totalSites = pagination.total || sites.length;
@@ -984,24 +986,26 @@ export function PanneauSites({
                                       <Icone nom="calendrier" taille={14} />
                                       Échéance du domaine
                                     </button>
-                                    <button
-                                      className={styles.menuItem}
-                                      type="button"
-                                      role="menuitem"
-                                      disabled={actionEnCours === site.id}
-                                      onClick={() => {
-                                        setMenuOuvertId(null);
-                                        confirmer({
-                                          titre: `Renouveler les identifiants de « ${site.name} » ?`,
-                                          description: "Les anciennes clés d’API seront révoquées et remplacées.",
-                                          libelleConfirmer: "Renouveler",
-                                          ton: "rouge",
-                                          action: () => renouvelerIdentifiants(site),
-                                        });
-                                      }}>
-                                      <Icone nom="cle" taille={14} />
-                                      Renouveler les clés
-                                    </button>
+                                    {peutGererIdentifiants && (
+                                      <button
+                                        className={styles.menuItem}
+                                        type="button"
+                                        role="menuitem"
+                                        disabled={actionEnCours === site.id}
+                                        onClick={() => {
+                                          setMenuOuvertId(null);
+                                          confirmer({
+                                            titre: `Renouveler les identifiants de « ${site.name} » ?`,
+                                            description: "Les anciennes clés d’API seront révoquées et remplacées.",
+                                            libelleConfirmer: "Renouveler",
+                                            ton: "rouge",
+                                            action: () => renouvelerIdentifiants(site),
+                                          });
+                                        }}>
+                                        <Icone nom="cle" taille={14} />
+                                        Renouveler les clés
+                                      </button>
+                                    )}
                                     {creationPossible && (
                                       <button
                                         className={styles.menuItem}
