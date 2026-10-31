@@ -12,7 +12,6 @@ import {
   FileMessages,
   Pagination,
   Squelette,
-  Statistique,
   type Ton,
 } from "@/components/ui";
 import { STATUTS_DEMANDE, decrireStatutAgent, type CodeStatutDemande } from "@/lib/agency-shared-contract";
@@ -25,6 +24,7 @@ import { montant } from "./admin-billing";
 import { MessagesDemandeAdmin } from "./admin-agency-messages";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import styles from "./admin-agency-requests.module.css";
+import { GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
  * File de traitement des demandes de prestation, cote agence.
@@ -1426,16 +1426,17 @@ export function AdminAgencyRequests() {
         : "";
 
   return (
-    <article className="panel pleine-largeur" id="file-demandes">
-      <div className="panel-heading">
-        <div>
-          <p className="eyebrow">FILE DE TRAITEMENT</p>
-          <h2>Demandes de prestation</h2>
-        </div>
+    <PanneauConsole
+      id="file-demandes"
+      className="pleine-largeur"
+      titre="Demandes de prestation"
+      description="File de traitement de l’agence, filtrée et paginée côté serveur."
+      actions={
         <button className="button-secondary" type="button" disabled={lectureInvalide} onClick={() => setRelance((actuel) => actuel + 1)}>
           {lectureEnCours ? "Lecture en cours…" : "Actualiser"}
         </button>
-      </div>
+      }
+    >
 
       <FileMessages messages={messages} onEffacer={retirer} />
 
@@ -1583,7 +1584,7 @@ export function AdminAgencyRequests() {
       ) : null}
 
       {pageAffichee ? (
-        <div className={styles.stats}>
+        <GrilleKpi>
           {/*
             LE TOTAL, ET SA RESERVE.
 
@@ -1594,18 +1595,21 @@ export function AdminAgencyRequests() {
             pose et que la portee est ouverte. La masquer sur la seule absence de
             filtre ferait perdre l'avertissement au moment precis ou il compte.
           */}
-          <Statistique
+          <KpiConsole
+            icone="ticket"
+            ton={totalExact ? "bleu" : "orange"}
             libelle={filtrePose ? "Demandes correspondant aux filtres" : "Demandes enregistrées"}
             valeur={nombre(pagination.total)}
-            precision={totalExact ? "comptées par la base" : "estimation du plan de requête, souvent majorée"}
-            ton={totalExact ? "neutre" : "orange"}
+            note={totalExact ? "comptées par la base" : "estimation du plan de requête, souvent majorée"}
           />
-          <Statistique
+          <KpiConsole
+            icone="journal"
+            ton="neutre"
             libelle={`Sur la page ${pagination.page}`}
             valeur={nombre(demandes.length)}
-            precision="les plus récentes d’abord, ordonnées ensuite par urgence"
+            note="les plus récentes d’abord, ordonnées ensuite par urgence"
           />
-        </div>
+        </GrilleKpi>
       ) : null}
 
       {/*
@@ -1946,6 +1950,6 @@ export function AdminAgencyRequests() {
         onConfirmer={() => void confirmer()}
         onAnnuler={fermer}
       />
-    </article>
+    </PanneauConsole>
   );
 }

@@ -17,9 +17,10 @@
  * sous chaque bloc.
  */
 
-import { EtatVide, Pagination, Squelette, Statistique } from "@/components/ui";
+import { EtatVide, Pagination, Squelette } from "@/components/ui";
 
 import styles from "../admin-dashboard.module.css";
+import { CarteConsole, EnTeteConsole, GrilleCartes, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
 import { nombre } from "./affichage";
 import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type Commerce, type FiltresEspaces, type Page, type Tenant } from "./contrat";
@@ -56,110 +57,121 @@ export function PanneauCommerce({
   const totalCommandes = boutiques.reduce((total, boutique) => total + boutique.orders, 0);
 
   return (
-    <section className="console-page">
-    <article className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Boutiques</h2>
-          <p>Vue consolidée des catalogues et commandes du backend partagé. La liste est paginée : utilisez les filtres pour cibler un espace.</p>
-        </div>
-        <button
-          className="ui-bouton-fantome"
-          type="button"
-          disabled={!boutiques.length || chargement || busy}
-          onClick={exporterCsv}>
-          Exporter cette page en CSV ({boutiques.length})
-        </button>
-      </div>
+    <div className="console-page">
+      <EnTeteConsole
+        surtitre="Console · Boutiques"
+        titre="Boutiques"
+        compteur={nombre(pagination.total)}
+        description="Vue consolidée des catalogues et commandes du backend partagé. La liste est paginée : utilisez les filtres pour cibler un espace."
+        actions={
+          <button
+            className="ui-bouton-fantome"
+            type="button"
+            disabled={!boutiques.length || chargement || busy}
+            onClick={exporterCsv}>
+            Exporter cette page en CSV ({boutiques.length})
+          </button>
+        }
+      />
 
-      <div className="metrics trois">
-        <Statistique
+      <GrilleKpi>
+        <KpiConsole
+          icone="boutique"
+          ton="bleu"
           libelle="Boutiques affichées"
           valeur={nombre(boutiques.length)}
-          precision={`sur ${nombre(pagination.total)} au total`}
+          note={`sur ${nombre(pagination.total)} au total`}
         />
-        <Statistique
-          libelle="Produits"
-          valeur={nombre(totalProduits)}
-          precision="sur cette page"
+        <KpiConsole icone="archive" ton="vert" libelle="Produits" valeur={nombre(totalProduits)} note="sur cette page" />
+        <KpiConsole icone="activite" ton="orange" libelle="Commandes" valeur={nombre(totalCommandes)} note="sur cette page" />
+        <KpiConsole
+          icone="espaces"
+          ton="neutre"
+          libelle="Espaces affichés"
+          valeur={nombre(espaces.length)}
+          note="fenêtre paginée"
         />
-        <Statistique
-          libelle="Commandes"
-          valeur={nombre(totalCommandes)}
-          precision="sur cette page"
+      </GrilleKpi>
+
+      <PanneauConsole
+        titre="Catalogue des boutiques"
+        description="Chaque carte porte le nom de son espace et les deux compteurs calculés par le serveur."
+        actions={
+          <span className="muted" style={{ fontSize: 12 }}>
+            {nombre(pagination.total)} espace(s) au total
+          </span>
+        }>
+        <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} />
+
+        {/*
+          Les cartes portent le NOM de leur espace, renvoye par le serveur avec les
+          compteurs. Le code d'avant le cherchait dans la liste des espaces pendant
+          la boucle, donc dix mille fois dix mille comparaisons, et il aurait affiche
+          le slug a la place du nom des que la liste aurait ete paginee.
+        */}
+        <GrilleCartes>
+          {chargement
+            ? Array.from({ length: 6 }).map((_, i) => (
+                <CarteConsole key={`sk-${i}`}>
+                  <Squelette lignes={3} />
+                </CarteConsole>
+              ))
+            : boutiques.map((boutique) => (
+                <CarteConsole
+                  key={boutique.tenant_id}
+                  titre={boutique.name}
+                  sousTitre={boutique.slug}
+                  note="Pour modifier produits et commandes, utilisez l’administration de la boutique.">
+                  <div className="commerce-stats">
+                    <span>
+                      <strong>{nombre(boutique.products)}</strong> produits
+                    </span>
+                    <span>
+                      <strong>{nombre(boutique.orders)}</strong> commandes
+                    </span>
+                  </div>
+                </CarteConsole>
+              ))}
+        </GrilleCartes>
+
+        {!chargement && !boutiques.length ? (
+          <EtatVide
+            titre={
+              filtres.saisie || filtres.etat
+                ? "Aucun espace ne correspond à cette recherche."
+                : "Aucune boutique n’a encore de catalogue."
+            }
+            description={
+              filtres.saisie || filtres.etat
+                ? "La recherche porte sur la page d’espaces affichée, pas sur toute la plateforme."
+                : undefined
+            }>
+            {filtres.saisie || filtres.etat ? (
+              <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
+                Effacer la recherche et le filtre
+              </button>
+            ) : null}
+          </EtatVide>
+        ) : null}
+
+        <div className={styles.enteteFile}>
+          <p className="muted">
+            Ces cartes couvrent les {espaces.length} espace(s) affiché(s) sur {nombre(pagination.total)} : la
+            liste des espaces est paginée, la recherche sert à atteindre celui que vous cherchez.
+          </p>
+        </div>
+
+        <Pagination
+          page={pagination.page}
+          pages={pagination.pages}
+          total={pagination.total}
+          taille={pagination.taille}
+          libelle="espaces"
+          onPage={(page) => onFiltres({ page })}
+          onTaille={(taille) => onFiltres({ taille })}
+          tailles={TAILLES_PAGE}
         />
-      </div>
-
-      <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} />
-
-      {/*
-        Les cartes portent le NOM de leur espace, renvoye par le serveur avec les
-        compteurs. Le code d'avant le cherchait dans la liste des espaces pendant
-        la boucle, donc dix mille fois dix mille comparaisons, et il aurait affiche
-        le slug a la place du nom des que la liste aurait ete paginee.
-      */}
-      <div className="commerce-grid">
-        {chargement
-          ? Array.from({ length: 6 }).map((_, i) => (
-              <article className="commerce-card" key={`sk-${i}`}>
-                <Squelette lignes={3} />
-              </article>
-            ))
-          : boutiques.map((boutique) => (
-          <article className="commerce-card" key={boutique.tenant_id}>
-            <p className="eyebrow">{boutique.slug}</p>
-            <h3>{boutique.name}</h3>
-            <div className="commerce-stats">
-              <span>
-                <strong>{nombre(boutique.products)}</strong> produits
-              </span>
-              <span>
-                <strong>{nombre(boutique.orders)}</strong> commandes
-              </span>
-            </div>
-            <p className="muted">Pour modifier produits et commandes, utilisez l’administration de la boutique.</p>
-          </article>
-        ))}
-      </div>
-
-      {!chargement && !boutiques.length ? (
-        <EtatVide
-          titre={
-            filtres.saisie || filtres.etat
-              ? "Aucun espace ne correspond à cette recherche."
-              : "Aucune boutique n’a encore de catalogue."
-          }
-          description={
-            filtres.saisie || filtres.etat
-              ? "La recherche porte sur la page d’espaces affichée, pas sur toute la plateforme."
-              : undefined
-          }>
-          {filtres.saisie || filtres.etat ? (
-            <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
-              Effacer la recherche et le filtre
-            </button>
-          ) : null}
-        </EtatVide>
-      ) : null}
-
-      <div className={styles.enteteFile}>
-        <p className="muted">
-          Ces cartes couvrent les {espaces.length} espace(s) affiché(s) sur {nombre(pagination.total)} : la
-          liste des espaces est paginée, la recherche sert à atteindre celui que vous cherchez.
-        </p>
-      </div>
-
-      <Pagination
-        page={pagination.page}
-        pages={pagination.pages}
-        total={pagination.total}
-        taille={pagination.taille}
-        libelle="espaces"
-        onPage={(page) => onFiltres({ page })}
-        onTaille={(taille) => onFiltres({ taille })}
-        tailles={TAILLES_PAGE}
-      />
-    </article>
-    </section>
+      </PanneauConsole>
+    </div>
   );
 }

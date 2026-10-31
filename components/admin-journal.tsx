@@ -8,12 +8,12 @@ import {
   EtatVide,
   Pagination,
   Squelette,
-  Statistique,
   TableauDonnees,
   type ColonneTableau,
 } from "@/components/ui";
 
 import styles from "./admin-journal.module.css";
+import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 import { exporterListeCsv } from "./admin/export-csv";
 
 /**
@@ -582,17 +582,15 @@ export function AdminJournal() {
 
   return (
     <section className="console-page" aria-label="Journal d’administration">
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Filtrer le journal</h2>
-            <p>
-              Cinq filtres suffisent à retrouver une action : qui, sur quoi, quoi, et
-              sur quelle période. Un filtre ne supprime jamais l’historique, il en
-              change seulement la page.
-            </p>
-          </div>
-        </div>
+      <EnTeteConsole
+        surtitre="Console · Journal"
+        titre="Journal d’administration"
+        compteur={nombreFr(pagination.total)}
+        description="Chaque ligne dit l’action, son auteur et ce qui a changé. Un filtre ne supprime jamais l’historique : il en change seulement la page."
+      />
+      <PanneauConsole
+        titre="Filtrer le journal"
+        description="Cinq filtres suffisent à retrouver une action : qui, sur quoi, quoi, et sur quelle période. Un filtre ne supprime jamais l’historique, il en change seulement la page.">
       <form
         className="toolbar"
         onSubmit={(evenement) => {
@@ -683,33 +681,33 @@ export function AdminJournal() {
           {chargement ? "Actualisation…" : "Actualiser"}
         </button>
       </form>
-      </article>
+      </PanneauConsole>
 
       {!erreurCourante && !chargement ? (
-        <div className="metrics auto">
-          <Statistique
+        <GrilleKpi auto>
+          <KpiConsole
+            icone="journal"
+            ton={pagination.total_exact ? "bleu" : "orange"}
             libelle="Entrées au journal"
             valeur={nombreFr(pagination.total)}
-            precision={pagination.total_exact ? "comptées" : "estimation du plan de requête"}
-            ton={pagination.total_exact ? "neutre" : "orange"}
+            note={pagination.total_exact ? "comptées" : "estimation du plan de requête"}
           />
-          <Statistique
+          <KpiConsole
+            icone="horloge"
+            ton="neutre"
             libelle="Période"
             valeur={filtres.depuis || filtres.jusqua ? `${filtres.depuis || "début"} → ${filtres.jusqua || "aujourd’hui"}` : "Tout l’historique"}
-            precision={pagination.total_exact ? undefined : "bornes en UTC"}
+            note={pagination.total_exact ? "bornes incluses" : "bornes en UTC"}
           />
-        </div>
+          <KpiConsole icone="espaces" ton="vert" libelle="Page courante" valeur={entrees.length} note={`page ${pagination.page} sur ${pagination.pages}`} />
+          <KpiConsole icone="securite" ton="neutre" libelle="Filtres actifs" valeur={filtresActifs ? "Oui" : "Non"} note="la recherche ne vide jamais l’historique" />
+        </GrilleKpi>
       ) : null}
 
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Entrées du journal</h2>
-            <p>
-              Chaque ligne dit l’action, son auteur et ce qui a changé. Le détail complet
-              s’ouvre dans un tiroir, sans déplacer l’historique.
-            </p>
-          </div>
+      <PanneauConsole
+        titre="Entrées du journal"
+        description="Chaque ligne dit l’action, son auteur et ce qui a changé. Le détail complet s’ouvre dans un tiroir, sans déplacer l’historique."
+        actions={
           <button
             type="button"
             className="ui-bouton-fantome"
@@ -717,7 +715,7 @@ export function AdminJournal() {
             onClick={exporterJournal}>
             Exporter en CSV ({aJour ? entrees.length : 0})
           </button>
-        </div>
+        }>
 
       {erreurCourante ? (
         <div className="notice warning" role="alert">
@@ -786,7 +784,7 @@ export function AdminJournal() {
           </div>
         </>
       )}
-      </article>
+      </PanneauConsole>
     </section>
   );
 }

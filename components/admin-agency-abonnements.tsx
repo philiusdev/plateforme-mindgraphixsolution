@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, EtatVide, FileMessages, Squelette, Statistique, type Ton } from "@/components/ui";
+import { Badge, EtatVide, FileMessages, Squelette, type Ton } from "@/components/ui";
 import { useFileMessages } from "./admin/etats";
 
 import styles from "./admin-agency-abonnements.module.css";
+import { GrilleKpi, KpiConsole } from "./admin/console-ui";
 
 /**
  * Ce que couvrent les formules, et qui les porte.
@@ -365,27 +366,36 @@ export function AdminAgencyAbonnements() {
         </EtatVide>
       ) : !couverture || !totaux ? null : (
         <>
-          <div className={styles.stats}>
-            <Statistique libelle="Formules" valeur={compte(totaux.formules, couverture.tronque.formules)} precision={`${totaux.actives} active(s)`} />
-            <Statistique
+          <GrilleKpi>
+            <KpiConsole
+              icone="facture"
+              ton="bleu"
+              libelle="Formules"
+              valeur={compte(totaux.formules, couverture.tronque.formules)}
+              note={`${totaux.actives} active(s)`}
+            />
+            <KpiConsole
+              icone="espaces"
+              ton={couverture.tronque.abonnements ? "orange" : "neutre"}
               libelle="Abonnements"
               valeur={compte(totaux.abonnements, couverture.tronque.abonnements)}
-              precision={couverture.tronque.abonnements ? "au-delà de la page lue" : "ce que porte la base"}
-              ton={couverture.tronque.abonnements ? "orange" : "neutre"}
+              note={couverture.tronque.abonnements ? "au-delà de la page lue" : "ce que porte la base"}
             />
-            <Statistique
+            <KpiConsole
+              icone="alerte"
+              ton={totaux.sansFormule ? "orange" : "vert"}
               libelle="Prestations sans formule"
               valeur={couverture.tronque.prestations ? `au moins ${totaux.sansFormule}` : totaux.sansFormule}
-              precision={totaux.sansFormule ? "actives et payantes, vendues seules" : "tout le catalogue actif est couvert"}
-              ton={totaux.sansFormule ? "orange" : "vert"}
+              note={totaux.sansFormule ? "actives et payantes, vendues seules" : "tout le catalogue actif est couvert"}
             />
-            <Statistique
+            <KpiConsole
+              icone="check"
+              ton={totaux.sansCouverture ? "orange" : "neutre"}
               libelle="Formules sans prestation"
               valeur={totaux.sansCouverture}
-              precision={totaux.sansCouverture ? "rien à commander avec" : "chacune promet au moins une prestation"}
-              ton={totaux.sansCouverture ? "orange" : "neutre"}
+              note={totaux.sansCouverture ? "rien à commander avec" : "chacune promet au moins une prestation"}
             />
-          </div>
+          </GrilleKpi>
 
           {couverture.formules.length === 0 ? (
             <EtatVide

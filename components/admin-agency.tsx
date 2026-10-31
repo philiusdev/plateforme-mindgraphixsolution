@@ -8,6 +8,7 @@ import { AdminAgencyRequests } from "./admin-agency-requests";
 import { AdminAgencyDevis } from "./admin-agency-devis";
 import { AdminAgencyConfig } from "./admin-agency-config";
 import { AdminAgencyAbonnements } from "./admin-agency-abonnements";
+import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
  * Onglet « Mon agence ».
@@ -404,21 +405,22 @@ function ReglagesAgence({
 
   return (
     <>
-      <article className="panel">
-        <h2>Ajouter une offre</h2>
-        <p className="muted">Apparaît dans « Nos autres services » sur tous les sites clients. Écrivez simplement, comme au commerçant.</p>
+      <PanneauConsole
+        titre="Ajouter une offre"
+        description="Apparaît dans « Nos autres services » sur tous les sites clients. Écrivez simplement, comme au commerçant.">
         <form className="stack" onSubmit={creerOffre}>
           <label htmlFor="offer-title">Titre de l’offre</label>
           <input id="offer-title" required minLength={3} maxLength={120} value={titre} onChange={(event) => setTitre(event.target.value)} />
           <label htmlFor="offer-description">Description courte</label>
           <textarea id="offer-description" required minLength={3} maxLength={280} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
-          <button disabled={busy} type="submit">Ajouter l’offre</button>
+          <button className="ui-bouton" disabled={busy} type="submit">Ajouter l’offre</button>
         </form>
-      </article>
+      </PanneauConsole>
 
-      <article className="panel pleine-largeur">
-        <h2>Vos offres <span className="badge muted-badge">{visibles} visible(s) sur {offres.length}</span></h2>
-        <p className="muted">Affichées dans « Nos autres services », dans l’ordre ci-dessous. Seules les offres visibles atteignent les boutiques clientes.</p>
+      <PanneauConsole
+        className="pleine-largeur"
+        titre={`Vos offres · ${visibles} visible(s) sur ${offres.length}`}
+        description="Affichées dans « Nos autres services », dans l’ordre ci-dessous. Seules les offres visibles atteignent les boutiques clientes.">
         {offres.length ? (
           <SuiviDossiers type="offer" ids={offres.map((offer) => offer.id)}>
           {offres.map((offer, index) => (
@@ -438,7 +440,7 @@ function ReglagesAgence({
           ))}
           </SuiviDossiers>
         ) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}
-      </article>
+      </PanneauConsole>
     </>
   );
 }
@@ -457,6 +459,12 @@ export function AdminAgencyPanel({
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
   return (
+    <div className="console-page">
+      <EnTeteConsole
+        surtitre="Console · Agence"
+        titre="Mon agence"
+        description="La file de traitement, les devis et factures, la configuration, la couverture des formules et les offres marketing — dans l’ordre où on les traite."
+      />
     <section className="support-grid">
       {/* Le travail qui attend passe avant la mise en page : une file de
           traitement en bas d'un onglet de reglages est une file qu'on ne
@@ -512,5 +520,6 @@ export function AdminAgencyPanel({
         </article>
       )}
     </section>
+    </div>
   );
 }

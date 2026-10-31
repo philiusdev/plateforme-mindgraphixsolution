@@ -27,6 +27,7 @@ import { useFileMessages } from "./admin/etats";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 
 import styles from "./admin-agency-devis.module.css";
+import { PanneauConsole } from "./admin/console-ui";
 
 /**
  * Devis, contrats et factures d'une demande, cote agence.
@@ -267,16 +268,16 @@ export function AdminAgencyDevis() {
   ];
 
   return (
-    <article className={`panel ${styles.liste}`}>
-      <header className="panel-heading">
-        <div>
-          <p className="eyebrow">SUIVI COMMERCIAL</p>
-          <h2>Devis, contrats et factures</h2>
-        </div>
+    <PanneauConsole
+      className={styles.liste}
+      titre="Devis, contrats et factures"
+      description="Suivi commercial de l’agence : chaque devis chiffré devient un contrat, puis une facture."
+      actions={
         <button className="button-secondary" type="button" onClick={reessayer} disabled={chargement}>
           {chargement ? "Actualisation…" : "Actualiser"}
         </button>
-      </header>
+      }
+    >
       <FileMessages messages={messages} onEffacer={retirer} />
       {devis === null || chargement ? (
         chargement ? (
@@ -318,7 +319,7 @@ export function AdminAgencyDevis() {
           onFermer={() => setOuvert(null)}
         />
       ) : null}
-    </article>
+    </PanneauConsole>
   );
 }
 

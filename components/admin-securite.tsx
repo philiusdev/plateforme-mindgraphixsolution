@@ -5,10 +5,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { EtatVide, Pagination, Squelette, Statistique } from "@/components/ui";
+import { EtatVide, Pagination, Squelette } from "@/components/ui";
 
 import styles from "./admin-securite.module.css";
 import { displayDate, nombre } from "./admin/affichage";
+import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
 type Acces = {
   id: number;
@@ -124,11 +125,58 @@ export function AdminSecurite({
 
   return (
     <div className="console-page">
-      <section className="metrics auto" aria-label="Indicateurs de sécurité">
-        <Statistique libelle={`Accès API authentifiés · ${jours} jours`} valeur={donnees?.acces ? nombre(donnees.acces.pagination.total) : "—"} />
-        <Statistique libelle="Identifiants de site actifs" valeur={donnees?.identifiants ? nombre(donnees.identifiants.actifs) : "—"} />
-        <Statistique libelle="Identifiants révoqués conservés" valeur={donnees?.identifiants ? nombre(donnees.identifiants.revoques) : "—"} />
-      </section>
+      <EnTeteConsole
+        surtitre="Console · Paramètres et accès"
+        titre="Accès API"
+        compteur={donnees?.acces ? nombre(donnees.acces.pagination.total) : undefined}
+        description="Les appels authentifiés des sites et l’état de leurs identifiants. Aucune clé, aucun secret, aucune empreinte réseau n’est affiché ici."
+        actions={
+          <label className={styles.filtre}>
+            Période observée
+            <select
+              value={jours}
+              disabled={charge}
+              onChange={(event) => {
+                setPage(1);
+                setJours(Number(event.target.value));
+              }}>
+              <option value={1}>Dernières 24 heures</option>
+              <option value={7}>7 derniers jours</option>
+              <option value={30}>30 derniers jours</option>
+            </select>
+          </label>
+        }
+      />
+      <GrilleKpi auto>
+        <KpiConsole
+          icone="securite"
+          ton="bleu"
+          libelle={`Accès API authentifiés · ${jours} jours`}
+          valeur={donnees?.acces ? nombre(donnees.acces.pagination.total) : "—"}
+          note="toute la période"
+        />
+        <KpiConsole
+          icone="check"
+          ton="vert"
+          libelle="Identifiants actifs"
+          valeur={donnees?.identifiants ? nombre(donnees.identifiants.actifs) : "—"}
+          note="clés de site en service"
+        />
+        <KpiConsole
+          icone="archive"
+          ton="orange"
+          libelle="Identifiants révoqués"
+          valeur={donnees?.identifiants ? nombre(donnees.identifiants.revoques) : "—"}
+          note="conservés pour l’historique"
+        />
+        <KpiConsole
+          icone="horloge"
+          ton="neutre"
+          libelle="Fenêtre affichée"
+          valeur={`${jours} j`}
+          note="modifiable depuis l’en-tête"
+        />
+      </GrilleKpi>
 
       {charge ? <Squelette lignes={4} colonnes={3} /> : null}
       {erreur && (
@@ -140,17 +188,9 @@ export function AdminSecurite({
         </div>
       )}
 
-      <section className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Identifiants récents</h2>
-            <p>
-              Les 25 identifiants les plus récemment créés. L’historique affiché est
-              limité à cette fenêtre ; aucun secret n’est exposé, seules les dates et
-              l’état des identifiants sont conservés.
-            </p>
-          </div>
-        </div>
+      <PanneauConsole
+        titre="Identifiants récents"
+        description="Les 25 identifiants les plus récemment créés. L’historique affiché est limité à cette fenêtre ; aucun secret n’est exposé, seules les dates et l’état des identifiants sont conservés.">
         {donnees?.identifiants?.historique.length ? (
           <div className="table-wrap">
             <table>
@@ -179,33 +219,11 @@ export function AdminSecurite({
         ) : donnees && !donnees.identifiants ? (
           <p className="muted">Cette section n’est pas autorisée pour votre rôle.</p>
         ) : null}
-      </section>
+      </PanneauConsole>
 
-      <section className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Accès API authentifiés</h2>
-            <p>
-              {donnees?.portee ?? "Les événements affichés proviennent uniquement des appels de site authentifiés."}{" "}
-              Aucune clé, aucun secret, aucune empreinte réseau ni contenu envoyé par le
-              client n’est affiché ici.
-            </p>
-          </div>
-          <label className={styles.filtre}>
-            Période observée
-            <select
-              value={jours}
-              disabled={charge}
-              onChange={(event) => {
-                setPage(1);
-                setJours(Number(event.target.value));
-              }}>
-              <option value={1}>Dernières 24 heures</option>
-              <option value={7}>7 derniers jours</option>
-              <option value={30}>30 derniers jours</option>
-            </select>
-          </label>
-        </div>
+      <PanneauConsole
+        titre="Accès API authentifiés"
+        description={`${donnees?.portee ?? "Les événements affichés proviennent uniquement des appels de site authentifiés."} Aucune clé, aucun secret, aucune empreinte réseau ni contenu envoyé par le client n’est affiché ici.`}>
 
         {donnees?.acces?.lignes.length ? (
           <>
@@ -247,7 +265,7 @@ export function AdminSecurite({
         ) : donnees && !donnees.acces ? (
           <p className="muted">Cette section n’est pas autorisée pour votre rôle.</p>
         ) : null}
-      </section>
+      </PanneauConsole>
     </div>
   );
 }

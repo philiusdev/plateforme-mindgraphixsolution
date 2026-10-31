@@ -10,11 +10,11 @@ import {
   FileMessages,
   Pagination,
   Squelette,
-  Statistique,
   TableauDonnees,
   type Ton,
 } from "@/components/ui";
 import styles from "./admin-billing.module.css";
+import { EnTeteConsole, GrilleKpi, KpiConsole } from "./admin/console-ui";
 import { AdminBillingFormules } from "./admin-billing-formules";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import { formaterMontant } from "@/lib/agency-shared-contract";
@@ -877,35 +877,45 @@ export function AdminBillingPanel({
   }
 
   return (
-    <section className="console-page">
+    <div className="console-page">
       <FileMessages messages={messages} onEffacer={oublier} />
 
-      <div className="metrics auto">
-        <Statistique
+      <EnTeteConsole
+        surtitre="Facturation"
+        titre="Abonnements et factures"
+        description="Un espace, une offre, une échéance. Les montants viennent de l’API et les compteurs portent sur toute la base, pas seulement sur la page affichée."
+      />
+
+      <GrilleKpi>
+        <KpiConsole
+          icone="facture"
+          ton="vert"
           libelle="Abonnements actifs"
           valeur={`${actifs.length} / ${espaces.length}`}
-          precision={`sur les espaces affichés · ${abonnements.filter((a) => a.status === "trialing").length} en essai`}
+          note={`sur les espaces affichés · ${abonnements.filter((a) => a.status === "trialing").length} en essai`}
         />
-        <Statistique
+        <KpiConsole
+          icone="eclair"
+          ton="bleu"
           libelle="Revenu mensuel"
           valeur={montant(billing.revenu_mensuel_cents, devise)}
-          precision="sur les espaces affichés, abonnements actifs uniquement"
+          note="sur les espaces affichés, abonnements actifs uniquement"
         />
-        <Statistique
+        <KpiConsole
+          icone="horloge"
+          ton="orange"
           libelle="En retard"
           valeur={String(enRetard.length)}
-          precision="abonnements à relancer, sur les espaces affichés"
-          ton="orange"
+          note="abonnements à relancer, sur les espaces affichés"
         />
-        <Statistique
+        <KpiConsole
+          icone="alerte"
+          ton="rouge"
           libelle="Impayé"
           valeur={montant(billing.total_impaye_cents, devise)}
-          /* Le total vient de `…_pagination.total`, jamais de la longueur de la
-             liste affichee : c'etait le defaut de valeur de cet ecran. */
-          precision={`${billing.factures_impayees_pagination.total.toLocaleString("fr-FR")} facture(s) en attente, sur toute la base`}
-          ton="rouge"
+          note={`${billing.factures_impayees_pagination.total.toLocaleString("fr-FR")} facture(s) en attente, sur toute la base`}
         />
-      </div>
+      </GrilleKpi>
 
       <article className="panel">
         <div className="panel-heading">
@@ -1523,6 +1533,6 @@ export function AdminBillingPanel({
         onConfirmer={() => void confirmerOperation()}
         onAnnuler={() => setOperation(null)}
       />
-    </section>
+    </div>
   );
 }

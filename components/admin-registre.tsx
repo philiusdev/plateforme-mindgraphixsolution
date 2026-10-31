@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   Badge,
@@ -9,7 +10,6 @@ import {
   EtatVide,
   FileMessages,
   Squelette,
-  Statistique,
   TableauDonnees,
   type ColonneTableau,
   type MessageBandeau,
@@ -19,6 +19,7 @@ import { ROLES_REGISTRE_DISPONIBLES } from "@/lib/roles-administration";
 
 import { exporterListeCsv } from "./admin/export-csv";
 import styles from "./admin-registre.module.css";
+import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
  * Registre des administrateurs de la plateforme.
@@ -212,6 +213,7 @@ function lireRegistre(corps: unknown): Registre | null {
 }
 
 export function AdminRegistre() {
+  const router = useRouter();
   const [registre, setRegistre] = useState<Registre | null>(null);
   const [chargement, setChargement] = useState(true);
   const [messages, setMessages] = useState<MessageBandeau[]>([]);
@@ -346,7 +348,7 @@ export function AdminRegistre() {
       if (estSoi) {
         setMessages((courants) => [{ id: Date.now(), ton: "vert", texte: "Votre compte a été retiré de la plateforme. Redirection vers la page de connexion..." }, ...courants]);
         setARetirer(null);
-        window.location.assign("/connexion");
+        router.replace("/connexion");
         return;
       }
       setMessages((courants) => [{ id: Date.now(), ton: "vert", texte: `${aRetirer.email} n’a plus accès à la plateforme.` }, ...courants]);
@@ -357,7 +359,7 @@ export function AdminRegistre() {
     } finally {
       setRetraitEnCours(false);
     }
-  }, [aRetirer, recharger, retraitEnCours, registre?.moi]);
+  }, [aRetirer, recharger, retraitEnCours, registre?.moi, router]);
 
   const changerRole = useCallback(async () => {
     if (!aChangerRole || changementRoleEnCours) return;
@@ -585,6 +587,12 @@ export function AdminRegistre() {
 
   return (
     <section className={styles.ecran} aria-labelledby={`${idFormulaire}-titre`}>
+      <EnTeteConsole
+        surtitre="Console · Paramètres et accès"
+        titre="Accès plateforme"
+        compteur={nombreFr(administrateurs.length)}
+        description="Les comptes qui peuvent administrer MindGraphixSolution. Le registre donne un accès immédiat : aucune inscription n’attend de validation."
+      />
       <FileMessages messages={messages} onEffacer={effacerMessage} />
 
       {alerte ? (
@@ -603,22 +611,32 @@ export function AdminRegistre() {
         </p>
       ) : null}
 
-      <div className={styles.stats}>
-        <Statistique libelle="Comptes au registre" valeur={nombreFr(administrateurs.length)} precision="tous niveaux" />
-        <Statistique
+      <GrilleKpi auto>
+        <KpiConsole icone="registre" ton="bleu" libelle="Comptes au registre" valeur={nombreFr(administrateurs.length)} note="tous niveaux" />
+        <KpiConsole
+          icone="securite"
+          ton={proprietaires <= 1 ? "rouge" : "vert"}
           libelle="Propriétaires"
           valeur={nombreFr(proprietaires)}
-          precision={proprietaires <= 1 ? "dernier compte : retrait et rétrogradation bloqués" : "protégés par ancienneté"}
-          ton={proprietaires <= 1 ? "rouge" : "neutre"}
+          note={proprietaires <= 1 ? "dernier compte : retrait et rétrogradation bloqués" : "protégés par ancienneté"}
         />
-      </div>
+        <KpiConsole
+          icone="users"
+          ton="neutre"
+          libelle="Comptes affichés"
+          valeur={nombreFr(administrateursFiltres.length)}
+          note={rechercheRegistre || roleFiltre ? "selon la recherche" : "tous les comptes"}
+        />
+      </GrilleKpi>
       <p className={styles.precision}>
         Un propriétaire peut retirer ou rétrograder uniquement les comptes inscrits à la même date ou après
         lui. Les comptes dont l’ancienneté ne peut pas être vérifiée restent protégés.
       </p>
 
+      <PanneauConsole
+        titre="Inscrire un compte"
+        description="L’inscription donne un accès immédiat : elle n’attend ni validation ni double inscription.">
       <form className={styles.ajout} onSubmit={ajouter}>
-        <h2 className={styles.titreSection}>Inscrire un compte</h2>
         <div className={styles.champsAjout}>
           <div className={styles.champ}>
             <label htmlFor={`${idFormulaire}-email`}>Adresse e-mail</label>
@@ -657,8 +675,9 @@ export function AdminRegistre() {
           donne un accès immédiat : elle n’attend ni validation ni double inscription.
         </p>
       </form>
+      </PanneauConsole>
 
-      <div className={styles.filtresRegistre}>
+      <BarreFiltres>
         <label className={styles.champFiltre} htmlFor={`${idFormulaire}-recherche-registre`}>
           Rechercher un compte
           <input
@@ -691,7 +710,7 @@ export function AdminRegistre() {
           onClick={exporterRegistre}>
           Exporter les résultats CSV ({administrateursFiltres.length})
         </button>
-      </div>
+      </BarreFiltres>
 
       {chargement && !registre ? (
         <Squelette lignes={4} colonnes={3} />

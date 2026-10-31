@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "../admin-dashboard.module.css";
 import { displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
+import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
 import { TAILLES_PAGE, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
@@ -247,33 +248,46 @@ export function PanneauAdmins({
 
   return (
     <section className="console-page">
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Accès clients</h2>
-            <p>
-              Vous ({adminEmail}) restez administrateur de tous les espaces, quoi que vous
-              retiriez d’ici. Les personnes nommées ici n’accèdent qu’à l’espace indiqué.
-              Chaque nomination ne vaut que pour l’espace sélectionné : « Administrateur »
-              donne accès à son administration, « Client » donne un accès client.
-            </p>
-          </div>
-        </div>
-        <p className="notice">
-          Le lien de connexion est envoyé automatiquement après la nomination. Le client doit
-          avoir une adresse de site HTTPS enregistrée pour recevoir son lien. Si l’envoi échoue,
-          l’accès reste attribué et un avertissement vous indique comment réessayer.
-        </p>
-      </article>
+      <EnTeteConsole
+        surtitre="Console · Accès clients"
+        titre="Accès clients"
+        compteur={nombre(pagination.total)}
+        description={
+          <>
+            Vous ({adminEmail}) restez administrateur de tous les espaces, quoi que vous
+            retiriez d’ici. Les personnes nommées ici n’accèdent qu’à l’espace indiqué :
+            « Administrateur » donne accès à son administration, « Client » donne un accès client.
+          </>
+        }
+      />
+      <GrilleKpi>
+        <KpiConsole icone="espaces" ton="bleu" libelle="Espaces affichés" valeur={nombre(espaces.length)} note={`sur ${nombre(pagination.total)} au total`} />
+        <KpiConsole
+          icone="users"
+          ton="vert"
+          libelle="Espace sélectionné"
+          valeur={espaceActif ? nombre(paginationMembres?.total ?? 0) : "—"}
+          note={espaceActif ? `${espaceActif.name} · membre(s)` : "aucun espace sélectionné"}
+        />
+        <KpiConsole
+          icone="securite"
+          ton={espaceActif?.status === "active" ? "vert" : "orange"}
+          libelle="État de l’espace"
+          valeur={espaceActif ? (espaceActif.status === "active" ? "Actif" : "Clôturé") : "—"}
+          note="les nominations ne rouvrent pas un espace suspendu"
+        />
+        <KpiConsole icone="check" ton="neutre" libelle="Droit proposé" valeur="2" note="Administrateur ou Client" />
+      </GrilleKpi>
+      <p className="notice">
+        Le lien de connexion est envoyé automatiquement après la nomination. Le client doit
+        avoir une adresse de site HTTPS enregistrée pour recevoir son lien. Si l’envoi échoue,
+        l’accès reste attribué et un avertissement vous indique comment réessayer.
+      </p>
 
       <div className="master-detail">
-        <section className="panel">
-          <h2>Espaces affichés</h2>
-          <p className="muted">
-            Choisissez un espace pour consulter ses membres et gérer ses accès. Un seul registre est
-            affiché à la fois, même lorsque la liste des boutiques grandit. Le total exact n’est demandé
-            que pour l’espace sélectionné ; le tableau n’affiche pas de comptes partiels.
-          </p>
+        <PanneauConsole
+          titre="Espaces affichés"
+          description="Choisissez un espace pour consulter ses membres et gérer ses accès. Un seul registre est affiché à la fois, même lorsque la liste des boutiques grandit. Le total exact n’est demandé que pour l’espace sélectionné ; le tableau n’affiche pas de comptes partiels.">
 
           {chargement ? (
             <Squelette lignes={6} colonnes={4} />
@@ -300,10 +314,10 @@ export function PanneauAdmins({
             onTaille={(taille) => onFiltres({ taille })}
             tailles={TAILLES_PAGE}
           />
-        </section>
+        </PanneauConsole>
 
         {espaceActif ? (
-          <section className="panel">
+          <PanneauConsole>
             <div className={styles.enteteEspace}>
               <div>
                 <h2>{espaceActif.name}</h2>
@@ -474,7 +488,7 @@ export function PanneauAdmins({
               </select>
               <button type="submit" disabled={busy}>Nommer</button>
             </form>
-          </section>
+          </PanneauConsole>
         ) : null}
       </div>
     </section>

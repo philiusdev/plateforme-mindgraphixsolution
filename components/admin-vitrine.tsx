@@ -27,6 +27,7 @@ import {
 
 import { useFileMessages } from "./admin/etats";
 import styles from "./admin-vitrine.module.css";
+import { EnTeteConsole } from "./admin/console-ui";
 
 /**
  * Contenu public de la vitrine MGS.
@@ -1376,24 +1377,35 @@ export function AdminVitrine() {
   }
 
   return (
-    <section className={`${styles.conteneur} panel`} aria-labelledby="vitrine-titre">
+    <div className="console-page">
+      <EnTeteConsole
+        surtitre="Console · Agence"
+        titre="Vitrine"
+        description="Modifiez les textes, coordonnées, services, tarifs, projets, équipe, questions, navigation et pied de page. Les pages légales restent inchangées ; les formules facturées viennent de l’onglet Facturation."
+        actions={
+          <>
+            <a className="button-secondary" href={URL_PUBLIQUE} target="_blank" rel="noopener noreferrer">
+              Ouvrir le site
+            </a>
+            <button
+              className="ui-bouton-fantome"
+              type="button"
+              onClick={() => void charger()}
+              disabled={chargement || enregistrement}>
+              {chargement ? "Lecture…" : "Recharger"}
+            </button>
+          </>
+        }
+      />
+      <section className={`${styles.conteneur} panel`} aria-labelledby="vitrine-titre">
       <header className="panel-heading">
         <div>
           <p className="eyebrow">SITE PUBLIC</p>
           <h2 id="vitrine-titre">Contenu de la vitrine</h2>
           <p>
-            Modifiez les textes, coordonnées, services, tarifs, projets, équipe, questions,
-            navigation et pied de page. Les pages légales restent inchangées ; les formules
-            facturées viennent de l’onglet Facturation.
+            Le contenu publié est récupéré par le site public sous 30 secondes. Enregistrez
+            lorsque le brouillon vous convient.
           </p>
-        </div>
-        <div className={styles.actions}>
-          <a className="button-secondary" href={URL_PUBLIQUE} target="_blank" rel="noopener noreferrer">
-            Ouvrir le site
-          </a>
-          <button type="button" onClick={() => void charger()} disabled={chargement || enregistrement}>
-            {chargement ? "Lecture…" : "Recharger"}
-          </button>
         </div>
       </header>
 
@@ -1431,6 +1443,7 @@ export function AdminVitrine() {
           maj={maj}
         />
       ) : null}
-    </section>
+      </section>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, EtatVide, Pagination, type Ton } from "@/components/ui";
 import styles from "./admin-activite-clients.module.css";
 import { exporterListeCsv } from "./admin/export-csv";
+import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
  * Historique des achats et changements metier, distinct du journal de la console MGS.
@@ -374,17 +375,52 @@ export function AdminActiviteClients() {
 
   return (
     <section className="console-page">
-    <article className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Activité des clients</h2>
-          <p>
-            Achats, connexions et actions métier enregistrés sur les boutiques. Les
-            indicateurs suivent la boutique sélectionnée, mais pas la recherche textuelle.
-          </p>
-        </div>
-      </div>
-
+      <EnTeteConsole
+        surtitre="Console · Activité et journal"
+        titre="Activité des clients"
+        compteur={resultat ? resultat.pagination.total : undefined}
+        description="Achats, connexions et actions métier enregistrés sur les boutiques. Les indicateurs suivent la boutique sélectionnée, mais pas la recherche textuelle."
+      />
+      <GrilleKpi auto>
+        <KpiConsole
+          icone="activite"
+          ton="bleu"
+          libelle="Actions enregistrées"
+          valeur={resultat ? resultat.statistiques.actions.toLocaleString("fr-FR") : "—"}
+          note={resultat ? `${resultat.statistiques.periode_jours} derniers jours` : "lecture en cours"}
+        />
+        <KpiConsole
+          icone="users"
+          ton="vert"
+          libelle="Clients identifiés"
+          valeur={resultat ? resultat.statistiques.clients.toLocaleString("fr-FR") : "—"}
+          note="sur la période"
+        />
+        <KpiConsole
+          icone="boutique"
+          ton="orange"
+          libelle="Commandes créées"
+          valeur={resultat ? resultat.statistiques.commandes.toLocaleString("fr-FR") : "—"}
+          note="tous statuts confondus"
+        />
+        <KpiConsole
+          icone="facture"
+          ton="neutre"
+          libelle="Montant des commandes"
+          valeur={resultat ? montantLisible(resultat.statistiques.montant) : "—"}
+          note="créées sur la période"
+        />
+        <KpiConsole
+          icone="espaces"
+          ton="neutre"
+          libelle="Boutiques actives"
+          valeur={resultat ? resultat.statistiques.boutiques_actives.toLocaleString("fr-FR") : "—"}
+          note="avec au moins une action"
+        />
+      </GrilleKpi>
+    <PanneauConsole
+      titre="Flux d’activité"
+      description="Connexions, achats et actions métier relayés par les connecteurs de chaque boutique.">
       <div className="notice warning" role="note">
         <strong>La couverture dépend du déploiement des connecteurs.</strong>{" "}
         Ce tableau reçoit uniquement les événements relayés après déploiement du connecteur source et application de la
@@ -468,38 +504,12 @@ export function AdminActiviteClients() {
       </div>
 
       {resultat ? (
-        <>
-          <p className="muted">
-            Chiffres sur les {resultat.statistiques.periode_jours} derniers jours
-            {tenantId ? " pour la boutique sélectionnée." : " pour toutes les boutiques."}
-          </p>
-          <dl className="metrics auto" aria-label={`Chiffres d’activité sur ${resultat.statistiques.periode_jours} jours`}>
-            <div className="commerce-card">
-              <dt>Actions enregistrées</dt>
-              <dd>{resultat.statistiques.actions.toLocaleString("fr-FR")}</dd>
-            </div>
-            <div className="commerce-card">
-              <dt>Clients identifiés</dt>
-              <dd>{resultat.statistiques.clients.toLocaleString("fr-FR")}</dd>
-            </div>
-            <div className="commerce-card">
-              <dt>Commandes créées</dt>
-              <dd>{resultat.statistiques.commandes.toLocaleString("fr-FR")}</dd>
-            </div>
-            <div className="commerce-card">
-              <dt>Montant des commandes créées</dt>
-              <dd>{montantLisible(resultat.statistiques.montant)}</dd>
-            </div>
-            <div className="commerce-card">
-              <dt>Boutiques avec activité</dt>
-              <dd>{resultat.statistiques.boutiques_actives.toLocaleString("fr-FR")}</dd>
-            </div>
-          </dl>
-          <p className="muted">
-            Commandes et montants incluent toutes les commandes créées sur la période,
-            quel que soit leur statut de paiement ou de livraison.
-          </p>
-        </>
+        <p className="muted">
+          Chiffres sur les {resultat.statistiques.periode_jours} derniers jours
+          {tenantId ? " pour la boutique sélectionnée." : " pour toutes les boutiques."} Commandes et
+          montants incluent toutes les commandes créées sur la période, quel que soit leur statut de
+          paiement ou de livraison.
+        </p>
       ) : null}
 
       {erreurActuelle ? <p className="notice error" role="alert">{erreurActuelle}</p> : null}
@@ -611,7 +621,7 @@ export function AdminActiviteClients() {
           />
         </div>
       ) : null}
-    </article>
+    </PanneauConsole>
     </section>
   );
 }
