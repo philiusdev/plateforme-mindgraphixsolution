@@ -73,5 +73,5 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   assert.equal(construireParametres({ ...filtres, sites: { ...filtres.sites, archive: "actifs" } }).get("sites_archive"), "actifs");
   assert.match(panneauSites, /Rechercher un site/);
   assert.match(panneauSites, /onChangerArchive\(site, action\)/);
-  assert.match(panneauSites, /Restaurer le site/);
+  assert.match(panneauSites, /Réactiver le site/);
 });

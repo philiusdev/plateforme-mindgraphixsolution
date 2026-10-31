@@ -375,13 +375,22 @@ export function PanneauSites({
 
   function confirmerArchivage(site: Site) {
     const action = site.archived_at ? "restaurer" : "archiver";
+    const urlPubliqueSansProjet = Boolean(site.url && !site.deploiement?.vercel_project_id);
     confirmer({
-      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Restaurer « ${site.name} » ?`,
+      titre: action === "archiver" ? `Désactiver « ${site.name} » ?` : `Réactiver « ${site.name} » ?`,
       description:
         action === "archiver"
-          ? "Le site sera retiré de la vue active, sans supprimer son historique, son dépôt GitHub ni son projet Vercel. Vous pourrez le restaurer plus tard."
-          : "Le site réapparaîtra dans la vue active. Ses ressources et son historique sont conservés.",
-      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Restaurer le site",
+          ? urlPubliqueSansProjet
+            ? "Ce site a une adresse publique sans projet Vercel relié. Il faut relier son projet avant de pouvoir garantir sa désactivation."
+            : site.deploiement?.vercel_project_id
+              ? "Le site deviendra inaccessible au public sur toutes ses URL Vercel et ses appels à la plateforme seront refusés. La configuration Vercel d’origine sera enregistrée pour la réactivation. Le dépôt, le projet et les données restent conservés."
+              : "Les appels à la plateforme seront refusés. Aucun projet ou URL publique n’est relié à ce site. Son historique et ses données restent conservés."
+          : site.public_access_disabled
+            ? "Le site réapparaîtra dans la vue active et la protection Vercel précédente sera rétablie. Le dépôt, le projet et les données n’ont pas été supprimés."
+            : site.url || site.deploiement?.vercel_project_id
+              ? "Cette ancienne archive n’a pas enregistré la protection publique Vercel. L’accès à la plateforme sera rétabli, mais la disponibilité publique dépend de la configuration Vercel existante."
+              : "Le site réapparaîtra dans la vue active. Ses ressources et son historique sont conservés.",
+      libelleConfirmer: action === "archiver" ? "Désactiver le site" : "Réactiver le site",
       action: () => changerArchivage(site, action),
     });
   }
@@ -433,12 +442,18 @@ export function PanneauSites({
   const peutGererClients = roleAutorisePermission(role, "clients.manage");
 
   const totalSites = pagination.total || sites.length;
-  const sitesSains = sites.filter((site) => site.joignable === "joignable").length;
+  const sitesSains = sites.filter((site) => !site.archived_at && site.joignable === "joignable").length;
+  const sitesDesactives = sites.filter((site) => Boolean(site.archived_at)).length;
+  const sitesActifs = sites.filter((site) => !site.archived_at).length;
+  const sitesPublicsAverifier = sites.filter(
+    (site) => Boolean(site.archived_at && !site.public_access_disabled && (site.url || site.deploiement?.vercel_project_id)),
+  ).length;
+  const sitesPublicsDesactives = sites.filter((site) => Boolean(site.archived_at && site.public_access_disabled)).length;
   const sitesAutomatises = sites.filter(
     (site) => Boolean(site.deploiement?.vercel_project_id && site.deploiement?.github_repository),
   ).length;
   const totalEspaces = paginationEspaces.total || espaces.length;
-  const tauxEnService = sites.length > 0 ? Math.round((sitesSains / sites.length) * 100) : 0;
+  const tauxEnService = sitesActifs > 0 ? Math.round((sitesSains / sitesActifs) * 100) : 0;
   const filtresActifs =
     (filtres.saisie ? 1 : 0) + (filtres.etat ? 1 : 0) + (filtres.archive !== "actifs" ? 1 : 0);
 
@@ -514,10 +529,16 @@ export function PanneauSites({
                 <Icone nom="check" taille={17} />
               </div>
               <div className={styles.kpiContenu}>
-                <span className={styles.kpiEntete}>En service</span>
-                <strong className={styles.kpiValeur}>{sitesSains}</strong>
+                <span className={styles.kpiEntete}>
+                  {filtres.archive === "archives" ? "Sites désactivés" : "En service"}
+                </span>
+                <strong className={styles.kpiValeur}>
+                  {filtres.archive === "archives" ? sitesDesactives : sitesSains}
+                </strong>
                 <span className={styles.kpiNote}>
-                  {sites.length > 0 ? `${tauxEnService}% de la page actuelle` : "Prêts à déployer"}
+                  {filtres.archive === "archives"
+                    ? `${sitesDesactives} sur cette page · ${sitesPublicsDesactives} accès publics coupés${sitesPublicsAverifier ? ` · ${sitesPublicsAverifier} anciennes archives à vérifier` : ""}`
+                    : sites.length > 0 ? `${tauxEnService}% de la page actuelle` : "Prêts à déployer"}
                 </span>
               </div>
             </div>
@@ -776,7 +797,12 @@ export function PanneauSites({
                                 </span>
                                 {site.archived_at && (
                                   <span className={styles.noteArchive}>
-                                    Archivé le {displayDateSeule(site.archived_at)}
+                                    {site.public_access_disabled
+                                      ? "Public désactivé · "
+                                      : site.url || site.deploiement?.vercel_project_id
+                                        ? "Ancienne archive · public à vérifier · "
+                                        : "Désactivé · "}
+                                    {displayDateSeule(site.archived_at)}
                                   </span>
                                 )}
                               </div>
@@ -819,17 +845,26 @@ export function PanneauSites({
                           <td data-label="URL / Domaine" className={styles.celluleUrl}>
                             {site.url && urlSite ? (
                               <div className={styles.urlBloc}>
-                                <div className={styles.urlLigne}>
-                                  <a
-                                    href={urlSite}
-                                    target="_blank"
-                                    rel="noreferrer noopener"
-                                    className={styles.lienSite}>
+                                {site.archived_at ? (
+                                  <span className={styles.valeurAbsente}>
                                     {site.url.replace(/^https?:\/\//, "")}
-                                    <Icone nom="fleche-externe" taille={12} />
-                                  </a>
-                                  <BoutonCopie texte={urlSite} libelle="Copier" />
-                                </div>
+                                    {site.public_access_disabled
+                                      ? " · accès public désactivé"
+                                      : " · accès public à vérifier"}
+                                  </span>
+                                ) : (
+                                  <div className={styles.urlLigne}>
+                                    <a
+                                      href={urlSite}
+                                      target="_blank"
+                                      rel="noreferrer noopener"
+                                      className={styles.lienSite}>
+                                      {site.url.replace(/^https?:\/\//, "")}
+                                      <Icone nom="fleche-externe" taille={12} />
+                                    </a>
+                                    <BoutonCopie texte={urlSite} libelle="Copier" />
+                                  </div>
+                                )}
                                 <div className={styles.domaineMeta}>
                                   {badgeExpirationDomaine(site.domain_expires_at)}
                                   <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
@@ -867,7 +902,7 @@ export function PanneauSites({
 
                           <td data-label="Actions" className={styles.celluleActions}>
                             <div className={styles.actionsGroupe}>
-                              {urlSite && (
+                              {urlSite && !site.archived_at && (
                                 <a
                                   href={urlSite}
                                   target="_blank"
@@ -1014,13 +1049,16 @@ export function PanneauSites({
                                   className={`${styles.menuItem} ${styles.menuItemDanger}`}
                                   type="button"
                                   role="menuitem"
-                                  disabled={actionEnCours === site.id}
+                                  disabled={actionEnCours === site.id || (!site.archived_at && Boolean(site.url && !site.deploiement?.vercel_project_id))}
+                                  title={!site.archived_at && site.url && !site.deploiement?.vercel_project_id
+                                    ? "Reliez le projet Vercel avant de désactiver son adresse publique."
+                                    : undefined}
                                   onClick={() => {
                                     setMenuOuvertId(null);
                                     confirmerArchivage(site);
                                   }}>
                                   <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
-                                  {site.archived_at ? "Restaurer le site" : "Archiver le site"}
+                                  {site.archived_at ? "Réactiver le site" : "Désactiver le site"}
                                 </button>
 
                               </div>

@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import {
+  lireProtectionVercel,
+  protectionVercelIdentique,
+  PROTECTION_VERCEL_TOUT,
+} from "../lib/site-public-access.ts";
+
+const route = readFileSync(new URL("../app/api/admin/sites/archive/route.ts", import.meta.url), "utf8");
+const migration = readFileSync(
+  new URL("../supabase/migrations/202610310001_desactivation_publique_archive_site.sql", import.meta.url),
+  "utf8",
+);
+const demande = readFileSync(new URL("../components/admin/panneau-demandes.tsx", import.meta.url), "utf8");
+const panneauSites = readFileSync(new URL("../components/admin/tableau-sites.tsx", import.meta.url), "utf8");
+
+test("la protection Vercel existante se lit sans inventer de réglage", () => {
+  assert.deepEqual(lireProtectionVercel(null), { valide: true, protection: null });
+  assert.deepEqual(lireProtectionVercel({ deploymentType: "preview" }), {
+    valide: true,
+    protection: { deploymentType: "preview" },
+  });
+  assert.deepEqual(lireProtectionVercel({ deploymentType: "unknown" }), { valide: false });
+  assert.deepEqual(lireProtectionVercel("all"), { valide: false });
+});
+
+test("la politique de fermeture protège tous les déploiements et permet le retour exact", () => {
+  assert.deepEqual(PROTECTION_VERCEL_TOUT, { deploymentType: "all" });
+  assert.equal(protectionVercelIdentique({ deploymentType: "all" }, PROTECTION_VERCEL_TOUT), true);
+  assert.equal(protectionVercelIdentique(null, PROTECTION_VERCEL_TOUT), false);
+  assert.match(route, /ssoProtection: protection/);
+  assert.match(route, /PROTECTION_VERCEL_TOUT/);
+  assert.match(route, /archive_vercel_sso_protection: protectionAvant/);
+  assert.match(route, /retablirProtectionApresEchec/);
+  assert.match(migration, /archive_vercel_sso_protection jsonb/);
+  assert.match(migration, /archive_vercel_protection_saved boolean not null default false/);
+  assert.match(migration, /'total_sites', \(select count\(\*\) from public\.sites where archived_at is null\)/);
+  assert.match(migration, /'live_sites', \(select count\(\*\) from public\.sites where archived_at is null and reachable is true\)/);
+  assert.match(migration, /'unreachable_sites', \(select count\(\*\) from public\.sites where archived_at is null and reachable is false\)/);
+});
+
+test("les modifications Vercel sont limitées aux rôles autorisés et vérifiées avant confirmation", () => {
+  assert.match(route, /requirePlatformPermission\(request, "sites\.manage"\)/);
+  assert.match(route, /roleAutorisePermission\(authorization\.role, "vercel\.deploy"\)/);
+  assert.match(route, /await reglerProtectionVercel\(projectId, token, PROTECTION_VERCEL_TOUT\)/);
+  assert.match(route, /if \(!protectionVercelIdentique\(verifiee, protection\)\)/);
+  assert.doesNotMatch(route, /\.delete\(/);
+  assert.match(panneauSites, /Désactiver le site/);
+});
+
+test("l’archive d’une demande ne coupe pas le site client", () => {
+  assert.match(demande, /sans la supprimer ni désactiver le site client/);
+});
