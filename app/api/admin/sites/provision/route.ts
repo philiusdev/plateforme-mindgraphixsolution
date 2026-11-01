@@ -15,6 +15,7 @@ import {
   configurationPrete,
   creerProjet,
   verifierConfigurationProvisionnement,
+  verifierDisponibiliteNom,
   type ProjetCree,
 } from "../deploy/route";
 
@@ -156,6 +157,27 @@ export async function POST(request: Request) {
       await verifierConfigurationProvisionnement(config);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Les accès GitHub et Vercel ne peuvent pas être vérifiés.";
+      return NextResponse.json({ error: message }, { status: 503 });
+    }
+
+    // Controle avant toute ecriture : un nom deja pris creait auparavant un site
+    // sans depot, signale seulement apres l'echec de la generation GitHub.
+    try {
+      const disponibilite = await verifierDisponibiliteNom(config, input.site_name);
+      if (!disponibilite.disponible) {
+        return NextResponse.json(
+          {
+            error: disponibilite.message,
+            code: "NOM_DEJA_UTILISE",
+            suggestions: disponibilite.suggestions,
+          },
+          { status: 409 },
+        );
+      }
+    } catch (cause) {
+      const message = cause instanceof Error
+        ? cause.message
+        : "La disponibilité du nom du site n’a pas pu être vérifiée.";
       return NextResponse.json({ error: message }, { status: 503 });
     }
   }

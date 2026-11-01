@@ -85,6 +85,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const [verificationEtat, setVerificationEtat] = useState(false);
   const [derniereVerification, setDerniereVerification] = useState<Date | null>(null);
   const [erreurVerification, setErreurVerification] = useState<string | null>(null);
+  const [suggestionsNom, setSuggestionsNom] = useState<string[]>([]);
   const [secondesEcoulees, setSecondesEcoulees] = useState(0);
   const [copied, setCopied] = useState(false);
   const plansEnCours = formulaireOuvert && !plansChargees && !erreurPlans;
@@ -258,6 +259,20 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
     setSlug(slugifierSite(value));
   }
 
+  /**
+   * Reprend un nom propose par le serveur quand le nom choisi est deja pris.
+   *
+   * Le nom du projet pilote le depot GitHub, le projet Vercel et l'adresse
+   * publique : on met donc aussi l'identifiant client a jour, sauf s'il a ete
+   * personnalise a la main.
+   */
+  function reprendreNom(suggestion: string) {
+    setSiteName(suggestion);
+    if (!identifiantClientPersonnalise) setSlug(slugifierSite(suggestion));
+    setError(null);
+    setSuggestionsNom([]);
+  }
+
   function regenererIdentifiantClient() {
     setIdentifiantClientPersonnalise(false);
     setSlug(slugifierSite(name));
@@ -323,6 +338,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
     setDeploiementDemande(automatisationDemandee);
     setBusy(true);
     setError(null);
+    setSuggestionsNom([]);
     setAvertissement(null);
     setEtatDeploiement(null);
     setDerniereVerification(null);
@@ -348,6 +364,11 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
 
       const data = await response.json().catch(() => null);
       if (!response.ok) {
+        setSuggestionsNom(
+          Array.isArray(data?.suggestions)
+            ? data.suggestions.filter((valeur: unknown): valeur is string => typeof valeur === "string")
+            : [],
+        );
         throw new Error(typeof data?.error === "string" ? data.error : "Le provisionnement a échoué.");
       }
 
@@ -432,6 +453,20 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
         {/* Corps du modal */}
         <div className={styles.modalCorps}>
           {error && <div className="notice warning" role="alert">{error}</div>}
+          {suggestionsNom.length > 0 && (
+            <div className="notice" role="status">
+              Reprendre un nom disponible :{" "}
+              {suggestionsNom.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  className="text-button"
+                  onClick={() => reprendreNom(suggestion)}>
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
           {avertissement && <div className="notice warning" role="status">{avertissement}</div>}
           {plansEnCours && (
             <p className="muted" role="status">Chargement du catalogue des forfaits…</p>

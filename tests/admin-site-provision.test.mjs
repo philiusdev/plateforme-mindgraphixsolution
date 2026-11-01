@@ -96,6 +96,22 @@ test("les ressources existantes ne sont reprises que si la base les associe au m
   assert.ok(verificationProjet < miseAJourVariables);
 });
 
+test("un nom deja pris est signale avant toute creation", () => {
+  assert.match(routeDeploy, /export async function verifierDisponibiliteNom/);
+  assert.match(routeDeploy, /proposerNomsLibres/);
+  assert.match(routeDeploy, /githubRequestOptionnel<\{ full_name\?: string \}>\(`\/repos\/\$\{repo\}`/);
+  assert.match(routeProvision, /await verifierDisponibiliteNom\(config, input\.site_name\)/);
+  const verificationNom = routeProvision.indexOf("await verifierDisponibiliteNom(config, input.site_name)");
+  const creation = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
+  assert.notEqual(verificationNom, -1);
+  assert.notEqual(creation, -1);
+  assert.ok(verificationNom < creation, "le nom doit etre verifie avant toute ecriture en base");
+  assert.match(routeProvision, /code: "NOM_DEJA_UTILISE"/);
+  assert.match(routeProvision, /suggestions: disponibilite\.suggestions/);
+  assert.match(interfaceProvision, /setSuggestionsNom/);
+  assert.match(interfaceProvision, /reprendreNom/);
+});
+
 test("le nettoyage d’un provisionnement échoué supprime les sites avant l’espace", () => {
   const debut = routeProvision.indexOf("async function supprimerEspaceIncomplet");
   const fin = routeProvision.indexOf("export async function GET");

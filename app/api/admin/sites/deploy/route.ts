@@ -335,6 +335,60 @@ export async function verifierConfigurationProvisionnement(config: Configuration
   ]);
 }
 
+export type DisponibiliteNomProjet =
+  | { disponible: true; nom: string; repo: string }
+  | { disponible: false; nom: string; repo: string; suggestions: string[]; message: string };
+
+/**
+ * Verifie qu'un nom de site produit encore un depot et un projet libres.
+ *
+ * Appelee avant la creation en base : sans ce controle, un nom deja pris sur
+ * GitHub laissait un site provisionne sans depot, decouvert seulement apres
+ * l'echec de la generation. Le nom libre n'est jamais garanti (la creation
+ * reste une course), mais l'utilisateur est prevenu avant toute ecriture et
+ * recoit des variantes deja verifiees.
+ */
+export async function verifierDisponibiliteNom(
+  config: ConfigurationPrete,
+  siteName: string,
+): Promise<DisponibiliteNomProjet> {
+  const nom = nomProjetSite(siteName);
+  if (!nom) {
+    throw new Error("Le nom public du site doit contenir au moins une lettre ou un chiffre.");
+  }
+  const repo = `${config.githubOwner}/${nom}`;
+  const [depot, projet] = await Promise.all([
+    githubRequestOptionnel<{ full_name?: string }>(`/repos/${repo}`, config.githubToken),
+    projetVercelOptionnel(config, nom),
+  ]);
+  if (!depot && !projet) return { disponible: true, nom, repo };
+
+  const conflits = [
+    depot ? `le dépôt GitHub « ${repo} »` : null,
+    projet ? `le projet Vercel « ${nom} »` : null,
+  ].filter((valeur): valeur is string => Boolean(valeur));
+  const suggestions = await proposerNomsLibres(config, nom);
+  const message = [
+    `${conflits.join(" et ")} ${conflits.length > 1 ? "existent" : "existe"} déjà.`,
+    "Rien n’a été créé : choisissez un autre nom de site, ou supprimez/renommez la ressource existante.",
+  ].join(" ");
+  return { disponible: false, nom, repo, suggestions, message };
+}
+
+/** Trois variantes au plus, verifiees des deux cotes avant d'etre proposees. */
+async function proposerNomsLibres(config: ConfigurationPrete, base: string): Promise<string[]> {
+  const libres: string[] = [];
+  for (let suffixe = 2; suffixe <= 6 && libres.length < 3; suffixe += 1) {
+    const candidat = `${base.slice(0, 49 - String(suffixe).length)}-${suffixe}`;
+    const [depot, projet] = await Promise.all([
+      githubRequestOptionnel(`/repos/${config.githubOwner}/${candidat}`, config.githubToken),
+      projetVercelOptionnel(config, candidat),
+    ]);
+    if (!depot && !projet) libres.push(candidat);
+  }
+  return libres;
+}
+
 /**
  * Le site et son espace, lus sans passer par la table des identifiants.
  *
