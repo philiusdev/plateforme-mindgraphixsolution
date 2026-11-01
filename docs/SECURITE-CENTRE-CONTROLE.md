@@ -32,6 +32,33 @@ plateforme entière. Les défenses ci-dessous partent de ce constat.
 | Escalade persistante | le registre des administrateurs exige cette confirmation | `app/api/admin/registre/route.ts` |
 | Fuite de secret | inventaire sans valeur, fichiers `.env`/credentials refusés, motifs masqués | `lib/secret-inventory.ts`, `lib/github-source-safety.ts` |
 | Traçabilité | journal d'audit pour les écritures, y compris devis, factures et encaissements | `lib/admin-journal.ts` |
+| Force brute sur le code à 8 chiffres | 5 essais par adresse et 20 par IP sur 15 minutes, compteur en base, remis à zéro après une preuve réussie | `lib/admin-rate-limit.ts`, `supabase/migrations/202611010001_*` |
+| Énumération des administrateurs | réponse identique pour une adresse connue et inconnue ; le registre n'est lu qu'après vérification du code ou du lien | `app/api/admin/connexion/route.ts`, `app/api/admin/session/route.ts` |
+| Réponse de console conservée sur un poste partagé | `Cache-Control: no-store` sur toutes les routes `/api/admin` et `/connexion`, `Clear-Site-Data` à la déconnexion | `next.config.ts`, `app/api/admin/deconnexion/route.ts` |
+| Lecture d'une réponse de console par un autre site | `Cross-Origin-Resource-Policy: same-origin` | `next.config.ts` |
+
+### Limitation des tentatives de connexion
+
+Supabase Auth applique ses propres limites, mais elles appartiennent au
+prestataire : elles peuvent changer, être relevées pour un autre usage, et ne
+couvrent pas un chemin d'appel ajouté plus tard. La console tient donc son
+propre compteur, en base pour compter juste derrière plusieurs instances
+serverless.
+
+- **Fenêtre de 15 minutes.** 5 essais par adresse et par action, 20 par IP.
+  Le refus est un `429` avec `Retry-After: 900`, identique pour une adresse
+  connue et inconnue.
+- **Aucune adresse en clair.** Seules des empreintes HMAC-SHA-256 sont
+  écrites, avec la clé de service comme secret ; les lignes expirent au bout
+  d'un jour.
+- **Remise à zéro sur preuve, pas sur envoi.** Un envoi de lien réussi ne
+  remet pas le compteur à zéro — sinon l'attaquant le remettrait lui-même à
+  chaque envoi. Seule une vérification de code ou de lien réussie efface les
+  essais de l'adresse.
+- **Panne du compteur, pas panne de connexion.** Si la table ou la fonction
+  manque, la connexion continue et l'incident est journalisé sans adresse :
+  refuser tout le monde à cause d'un compteur secondaire serait pire que le
+  risque couvert.
 
 ## 3. Confirmation récente (« step-up »)
 
@@ -64,7 +91,7 @@ Ce que cette garde ne fait pas :
 
 - elle ne remplace pas la CSP : entre deux confirmations, une injection de
   script agit avec la session de l'administrateur (voir §4) ;
-- elle ne protège pas les actions encore hors périmètre (voir §5) ;
+- elle ne protège pas les actions encore hors périmètre (voir §6) ;
 - elle ne vérifie pas la force du code : c'est Supabase Auth qui le borne et le
   limite dans le temps.
 
@@ -102,8 +129,9 @@ Le nonce de l'en-tête et celui du HTML doivent être identiques.
 npm run lint
 npx tsc --noEmit
 node --experimental-strip-types --test tests/admin-step-up.test.mjs \
-  tests/admin-site-code.test.mjs tests/csp-nonce.test.mjs \
-  tests/admin-money-audit.test.mjs tests/secret-inventory.test.mjs
+  tests/admin-rate-limit.test.mjs tests/admin-site-code.test.mjs \
+  tests/csp-nonce.test.mjs tests/admin-money-audit.test.mjs \
+  tests/secret-inventory.test.mjs
 ```
 
 `tests/admin-step-up.test.mjs` garde trois propriétés : le refus reste un
@@ -113,6 +141,9 @@ sensible — y compris les décisions d'argent — appelle la garde.
 d'`unsafe-inline` pour les scripts et la transmission du nonce au script inline.
 `tests/admin-money-audit.test.mjs` vérifie que la chaîne devis → contrat →
 facture journalise chaque acte après sa réussite, jamais avant.
+`tests/admin-rate-limit.test.mjs` verrouille l'atomicité du compteur, l'absence
+d'adresse en clair dans la migration et les en-têtes qui empêchent la relecture
+d'une réponse de console après déconnexion.
 
 ## 6. Travaux restants, par ordre d'impact
 
