@@ -36,6 +36,24 @@ plateforme entière. Les défenses ci-dessous partent de ce constat.
 | Énumération des administrateurs | réponse identique pour une adresse connue et inconnue ; le registre n'est lu qu'après vérification du code ou du lien | `app/api/admin/connexion/route.ts`, `app/api/admin/session/route.ts` |
 | Réponse de console conservée sur un poste partagé | `Cache-Control: no-store` sur toutes les routes `/api/admin` et `/connexion`, `Clear-Site-Data` à la déconnexion | `next.config.ts`, `app/api/admin/deconnexion/route.ts` |
 | Lecture d'une réponse de console par un autre site | `Cross-Origin-Resource-Policy: same-origin` | `next.config.ts` |
+| Session laissée ouverte sur un poste | expiration après 30 minutes sans appel autorisé, preuve signée et liée à l'adresse | `lib/admin-session-idle.ts`, `lib/platform-admin-auth.ts` |
+
+### Expiration d'inactivité
+
+Une session Supabase peut rester valide des semaines. La console la refuse
+après **30 minutes sans appel autorisé**. Le cookie `mgs-admin-activite` porte
+un horodatage signé par HMAC et l'adresse connectée : un cookie volé ne peut
+être ni prolongé ni présenté avec une autre identité. La garde
+(`requirePlatformAdmin`) vérifie la fraîcheur après l'identité et avant la
+lecture du registre, puis repousse l'échéance à chaque appel autorisé. La page
+d'accueil applique la même règle, sinon elle afficherait un écran dont les
+données seraient refusées.
+
+Quand l'échéance est dépassée, la réponse est `401` et les cookies de session
+Supabase sont effacés : il faut une nouvelle preuve d'identité (code ou lien),
+pas seulement recharger la page. C'est un délai glissant : une console utilisée
+en continu ne se ferme pas au bout de 30 minutes, elle se ferme après 30
+minutes de silence.
 
 ### Limitation des tentatives de connexion
 
@@ -129,9 +147,9 @@ Le nonce de l'en-tête et celui du HTML doivent être identiques.
 npm run lint
 npx tsc --noEmit
 node --experimental-strip-types --test tests/admin-step-up.test.mjs \
-  tests/admin-rate-limit.test.mjs tests/admin-site-code.test.mjs \
-  tests/csp-nonce.test.mjs tests/admin-money-audit.test.mjs \
-  tests/secret-inventory.test.mjs
+  tests/admin-rate-limit.test.mjs tests/admin-session-idle.test.mjs \
+  tests/admin-site-code.test.mjs tests/csp-nonce.test.mjs \
+  tests/admin-money-audit.test.mjs tests/secret-inventory.test.mjs
 ```
 
 `tests/admin-step-up.test.mjs` garde trois propriétés : le refus reste un
@@ -144,12 +162,12 @@ facture journalise chaque acte après sa réussite, jamais avant.
 `tests/admin-rate-limit.test.mjs` verrouille l'atomicité du compteur, l'absence
 d'adresse en clair dans la migration et les en-têtes qui empêchent la relecture
 d'une réponse de console après déconnexion.
+`tests/admin-session-idle.test.mjs` vérifie qu'une preuve d'activité ne peut
+être ni prolongée ni réutilisée avec une autre adresse, que la garde et l'écran
+appliquent la même échéance, et que la déconnexion l'efface.
 
 ## 6. Travaux restants, par ordre d'impact
 
-1. **Expiration d'inactivité.** Une session ouverte sur un poste laissé sans
-   surveillance reste valide. Une limite serveur (par exemple 30 minutes) est
-   plus sûre qu'un simple minuteur d'interface.
-2. **2FA ou clé d'accès.** Le lien magique et le code à 8 chiffres protègent
+1. **2FA ou clé d'accès.** Le lien magique et le code à 8 chiffres protègent
    l'entrée ; ils ne distinguent pas un poste de confiance d'un autre. WebAuthn
    réduirait la fenêtre de phishing.
