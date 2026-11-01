@@ -12,6 +12,7 @@ import {
 } from "@/lib/agency-shared-contract";
 import { premierMessage, texteSaisi } from "@/lib/agency-validation";
 import { journaliserAction } from "@/lib/admin-journal";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -516,6 +517,13 @@ export async function PATCH(request: Request) {
     console.error("[mgs-agence-formules] Écriture sans acteur identifiable.");
     return refus(503, "Écriture impossible : votre compte administrateur n’est plus identifiable.");
   }
+
+  // Un tarif est une decision d'argent : creer, retarifer ou retirer une
+  // formule change ce que paieront les clients. La confirmation recente passe
+  // apres l'identification de l'acteur, pour que le 428 ne masque jamais un
+  // probleme de session.
+  const reauthentification = exigerReauthentification(request, autorisation.email);
+  if (reauthentification) return reauthentification;
 
   const corps = await request.json().catch(() => null);
   const analyse = schemaEcriture.safeParse(corps);

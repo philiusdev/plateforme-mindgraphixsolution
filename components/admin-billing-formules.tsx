@@ -13,6 +13,7 @@ import {
 } from "@/lib/agency-shared-contract";
 import styles from "./admin-billing-formules.module.css";
 import { PanneauConsole } from "./admin/console-ui";
+import { fetchAvecReauthentification } from "./admin/reauthentification";
 
 /**
  * Une formule et ce que l'agent doit savoir avant de la toucher.
@@ -235,7 +236,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
     if (formulaire.id) corps.id = formulaire.id;
 
     try {
-      const reponse = await fetch("/api/admin/agency/formules", {
+      const reponse = await fetchAvecReauthentification("/api/admin/agency/formules", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(corps),
@@ -258,7 +259,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
     setEcriture(true);
     setErreur(null);
     try {
-      const reponse = await fetch("/api/admin/agency/formules", {
+      const reponse = await fetchAvecReauthentification("/api/admin/agency/formules", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind: "formule_activer", id: formule.id, is_active: actif }),

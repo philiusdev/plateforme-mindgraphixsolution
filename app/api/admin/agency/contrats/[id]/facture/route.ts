@@ -6,6 +6,7 @@ import {
   exigerEspaceAdmin,
   montantLisible,
 } from "@/lib/agency-facturation";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * Emet la facture d'un contrat signe.
@@ -24,6 +25,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const acces = await exigerEspaceAdmin(request, "billing.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
+
+  // Emettre une facture engage le client : une session volee ne doit pas
+  // pouvoir la creer sans le code recu par e-mail. La garde passe apres
+  // l'acces, pour que le refus d'identite reste un 401.
+  const reauthentification = exigerReauthentification(request, agent.email);
+  if (reauthentification) return reauthentification;
 
   const { id } = await context.params;
   if (!identifiant.safeParse(id).success) {
