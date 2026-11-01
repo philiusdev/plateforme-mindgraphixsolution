@@ -31,7 +31,7 @@ plateforme entière. Les défenses ci-dessous partent de ce constat.
 | Injection de script | CSP à nonce par requête, sans `unsafe-inline` pour les scripts | `lib/csp.ts`, `proxy.ts` |
 | Escalade persistante | le registre des administrateurs exige cette confirmation | `app/api/admin/registre/route.ts` |
 | Fuite de secret | inventaire sans valeur, fichiers `.env`/credentials refusés, motifs masqués | `lib/secret-inventory.ts`, `lib/github-source-safety.ts` |
-| Traçabilité | journal d'audit pour les écritures, champs sensibles masqués | `lib/admin-journal.ts` |
+| Traçabilité | journal d'audit pour les écritures, y compris devis, factures et encaissements | `lib/admin-journal.ts` |
 
 ## 3. Confirmation récente (« step-up »)
 
@@ -103,7 +103,7 @@ npm run lint
 npx tsc --noEmit
 node --experimental-strip-types --test tests/admin-step-up.test.mjs \
   tests/admin-site-code.test.mjs tests/csp-nonce.test.mjs \
-  tests/secret-inventory.test.mjs
+  tests/admin-money-audit.test.mjs tests/secret-inventory.test.mjs
 ```
 
 `tests/admin-step-up.test.mjs` garde trois propriétés : le refus reste un
@@ -111,6 +111,8 @@ contrat unique, le navigateur sait le reconnaître et rejouer, et chaque route
 sensible — y compris les décisions d'argent — appelle la garde.
 `tests/csp-nonce.test.mjs` verrouille l'unicité du nonce, l'absence
 d'`unsafe-inline` pour les scripts et la transmission du nonce au script inline.
+`tests/admin-money-audit.test.mjs` vérifie que la chaîne devis → contrat →
+facture journalise chaque acte après sa réussite, jamais avant.
 
 ## 6. Travaux restants, par ordre d'impact
 
@@ -120,6 +122,3 @@ d'`unsafe-inline` pour les scripts et la transmission du nonce au script inline.
 2. **2FA ou clé d'accès.** Le lien magique et le code à 8 chiffres protègent
    l'entrée ; ils ne distinguent pas un poste de confiance d'un autre. WebAuthn
    réduirait la fenêtre de phishing.
-3. **Couverture du journal.** Les paiements et les abonnements ne sont pas tous
-   journalisés. Le journal doit rester une pièce comptable, pas seulement une
-   trace technique.

@@ -7,6 +7,8 @@ import {
   montantLisible,
 } from "@/lib/agency-facturation";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { journaliserAction } from "@/lib/admin-journal";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * Emet la facture d'un contrat signe.
@@ -62,6 +64,20 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!resultat.ok) {
     return NextResponse.json({ error: resultat.message }, { status: resultat.statut });
   }
+
+  await journaliserAction(getAdminClient(), agent.email, {
+    action: "facture_emise",
+    cible: "agency_invoices",
+    cible_id: resultat.facture.id,
+    avant: null,
+    apres: {
+      number: resultat.facture.number,
+      status: resultat.facture.status,
+      total_cents: resultat.facture.total_cents,
+      currency: resultat.facture.currency,
+    },
+    detail: { contract_id: id, jours_echeance: parsed.data.jours_echeance },
+  });
 
   return NextResponse.json(
     {
