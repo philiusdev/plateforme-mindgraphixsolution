@@ -211,6 +211,18 @@ async function lireCorpsLimite(request: Request, maximum: number): Promise<strin
   return new TextDecoder("utf-8", { fatal: true }).decode(corps);
 }
 
+/**
+ * Erreur GitHub qui conserve le statut HTTP.
+ *
+ * Un 404 n'est pas une panne : c'est un chemin absent de la branche. L'editeur
+ * s'en sert pour revenir a la racine quand un depot n'a pas le dossier deploye.
+ */
+class ErreurGitHub extends Error {
+  constructor(readonly statut: number) {
+    super(`GitHub status ${statut}`);
+  }
+}
+
 async function githubJson<T>(url: URL, token: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
@@ -223,7 +235,7 @@ async function githubJson<T>(url: URL, token: string, init?: RequestInit): Promi
     cache: "no-store",
     signal: init?.signal ?? AbortSignal.timeout(DELAI_REQUETE_MS),
   });
-  if (!response.ok) throw new Error(`GitHub status ${response.status}`);
+  if (!response.ok) throw new ErreurGitHub(response.status);
   return await response.json() as T;
 }
 
@@ -362,6 +374,12 @@ export async function GET(
       read_only: !parsed.data.branch || branch === repository.default_branch,
     }, { headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
+    if (error instanceof ErreurGitHub && error.statut === 404) {
+      return NextResponse.json(
+        { error: "Ce chemin n’existe pas dans cette branche du dépôt." },
+        { status: 404, headers: { "Cache-Control": "no-store, private" } },
+      );
+    }
     console.error("[mgs-code] Consultation GitHub impossible.", error);
     return NextResponse.json({ error: "GitHub ne peut pas fournir ce chemin du dépôt." }, { status: 503 });
   }

@@ -153,7 +153,10 @@ export function EditeurCode({
     typeof document === "undefined" ? true : document.documentElement.dataset.theme !== "light",
   );
   const [version, setVersion] = useState(0);
-  const repliRacine = useRef(false);
+  // Vrai quand le depot n'a pas le dossier deploye et que l'editeur est revenu
+  // a sa racine. L'entete l'affiche pour ne pas laisser croire a un dossier
+  // `templates/next-generic` qui n'existe pas.
+  const [repliRacine, setRepliRacine] = useState(false);
   const boite = useRef<HTMLDivElement>(null);
 
   /**
@@ -260,9 +263,9 @@ export function EditeurCode({
         }
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        if (chemin === RACINE_DEPLOYEE && !repliRacine.current) {
+        if (chemin === RACINE_DEPLOYEE && !repliRacine) {
           // Un depot sans `templates/next-generic` : on revient a la racine.
-          repliRacine.current = true;
+          setRepliRacine(true);
           setChemin("");
           return;
         }
@@ -272,7 +275,7 @@ export function EditeurCode({
       }
     })();
     return () => controleur.abort();
-  }, [branche, chemin, site.id, version]);
+  }, [branche, chemin, repliRacine, site.id, version]);
 
   const branches = useMemo(() => {
     const defaut = integrations?.github.repository?.default_branch ?? null;
@@ -311,6 +314,7 @@ export function EditeurCode({
     if (nouvelle === branche) return;
     if (modifie && !window.confirm("Les modifications non enregistrées seront perdues. Continuer ?")) return;
     setNouveau(null);
+    setRepliRacine(false);
     setChemin(RACINE_DEPLOYEE);
     setContenu(null);
     setSucces(null);
@@ -368,6 +372,7 @@ export function EditeurCode({
       const donnees = await chargerIntegrations();
       setIntegrations(donnees);
       setNouveau(null);
+      setRepliRacine(false);
       setChemin(RACINE_DEPLOYEE);
       setContenu(null);
       setBranche(payload.branch);
@@ -481,8 +486,9 @@ export function EditeurCode({
             <p>
               {branche ?? "Aucune branche"}
               {surBranchePrincipale ? " · lecture seule, branche principale" : ""}
-              {" · dossier déployé : "}
-              {RACINE_DEPLOYEE}
+              {repliRacine
+                ? " · racine du dépôt (dossier déployé absent)"
+                : ` · dossier déployé : ${RACINE_DEPLOYEE}`}
             </p>
           </div>
           <div className={styles.actionsEntete}>
