@@ -10,6 +10,11 @@ import {
   reponseLimiteConnexion,
   reinitialiserLimiteConnexion,
 } from "@/lib/admin-rate-limit";
+import {
+  NOM_COOKIE_ACTIVITE,
+  optionsCookieActivite,
+  valeurActivite,
+} from "@/lib/admin-session-idle";
 import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 
@@ -139,5 +144,13 @@ export async function POST(request: Request) {
       maxAge: 0,
     });
   }
+
+  // L'echeance d'inactivite part de cette preuve d'identite, pas de l'ouverture
+  // de l'onglet. Elle sera repoussee par chaque appel autorise de la garde.
+  const activite = valeurActivite(data.session.user.email ?? "");
+  if (activite) {
+    reponse.cookies.set(NOM_COOKIE_ACTIVITE, activite, optionsCookieActivite());
+  }
+
   return reponse;
 }
