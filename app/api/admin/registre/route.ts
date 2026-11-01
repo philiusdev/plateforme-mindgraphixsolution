@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
 import { journaliserAction } from "@/lib/admin-journal";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import {
   ROLES_REGISTRE_DISPONIBLES,
   roleDepuisRegistre,
@@ -250,6 +251,10 @@ export async function POST(request: Request) {
 
   const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
+  // Accorder un acces est le point de persistance d'une session volee : le
+  // registre ne s'ecrit qu'apres une confirmation recente, comme les secrets.
+  const reauthentification = exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
 
   const parsed = schemaAjout.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -308,6 +313,8 @@ export async function DELETE(request: Request) {
 
   const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
+  const reauthentification = exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
 
   const parsed = schemaRetrait.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -336,6 +343,8 @@ export async function PATCH(request: Request) {
 
   const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
+  const reauthentification = exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
 
   const parsed = schemaRole.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

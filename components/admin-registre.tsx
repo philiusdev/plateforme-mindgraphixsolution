@@ -18,6 +18,7 @@ import {
 import { ROLES_REGISTRE_DISPONIBLES } from "@/lib/roles-administration";
 
 import { exporterListeCsv } from "./admin/export-csv";
+import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-registre.module.css";
 import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
@@ -299,7 +300,7 @@ export function AdminRegistre() {
     setAjoutEnCours(true);
     setAlerte(null);
     try {
-      const reponse = await fetch(URL_REGISTRE, {
+      const reponse = await fetchAvecReauthentification(URL_REGISTRE, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: aInscrire.email, role: aInscrire.role.valeur }),
@@ -331,7 +332,7 @@ export function AdminRegistre() {
     setRetraitEnCours(true);
     setAlerte(null);
     try {
-      const reponse = await fetch(URL_REGISTRE, {
+      const reponse = await fetchAvecReauthentification(URL_REGISTRE, {
         method: "DELETE",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: aRetirer.email }),
@@ -367,7 +368,7 @@ export function AdminRegistre() {
     setAlerte(null);
     try {
       const { administrateur, niveau } = aChangerRole;
-      const reponse = await fetch(URL_REGISTRE, {
+      const reponse = await fetchAvecReauthentification(URL_REGISTRE, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: administrateur.email, role: niveau.valeur }),

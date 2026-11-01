@@ -76,6 +76,7 @@ import { PanneauCommerce } from "./admin/panneau-commerce";
 import { PanneauDemandes } from "./admin/panneau-demandes";
 import { PanneauFacturation } from "./admin/panneau-facturation";
 import { ProvisionnerSite } from "./admin/provisionner-site";
+import { DialogueReauthentification, fetchAvecReauthentification } from "./admin/reauthentification";
 import { PanneauSites, type IdentifiantsRenouveles, type ProjetCree } from "./admin/tableau-sites";
 import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
 
@@ -973,7 +974,7 @@ export function AdminDashboard() {
     > => {
       setBusy(true);
       try {
-        const response = await fetch(chemin, {
+        const response = await fetchAvecReauthentification(chemin, {
           method: methode,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(corps),
@@ -1316,6 +1317,7 @@ export function AdminDashboard() {
 
   return (
     <main className="dashboard" id="contenu" tabIndex={-1} role="main">
+      <DialogueReauthentification email={dashboard.admin_email} />
       <div
         aria-hidden="true"
         style={{
