@@ -9,7 +9,7 @@ const DUREE_VALIDITE_MS = 5 * 60 * 1000;
 export {
   CODE_REAUTHENTIFICATION_REQUISE,
   MESSAGE_REAUTHENTIFICATION_REQUISE,
-} from "./admin-step-up-partage";
+} from "./admin-step-up-partage.ts";
 
 function cleSignature(): string | null {
   return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || null;

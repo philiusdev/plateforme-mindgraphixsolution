@@ -23,6 +23,13 @@ test("la lecture du code exige development.view et github.view", () => {
   assert.match(routeCode, /roleAutorisePermission\(authorization\.role, "github\.view"\)/);
 });
 
+test("les ecritures exigent une confirmation recente", () => {
+  assert.equal(
+    (routeCode.match(/exigerReauthentification\(request, authorization\.email\)/g) ?? []).length,
+    2,
+  );
+});
+
 test("les ecritures exigent development.edit et github.manage", () => {
   assert.match(routeCode, /export async function POST/);
   assert.match(routeCode, /export async function PUT/);

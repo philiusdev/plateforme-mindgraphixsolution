@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import {
   CODE_REAUTHENTIFICATION_REQUISE,
   MESSAGE_REAUTHENTIFICATION_REQUISE,
-} from "./admin-step-up-partage";
-import { reauthentificationRecente } from "./admin-step-up";
+} from "./admin-step-up-partage.ts";
+import { reauthentificationRecente } from "./admin-step-up.ts";
 
 /**
  * Le refus commun des routes qui exigent une confirmation recente.
