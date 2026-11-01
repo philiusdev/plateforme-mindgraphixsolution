@@ -60,6 +60,37 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
+      {
+        // LES REPONSES DE LA CONSOLE NE SE METTENT JAMAIS EN CACHE.
+        //
+        // Un GET /api/admin rend des clients, des factures et des demandes. Sans
+        // cet en-tete, un navigateur ou un proxy intermediaire peut conserver la
+        // reponse apres la deconnexion, et la rendre au prochain utilisateur du
+        // meme poste. `next.config.ts` pose la regle une seule fois pour toutes
+        // les routes : une route ajoutee demain n'a pas a s'en souvenir.
+        //
+        // Les routes qui ecrivent deja `Cache-Control` dans leur propre reponse
+        // gardent le leur ; celui-ci est le plancher commun.
+        source: "/api/admin/:path*",
+        headers: [
+          { key: "Cache-Control", value: "no-store, private, max-age=0" },
+          { key: "Pragma", value: "no-cache" },
+          { key: "Expires", value: "0" },
+          // Une reponse de console ne doit pas etre lue par un autre site via
+          // une balise `<script>` ou un `fetch` sans CORS.
+          { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+        ],
+      },
+      {
+        // Les pages de connexion contiennent l'etat du parcours (adresse en
+        // cours, code a saisir) : elles ne doivent pas revenir depuis le cache
+        // du navigateur apres une deconnexion.
+        source: "/connexion/:path*",
+        headers: [
+          { key: "Cache-Control", value: "no-store, private, max-age=0" },
+          { key: "Pragma", value: "no-cache" },
+        ],
+      },
     ];
   },
 };
