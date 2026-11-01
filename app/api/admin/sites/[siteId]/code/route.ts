@@ -44,6 +44,9 @@ import {
  *      a l'exposer dans un build non protege.
  *   4. Chaque commit verifie le SHA lu par l'editeur. Deux personnes qui
  *      modifient le meme fichier ne s'ecrasent pas en silence.
+ *   5. Toute ecriture exige une confirmation recente par code recu par e-mail,
+ *      comme la rotation d'un secret. Une session volee ne suffit donc pas a
+ *      modifier le depot d'un client.
  *
  * Le serveur MGS n'execute jamais le code du site : il lit et ecrit des
  * fichiers. C'est la limite volontaire de cette fonctionnalite.
