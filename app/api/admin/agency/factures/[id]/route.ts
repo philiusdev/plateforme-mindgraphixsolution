@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { encaisserFacture, exigerEspaceAdmin } from "@/lib/agency-facturation";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { journaliserAction } from "@/lib/admin-journal";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * Enregistre l'encaissement d'une facture de prestation.
@@ -47,6 +49,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (!resultat.ok) {
     return NextResponse.json({ error: resultat.message }, { status: resultat.statut });
   }
+
+  // L'encaissement est l'ecriture comptable la plus sensible de la chaine : la
+  // trace nomme l'auteur, l'espace et la facture, sans quoi un arret de comptes
+  // ne peut pas distinguer un reglement d'une correction faite plus tard.
+  await journaliserAction(getAdminClient(), agent.email, {
+    action: "facture_encaissee",
+    cible: "agency_invoices",
+    cible_id: id,
+    avant: { status: "emise" },
+    apres: { status: "payee" },
+    detail: { tenant_id: facture.tenant_id },
+  });
 
   return NextResponse.json({ facture: { id, status: "payee" } });
 }

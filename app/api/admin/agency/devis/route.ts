@@ -9,6 +9,8 @@ import {
   type Devis,
 } from "@/lib/agency-facturation";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { journaliserAction } from "@/lib/admin-journal";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * Les devis d'un espace.
@@ -158,6 +160,25 @@ export async function POST(request: Request) {
   if (!resultat.ok) {
     return NextResponse.json({ error: resultat.message }, { status: resultat.statut });
   }
+
+  // Un devis fixe un montant : la trace doit dire qui l'a chiffre, pour quel
+  // dossier et avec quel total, sans dependre de la relecture du devis.
+  await journaliserAction(getAdminClient(), agent.email, {
+    action: "devis_cree",
+    cible: "agency_quotes",
+    cible_id: resultat.devis.id,
+    avant: null,
+    apres: {
+      number: resultat.devis.number,
+      total_cents: resultat.devis.total_cents,
+      currency: resultat.devis.currency,
+    },
+    detail: {
+      request_id,
+      lignes: lignes.length,
+      jours_validite,
+    },
+  });
 
   const complet = await lireDevis(agent, resultat.devis.id);
   return NextResponse.json(

@@ -9,6 +9,8 @@ import {
   montantLisible,
 } from "@/lib/agency-facturation";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { journaliserAction } from "@/lib/admin-journal";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * Un devis precis, cote agence.
@@ -115,6 +117,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: resultat.message }, { status: resultat.statut });
   }
 
+  await journaliserAction(getAdminClient(), agent.email, {
+    action: "devis_envoye",
+    cible: "agency_quotes",
+    cible_id: id,
+    avant: { status: devis.devis.status },
+    apres: { status: "envoye" },
+    detail: { number: devis.devis.number, total_cents: devis.devis.total_cents },
+  });
+
   const relu = await lireDevis(agent, id);
   return NextResponse.json({
     devis: relu.ok ? { ...relu.devis, lignes: relu.lignes } : devis.devis,
@@ -182,6 +193,23 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!resultat.ok) {
     return NextResponse.json({ error: resultat.message }, { status: resultat.statut });
   }
+
+  // Accepter un devis cree un contrat : c'est l'acte qui engage le client, et
+  // celui dont un arret de comptes aura besoin de retrouver l'auteur.
+  await journaliserAction(getAdminClient(), agent.email, {
+    action: parsed.data.accepte ? "devis_accepte" : "devis_refuse",
+    cible: "agency_quotes",
+    cible_id: id,
+    avant: { status: devis.devis.status },
+    apres: { status: parsed.data.accepte ? "accepte" : "refuse" },
+    detail: {
+      number: devis.devis.number,
+      total_cents: devis.devis.total_cents,
+      ...(parsed.data.accepte
+        ? { signataire: parsed.data.signataire ?? null }
+        : { motif: parsed.data.motif ?? null }),
+    },
+  });
 
   const relu = await lireDevis(agent, id);
   return NextResponse.json({ devis: relu.ok ? relu.devis : devis.devis });
