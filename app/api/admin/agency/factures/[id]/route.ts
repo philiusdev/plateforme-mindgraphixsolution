@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { encaisserFacture, exigerEspaceAdmin } from "@/lib/agency-facturation";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * Enregistre l'encaissement d'une facture de prestation.
@@ -18,6 +19,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const acces = await exigerEspaceAdmin(request, "billing.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
+
+  // Encaisser une facture est une ecriture comptable. Une session volee ne doit
+  // pas pouvoir la marquer payee sans le code recu par e-mail.
+  const reauthentification = exigerReauthentification(request, agent.email);
+  if (reauthentification) return reauthentification;
 
   const { id } = await context.params;
   if (!identifiant.safeParse(id).success) {

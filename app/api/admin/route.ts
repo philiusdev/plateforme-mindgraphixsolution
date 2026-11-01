@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient, ConfigurationSupabaseManquante } from "@/lib/supabase-admin";
 import { situationFacturation } from "@/lib/billing/provider";
@@ -1432,6 +1433,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Votre rôle ne permet pas cette modification." }, { status: 403 });
   }
 
+  // Meme regle que pour la creation : changer un statut d'abonnement, encaisser
+  // une facture ou modifier le reglage d'acces est une decision d'argent.
+  if (permission === "billing.manage") {
+    const reauthentification = exigerReauthentification(request, authorization.email);
+    if (reauthentification) return reauthentification;
+  }
+
   const supabase = getAdminClient();
 
   if (payload.kind === "offer") {
@@ -1880,6 +1888,15 @@ export async function POST(request: Request) {
   const permission = permissionMutation(payload.kind);
   if (!permission || !roleAutorisePermission(authorization.role, permission)) {
     return NextResponse.json({ error: "Votre rôle ne permet pas cette création." }, { status: 403 });
+  }
+
+  // L'argent est une action a fort impact : une session volee ne doit pas
+  // pouvoir ouvrir un abonnement ni emettre une facture sans le code recu par
+  // e-mail. La garde passe apres le controle de role, pour qu'un compte sans
+  // droit recoive toujours 403 et non 428.
+  if (permission === "billing.manage") {
+    const reauthentification = exigerReauthentification(request, authorization.email);
+    if (reauthentification) return reauthentification;
   }
 
   if (payload.kind === "site_admin") {

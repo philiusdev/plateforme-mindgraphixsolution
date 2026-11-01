@@ -49,6 +49,40 @@ test("les mutations sensibles passent toutes par la confirmation recente", async
   }
 });
 
+test("les decisions d'argent passent toutes par la confirmation recente", async () => {
+  // La route generique porte deux ecritures possibles — creation et
+  // modification — et la garde doit etre posee sur les deux : un abonnement
+  // s'ouvre par POST et se resilie par PATCH.
+  const tableauDeBord = await lire("../app/api/admin/route.ts");
+  assert.equal(
+    (tableauDeBord.match(/exigerReauthentification\(request, authorization\.email\)/g) ?? []).length,
+    2,
+  );
+  assert.match(tableauDeBord, /permission === "billing\.manage"/);
+
+  const attendus = new Map([
+    ["../app/api/admin/agency/formules/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/contrats/[id]/facture/route.ts", /exigerReauthentification\(request, agent\.email\)/],
+    ["../app/api/admin/agency/factures/[id]/route.ts", /exigerReauthentification\(request, agent\.email\)/],
+  ]);
+
+  for (const [chemin, motif] of attendus) {
+    const code = await lire(chemin);
+    assert.match(code, motif, chemin);
+  }
+});
+
+test("les ecrans d'argent utilisent le rejeu", async () => {
+  const devis = await lire("../components/admin-agency-devis.tsx");
+  assert.match(devis, /fetchAvecReauthentification\(chemin/);
+
+  const formules = await lire("../components/admin-billing-formules.tsx");
+  assert.equal(
+    (formules.match(/fetchAvecReauthentification\("\/api\/admin\/agency\/formules"/g) ?? []).length,
+    2,
+  );
+});
+
 test("les ecrans qui declenchent ces mutations utilisent le rejeu", async () => {
   const registre = await lire("../components/admin-registre.tsx");
   assert.equal((registre.match(/fetchAvecReauthentification\(URL_REGISTRE/g) ?? []).length, 3);

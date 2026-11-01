@@ -24,6 +24,7 @@ import { LIBELLE_PRIX_DEVIS } from "@/lib/agency-shared-contract";
 
 import { montant } from "./admin-billing";
 import { useFileMessages } from "./admin/etats";
+import { fetchAvecReauthentification } from "./admin/reauthentification";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 
 import styles from "./admin-agency-devis.module.css";
@@ -376,7 +377,7 @@ function DevisDetail({
     setOccupe(clef);
     let reponse: Response;
     try {
-      reponse = await fetch(chemin, {
+      reponse = await fetchAvecReauthentification(chemin, {
         method: methode,
         headers: { "Content-Type": "application/json" },
         body: corps === undefined ? undefined : JSON.stringify(corps),
