@@ -28,6 +28,7 @@ plateforme entière. Les défenses ci-dessous partent de ce constat.
 | Compte non administrateur | registre `platform_admins` comme seule source de vérité, refus fermé si le registre est illisible | `lib/platform-admin-auth.ts` |
 | Rôle trop large | permissions explicites par action, pas de hiérarchie implicite | `lib/permissions-administration.ts` |
 | Rejeu d'une session volée sur une action critique | confirmation par code e-mail de 5 minutes | `lib/admin-step-up.ts` |
+| Injection de script | CSP à nonce par requête, sans `unsafe-inline` pour les scripts | `lib/csp.ts`, `proxy.ts` |
 | Escalade persistante | le registre des administrateurs exige cette confirmation | `app/api/admin/registre/route.ts` |
 | Fuite de secret | inventaire sans valeur, fichiers `.env`/credentials refusés, motifs masqués | `lib/secret-inventory.ts`, `lib/github-source-safety.ts` |
 | Traçabilité | journal d'audit pour les écritures, champs sensibles masqués | `lib/admin-journal.ts` |
@@ -59,40 +60,67 @@ la requête initiale. Aucun jeton n'est lu ni stocké par le navigateur.
 
 Ce que cette garde ne fait pas :
 
-- elle ne remplace pas une protection XSS : un script same-origin peut agir
-  **avant** l'expiration des cinq minutes ;
+- elle ne remplace pas la CSP : entre deux confirmations, une injection de
+  script agit avec la session de l'administrateur (voir §4) ;
 - elle ne protège pas les actions encore hors périmètre (voir §5) ;
 - elle ne vérifie pas la force du code : c'est Supabase Auth qui le borne et le
   limite dans le temps.
 
-## 4. Vérifications
+## 4. Politique de sécurité du contenu (CSP)
+
+Chaque document reçoit un nonce de 128 bits, propre à la requête. `proxy.ts` le
+génère, le pose sur la requête et sur la réponse, et Next.js l'attache à ses
+propres scripts. `app/layout.tsx` le transmet au script inline du thème, que
+Next.js ne peut pas noncer à notre place.
+
+`script-src` refuse `'unsafe-inline'` et `script-src-attr 'none'` interdit les
+gestionnaires en attribut : un script injecté ne peut pas deviner le nonce. Les
+limites sont assumées :
+
+- `style-src` autorise `unsafe-inline` parce que les composants utilisent des
+  attributs `style`, qu'un nonce ne couvre pas. Le risque résiduel est une
+  injection de style, pas l'exécution de code.
+- Le nonce exige le rendu dynamique : une page pré-générée n'a pas de requête,
+  donc pas de nonce. La console est déjà personnalisée par session.
+- `frame-ancestors 'self'` reprend le choix de `X-Frame-Options: SAMEORIGIN`.
+
+Vérification sur un serveur réel :
+
+```bash
+npm run build && npm start
+curl -sI http://localhost:3000/connexion | grep -i content-security-policy
+curl -s http://localhost:3000/connexion | grep -o 'nonce="[^"]*"'
+```
+
+Le nonce de l'en-tête et celui du HTML doivent être identiques.
+
+## 5. Vérifications
 
 ```bash
 npm run lint
 npx tsc --noEmit
 node --experimental-strip-types --test tests/admin-step-up.test.mjs \
-  tests/admin-site-code.test.mjs tests/secret-inventory.test.mjs
+  tests/admin-site-code.test.mjs tests/csp-nonce.test.mjs \
+  tests/secret-inventory.test.mjs
 ```
 
 `tests/admin-step-up.test.mjs` garde trois propriétés : le refus reste un
 contrat unique, le navigateur sait le reconnaître et rejouer, et chaque route
 sensible — y compris les décisions d'argent — appelle la garde.
+`tests/csp-nonce.test.mjs` verrouille l'unicité du nonce, l'absence
+d'`unsafe-inline` pour les scripts et la transmission du nonce au script inline.
 
-## 5. Travaux restants, par ordre d'impact
+## 6. Travaux restants, par ordre d'impact
 
-1. **CSP à nonce par requête.** `next.config.ts` l'explique déjà : sans CSP, une
-   injection de script agit avec la session de l'administrateur. La correction
-   demande un nonce généré par `proxy.ts`, transmis à Next.js, puis validée sur
-   un parcours réel de connexion.
-2. **Argent hors facturation.** L'émission, l'encaissement, les abonnements et
+1. **Argent hors facturation.** L'émission, l'encaissement, les abonnements et
    le catalogue sont couverts. L'acceptation d'un devis et la signature d'un
    contrat restent à trancher avec le métier : elles engagent aussi un montant.
-3. **Expiration d'inactivité.** Une session ouverte sur un poste laissé sans
+2. **Expiration d'inactivité.** Une session ouverte sur un poste laissé sans
    surveillance reste valide. Une limite serveur (par exemple 30 minutes) est
    plus sûre qu'un simple minuteur d'interface.
-4. **2FA ou clé d'accès.** Le lien magique et le code à 8 chiffres protègent
+3. **2FA ou clé d'accès.** Le lien magique et le code à 8 chiffres protègent
    l'entrée ; ils ne distinguent pas un poste de confiance d'un autre. WebAuthn
    réduirait la fenêtre de phishing.
-5. **Couverture du journal.** Les paiements et les abonnements ne sont pas tous
+4. **Couverture du journal.** Les paiements et les abonnements ne sont pas tous
    journalisés. Le journal doit rester une pièce comptable, pas seulement une
    trace technique.

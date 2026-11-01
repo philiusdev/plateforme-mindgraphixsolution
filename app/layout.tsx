@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
@@ -42,7 +43,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Le nonce est pose par `proxy.ts` sur la requete. Next.js le reprend pour ses
+  // propres scripts, mais pas pour celui du theme ci-dessous : un script ecrit
+  // a la main doit le recevoir explicitement, sinon la CSP le bloque et la
+  // console s'affiche dans le mauvais theme au premier rendu.
+  //
+  // Lire `headers()` rend les pages dynamiques. C'est la contrepartie exigee
+  // par une CSP a nonce : une page pregeneree n'a pas de requete, donc pas de
+  // nonce a donner a ses scripts.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html
       lang="fr"
@@ -50,6 +61,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
       suppressHydrationWarning>
       <head>
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('mgs:theme');if(!t){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;var d=localStorage.getItem('mgs:densite');if(d==='compact'||d==='confort'){document.documentElement.dataset.densite=d;}else{document.documentElement.dataset.densite='confort';}}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.dataset.densite='confort';}})();`,
           }}

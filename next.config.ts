@@ -5,14 +5,11 @@ import type { NextConfig } from "next";
 //
 // Deux en-tetes absences sont deliberes.
 //
-//   - `Content-Security-Policy` : Next.js injecte les donnees de vol dans des
-//     `<script>` inline, donc une CSP bloquant `unsafe-inline` casse le
-//     routage et l'hydratation ; une CSP l'acceptant n'apporte plus rien
-//     contre une injection. La vraie correction est un nonce par requete,
-//     que `next.config.ts` ne peut pas produire : il faut un `middleware.ts`
-//     qui le genere et le passe a `nonce()` et aux scripts de Next.js.
-//     Elle reste donc a poser, avec le middleware, et a valider sur un
-//     parcours reel de connexion.
+//   - `Content-Security-Policy` n'est pas ici : la politique exige un nonce par
+//     requete, que `next.config.ts` ne peut pas produire. Elle vit dans
+//     `lib/csp.ts` et est posee par `proxy.ts` ; `app/layout.tsx` transmet le
+//     nonce au script inline du theme. Les en-tetes ci-dessous restent fixes et
+//     ne dependent donc pas de la requete.
 //   - `Cross-Origin-Opener-Policy` : `same-origin` isole la fenetre mais
 //     casse toute ouverture de fenetre fille -- typiquement un flux OAuth.
 //     `same-origin-allow-popups` est sans apport ici.
