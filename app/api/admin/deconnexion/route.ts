@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { cookieReauthentificationNom } from "@/lib/admin-step-up";
+import { NOM_COOKIE_ACTIVITE, optionsCookieActivite } from "@/lib/admin-session-idle";
 import { creerClientServeur } from "@/lib/supabase/server";
 
 /**
@@ -51,5 +52,8 @@ export async function POST() {
     path: "/",
     maxAge: 0,
   });
+  // `Clear-Site-Data` est ignore par certains navigateurs ; l'echeance
+  // d'inactivite est donc aussi effacee explicitement.
+  reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });
   return reponse;
 }

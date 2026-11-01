@@ -1,7 +1,15 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
+import {
+  NOM_COOKIE_ACTIVITE,
+  activiteRecente,
+  optionsCookieActivite,
+  valeurActivite,
+  valeurCookie,
+} from "@/lib/admin-session-idle";
 import {
   NIVEAUX_ADMINISTRATION,
   RANG_DES_NIVEAUX,
@@ -225,12 +233,72 @@ async function sessionDeLaRequete(request: Request): Promise<{
 }
 
 /**
+ * Refus d'une session devenue inactive.
+ *
+ * `401` et non `403` : le client sait deja interpreter ce statut comme « la
+ * session a expire, reconnecte-toi ». Le message ne dit pas si l'adresse est
+ * encore administrateur — elle n'a simplement plus servi depuis trop longtemps.
+ */
+function reponseSessionInactive(): NextResponse {
+  return NextResponse.json(
+    { error: "Session inactive. Reconnectez-vous pour continuer." },
+    { status: 401, headers: { "Cache-Control": "no-store, private" } },
+  );
+}
+
+/**
+ * Efface les cookies de la session Supabase quand l'inactivite est constatee.
+ *
+ * Sans cette suppression, le jeton resterait dans le navigateur : la garde le
+ * refuserait a chaque appel, mais un autre onglet pourrait le presenter a une
+ * route non gardee, et l'utilisateur croirait sa session encore ouverte. Le
+ * cookie d'activite part avec les autres ; la prochaine entree exigera une
+ * preuve d'identite complete.
+ */
+async function fermerSessionInactive(): Promise<void> {
+  try {
+    const magasin = await cookies();
+    for (const cookie of magasin.getAll()) {
+      if (cookie.name.startsWith("sb-") || cookie.name === NOM_COOKIE_ACTIVITE) {
+        magasin.delete(cookie.name);
+      }
+    }
+  } catch {
+    // Rendu en lecture seule (Server Component) : la reponse 401 suffit, le
+    // navigateur sera redirige vers la connexion.
+  }
+}
+
+/**
+ * Repousse l'echeance d'inactivite apres un appel autorise.
+ *
+ * Le cookie est ecrit ici, dans un Route Handler, et non dans `proxy.ts` : le
+ * proxy ne sait pas qui est connecte et rafraichirait l'echeance d'une session
+ * deja rejetee. Le rafraichissement suit donc la decision d'acces, pas le
+ * simple passage d'une requete.
+ */
+async function rafraichirActivite(email: string): Promise<void> {
+  const valeur = valeurActivite(email);
+  if (!valeur) return;
+
+  try {
+    const magasin = await cookies();
+    magasin.set(NOM_COOKIE_ACTIVITE, valeur, optionsCookieActivite());
+  } catch {
+    // Meme raison : un rendu ne peut pas ecrire de cookie. L'echeance reste
+    // celle posee par la derniere route, ce qui ne fait qu'avancer la
+    // reconnexion, jamais la reculer.
+  }
+}
+
+/**
  * Garde d'acces administrateur de la plateforme, a trois niveaux.
  *
  * `niveau` designe le minimum exige par la route ; sans second argument la
  * garde exige `admin`, ce qui est le niveau de tous les appels existants. Les
- * refus sont distincts et le restent : 401 quand il n'y a pas de session — le
- * client doit se connecter —, 403 quand la session existe mais ne donne pas le
+ * refus sont distincts et le restent : 401 quand il n'y a pas de session ou
+ * quand elle n'a pas servi depuis trop longtemps — le client doit se
+ * connecter —, 403 quand la session existe mais ne donne pas le
  * droit, lui-meme divise en « pas administrateur » et « administrateur sans le
  * niveau demande ». Un tiers ne peut pas les distinguer sans jeton, mais la
  * personne qui vient se heurter a un 403, elle, doit comprendre ce qui lui
@@ -267,6 +335,20 @@ export async function requirePlatformAdmin(
       response: NextResponse.json({ error: "Connexion requise." }, { status: 401 }),
     };
   }
+
+  // La session Supabase peut rester valide des semaines. La console, elle,
+  // exige une preuve d'activite de moins de trente minutes, signee et liee a
+  // cette adresse. Le controle passe avant la lecture du registre : une
+  // session endormie ne doit pas meme couter une requete a la base.
+  const emailConnecte = session.email.trim().toLowerCase();
+  if (!activiteRecente(valeurCookie(request, NOM_COOKIE_ACTIVITE), emailConnecte)) {
+    await fermerSessionInactive();
+    return { response: reponseSessionInactive() };
+  }
+
+  // Cet appel est une activite : l'echeance glisse. Le cookie est reecrit par
+  // la garde elle-meme pour que la regle ne depende pas de l'ecran appelant.
+  await rafraichirActivite(emailConnecte);
 
   let role: NiveauAdministration | null;
   try {
