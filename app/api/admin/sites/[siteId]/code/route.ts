@@ -139,7 +139,10 @@ function githubToken(): string | NextResponse {
  */
 async function verifierIsolationPreview(depot: RepoLie): Promise<NextResponse | null> {
   if (!depot.vercelProjectId) {
-    return NextResponse.json({ error: "Aucun projet Vercel n’est associé : impossible de vérifier l’isolation des previews." }, { status: 409 });
+    // Aucun projet Vercel lie : aucun deploiement de branche ne sera construit,
+    // donc aucune preview a proteger. Bloquer ici rendrait l'editeur
+    // inutilisable sur un depot sans projet, sans rien gagner en securite.
+    return null;
   }
   const token = process.env.MGS_VERCEL_TOKEN?.trim();
   if (!token) {
@@ -270,9 +273,6 @@ export async function GET(
   if (!parsed.success || !cheminValide(parsed.data.path)) {
     return NextResponse.json({ error: "Identifiant ou chemin de fichier invalide." }, { status: 400 });
   }
-  if (parsed.data.branch && !brancheDeveloppementValide(params.data.siteId, parsed.data.branch)) {
-    return NextResponse.json({ error: "Seules les branches de développement MGS sont consultables ici." }, { status: 403 });
-  }
   if (parsed.data.path && cheminSensible(parsed.data.path)) {
     return NextResponse.json({ error: "Ce chemin est masqué car il peut contenir des credentials." }, { status: 403 });
   }
@@ -288,6 +288,14 @@ export async function GET(
       throw new Error("GitHub did not return the default branch");
     }
     const branch = parsed.data.branch ?? repository.default_branch;
+    // La branche principale reste consultable : c'est elle que l'editeur ouvre
+    // par defaut, en lecture seule, pour montrer ce qui est reellement en ligne.
+    // Seule l'ecriture y est interdite (voir PUT). Les autres branches doivent
+    // etre des branches de developpement MGS : sans cela, la console pourrait
+    // lire n'importe quelle branche poussee par un tiers.
+    if (branch !== repository.default_branch && !brancheDeveloppementValide(params.data.siteId, branch)) {
+      return NextResponse.json({ error: "Seules les branches de développement MGS sont consultables ici." }, { status: 403 });
+    }
     const endpoint = new URL(`${depot.base}/contents${parsed.data.path ? `/${apiPath(parsed.data.path)}` : ""}`);
     endpoint.searchParams.set("ref", branch);
     const entry = await githubJson<GitHubEntry | GitHubEntry[]>(endpoint, token);

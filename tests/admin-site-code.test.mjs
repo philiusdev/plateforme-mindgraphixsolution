@@ -30,6 +30,21 @@ test("les ecritures exigent une confirmation recente", () => {
   );
 });
 
+test("la branche principale reste consultable, mais jamais modifiable", () => {
+  assert.match(
+    routeCode,
+    /if \(branch !== repository\.default_branch && !brancheDeveloppementValide\(params\.data\.siteId, branch\)\)/,
+  );
+  assert.match(routeCode, /read_only: !parsed\.data\.branch \|\| branch === repository\.default_branch/);
+});
+
+test("un depot sans projet Vercel ne bloque pas les ecritures", () => {
+  assert.match(
+    routeCode,
+    /if \(!depot\.vercelProjectId\) \{[\s\S]{0,300}return null;/,
+  );
+});
+
 test("les ecritures exigent development.edit et github.manage", () => {
   assert.match(routeCode, /export async function POST/);
   assert.match(routeCode, /export async function PUT/);
