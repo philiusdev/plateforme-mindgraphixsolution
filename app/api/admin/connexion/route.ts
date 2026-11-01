@@ -2,12 +2,17 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import {
+  consommerLimiteConnexion,
+  reponseLimiteConnexion,
+} from "@/lib/admin-rate-limit";
+
 const schema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
 });
 
 /**
- * Demande d'un lien et d'un OTP à usage unique pour l'administrateur.
+ * Demande d'un lien et d'un OTP a usage unique pour l'administrateur.
  *
  * `shouldCreateUser: false` interdit la creation d'un compte Supabase. Une
  * reponse identique pour les adresses inscrites et non inscrites evite de
@@ -17,6 +22,13 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Adresse email invalide." }, { status: 400 });
+  }
+
+  // Avant l'appel au prestataire : cinq demandes pour une meme adresse, ou
+  // vingt pour une meme IP, suffisent a fermer la porte quinze minutes. Le
+  // compteur est remis a zero apres une connexion reussie, plus bas.
+  if (!(await consommerLimiteConnexion("connexion", request, parsed.data.email))) {
+    return reponseLimiteConnexion();
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -74,6 +86,14 @@ export async function POST(request: Request) {
     console.error("[mgs-admin] Le service d'envoi n'a pas confirmé le message.");
     return NextResponse.json({ error: "Le code et le lien de connexion n’ont pas pu être envoyés." }, { status: 503 });
   }
+
+  // L'envoi a abouti. On ne remet volontairement pas le compteur de cette
+  // adresse a zero : « le message est parti » n'est pas une authentification.
+  // Un attaquant qui demanderait des liens en boucle pour l'adresse d'un
+  // administrateur remettrait lui-meme le compteur a zero a chaque envoi
+  // reussi, et la limite par adresse ne servirait plus a rien. La remise a zero
+  // n'a lieu qu'apres une verification de code ou de lien reussie
+  // (`/api/admin/session`).
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

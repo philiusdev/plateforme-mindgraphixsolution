@@ -5,6 +5,11 @@ import {
   cookieReauthentificationNom,
   valeurCookieReauthentification,
 } from "@/lib/admin-step-up";
+import {
+  consommerLimiteConnexion,
+  reponseLimiteConnexion,
+  reinitialiserLimiteConnexion,
+} from "@/lib/admin-rate-limit";
 import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 
@@ -45,23 +50,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
 
-  if (otpRequest) {
-    try {
-      if (!(await emailInscritAuRegistre(email))) {
-        return NextResponse.json(
-          { error: MESSAGE_ACCES_REFUSE },
-          { status: 403 },
-        );
-      }
-    } catch (erreur) {
-      console.error("[mgs-admin] Vérification du registre avant OTP impossible.", {
-        code: codeErreurJournal(erreur),
-      });
-      return NextResponse.json(
-        { error: "Connexion temporairement indisponible. Réessayez dans un instant." },
-        { status: 503 },
-      );
-    }
+  // Limitation avant tout appel a Supabase, et avant toute lecture du registre.
+  //
+  // Le controle ne doit pas dire si l'adresse existe : il repond 429 pour une
+  // adresse inconnue comme pour une adresse connue. Pour les flux sans adresse
+  // (PKCE, jeton de fragment), une valeur unique rend le compteur par e-mail
+  // inoperant et laisse seule la limite par IP.
+  const cleLimite = otpRequest ? email : `anonyme:${crypto.randomUUID()}`;
+  const actionLimite = otpRequest ? "verification" : "session";
+  if (!(await consommerLimiteConnexion(actionLimite, request, cleLimite))) {
+    return reponseLimiteConnexion();
   }
 
   const supabase = await creerClientServeur();
@@ -105,6 +103,13 @@ export async function POST(request: Request) {
       { error: "Connexion temporairement indisponible. Réessayez dans un instant." },
       { status: 503 },
     );
+  }
+
+  // Authentification et appartenance confirmees : les essais precedents de
+  // cette adresse ne doivent pas la verrouiller a la connexion suivante.
+  const adresseConnectee = data.session.user.email?.trim().toLowerCase() ?? "";
+  if (adresseConnectee) {
+    await reinitialiserLimiteConnexion(otpRequest ? "verification" : "session", adresseConnectee);
   }
 
   function codeErreurJournal(erreur: unknown): string | undefined {

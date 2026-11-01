@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202610310001_desactivation_publique_archive_site.sql
+ * Derniere migration du depot : 202611010001_limiter_connexions_administration.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202610310001";
+const DERNIERE_MIGRATION_ATTENDUE = "202611010001";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -99,6 +99,12 @@ const DERNIERE_MIGRATION_ATTENDUE = "202610310001";
  * route qui resout les membres d'un espace : absente, l'onglet « Admins » de la
  * console echoue entierement.
  *   admin_audit_log, membres_cache
+ *
+ * Console d'administration (202611010001). `admin_auth_rate_limit_events` porte
+ * le compteur d'essais de connexion. Son absence ne casse pas la connexion —
+ * les routes continuent volontairement en cas de panne du compteur — mais elle
+ * retire la seule limite qui appartienne a la console plutot qu'au prestataire.
+ *   admin_auth_rate_limit_events
  */
 const TABLE_SANTE = [
   "tenants",
@@ -121,6 +127,7 @@ const TABLE_SANTE = [
   "mgs_profiles",
   "api_request_log",
   "admin_audit_log",
+  "admin_auth_rate_limit_events",
   "admin_dossier_suivi",
   "admin_notification_state",
   "admin_notification_preferences",
@@ -499,7 +506,7 @@ export async function GET() {
     // en echec — migration 202609300002 pas encore appliquee, droit absent,
     // reseau coupe : `a_surveiller`, donc « degrade ». Declare sain, ce cas
     // affirmait que les privileges etaient corrects alors qu'on n'en avait rien
-    // vérifie ; c'est le piege que `lib/health-severite.ts` decrit en tete, et
+    // verifie ; c'est le piege que `lib/health-severite.ts` decrit en tete, et
     // c'est la seule raison pour laquelle cette verification existe.
     severite: privilegesDangereux.length > 0 ? "bloquante" : "a_surveiller",
     // Aucun nom de table, aucun role, aucune ACL : uniquement le nombre. Le
@@ -526,7 +533,7 @@ export async function GET() {
   // aller-retour.
   //
   // `sites.total` ne sort pas de `liste.length`. Cette liste est plafonnee, donc
-  // a 10 000 boutiques la reponse annonçait 200 boutiques : un chiffre faux,
+  // a 10 000 boutiques la reponse annoncait 200 boutiques : un chiffre faux,
   // presente comme exact, sans qu'aucune erreur ne le signale.
   //
   // D'ou `count: "exact", head: true` : aucune ligne n'est renvoyee (donc aucun

@@ -39,6 +39,11 @@ export async function POST() {
   }
 
   const reponse = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  // La deconnexion efface aussi les donnees que le navigateur a pu conserver :
+  // caches de la console, cookies de session, stockage local (theme, derniere
+  // adresse). Sur un poste partage, le depart d'un administrateur ne doit pas
+  // laisser le precedent retrouver un ecran ou une reponse en cache.
+  reponse.headers.set("Clear-Site-Data", '"cache", "cookies", "storage"');
   reponse.cookies.set(cookieReauthentificationNom(), "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
