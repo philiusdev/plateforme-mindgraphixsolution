@@ -307,16 +307,20 @@ export async function GET(request: Request) {
 
   await Promise.all(requests);
   const indisponibles = [github.error, vercel.error].filter(Boolean);
+  const editionSource = roleAutorisePermission(authorization.role, "development.edit") &&
+    roleAutorisePermission(authorization.role, "github.manage");
   return NextResponse.json(
     {
       site: { id: site.id, name: site.name, url: site.url, deployment_status: site.deployment_status },
       github,
       vercel,
       limitations: {
-        source_editing: false,
+        source_editing: editionSource,
         terminal: false,
         production_deploy: false,
-        message: "Cette vue est en lecture seule. Le code s’exécute dans les environnements GitHub/Vercel, jamais sur le serveur MGS.",
+        message: editionSource
+          ? "Les modifications partent sur une branche de développement MGS ; la branche principale reste protégée et aucune fusion n’est automatique."
+          : "Cette vue est en lecture seule avec votre rôle. Le code s’exécute dans GitHub/Vercel, jamais sur le serveur MGS.",
       },
     },
     {

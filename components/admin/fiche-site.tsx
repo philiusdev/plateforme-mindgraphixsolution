@@ -10,9 +10,10 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { displayDate } from "./affichage";
 import type { Site, Tab } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { EditeurCode } from "./editeur-code";
 import styles from "./fiche-site.module.css";
 
-type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "technical" | "integrations";
+type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "technical" | "development";
 type DonneesFiche = {
   site: {
     id: string;
@@ -34,7 +35,7 @@ type DonneesFiche = {
       deployment_updated_at: string | null;
     } | null;
   };
-  permissions: { support: boolean; billing: boolean; security: boolean; development: boolean };
+  permissions: { support: boolean; billing: boolean; security: boolean; development: boolean; development_edit: boolean };
   tickets: { id: string; subject: string; status: string; priority: string; assigned_to: string | null; created_at: string }[] | null;
   invoices: {
     id: string; number: string; status: string; amount: string; issued_at: string;
@@ -50,13 +51,12 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "billing", label: "Facturation" },
   { id: "tickets", label: "Tickets" },
   { id: "technical", label: "Connexion technique" },
-  { id: "integrations", label: "Intégrations" },
+  { id: "development", label: "Développement" },
 ];
 
 const ONGLETS: Partial<Record<Section, Tab>> = {
   billing: "billing",
   tickets: "support",
-  integrations: "sites",
 };
 
 function etatSante(value: boolean | null): string {
@@ -90,6 +90,7 @@ export function FicheSite({
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [tentative, setTentative] = useState(0);
+  const [editeurOuvert, setEditeurOuvert] = useState(false);
 
   useEffect(() => {
     if (!site) return;
@@ -133,6 +134,7 @@ export function FicheSite({
     : "Actif";
 
   return (
+    <>
     <Drawer
       open={Boolean(site)}
       title={site ? `Fiche du site · ${site.name}` : "Fiche du site"}
@@ -284,18 +286,37 @@ export function FicheSite({
           )
         )}
 
-        {!chargement && !erreur && detail && section === "integrations" && (
+        {!chargement && !erreur && detail && section === "development" && (
           !permissions?.development ? (
             <p className="notice warning">Les intégrations et déploiements ne sont pas accessibles avec votre rôle.</p>
           ) : detail.development ? (
-            <section className={styles.panneau} aria-labelledby="fiche-integrations">
-              <h3 id="fiche-integrations">Intégrations et déploiements</h3>
+            <section className={styles.panneau} aria-labelledby="fiche-developpement">
+              <h3 id="fiche-developpement">Développement</h3>
               <dl>
                 <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non configuré"}</dd></div>
                 <div><dt>Projet Vercel</dt><dd>{detail.development.vercel_project_id ? "Configuré" : "Non configuré"}</dd></div>
                 <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ?? "Aucun état reçu"}</dd></div>
                 <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
               </dl>
+              {detail.development.github_repository ? (
+                <>
+                  <p className="muted">
+                    L’éditeur permet de parcourir le dépôt, modifier un fichier et pousser un commit sur une branche
+                    de développement. La branche principale reste protégée ; la mise en production passe par une
+                    pull request, jamais par un clic dans cette console.
+                  </p>
+                  <button
+                    className={styles.action}
+                    type="button"
+                    onClick={() => setEditeurOuvert(true)}>
+                    Ouvrir l’éditeur de code
+                  </button>
+                </>
+              ) : (
+                <p className="notice warning">
+                  Aucun dépôt GitHub n’est associé à ce site. Créez d’abord le projet depuis la console.
+                </p>
+              )}
             </section>
           ) : <p className="notice warning">Les informations d’intégration sont indisponibles.</p>
         )}
@@ -314,5 +335,13 @@ export function FicheSite({
         )}
       </div>
     </Drawer>
+    {editeurOuvert && site && (
+      <EditeurCode
+        site={{ id: site.id, name: site.name }}
+        canEdit={permissions?.development_edit === true}
+        onClose={() => setEditeurOuvert(false)}
+      />
+    )}
+    </>
   );
 }

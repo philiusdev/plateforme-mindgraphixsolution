@@ -76,6 +76,8 @@ export async function GET(
     billing: roleAutorisePermission(authorization.role, "billing.view"),
     security: roleAutorisePermission(authorization.role, "security.view"),
     development: roleAutorisePermission(authorization.role, "development.view"),
+    development_edit: roleAutorisePermission(authorization.role, "development.edit") &&
+      roleAutorisePermission(authorization.role, "github.manage"),
   };
 
   const [ticketsResult, invoicesResult, credentialsResult] = await Promise.all([
