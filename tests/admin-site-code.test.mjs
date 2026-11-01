@@ -127,6 +127,13 @@ test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {
   assert.match(editeur, /nouveau \? true : brouillon !== fichierOuvert\.content/);
 });
 
+test("un dossier absent renvoie 404 et l'editeur revient a la racine", () => {
+  assert.match(routeCode, /class ErreurGitHub extends Error/);
+  assert.match(routeCode, /error instanceof ErreurGitHub && error\.statut === 404/);
+  assert.match(editeur, /setRepliRacine\(true\)/);
+  assert.match(editeur, /setRepliRacine\(false\)/);
+});
+
 test("la vue integrations annonce l'edition seulement aux roles autorises", () => {
   assert.match(routeIntegrations, /const editionSource = roleAutorisePermission\(authorization\.role, "development\.edit"\)/);
   assert.match(routeIntegrations, /source_editing: editionSource/);
