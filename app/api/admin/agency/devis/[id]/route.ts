@@ -8,6 +8,7 @@ import {
   lireDevis,
   montantLisible,
 } from "@/lib/agency-facturation";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * Un devis precis, cote agence.
@@ -93,6 +94,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
 
+  // Envoyer un devis engage l'agence sur un montant : une session volee ne doit
+  // pas pouvoir le faire sans le code recu par e-mail.
+  const reauthentification = exigerReauthentification(request, agent.email);
+  if (reauthentification) return reauthentification;
+
   const { id } = await context.params;
   if (!identifiant.safeParse(id).success) {
     return NextResponse.json({ error: "Identifiant de devis invalide." }, { status: 400 });
@@ -132,6 +138,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const acces = await exigerEspaceAdmin(request, "agency.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
+
+  // Accepter un devis cree le contrat et engage le client sur son montant.
+  const reauthentification = exigerReauthentification(request, agent.email);
+  if (reauthentification) return reauthentification;
 
   const { id } = await context.params;
   if (!identifiant.safeParse(id).success) {

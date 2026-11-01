@@ -8,6 +8,7 @@ import {
   montantLisible,
   type Devis,
 } from "@/lib/agency-facturation";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * Les devis d'un espace.
@@ -109,6 +110,11 @@ export async function POST(request: Request) {
   const acces = await exigerEspaceAdmin(request, "agency.manage");
   if (acces.reponse) return acces.reponse;
   const { agent } = acces;
+
+  // Chiffrer une demande fixe le montant que le client paiera : c'est une
+  // decision d'argent, soumise a la confirmation recente.
+  const reauthentification = exigerReauthentification(request, agent.email);
+  if (reauthentification) return reauthentification;
 
   const parsed = schemaCreation.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

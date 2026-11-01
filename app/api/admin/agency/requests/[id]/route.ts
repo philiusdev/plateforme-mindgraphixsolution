@@ -8,7 +8,8 @@ import {
   exigerEspaceAdmin,
 } from "@/lib/agency-requests";
 import { lireEvenements } from "@/lib/agency-service-couche";
-import { premierMessage, schemaActions } from "@/lib/agency-validation";
+import { actionEngageUnMontant, premierMessage, schemaActions } from "@/lib/agency-validation";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * Une demande, cote agence.
@@ -90,6 +91,13 @@ export async function PATCH(
       { error: "La demande désignée par le corps ne correspond pas à l’adresse appelée." },
       { status: 400 },
     );
+  }
+
+  // Meme regle que la route de collection : seules les actions qui engagent un
+  // montant demandent la confirmation recente.
+  if (actionEngageUnMontant(charge.action)) {
+    const reauthentification = exigerReauthentification(request, agent.email);
+    if (reauthentification) return reauthentification;
   }
 
   const resultat = await appliquerActions(agent, charge, [id]);

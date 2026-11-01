@@ -51,6 +51,8 @@ lors d'une connexion **par code reçu par e-mail**, et valable **cinq minutes**.
 | Encaisser une facture de prestation | `PATCH /api/admin/agency/factures/:id` | `428` |
 | Changer un abonnement, encaisser ou régler l'accès | `POST/PATCH /api/admin` (`billing_*`) | `428` |
 | Créer, retarifer ou retirer une formule | `PATCH /api/admin/agency/formules` | `428` |
+| Chiffrer, envoyer ou décider un devis | `POST /api/admin/agency/devis`, `PATCH/POST /api/admin/agency/devis/:id` | `428` |
+| Chiffrer une demande, l'accepter ou enregistrer un règlement | `PATCH /api/admin/agency/requests`, `PATCH /api/admin/agency/requests/:id` | `428` |
 
 Le refus est un contrat unique : statut `428`, code `AUTH_RECENTE_REQUISE`,
 `cache-control: no-store`. Le navigateur le reconnaît, ouvre le dialogue de
@@ -112,15 +114,12 @@ d'`unsafe-inline` pour les scripts et la transmission du nonce au script inline.
 
 ## 6. Travaux restants, par ordre d'impact
 
-1. **Argent hors facturation.** L'émission, l'encaissement, les abonnements et
-   le catalogue sont couverts. L'acceptation d'un devis et la signature d'un
-   contrat restent à trancher avec le métier : elles engagent aussi un montant.
-2. **Expiration d'inactivité.** Une session ouverte sur un poste laissé sans
+1. **Expiration d'inactivité.** Une session ouverte sur un poste laissé sans
    surveillance reste valide. Une limite serveur (par exemple 30 minutes) est
    plus sûre qu'un simple minuteur d'interface.
-3. **2FA ou clé d'accès.** Le lien magique et le code à 8 chiffres protègent
+2. **2FA ou clé d'accès.** Le lien magique et le code à 8 chiffres protègent
    l'entrée ; ils ne distinguent pas un poste de confiance d'un autre. WebAuthn
    réduirait la fenêtre de phishing.
-4. **Couverture du journal.** Les paiements et les abonnements ne sont pas tous
+3. **Couverture du journal.** Les paiements et les abonnements ne sont pas tous
    journalisés. Le journal doit rester une pièce comptable, pas seulement une
    trace technique.

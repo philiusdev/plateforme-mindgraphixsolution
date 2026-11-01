@@ -298,6 +298,20 @@ export const schemaFiltres = z.object({
 export type Filtres = z.infer<typeof schemaFiltres>;
 
 /**
+ * Actions d'une demande qui engagent un montant.
+ *
+ * `chiffrer` fixe le prix, `accepter` engage le client sur ce prix, et
+ * `marquer_payee` atteste d'un encaissement. Les autres transitions changent
+ * l'avancement du dossier, pas l'argent : les soumettre au meme code
+ * ralentirait le suivi sans rien proteger de plus.
+ */
+export const ACTIONS_ENGAGEANT_UN_MONTANT = ["chiffrer", "accepter", "marquer_payee"] as const;
+
+export function actionEngageUnMontant(action: string): boolean {
+  return (ACTIONS_ENGAGEANT_UN_MONTANT as readonly string[]).includes(action);
+}
+
+/**
  * Premier message d'erreur, en francais.
  *
  * Tous nos schemas portent leurs messages ; le repli couvre le cas d'une
