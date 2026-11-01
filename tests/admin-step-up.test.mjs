@@ -83,6 +83,38 @@ test("les ecrans d'argent utilisent le rejeu", async () => {
   );
 });
 
+test("les devis et les actions de demande qui engagent un montant sont couverts", async () => {
+  const devis = await lire("../app/api/admin/agency/devis/route.ts");
+  assert.match(devis, /exigerReauthentification\(request, agent\.email\)/);
+
+  const devisUnitaire = await lire("../app/api/admin/agency/devis/[id]/route.ts");
+  assert.equal(
+    (devisUnitaire.match(/exigerReauthentification\(request, agent\.email\)/g) ?? []).length,
+    2,
+    "envoyer un devis et enregistrer une decision doivent tous deux confirmer",
+  );
+
+  for (const chemin of [
+    "../app/api/admin/agency/requests/route.ts",
+    "../app/api/admin/agency/requests/[id]/route.ts",
+  ]) {
+    const code = await lire(chemin);
+    assert.match(code, /actionEngageUnMontant\(charge\.action\)/, chemin);
+    assert.match(code, /exigerReauthentification\(request, agent\.email\)/, chemin);
+  }
+
+  // La liste est la seule definition : si une action d'argent est ajoutee
+  // ailleurs, elle ne sera pas protegee par accident.
+  const validation = await lire("../lib/agency-validation.ts");
+  assert.match(
+    validation,
+    /ACTIONS_ENGAGEANT_UN_MONTANT = \["chiffrer", "accepter", "marquer_payee"\]/,
+  );
+
+  const demandes = await lire("../components/admin-agency-requests.tsx");
+  assert.match(demandes, /fetchAvecReauthentification\(URL_DEMANDES/);
+});
+
 test("les ecrans qui declenchent ces mutations utilisent le rejeu", async () => {
   const registre = await lire("../components/admin-registre.tsx");
   assert.equal((registre.match(/fetchAvecReauthentification\(URL_REGISTRE/g) ?? []).length, 3);

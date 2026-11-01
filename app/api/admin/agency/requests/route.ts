@@ -9,7 +9,8 @@ import {
 } from "@/lib/agency-requests";
 import { COLONNES_DEMANDE_AGENT } from "@/lib/agency-shared-contract";
 import { lireEvenements } from "@/lib/agency-service-couche";
-import { premierMessage, schemaActions, schemaFiltres } from "@/lib/agency-validation";
+import { actionEngageUnMontant, premierMessage, schemaActions, schemaFiltres } from "@/lib/agency-validation";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * File des demandes cote agence.
@@ -345,6 +346,14 @@ export async function PATCH(request: Request) {
       { error: "Indiquez les demandes concernées." },
       { status: 400 },
     );
+  }
+
+  // Chiffrer, accepter un devis ou enregistrer un reglement engage un montant.
+  // L'archivage, qui sort par la branche precedente, n'y est pas soumis : il ne
+  // change ni le prix ni l'etat du dossier.
+  if (actionEngageUnMontant(charge.action)) {
+    const reauthentification = exigerReauthentification(request, agent.email);
+    if (reauthentification) return reauthentification;
   }
 
   const resultat = await appliquerActions(agent, charge, ids);

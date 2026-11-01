@@ -20,6 +20,7 @@ import { schemaFiltres } from "@/lib/agency-validation";
 import { bornerRecherche, TAILLES_PAGE } from "./admin/contrat";
 import { bornerPage } from "./admin/donnees";
 import { useConfirmation, useFileMessages } from "./admin/etats";
+import { fetchAvecReauthentification } from "./admin/reauthentification";
 import { montant } from "./admin-billing";
 import { MessagesDemandeAdmin } from "./admin-agency-messages";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
@@ -1283,7 +1284,7 @@ export function AdminAgencyRequests() {
 
   /** Envoi d'une action, avec son message d'echec traduit. */
   async function envoyer(corps: Record<string, unknown>) {
-    const reponse = await fetch(URL_DEMANDES, {
+    const reponse = await fetchAvecReauthentification(URL_DEMANDES, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(corps),
