@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import {
   brancheDeveloppementValide,
@@ -175,7 +176,7 @@ async function verifierIsolationPreview(depot: RepoLie): Promise<NextResponse | 
   }
   if (securiteVariables === "unsafe") {
     return NextResponse.json({
-      error: "Variables sensibles détectées en Preview/Development. Retirez-les de ces environnements puis réessayez.",
+      error: "Des identifiants de la plateforme sont présents en Preview/Development. Retirez-les de ces environnements puis réessayez.",
     }, { status: 409 });
   }
   return null;
@@ -367,6 +368,10 @@ export async function POST(
   ) {
     return NextResponse.json({ error: "La création de branches de développement est interdite." }, { status: 403 });
   }
+  // Ecrire dans le depot d'un site client engage le code qui sera deploye :
+  // une session volee ne doit pas pouvoir le faire sans le code recu par e-mail.
+  const reauthentification = exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
   const params = paramsSchema.safeParse(await context.params);
   if (!params.success) {
     return NextResponse.json({ error: "Identifiant de site invalide." }, { status: 400 });
@@ -651,6 +656,8 @@ export async function PUT(
   ) {
     return NextResponse.json({ error: "La modification de fichiers est interdite." }, { status: 403 });
   }
+  const reauthentification = exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
   const params = paramsSchema.safeParse(await context.params);
   if (!params.success) {
     return NextResponse.json({ error: "Identifiant de site invalide." }, { status: 400 });

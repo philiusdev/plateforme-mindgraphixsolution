@@ -3,6 +3,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const NOM_COOKIE = "mgs-admin-step-up";
 const DUREE_VALIDITE_MS = 5 * 60 * 1000;
 
+// Le message et le code du refus sont partages avec le navigateur, qui doit les
+// reconnaitre pour ouvrir la demande de code. Ils vivent dans un module sans
+// `node:crypto` : celui-ci ne peut pas entrer dans un bundle client.
+export {
+  CODE_REAUTHENTIFICATION_REQUISE,
+  MESSAGE_REAUTHENTIFICATION_REQUISE,
+} from "./admin-step-up-partage";
+
 function cleSignature(): string | null {
   return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || null;
 }

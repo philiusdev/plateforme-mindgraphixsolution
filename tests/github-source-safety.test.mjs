@@ -41,21 +41,24 @@ test("development branches must be scoped to the exact site", () => {
   assert.equal(brancheDeveloppementValide(siteId, `mgs/development/${siteId}/../main`), false);
 });
 
-test("preview environments allow public/system values but reject sensitive values", () => {
+test("les previews refusent les identifiants de la plateforme, pas ceux du site", () => {
   assert.equal(verifierVariablesPreview([
     { key: "MGS_SITE_ID", type: "plain", target: ["production", "preview", "development"] },
-    { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", type: "encrypted", target: ["preview"] },
-    { key: "VERCEL_URL", type: "system", target: ["preview", "development"] },
+    { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", type: "sensitive", target: ["preview"] },
+    { key: "SUPABASE_SERVICE_ROLE_KEY", type: "sensitive", target: ["preview"] },
     { key: "MGS_SITE_SECRET", type: "encrypted", target: ["production"] },
   ]), "safe");
   assert.equal(verifierVariablesPreview([
-    { key: "MGS_SITE_SECRET", type: "encrypted", target: ["production", "preview"] },
+    { key: "MGS_GITHUB_TOKEN", type: "encrypted", target: ["production", "preview"] },
   ]), "unsafe");
   assert.equal(verifierVariablesPreview([
-    { key: "PAYMENT_API_KEY", type: "encrypted", target: ["development"] },
+    { key: "CRON_SECRET", type: "encrypted", target: ["development"] },
   ]), "unsafe");
   assert.equal(verifierVariablesPreview([
-    { key: "DATABASE_URL", type: "plain", target: ["production"] },
+    { key: "WAVE_API_KEY", type: "encrypted", target: ["preview"] },
+  ]), "unsafe");
+  assert.equal(verifierVariablesPreview([
+    { key: "MGS_GITHUB_TOKEN", type: "encrypted", target: ["production"] },
   ]), "safe");
   assert.equal(verifierVariablesPreview([{ key: "UNKNOWN", type: "encrypted" }]), "unknown");
   assert.equal(verifierVariablesPreview(null), "unknown");

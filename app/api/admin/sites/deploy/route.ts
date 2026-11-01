@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { reauthentificationRecente } from "@/lib/admin-step-up";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { journaliserAction } from "@/lib/admin-journal";
 import { resoudreIdentites } from "@/lib/admin-membres-cache";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -811,12 +811,8 @@ export async function POST(request: Request) {
   if (!roleAutorisePermission(authorization.role, "secrets.manage")) {
     return NextResponse.json({ error: "Droits insuffisants pour gérer les secrets.", code: "ACCES_REFUSE" }, { status: 403 });
   }
-  if (!reauthentificationRecente(request, authorization.email)) {
-    return NextResponse.json({
-      error: "Reconnectez-vous avec le code reçu par e-mail, puis réessayez dans les cinq minutes.",
-      code: "AUTH_RECENTE_REQUISE",
-    }, { status: 428, headers: { "cache-control": "no-store, private" } });
-  }
+  const reauthentification = exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
   const config = configurationPrete(configuration());
   if (!config) {
     return NextResponse.json(

@@ -16,13 +16,25 @@ const NOMS_INTERDITS = new Set([
 ]);
 const DOSSIERS_INTERDITS = new Set([".ssh", ".aws", ".azure", ".kube", "certificates"]);
 const EXTENSIONS_INTERDITES = /\.(?:pem|key|p12|pfx|keystore|jks|mobileprovision|tfstate)$/i;
-const CLES_PUBLIQUES_CHIFFREES = new Set(["NEXT_PUBLIC_SUPABASE_ANON_KEY"]);
-const CLES_SECRETS_PLATEFORME = new Set([
-  "MGS_SITE_KEY",
-  "MGS_SITE_SECRET",
-  "MGS_SITE_ADMIN_EMAILS",
-  "SUPABASE_SERVICE_ROLE_KEY",
-]);
+/**
+ * Cles qui n'appartiennent pas au site mais a la plateforme entiere.
+ *
+ * Un deploiement de preview construit depuis une branche de developpement
+ * tourne avec les variables Preview du projet Vercel. Si l'une de ces cles y
+ * figure, une branche non relue peut agir sur toute la plateforme (creer des
+ * depots, publier, envoyer des courriels). C'est le seul cas qui bloque une
+ * ecriture.
+ *
+ * Les cles propres au site (`MGS_SITE_KEY`, `MGS_SITE_SECRET`, les valeurs
+ * `NEXT_PUBLIC_*`) sont attendues en Preview : un site client a besoin des
+ * memes identifiants dans ses apercus, et la route de deploiement ne les
+ * accorde qu'en production pour les identifiants sensibles. Les bloquer
+ * rendrait l'editeur inutilisable sur tous les sites reels sans rien proteger
+ * de plus. Le nom seul ne distingue pas la cle Supabase d'un site de celle de
+ * la plateforme : la garantie tient au fait que la plateforme n'injecte jamais
+ * ses propres cles dans un projet client.
+ */
+const CLES_PLATEFORME = /^(?:MGS_GITHUB_TOKEN|MGS_VERCEL_TOKEN|CRON_SECRET|RESEND_API_KEY|WAVE_[A-Z0-9_]+|ORANGE_MONEY_[A-Z0-9_]+)$/;
 
 export function cheminValide(path: string): boolean {
   if (path.includes("\\") || path.startsWith("/") || path.endsWith("/") || /[\u0000-\u001f\u007f]/.test(path)) {
@@ -56,7 +68,7 @@ export function verifierVariablesPreview(envs: unknown): "safe" | "unsafe" | "un
   if (!Array.isArray(envs) || envs.length >= 100) return "unknown";
   for (const value of envs) {
     if (!value || typeof value !== "object") return "unknown";
-    const variable = value as { key?: unknown; type?: unknown; target?: unknown };
+    const variable = value as { key?: unknown; target?: unknown };
     if (
       typeof variable.key !== "string" ||
       !Array.isArray(variable.target) ||
@@ -67,15 +79,7 @@ export function verifierVariablesPreview(envs: unknown): "safe" | "unsafe" | "un
     ) return "unknown";
     const ciblePreview = variable.target.includes("preview") || variable.target.includes("development");
     if (!ciblePreview) continue;
-
-    if (
-      CLES_SECRETS_PLATEFORME.has(variable.key) ||
-      /(?:secret|token|password|credential|private[_-]?key|database[_-]?url|connection[_-]?string)/i.test(variable.key)
-    ) return "unsafe";
-
-    if (variable.type === "plain" || variable.type === "system") continue;
-    if (variable.type === "encrypted" && CLES_PUBLIQUES_CHIFFREES.has(variable.key)) continue;
-    return "unsafe";
+    if (CLES_PLATEFORME.test(variable.key)) return "unsafe";
   }
   return "safe";
 }

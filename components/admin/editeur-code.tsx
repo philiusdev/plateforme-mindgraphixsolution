@@ -13,6 +13,7 @@ import type { Extension } from "@codemirror/state";
 import { urlHttpExterne } from "@/lib/http-url";
 
 import styles from "./editeur-code.module.css";
+import { fetchAvecReauthentification } from "./reauthentification";
 
 /**
  * Editeur de source integre a la fiche d'un site.
@@ -354,7 +355,7 @@ export function EditeurCode({
     setErreur(null);
     setSucces(null);
     try {
-      const response = await fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -389,7 +390,7 @@ export function EditeurCode({
     setSucces(null);
     try {
       const creation = nouveau;
-      const response = await fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "PUT",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -436,7 +437,7 @@ export function EditeurCode({
     setErreur(null);
     setSucces(null);
     try {
-      const response = await fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
