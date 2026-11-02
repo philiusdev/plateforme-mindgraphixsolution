@@ -144,7 +144,7 @@ export function MenuCompte({
                 setOuvert(false);
                 void onConfigurerCode();
               }}>
-              {etatCode === "maitre" ? "Créer mon code personnel (facultatif)" : "Configurer mon code à 8 chiffres"}
+              {etatCode === "maitre" ? "Créer mon code personnel (facultatif)" : "Configurer mon code à 8 caractères"}
             </button>
           ) : (
             <>

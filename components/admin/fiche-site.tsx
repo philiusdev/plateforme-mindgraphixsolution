@@ -77,6 +77,8 @@ export function FicheSite({
   role,
   confirmer,
   onRenouvelerCles,
+  onChangerArchive,
+  onSupprimerEspace,
 }: {
   site: Site | null;
   onClose: () => void;
@@ -84,6 +86,8 @@ export function FicheSite({
   role: NiveauAdministration;
   confirmer: (demande: DemandeConfirmation) => void;
   onRenouvelerCles: (site: Site) => Promise<boolean>;
+  onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
 }) {
   const [section, setSection] = useState<Section>("overview");
   const [donnees, setDonnees] = useState<DonneesFiche | null>(null);
@@ -208,6 +212,67 @@ export function FicheSite({
               <div><dt>Santé mesurée</dt><dd>{detail.archived_at ? "Sonde suspendue pendant la désactivation" : etatSante(detail.health.reachable)}</dd></div>
               <div><dt>Dernière activité</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
+            <section className={styles.panneauActions} aria-labelledby="fiche-actions-site">
+              <h4 id="fiche-actions-site">Archiver ou supprimer</h4>
+              <p>
+                L’archivage suspend le site sans effacer ses données, son dépôt GitHub ni son projet Vercel.
+                La suppression définitive est distincte et réservée au propriétaire.
+              </p>
+              <div className={styles.actionsSite}>
+                <button
+                  className={styles.action}
+                  type="button"
+                  disabled={!detail.archived_at && Boolean(detail.url && !detail.development?.vercel_project_id)}
+                  onClick={() => {
+                    if (!site) return;
+                    const action = detail.archived_at ? "restaurer" : "archiver";
+                    confirmer({
+                      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Restaurer « ${site.name} » ?`,
+                      description: action === "archiver"
+                        ? "Le site sera retiré des sites actifs et l’accès public sera suspendu. Son dépôt, son projet et ses données resteront conservés."
+                        : "Le site sortira des archives et son accès sera rétabli. Ses ressources et son historique sont conservés.",
+                      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Restaurer le site",
+                      action: async () => {
+                        if (await onChangerArchive(site, action)) onClose();
+                      },
+                    });
+                  }}>
+                  {detail.archived_at ? "Restaurer le site" : "Archiver le site"}
+                </button>
+                {role === "owner" && (
+                  <button
+                    className={styles.action}
+                    type="button"
+                    disabled={!detail.archived_at || !detail.tenant?.slug}
+                    onClick={() => {
+                      if (!site || !detail.tenant?.slug) return;
+                      const slug = detail.tenant.slug;
+                      confirmer({
+                        titre: `Supprimer définitivement « ${detail.tenant?.name ?? site.name} » ?`,
+                        description:
+                          "Cette suppression efface l’espace client, tous ses sites archivés, leurs dépôts GitHub, projets Vercel et données de plateforme. Les bases propres aux applications clientes ne sont pas effacées automatiquement. Archivez d’abord tous les sites du client.",
+                        libelleConfirmer: "Supprimer le client définitivement",
+                        ton: "rouge",
+                        saisieRequise: {
+                          libelle: `Saisissez l’identifiant technique du client : ${slug}`,
+                          valeur: slug,
+                        },
+                        action: async () => {
+                          if (await onSupprimerEspace(site, slug)) onClose();
+                        },
+                      });
+                    }}>
+                    Supprimer le client définitivement
+                  </button>
+                )}
+              </div>
+              {!detail.archived_at && role === "owner" && (
+                <small className="muted">Pour supprimer, archivez d’abord ce site et tous les autres sites de cet espace.</small>
+              )}
+              {!detail.archived_at && detail.url && !detail.development?.vercel_project_id && (
+                <small className="muted">Reliez d’abord le projet Vercel pour sécuriser l’accès public avant l’archivage.</small>
+              )}
+            </section>
           </section>
         )}
 

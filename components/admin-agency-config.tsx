@@ -22,6 +22,7 @@ import {
 } from "@/lib/agency-shared-contract";
 
 import { useFileMessages } from "./admin/etats";
+import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-agency-config.module.css";
 import { PanneauConsole } from "./admin/console-ui";
 
@@ -881,7 +882,7 @@ export function AdminAgencyConfig() {
     setEnCours(libelle);
     setErreurs({});
     try {
-      const reponse = await fetch(URL_CONFIG, {
+      const reponse = await fetchAvecReauthentification(URL_CONFIG, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(corps),

@@ -7,8 +7,8 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { formaterMontant } from "@/lib/agency-shared-contract";
 import { getAdminClient } from "@/lib/supabase-admin";
 
-type OngletNotification = "support" | "billing" | "sites";
-type CategorieNotification = "support" | "billing" | "development";
+type OngletNotification = "support" | "billing" | "sites" | "registre";
+type CategorieNotification = "support" | "billing" | "development" | "security";
 
 type Notification = {
   key: string;
@@ -43,7 +43,7 @@ function migrationAbsente(code: string | undefined): boolean {
   return code === "42P01" || code === "PGRST205";
 }
 
-async function lireAlertes(role: NiveauAdministration): Promise<Notification[] | null> {
+async function lireAlertes(role: NiveauAdministration, email: string): Promise<Notification[] | null> {
   const admin = getAdminClient();
   const maintenant = new Date().toISOString();
   const requetes: Promise<void>[] = [];
@@ -199,6 +199,38 @@ async function lireAlertes(role: NiveauAdministration): Promise<Notification[] |
     })());
   }
 
+  if (roleAutorisePermission(role, "platform_admins.manage")) {
+    requetes.push((async () => {
+      const { data, error } = await admin
+        .from("admin_security_events")
+        .select("id,admin_email,event_type,occurred_at,ip_hash,user_agent")
+        .eq("event_type", "account_locked")
+        .order("occurred_at", { ascending: false })
+        .limit(100);
+      if (error) {
+        erreurSource = { source: "sécurité des administrateurs", code: error.code };
+        return;
+      }
+      for (const evenement of data ?? []) {
+        if (evenement.admin_email === email) continue;
+        const empreinteIp = typeof evenement.ip_hash === "string"
+          ? ` · IP empreinte ${evenement.ip_hash.slice(0, 12)}`
+          : "";
+        const agent = typeof evenement.user_agent === "string"
+          ? evenement.user_agent.replace(/\s+/g, " ").trim().slice(0, 100)
+          : "";
+        alertes.push({
+          key: `security-lock:${evenement.id}`,
+          category: "security",
+          title: "Compte administrateur verrouillé",
+          detail: `${evenement.admin_email} · 3 codes incorrects${empreinteIp}${agent ? ` · ${agent}` : ""}`,
+          occurred_at: evenement.occurred_at,
+          tab: "registre",
+        });
+      }
+    })());
+  }
+
   await Promise.all(requetes);
   if (erreurSource) {
     console.error("[mgs-notifications] Source d’alertes indisponible.", erreurSource);
@@ -222,7 +254,7 @@ export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "dashboard.view");
   if ("response" in authorization) return authorization.response;
 
-  const alertes = await lireAlertes(authorization.role);
+  const alertes = await lireAlertes(authorization.role, authorization.email);
   if (!alertes) {
     return NextResponse.json({ error: "Les alertes ne peuvent pas être chargées." }, { status: 503 });
   }
@@ -243,7 +275,8 @@ export async function GET(request: Request) {
     billing: preferencesLues?.billing_enabled ?? true,
     development: preferencesLues?.development_enabled ?? true,
   };
-  const alertesVisibles = alertes.filter((alerte) => preferences[alerte.category]);
+  const alertesVisibles = alertes.filter((alerte) =>
+    alerte.category === "security" || preferences[alerte.category]);
   const cles = alertesVisibles.map((alerte) => alerte.key);
   let lus: { notification_key: string; read_at: string }[] = [];
   if (cles.length) {
@@ -311,7 +344,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true, preferences });
   }
 
-  const alertes = await lireAlertes(authorization.role);
+  const alertes = await lireAlertes(authorization.role, authorization.email);
   if (!alertes) {
     return NextResponse.json({ error: "Les alertes ne peuvent pas être chargées." }, { status: 503 });
   }

@@ -112,6 +112,30 @@ test("les mutations sensibles passent toutes par la confirmation recente", async
   }
 });
 
+test("les mutations agence, messages et vitrine exigent aussi le code de sécurité", async () => {
+  const attentes = new Map([
+    ["../app/api/admin/agency/config/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/demandes/[id]/messages/route.ts", /exigerReauthentification\(request, acces\.agent\.email\)/],
+    ["../app/api/admin/agency/vitrine/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/vitrine/media/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/vitrine/medias/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/leads/convert/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
+  ]);
+  for (const [chemin, garde] of attentes) {
+    assert.match(await lire(chemin), garde, chemin);
+  }
+
+  const configuration = await lire("../components/admin-agency-config.tsx");
+  assert.match(configuration, /fetchAvecReauthentification\(URL_CONFIG/);
+  const messages = await lire("../components/admin-agency-messages.tsx");
+  assert.match(messages, /fetchAvecReauthentification\(`\/api\/admin\/agency\/demandes/);
+  const vitrine = await lire("../components/admin-vitrine.tsx");
+  assert.match(vitrine, /fetchAvecReauthentification\(URL_MEDIAS/);
+  assert.match(vitrine, /fetchAvecReauthentification\(URL_MEDIA/);
+  assert.match(vitrine, /fetchAvecReauthentification\(URL_VITRINE/);
+});
+
 test("les decisions d'argent passent toutes par la confirmation recente", async () => {
   // La route generique porte deux ecritures possibles — creation et
   // modification — et la garde doit etre posee sur les deux : un abonnement

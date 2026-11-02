@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { journaliserAction } from "@/lib/admin-journal";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -17,6 +18,8 @@ const FORMATS = {
 export async function POST(request: Request) {
   const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
+  const reauthentification = await exigerReauthentification(request, autorisation.email);
+  if (reauthentification) return reauthentification;
 
   let donnees: FormData;
   try {

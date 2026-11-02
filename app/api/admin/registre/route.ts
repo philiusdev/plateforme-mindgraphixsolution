@@ -96,6 +96,9 @@ type Administrateur = {
   email: string;
   role: string;
   created_at: string;
+  locked_at: string | null;
+  locked_until: string | null;
+  failed_attempts: number;
 };
 type ResultatMutation = {
   outcome?: string;
@@ -200,7 +203,7 @@ export async function GET(request: Request) {
   // Le registre tient en quelques lignes : il n'a pas de pagination, et il n'en
   // a pas besoin. Toute la difficulte est ailleurs — le verrouillage — et elle
   // ne se voit pas dans une liste tronquee.
-  const [lignes, proprietaires, roles] = await Promise.all([
+  const [lignes, proprietaires, roles, securite] = await Promise.all([
     supabase.from("platform_admins").select("email,role,created_at").order("email", { ascending: true }),
     // Le compte des propriétaires est ce que l'ecran compare a 1 pour
     // desactiver un retrait, et ce que la route compare a 1 pour le refuser.
@@ -208,6 +211,9 @@ export async function GET(request: Request) {
     // mais zero attente, et la regle de verrouillage s'affiche avant le clic.
     supabase.from("platform_admins").select("email", { count: "exact", head: true }).eq("role", "owner"),
     supabase.rpc("roles_administration"),
+    supabase
+      .from("admin_security_attempts")
+      .select("admin_email,locked_at,locked_until,failed_attempts"),
   ]);
 
   if (lignes.error) {
@@ -217,6 +223,13 @@ export async function GET(request: Request) {
   if (proprietaires.error) {
     console.error("[mgs-admin] Comptage des propriétaires impossible.", proprietaires.error.message);
     return NextResponse.json({ error: "Le registre des administrateurs est momentanément indisponible." }, { status: 503 });
+  }
+  if (securite.error) {
+    console.error("[mgs-admin] États de sécurité du registre illisibles.", securite.error.code);
+    return NextResponse.json(
+      { error: "Les états de sécurité des comptes sont momentanément indisponibles." },
+      { status: 503 },
+    );
   }
   if (roles.error || !Array.isArray(roles.data) ||
       roles.data.length !== ROLES_REGISTRE_DISPONIBLES.length ||
@@ -228,10 +241,18 @@ export async function GET(request: Request) {
     );
   }
 
-  const administrateurs = ((lignes.data ?? []) as Administrateur[]).map((administrateur) => ({
-    ...administrateur,
-    role: roleDepuisRegistre(administrateur.role) ?? administrateur.role,
-  }));
+  const etatsSecurite = new Map((securite.data ?? []).map((ligne) => [ligne.admin_email, ligne]));
+  const administrateurs = ((lignes.data ?? []) as Omit<Administrateur, "locked_at" | "locked_until" | "failed_attempts">[])
+    .map((administrateur) => {
+      const etat = etatsSecurite.get(administrateur.email);
+      return {
+        ...administrateur,
+        role: roleDepuisRegistre(administrateur.role) ?? administrateur.role,
+        locked_at: etat?.locked_at ?? null,
+        locked_until: etat?.locked_until ?? null,
+        failed_attempts: etat?.failed_attempts ?? 0,
+      };
+    });
 
   // Un role illisible n'est pas remplace par un role par defaut : il est signale
   // tel quel a l'ecran, qui affiche « role inconnu ». Le registre est la source

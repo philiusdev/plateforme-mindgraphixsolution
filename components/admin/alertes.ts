@@ -11,7 +11,7 @@
  * l'API renvoie, et une seconde requete pour filtrer une liste deja chargee
  * ferait clignoter le panneau sans rien prouver de plus.
  */
-export type CategorieAlerte = "support" | "billing" | "development";
+export type CategorieAlerte = "support" | "billing" | "development" | "security";
 export type FiltreAlerte = "toutes" | CategorieAlerte;
 
 export const FILTRES_ALERTES: { valeur: FiltreAlerte; libelle: string }[] = [
@@ -19,6 +19,7 @@ export const FILTRES_ALERTES: { valeur: FiltreAlerte; libelle: string }[] = [
   { valeur: "support", libelle: "Support" },
   { valeur: "billing", libelle: "Facturation" },
   { valeur: "development", libelle: "Sites, déploiements et domaines" },
+  { valeur: "security", libelle: "Sécurité administrateurs" },
 ];
 
 type AlerteFiltrable = {
