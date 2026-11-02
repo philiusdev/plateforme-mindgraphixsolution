@@ -443,13 +443,15 @@ function SelecteurEspace({
           visuellement : il ne peut pas y avoir deux libelles pour une meme
           saisie. */}
       <p className="muted">
-        Trouver un {nom} par son nom ou son identifiant.
+        Recherche sur tous les espaces par nom ou identifiant. Les résultats
+        sont chargés par pages pour garder la liste rapide, même avec beaucoup
+        de clients.
       </p>
       <ChampRecherche
         valeur={saisie}
         onChange={setSaisie}
         libelle={`Trouver un ${nom}`}
-        placeholder="Nom de l’espace"
+        placeholder="Nom ou identifiant de l’espace"
         onClear={() => setSaisie("")}
       />
 
@@ -1172,8 +1174,9 @@ export function AdminBillingPanel({
           <div>
             <h2>Souscrire un espace</h2>
             <p>
-              Le sélecteur cherche dans les espaces clients : il ne peut pas tous les
-              proposer, ils sont désormais lus une page à la fois.
+              Recherchez un espace par son nom ou son identifiant. La liste est
+              paginée côté serveur : les grands espaces clients restent faciles à
+              parcourir sans charger tous les résultats d’un coup.
             </p>
           </div>
         </div>
