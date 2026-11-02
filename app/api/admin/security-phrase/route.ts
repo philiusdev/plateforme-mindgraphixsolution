@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { reauthentificationRecente } from "@/lib/admin-step-up";
-import { hacherPhraseSecurite, phraseSecuriteValide } from "@/lib/admin-security-phrase";
+import {
+  ADMIN_PROPRIETAIRE_EMAIL,
+  hacherPhraseSecurite,
+  phraseSecuriteValide,
+} from "@/lib/admin-security-phrase";
 import { journaliserAction } from "@/lib/admin-journal";
 import {
   exigerReauthentification,
@@ -30,17 +34,27 @@ export async function GET(request: Request) {
   } catch {
     return reponseErreur("Le stockage de sécurité n’est pas disponible.", 503);
   }
+  const adresse = authorization.email.trim().toLowerCase();
+  const emails = adresse === ADMIN_PROPRIETAIRE_EMAIL
+    ? [adresse]
+    : [adresse, ADMIN_PROPRIETAIRE_EMAIL];
   const { data, error } = await admin
     .from("admin_security_phrases")
-    .select("admin_email")
-    .eq("admin_email", authorization.email)
-    .eq("credential_version", 2)
-    .maybeSingle();
+    .select("admin_email,credential_version")
+    .in("admin_email", emails)
+    .eq("credential_version", 2);
   if (error) {
     console.error("[mgs-admin-step-up] Lecture du statut du code impossible.", error.code);
     return reponseErreur("Le statut du code de sécurité est indisponible.", 503);
   }
-  return NextResponse.json({ configured: Boolean(data) }, {
+  const personnelConfigure = (data ?? []).some((ligne) => ligne.admin_email === adresse);
+  const codeMaitreDisponible = (data ?? []).some((ligne) => ligne.admin_email === ADMIN_PROPRIETAIRE_EMAIL);
+  return NextResponse.json({
+    configured: personnelConfigure || codeMaitreDisponible,
+    personalConfigured: personnelConfigure,
+    masterAvailable: codeMaitreDisponible,
+    ownerAccount: adresse === ADMIN_PROPRIETAIRE_EMAIL,
+  }, {
     headers: { "cache-control": "no-store, private" },
   });
 }

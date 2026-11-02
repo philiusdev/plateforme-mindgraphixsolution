@@ -1410,7 +1410,7 @@ export function AdminDashboard() {
   return (
     <main className="dashboard" id="contenu" tabIndex={-1} role="main">
       <DialogueReauthentification email={dashboard.admin_email} />
-      <DialoguePhraseSecurite />
+      <DialoguePhraseSecurite ownerAccount={dashboard.admin_email.toLowerCase() === "philippefaizsanon@gmail.com"} />
       <div
         aria-hidden="true"
         style={{
