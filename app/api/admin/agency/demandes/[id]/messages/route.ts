@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { chargerDemandeAgent, exigerEspaceAdmin } from "@/lib/agency-requests";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import type { PermissionAdministration } from "@/lib/permissions-administration";
 
 const UUID = z.string().uuid("Identifiant de demande invalide.");
@@ -84,6 +85,8 @@ export async function GET(request: NextRequest, contexte: Contexte) {
 export async function POST(request: NextRequest, contexte: Contexte) {
   const acces = await contexteAuthentifie(request, contexte, "agency.manage");
   if ("reponse" in acces) return acces.reponse;
+  const reauthentification = await exigerReauthentification(request, acces.agent.email);
+  if (reauthentification) return reauthentification;
 
   const parsed = schemaMessage.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

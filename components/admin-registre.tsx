@@ -127,6 +127,9 @@ type Administrateur = {
   email: string;
   role: string;
   created_at: string;
+  locked_at: string | null;
+  locked_until: string | null;
+  failed_attempts: number;
 };
 
 const ADMINISTRATEURS_VIDES: Administrateur[] = [];
@@ -201,6 +204,9 @@ function lireRegistre(corps: unknown): Registre | null {
       email: ligne.email,
       role: ligne.role,
       created_at: typeof ligne.created_at === "string" ? ligne.created_at : "",
+      locked_at: typeof ligne.locked_at === "string" ? ligne.locked_at : null,
+      locked_until: typeof ligne.locked_until === "string" ? ligne.locked_until : null,
+      failed_attempts: typeof ligne.failed_attempts === "number" ? ligne.failed_attempts : 0,
     });
   }
 
@@ -238,6 +244,8 @@ export function AdminRegistre() {
   const [rolesChoisis, setRolesChoisis] = useState<Record<string, Niveau["valeur"]>>({});
   const [aChangerRole, setAChangerRole] = useState<{ administrateur: Administrateur; niveau: Niveau } | null>(null);
   const [changementRoleEnCours, setChangementRoleEnCours] = useState(false);
+  const [aDebloquer, setADebloquer] = useState<Administrateur | null>(null);
+  const [deblocageEnCours, setDeblocageEnCours] = useState(false);
   const [rechercheRegistre, setRechercheRegistre] = useState("");
   const [roleFiltre, setRoleFiltre] = useState("");
 
@@ -400,6 +408,33 @@ export function AdminRegistre() {
     }
   }, [aChangerRole, changementRoleEnCours, recharger]);
 
+  const debloquer = useCallback(async () => {
+    if (!aDebloquer || deblocageEnCours) return;
+    setDeblocageEnCours(true);
+    setAlerte(null);
+    try {
+      const response = await fetchAvecReauthentification("/api/admin/security-phrase/unlock", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: aDebloquer.email }),
+      });
+      const body = await response.json().catch(() => null) as { error?: unknown } | null;
+      if (!response.ok) {
+        throw new Error(typeof body?.error === "string" ? body.error : "Le compte n’a pas pu être débloqué.");
+      }
+      setMessages((current) => [
+        { id: Date.now(), ton: "vert", texte: `L’accès de ${aDebloquer.email} est rétabli.` },
+        ...current,
+      ]);
+      setADebloquer(null);
+      await recharger();
+    } catch (error) {
+      setAlerte(raisonDe(error));
+    } finally {
+      setDeblocageEnCours(false);
+    }
+  }, [aDebloquer, deblocageEnCours, recharger]);
+
   const effacerMessage = useCallback((id: number) => {
     setMessages((courants) => courants.filter((message) => message.id !== id));
   }, []);
@@ -527,14 +562,47 @@ export function AdminRegistre() {
       ),
     },
     {
+      cle: "securite",
+      titre: "Sécurité",
+      rendu: (administrateur) => {
+        const verrouille = Boolean(
+          administrateur.locked_at ||
+          (administrateur.locked_until && Date.parse(administrateur.locked_until) > Date.now()),
+        );
+        const dateVerrouillage = administrateur.locked_at ?? administrateur.locked_until;
+        return (
+          <span>
+            {verrouille
+              ? `Verrouillé${dateVerrouillage ? ` · ${dateFr(dateVerrouillage)}` : ""}`
+              : administrateur.failed_attempts
+                ? `${administrateur.failed_attempts} échec(s) récent(s)`
+                : "Compte actif"}
+          </span>
+        );
+      },
+    },
+    {
       cle: "action",
       titre: "",
       aligne: "droite",
       rendu: (administrateur) => {
         const bloque = retraitBloque(administrateur);
         const roleBloque = actionRoleBloquee(administrateur);
+        const verrouille = Boolean(
+          administrateur.locked_at ||
+          (administrateur.locked_until && Date.parse(administrateur.locked_until) > Date.now()),
+        );
         return (
           <span className={styles.action}>
+            {verrouille && administrateur.email !== registre?.moi && (
+              <button
+                type="button"
+                className={`ui-bouton-fantome ${styles.bouton}`}
+                disabled={deblocageEnCours}
+                onClick={() => setADebloquer(administrateur)}>
+                Débloquer
+              </button>
+            )}
             {bloque ? (
               // Le motif est ecrit dans la ligne, pas seulement dans un `title` :
               // une bulle de survol n'est ni lue par un lecteur d'ecran ni
@@ -792,6 +860,20 @@ export function AdminRegistre() {
         enCours={changementRoleEnCours}
         onConfirmer={changerRole}
         onAnnuler={() => setAChangerRole(null)}
+      />
+      <Confirmation
+        ouvert={aDebloquer !== null}
+        titre={aDebloquer ? `Débloquer ${aDebloquer.email} ?` : "Débloquer ce compte ?"}
+        description={
+          aDebloquer
+            ? "Un autre administrateur a demandé ce déblocage. Le compte pourra se reconnecter avec son code e-mail puis son code de sécurité."
+            : undefined
+        }
+        libelleConfirmer="Débloquer le compte"
+        ton="orange"
+        enCours={deblocageEnCours}
+        onConfirmer={debloquer}
+        onAnnuler={() => setADebloquer(null)}
       />
     </section>
   );

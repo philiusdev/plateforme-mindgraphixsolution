@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
+import { AdminLoginSecurityForm } from "@/components/admin-login-security-form";
+
 /**
  * Point d'arrivee du lien de connexion administrateur.
  *
@@ -15,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
  */
 export default function Page() {
   const [message, setMessage] = useState("Ouverture de l’espace administrateur…");
+  const [phraseRequise, setPhraseRequise] = useState(false);
   const parti = useRef(false);
 
   useEffect(() => {
@@ -52,13 +55,19 @@ export default function Page() {
         body: JSON.stringify(code ? { code } : { token_hash: tokenHash, type: tokenType }),
       })
         .then(async (reponse) => {
+          const corps = await reponse.json().catch(() => null) as
+            | { error?: unknown; security_phrase_required?: boolean }
+            | null;
           if (!reponse.ok) {
-            const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
             throw new Error(
               typeof corps?.error === "string" && corps.error.trim()
                 ? corps.error
                 : "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
             );
+          }
+          if (corps?.security_phrase_required === true) {
+            setPhraseRequise(true);
+            return;
           }
           window.location.replace("/");
         })
@@ -93,13 +102,19 @@ export default function Page() {
       body: JSON.stringify({ access_token: accessToken, refresh_token: refreshToken }),
     })
       .then(async (reponse) => {
+        const corps = await reponse.json().catch(() => null) as
+          | { error?: unknown; security_phrase_required?: boolean }
+          | null;
         if (!reponse.ok) {
-          const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
           throw new Error(
             typeof corps?.error === "string"
               ? corps.error
               : "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
           );
+        }
+        if (corps?.security_phrase_required === true) {
+          setPhraseRequise(true);
+          return;
         }
         // Le fragment portait des jetons de session : ils ne doivent pas rester
         // dans l'historique ni revenir au bouton « précédent ».
@@ -109,6 +124,23 @@ export default function Page() {
         setMessage("Ce lien n’a pas pu être utilisé. Demande-en un nouveau.");
       });
   }, []);
+
+  if (phraseRequise) {
+    return (
+      <main className="auth-shell" id="contenu">
+        <div className="auth-cadre">
+          <p className="auth-marque">
+            <Image src="/images/logo-mark.png" alt="" width={36} height={39} priority />
+            <span>MindGraphixSolution</span>
+          </p>
+          <section className="auth-card">
+            <h1>Vérification finale</h1>
+            <AdminLoginSecurityForm onSuccess={() => window.location.replace("/")} />
+          </section>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="auth-shell" id="contenu">

@@ -269,6 +269,24 @@ async function fermerSessionInactive(): Promise<void> {
   }
 }
 
+/** Efface aussi les preuves locales quand le compte est verrouillé. */
+async function fermerSessionVerrouillee(): Promise<void> {
+  try {
+    const magasin = await cookies();
+    for (const cookie of magasin.getAll()) {
+      if (
+        cookie.name.startsWith("sb-") ||
+        cookie.name === NOM_COOKIE_ACTIVITE ||
+        cookie.name === "mgs-admin-step-up"
+      ) {
+        magasin.delete(cookie.name);
+      }
+    }
+  } catch {
+    // Un rendu en lecture seule n'a pas de cookie à effacer sur sa réponse.
+  }
+}
+
 /**
  * Repousse l'echeance d'inactivite apres un appel autorise.
  *
@@ -366,6 +384,37 @@ export async function requirePlatformAdmin(
   if (!role) {
     return {
       response: NextResponse.json({ error: "Ce compte n’est pas administrateur de la plateforme." }, { status: 403 }),
+    };
+  }
+
+  let verrouillage: { locked_at: string | null; locked_until: string | null } | null = null;
+  try {
+    const { data: etatSecurite, error: erreurSecurite } = await getAdminClient()
+      .from("admin_security_attempts")
+      .select("locked_at,locked_until")
+      .eq("admin_email", emailConnecte)
+      .maybeSingle();
+    if (erreurSecurite) throw erreurSecurite;
+    verrouillage = etatSecurite;
+  } catch (erreur) {
+    console.error("[mgs-admin] État de verrouillage illisible.", { code: codeErreurJournal(erreur) });
+    return {
+      response: NextResponse.json(
+        { error: "Vérification de sécurité temporairement indisponible." },
+        { status: 503, headers: { "Cache-Control": "no-store, private" } },
+      ),
+    };
+  }
+  if (
+    verrouillage?.locked_at ||
+    (typeof verrouillage?.locked_until === "string" && Date.parse(verrouillage.locked_until) > Date.now())
+  ) {
+    await fermerSessionVerrouillee();
+    return {
+      response: NextResponse.json(
+        { error: "Compte administrateur verrouillé. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
+        { status: 423, headers: { "Cache-Control": "no-store, private" } },
+      ),
     };
   }
 
