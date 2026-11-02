@@ -11,11 +11,11 @@ import styles from "./centre-notifications.module.css";
 
 type Notification = {
   key: string;
-  category: "support" | "billing" | "development";
+  category: "support" | "billing" | "development" | "security";
   title: string;
   detail: string;
   occurred_at: string;
-  tab: "support" | "billing" | "sites";
+  tab: "support" | "billing" | "sites" | "registre";
   read_at: string | null;
 };
 

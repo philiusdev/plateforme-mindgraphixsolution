@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 
 import { Drawer } from "@/components/ui";
 
+import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-agency-requests.module.css";
 
 type Message = {
@@ -95,7 +96,7 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
     setErreur(null);
     setAvertissement(null);
     try {
-      const response = await fetch(`/api/admin/agency/demandes/${encodeURIComponent(demandeId)}/messages`, {
+      const response = await fetchAvecReauthentification(`/api/admin/agency/demandes/${encodeURIComponent(demandeId)}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contenu: texte }),

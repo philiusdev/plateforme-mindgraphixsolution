@@ -47,7 +47,7 @@ test("les modifications Vercel sont limitées aux rôles autorisés et vérifié
   assert.match(route, /await reglerProtectionVercel\(projectId, token, PROTECTION_VERCEL_TOUT\)/);
   assert.match(route, /if \(!protectionVercelIdentique\(verifiee, protection\)\)/);
   assert.doesNotMatch(route, /\.delete\(/);
-  assert.match(panneauSites, /Désactiver le site/);
+  assert.match(panneauSites, /Archiver le site/);
 });
 
 test("l’archive d’une demande ne coupe pas le site client", () => {

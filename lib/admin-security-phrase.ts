@@ -17,7 +17,7 @@ export function normaliserPhraseSecurite(phrase: string): string {
 }
 
 export function phraseSecuriteValide(phrase: string): boolean {
-  return /^\d{8}$/.test(phrase);
+  return /^[\x21-\x7e]{8}$/.test(phrase);
 }
 
 export async function hacherPhraseSecurite(phrase: string): Promise<{ salt: string; hash: string }> {

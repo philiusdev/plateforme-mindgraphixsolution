@@ -34,6 +34,7 @@ import type { VersionVitrine } from "@/lib/vitrine-historique";
 import type { MediaVitrine } from "@/lib/vitrine-medias";
 
 import { useFileMessages } from "./admin/etats";
+import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-vitrine.module.css";
 import { EnTeteConsole } from "./admin/console-ui";
 
@@ -956,7 +957,7 @@ function BibliothequeMedias({
     }
     setSuppression(media.chemin);
     try {
-      const response = await fetch(URL_MEDIAS, {
+      const response = await fetchAvecReauthentification(URL_MEDIAS, {
         method: "DELETE",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ chemin: media.chemin }),
@@ -1183,7 +1184,7 @@ function EditeurVitrine({
     const donnees = new FormData();
     donnees.set("fichier", fichier);
     try {
-      const response = await fetch(URL_MEDIA, { method: "POST", body: donnees });
+      const response = await fetchAvecReauthentification(URL_MEDIA, { method: "POST", body: donnees });
       const resultat = await response.json().catch(() => null);
       if (!response.ok || typeof resultat?.url !== "string") {
         onMessage(
@@ -1819,7 +1820,7 @@ export function AdminVitrine() {
     setEnregistrement(true);
     setErreur(null);
     try {
-      const response = await fetch(URL_VITRINE, {
+      const response = await fetchAvecReauthentification(URL_VITRINE, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ content: contenu }),

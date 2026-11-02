@@ -68,7 +68,10 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(panneauSites, /Supprimer le client définitivement/);
   assert.match(panneauSites, /saisieRequise:[\s\S]{0,200}valeur: slug/);
   assert.match(panneauSites, /ne sont pas effacées automatiquement/);
-  assert.doesNotMatch(ficheSite, /onSupprimer|Supprimer ce site/);
+  assert.match(ficheSite, /Archiver ou supprimer/);
+  assert.match(ficheSite, /Supprimer le client définitivement/);
+  assert.match(ficheSite, /onSupprimerEspace\(site, slug\)/);
+  assert.match(ficheSite, /disabled={!detail\.archived_at/);
 });
 
 test("le filtre archive est transmis et le defaut reste actif", () => {
@@ -82,5 +85,7 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   assert.equal(construireParametres({ ...filtres, sites: { ...filtres.sites, archive: "actifs" } }).get("sites_archive"), "actifs");
   assert.match(panneauSites, /Rechercher un site/);
   assert.match(panneauSites, /onChangerArchive\(site, action\)/);
-  assert.match(panneauSites, /Réactiver le site/);
+  assert.match(panneauSites, /Restaurer le site/);
+  assert.match(panneauSites, /Archiver le site/);
+  assert.match(panneauSites, /Sites archivés/);
 });

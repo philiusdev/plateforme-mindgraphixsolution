@@ -100,6 +100,13 @@ export async function fetchAvecReauthentification(
 
   for (let tentative = 0; tentative < 4; tentative += 1) {
     reponse = await fetch(entree, { ...init, headers });
+    if (
+      reponse.status === 423 &&
+      await lireCodeReponse(reponse) === "COMPTE_ADMIN_VERROUILLE" &&
+      typeof window !== "undefined"
+    ) {
+      window.location.replace("/connexion?erreur=compte-verrouille");
+    }
     if (reponse.status !== 428) return reponse;
 
     const code = await lireCodeReponse(reponse);
@@ -319,6 +326,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   const [phrase, setPhrase] = useState("");
   const [anciennePhrase, setAnciennePhrase] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [codeVisible, setCodeVisible] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const resolveur = useRef<ResolveurPhrase | null>(null);
   const champPrincipal = useRef<HTMLInputElement>(null);
@@ -328,6 +336,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
     setPhrase("");
     setAnciennePhrase("");
     setConfirmation("");
+    setCodeVisible(false);
     setErreur(null);
     const resoudre = resolveur.current;
     resolveur.current = null;
@@ -341,6 +350,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
       setPhrase("");
       setAnciennePhrase("");
       setConfirmation("");
+      setCodeVisible(false);
       setErreur(null);
       setMode(nouveauMode);
     });
@@ -391,11 +401,11 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             return;
           }
           if (modifier && !anciennePhrase) {
-            setErreur("Saisissez votre code actuel à 8 chiffres.");
+            setErreur("Saisissez votre code actuel de 8 caractères.");
             return;
           }
-          if (!/^\d{8}$/.test(phraseNormalisee)) {
-            setErreur("Le code de sécurité doit contenir exactement 8 chiffres.");
+          if (!/^[\x21-\x7e]{8}$/.test(phraseNormalisee)) {
+            setErreur("Le code doit contenir exactement 8 caractères sans espace.");
             return;
           }
           if (phrase !== confirmation) {
@@ -415,56 +425,82 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
         </h2>
         <p className={styles.texte}>
           {modifier
-            ? "Cette phrase est propre à votre compte administrateur. Choisissez-en une nouvelle que vous pourrez retenir."
+            ? "Choisissez un nouveau code de 8 caractères : mélangez lettres, chiffres et symboles pour le rendre plus difficile à deviner."
             : mode === "reinitialiser"
-              ? "Après vérification d’un nouveau code reçu par e-mail, choisissez un nouveau code personnel à 8 chiffres."
+              ? "Après vérification d’un nouveau code reçu par e-mail, choisissez un nouveau code personnel de 8 caractères."
               : mode === "creer"
               ? ownerAccount
-                ? "Ce code maître sera accepté pour les actions sensibles de tous les administrateurs, en plus de leur code personnel. Seule son empreinte salée est conservée."
-                : "Ce code personnel sera demandé en plus du code reçu par e-mail pour les actions sensibles. Le code maître de Philippe est également accepté. Seule son empreinte salée est conservée."
-              : "Saisissez votre code personnel ou le code maître de Philippe (8 chiffres) pour autoriser cette action sensible."}
+                ? "Ce code maître de 8 caractères sera accepté pour les actions sensibles de tous les administrateurs, en plus de leur code personnel. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
+                : "Ce code personnel de 8 caractères protège les actions sensibles. Le code maître de Philippe est aussi accepté. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
+              : "Saisissez votre code personnel ou le code maître de Philippe (8 caractères) pour autoriser cette action sensible."}
         </p>
+        <div className={styles.ecranSecurite}>
+          <div className={styles.ecranEntete}>
+            <span>MGS · AUTHORIZATION TERMINAL</span>
+            <span>{phrase.length}/8</span>
+          </div>
+          <div className={styles.ecranCases} aria-hidden="true">
+            {Array.from({ length: 8 }, (_, index) => (
+              <span key={index}>
+                {phrase[index] ? codeVisible ? phrase[index] : "•" : "·"}
+              </span>
+            ))}
+          </div>
+          <div className={styles.ecranPied}>
+            <span className={styles.indicateurSecurite} />
+            {phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "SAISIE SÉCURISÉE EN COURS"}
+          </div>
+        </div>
         {modifier && (
           <label className={styles.champ}>
-            <span>Code actuel à 8 chiffres</span>
+            <span>Code actuel (8 caractères)</span>
             <input
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{8}"
+              type={codeVisible ? "text" : "password"}
+              inputMode="text"
+              pattern="[\x21-\x7e]{8}"
               autoComplete="off"
               maxLength={8}
               required
               value={anciennePhrase}
-              onChange={(evenement) => setAnciennePhrase(evenement.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={(evenement) => setAnciennePhrase(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
             />
           </label>
         )}
         <label className={styles.champ}>
-          <span>{creer ? "Nouveau code personnel (8 chiffres)" : "Votre code personnel (8 chiffres)"}</span>
+          <span className={styles.champEntete}>
+            {creer ? "Nouveau code personnel (8 caractères)" : "Votre code personnel (8 caractères)"}
+            <button
+              type="button"
+              className={styles.boutonVisibilite}
+              aria-pressed={codeVisible}
+              onClick={() => setCodeVisible((visible) => !visible)}>
+              {codeVisible ? "Masquer" : "Afficher"}
+            </button>
+          </span>
           <input
             ref={champPrincipal}
-            type="password"
-            inputMode="numeric"
-            pattern="[0-9]{8}"
+            type={codeVisible ? "text" : "password"}
+            inputMode="text"
+            pattern="[\x21-\x7e]{8}"
             autoComplete="off"
             maxLength={8}
             required
             value={phrase}
-            onChange={(evenement) => setPhrase(evenement.target.value.replace(/\D/g, "").slice(0, 8))}
+            onChange={(evenement) => setPhrase(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
           />
         </label>
         {creer && (
           <label className={styles.champ}>
-            <span>Confirmer le code à 8 chiffres</span>
+            <span>Confirmer le code (8 caractères)</span>
             <input
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{8}"
+              type={codeVisible ? "text" : "password"}
+              inputMode="text"
+              pattern="[\x21-\x7e]{8}"
               autoComplete="off"
               maxLength={8}
               required
               value={confirmation}
-              onChange={(evenement) => setConfirmation(evenement.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={(evenement) => setConfirmation(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
             />
           </label>
         )}
@@ -484,7 +520,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           </button>
         </div>
         {!modifier && creer && (
-          <p className={styles.note}>Ne partagez pas ce code. Après cinq essais incorrects, sa vérification est bloquée temporairement.</p>
+          <p className={styles.note}>Utilisez 8 caractères sans espace (lettres, chiffres et symboles). Ne le partagez pas. Après trois codes incorrects, le compte est verrouillé jusqu’à son déblocage par un autre administrateur.</p>
         )}
       </form>
     </div>

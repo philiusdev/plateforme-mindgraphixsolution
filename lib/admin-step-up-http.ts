@@ -13,6 +13,7 @@ import {
   phraseSecuriteValide,
   verifierPhraseSecurite,
 } from "./admin-security-phrase.ts";
+import { empreinteIpRequete } from "./admin-rate-limit.ts";
 import { getAdminClient } from "./supabase-admin.ts";
 
 /**
@@ -77,7 +78,7 @@ export async function exigerReauthentification(request: Request, email: string):
       .in("admin_email", emailsCode),
     admin
       .from("admin_security_attempts")
-      .select("locked_until")
+      .select("locked_until,locked_at")
       .eq("admin_email", adresse)
       .maybeSingle(),
   ]);
@@ -94,23 +95,26 @@ export async function exigerReauthentification(request: Request, email: string):
   const codeMaitreDisponible = Boolean(codeMaitre);
   if (!codePersonnel && !codeMaitreDisponible) {
     return NextResponse.json(
-      { error: "Choisissez votre code de sécurité personnel à 8 chiffres pour continuer.", code: CODE_PHRASE_SECURITE_A_CONFIGURER },
+      { error: "Choisissez votre code de sécurité personnel de 8 caractères pour continuer.", code: CODE_PHRASE_SECURITE_A_CONFIGURER },
       { status: 428, headers: { "cache-control": "no-store, private" } },
     );
   }
 
   const verrouJusqua = tentatives?.locked_until;
-  if (typeof verrouJusqua === "string" && Date.parse(verrouJusqua) > Date.now()) {
+  if (
+    tentatives?.locked_at ||
+    (typeof verrouJusqua === "string" && Date.parse(verrouJusqua) > Date.now())
+  ) {
     return NextResponse.json(
-      { error: "Trop de tentatives. Réessayez dans 15 minutes.", code: "PHRASE_SECURITE_TEMPORAIREMENT_BLOQUEE" },
-      { status: 429, headers: { "cache-control": "no-store, private" } },
+      { error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
+      { status: 423, headers: { "cache-control": "no-store, private" } },
     );
   }
 
   const phraseEncodee = request.headers.get("x-admin-security-phrase")?.trim() ?? "";
   if (!phraseEncodee) {
     return NextResponse.json(
-      { error: "Saisissez votre code personnel ou le code maître de Philippe (8 chiffres).", code: CODE_PHRASE_SECURITE_REQUISE },
+      { error: "Saisissez votre code personnel ou le code maître de Philippe (8 caractères).", code: CODE_PHRASE_SECURITE_REQUISE },
       { status: 428, headers: { "cache-control": "no-store, private" } },
     );
   }
@@ -137,6 +141,8 @@ export async function exigerReauthentification(request: Request, email: string):
   if (!codePersonnelValide && !codeMaitreValide) {
     const { data: verrouCree, error: erreurTentatives } = await admin.rpc("noter_echec_code_securite_admin", {
       p_email: adresse,
+      p_ip_hash: empreinteIpRequete(request),
+      p_user_agent: request.headers.get("user-agent")?.slice(0, 512) ?? null,
     });
     if (erreurTentatives) {
       console.error("[mgs-admin-step-up] Mise à jour des tentatives impossible.", erreurTentatives.code);
@@ -145,10 +151,10 @@ export async function exigerReauthentification(request: Request, email: string):
         { status: 503, headers: { "cache-control": "no-store, private" } },
       );
     }
-    if (typeof verrouCree === "string" && Date.parse(verrouCree) > Date.now()) {
+    if (typeof verrouCree === "string") {
       return NextResponse.json(
-        { error: "Trop de tentatives. Réessayez dans 15 minutes.", code: "PHRASE_SECURITE_TEMPORAIREMENT_BLOQUEE" },
-        { status: 429, headers: { "cache-control": "no-store, private" } },
+        { error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
+        { status: 423, headers: { "cache-control": "no-store, private" } },
       );
     }
     return NextResponse.json(
@@ -157,7 +163,7 @@ export async function exigerReauthentification(request: Request, email: string):
     );
   }
 
-  const { error: erreurReinitialisation } = await admin.rpc("reinitialiser_echecs_code_securite_admin", {
+  const { data: reinitialise, error: erreurReinitialisation } = await admin.rpc("reinitialiser_echecs_code_securite_admin", {
     p_email: adresse,
   });
   if (erreurReinitialisation) {
@@ -165,6 +171,12 @@ export async function exigerReauthentification(request: Request, email: string):
     return NextResponse.json(
       { error: "La vérification de sécurité est indisponible." },
       { status: 503, headers: { "cache-control": "no-store, private" } },
+    );
+  }
+  if (reinitialise !== true) {
+    return NextResponse.json(
+      { error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
+      { status: 423, headers: { "cache-control": "no-store, private" } },
     );
   }
   return null;

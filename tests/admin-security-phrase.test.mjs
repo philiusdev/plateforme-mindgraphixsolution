@@ -7,17 +7,18 @@ import {
   verifierPhraseSecurite,
 } from "../lib/admin-security-phrase.ts";
 
-test("les codes personnels doivent contenir exactement huit chiffres", () => {
+test("les codes personnels acceptent 8 lettres, chiffres et symboles sans espace", () => {
   assert.equal(phraseSecuriteValide("1234567"), false);
-  assert.equal(phraseSecuriteValide("1234abcd"), false);
   assert.equal(phraseSecuriteValide("12345678"), true);
-  assert.equal(phraseSecuriteValide(" 12345678"), false);
+  assert.equal(phraseSecuriteValide("aB4!xY2?"), true);
+  assert.equal(phraseSecuriteValide("!@#$%^&*"), true);
+  assert.equal(phraseSecuriteValide(" 2345678"), false);
   assert.equal(phraseSecuriteValide("１２３４５６７８"), false);
-  assert.equal(phraseSecuriteValide("123456789"), false);
+  assert.equal(phraseSecuriteValide("abcd12345"), false);
 });
 
 test("une phrase est conservée sous empreinte salée et vérifiée sans comparaison naïve", async () => {
-  const phrase = "01234567";
+  const phrase = "aB4!xY2?";
   const empreinte = await hacherPhraseSecurite(phrase);
 
   assert.notEqual(empreinte.hash, phrase);

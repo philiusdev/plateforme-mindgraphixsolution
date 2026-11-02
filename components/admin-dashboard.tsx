@@ -1102,11 +1102,11 @@ export function AdminDashboard() {
       if (!reponse.ok) return false;
       const succes = action === "archiver"
         ? reponse.corps?.public_access_disabled === true
-          ? `« ${site.name} » désactivé : accès public Vercel et appels à la plateforme bloqués. Les données et projets sont conservés.`
-          : `« ${site.name} » désactivé sur la plateforme ; aucun projet public Vercel n’était relié.`
+          ? `« ${site.name} » archivé : accès public Vercel et appels à la plateforme bloqués. Les données et projets sont conservés.`
+          : `« ${site.name} » archivé sur la plateforme ; aucun projet public Vercel n’était relié.`
         : site.public_access_disabled
-          ? `« ${site.name} » réactivé ; le réglage de protection Vercel antérieur a été rétabli.`
-          : `« ${site.name} » réactivé. Ses ressources et son historique sont conservés.`;
+          ? `« ${site.name} » restauré ; le réglage de protection Vercel antérieur a été rétabli.`
+          : `« ${site.name} » restauré. Ses ressources et son historique sont conservés.`;
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
         reponse.rafraichie

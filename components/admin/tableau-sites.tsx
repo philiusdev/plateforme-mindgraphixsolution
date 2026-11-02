@@ -379,20 +379,20 @@ export function PanneauSites({
     const action = site.archived_at ? "restaurer" : "archiver";
     const urlPubliqueSansProjet = Boolean(site.url && !site.deploiement?.vercel_project_id);
     confirmer({
-      titre: action === "archiver" ? `Désactiver « ${site.name} » ?` : `Réactiver « ${site.name} » ?`,
+      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Restaurer « ${site.name} » ?`,
       description:
         action === "archiver"
           ? urlPubliqueSansProjet
-            ? "Ce site a une adresse publique sans projet Vercel relié. Il faut relier son projet avant de pouvoir garantir sa désactivation."
+            ? "Ce site a une adresse publique sans projet Vercel relié. Il faut relier son projet avant de pouvoir garantir son archivage."
             : site.deploiement?.vercel_project_id
-              ? "Le site deviendra inaccessible au public sur toutes ses URL Vercel et ses appels à la plateforme seront refusés. La configuration Vercel d’origine sera enregistrée pour la réactivation. Le dépôt, le projet et les données restent conservés."
-              : "Les appels à la plateforme seront refusés. Aucun projet ou URL publique n’est relié à ce site. Son historique et ses données restent conservés."
+              ? "Le site sera archivé et deviendra inaccessible au public sur ses URL Vercel. Ses appels à la plateforme seront refusés. La configuration Vercel d’origine sera enregistrée pour la restauration. Le dépôt, le projet et les données restent conservés."
+              : "Le site sera archivé et ses appels à la plateforme seront refusés. Aucun projet ou URL publique n’est relié. Son historique et ses données restent conservés."
           : site.public_access_disabled
-            ? "Le site réapparaîtra dans la vue active et la protection Vercel précédente sera rétablie. Le dépôt, le projet et les données n’ont pas été supprimés."
+            ? "Le site sortira des archives et la protection Vercel précédente sera rétablie. Le dépôt, le projet et les données n’ont pas été supprimés."
             : site.url || site.deploiement?.vercel_project_id
               ? "Cette ancienne archive n’a pas enregistré la protection publique Vercel. L’accès à la plateforme sera rétabli, mais la disponibilité publique dépend de la configuration Vercel existante."
-              : "Le site réapparaîtra dans la vue active. Ses ressources et son historique sont conservés.",
-      libelleConfirmer: action === "archiver" ? "Désactiver le site" : "Réactiver le site",
+              : "Le site sortira des archives. Ses ressources et son historique sont conservés.",
+      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Restaurer le site",
       action: () => changerArchivage(site, action),
     });
   }
@@ -551,7 +551,7 @@ export function PanneauSites({
               </div>
               <div className={styles.kpiContenu}>
                 <span className={styles.kpiEntete}>
-                  {filtres.archive === "archives" ? "Sites désactivés" : "En service"}
+                  {filtres.archive === "archives" ? "Sites archivés" : "En service"}
                 </span>
                 <strong className={styles.kpiValeur}>
                   {filtres.archive === "archives" ? sitesDesactives : sitesSains}
@@ -1073,21 +1073,22 @@ export function PanneauSites({
                                   role="menuitem"
                                   disabled={actionEnCours === site.id || (!site.archived_at && Boolean(site.url && !site.deploiement?.vercel_project_id))}
                                   title={!site.archived_at && site.url && !site.deploiement?.vercel_project_id
-                                    ? "Reliez le projet Vercel avant de désactiver son adresse publique."
+                                    ? "Reliez le projet Vercel avant d’archiver cette adresse publique."
                                     : undefined}
                                   onClick={() => {
                                     setMenuOuvertId(null);
                                     confirmerArchivage(site);
                                   }}>
                                   <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
-                                  {site.archived_at ? "Réactiver le site" : "Désactiver le site"}
+                                  {site.archived_at ? "Restaurer le site" : "Archiver le site"}
                                 </button>
-                                {role === "owner" && site.archived_at && site.tenant?.slug && (
+                                {role === "owner" && site.tenant?.slug && (
                                   <button
                                     className={`${styles.menuItem} ${styles.menuItemDanger}`}
                                     type="button"
                                     role="menuitem"
-                                    disabled={actionEnCours === site.id}
+                                    disabled={actionEnCours === site.id || !site.archived_at}
+                                    title={!site.archived_at ? "Archivez d’abord ce site et tous les autres sites de cet espace." : undefined}
                                     onClick={() => {
                                       setMenuOuvertId(null);
                                       confirmerSuppressionEspace(site);
@@ -1244,6 +1245,8 @@ export function PanneauSites({
           role={role}
           confirmer={confirmer}
           onRenouvelerCles={renouvelerDepuisFiche}
+          onChangerArchive={onChangerArchive}
+          onSupprimerEspace={onSupprimerEspace}
         />
 
         <dialog
