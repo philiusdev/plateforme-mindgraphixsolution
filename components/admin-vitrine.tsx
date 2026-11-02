@@ -61,7 +61,7 @@ import { EnTeteConsole } from "./admin/console-ui";
 
 const URL_VITRINE = "/api/admin/agency/vitrine";
 const URL_MEDIA = "/api/admin/agency/vitrine/media";
-const URL_PUBLIQUE = "https://mindgraphixsolution.vercel.app/";
+const URL_PUBLIQUE = "https://site-vitrine-mindgraphixsolution.vercel.app/";
 
 type ReponseContenu = {
   content?: unknown;
