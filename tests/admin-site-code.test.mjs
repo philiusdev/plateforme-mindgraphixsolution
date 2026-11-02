@@ -74,6 +74,23 @@ test("l'explorateur de fichiers peut etre redimensionne a la souris ou au clavie
   assert.match(editeurStyles, /\.separateurExplorateur\s*\{\s*display: none;/);
 });
 
+test("l'explorateur présente l'arborescence pliable et son contenu reste défilable", () => {
+  assert.match(editeur, /function construireArbre\(paths: string\[\], racine: string\)/);
+  assert.match(editeur, /aria-expanded=\{entree\.type === "dir" \? ouvert : undefined\}/);
+  assert.match(editeur, /className=\{styles\.listeImbrique\}/);
+  assert.match(editeurStyles, /\.explorateur\s*\{[^}]*overflow: auto;/s);
+  assert.match(editeurStyles, /\.accueilEditeur\s*\{[^}]*overflow: auto;/s);
+  assert.match(editeurStyles, /\.boite\s*\{[^}]*box-sizing: border-box;/s);
+});
+
+test("le flux explique la branche, la pull request et le statut du déploiement Vercel", () => {
+  assert.match(editeur, /la branche principale est en lecture seule/);
+  assert.match(editeur, /pull request pour proposer la mise en production/);
+  assert.match(editeur, /pas de compilation locale ni de mise à jour à chaque frappe/);
+  assert.match(editeur, /En attente du déploiement Vercel/);
+  assert.match(editeur, /Compilation Vercel en cours/);
+});
+
 test("le retour automatique a la ligne se bascule par bouton et avec Alt+Z", () => {
   assert.match(editeur, /EditorView\.lineWrapping/);
   assert.match(editeur, /event\.altKey && !modificateur && touche === "z"/);

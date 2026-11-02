@@ -76,6 +76,7 @@ export type PropsPanneauSites = {
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
   onStatutEspace: (espace: Tenant, statut: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
   onNavigate: (tab: Tab) => void;
@@ -242,6 +243,7 @@ export function PanneauSites({
   onRenouvelerCles,
   onCreerProjet,
   onChangerArchive,
+  onSupprimerEspace,
   onStatutEspace,
   confirmer,
   onNavigate,
@@ -395,6 +397,23 @@ export function PanneauSites({
     });
   }
 
+  function confirmerSuppressionEspace(site: Site) {
+    const slug = site.tenant?.slug;
+    if (!slug) return;
+    confirmer({
+      titre: `Supprimer définitivement « ${site.tenant?.name ?? site.name} » ?`,
+      description:
+        "Cette action supprime tous les sites archivés, leurs dépôts GitHub, projets Vercel et données gérées par la plateforme. Les bases propres aux applications clientes ne sont pas effacées automatiquement. Les comptes d’authentification partagés et le journal d’audit sont conservés. Archivez d’abord tous les sites du client.",
+      libelleConfirmer: "Supprimer le client",
+      ton: "rouge",
+      saisieRequise: {
+        libelle: `Saisissez l’identifiant technique du client : ${slug}`,
+        valeur: slug,
+      },
+      action: () => onSupprimerEspace(site, slug),
+    });
+  }
+
   function confirmerCreationProjet(site: Site) {
     const nomProjet = nomProjetSite(site.name);
     if (!nomProjet) return;
@@ -429,7 +448,7 @@ export function PanneauSites({
     }
     const rect = evenement.currentTarget.getBoundingClientRect();
     const largeur = 244;
-    const hauteur = 480;
+    const hauteur = 540;
     const maxLeft = Math.max(12, window.innerWidth - largeur - 12);
     const left = Math.min(Math.max(12, rect.right - largeur), maxLeft);
     const top = rect.bottom + hauteur > window.innerHeight ? Math.max(12, rect.top - hauteur - 6) : rect.bottom + 6;
@@ -1063,6 +1082,20 @@ export function PanneauSites({
                                   <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
                                   {site.archived_at ? "Réactiver le site" : "Désactiver le site"}
                                 </button>
+                                {role === "owner" && site.archived_at && site.tenant?.slug && (
+                                  <button
+                                    className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={actionEnCours === site.id}
+                                    onClick={() => {
+                                      setMenuOuvertId(null);
+                                      confirmerSuppressionEspace(site);
+                                    }}>
+                                    <Icone nom="archive" taille={14} />
+                                    Supprimer le client définitivement
+                                  </button>
+                                )}
 
                               </div>
                             )}

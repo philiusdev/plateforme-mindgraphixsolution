@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202611010001_limiter_connexions_administration.sql
+ * Derniere migration du depot : 202611020003_code_securite_admin.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611010001";
+const DERNIERE_MIGRATION_ATTENDUE = "202611020003";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -104,6 +104,8 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611010001";
  * le compteur d'essais de connexion. Son absence ne casse pas la connexion —
  * les routes continuent volontairement en cas de panne du compteur — mais elle
  * retire la seule limite qui appartienne a la console plutot qu'au prestataire.
+ * `admin_security_phrases` contient les empreintes des codes personnels
+ * exigés par les actions sensibles.
  *   admin_auth_rate_limit_events
  */
 const TABLE_SANTE = [
@@ -128,6 +130,7 @@ const TABLE_SANTE = [
   "api_request_log",
   "admin_audit_log",
   "admin_auth_rate_limit_events",
+  "admin_security_phrases",
   "admin_dossier_suivi",
   "admin_notification_state",
   "admin_notification_preferences",

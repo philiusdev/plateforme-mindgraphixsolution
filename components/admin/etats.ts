@@ -79,6 +79,7 @@ export type DemandeConfirmation = {
   description?: string;
   libelleConfirmer?: string;
   ton?: Ton;
+  saisieRequise?: { libelle: string; valeur: string };
   action: () => unknown;
 };
 

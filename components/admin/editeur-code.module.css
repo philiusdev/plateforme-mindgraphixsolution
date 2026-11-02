@@ -9,17 +9,20 @@
   inset: 0;
   z-index: 120;
   display: flex;
+  overflow: hidden;
   padding: var(--ui-space-3);
   background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(4px);
 }
 
 .boite {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
   max-width: 1680px;
+  min-height: 0;
   margin: auto;
   overflow: hidden;
   background: var(--surface);
@@ -140,6 +143,28 @@
   color: var(--muted);
 }
 
+.etatApercu {
+  flex: 1 1 100%;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.guideDeveloppement {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-space-4);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.guideDeveloppement strong {
+  color: var(--ink);
+}
+
 .messages {
   display: grid;
   gap: var(--ui-space-2);
@@ -244,12 +269,20 @@
   list-style: none;
 }
 
+.listeImbrique {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .entree {
   display: flex;
   align-items: center;
   gap: var(--ui-space-2);
   width: 100%;
-  padding: 5px 6px;
+  padding: 5px 6px 5px 0;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -257,7 +290,22 @@
   cursor: pointer;
   font-size: 12px;
   text-align: left;
-  word-break: break-all;
+  min-width: 0;
+}
+
+.nomEntree {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconeDossier {
+  flex: 0 0 12px;
+  color: var(--primary) !important;
+}
+
+.iconeFichier {
+  flex: 0 0 12px;
 }
 
 .entree:hover,
@@ -543,6 +591,8 @@
   justify-items: center;
   flex: 1;
   min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--ui-space-5);
   color: var(--muted);
   text-align: center;
@@ -786,6 +836,12 @@
   .info {
     margin-left: 0;
     width: 100%;
+  }
+
+  .guideDeveloppement {
+    max-height: 96px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .piedEditeur {
