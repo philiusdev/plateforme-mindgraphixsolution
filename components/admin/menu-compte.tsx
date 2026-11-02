@@ -34,7 +34,9 @@ export function MenuCompte({
   occupe: boolean;
 }) {
   const [ouvert, setOuvert] = useState(false);
-  const [etatCode, setEtatCode] = useState<"chargement" | "configure" | "a_configurer" | "erreur">("chargement");
+  const [etatCode, setEtatCode] = useState<
+    "chargement" | "personnel" | "personnel_maitre" | "maitre" | "a_configurer" | "erreur"
+  >("chargement");
   const [erreurCode, setErreurCode] = useState<string | null>(null);
   const zone = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
@@ -72,11 +74,21 @@ export function MenuCompte({
           credentials: "same-origin",
           signal: controleur.signal,
         });
-        const resultat = await response.json().catch(() => null) as { configured?: unknown; error?: unknown } | null;
+        const resultat = await response.json().catch(() => null) as {
+          configured?: unknown;
+          personalConfigured?: unknown;
+          masterAvailable?: unknown;
+          ownerAccount?: unknown;
+          error?: unknown;
+        } | null;
         if (!response.ok || typeof resultat?.configured !== "boolean") {
           throw new Error(typeof resultat?.error === "string" ? resultat.error : "Le statut du code est indisponible.");
         }
-        setEtatCode(resultat.configured ? "configure" : "a_configurer");
+        setEtatCode(resultat.personalConfigured === true
+          ? resultat.masterAvailable === true ? "personnel_maitre" : "personnel"
+          : resultat.masterAvailable === true
+            ? "maitre"
+            : "a_configurer");
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
         setErreurCode(cause instanceof Error ? cause.message : "Le statut du code est indisponible.");
@@ -109,8 +121,12 @@ export function MenuCompte({
           <p className={styles.etatCode} aria-live="polite">
             {etatCode === "chargement"
               ? "Vérification du code de sécurité…"
-              : etatCode === "configure"
-                ? "Code de sécurité personnel configuré"
+              : etatCode === "personnel"
+                ? "Votre code personnel est configuré"
+                : etatCode === "personnel_maitre"
+                  ? "Votre code personnel et le code maître de Philippe sont acceptés"
+                : etatCode === "maitre"
+                  ? "Le code maître de Philippe est valable pour les actions sensibles"
                 : etatCode === "a_configurer"
                   ? "Code de sécurité personnel à configurer"
                   : erreurCode}
@@ -119,7 +135,7 @@ export function MenuCompte({
             <button className={styles.actionCompte} type="button" onClick={() => setOuvert(false)}>
               Fermer et réessayer
             </button>
-          ) : etatCode === "chargement" ? null : etatCode === "a_configurer" ? (
+          ) : etatCode === "chargement" ? null : etatCode === "a_configurer" || etatCode === "maitre" ? (
             <button
               className={styles.actionCompte}
               type="button"
@@ -128,7 +144,7 @@ export function MenuCompte({
                 setOuvert(false);
                 void onConfigurerCode();
               }}>
-              Configurer mon code à 8 chiffres
+              {etatCode === "maitre" ? "Créer mon code personnel (facultatif)" : "Configurer mon code à 8 chiffres"}
             </button>
           ) : (
             <>

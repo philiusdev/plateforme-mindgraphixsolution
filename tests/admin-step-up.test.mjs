@@ -19,7 +19,9 @@ test("le refus de confirmation est un contrat partage et non recopie", async () 
   assert.match(MESSAGE_REAUTHENTIFICATION_REQUISE, /code reçu par e-mail/);
   assert.match(route, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
   assert.match(route, /CODE_PHRASE_SECURITE_REQUISE/);
-  assert.match(route, /noter_echec_phrase_securite_admin/);
+  assert.match(route, /noter_echec_code_securite_admin/);
+  assert.match(route, /ADMIN_PROPRIETAIRE_EMAIL/);
+  assert.match(route, /codeMaitreValide/);
 });
 
 test("le navigateur reconnait le code, demande confirmation puis rejoue la requete", async () => {
@@ -50,7 +52,7 @@ test("chaque administrateur conserve une empreinte personnelle et peut la réini
   assert.doesNotMatch(route, /detail: \{[^}]*phrase_hash/);
 
   const tableauDeBord = await lire("../components/admin-dashboard.tsx");
-  assert.match(tableauDeBord, /<DialoguePhraseSecurite \/>/);
+  assert.match(tableauDeBord, /<DialoguePhraseSecurite ownerAccount=\{/);
   assert.match(tableauDeBord, /demanderReauthentification\(\)/);
   assert.match(tableauDeBord, /onReinitialiserPhrase=\{reinitialiserPhraseSecurite\}/);
   assert.match(tableauDeBord, /onConfigurerCode=\{configurerCodeSecurite\}/);
@@ -58,6 +60,36 @@ test("chaque administrateur conserve une empreinte personnelle et peut la réini
   const migration = await lire("../supabase/migrations/202611020003_code_securite_admin.sql");
   assert.match(migration, /credential_version smallint not null default 1/);
   assert.match(migration, /check \(credential_version in \(1, 2\)\)/);
+
+  const migrationMaitre = await lire("../supabase/migrations/202611020004_proprietaire_et_code_maitre_admin.sql");
+  assert.match(migrationMaitre, /admin_security_attempts/);
+  assert.match(migrationMaitre, /noter_echec_code_securite_admin/);
+  assert.match(migrationMaitre, /admin_security_attempts.*?for update/s);
+  assert.match(migrationMaitre, /philippefaizsanon@gmail\.com/);
+  assert.match(migrationMaitre, /platform_admins_proteger_proprietaire_fondateur/);
+  assert.match(migrationMaitre, /new\.role is distinct from 'owner'/);
+});
+
+test("le code du propriétaire Philippe est le code maître des administrateurs", async () => {
+  const code = await lire("../lib/admin-security-phrase.ts");
+  assert.match(code, /ADMIN_PROPRIETAIRE_EMAIL = "philippefaizsanon@gmail\.com"/);
+  const route = await lire("../app/api/admin/security-phrase/route.ts");
+  assert.match(route, /masterAvailable: codeMaitreDisponible/);
+  const menu = await lire("../components/admin/menu-compte.tsx");
+  assert.match(menu, /code maître de Philippe est valable pour les actions sensibles/);
+  assert.match(menu, /Votre code personnel et le code maître de Philippe sont acceptés/);
+  const dialogue = await lire("../components/admin/reauthentification.tsx");
+  assert.match(dialogue, /code maître de Philippe/);
+});
+
+test("le propriétaire fondateur ne peut être retiré ni rétrogradé", async () => {
+  const route = await lire("../app/api/admin/registre/route.ts");
+  assert.match(route, /Le compte propriétaire principal de Philippe ne peut être retiré ni rétrogradé/);
+  const ui = await lire("../components/admin-registre.tsx");
+  assert.match(ui, /philippefaizsanon@gmail\.com/);
+  assert.match(ui, /Propriétaire fondateur protégé/);
+  const migration = await lire("../supabase/migrations/202611020004_proprietaire_et_code_maitre_admin.sql");
+  assert.match(migration, /before update or delete on public\.platform_admins/);
 });
 
 test("les mutations sensibles passent toutes par la confirmation recente", async () => {

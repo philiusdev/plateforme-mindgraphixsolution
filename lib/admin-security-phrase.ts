@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
 const TAILLE_CLE = 64;
+export const ADMIN_PROPRIETAIRE_EMAIL = "philippefaizsanon@gmail.com";
 
 function derivee(phrase: string, sel: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
