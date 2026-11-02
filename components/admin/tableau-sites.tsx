@@ -779,8 +779,7 @@ export function PanneauSites({
                         peutProvisionnerSites &&
                         !site.archived_at &&
                         !repo &&
-                        !site.deploiement?.vercel_project_id &&
-                        site.site_type !== "application";
+                        !site.deploiement?.vercel_project_id;
 
                       return (
                         <tr key={site.id}>

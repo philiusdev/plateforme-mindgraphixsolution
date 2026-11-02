@@ -13,6 +13,7 @@ test("la reprise reste sur la route reservee et permet de terminer une associati
   assert.match(tableauAdmin, /site_id: site\.id, reprise: true/);
   assert.match(panneauSites, /roleAutorisePermission\(role, "sites\.provision"\)/);
   assert.match(panneauSites, /Créer le projet/);
+  assert.doesNotMatch(routeDeploy, /typeSite\.data === "application"/);
 });
 
 test("la reprise renvoie queued et l'ecran attend la confirmation du webhook", () => {

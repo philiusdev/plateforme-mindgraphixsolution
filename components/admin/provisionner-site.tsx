@@ -334,7 +334,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
       return;
     }
 
-    const automatisationDemandee = creerProjetAutomatique && siteType !== "application";
+    const automatisationDemandee = creerProjetAutomatique;
     setDeploiementDemande(automatisationDemandee);
     setBusy(true);
     setError(null);
@@ -745,8 +745,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 <input
                   type="checkbox"
                   id="switch-auto-deploy"
-                  checked={creerProjetAutomatique && siteType !== "application"}
-                  disabled={siteType === "application"}
+                  checked={creerProjetAutomatique}
                   onChange={(e) => setCreerProjetAutomatique(e.target.checked)}
                   style={{ marginTop: 3, cursor: "pointer" }}
                 />
@@ -754,7 +753,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   <span className={styles.switchTitre}>Créer automatiquement le dépôt GitHub et le projet Vercel</span>
                   <span className={styles.switchDesc}>
                     {siteType === "application"
-                      ? "Le modèle Expo mobile n’est pas encore prêt ; aucun dépôt mobile ni projet Vercel ne sera créé par cette création."
+                      ? <>Le dépôt privé et le site passerelle Vercel sont préparés ici. Le modèle Expo fournit un APK Android à générer manuellement depuis GitHub Actions. L’adresse prévue est <code>{urlVercelPrevue}</code>.</>
                       : <>Le dépôt privé, le projet Vercel, les variables du connecteur et le premier déploiement sont préparés en une seule action. L’adresse prévue est <code>{urlVercelPrevue}</code>.</>}
                   </span>
                 </label>
@@ -795,7 +794,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 disabled={busy || !name.trim() || !adminEmail.trim()}>
                 {busy
                   ? "Création en cours…"
-                  : creerProjetAutomatique && siteType !== "application"
+                  : creerProjetAutomatique
                     ? "Créer le client et déployer automatiquement"
                     : "Créer l’espace et le site"}
               </button>

@@ -116,7 +116,7 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  const automatisationDemandee = input.auto_deploy !== false && input.site_type !== "application";
+  const automatisationDemandee = input.auto_deploy !== false;
   if (!automatisationDemandee && !input.url) {
     return NextResponse.json(
       { error: "Indiquez l’adresse HTTPS du site pour envoyer l’invitation, ou activez la création automatique du projet." },
