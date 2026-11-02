@@ -38,9 +38,15 @@ prives crees.
    creation automatique est activee, le nom du site est normalise en nom de
    depot, de projet Vercel et en domaine `https://<nom>.vercel.app`. Le nom de
    projet est limite a 50 caracteres; la console affiche le domaine prevu mais
-   ne le reserve pas avant confirmation de la creation Vercel. Le nom doit etre
-   unique chez GitHub et Vercel ; s'il existe deja, choisir un autre nom de
-   site. Aucune URL publique preexistante n'est requise.
+   ne le reserve pas avant confirmation de la creation Vercel. Avant toute
+   ecriture en base, la plateforme verifie que le depot et le projet sont
+   libres : si l'un existe deja, la reponse est `409 NOM_DEJA_UTILISE`, aucun
+   espace ni site n'est cree, et la console propose trois variantes deja
+   verifiees des deux cotes. Si GitHub ou Vercel ne repond pas, la creation est
+   refusee en `503` plutot que de laisser un site sans depot. Un nom libere par
+   le renommage d'un depot est de nouveau disponible : GitHub repond encore
+   `301` vers le nouveau nom, et la verification traite cette redirection comme
+   un nom libre. Aucune URL publique preexistante n'est requise.
 3. L'email de l'administrateur devient requis uniquement si la creation
    automatique est activee. Il reçoit l'invitation apres la creation du projet.
 4. La plateforme cree le depot prive depuis le modele, cree le projet Vercel
