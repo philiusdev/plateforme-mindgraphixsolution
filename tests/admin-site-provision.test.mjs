@@ -100,6 +100,8 @@ test("un nom deja pris est signale avant toute creation", () => {
   assert.match(routeDeploy, /export async function verifierDisponibiliteNom/);
   assert.match(routeDeploy, /proposerNomsLibres/);
   assert.match(routeDeploy, /githubRequestOptionnel<\{ full_name\?: string \}>\(`\/repos\/\$\{repo\}`/);
+  assert.match(routeDeploy, /redirect: "manual"/);
+  assert.match(routeDeploy, /response\.status >= 300 && response\.status < 400/);
   assert.match(routeProvision, /await verifierDisponibiliteNom\(config, input\.site_name\)/);
   const verificationNom = routeProvision.indexOf("await verifierDisponibiliteNom(config, input.site_name)");
   const creation = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
