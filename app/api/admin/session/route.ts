@@ -15,8 +15,10 @@ import {
   optionsCookieActivite,
   valeurActivite,
 } from "@/lib/admin-session-idle";
+import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
 import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * Adoption d'une session issue d'un lien magique ou validation d'un OTP.
@@ -110,9 +112,65 @@ export async function POST(request: Request) {
     );
   }
 
+  const adresseConnectee = data.session.user.email?.trim().toLowerCase() ?? "";
+  const emailsCode = adresseConnectee === ADMIN_PROPRIETAIRE_EMAIL
+    ? [adresseConnectee]
+    : [adresseConnectee, ADMIN_PROPRIETAIRE_EMAIL];
+  let admin: ReturnType<typeof getAdminClient>;
+  try {
+    admin = getAdminClient();
+  } catch {
+    await supabase.auth.signOut({ scope: "local" });
+    return NextResponse.json(
+      { error: "La vérification de sécurité est indisponible." },
+      { status: 503, headers: { "Cache-Control": "no-store, private" } },
+    );
+  }
+  const [{ data: codes, error: erreurCodes }, { data: verrou, error: erreurVerrou }] = await Promise.all([
+    admin
+      .from("admin_security_phrases")
+      .select("admin_email,credential_version")
+      .in("admin_email", emailsCode),
+    admin
+      .from("admin_security_attempts")
+      .select("locked_at,locked_until")
+      .eq("admin_email", adresseConnectee)
+      .maybeSingle(),
+  ]);
+  if (erreurCodes || erreurVerrou) {
+    await supabase.auth.signOut({ scope: "local" });
+    console.error("[mgs-admin] Vérification du second facteur impossible.", erreurCodes?.code ?? erreurVerrou?.code);
+    return NextResponse.json(
+      { error: "La vérification de sécurité est temporairement indisponible." },
+      { status: 503, headers: { "Cache-Control": "no-store, private" } },
+    );
+  }
+  if (
+    verrou?.locked_at ||
+    (typeof verrou?.locked_until === "string" && Date.parse(verrou.locked_until) > Date.now())
+  ) {
+    await supabase.auth.signOut({ scope: "local" });
+    const reponse = NextResponse.json(
+      {
+        error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.",
+        code: "COMPTE_ADMIN_VERROUILLE",
+      },
+      { status: 423, headers: { "Cache-Control": "no-store, private" } },
+    );
+    reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });
+    reponse.cookies.set(cookieReauthentificationNom(), "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: 0,
+    });
+    return reponse;
+  }
+  const codeConfigure = (codes ?? []).some((ligne) => ligne.credential_version === 2);
+
   // Authentification et appartenance confirmees : les essais precedents de
   // cette adresse ne doivent pas la verrouiller a la connexion suivante.
-  const adresseConnectee = data.session.user.email?.trim().toLowerCase() ?? "";
   if (adresseConnectee) {
     await reinitialiserLimiteConnexion(otpRequest ? "verification" : "session", adresseConnectee);
   }
@@ -123,10 +181,23 @@ export async function POST(request: Request) {
     return typeof code === "string" && /^[A-Z0-9_-]{1,32}$/.test(code) ? code : undefined;
   }
 
-  const reponse = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-  const reauthentification = otpRequest
-    ? valeurCookieReauthentification(data.session.user.email ?? "")
-    : null;
+  const reponse = NextResponse.json(
+    { ok: true, security_phrase_required: codeConfigure },
+    { headers: { "Cache-Control": "no-store, private" } },
+  );
+  if (codeConfigure) {
+    reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });
+    reponse.cookies.set(cookieReauthentificationNom(), "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: 0,
+    });
+    return reponse;
+  }
+
+  const reauthentification = valeurCookieReauthentification(data.session.user.email ?? "");
   if (reauthentification) {
     reponse.cookies.set(cookieReauthentificationNom(), reauthentification, {
       httpOnly: true,

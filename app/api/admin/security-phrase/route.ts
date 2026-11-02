@@ -68,7 +68,7 @@ export async function POST(request: Request) {
 
   const body = schema.safeParse(await request.json().catch(() => null));
   if (!body.success || !phraseSecuriteValide(body.data.phrase)) {
-    return reponseErreur("Le code de sécurité doit contenir exactement 8 chiffres.", 400);
+    return reponseErreur("Le code doit contenir exactement 8 caractères sans espace.", 400);
   }
 
   let empreinte: Awaited<ReturnType<typeof hacherPhraseSecurite>>;
@@ -139,7 +139,7 @@ export async function PATCH(request: Request) {
 
   const body = schema.safeParse(await request.json().catch(() => null));
   if (!body.success || !phraseSecuriteValide(body.data.phrase)) {
-    return reponseErreur("Le code de sécurité doit contenir exactement 8 chiffres.", 400);
+    return reponseErreur("Le code doit contenir exactement 8 caractères sans espace.", 400);
   }
 
   let empreinte: Awaited<ReturnType<typeof hacherPhraseSecurite>>;
@@ -197,7 +197,7 @@ export async function PUT(request: Request) {
 
   const body = schema.safeParse(await request.json().catch(() => null));
   if (!body.success || !phraseSecuriteValide(body.data.phrase)) {
-    return reponseErreur("Le code de sécurité doit contenir exactement 8 chiffres.", 400);
+    return reponseErreur("Le code doit contenir exactement 8 caractères sans espace.", 400);
   }
 
   let empreinte: Awaited<ReturnType<typeof hacherPhraseSecurite>>;

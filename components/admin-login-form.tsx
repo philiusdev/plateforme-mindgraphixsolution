@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { AdminLoginSecurityForm } from "./admin-login-security-form";
+
 /** Codes courts produits par `/connexion/termine` vers des messages lisibles. */
 const MESSAGES: Record<string, string> = {
   "lien-expire": "Ce lien a expiré ou a déjà été utilisé. Demande-en un nouveau.",
@@ -11,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   "lien-invalide": "Ce lien n’est pas valide. Demande-en un nouveau.",
   "trop-de-tentatives": "Trop de tentatives. Patientez quelques instants avant de réessayer.",
   "echec-connexion": "La connexion n’a pas abouti. Demande un nouveau lien.",
+  "compte-verrouille": "Ce compte est verrouillé. Un autre administrateur doit le débloquer avant toute nouvelle connexion.",
 };
 
 export function AdminLoginForm() {
@@ -26,6 +29,7 @@ export function AdminLoginForm() {
   const [code, setCode] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
+  const [phraseRequise, setPhraseRequise] = useState(false);
   const [occupe, setOccupe] = useState(false);
 
   useEffect(() => {
@@ -85,17 +89,34 @@ export function AdminLoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, token: codeAVerifier }),
       });
-      const resultat = (await reponse.json().catch(() => null)) as { error?: string } | null;
+      const resultat = (await reponse.json().catch(() => null)) as
+        | { error?: string; security_phrase_required?: boolean }
+        | null;
       if (!reponse.ok) {
         setErreur(resultat?.error ?? "Le code n'a pas pu être vérifié.");
         return;
       }
-      router.replace("/");
+      if (resultat?.security_phrase_required === true) {
+        setPhraseRequise(true);
+      } else {
+        router.replace("/");
+      }
     } catch {
       setErreur("Vérification impossible. Vérifiez votre internet et réessayez.");
     } finally {
       setOccupe(false);
     }
+  }
+
+  if (phraseRequise) {
+    return (
+      <AdminLoginSecurityForm
+        onSuccess={() => {
+          router.replace("/");
+          router.refresh();
+        }}
+      />
+    );
   }
 
   if (envoye) {

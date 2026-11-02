@@ -19,6 +19,7 @@ import {
   premierMessage,
   texteSaisi,
 } from "@/lib/agency-validation";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -1110,6 +1111,8 @@ async function verifierReferences(supabase: ReturnType<typeof getAdminClient>, t
 export async function PATCH(request: Request) {
   const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
+  const reauthentification = await exigerReauthentification(request, autorisation.email);
+  if (reauthentification) return reauthentification;
 
   const corps = await request.json().catch(() => null);
   const analyse = schemaEcriture.safeParse(corps);

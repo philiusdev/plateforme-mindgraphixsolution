@@ -10,7 +10,7 @@
  */
 
 export const MESSAGE_REAUTHENTIFICATION_REQUISE =
-  "Cette action est sensible. Confirmez votre identité avec le code reçu par e-mail, puis votre code personnel à 8 chiffres ou le code maître du propriétaire Philippe.";
+  "Cette action est sensible. Confirmez votre identité avec le code reçu par e-mail, puis votre code personnel de 8 caractères ou le code maître du propriétaire Philippe.";
 
 export const CODE_REAUTHENTIFICATION_REQUISE = "AUTH_RECENTE_REQUISE";
 export const CODE_PHRASE_SECURITE_REQUISE = "PHRASE_SECURITE_REQUISE";

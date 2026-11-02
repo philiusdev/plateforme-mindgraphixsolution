@@ -80,6 +80,11 @@ export function adresseIpRequete(request: Request): string {
   return entete.split(",")[0]?.trim() || "inconnue";
 }
 
+/** Empreinte HMAC d'une IP pour les alertes, sans conserver l'adresse en clair. */
+export function empreinteIpRequete(request: Request): string | null {
+  return empreinte(adresseIpRequete(request));
+}
+
 /**
  * `true` quand la tentative est admise, `false` quand la fenetre est pleine.
  *
