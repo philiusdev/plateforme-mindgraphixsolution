@@ -16,6 +16,7 @@ const routeOverview = readFileSync(
 );
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
 const editeur = readFileSync(new URL("../components/admin/editeur-code.tsx", import.meta.url), "utf8");
+const editeurStyles = readFileSync(new URL("../components/admin/editeur-code.module.css", import.meta.url), "utf8");
 
 test("la lecture du code exige development.view et github.view", () => {
   assert.match(routeCode, /export async function GET/);
@@ -36,6 +37,135 @@ test("la branche principale reste consultable, mais jamais modifiable", () => {
     /if \(branch !== repository\.default_branch && !brancheDeveloppementValide\(params\.data\.siteId, branch\)\)/,
   );
   assert.match(routeCode, /read_only: !parsed\.data\.branch \|\| branch === repository\.default_branch/);
+});
+
+test("une branche refusee ramene l’editeur vers la branche principale", () => {
+  assert.match(routeCode, /code: "BRANCHE_NON_CONSULTABLE"[\s\S]{0,100}default_branch: repository\.default_branch/);
+  assert.match(editeur, /payload\.code === "BRANCHE_NON_CONSULTABLE"/);
+  assert.match(editeur, /setBranche\(brancheParDefaut\)/);
+});
+
+test("la recherche rapide reste limitee aux fichiers visibles de la branche autorisee", () => {
+  assert.match(routeCode, /mode: z\.enum\(\["directory", "files"\]\)/);
+  assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, branch\)[\s\S]{0,500}parsed\.data\.mode === "files"/);
+  assert.match(routeCode, /\/git\/trees\/\$\{encodeURIComponent\(branch\)\}/);
+  assert.match(routeCode, /cheminSensible\(entree\.path\)/);
+  assert.match(editeur, /touche === "p" && !event\.shiftKey[\s\S]{0,120}ouvrirPalette\(\)/);
+  assert.match(editeur, /nom du fichier/i);
+  assert.match(editeur, /ArrowDown/);
+  assert.match(editeur, /scoreChemin/);
+});
+
+test("l'editeur permet de rechercher et remplacer dans un fichier", () => {
+  assert.match(editeur, /import \{ openSearchPanel, search \} from "@codemirror\/search"/);
+  assert.match(editeur, /Rechercher \/ remplacer/);
+  assert.match(editeur, /extensions=\{extensions\}/);
+  assert.match(editeur, /openSearchPanel\(vueEditeurRef\.current\)/);
+});
+
+test("l'explorateur de fichiers peut etre redimensionne a la souris ou au clavier", () => {
+  assert.match(editeur, /role="separator"/);
+  assert.match(editeur, /aria-valuemin=\{190\}/);
+  assert.match(editeur, /aria-valuemax=\{480\}/);
+  assert.match(editeur, /setPointerCapture\(event\.pointerId\)/);
+  assert.match(editeur, /event\.key === "ArrowLeft" \|\| event\.key === "ArrowRight"/);
+  assert.match(editeur, /--largeur-explorateur/);
+  assert.match(editeurStyles, /cursor: col-resize/);
+  assert.match(editeurStyles, /\.separateurExplorateur\s*\{\s*display: none;/);
+});
+
+test("le retour automatique a la ligne se bascule par bouton et avec Alt+Z", () => {
+  assert.match(editeur, /EditorView\.lineWrapping/);
+  assert.match(editeur, /event\.altKey && !modificateur && touche === "z"/);
+  assert.match(editeur, /aria-pressed=\{retourALaLigne\}/);
+  assert.match(editeur, /Retour à la ligne <kbd>Alt\+Z<\/kbd>/);
+  assert.match(editeur, /Alt<\/kbd>\+<kbd>Z<\/kbd> : activer ou désactiver le retour à la ligne/);
+});
+
+test("la taille du texte se règle par boutons et raccourcis sans modifier le fichier", () => {
+  assert.match(editeur, /function ajusterTaillePolice\(direction: -1 \| 0 \| 1\)/);
+  assert.match(editeur, /Math\.max\(11, Math\.min\(22/);
+  assert.match(editeur, /touche === "\+" \|\| touche === "="/);
+  assert.match(editeur, /aria-label="Taille du texte"/);
+  assert.match(editeur, /--taille-police-editeur/);
+  assert.match(editeurStyles, /font-size: var\(--taille-police-editeur, 13px\)/);
+});
+
+test("la navigation Tab reste dans la fenêtre de l'editeur et rend le focus a son ouverture", () => {
+  assert.match(editeur, /document\.activeElement instanceof HTMLElement \? document\.activeElement/);
+  assert.match(editeur, /if \(event\.key === "Tab"\)/);
+  assert.match(editeur, /event\.shiftKey && \([\s\S]{0,180}dernier\.focus\(\)/);
+  assert.match(editeur, /!event\.shiftKey && \([\s\S]{0,180}premier\.focus\(\)/);
+  assert.match(editeur, /focusAvantOuvertureRef\.current\.focus\(\)/);
+});
+
+test("l'historique Annuler/Rétablir reste propre à chaque fichier ouvert", () => {
+  assert.match(editeur, /import \{ redo, undo \} from "@codemirror\/commands"/);
+  assert.match(editeur, /key=\{fichierOuvert\.path\}/);
+  assert.match(editeur, /undo\(vueEditeurRef\.current\)/);
+  assert.match(editeur, /redo\(vueEditeurRef\.current\)/);
+  assert.match(editeur, /Ctrl<\/kbd>\+<kbd>Z<\/kbd> : annuler/);
+});
+
+test("annuler les modifications restaure le brouillon depuis sa version d'origine après confirmation", () => {
+  assert.match(editeur, /function annulerModificationsFichier\(\)/);
+  assert.match(editeur, /Annuler toutes les modifications de \$\{nomCourt\(fichierOuvert\.path\)\}/);
+  assert.match(editeur, /content: onglet\.originalContent/);
+  assert.match(editeur, /Annuler les modifications/);
+  assert.match(editeur, /disabled=\{!fichierModifie \|\| enregistrement \|\| enregistrementTout\}/);
+});
+
+test("la barre d'etat affiche la position et le langage du fichier", () => {
+  assert.match(editeur, /onUpdate=\{\(update\)/);
+  assert.match(editeur, /update\.state\.doc\.lineAt\(curseur\)/);
+  assert.match(editeur, /Ln \{positionCurseur\.ligne\}, Col \{positionCurseur\.colonne\}/);
+  assert.match(editeur, /UTF-8/);
+  assert.match(editeur, /NOM_LANGAGE/);
+});
+
+test("Ctrl+G permet d'aller a une ligne et a une colonne sans depasser le fichier", () => {
+  assert.match(editeur, /touche === "g" && !event\.shiftKey && fichierOuvert/);
+  assert.match(editeur, /Aller à la ligne \(ligne ou ligne:colonne\)/);
+  assert.match(editeur, /\^\(\\d\+\)\(\?::\(\\d\+\)\)\?\$/);
+  assert.match(editeur, /numeroLigne > vue\.state\.doc\.lines/);
+  assert.match(editeur, /EditorView\.scrollIntoView\(position, \{ y: "center" \}\)/);
+  assert.match(editeur, /Aller à Ln <kbd>Ctrl\+G<\/kbd>/);
+});
+
+test("Ctrl+Tab parcourt les onglets ouverts dans les deux sens", () => {
+  assert.match(editeur, /touche === "tab" && onglets\.length > 1/);
+  assert.match(editeur, /const direction = event\.shiftKey \? -1 : 1/);
+  assert.match(editeur, /setOngletActif\(onglets\[indexSuivant\]\.path\)/);
+  assert.match(editeur, /Ctrl<\/kbd>\+<kbd>Tab<\/kbd> : fichier suivant/);
+});
+
+test("les onglets de même nom affichent leur chemin pour les distinguer", () => {
+  assert.match(editeur, /function nomOnglet\(path: string, chemins: string\[\]\)/);
+  assert.match(editeur, /autre !== path && nomCourt\(autre\) === nom/);
+  assert.match(editeur, /nomOnglet\(onglet\.path, cheminsOnglets\)/);
+  assert.match(editeur, /title=\{onglet\.path\}/);
+});
+
+test("les modifications sont visibles dans l'explorateur et fermer tous confirme avant perte", () => {
+  assert.match(editeur, /data-ouvert=\{onglet \? "true" : undefined\}/);
+  assert.match(editeur, /estModifie && <span className=\{styles\.indicateurModifie\}/);
+  assert.match(editeur, /Fermer tous/);
+  assert.match(editeur, /fermerTousOnglets/);
+  assert.match(editeur, /ongletsModifies\.length > 0 &&[\s\S]{0,160}window\.confirm/);
+});
+
+test("la creation de fichier utilise une boite integree et refuse les noms deja presents", () => {
+  assert.match(editeur, /role="dialog"[\s\S]{0,120}aria-labelledby="titre-nouveau-fichier"/);
+  assert.match(editeur, /Nom ou chemin du fichier/);
+  assert.match(editeur, /fichiersDepot\.includes\(cible\)/);
+  assert.match(editeur, /segments\.some\(\(segment\) => !segment \|\| segment === "\." \|\| segment === "\.\."/);
+  assert.match(editeur, /setDialogueNouveauFichier\(false\)/);
+});
+
+test("les raccourcis ne ferment pas d'onglet pendant la saisie dans les champs", () => {
+  assert.match(editeur, /if \(paletteOuverte \|\| dialogueNouveauFichier\) return/);
+  assert.match(editeur, /cible\?\.closest\("input, textarea, select, \[contenteditable='true'\]"\)/);
+  assert.match(editeur, /champSaisie && !dansEditeur && touche !== "s" && touche !== "p"/);
 });
 
 test("un depot sans projet Vercel ne bloque pas les ecritures", () => {
@@ -124,7 +254,21 @@ test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {
   assert.match(editeur, /repliRacine/);
   assert.match(editeur, /\+ Nouveau fichier/);
   assert.match(editeur, /sha: fichierOuvert\.sha/);
-  assert.match(editeur, /nouveau \? true : brouillon !== fichierOuvert\.content/);
+  assert.match(editeur, /fichierOuvert\.content !== fichierOuvert\.originalContent/);
+});
+
+test("l’editeur conserve plusieurs brouillons et les enregistre en commit atomique", () => {
+  assert.match(editeur, /role="tablist" aria-label="Fichiers ouverts"/);
+  assert.match(editeur, /Ctrl<\/kbd>\+<kbd>Maj<\/kbd>\+<kbd>S/);
+  assert.match(editeur, /action: "commit_files"/);
+  assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 5/);
+  assert.match(editeur, /setOnglets\(\(actuels\) => actuels\.map/);
+  assert.match(routeCode, /sha: z\.string\(\)\.regex[\s\S]{0,80}\.nullable\(\)/);
+});
+
+test("un fichier contenant une valeur masquée ne peut pas être réécrit", () => {
+  assert.match(editeur, /fichierOuvert\.secretsMasked > 0/);
+  assert.match(editeur, /editable=\{peutModifier && fichierOuvert\.secretsMasked === 0\}/);
 });
 
 test("un dossier absent renvoie 404 et l'editeur revient a la racine", () => {

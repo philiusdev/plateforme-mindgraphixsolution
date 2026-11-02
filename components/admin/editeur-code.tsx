@@ -8,7 +8,10 @@ import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { html } from "@codemirror/lang-html";
 import { oneDark } from "@codemirror/theme-one-dark";
+import { redo, undo } from "@codemirror/commands";
 import type { Extension } from "@codemirror/state";
+import { openSearchPanel, search } from "@codemirror/search";
+import { EditorView } from "@codemirror/view";
 
 import { urlHttpExterne } from "@/lib/http-url";
 
@@ -38,6 +41,7 @@ import { fetchAvecReauthentification } from "./reauthentification";
  */
 
 type Entree = { name: string; path: string; type: "file" | "dir"; size: number | null };
+type ListeFichiers = { kind: "files"; files: string[]; truncated: boolean };
 
 type ContenuDepot =
   | {
@@ -59,6 +63,15 @@ type ContenuDepot =
       read_only: boolean;
     };
 
+type OngletFichier = {
+  path: string;
+  content: string;
+  originalContent: string;
+  sha: string | null;
+  nouveau: boolean;
+  secretsMasked: number;
+};
+
 type Integrations = {
   github: {
     repository: {
@@ -75,7 +88,7 @@ type Integrations = {
   };
 };
 
-type ReponseErreur = { error?: string };
+type ReponseErreur = { error?: string; code?: string; default_branch?: string };
 
 /**
  * Racine du projet Vercel d'un site client.
@@ -87,6 +100,23 @@ type ReponseErreur = { error?: string };
  * la racine si un depot plus ancien ne le contient pas.
  */
 const RACINE_DEPLOYEE = "templates/next-generic";
+const ONGLET_MAX = 10;
+const FICHIERS_ENREGISTREMENT_MAX = 5;
+const RESULTATS_RECHERCHE_MAX = 60;
+
+const NOM_LANGAGE: Record<string, string> = {
+  js: "JavaScript",
+  jsx: "JavaScript React",
+  mjs: "JavaScript",
+  cjs: "JavaScript",
+  ts: "TypeScript",
+  tsx: "TypeScript React",
+  css: "CSS",
+  json: "JSON",
+  md: "Markdown",
+  mdx: "MDX",
+  html: "HTML",
+};
 
 const LANGAGES: Record<string, () => Extension> = {
   js: () => javascript(),
@@ -117,6 +147,30 @@ function nomCourt(path: string): string {
   return path.split("/").pop() ?? path;
 }
 
+function nomOnglet(path: string, chemins: string[]): string {
+  const nom = nomCourt(path);
+  return chemins.some((autre) => autre !== path && nomCourt(autre) === nom)
+    ? path
+    : nom;
+}
+
+function scoreChemin(path: string, terme: string): number | null {
+  const recherche = terme.trim().toLocaleLowerCase("fr-FR").replace(/\s+/g, "");
+  if (!recherche) return 0;
+  const valeur = path.toLocaleLowerCase("fr-FR");
+  let position = -1;
+  let score = 0;
+  for (const caractere of recherche) {
+    const prochain = valeur.indexOf(caractere, position + 1);
+    if (prochain < 0) return null;
+    score += prochain - position;
+    position = prochain;
+  }
+  if (valeur.startsWith(recherche)) score -= 20;
+  else if (nomCourt(valeur).startsWith(recherche)) score -= 10;
+  return score;
+}
+
 async function lireJson<T>(response: Response): Promise<T | ReponseErreur> {
   return await response.json().catch(() => ({})) as T | ReponseErreur;
 }
@@ -140,11 +194,25 @@ export function EditeurCode({
   const [branche, setBranche] = useState<string | null>(null);
   const [chemin, setChemin] = useState(RACINE_DEPLOYEE);
   const [contenu, setContenu] = useState<ContenuDepot | null>(null);
-  const [nouveau, setNouveau] = useState<string | null>(null);
-  const [brouillon, setBrouillon] = useState("");
+  const [onglets, setOnglets] = useState<OngletFichier[]>([]);
+  const [ongletActif, setOngletActif] = useState<string | null>(null);
+  const [rechercheFichiers, setRechercheFichiers] = useState("");
+  const [fichiersDepot, setFichiersDepot] = useState<string[]>([]);
+  const [listeFichiersCoupee, setListeFichiersCoupee] = useState(false);
+  const [chargementFichiers, setChargementFichiers] = useState(false);
+  const [paletteOuverte, setPaletteOuverte] = useState(false);
+  const [rechercheRapide, setRechercheRapide] = useState("");
+  const [resultatActif, setResultatActif] = useState(0);
+  const [dialogueNouveauFichier, setDialogueNouveauFichier] = useState(false);
+  const [cheminNouveauFichier, setCheminNouveauFichier] = useState("");
+  const [positionCurseur, setPositionCurseur] = useState({ ligne: 1, colonne: 1 });
+  const [largeurExplorateur, setLargeurExplorateur] = useState(280);
+  const [taillePolice, setTaillePolice] = useState(13);
+  const [retourALaLigne, setRetourALaLigne] = useState(false);
   const [messageCommit, setMessageCommit] = useState("");
   const [chargement, setChargement] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
+  const [enregistrementTout, setEnregistrementTout] = useState(false);
   const [creationBranche, setCreationBranche] = useState(false);
   const [creationPr, setCreationPr] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -158,22 +226,19 @@ export function EditeurCode({
   // `templates/next-generic` qui n'existe pas.
   const [repliRacine, setRepliRacine] = useState(false);
   const boite = useRef<HTMLDivElement>(null);
+  const rechercheRef = useRef<HTMLInputElement>(null);
+  const rechercheRapideRef = useRef<HTMLInputElement>(null);
+  const nouveauFichierRef = useRef<HTMLInputElement>(null);
+  const vueEditeurRef = useRef<EditorView | null>(null);
+  const corpsRef = useRef<HTMLDivElement>(null);
+  const focusAvantOuvertureRef = useRef<HTMLElement | null>(null);
 
-  /**
-   * Fichier affiche dans l'editeur : soit le fichier charge depuis GitHub, soit
-   * un fichier neuf qui n'existe pas encore et dont le SHA vaut null.
-   */
-  const fichierOuvert = useMemo(() => {
-    if (nouveau) {
-      return { path: nouveau, content: "", sha: null as string | null, branch: branche ?? "" };
-    }
-    return contenu?.kind === "file"
-      ? { path: contenu.path, content: contenu.content, sha: contenu.sha, branch: contenu.branch }
-      : null;
-  }, [branche, contenu, nouveau]);
-
-  const modifie = Boolean(
-    fichierOuvert && (nouveau ? true : brouillon !== fichierOuvert.content),
+  const fichierOuvert = onglets.find((onglet) => onglet.path === ongletActif) ?? null;
+  const ongletsModifies = onglets.filter((onglet) => onglet.nouveau || onglet.content !== onglet.originalContent);
+  const cheminsOnglets = onglets.map((onglet) => onglet.path);
+  const modifie = ongletsModifies.length > 0;
+  const fichierModifie = Boolean(
+    fichierOuvert && (fichierOuvert.nouveau || fichierOuvert.content !== fichierOuvert.originalContent),
   );
   const modifieRef = useRef(modifie);
 
@@ -183,10 +248,46 @@ export function EditeurCode({
 
   useEffect(() => {
     const previous = document.body.style.overflow;
+    focusAvantOuvertureRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = "hidden";
     boite.current?.focus();
     function surTouche(event: KeyboardEvent) {
+      if (event.key === "Tab") {
+        const boiteActuelle = boite.current;
+        if (!boiteActuelle) return;
+        const elements = Array.from(boiteActuelle.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        )).filter((element) => element.getClientRects().length > 0);
+        const premier = elements[0];
+        const dernier = elements[elements.length - 1];
+        if (!premier || !dernier) {
+          event.preventDefault();
+          boiteActuelle.focus();
+        } else if (event.shiftKey && (
+          document.activeElement === premier || !boiteActuelle.contains(document.activeElement)
+        )) {
+          event.preventDefault();
+          dernier.focus();
+        } else if (!event.shiftKey && (
+          document.activeElement === dernier || !boiteActuelle.contains(document.activeElement)
+        )) {
+          event.preventDefault();
+          premier.focus();
+        }
+        return;
+      }
       if (event.key === "Escape") {
+        if (paletteOuverte) {
+          setPaletteOuverte(false);
+          event.stopPropagation();
+          return;
+        }
+        if (dialogueNouveauFichier) {
+          setDialogueNouveauFichier(false);
+          event.stopPropagation();
+          return;
+        }
         if (modifieRef.current && !window.confirm("Fermer l’éditeur et perdre les modifications non enregistrées ?")) return;
         onClose();
       }
@@ -195,8 +296,20 @@ export function EditeurCode({
     return () => {
       document.removeEventListener("keydown", surTouche);
       document.body.style.overflow = previous;
+      if (focusAvantOuvertureRef.current?.isConnected) focusAvantOuvertureRef.current.focus();
     };
-  }, [onClose]);
+  }, [dialogueNouveauFichier, onClose, paletteOuverte]);
+
+  useEffect(() => {
+    if (!paletteOuverte) return;
+    rechercheRapideRef.current?.focus();
+  }, [paletteOuverte]);
+
+  useEffect(() => {
+    if (!dialogueNouveauFichier) return;
+    nouveauFichierRef.current?.focus();
+    nouveauFichierRef.current?.select();
+  }, [dialogueNouveauFichier]);
 
   const chargerIntegrations = useCallback(async (signal?: AbortSignal) => {
     const response = await fetch(
@@ -249,18 +362,36 @@ export function EditeurCode({
           credentials: "same-origin",
           signal: controleur.signal,
         });
-        const payload = await lireJson<ContenuDepot>(response);
+        const payload = await lireJson<ContenuDepot | ReponseErreur>(response);
+        if (
+          !response.ok &&
+          payload &&
+          typeof payload === "object" &&
+          "code" in payload &&
+          payload.code === "BRANCHE_NON_CONSULTABLE"
+        ) {
+          const brancheParDefaut = payload.default_branch;
+          if (typeof brancheParDefaut === "string" && brancheParDefaut && !modifieRef.current) {
+            setOnglets([]);
+            setOngletActif(null);
+            setContenu(null);
+            setMessageCommit("");
+            setChemin(RACINE_DEPLOYEE);
+            setRepliRacine(false);
+            setBranche(brancheParDefaut);
+            setSucces("Cette branche n’est plus consultable ; affichage de la branche principale en lecture seule.");
+            return;
+          }
+        }
         if (!response.ok) throw new Error(messageErreur(payload, "Ce chemin du dépôt est indisponible."));
         if (controleur.signal.aborted) return;
         const donnees = payload as ContenuDepot;
         setContenu(donnees);
-        if (donnees.kind === "file") {
-          setBrouillon(donnees.content);
-          setMessageCommit(`MGS · mise à jour de ${nomCourt(donnees.path)}`);
-        } else {
-          setBrouillon("");
-          setMessageCommit("");
+        if (donnees.kind !== "directory") {
+          throw new Error("Le chemin de navigation ne correspond pas à un dossier.");
         }
+        setMessageCommit("");
+        setRechercheFichiers("");
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
         if (chemin === RACINE_DEPLOYEE && !repliRacine) {
@@ -276,6 +407,42 @@ export function EditeurCode({
     })();
     return () => controleur.abort();
   }, [branche, chemin, repliRacine, site.id, version]);
+
+  useEffect(() => {
+    if (!branche) return;
+    const controleur = new AbortController();
+    void (async () => {
+      setChargementFichiers(true);
+      try {
+        const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
+        url.searchParams.set("branch", branche);
+        url.searchParams.set("mode", "files");
+        const response = await fetch(url, {
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controleur.signal,
+        });
+        const payload = await lireJson<ListeFichiers>(response);
+        if (!response.ok) throw new Error(messageErreur(payload, "La recherche de fichiers est indisponible."));
+        if (!payload || !("kind" in payload) || payload.kind !== "files" || !Array.isArray(payload.files)) {
+          throw new Error("La liste des fichiers reçue est invalide.");
+        }
+        if (controleur.signal.aborted) return;
+        setFichiersDepot(payload.files.filter((path): path is string => typeof path === "string"));
+        setListeFichiersCoupee(payload.truncated);
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        if (!controleur.signal.aborted) {
+          setFichiersDepot([]);
+          setListeFichiersCoupee(false);
+          setErreur(cause instanceof Error ? cause.message : "La recherche de fichiers est indisponible.");
+        }
+      } finally {
+        if (!controleur.signal.aborted) setChargementFichiers(false);
+      }
+    })();
+    return () => controleur.abort();
+  }, [branche, site.id, version]);
 
   const branches = useMemo(() => {
     const defaut = integrations?.github.repository?.default_branch ?? null;
@@ -304,16 +471,68 @@ export function EditeurCode({
   }, [integrations]);
 
   function changerDeChemin(cible: string) {
-    if (modifie && !window.confirm("Les modifications non enregistrées seront perdues. Continuer ?")) return;
-    setNouveau(null);
+    if (cible === chemin) return;
     setSucces(null);
+    setContenu(null);
     setChemin(cible);
+  }
+
+  async function ouvrirFichier(path: string) {
+    const onglet = onglets.find((item) => item.path === path);
+    if (onglet) {
+      setOngletActif(path);
+      setMessageCommit(`MGS · mise à jour de ${nomCourt(path)}`);
+      const dossierParent = parentDe(path);
+      if (dossierParent !== chemin) setContenu(null);
+      setChemin(dossierParent);
+      return;
+    }
+    if (onglets.length >= ONGLET_MAX) {
+      setErreur(`Fermez un onglet avant d’en ouvrir un autre (maximum : ${ONGLET_MAX} fichiers).`);
+      return;
+    }
+    setChargement(true);
+    setErreur(null);
+    try {
+      const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
+      url.searchParams.set("branch", branche ?? "");
+      url.searchParams.set("path", path);
+      const response = await fetch(url, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const payload = await lireJson<ContenuDepot>(response);
+      if (!response.ok) throw new Error(messageErreur(payload, "Ce fichier du dépôt est indisponible."));
+      if (!payload || !("kind" in payload) || payload.kind !== "file") {
+        throw new Error("GitHub n’a pas renvoyé un fichier texte consultable.");
+      }
+      const nouveauOnglet: OngletFichier = {
+        path: payload.path,
+        content: payload.content,
+        originalContent: payload.content,
+        sha: payload.sha,
+        nouveau: false,
+        secretsMasked: payload.secrets_masked,
+      };
+      setOnglets((actuels) => [...actuels, nouveauOnglet]);
+      setOngletActif(path);
+      setMessageCommit(`MGS · mise à jour de ${nomCourt(path)}`);
+      const dossierParent = parentDe(path);
+      if (dossierParent !== chemin) setContenu(null);
+      setChemin(dossierParent);
+      setSucces(null);
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Ce fichier du dépôt est indisponible.");
+    } finally {
+      setChargement(false);
+    }
   }
 
   function changerDeBranche(nouvelle: string) {
     if (nouvelle === branche) return;
     if (modifie && !window.confirm("Les modifications non enregistrées seront perdues. Continuer ?")) return;
-    setNouveau(null);
+    setOnglets([]);
+    setOngletActif(null);
     setRepliRacine(false);
     setChemin(RACINE_DEPLOYEE);
     setContenu(null);
@@ -326,15 +545,22 @@ export function EditeurCode({
    * meme bouton que pour un fichier existant : la route recoit `sha: null` et
    * refuse si le fichier est apparu entre-temps.
    */
-  function creerFichier() {
+  function ouvrirDialogueNouveauFichier() {
     if (!peutModifier) return;
+    if (onglets.length >= ONGLET_MAX) {
+      setErreur(`Fermez un onglet avant d’en ouvrir un autre (maximum : ${ONGLET_MAX} fichiers).`);
+      return;
+    }
     const prefixe = chemin ? `${chemin}/` : "";
-    const saisie = window.prompt(
-      "Chemin du nouveau fichier, relatif à la racine du dépôt",
-      `${prefixe}nouveau-fichier.tsx`,
-    );
-    if (saisie === null) return;
-    const cible = saisie.trim().replace(/^\/+/, "");
+    setCheminNouveauFichier(`${prefixe}nouveau-fichier.tsx`);
+    setErreur(null);
+    setDialogueNouveauFichier(true);
+  }
+
+  function creerFichier(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!peutModifier) return;
+    const cible = cheminNouveauFichier.trim().replace(/^\/+/, "");
     const segments = cible.split("/");
     if (
       !cible ||
@@ -345,16 +571,38 @@ export function EditeurCode({
       setErreur("Ce chemin de fichier n’est pas valide.");
       return;
     }
-    if (modifie && !window.confirm("Les modifications non enregistrées seront perdues. Continuer ?")) return;
+    if (fichiersDepot.includes(cible)) {
+      setErreur("Un fichier portant déjà ce nom existe dans le dépôt.");
+      return;
+    }
+    if (onglets.some((onglet) => onglet.path === cible)) {
+      setErreur("Ce fichier est déjà ouvert dans un onglet.");
+      return;
+    }
+    if (onglets.length >= ONGLET_MAX) {
+      setErreur(`Fermez un onglet avant d’en ouvrir un autre (maximum : ${ONGLET_MAX} fichiers).`);
+      return;
+    }
     setErreur(null);
     setSucces(null);
-    setNouveau(cible);
-    setBrouillon("");
+    const nouvelOnglet: OngletFichier = {
+      path: cible,
+      content: "",
+      originalContent: "",
+      sha: null,
+      nouveau: true,
+      secretsMasked: 0,
+    };
+    setOnglets((actuels) => [...actuels, nouvelOnglet]);
+    setOngletActif(cible);
     setMessageCommit(`MGS · création de ${nomCourt(cible)}`);
+    setChemin(parentDe(cible));
+    setDialogueNouveauFichier(false);
   }
 
   async function creerBranche() {
     if (!canEdit || creationBranche) return;
+    if (modifie && !window.confirm("Créer une branche et fermer les fichiers modifiés sans les enregistrer ?")) return;
     setCreationBranche(true);
     setErreur(null);
     setSucces(null);
@@ -371,7 +619,8 @@ export function EditeurCode({
       }
       const donnees = await chargerIntegrations();
       setIntegrations(donnees);
-      setNouveau(null);
+      setOnglets([]);
+      setOngletActif(null);
       setRepliRacine(false);
       setChemin(RACINE_DEPLOYEE);
       setContenu(null);
@@ -386,6 +635,10 @@ export function EditeurCode({
 
   async function enregistrer() {
     if (!fichierOuvert || !branche || enregistrement) return;
+    if (fichierOuvert.secretsMasked > 0) {
+      setErreur("Ce fichier contient des secrets masqués. Modifiez-le directement dans GitHub pour ne pas effacer ces valeurs.");
+      return;
+    }
     if (!messageCommit.trim()) {
       setErreur("Le message de commit est obligatoire.");
       return;
@@ -394,7 +647,7 @@ export function EditeurCode({
     setErreur(null);
     setSucces(null);
     try {
-      const creation = nouveau;
+      const contenuEnregistre = fichierOuvert.content;
       const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "PUT",
         credentials: "same-origin",
@@ -402,25 +655,27 @@ export function EditeurCode({
         body: JSON.stringify({
           path: fichierOuvert.path,
           branch: branche,
-          content: brouillon,
+          content: contenuEnregistre,
           sha: fichierOuvert.sha,
           message: messageCommit.trim(),
         }),
       });
-      const payload = await lireJson<{ commit_url?: string | null }>(response);
+      const payload = await lireJson<{ commit_url?: string | null; file_sha?: string | null }>(response);
       if (!response.ok) throw new Error(messageErreur(payload, "Le commit de développement n’a pas pu être créé."));
+      if (!payload || !("file_sha" in payload) || typeof payload.file_sha !== "string") {
+        throw new Error("Le commit a été créé, mais GitHub n’a pas confirmé la version du fichier. Rechargez-le avant de continuer.");
+      }
       const lien = payload && "commit_url" in payload && typeof payload.commit_url === "string"
         ? payload.commit_url
         : null;
       setSucces(
         lien
-          ? `Commit créé sur ${branche}. Vercel va déployer un aperçu de cette branche.`
-          : `Commit créé sur ${branche}.`,
+          ? `Modifications enregistrées sur ${branche}. Un aperçu sera bientôt disponible.`
+          : `Modifications enregistrées sur ${branche}.`,
       );
-      if (creation) {
-        setNouveau(null);
-        setChemin(creation);
-      }
+      setOnglets((actuels) => actuels.map((onglet) => onglet.path === fichierOuvert.path
+        ? { ...onglet, originalContent: contenuEnregistre, sha: payload.file_sha as string, nouveau: false }
+        : onglet));
       setVersion((valeur) => valeur + 1);
       const donnees = await chargerIntegrations();
       setIntegrations(donnees);
@@ -430,6 +685,204 @@ export function EditeurCode({
       setEnregistrement(false);
     }
   }
+
+  async function enregistrerTous() {
+    if (!branche || enregistrementTout || ongletsModifies.length === 0) return;
+    if (ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX) {
+      setErreur(`Vous pouvez enregistrer jusqu’à ${FICHIERS_ENREGISTREMENT_MAX} fichiers à la fois.`);
+      return;
+    }
+    if (ongletsModifies.some((onglet) => onglet.secretsMasked > 0)) {
+      setErreur("Un ou plusieurs fichiers contiennent des secrets masqués. Enregistrez-les directement dans GitHub pour ne pas effacer ces valeurs.");
+      return;
+    }
+    if (!messageCommit.trim()) {
+      setErreur("Le message de commit est obligatoire.");
+      return;
+    }
+    const instantane = ongletsModifies.map((onglet) => ({
+      path: onglet.path,
+      content: onglet.content,
+      sha: onglet.sha,
+    }));
+    setEnregistrementTout(true);
+    setErreur(null);
+    setSucces(null);
+    try {
+      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "commit_files",
+          branch: branche,
+          files: instantane,
+          message: messageCommit.trim(),
+        }),
+      });
+      const payload = await lireJson<{
+        commit_url?: string;
+        files?: { path: string; sha: string }[];
+      }>(response);
+      if (!response.ok) throw new Error(messageErreur(payload, "Les fichiers n’ont pas pu être enregistrés."));
+      if (
+        !payload ||
+        !("files" in payload) ||
+        !Array.isArray(payload.files) ||
+        payload.files.length !== instantane.length ||
+        payload.files.some((fichier) =>
+          typeof fichier.path !== "string" || typeof fichier.sha !== "string" || !/^[a-f0-9]{40}$/i.test(fichier.sha),
+        )
+      ) {
+        throw new Error("Le commit a été créé, mais GitHub n’a pas confirmé les versions des fichiers. Rechargez-les avant de continuer.");
+      }
+      const versions = new Map(payload.files.map((fichier) => [fichier.path, fichier.sha]));
+      setOnglets((actuels) => actuels.map((onglet) => {
+        const sauvegarde = instantane.find((fichier) => fichier.path === onglet.path);
+        const sha = versions.get(onglet.path);
+        return sauvegarde && sha
+          ? {
+              ...onglet,
+              originalContent: sauvegarde.content,
+              sha,
+              nouveau: false,
+            }
+          : onglet;
+      }));
+      const commitUrl = "commit_url" in payload && typeof payload.commit_url === "string"
+        ? payload.commit_url
+        : null;
+      setSucces(commitUrl
+        ? `${instantane.length} fichier(s) enregistré(s) sur ${branche}. Un aperçu sera bientôt disponible.`
+        : `${instantane.length} fichier(s) enregistré(s) sur ${branche}.`);
+      setVersion((valeur) => valeur + 1);
+      const donnees = await chargerIntegrations();
+      setIntegrations(donnees);
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Les fichiers n’ont pas pu être enregistrés.");
+    } finally {
+      setEnregistrementTout(false);
+    }
+  }
+
+  function fermerOnglet(path: string) {
+    const cible = onglets.find((onglet) => onglet.path === path);
+    if (!cible) return;
+    const cibleModifiee = cible.nouveau || cible.content !== cible.originalContent;
+    if (cibleModifiee && !window.confirm(`Fermer ${nomCourt(path)} et perdre ses modifications non enregistrées ?`)) return;
+    const restants = onglets.filter((onglet) => onglet.path !== path);
+    setOnglets(restants);
+    if (ongletActif === path) {
+      const index = onglets.findIndex((onglet) => onglet.path === path);
+      setOngletActif(restants[Math.max(0, index - 1)]?.path ?? null);
+    }
+  }
+
+  function fermerTousOnglets() {
+    if (ongletsModifies.length > 0 &&
+        !window.confirm(`Fermer les ${onglets.length} fichiers ouverts et perdre les modifications non enregistrées ?`)) {
+      return;
+    }
+    setOnglets([]);
+    setOngletActif(null);
+  }
+
+  function annulerModificationsFichier() {
+    if (!fichierOuvert || (!fichierOuvert.nouveau && fichierOuvert.content === fichierOuvert.originalContent)) return;
+    if (!window.confirm(`Annuler toutes les modifications de ${nomCourt(fichierOuvert.path)} ?`)) return;
+    setOnglets((actuels) => actuels.map((onglet) => onglet.path === fichierOuvert.path
+      ? { ...onglet, content: onglet.originalContent }
+      : onglet));
+    setErreur(null);
+    setSucces(null);
+  }
+
+  function fermerEditeur() {
+    if (modifieRef.current && !window.confirm("Fermer l’éditeur et perdre les modifications non enregistrées ?")) return;
+    onClose();
+  }
+
+  function redimensionnerExplorateur(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !corpsRef.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function deplacerSeparateur(event: React.PointerEvent<HTMLDivElement>) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId) || !corpsRef.current) return;
+    const rectangle = corpsRef.current.getBoundingClientRect();
+    setLargeurExplorateur(Math.max(190, Math.min(480, event.clientX - rectangle.left)));
+  }
+
+  function ajusterExplorateur(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const direction = event.key === "ArrowLeft" ? -1 : 1;
+      setLargeurExplorateur((largeur) => Math.max(190, Math.min(480, largeur + direction * (event.shiftKey ? 48 : 16))));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setLargeurExplorateur(190);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setLargeurExplorateur(480);
+    }
+  }
+
+  function ajusterTaillePolice(direction: -1 | 0 | 1) {
+    setTaillePolice((taille) => direction === 0
+      ? 13
+      : Math.max(11, Math.min(22, taille + direction)));
+  }
+
+  useEffect(() => {
+    function surRaccourci(event: KeyboardEvent) {
+      const touche = event.key.toLowerCase();
+      const modificateur = event.ctrlKey || event.metaKey;
+      if (paletteOuverte || dialogueNouveauFichier) return;
+      const cible = event.target instanceof HTMLElement ? event.target : null;
+      const dansEditeur = Boolean(cible?.closest(".cm-content"));
+      const champSaisie = cible?.closest("input, textarea, select, [contenteditable='true']");
+      if (event.altKey && !modificateur && touche === "z") {
+        if (champSaisie && !dansEditeur) return;
+        event.preventDefault();
+        setRetourALaLigne((active) => !active);
+        return;
+      }
+      if (!modificateur || event.altKey) return;
+      if (champSaisie && !dansEditeur && touche !== "s" && touche !== "p") return;
+      if (touche === "+" || touche === "=") {
+        event.preventDefault();
+        ajusterTaillePolice(1);
+      } else if (touche === "-") {
+        event.preventDefault();
+        ajusterTaillePolice(-1);
+      } else if (touche === "0") {
+        event.preventDefault();
+        ajusterTaillePolice(0);
+      } else if (touche === "s") {
+        event.preventDefault();
+        if (event.shiftKey) void enregistrerTous();
+        else void enregistrer();
+      } else if (touche === "p" && !event.shiftKey) {
+        event.preventDefault();
+        ouvrirPalette();
+      } else if (touche === "g" && !event.shiftKey && fichierOuvert) {
+        event.preventDefault();
+        allerALigne();
+      } else if (touche === "tab" && onglets.length > 1) {
+        event.preventDefault();
+        const indexActif = onglets.findIndex((onglet) => onglet.path === ongletActif);
+        const direction = event.shiftKey ? -1 : 1;
+        const indexSuivant = (indexActif + direction + onglets.length) % onglets.length;
+        setOngletActif(onglets[indexSuivant].path);
+      } else if (touche === "w" && ongletActif) {
+        event.preventDefault();
+        fermerOnglet(ongletActif);
+      }
+    }
+    document.addEventListener("keydown", surRaccourci);
+    return () => document.removeEventListener("keydown", surRaccourci);
+  });
 
   async function creerPullRequest() {
     if (!branche || creationPr || surBranchePrincipale) return;
@@ -469,11 +922,76 @@ export function EditeurCode({
     }
   }
 
+  const cheminFichierOuvert = fichierOuvert?.path;
+  const langageFichier = cheminFichierOuvert
+    ? NOM_LANGAGE[cheminFichierOuvert.split(".").pop()?.toLowerCase() ?? ""] ?? "Texte brut"
+    : null;
   const extensions = useMemo(() => {
-    if (!fichierOuvert) return [];
-    const extension = extensionDe(fichierOuvert.path);
-    return extension ? [extension] : [];
-  }, [fichierOuvert]);
+    const resultat: Extension[] = [];
+    if (cheminFichierOuvert) {
+      const extension = extensionDe(cheminFichierOuvert);
+      if (extension) resultat.push(extension);
+    }
+    resultat.push(search());
+    if (retourALaLigne) resultat.push(EditorView.lineWrapping);
+    return resultat;
+  }, [cheminFichierOuvert, retourALaLigne]);
+
+  const entreesAffichees = useMemo(() => {
+    if (contenu?.kind !== "directory") return [];
+    const terme = rechercheFichiers.trim().toLocaleLowerCase("fr-FR");
+    return contenu.entries.filter((entree) =>
+      !terme || entree.name.toLocaleLowerCase("fr-FR").includes(terme) ||
+      entree.path.toLocaleLowerCase("fr-FR").includes(terme),
+    );
+  }, [contenu, rechercheFichiers]);
+  const resultatsRapides = useMemo(() => [...new Set([
+    ...fichiersDepot,
+    ...onglets.map((onglet) => onglet.path),
+  ])]
+    .map((path) => ({ path, score: scoreChemin(path, rechercheRapide) }))
+    .filter((item): item is { path: string; score: number } => item.score !== null)
+    .sort((a, b) => a.score - b.score || a.path.localeCompare(b.path))
+    .slice(0, RESULTATS_RECHERCHE_MAX), [fichiersDepot, onglets, rechercheRapide]);
+  function ouvrirResultatRapide(path: string) {
+    setPaletteOuverte(false);
+    setRechercheRapide("");
+    void ouvrirFichier(path);
+  }
+
+  function ouvrirPalette() {
+    setRechercheRapide("");
+    setResultatActif(0);
+    setPaletteOuverte(true);
+  }
+
+  function allerALigne() {
+    const vue = vueEditeurRef.current;
+    if (!vue || !fichierOuvert) return;
+    const saisie = window.prompt("Aller à la ligne (ligne ou ligne:colonne)", String(positionCurseur.ligne));
+    if (saisie === null) return;
+    const correspondance = /^(\d+)(?::(\d+))?$/.exec(saisie.trim());
+    const numeroLigne = correspondance ? Number(correspondance[1]) : 0;
+    const numeroColonne = correspondance?.[2] ? Number(correspondance[2]) : 1;
+    if (
+      !Number.isSafeInteger(numeroLigne) ||
+      !Number.isSafeInteger(numeroColonne) ||
+      numeroLigne < 1 ||
+      numeroLigne > vue.state.doc.lines ||
+      numeroColonne < 1
+    ) {
+      setErreur(`Indiquez une ligne entre 1 et ${vue.state.doc.lines}, avec une colonne facultative.`);
+      return;
+    }
+    const ligne = vue.state.doc.line(numeroLigne);
+    const position = Math.min(ligne.from + numeroColonne - 1, ligne.to);
+    vue.dispatch({
+      selection: { anchor: position },
+      effects: EditorView.scrollIntoView(position, { y: "center" }),
+    });
+    vue.focus();
+    setErreur(null);
+  }
 
   const filAriane = chemin ? chemin.split("/") : [];
 
@@ -494,7 +1012,7 @@ export function EditeurCode({
           <div className={styles.actionsEntete}>
             {depot && <a href={depot} target="_blank" rel="noreferrer noopener">Dépôt GitHub</a>}
             {apercu && <a href={apercu} target="_blank" rel="noreferrer noopener">Aperçu Vercel</a>}
-            <button type="button" className={styles.fermer} onClick={onClose} aria-label="Fermer l’éditeur">
+            <button type="button" className={styles.fermer} onClick={fermerEditeur} aria-label="Fermer l’éditeur">
               ✕
             </button>
           </div>
@@ -530,6 +1048,9 @@ export function EditeurCode({
               ? "La branche principale est protégée : créez une branche pour modifier."
               : "Les commits restent sur la branche de développement ; la production n’est jamais modifiée ici."}
           </span>
+          <button type="button" onClick={ouvrirPalette} disabled={chargementFichiers}>
+            Ouvrir un fichier
+          </button>
         </div>
 
         {(erreur || succes) && (
@@ -539,8 +1060,25 @@ export function EditeurCode({
           </div>
         )}
 
-        <div className={styles.corps}>
+        <div
+          className={styles.corps}
+          ref={corpsRef}
+          style={{ "--largeur-explorateur": `${largeurExplorateur}px` } as React.CSSProperties}>
           <aside className={styles.explorateur} aria-label="Fichiers du dépôt">
+            <label className={styles.rechercheFichiers}>
+              <span>Explorateur</span>
+              <input
+                ref={rechercheRef}
+                type="search"
+                value={rechercheFichiers}
+                onChange={(event) => setRechercheFichiers(event.target.value)}
+                placeholder="Filtrer ce dossier…"
+                aria-label="Rechercher un fichier dans le dossier"
+              />
+            </label>
+            {listeFichiersCoupee && (
+              <p className={styles.vide}>La recherche rapide affiche les 1 000 premiers fichiers.</p>
+            )}
             <nav className={styles.fil} aria-label="Chemin du dossier">
               <button type="button" onClick={() => changerDeChemin("")}>racine</button>
               {filAriane.map((segment, index) => (
@@ -562,63 +1100,219 @@ export function EditeurCode({
                     </button>
                   </li>
                 )}
-                {contenu.entries.map((entree) => (
-                  <li key={entree.path}>
+                {entreesAffichees.map((entree) => {
+                  const onglet = onglets.find((item) => item.path === entree.path);
+                  const estModifie = Boolean(onglet && (onglet.nouveau || onglet.content !== onglet.originalContent));
+                  return (
+                    <li key={entree.path}>
                     <button
                       type="button"
                       className={styles.entree}
-                      data-actif={entree.path === chemin ? "true" : undefined}
-                      onClick={() => changerDeChemin(entree.path)}>
+                      data-actif={ongletActif === entree.path ? "true" : undefined}
+                      data-ouvert={onglet ? "true" : undefined}
+                      onClick={() => entree.type === "dir"
+                        ? changerDeChemin(entree.path)
+                        : void ouvrirFichier(entree.path)}>
                       <span aria-hidden="true">{entree.type === "dir" ? "▸" : "·"}</span>
                       {entree.name}
+                      {estModifie && <span className={styles.indicateurModifie} aria-label="Modifications non enregistrées">●</span>}
                     </button>
+                    </li>
+                  );
+                })}
+                {entreesAffichees.length === 0 && (
+                  <li className={styles.vide}>
+                    {rechercheFichiers ? "Aucun fichier correspondant." : "Dossier vide."}
                   </li>
-                ))}
-                {contenu.entries.length === 0 && <li className={styles.vide}>Dossier vide.</li>}
+                )}
               </ul>
             )}
-            {contenu?.kind === "file" && !nouveau && (
-              <p className={styles.vide}>
-                Fichier ouvert : <strong>{contenu.path}</strong>
-              </p>
-            )}
-            {nouveau && (
-              <p className={styles.vide}>
-                Nouveau fichier : <strong>{nouveau}</strong>
-              </p>
-            )}
             {peutModifier && (
-              <button type="button" className={styles.nouveauFichier} onClick={creerFichier}>
+              <button type="button" className={styles.nouveauFichier} onClick={ouvrirDialogueNouveauFichier}>
                 + Nouveau fichier
               </button>
             )}
           </aside>
 
+          <div
+            className={styles.separateurExplorateur}
+            role="separator"
+            aria-label="Redimensionner l’explorateur de fichiers"
+            aria-orientation="vertical"
+            aria-valuemin={190}
+            aria-valuemax={480}
+            aria-valuenow={largeurExplorateur}
+            tabIndex={0}
+            onPointerDown={redimensionnerExplorateur}
+            onPointerMove={deplacerSeparateur}
+            onKeyDown={ajusterExplorateur}
+          />
+
           <section className={styles.editeur} aria-label="Éditeur de fichier">
+            <div className={styles.onglets} role="tablist" aria-label="Fichiers ouverts">
+              {onglets.map((onglet) => {
+                const sale = onglet.nouveau || onglet.content !== onglet.originalContent;
+                return (
+                  <div
+                    className={styles.onglet}
+                    data-actif={onglet.path === ongletActif ? "true" : undefined}
+                    key={onglet.path}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={onglet.path === ongletActif}
+                      onClick={() => setOngletActif(onglet.path)}
+                      title={onglet.path}>
+                      {sale && <span className={styles.indicateurModifie} aria-label="Modifications non enregistrées">●</span>}
+                      {nomOnglet(onglet.path, cheminsOnglets)}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.fermerOnglet}
+                      onClick={() => fermerOnglet(onglet.path)}
+                      aria-label={`Fermer ${nomCourt(onglet.path)}`}>
+                      ×
+                    </button>
+                  </div>
+                );
+              })}
+              {onglets.length === 0 && <span className={styles.aucunOnglet}>Aucun fichier ouvert</span>}
+              {onglets.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.fermerTous}
+                  onClick={fermerTousOnglets}
+                  aria-label="Fermer tous les fichiers">
+                  Fermer tous
+                </button>
+              )}
+            </div>
             {fichierOuvert ? (
               <>
                 <div className={styles.bandeauFichier}>
                   <code>{fichierOuvert.path}</code>
+                  <div className={styles.actionsFichier}>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={() => {
+                        if (vueEditeurRef.current) undo(vueEditeurRef.current);
+                      }}
+                      disabled={!peutModifier || fichierOuvert.secretsMasked > 0}
+                      title="Annuler la dernière modification (Ctrl+Z)">
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={() => {
+                        if (vueEditeurRef.current) redo(vueEditeurRef.current);
+                      }}
+                      disabled={!peutModifier || fichierOuvert.secretsMasked > 0}
+                      title="Rétablir la dernière modification annulée (Ctrl+Y)">
+                      Rétablir
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={annulerModificationsFichier}
+                      disabled={!fichierModifie || enregistrement || enregistrementTout}
+                      title="Restaurer le contenu d’origine sans l’enregistrer">
+                      Annuler les modifications
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={allerALigne}
+                      title="Aller à une ligne (Ctrl+G)">
+                      Aller à Ln <kbd>Ctrl+G</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={() => {
+                        if (vueEditeurRef.current) openSearchPanel(vueEditeurRef.current);
+                      }}>
+                      Rechercher / remplacer <kbd>Ctrl+F</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      aria-pressed={retourALaLigne}
+                      onClick={() => setRetourALaLigne((active) => !active)}
+                      title="Activer ou désactiver le retour automatique à la ligne (Alt+Z)">
+                      Retour à la ligne <kbd>Alt+Z</kbd>
+                    </button>
+                    <div className={styles.zoomEditeur} role="group" aria-label="Taille du texte">
+                      <button
+                        type="button"
+                        className={styles.boutonRecherche}
+                        onClick={() => ajusterTaillePolice(-1)}
+                        disabled={taillePolice <= 11}
+                        aria-label="Réduire la taille du texte"
+                        title="Réduire la taille du texte (Ctrl+-)">
+                        A−
+                      </button>
+                      <span aria-live="polite">{taillePolice}px</span>
+                      <button
+                        type="button"
+                        className={styles.boutonRecherche}
+                        onClick={() => ajusterTaillePolice(1)}
+                        disabled={taillePolice >= 22}
+                        aria-label="Augmenter la taille du texte"
+                        title="Augmenter la taille du texte (Ctrl++)">
+                        A+
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.boutonRecherche}
+                        onClick={() => ajusterTaillePolice(0)}
+                        disabled={taillePolice === 13}
+                        aria-label="Réinitialiser la taille du texte"
+                        title="Réinitialiser la taille du texte (Ctrl+0)">
+                        Réinitialiser
+                      </button>
+                    </div>
+                  </div>
                   <span className={styles.etat}>
-                    {nouveau ? "Nouveau fichier" : modifie ? "Modifié" : "À jour"}
-                    {contenu?.kind === "file" && contenu.secrets_masked > 0
-                      ? ` · ${contenu.secrets_masked} secret(s) masqué(s)`
+                    {fichierOuvert.nouveau ? "Nouveau fichier" : fichierModifie ? "Modifié" : "À jour"}
+                    {fichierOuvert.secretsMasked > 0
+                      ? ` · ${fichierOuvert.secretsMasked} secret(s) masqué(s) · lecture seule`
                       : ""}
                   </span>
                 </div>
-                <div className={styles.zoneEditeur}>
+                <div
+                  className={styles.zoneEditeur}
+                  style={{ "--taille-police-editeur": `${taillePolice}px` } as React.CSSProperties}>
                   <CodeMirror
-                    value={brouillon}
+                    key={fichierOuvert.path}
+                    value={fichierOuvert.content}
                     height="100%"
                     theme={sombre ? oneDark : "light"}
                     extensions={extensions}
-                    editable={peutModifier}
-                    onChange={setBrouillon}
+                    editable={peutModifier && fichierOuvert.secretsMasked === 0}
+                    onChange={(value) => setOnglets((actuels) => actuels.map((onglet) =>
+                      onglet.path === fichierOuvert.path ? { ...onglet, content: value } : onglet,
+                    ))}
                     basicSetup={{
                       lineNumbers: true,
                       foldGutter: true,
                       highlightActiveLine: true,
                       autocompletion: true,
+                      bracketMatching: true,
+                      closeBrackets: true,
+                    }}
+                    onCreateEditor={(view) => {
+                      vueEditeurRef.current = view;
+                      const curseur = view.state.selection.main.head;
+                      const ligne = view.state.doc.lineAt(curseur);
+                      setPositionCurseur({ ligne: ligne.number, colonne: curseur - ligne.from + 1 });
+                    }}
+                    onUpdate={(update) => {
+                      if (!update.selectionSet && !update.docChanged) return;
+                      const curseur = update.state.selection.main.head;
+                      const ligne = update.state.doc.lineAt(curseur);
+                      setPositionCurseur({ ligne: ligne.number, colonne: curseur - ligne.from + 1 });
                     }}
                   />
                 </div>
@@ -630,28 +1324,65 @@ export function EditeurCode({
                       value={messageCommit}
                       onChange={(event) => setMessageCommit(event.target.value)}
                       maxLength={120}
-                      disabled={!peutModifier || enregistrement}
+                      disabled={!peutModifier || enregistrement || enregistrementTout}
                     />
                   </label>
                   <button
                     type="button"
                     onClick={() => void enregistrer()}
-                    disabled={!peutModifier || !modifie || enregistrement}>
-                    {enregistrement ? "Enregistrement…" : "Enregistrer sur la branche"}
+                    disabled={!peutModifier || !fichierModifie || fichierOuvert.secretsMasked > 0 || enregistrement || enregistrementTout}>
+                    {enregistrement ? "Enregistrement…" : "Enregistrer"}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.boutonSecondaire}
+                    onClick={() => void enregistrerTous()}
+                    disabled={!peutModifier || ongletsModifies.length === 0 || ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX || enregistrement || enregistrementTout}>
+                    {enregistrementTout
+                      ? "Enregistrement…"
+                      : `Tout enregistrer (${ongletsModifies.length})`}
                   </button>
                 </div>
               </>
             ) : (
-              <p className={styles.vide}>
+              <div className={styles.accueilEditeur}>
+                <strong>Bienvenue dans l’éditeur · {site.name}</strong>
                 {contenu?.kind === "directory"
-                  ? "Choisissez un fichier dans l’explorateur pour l’ouvrir."
-                  : "Aucun fichier ouvert."}
-              </p>
+                  ? <p>Ouvrez un fichier dans l’Explorateur pour commencer. Vos modifications restent ici jusqu’à ce que vous les enregistriez.</p>
+                  : <p>Chargement de l’espace de travail…</p>}
+                <ul>
+                  <li><kbd>Ctrl</kbd>+<kbd>S</kbd> : enregistrer le fichier ouvert</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd> : enregistrer tous les fichiers modifiés (5 maximum)</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>P</kbd> : ouvrir rapidement un fichier du dépôt</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>G</kbd> : aller à une ligne ou une colonne</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>Tab</kbd> : fichier suivant · avec <kbd>Maj</kbd> : précédent</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>F</kbd> : rechercher ou remplacer dans le fichier</li>
+                  <li><kbd>Alt</kbd>+<kbd>Z</kbd> : activer ou désactiver le retour à la ligne</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>−</kbd> : agrandir ou réduire le texte · <kbd>Ctrl</kbd>+<kbd>0</kbd> : réinitialiser</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> : annuler · <kbd>Ctrl</kbd>+<kbd>Y</kbd> : rétablir</li>
+                  <li>Annuler les modifications : restaurer le fichier ouvert à sa version d’origine</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>W</kbd> : fermer l’onglet actif</li>
+                </ul>
+              </div>
             )}
           </section>
         </div>
 
         <footer className={styles.pied}>
+          {fichierOuvert && (
+            <div className={styles.infoCurseur} aria-label="Position et format du fichier">
+              <span>Ln {positionCurseur.ligne}, Col {positionCurseur.colonne}</span>
+              <span>UTF-8</span>
+              <span>LF</span>
+              <span>{langageFichier}</span>
+            </div>
+          )}
+          <span className={styles.etatTravail}>
+            {onglets.length} fichier(s) ouvert(s) · {ongletsModifies.length} modification(s) non enregistrée(s)
+            {ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX
+              ? ` · enregistrez au maximum ${FICHIERS_ENREGISTREMENT_MAX} fichiers à la fois`
+              : ""}
+          </span>
           <span>
             {integrations?.github.error ?? integrations?.vercel.error ?? ""}
           </span>
@@ -662,6 +1393,100 @@ export function EditeurCode({
           </span>
         </footer>
       </div>
+      {dialogueNouveauFichier && (
+        <div className={styles.voileDialogue} onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setDialogueNouveauFichier(false);
+        }}>
+          <section
+            className={styles.dialogue}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titre-nouveau-fichier">
+            <form onSubmit={creerFichier}>
+              <h3 id="titre-nouveau-fichier">Nouveau fichier</h3>
+              <label htmlFor="chemin-nouveau-fichier">Nom ou chemin du fichier</label>
+              <input
+                ref={nouveauFichierRef}
+                id="chemin-nouveau-fichier"
+                type="text"
+                value={cheminNouveauFichier}
+                onChange={(event) => setCheminNouveauFichier(event.target.value)}
+                maxLength={1_500}
+                placeholder="src/mon-fichier.tsx"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <p>Le fichier sera ajouté comme brouillon sur la branche de développement.</p>
+              <div className={styles.actionsDialogue}>
+                <button type="button" onClick={() => setDialogueNouveauFichier(false)}>Annuler</button>
+                <button type="submit" disabled={!cheminNouveauFichier.trim()}>Créer le fichier</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+      {paletteOuverte && (
+        <div className={styles.voilePalette} onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setPaletteOuverte(false);
+        }}>
+          <section className={styles.palette} aria-label="Ouvrir un fichier">
+            <input
+              ref={rechercheRapideRef}
+              type="search"
+              value={rechercheRapide}
+              onChange={(event) => {
+                setRechercheRapide(event.target.value);
+                setResultatActif(0);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown" && resultatsRapides.length) {
+                  event.preventDefault();
+                  setResultatActif((index) => (index + 1) % resultatsRapides.length);
+                } else if (event.key === "ArrowUp" && resultatsRapides.length) {
+                  event.preventDefault();
+                  setResultatActif((index) => (index - 1 + resultatsRapides.length) % resultatsRapides.length);
+                } else if (event.key === "Enter" && resultatsRapides[resultatActif]) {
+                  event.preventDefault();
+                  ouvrirResultatRapide(resultatsRapides[resultatActif].path);
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  setPaletteOuverte(false);
+                }
+              }}
+              placeholder="Nom du fichier…"
+              aria-label="Chercher un fichier dans le dépôt"
+              aria-controls="liste-resultats-fichiers"
+              aria-activedescendant={resultatsRapides[resultatActif] ? `fichier-rapide-${resultatActif}` : undefined}
+            />
+            <ul id="liste-resultats-fichiers" className={styles.resultatsRapides} role="listbox">
+              {resultatsRapides.map(({ path }, index) => (
+                <li key={path}>
+                  <button
+                    id={`fichier-rapide-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={index === resultatActif}
+                    data-actif={index === resultatActif ? "true" : undefined}
+                    onMouseEnter={() => setResultatActif(index)}
+                    onClick={() => ouvrirResultatRapide(path)}>
+                    <strong>{nomCourt(path)}</strong>
+                    <span>{path}</span>
+                  </button>
+                </li>
+              ))}
+              {chargementFichiers && <li className={styles.vide}>Chargement des fichiers…</li>}
+              {!chargementFichiers && resultatsRapides.length === 0 && (
+                <li className={styles.vide}>
+                  {fichiersDepot.length === 0 ? "Aucun fichier disponible." : "Aucun fichier correspondant."}
+                </li>
+              )}
+            </ul>
+            {listeFichiersCoupee && (
+              <p className={styles.vide}>Résultats limités aux 1 000 premiers fichiers.</p>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

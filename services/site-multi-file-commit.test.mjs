@@ -20,9 +20,9 @@ test("grouped commits accept five unique regular source files within the total s
 
 test("grouped commits reject empty, excessive, duplicated, traversal, and conflicting paths", () => {
   assert.equal(verifierFichiersCommit([]).valid, false);
-  assert.equal(verifierFichiersCommit([
+  assert.deepEqual(verifierFichiersCommit([
     { path: "src/no-sha.ts", content: "code", sha: null },
-  ]).valid, false);
+  ]), { valid: true, totalBytes: 4 });
   assert.equal(verifierFichiersCommit(Array.from({ length: 6 }, (_, index) => ({
     path: `src/file-${index}.ts`,
     content: "code",

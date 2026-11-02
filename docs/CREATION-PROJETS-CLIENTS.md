@@ -45,12 +45,12 @@ prives crees.
    automatique est activee. Il reçoit l'invitation apres la creation du projet.
 4. La plateforme cree le depot prive depuis le modele, cree le projet Vercel
    avec son dossier racine `templates/next-generic`, et installe les variables
-   serveur du connecteur, l'identifiant du site, l'URL Supabase partagee, la cle
-   anonyme et l'email d'administration. Le modèle vérifié inclut aussi le relais
-   sécurisé des connexions/déconnexions vers « Clients · Activité » ; les secrets
-   MGS restent côté serveur. Le gabarit générique n'ayant pas de commandes ni de
-   paiements, ces événements métier doivent être raccordés quand ces fonctions
-   sont ajoutées au projet.
+   serveur du connecteur, le nom et le type du site, l'identifiant du site, l'URL
+   Supabase partagee, la cle anonyme et l'email d'administration. Le modele
+   affiche un squelette distinct pour boutique, vitrine et plateforme
+   personnalisee. Il inclut aussi le relais securise des connexions/deconnexions
+   vers « Clients · Activité » ; les secrets MGS restent côté serveur. Le
+   catalogue, les paiements et les parcours métier restent à personnaliser.
 5. La plateforme invite le premier administrateur. L'OTP ou le lien arrive
    d'abord sur le callback fixe de MGS; celui-ci retrouve l'URL HTTPS depuis
    l'enregistrement du site et y transmet le code. Aucun domaine Vercel client
@@ -79,17 +79,17 @@ Le bouton de création est désactivé après le premier provisionnement pour
 enregistrer les identifiants immédiatement dans le gestionnaire de secrets du
 projet client; ne pas compter sur la console pour les afficher à nouveau.
 
-Le depot contient un site vitrine generique, pas un site personnalise termine.
-Le contenu, les images, les produits et les regles metier du client sont a
-adapter dans son depot. Le domaine `.vercel.app` est cree automatiquement ;
+Le depot contient un squelette adapte au type choisi, pas un site personnalise
+termine. Le contenu, les images, les produits et les regles metier du client
+sont a adapter dans son depot. Le domaine `.vercel.app` est cree automatiquement ;
 un domaine propre au client se rattache ensuite dans les reglages Vercel, puis
 le domaine doit etre inscrit dans `sites.url` avant de l'utiliser pour les
 liens de connexion. Le callback central lit cette valeur en base et n'accepte
 jamais une URL de retour fournie par le navigateur.
 
 Les sites de type **application/mobile** ne peuvent pas utiliser le gabarit
-Next.js : le parcours n'active pas la generation Vercel pour cette categorie.
-Un gabarit Expo et sa passerelle serveur sont a realiser a part.
+Next.js : le parcours n'active pas la generation automatique pour cette
+categorie. Le modele Expo et sa passerelle serveur sécurisée restent à réaliser.
 
 ## Echec ou disponibilite partielle
 

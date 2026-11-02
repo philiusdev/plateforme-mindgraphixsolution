@@ -33,6 +33,15 @@ test("le provisionnement déclenche l’automatisation serveur uniquement à la 
   assert.doesNotMatch(interfaceProvision, /fetch\("\/api\/admin\/sites\/deploy"/);
 });
 
+test("le type et le nom du site sont transmis au modèle Vercel", () => {
+  assert.match(routeProvision, /site_type: input\.site_type/);
+  assert.match(routeDeploy, /site_type: typeSite\.data/);
+  assert.match(routeDeploy, /key: "MGS_SITE_NAME", value: entrees\.site_name/);
+  assert.match(routeDeploy, /key: "MGS_SITE_TYPE", value: entrees\.site_type/);
+  assert.match(routeDeploy, /site_type: TypeSite/);
+  assert.match(routeDeploy, /z\.enum\(TYPES_SITE\)\.safeParse\(linkedSite\.site_type\)/);
+});
+
 test("les accès GitHub/Vercel sont vérifiés avant de créer un client", () => {
   const verification = routeProvision.indexOf("await verifierConfigurationProvisionnement(config)");
   const creation = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
@@ -112,6 +121,13 @@ test("un nom deja pris est signale avant toute creation", () => {
   assert.match(routeProvision, /suggestions: disponibilite\.suggestions/);
   assert.match(interfaceProvision, /setSuggestionsNom/);
   assert.match(interfaceProvision, /reprendreNom/);
+});
+
+test("l’interface ne présente pas un compte client non invité comme prêt à se connecter", () => {
+  assert.match(interfaceProvision, /accesClient\.invitation_sent/);
+  assert.match(interfaceProvision, /accesClient\.existing_account/);
+  assert.match(interfaceProvision, /aucune invitation n’a été confirmée[\s\S]{0,100}ne peut pas encore activer son accès/i);
+  assert.match(interfaceProvision, /role=\{!accesClient\.invitation_sent && !accesClient\.existing_account \? "alert" : "status"\}/);
 });
 
 test("le nettoyage d’un provisionnement échoué supprime les sites avant l’espace", () => {

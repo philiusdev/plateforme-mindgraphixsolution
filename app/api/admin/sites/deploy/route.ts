@@ -5,6 +5,7 @@ import { z } from "zod";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { journaliserAction } from "@/lib/admin-journal";
 import { resoudreIdentites } from "@/lib/admin-membres-cache";
+import { TYPES_SITE, type TypeSite } from "@/lib/agency-shared-contract";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
@@ -455,6 +456,7 @@ async function emailResponsable(
 type EntreesCreation = {
   site_id: string;
   site_name: string;
+  site_type: TypeSite;
   site_key: string;
   site_secret: string;
   admin_email: string;
@@ -670,8 +672,10 @@ export async function creerProjet(
     const environmentVariables = [
       { key: "MGS_PLATFORM_URL", value: PLATEFORME_URL, type: "plain", target: targets },
       { key: "MGS_SITE_ID", value: entrees.site_id, type: "plain", target: targets },
+      { key: "MGS_SITE_NAME", value: entrees.site_name, type: "plain", target: targets },
+      { key: "MGS_SITE_TYPE", value: entrees.site_type, type: "plain", target: targets },
       { key: "MGS_WEBSITE_URL", value: websiteUrl, type: "plain", target: targets },
-      { key: "MGS_TEMPLATE_VERSION", value: "1.0.0", type: "plain", target: targets },
+      { key: "MGS_TEMPLATE_VERSION", value: "1.1.0", type: "plain", target: targets },
       { key: "NEXT_PUBLIC_SUPABASE_URL", value: config.supabaseUrl, type: "plain", target: targets },
       { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", value: config.supabaseAnonKey, type: "encrypted", target: targets },
       // Preview builds run code from non-production branches. Never give them
@@ -925,7 +929,11 @@ export async function POST(request: Request) {
   if (!linkedSite || linkedSite.archived_at || tenant?.status === "suspended") {
     return NextResponse.json({ error: "Ce site n’existe plus ou son espace client est suspendu." }, { status: 409 });
   }
-  if (linkedSite.site_type === "application") {
+  const typeSite = z.enum(TYPES_SITE).safeParse(linkedSite.site_type);
+  if (!typeSite.success) {
+    return NextResponse.json({ error: "Le type de site ne peut pas être vérifié." }, { status: 409 });
+  }
+  if (typeSite.data === "application") {
     return NextResponse.json(
       { error: "Le gabarit Next.js ne crée pas une application mobile. Utilisez un gabarit mobile dédié pour ce type de site." },
       { status: 409 },
@@ -958,6 +966,7 @@ export async function POST(request: Request) {
     const projet = await creerProjet(admin, config, authorization, {
       site_id: input.site_id,
       site_name: input.site_name,
+      site_type: typeSite.data,
       site_key: input.site_key,
       site_secret: input.site_secret,
       admin_email: input.admin_email,
@@ -1011,7 +1020,11 @@ async function reprendre(
   if (site.tenant?.status === "suspended") {
     return NextResponse.json({ error: "L’espace client de ce site est suspendu." }, { status: 409 });
   }
-  if (site.site_type === "application") {
+  const typeSite = z.enum(TYPES_SITE).safeParse(site.site_type);
+  if (!typeSite.success) {
+    return NextResponse.json({ error: "Le type de site ne peut pas être vérifié." }, { status: 409 });
+  }
+  if (typeSite.data === "application") {
     return NextResponse.json(
       { error: "Le gabarit Next.js ne crée pas une application mobile. Utilisez un gabarit mobile dédié pour ce type de site." },
       { status: 409 },
@@ -1048,6 +1061,7 @@ async function reprendre(
       // formulaire, et un nom different de celui du site creerait un second
       // depot plutot que de finir le premier.
       site_name: site.name,
+      site_type: typeSite.data,
       site_key: rotation.key,
       site_secret: rotation.secret,
       admin_email: adminEmail,

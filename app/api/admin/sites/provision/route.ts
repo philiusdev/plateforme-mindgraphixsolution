@@ -396,6 +396,7 @@ export async function POST(request: Request) {
           deploiement = await creerProjet(admin, config, authorization, {
             site_id: provision.site_id,
             site_name: input.site_name,
+            site_type: input.site_type,
             site_key: keyId,
             site_secret: secret,
             admin_email: input.admin_email,

@@ -11,7 +11,7 @@ const TAILLE_FICHIER_COMMIT_MAX = 512 * 1024;
 export type FichierCommit = {
   path: string;
   content: string;
-  sha: string;
+  sha: string | null;
 };
 
 export type ResultatValidationCommit =
@@ -26,7 +26,7 @@ export function verifierFichiersCommit(files: FichierCommit[]): ResultatValidati
   const paths = new Set<string>();
   let totalBytes = 0;
   for (const file of files) {
-    if (!/^[a-f0-9]{40}$/i.test(file.sha)) {
+    if (file.sha !== null && !/^[a-f0-9]{40}$/i.test(file.sha)) {
       return { valid: false, status: 400, message: "Un fichier n’a pas de version Git vérifiable." };
     }
     if (!cheminValide(file.path)) {
