@@ -9,7 +9,7 @@
  */
 
 import { ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   roleAutoriseSuppressionDevis,
@@ -64,6 +64,8 @@ function ResumeFile({
     </div>
   );
 }
+
+type PageEspacesSelection = { lignes: ClientTenant[]; pagination: Page };
 
 /** Une carte de file : un panneau console, son en-tete, et ses lignes. */
 function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: ReactNode; children: ReactNode }) {
@@ -144,6 +146,13 @@ export function PanneauDemandes({
   const texte = recherche.trim().toLocaleLowerCase("fr-FR");
   const peutGererSupport = roleAutorisePermission(role, "support.manage");
   const [vue, setVue] = useState<"tout" | "demandes" | "tickets">("tout");
+  const [rechercheEspaces, setRechercheEspaces] = useState("");
+  const [pageEspaces, setPageEspaces] = useState(1);
+  const [resultatEspaces, setResultatEspaces] = useState<{
+    cle: string;
+    page: PageEspacesSelection;
+    erreur: string | null;
+  } | null>(null);
   const [statutTicket, setStatutTicket] = useState("");
   const [prioriteTicketFiltre, setPrioriteTicketFiltre] = useState("");
   const [siteTicket, setSiteTicket] = useState("");
@@ -171,8 +180,93 @@ export function PanneauDemandes({
   const sitesTickets = [...new Set(tickets.map((ticket) => ticket.site_name))].sort((a, b) => a.localeCompare(b, "fr"));
   const responsablesTickets = [...new Set(tickets.flatMap((ticket) => ticket.assigned_to ? [ticket.assigned_to] : []))]
     .sort((a, b) => a.localeCompare(b, "fr"));
-  const [espacesParDemande, setEspacesParDemande] = useState<Record<string, string>>({});
+  const [espacesParDemande, setEspacesParDemande] = useState<Record<string, Pick<ClientTenant, "id" | "name">>>({});
   const [ticketsModifies, setTicketsModifies] = useState<Record<string, { priority: Ticket["priority"]; assignedTo: string }>>({});
+  const cleEspaces = `${pageEspaces}|${rechercheEspaces}`;
+  const espacesSelection = resultatEspaces?.cle === cleEspaces ? resultatEspaces.page : null;
+  const erreurEspaces = resultatEspaces?.cle === cleEspaces ? resultatEspaces.erreur : null;
+
+  useEffect(() => {
+    const controleur = new AbortController();
+    const parametres = new URLSearchParams({
+      sections: "tenants",
+      tenants_page: String(pageEspaces),
+      tenants_taille: "20",
+      tenants_statut: "active",
+    });
+    if (rechercheEspaces) parametres.set("tenants_q", rechercheEspaces);
+    const cle = cleEspaces;
+
+    void (async () => {
+      try {
+        const reponse = await fetch(`/api/admin?${parametres.toString()}`, {
+          cache: "no-store",
+          signal: controleur.signal,
+        });
+        const corps = await reponse.json().catch(() => null);
+        if (!reponse.ok) {
+          throw new Error(
+            typeof corps?.error === "string"
+              ? corps.error
+              : `La liste des espaces actifs est indisponible (code ${reponse.status}).`,
+          );
+        }
+        const tenants = corps?.tenants;
+        const pagination = tenants?.pagination;
+        if (
+          !Array.isArray(tenants?.lignes)
+          || typeof pagination?.page !== "number"
+          || typeof pagination?.taille !== "number"
+          || typeof pagination?.total !== "number"
+          || typeof pagination?.pages !== "number"
+        ) {
+          throw new Error("La liste des espaces actifs a renvoyé une réponse illisible.");
+        }
+        const lignes = tenants.lignes.filter((espace: unknown): espace is ClientTenant =>
+          Boolean(
+            espace
+            && typeof espace === "object"
+            && "id" in espace
+            && typeof espace.id === "string"
+            && "name" in espace
+            && typeof espace.name === "string"
+            && "status" in espace
+            && espace.status === "active",
+          ));
+        if (!controleur.signal.aborted) {
+          setResultatEspaces({
+            cle,
+            erreur: null,
+            page: { lignes, pagination },
+          });
+        }
+      } catch (cause) {
+        if (!controleur.signal.aborted) {
+          setResultatEspaces({
+            cle,
+            erreur: cause instanceof Error ? cause.message : "La liste des espaces actifs n’a pas pu être lue.",
+            page: {
+              lignes: [],
+              pagination: { page: pageEspaces, taille: 20, total: 0, pages: 1 },
+            },
+          });
+        }
+      }
+    })();
+
+    return () => controleur.abort();
+  }, [cleEspaces, pageEspaces, rechercheEspaces]);
+
+  const espacesDestinataires = new Map<string, Pick<ClientTenant, "id" | "name">>();
+  for (const espace of espaces) {
+    if (espace.status === "active") espacesDestinataires.set(espace.id, { id: espace.id, name: espace.name });
+  }
+  for (const espace of espacesSelection?.lignes ?? []) {
+    espacesDestinataires.set(espace.id, { id: espace.id, name: espace.name });
+  }
+  for (const espace of Object.values(espacesParDemande)) {
+    espacesDestinataires.set(espace.id, espace);
+  }
 
   /**
    * La suppression est irreversible, elle passe donc par la boite commune.
@@ -351,6 +445,41 @@ export function PanneauDemandes({
                 onClick={exporterDevis}>
                 Exporter cette page en CSV ({devisAffiches.length})
               </button>
+              <div className={styles.filtresBoite} aria-label="Recherche des espaces destinataires">
+                <ChampRecherche
+                  valeur={rechercheEspaces}
+                  onChange={(valeur) => {
+                    setRechercheEspaces(bornerRecherche(valeur));
+                    setPageEspaces(1);
+                  }}
+                  libelle="Rechercher un espace actif pour transférer un devis"
+                  placeholder="Espace destinataire : nom ou identifiant"
+                  onClear={() => {
+                    setRechercheEspaces("");
+                    setPageEspaces(1);
+                  }}
+                />
+                {erreurEspaces ? (
+                  <p className="notice error" role="alert">{erreurEspaces}</p>
+                ) : espacesSelection ? (
+                  <p className="muted" role="status">
+                    {espacesSelection.pagination.total.toLocaleString("fr-FR")} espace(s) actif(s)
+                    {rechercheEspaces ? ` correspondant à « ${rechercheEspaces} »` : " au total"}.
+                  </p>
+                ) : (
+                  <p className="muted" role="status">Lecture des espaces actifs…</p>
+                )}
+                {espacesSelection && espacesSelection.pagination.pages > 1 ? (
+                  <Pagination
+                    page={espacesSelection.pagination.page}
+                    pages={espacesSelection.pagination.pages}
+                    total={espacesSelection.pagination.total}
+                    taille={espacesSelection.pagination.taille}
+                    libelle="espaces actifs"
+                    onPage={setPageEspaces}
+                  />
+                ) : null}
+              </div>
             </>
           }>
         {devisAffiches.map((devis) => (
@@ -393,23 +522,28 @@ export function PanneauDemandes({
                 <label htmlFor={`conversion-espace-${devis.id}`}>Espace agence destinataire</label>
                 <select
                   id={`conversion-espace-${devis.id}`}
-                  value={espacesParDemande[devis.id] ?? ""}
+                  value={espacesParDemande[devis.id]?.id ?? ""}
                   disabled={busy}
-                  onChange={(event) => setEspacesParDemande((actuels) => ({
-                    ...actuels,
-                    [devis.id]: event.target.value,
-                  }))}>
+                  onChange={(event) => {
+                    const espace = espacesDestinataires.get(event.target.value);
+                    setEspacesParDemande((actuels) => {
+                      const suivant = { ...actuels };
+                      if (espace) suivant[devis.id] = espace;
+                      else delete suivant[devis.id];
+                      return suivant;
+                    });
+                  }}>
                   <option value="">Choisir un espace client actif</option>
-                  {espaces.filter((espace) => espace.status === "active").map((espace) => (
+                  {[...espacesDestinataires.values()].map((espace) => (
                     <option key={espace.id} value={espace.id}>{espace.name}</option>
                   ))}
                 </select>
                 <button
                   className="text-button"
                   type="button"
-                  disabled={busy || !espacesParDemande[devis.id]}
+                  disabled={busy || !espacesParDemande[devis.id]?.id}
                   onClick={() => {
-                    const tenantId = espacesParDemande[devis.id];
+                    const tenantId = espacesParDemande[devis.id]?.id;
                     if (tenantId) void onConvertir(devis, tenantId);
                   }}>
                   Transférer à l’agence
