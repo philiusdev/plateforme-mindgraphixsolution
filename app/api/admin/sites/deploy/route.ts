@@ -219,9 +219,15 @@ async function githubRequestOptionnel<T>(path: string, token: string): Promise<T
       "X-GitHub-Api-Version": "2022-11-28",
     },
     cache: "no-store",
+    // GitHub repond 301 sur l'ancien nom d'un depot renomme et redirige vers
+    // le nouveau. Suivre la redirection ferait passer un nom redevenu libre
+    // pour un conflit : on lit donc la reponse brute.
+    redirect: "manual",
     signal: AbortSignal.timeout(8_000),
   });
-  if (response.status === 404) {
+  // 404 : nom libre. 3xx : le nom a ete libere par un renommage, GitHub le
+  // redirige encore mais le recreer reste possible.
+  if (response.status === 404 || (response.status >= 300 && response.status < 400)) {
     await response.body?.cancel();
     return null;
   }
