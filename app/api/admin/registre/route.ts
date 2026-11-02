@@ -124,6 +124,14 @@ async function modifierRegistre(
     p_nouveau_role: newRole ? roleVersRegistre(newRole) : null,
   });
   if (error) {
+    if (error.code === "42501") {
+      return {
+        response: NextResponse.json(
+          { error: "Le compte propriétaire principal de Philippe ne peut être retiré ni rétrogradé." },
+          { status: 409 },
+        ),
+      } as const;
+    }
     console.error("[mgs-admin] Mutation atomique du registre impossible.", error.message);
     return {
       response: NextResponse.json(
