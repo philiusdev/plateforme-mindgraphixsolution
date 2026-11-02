@@ -619,10 +619,17 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               )}
 
               {accesClient && (
-                <div style={{ fontSize: 13, color: "var(--ink-doux)", background: "var(--surface-2)", padding: "10px 14px", borderRadius: 8 }}>
-                  ✉️ {accesClient.invitation_sent
+                <div
+                  className={!accesClient.invitation_sent && !accesClient.existing_account ? "notice warning" : undefined}
+                  role={!accesClient.invitation_sent && !accesClient.existing_account ? "alert" : "status"}
+                  style={!accesClient.invitation_sent && !accesClient.existing_account
+                    ? undefined
+                    : { fontSize: 13, color: "var(--ink-doux)", background: "var(--surface-2)", padding: "10px 14px", borderRadius: 8 }}>
+                  {accesClient.invitation_sent
                     ? `Une invitation d’administration a été transmise à ${accesClient.email}.`
-                    : `Le compte responsable ${accesClient.email} a été rattaché avec succès.`}
+                    : accesClient.existing_account
+                      ? `Le compte responsable ${accesClient.email} a été rattaché. Aucune invitation n’a été envoyée.`
+                      : `Le compte responsable ${accesClient.email} a été préparé, mais aucune invitation n’a été confirmée. Le client ne peut pas encore activer son accès.`}
                 </div>
               )}
 
@@ -747,7 +754,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   <span className={styles.switchTitre}>Créer automatiquement le dépôt GitHub et le projet Vercel</span>
                   <span className={styles.switchDesc}>
                     {siteType === "application"
-                      ? "La création automatique n’est pas disponible pour les applications ; aucun dépôt ou projet Vercel ne sera créé."
+                      ? "Le modèle Expo mobile n’est pas encore prêt ; aucun dépôt mobile ni projet Vercel ne sera créé par cette création."
                       : <>Le dépôt privé, le projet Vercel, les variables du connecteur et le premier déploiement sont préparés en une seule action. L’adresse prévue est <code>{urlVercelPrevue}</code>.</>}
                   </span>
                 </label>

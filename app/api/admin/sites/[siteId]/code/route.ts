@@ -58,11 +58,13 @@ const paramsSchema = z.object({ siteId: z.string().uuid() });
 const querySchema = z.object({
   path: z.string().max(1_500).optional().default(""),
   branch: z.string().min(1).max(200).optional(),
+  mode: z.enum(["directory", "files"]).optional().default("directory"),
 });
 
 const DELAI_REQUETE_MS = 8_000;
 const TAILLE_FICHIER_MAX = 512 * 1024;
 const ENTREES_MAX = 500;
+const FICHIERS_DEPOT_MAX = 1_000;
 const BRANCHES_PAR_SITE_MAX = 10;
 const CORPS_MUTATION_MAX = TAILLE_COMMIT_TOTAL_MAX * 6 + 65_536;
 const BRANCHE_DEV = (siteId: string) => `mgs/development/${siteId}/`;
@@ -76,7 +78,7 @@ const mutationSchema = z.object({
   files: z.array(z.object({
     path: z.string().min(1).max(1_500),
     content: z.string().max(TAILLE_FICHIER_MAX),
-    sha: z.string().regex(/^[a-f0-9]{40}$/i),
+    sha: z.string().regex(/^[a-f0-9]{40}$/i).nullable(),
   }).strict()).min(1).max(FICHIERS_COMMIT_MAX).optional(),
 }).strict();
 
@@ -281,6 +283,7 @@ export async function GET(
   const parsed = querySchema.safeParse({
     path: url.searchParams.get("path") ?? "",
     branch: url.searchParams.get("branch") ?? undefined,
+    mode: url.searchParams.get("mode") ?? undefined,
   });
   if (!parsed.success || !cheminValide(parsed.data.path)) {
     return NextResponse.json({ error: "Identifiant ou chemin de fichier invalide." }, { status: 400 });
@@ -306,7 +309,40 @@ export async function GET(
     // etre des branches de developpement MGS : sans cela, la console pourrait
     // lire n'importe quelle branche poussee par un tiers.
     if (branch !== repository.default_branch && !brancheDeveloppementValide(params.data.siteId, branch)) {
-      return NextResponse.json({ error: "Seules les branches de développement MGS sont consultables ici." }, { status: 403 });
+      return NextResponse.json({
+        error: "Seules les branches de développement MGS sont consultables ici.",
+        code: "BRANCHE_NON_CONSULTABLE",
+        default_branch: repository.default_branch,
+      }, { status: 403 });
+    }
+    if (parsed.data.mode === "files") {
+      const treeUrl = new URL(`${depot.base}/git/trees/${encodeURIComponent(branch)}`);
+      treeUrl.searchParams.set("recursive", "1");
+      const tree = await githubJson<{ truncated?: unknown; tree?: unknown }>(treeUrl, token);
+      if (tree.truncated === true || !Array.isArray(tree.tree)) {
+        return NextResponse.json({
+          error: "La liste des fichiers est trop volumineuse pour la recherche rapide.",
+          code: "LISTE_FICHIERS_INCOMPLETE",
+        }, { status: 413, headers: { "Cache-Control": "no-store, private" } });
+      }
+      const tousLesFichiers = tree.tree.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const entree = item as { type?: unknown; path?: unknown };
+        if (
+          entree.type !== "blob" ||
+          typeof entree.path !== "string" ||
+          entree.path.length > 1_500 ||
+          !cheminValide(entree.path) ||
+          cheminSensible(entree.path)
+        ) return [];
+        return [entree.path];
+      }).sort((a, b) => a.localeCompare(b));
+      return NextResponse.json({
+        kind: "files",
+        branch,
+        files: tousLesFichiers.slice(0, FICHIERS_DEPOT_MAX),
+        truncated: tousLesFichiers.length > FICHIERS_DEPOT_MAX,
+      }, { headers: { "Cache-Control": "no-store, private" } });
     }
     const endpoint = new URL(`${depot.base}/contents${parsed.data.path ? `/${apiPath(parsed.data.path)}` : ""}`);
     endpoint.searchParams.set("ref", branch);
@@ -559,7 +595,10 @@ export async function POST(
       if (typeof baseTree !== "string" || !/^[a-f0-9]{40}$/i.test(baseTree)) {
         throw new Error("GitHub did not return a valid base tree");
       }
-      const tree = await githubJson<{ sha?: unknown }>(
+      const tree = await githubJson<{
+        sha?: unknown;
+        tree?: { path?: unknown; sha?: unknown }[];
+      }>(
         new URL(`${depot.base}/git/trees`),
         token,
         {
@@ -574,6 +613,13 @@ export async function POST(
       if (typeof tree.sha !== "string" || !/^[a-f0-9]{40}$/i.test(tree.sha)) {
         throw new Error("GitHub did not return a valid tree");
       }
+      const fichiersCrees = files.map((file) => {
+        const sha = tree.tree?.find((entry) => entry.path === file.path)?.sha;
+        if (typeof sha !== "string" || !/^[a-f0-9]{40}$/i.test(sha)) {
+          throw new Error("GitHub did not return a valid file SHA");
+        }
+        return { path: file.path, sha };
+      });
       const commit = await githubJson<{ sha?: unknown }>(
         new URL(`${depot.base}/git/commits`),
         token,
@@ -622,6 +668,7 @@ export async function POST(
       return NextResponse.json({
         branch,
         paths: files.map((file) => file.path),
+        files: fichiersCrees,
         sha: commit.sha,
         commit_url: `https://github.com/${encodeURIComponent(depot.owner)}/${encodeURIComponent(depot.repo)}/commit/${encodeURIComponent(commit.sha)}`,
       }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
