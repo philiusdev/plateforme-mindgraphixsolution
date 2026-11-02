@@ -38,8 +38,17 @@ test("le type et le nom du site sont transmis au modèle Vercel", () => {
   assert.match(routeDeploy, /site_type: typeSite\.data/);
   assert.match(routeDeploy, /key: "MGS_SITE_NAME", value: entrees\.site_name/);
   assert.match(routeDeploy, /key: "MGS_SITE_TYPE", value: entrees\.site_type/);
+  assert.match(routeDeploy, /key: "MGS_TEMPLATE_VERSION", value: "1\.2\.0"/);
   assert.match(routeDeploy, /site_type: TypeSite/);
   assert.match(routeDeploy, /z\.enum\(TYPES_SITE\)\.safeParse\(linkedSite\.site_type\)/);
+});
+
+test("les applications mobiles utilisent aussi la création automatique et le modèle Expo", () => {
+  assert.match(routeProvision, /const automatisationDemandee = input\.auto_deploy !== false/);
+  assert.doesNotMatch(routeProvision, /site_type !== "application"/);
+  assert.match(interfaceProvision, /modèle Expo fournit un APK Android/);
+  assert.match(routeDeploy, /templates\/expo-generic\/mobile\/app\.config\.ts/);
+  assert.match(routeDeploy, /templates\/next-generic\/app\/api\/mobile\/config\/route\.ts/);
 });
 
 test("les accès GitHub/Vercel sont vérifiés avant de créer un client", () => {

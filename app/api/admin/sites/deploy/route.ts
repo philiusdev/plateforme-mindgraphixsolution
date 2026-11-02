@@ -304,6 +304,13 @@ async function verifierModeleConnecteur(owner: string, repo: string, token: stri
     helperActivite,
     formulaireConnexion,
     routeDeconnexion,
+    racineMobile,
+    ecranMobile,
+    configurationMobile,
+    routeMobileConnecteur,
+    manifesteMobile,
+    configExpo,
+    workflowMobile,
   ] = await Promise.all([
     githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic`, token),
     githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/api/agency`, token),
@@ -314,6 +321,13 @@ async function verifierModeleConnecteur(owner: string, repo: string, token: stri
     githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/lib/customer-activity.ts`, token),
     githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/connexion/form.tsx`, token),
     githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/api/deconnexion/route.ts`, token),
+    githubRequest<EntreeGitHub[]>(`/repos/${owner}/${repo}/contents/templates/expo-generic/mobile/src/app`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/expo-generic/mobile/src/app/index.tsx`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/api/mobile/config/route.ts`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/next-generic/app/api/mobile/agency/route.ts`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/expo-generic/mobile/package.json`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/templates/expo-generic/mobile/app.config.ts`, token),
+    githubRequest<EntreeGitHub>(`/repos/${owner}/${repo}/contents/.github/workflows/build-client-android.yml`, token),
   ]);
 
   const racineValide = Array.isArray(racine) &&
@@ -327,10 +341,18 @@ async function verifierModeleConnecteur(owner: string, repo: string, token: stri
     relaisActivite?.type !== "file" ||
     helperActivite?.type !== "file" ||
     formulaireConnexion?.type !== "file" ||
-    routeDeconnexion?.type !== "file"
+    routeDeconnexion?.type !== "file" ||
+    !Array.isArray(racineMobile) ||
+    !racineMobile.some((entree) => entree.name === "login.tsx") ||
+    ecranMobile?.type !== "file" ||
+    configurationMobile?.type !== "file" ||
+    routeMobileConnecteur?.type !== "file" ||
+    manifesteMobile?.type !== "file" ||
+    configExpo?.type !== "file" ||
+    workflowMobile?.type !== "file"
   ) {
     throw new Error(
-      "Le dépôt modèle ne contient pas le connecteur d’agence et le relais d’activité complets. Synchronisez templates/next-generic puis réessayez.",
+      "Le dépôt modèle ne contient pas les gabarits web, Expo mobile et leurs passerelles. Synchronisez les modèles puis réessayez.",
     );
   }
 }
@@ -675,7 +697,7 @@ export async function creerProjet(
       { key: "MGS_SITE_NAME", value: entrees.site_name, type: "plain", target: targets },
       { key: "MGS_SITE_TYPE", value: entrees.site_type, type: "plain", target: targets },
       { key: "MGS_WEBSITE_URL", value: websiteUrl, type: "plain", target: targets },
-      { key: "MGS_TEMPLATE_VERSION", value: "1.1.0", type: "plain", target: targets },
+      { key: "MGS_TEMPLATE_VERSION", value: "1.2.0", type: "plain", target: targets },
       { key: "NEXT_PUBLIC_SUPABASE_URL", value: config.supabaseUrl, type: "plain", target: targets },
       { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", value: config.supabaseAnonKey, type: "encrypted", target: targets },
       // Preview builds run code from non-production branches. Never give them
@@ -933,13 +955,6 @@ export async function POST(request: Request) {
   if (!typeSite.success) {
     return NextResponse.json({ error: "Le type de site ne peut pas être vérifié." }, { status: 409 });
   }
-  if (typeSite.data === "application") {
-    return NextResponse.json(
-      { error: "Le gabarit Next.js ne crée pas une application mobile. Utilisez un gabarit mobile dédié pour ce type de site." },
-      { status: 409 },
-    );
-  }
-
   const normalized = nomProjetSite(input.site_name);
   if (!normalized) {
     return NextResponse.json({ error: "Le nom du site doit contenir au moins une lettre ou un chiffre." }, { status: 400 });
@@ -990,8 +1005,6 @@ export async function POST(request: Request) {
  *   projet complet        409 — un site deja deploye n'a pas besoin d'etre repris :
  *                          c'est le bouton « Renouveler les clés » qui convient.
  *   espace suspendu      409 — coherente avec le chemin de creation.
- *   type « application » 409 — le gabarit Next.js ne fait pas une application
- *                          mobile, exactement comme a la creation.
  *
  * L'echec de la rotation est traite avant la creation :renewer les identifiants
  * d'un site dont on ne peut pas deployer laisserait le client avec des cles
@@ -1023,12 +1036,6 @@ async function reprendre(
   const typeSite = z.enum(TYPES_SITE).safeParse(site.site_type);
   if (!typeSite.success) {
     return NextResponse.json({ error: "Le type de site ne peut pas être vérifié." }, { status: 409 });
-  }
-  if (typeSite.data === "application") {
-    return NextResponse.json(
-      { error: "Le gabarit Next.js ne crée pas une application mobile. Utilisez un gabarit mobile dédié pour ce type de site." },
-      { status: 409 },
-    );
   }
   if (!adresseCompatibleAvecProjet(site.url, site.name)) {
     return NextResponse.json(
