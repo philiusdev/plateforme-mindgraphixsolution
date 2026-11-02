@@ -314,7 +314,7 @@ export function DialogueReauthentification({ email }: { email: string }) {
 }
 
 /** Phrase personnelle demandée après le code e-mail, ou à la première action protégée. */
-export function DialoguePhraseSecurite() {
+export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?: boolean }) {
   const [mode, setMode] = useState<ModePhrase | null>(null);
   const [phrase, setPhrase] = useState("");
   const [anciennePhrase, setAnciennePhrase] = useState("");
@@ -419,8 +419,10 @@ export function DialoguePhraseSecurite() {
             : mode === "reinitialiser"
               ? "Après vérification d’un nouveau code reçu par e-mail, choisissez un nouveau code personnel à 8 chiffres."
               : mode === "creer"
-              ? "Ce code personnel sera demandé en plus du code reçu par e-mail pour les actions sensibles. Seule son empreinte salée est conservée."
-              : "Saisissez votre code personnel à 8 chiffres pour autoriser cette action sensible."}
+              ? ownerAccount
+                ? "Ce code maître sera accepté pour les actions sensibles de tous les administrateurs, en plus de leur code personnel. Seule son empreinte salée est conservée."
+                : "Ce code personnel sera demandé en plus du code reçu par e-mail pour les actions sensibles. Le code maître de Philippe est également accepté. Seule son empreinte salée est conservée."
+              : "Saisissez votre code personnel ou le code maître de Philippe (8 chiffres) pour autoriser cette action sensible."}
         </p>
         {modifier && (
           <label className={styles.champ}>

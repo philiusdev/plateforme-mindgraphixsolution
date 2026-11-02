@@ -440,6 +440,7 @@ export function AdminRegistre() {
   /** L'ecran explique et anticipe les refus; la base reste l'autorite finale. */
   function retraitBloque(administrateur: Administrateur): boolean {
     return (
+      administrateur.email.toLowerCase() === "philippefaizsanon@gmail.com" ||
       (administrateur.role === "owner" && proprietaires <= 1) ||
       comptePlusAncien(administrateur) ||
       !administrateur.created_at ||
@@ -456,6 +457,7 @@ export function AdminRegistre() {
 
   function actionRoleBloquee(administrateur: Administrateur): boolean {
     return (
+      administrateur.email.toLowerCase() === "philippefaizsanon@gmail.com" ||
       administrateur.role === "owner" && proprietaires <= 1 ||
       administrateur.email === registre?.moi ||
       comptePlusAncien(administrateur) ||
@@ -467,6 +469,9 @@ export function AdminRegistre() {
   }
 
   function raisonDuBlocage(administrateur: Administrateur): string {
+    if (administrateur.email.toLowerCase() === "philippefaizsanon@gmail.com") {
+      return "Propriétaire fondateur protégé : retrait interdit.";
+    }
     if (comptePlusAncien(administrateur)) return "Inscrit avant vous : retrait et changement de rôle interdits.";
     if (!administrateur.created_at || !registre?.moiInscritLe) return "Ancienneté inconnue : action interdite par prudence.";
     if (!(administrateur.role === "owner" && proprietaires <= 1)) return "";
@@ -477,6 +482,9 @@ export function AdminRegistre() {
   }
 
   function raisonDuBlocageRole(administrateur: Administrateur): string {
+    if (administrateur.email.toLowerCase() === "philippefaizsanon@gmail.com") {
+      return "Propriétaire fondateur protégé : son rôle owner ne peut pas être modifié.";
+    }
     if (comptePlusAncien(administrateur)) return "Inscrit avant vous : changement de rôle interdit.";
     if (!administrateur.created_at || !registre?.moiInscritLe) return "Ancienneté inconnue : rétrogradation interdite par prudence.";
     if (administrateur.email === registre?.moi) return "Vous ne pouvez pas modifier votre propre rôle.";

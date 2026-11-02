@@ -8,7 +8,11 @@ import {
   MESSAGE_REAUTHENTIFICATION_REQUISE,
 } from "./admin-step-up-partage.ts";
 import { reauthentificationRecente } from "./admin-step-up.ts";
-import { phraseSecuriteValide, verifierPhraseSecurite } from "./admin-security-phrase.ts";
+import {
+  ADMIN_PROPRIETAIRE_EMAIL,
+  phraseSecuriteValide,
+  verifierPhraseSecurite,
+} from "./admin-security-phrase.ts";
 import { getAdminClient } from "./supabase-admin.ts";
 
 /**
@@ -62,26 +66,40 @@ export async function exigerReauthentification(request: Request, email: string):
     );
   }
 
-  const { data: phraseEnregistree, error } = await admin
-    .from("admin_security_phrases")
-    .select("salt,phrase_hash,locked_until,credential_version")
-    .eq("admin_email", email.trim().toLowerCase())
-    .maybeSingle();
-  if (error) {
-    console.error("[mgs-admin-step-up] Lecture de la phrase de sécurité impossible.", error.code);
+  const adresse = email.trim().toLowerCase();
+  const emailsCode = adresse === ADMIN_PROPRIETAIRE_EMAIL
+    ? [adresse]
+    : [adresse, ADMIN_PROPRIETAIRE_EMAIL];
+  const [{ data: codes, error }, { data: tentatives, error: erreurTentativesLecture }] = await Promise.all([
+    admin
+      .from("admin_security_phrases")
+      .select("admin_email,salt,phrase_hash,credential_version")
+      .in("admin_email", emailsCode),
+    admin
+      .from("admin_security_attempts")
+      .select("locked_until")
+      .eq("admin_email", adresse)
+      .maybeSingle(),
+  ]);
+  if (error || erreurTentativesLecture) {
+    console.error("[mgs-admin-step-up] Lecture des codes ou tentatives impossible.", error?.code ?? erreurTentativesLecture?.code);
     return NextResponse.json(
       { error: "La vérification de sécurité est indisponible." },
       { status: 503, headers: { "cache-control": "no-store, private" } },
     );
   }
-  if (!phraseEnregistree || phraseEnregistree.credential_version !== 2) {
+  const codesValides = (codes ?? []).filter((code) => code.credential_version === 2);
+  const codePersonnel = codesValides.find((code) => code.admin_email === adresse);
+  const codeMaitre = codesValides.find((code) => code.admin_email === ADMIN_PROPRIETAIRE_EMAIL);
+  const codeMaitreDisponible = Boolean(codeMaitre);
+  if (!codePersonnel && !codeMaitreDisponible) {
     return NextResponse.json(
       { error: "Choisissez votre code de sécurité personnel à 8 chiffres pour continuer.", code: CODE_PHRASE_SECURITE_A_CONFIGURER },
       { status: 428, headers: { "cache-control": "no-store, private" } },
     );
   }
 
-  const verrouJusqua = phraseEnregistree.locked_until;
+  const verrouJusqua = tentatives?.locked_until;
   if (typeof verrouJusqua === "string" && Date.parse(verrouJusqua) > Date.now()) {
     return NextResponse.json(
       { error: "Trop de tentatives. Réessayez dans 15 minutes.", code: "PHRASE_SECURITE_TEMPORAIREMENT_BLOQUEE" },
@@ -92,7 +110,7 @@ export async function exigerReauthentification(request: Request, email: string):
   const phraseEncodee = request.headers.get("x-admin-security-phrase")?.trim() ?? "";
   if (!phraseEncodee) {
     return NextResponse.json(
-      { error: "Saisissez votre code de sécurité personnel à 8 chiffres.", code: CODE_PHRASE_SECURITE_REQUISE },
+      { error: "Saisissez votre code personnel ou le code maître de Philippe (8 chiffres).", code: CODE_PHRASE_SECURITE_REQUISE },
       { status: 428, headers: { "cache-control": "no-store, private" } },
     );
   }
@@ -109,13 +127,16 @@ export async function exigerReauthentification(request: Request, email: string):
   } catch {
     phrase = "";
   }
-  if (!phraseSecuriteValide(phrase) || !(await verifierPhraseSecurite(
-    phrase,
-    phraseEnregistree.salt,
-    phraseEnregistree.phrase_hash,
-  ))) {
-    const { data: verrouCree, error: erreurTentatives } = await admin.rpc("noter_echec_phrase_securite_admin", {
-      p_email: email.trim().toLowerCase(),
+  const codeValide = async (code: typeof codePersonnel) =>
+    Boolean(code && phraseSecuriteValide(phrase) &&
+      await verifierPhraseSecurite(phrase, code.salt, code.phrase_hash));
+  const codePersonnelValide = await codeValide(codePersonnel);
+  const codeMaitreValide = codePersonnelValide
+    ? false
+    : await codeValide(codeMaitre);
+  if (!codePersonnelValide && !codeMaitreValide) {
+    const { data: verrouCree, error: erreurTentatives } = await admin.rpc("noter_echec_code_securite_admin", {
+      p_email: adresse,
     });
     if (erreurTentatives) {
       console.error("[mgs-admin-step-up] Mise à jour des tentatives impossible.", erreurTentatives.code);
@@ -136,8 +157,8 @@ export async function exigerReauthentification(request: Request, email: string):
     );
   }
 
-  const { error: erreurReinitialisation } = await admin.rpc("reinitialiser_echecs_phrase_securite_admin", {
-    p_email: email.trim().toLowerCase(),
+  const { error: erreurReinitialisation } = await admin.rpc("reinitialiser_echecs_code_securite_admin", {
+    p_email: adresse,
   });
   if (erreurReinitialisation) {
     console.error("[mgs-admin-step-up] Réinitialisation des tentatives impossible.", erreurReinitialisation.code);
