@@ -76,7 +76,16 @@ import { PanneauCommerce } from "./admin/panneau-commerce";
 import { PanneauDemandes } from "./admin/panneau-demandes";
 import { PanneauFacturation } from "./admin/panneau-facturation";
 import { ProvisionnerSite } from "./admin/provisionner-site";
-import { DialogueReauthentification, fetchAvecReauthentification } from "./admin/reauthentification";
+import {
+  demanderCreationCodeSecurite,
+  demanderModificationPhraseSecurite,
+  demanderReinitialisationPhraseSecurite,
+  demanderReauthentification,
+  DialoguePhraseSecurite,
+  DialogueReauthentification,
+  encoderPhraseSecurite,
+  fetchAvecReauthentification,
+} from "./admin/reauthentification";
 import { PanneauSites, type IdentifiantsRenouveles, type ProjetCree } from "./admin/tableau-sites";
 import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
 
@@ -1089,6 +1098,7 @@ export function AdminDashboard() {
         SECTIONS_PAR_KIND.site,
         "/api/admin/sites/archive",
       );
+
       if (!reponse.ok) return false;
       const succes = action === "archiver"
         ? reponse.corps?.public_access_disabled === true
@@ -1102,6 +1112,26 @@ export function AdminDashboard() {
         reponse.rafraichie
           ? succes
           : `${succes} L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+      );
+      return true;
+    },
+    [ajouter, ecrire],
+  );
+
+  const supprimerEspaceClient = useCallback(
+    async (site: Site, confirmation: string): Promise<boolean> => {
+      const reponse = await ecrire(
+        "POST",
+        { site_id: site.id, confirmation },
+        SECTIONS_PAR_KIND.tenant,
+        "/api/admin/sites/suppression",
+      );
+      if (!reponse.ok) return false;
+      ajouter(
+        reponse.rafraichie ? "vert" : "orange",
+        reponse.rafraichie
+          ? `L’espace client « ${site.tenant?.name ?? site.name} » et ses sites ont été supprimés. Les comptes d’authentification partagés et le journal d’audit sont conservés.`
+          : "La suppression est terminée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.",
       );
       return true;
     },
@@ -1194,6 +1224,68 @@ export function AdminDashboard() {
       );
     } finally {
       setBusy(false);
+    }
+  }, [ajouter]);
+
+  const modifierPhraseSecurite = useCallback(async () => {
+    const changement = await demanderModificationPhraseSecurite();
+    if (!changement || typeof changement === "string") return;
+    try {
+      const response = await fetchAvecReauthentification("/api/admin/security-phrase", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-security-phrase": encoderPhraseSecurite(changement.anciennePhrase),
+        },
+        body: JSON.stringify({ phrase: changement.nouvellePhrase }),
+      });
+      const resultat = await response.json().catch(() => null) as { error?: unknown } | null;
+      if (!response.ok) {
+        throw new Error(typeof resultat?.error === "string" ? resultat.error : "La phrase n’a pas pu être modifiée.");
+      }
+      ajouter("vert", "Votre code de sécurité a été modifié.");
+    } catch (error) {
+      ajouter("rouge", error instanceof Error ? error.message : "La phrase n’a pas pu être modifiée.");
+    }
+  }, [ajouter]);
+
+  const configurerCodeSecurite = useCallback(async () => {
+    if (!(await demanderReauthentification())) return;
+    const code = await demanderCreationCodeSecurite();
+    if (!code) return;
+    try {
+      const response = await fetch("/api/admin/security-phrase", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phrase: code }),
+      });
+      const resultat = await response.json().catch(() => null) as { error?: unknown } | null;
+      if (!response.ok) {
+        throw new Error(typeof resultat?.error === "string" ? resultat.error : "Le code n’a pas pu être enregistré.");
+      }
+      ajouter("vert", "Votre code de sécurité personnel à 8 chiffres est configuré.");
+    } catch (error) {
+      ajouter("rouge", error instanceof Error ? error.message : "Le code n’a pas pu être enregistré.");
+    }
+  }, [ajouter]);
+
+  const reinitialiserPhraseSecurite = useCallback(async () => {
+    if (!(await demanderReauthentification())) return;
+    const phrase = await demanderReinitialisationPhraseSecurite();
+    if (!phrase) return;
+    try {
+      const response = await fetch("/api/admin/security-phrase", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phrase }),
+      });
+      const resultat = await response.json().catch(() => null) as { error?: unknown } | null;
+      if (!response.ok) {
+        throw new Error(typeof resultat?.error === "string" ? resultat.error : "La phrase n’a pas pu être réinitialisée.");
+      }
+      ajouter("vert", "Votre code de sécurité a été réinitialisé.");
+    } catch (error) {
+      ajouter("rouge", error instanceof Error ? error.message : "La phrase n’a pas pu être réinitialisée.");
     }
   }, [ajouter]);
 
@@ -1318,6 +1410,7 @@ export function AdminDashboard() {
   return (
     <main className="dashboard" id="contenu" tabIndex={-1} role="main">
       <DialogueReauthentification email={dashboard.admin_email} />
+      <DialoguePhraseSecurite />
       <div
         aria-hidden="true"
         style={{
@@ -1411,7 +1504,14 @@ export function AdminDashboard() {
               onDensite={() => setDensite((valeur) => (valeur === "confort" ? "compact" : "confort"))}
               onAide={basculerAide}
             />
-            <MenuCompte email={dashboard.admin_email} onDeconnexion={deconnexion} occupe={busy} />
+            <MenuCompte
+              email={dashboard.admin_email}
+              onDeconnexion={deconnexion}
+              onConfigurerCode={configurerCodeSecurite}
+              onModifierPhrase={modifierPhraseSecurite}
+              onReinitialiserPhrase={reinitialiserPhraseSecurite}
+              occupe={busy}
+            />
           </div>
         </header>
 
@@ -1593,6 +1693,7 @@ export function AdminDashboard() {
             onRenouvelerCles={renouvelerCles}
             onCreerProjet={creerProjet}
             onChangerArchive={changerArchiveSite}
+            onSupprimerEspace={supprimerEspaceClient}
             onNavigate={naviguerVersOnglet}
             onStatutEspace={(espace, statut) =>
               ecrireSimple(
@@ -1889,6 +1990,7 @@ export function AdminDashboard() {
         ouvert={demande !== null}
         titre={demande?.titre ?? ""}
         description={demande?.description}
+        saisieRequise={demande?.saisieRequise}
         libelleConfirmer={demande?.libelleConfirmer}
         ton={demande?.ton}
         enCours={enCours}

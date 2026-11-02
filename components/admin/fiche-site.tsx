@@ -132,6 +132,13 @@ export function FicheSite({
         ? "Ancienne archive · accès public à vérifier"
         : "Désactivé · aucun déploiement public relié"
     : "Actif";
+  const statutVisuel = detail?.archived_at
+    ? "Archivé"
+    : detail?.health.reachable === false
+      ? "Injoignable"
+      : detail?.health.reachable === true
+        ? "En ligne"
+        : "Actif";
 
   return (
     <>
@@ -166,6 +173,27 @@ export function FicheSite({
         {!chargement && !erreur && detail && section === "overview" && (
           <section className={styles.panneau} aria-labelledby="fiche-apercu">
             <h3 id="fiche-apercu">Aperçu du site</h3>
+            <div className={styles.heroSite}>
+              <span className={styles.monogrammeSite} aria-hidden="true">
+                {detail.name.trim().charAt(0).toLocaleUpperCase("fr-FR") || "S"}
+              </span>
+              <div className={styles.identiteSite}>
+                <div className={styles.badgesSite}>
+                  <span className={styles.statutSite} data-archive={detail.archived_at ? "true" : undefined}>
+                    {statutVisuel}
+                  </span>
+                  <span className={styles.typeSite}>{detail.site_type}</span>
+                </div>
+                <strong>{detail.name}</strong>
+                <span>{detail.tenant?.name ?? "Espace client inconnu"}</span>
+              </div>
+              {urlSite && !detail.archived_at && (
+                <a className={styles.lienSite} href={urlSite} target="_blank" rel="noreferrer noopener">
+                  Visiter le site <span aria-hidden="true">↗</span>
+                </a>
+              )}
+            </div>
+            <h4 className={styles.sousTitreSite}>Informations du projet</h4>
             <dl>
               <div><dt>Espace client</dt><dd>{detail.tenant?.name ?? "Espace inconnu"}</dd></div>
               <div><dt>État de l’espace</dt><dd>{detail.tenant?.status === "active" ? "Actif" : detail.tenant?.status ?? "Inconnu"}</dd></div>

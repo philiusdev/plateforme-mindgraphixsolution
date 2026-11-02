@@ -17,6 +17,9 @@ test("le refus de confirmation est un contrat partage et non recopie", async () 
   assert.match(route, /"cache-control": "no-store, private"/);
   assert.equal(CODE_REAUTHENTIFICATION_REQUISE, "AUTH_RECENTE_REQUISE");
   assert.match(MESSAGE_REAUTHENTIFICATION_REQUISE, /code reçu par e-mail/);
+  assert.match(route, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
+  assert.match(route, /CODE_PHRASE_SECURITE_REQUISE/);
+  assert.match(route, /noter_echec_phrase_securite_admin/);
 });
 
 test("le navigateur reconnait le code, demande confirmation puis rejoue la requete", async () => {
@@ -24,9 +27,37 @@ test("le navigateur reconnait le code, demande confirmation puis rejoue la reque
   assert.match(client, /CODE_REAUTHENTIFICATION_REQUISE/);
   assert.match(client, /reponse\.status !== 428/);
   assert.match(client, /demanderReauthentification\(\)/);
-  assert.match(client, /return fetch\(entree, init\)/);
+  assert.match(client, /fetch\(entree, \{ \.\.\.init, headers \}\)/);
+  assert.match(client, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
+  assert.match(client, /\/api\/admin\/security-phrase/);
+  assert.match(client, /encoderPhraseSecurite/);
   assert.match(client, /\/api\/admin\/session/);
   assert.match(client, /token: valeur/);
+});
+
+test("chaque administrateur conserve une empreinte personnelle et peut la réinitialiser par e-mail", async () => {
+  const route = await lire("../app/api/admin/security-phrase/route.ts");
+  assert.match(route, /export async function GET/);
+  assert.match(route, /eq\("credential_version", 2\)/);
+  assert.match(route, /export async function POST/);
+  assert.match(route, /reauthentificationRecente\(request, authorization\.email\)/);
+  assert.match(route, /phrase_hash: empreinte\.hash/);
+  assert.match(route, /credential_version: 2/);
+  assert.match(route, /export async function PATCH/);
+  assert.match(route, /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(route, /export async function PUT/);
+  assert.match(route, /action: "phrase_securite_reinitialisee"/);
+  assert.doesNotMatch(route, /detail: \{[^}]*phrase_hash/);
+
+  const tableauDeBord = await lire("../components/admin-dashboard.tsx");
+  assert.match(tableauDeBord, /<DialoguePhraseSecurite \/>/);
+  assert.match(tableauDeBord, /demanderReauthentification\(\)/);
+  assert.match(tableauDeBord, /onReinitialiserPhrase=\{reinitialiserPhraseSecurite\}/);
+  assert.match(tableauDeBord, /onConfigurerCode=\{configurerCodeSecurite\}/);
+
+  const migration = await lire("../supabase/migrations/202611020003_code_securite_admin.sql");
+  assert.match(migration, /credential_version smallint not null default 1/);
+  assert.match(migration, /check \(credential_version in \(1, 2\)\)/);
 });
 
 test("les mutations sensibles passent toutes par la confirmation recente", async () => {
@@ -41,9 +72,9 @@ test("les mutations sensibles passent toutes par la confirmation recente", async
 
   for (const [chemin, minimum] of attendus) {
     const code = await lire(chemin);
-    assert.match(code, /exigerReauthentification\(request, authorization\.email\)/, chemin);
+    assert.match(code, /await exigerReauthentification\(request, authorization\.email\)/, chemin);
     assert.ok(
-      (code.match(/exigerReauthentification\(request, authorization\.email\)/g) ?? []).length >= minimum,
+      (code.match(/await exigerReauthentification\(request, authorization\.email\)/g) ?? []).length >= minimum,
       `${chemin} doit appeler la garde ${minimum} fois`,
     );
   }
@@ -55,15 +86,15 @@ test("les decisions d'argent passent toutes par la confirmation recente", async 
   // s'ouvre par POST et se resilie par PATCH.
   const tableauDeBord = await lire("../app/api/admin/route.ts");
   assert.equal(
-    (tableauDeBord.match(/exigerReauthentification\(request, authorization\.email\)/g) ?? []).length,
+    (tableauDeBord.match(/await exigerReauthentification\(request, authorization\.email\)/g) ?? []).length,
     2,
   );
   assert.match(tableauDeBord, /permission === "billing\.manage"/);
 
   const attendus = new Map([
-    ["../app/api/admin/agency/formules/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/contrats/[id]/facture/route.ts", /exigerReauthentification\(request, agent\.email\)/],
-    ["../app/api/admin/agency/factures/[id]/route.ts", /exigerReauthentification\(request, agent\.email\)/],
+    ["../app/api/admin/agency/formules/route.ts", /await exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/contrats/[id]/facture/route.ts", /await exigerReauthentification\(request, agent\.email\)/],
+    ["../app/api/admin/agency/factures/[id]/route.ts", /await exigerReauthentification\(request, agent\.email\)/],
   ]);
 
   for (const [chemin, motif] of attendus) {
@@ -85,11 +116,11 @@ test("les ecrans d'argent utilisent le rejeu", async () => {
 
 test("les devis et les actions de demande qui engagent un montant sont couverts", async () => {
   const devis = await lire("../app/api/admin/agency/devis/route.ts");
-  assert.match(devis, /exigerReauthentification\(request, agent\.email\)/);
+  assert.match(devis, /await exigerReauthentification\(request, agent\.email\)/);
 
   const devisUnitaire = await lire("../app/api/admin/agency/devis/[id]/route.ts");
   assert.equal(
-    (devisUnitaire.match(/exigerReauthentification\(request, agent\.email\)/g) ?? []).length,
+    (devisUnitaire.match(/await exigerReauthentification\(request, agent\.email\)/g) ?? []).length,
     2,
     "envoyer un devis et enregistrer une decision doivent tous deux confirmer",
   );
@@ -100,7 +131,7 @@ test("les devis et les actions de demande qui engagent un montant sont couverts"
   ]) {
     const code = await lire(chemin);
     assert.match(code, /actionEngageUnMontant\(charge\.action\)/, chemin);
-    assert.match(code, /exigerReauthentification\(request, agent\.email\)/, chemin);
+    assert.match(code, /await exigerReauthentification\(request, agent\.email\)/, chemin);
   }
 
   // La liste est la seule definition : si une action d'argent est ajoutee
@@ -125,4 +156,5 @@ test("les ecrans qui declenchent ces mutations utilisent le rejeu", async () => 
   const tableauDeBord = await lire("../components/admin-dashboard.tsx");
   assert.match(tableauDeBord, /fetchAvecReauthentification\(chemin/);
   assert.match(tableauDeBord, /<DialogueReauthentification email=\{dashboard\.admin_email\} \/>/);
+  assert.match(tableauDeBord, /onModifierPhrase=\{modifierPhraseSecurite\}/);
 });

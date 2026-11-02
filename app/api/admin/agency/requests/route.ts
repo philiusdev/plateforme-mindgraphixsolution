@@ -352,7 +352,7 @@ export async function PATCH(request: Request) {
   // L'archivage, qui sort par la branche precedente, n'y est pas soumis : il ne
   // change ni le prix ni l'etat du dossier.
   if (actionEngageUnMontant(charge.action)) {
-    const reauthentification = exigerReauthentification(request, agent.email);
+    const reauthentification = await exigerReauthentification(request, agent.email);
     if (reauthentification) return reauthentification;
   }
 

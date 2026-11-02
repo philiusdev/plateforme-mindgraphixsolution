@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (!roleAutorisePermission(authorization.role, "secrets.manage")) {
     return NextResponse.json({ error: "Droits insuffisants pour gérer les secrets.", code: "ACCES_REFUSE" }, { status: 403 });
   }
-  const reauthentification = exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

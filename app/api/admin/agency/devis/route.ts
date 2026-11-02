@@ -115,7 +115,7 @@ export async function POST(request: Request) {
 
   // Chiffrer une demande fixe le montant que le client paiera : c'est une
   // decision d'argent, soumise a la confirmation recente.
-  const reauthentification = exigerReauthentification(request, agent.email);
+  const reauthentification = await exigerReauthentification(request, agent.email);
   if (reauthentification) return reauthentification;
 
   const parsed = schemaCreation.safeParse(await request.json().catch(() => null));

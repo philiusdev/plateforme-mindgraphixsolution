@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import type { Ton } from "./tableau";
@@ -31,6 +31,7 @@ export function Confirmation({
   description,
   libelleConfirmer = "Confirmer",
   ton = "neutre",
+  saisieRequise,
   enCours = false,
   onConfirmer,
   onAnnuler,
@@ -40,13 +41,20 @@ export function Confirmation({
   description?: string;
   libelleConfirmer?: string;
   ton?: Ton;
+  saisieRequise?: { libelle: string; valeur: string };
   enCours?: boolean;
   onConfirmer: () => void;
   onAnnuler: () => void;
 }): ReactElement | null {
   const idTitre = useId();
   const idDescription = useId();
+  const idSaisie = useId();
   const refBoite = useRef<HTMLDivElement>(null);
+  const [etatSaisie, setEtatSaisie] = useState<{ demande: typeof saisieRequise; valeur: string }>({
+    demande: undefined,
+    valeur: "",
+  });
+  const saisie = ouvert && etatSaisie.demande === saisieRequise ? etatSaisie.valeur : "";
 
   // Le declencheur est capture a l'ouverture, pas fourni par le parent : il
   // n'existe pas encore quand le composant est monte.
@@ -126,6 +134,18 @@ export function Confirmation({
             {description}
           </p>
         ) : null}
+        {saisieRequise ? (
+          <label className="ui-boite-description" htmlFor={idSaisie}>
+            <span>{saisieRequise.libelle}</span>
+            <input
+              id={idSaisie}
+              autoComplete="off"
+              spellCheck={false}
+              value={saisie}
+              onChange={(evenement) => setEtatSaisie({ demande: saisieRequise, valeur: evenement.target.value })}
+            />
+          </label>
+        ) : null}
         <div className="ui-boite-actions">
           <button type="button" className="ui-bouton-fantome" onClick={onAnnuler} disabled={enCours}>
             Annuler
@@ -134,7 +154,7 @@ export function Confirmation({
             type="button"
             className={ton === "rouge" ? "ui-bouton-danger" : "ui-bouton"}
             onClick={onConfirmer}
-            disabled={enCours}
+            disabled={enCours || (saisieRequise !== undefined && saisie !== saisieRequise.valeur)}
             aria-busy={enCours || undefined}>
             {libelleConfirmer}
           </button>

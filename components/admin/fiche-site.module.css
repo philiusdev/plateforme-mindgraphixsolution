@@ -65,6 +65,118 @@
   margin: 0;
 }
 
+.heroSite {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  padding: var(--ui-space-3);
+  border: 1px solid var(--carte-border);
+  border-radius: calc(var(--carte-rayon) - 2px);
+  background: var(--surface-2);
+}
+
+.monogrammeSite {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--primary);
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.identiteSite {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.identiteSite > strong,
+.identiteSite > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identiteSite > strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.identiteSite > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.badgesSite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.statutSite,
+.typeSite {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 7px;
+  border: 1px solid var(--carte-border);
+  border-radius: 999px;
+  background: var(--carte);
+  color: var(--ink-doux);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.statutSite {
+  border-color: color-mix(in srgb, #16a34a 30%, var(--line));
+  color: color-mix(in srgb, #15803d 80%, var(--ink));
+}
+
+.statutSite[data-archive="true"] {
+  border-color: color-mix(in srgb, var(--muted) 32%, var(--line));
+  color: var(--muted);
+}
+
+.typeSite {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.lienSite {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--ui-target);
+  padding-inline: var(--ui-space-2);
+  border: 1px solid var(--carte-border);
+  border-radius: 8px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lienSite:hover {
+  border-color: var(--primary);
+  background: var(--carte);
+}
+
+.sousTitreSite {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .panneau dl {
   display: grid;
   gap: var(--ui-space-2);
@@ -112,6 +224,15 @@
 }
 
 @media (max-width: 480px) {
+  .heroSite {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .lienSite {
+    grid-column: 2;
+    justify-self: start;
+  }
+
   .panneau dl > div {
     grid-template-columns: 1fr;
     gap: var(--ui-space-1);
