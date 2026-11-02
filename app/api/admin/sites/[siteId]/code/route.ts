@@ -435,7 +435,7 @@ export async function POST(
   }
   // Ecrire dans le depot d'un site client engage le code qui sera deploye :
   // une session volee ne doit pas pouvoir le faire sans le code recu par e-mail.
-  const reauthentification = exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
   const params = paramsSchema.safeParse(await context.params);
   if (!params.success) {
@@ -732,7 +732,7 @@ export async function PUT(
   ) {
     return NextResponse.json({ error: "La modification de fichiers est interdite." }, { status: 403 });
   }
-  const reauthentification = exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
   const params = paramsSchema.safeParse(await context.params);
   if (!params.success) {

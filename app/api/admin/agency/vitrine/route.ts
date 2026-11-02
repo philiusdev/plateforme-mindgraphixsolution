@@ -224,6 +224,18 @@ const schemaContenu = z.object({
     heroTitle: z.array(texteHero).min(1).max(20),
     ...champsTextes,
   }).passthrough(),
+  // Le referencement est optionnel : un document publie avant l'ajout de ces
+  // champs reste valide, et une console plus ancienne peut continuer d'ecrire
+  // sans le connaitre.
+  seo: z.object({
+    title: chaine,
+    description: chaine,
+    ogTitle: chaine,
+    ogDescription: chaine,
+    ogImage: chaine,
+    keywords: z.array(chaine).max(20),
+    noindex: z.boolean(),
+  }).passthrough().optional(),
 }).passthrough();
 const schema = z.object({
   content: schemaContenu,

@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { CODE_REAUTHENTIFICATION_REQUISE } from "@/lib/admin-step-up-partage";
+import {
+  CODE_PHRASE_SECURITE_A_CONFIGURER,
+  CODE_PHRASE_SECURITE_REQUISE,
+  CODE_REAUTHENTIFICATION_REQUISE,
+} from "@/lib/admin-step-up-partage";
 
 import styles from "./reauthentification.module.css";
 
@@ -37,6 +41,38 @@ import styles from "./reauthentification.module.css";
 type Resolveur = (confirme: boolean) => void;
 
 let demandeurActif: (() => Promise<boolean>) | null = null;
+type ModePhrase = "saisir" | "creer" | "modifier" | "reinitialiser";
+type ResultatPhrase =
+  | string
+  | { anciennePhrase: string; nouvellePhrase: string }
+  | null;
+type ResolveurPhrase = (valeur: ResultatPhrase) => void;
+let demandeurPhraseActif: ((mode: ModePhrase) => Promise<ResultatPhrase>) | null = null;
+
+export async function demanderModificationPhraseSecurite(): Promise<ResultatPhrase> {
+  return demandeurPhraseActif ? demandeurPhraseActif("modifier") : null;
+}
+
+export async function demanderCreationCodeSecurite(): Promise<string | null> {
+  const resultat = demandeurPhraseActif ? await demandeurPhraseActif("creer") : null;
+  return typeof resultat === "string" ? resultat : null;
+}
+
+export async function demanderReinitialisationPhraseSecurite(): Promise<string | null> {
+  const resultat = demandeurPhraseActif ? await demandeurPhraseActif("reinitialiser") : null;
+  return typeof resultat === "string" ? resultat : null;
+}
+
+export function encoderPhraseSecurite(phrase: string): string {
+  const octets = new TextEncoder().encode(phrase);
+  const binaire = String.fromCharCode(...octets);
+  return btoa(binaire).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function lireCodeReponse(reponse: Response): Promise<string | null> {
+  const corps = await reponse.clone().json().catch(() => null) as { code?: unknown } | null;
+  return typeof corps?.code === "string" ? corps.code : null;
+}
 
 /**
  * Ouvre la demande de code et resout `true` quand la confirmation a reussi.
@@ -59,13 +95,41 @@ export async function fetchAvecReauthentification(
   entree: string | URL,
   init?: RequestInit,
 ): Promise<Response> {
-  const reponse = await fetch(entree, init);
-  if (reponse.status !== 428) return reponse;
+  const headers = new Headers(init?.headers);
+  let reponse: Response | null = null;
 
-  const corps = await reponse.clone().json().catch(() => null) as { code?: unknown } | null;
-  if (corps?.code !== CODE_REAUTHENTIFICATION_REQUISE) return reponse;
-  if (!(await demanderReauthentification())) return reponse;
-  return fetch(entree, init);
+  for (let tentative = 0; tentative < 4; tentative += 1) {
+    reponse = await fetch(entree, { ...init, headers });
+    if (reponse.status !== 428) return reponse;
+
+    const code = await lireCodeReponse(reponse);
+    if (code === CODE_REAUTHENTIFICATION_REQUISE) {
+      if (!(await demanderReauthentification())) return reponse;
+      continue;
+    }
+
+    if (code === CODE_PHRASE_SECURITE_REQUISE || code === CODE_PHRASE_SECURITE_A_CONFIGURER) {
+      const mode: ModePhrase = code === CODE_PHRASE_SECURITE_A_CONFIGURER ? "creer" : "saisir";
+      const phrase = await (demandeurPhraseActif ? demandeurPhraseActif(mode) : Promise.resolve(null));
+      if (typeof phrase !== "string") return reponse;
+
+      if (mode === "creer") {
+        const inscription = await fetch("/api/admin/security-phrase", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phrase }),
+        });
+        if (!inscription.ok) return inscription;
+      }
+
+      headers.set("x-admin-security-phrase", encoderPhraseSecurite(phrase));
+      continue;
+    }
+
+    return reponse;
+  }
+
+  return reponse ?? fetch(entree, { ...init, headers });
 }
 
 type Phase = "envoi" | "saisie" | "verification";
@@ -245,6 +309,182 @@ export function DialogueReauthentification({ email }: { email: string }) {
         </form>
         <p className={styles.note}>La confirmation reste valable cinq minutes.</p>
       </div>
+    </div>
+  );
+}
+
+/** Phrase personnelle demandée après le code e-mail, ou à la première action protégée. */
+export function DialoguePhraseSecurite() {
+  const [mode, setMode] = useState<ModePhrase | null>(null);
+  const [phrase, setPhrase] = useState("");
+  const [anciennePhrase, setAnciennePhrase] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [erreur, setErreur] = useState<string | null>(null);
+  const resolveur = useRef<ResolveurPhrase | null>(null);
+  const champPrincipal = useRef<HTMLInputElement>(null);
+
+  const fermer = useCallback((resultat: ResultatPhrase) => {
+    setMode(null);
+    setPhrase("");
+    setAnciennePhrase("");
+    setConfirmation("");
+    setErreur(null);
+    const resoudre = resolveur.current;
+    resolveur.current = null;
+    resoudre?.(resultat);
+  }, []);
+
+  const demander = useCallback((nouveauMode: ModePhrase) => {
+    resolveur.current?.(null);
+    return new Promise<ResultatPhrase>((resoudre) => {
+      resolveur.current = resoudre;
+      setPhrase("");
+      setAnciennePhrase("");
+      setConfirmation("");
+      setErreur(null);
+      setMode(nouveauMode);
+    });
+  }, []);
+
+  useEffect(() => {
+    demandeurPhraseActif = demander;
+    return () => {
+      if (demandeurPhraseActif === demander) demandeurPhraseActif = null;
+    };
+  }, [demander]);
+
+  useEffect(() => () => {
+    resolveur.current?.(null);
+    resolveur.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (mode) champPrincipal.current?.focus();
+  }, [mode]);
+
+  useEffect(() => {
+    if (!mode) return;
+    const surTouche = (evenement: KeyboardEvent) => {
+      if (evenement.key === "Escape") {
+        evenement.preventDefault();
+        fermer(null);
+      }
+    };
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [mode, fermer]);
+
+  if (!mode) return null;
+
+  const modifier = mode === "modifier";
+  const creer = mode === "creer" || modifier || mode === "reinitialiser";
+  const phraseNormalisee = phrase.normalize("NFKC").trim();
+
+  return (
+    <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="phrase-securite-titre">
+      <form
+        className={styles.boite}
+        onSubmit={(evenement) => {
+          evenement.preventDefault();
+          if (mode === "saisir") {
+            if (phrase) fermer(phrase);
+            return;
+          }
+          if (modifier && !anciennePhrase) {
+            setErreur("Saisissez votre code actuel à 8 chiffres.");
+            return;
+          }
+          if (!/^\d{8}$/.test(phraseNormalisee)) {
+            setErreur("Le code de sécurité doit contenir exactement 8 chiffres.");
+            return;
+          }
+          if (phrase !== confirmation) {
+            setErreur("Les deux codes ne correspondent pas.");
+            return;
+          }
+          fermer(modifier ? { anciennePhrase, nouvellePhrase: phrase } : phrase);
+        }}>
+        <h2 id="phrase-securite-titre">
+          {modifier
+            ? "Modifier mon code de sécurité"
+            : mode === "reinitialiser"
+              ? "Réinitialiser mon code"
+              : mode === "creer"
+                ? "Créer mon code personnel"
+                : "Code de sécurité"}
+        </h2>
+        <p className={styles.texte}>
+          {modifier
+            ? "Cette phrase est propre à votre compte administrateur. Choisissez-en une nouvelle que vous pourrez retenir."
+            : mode === "reinitialiser"
+              ? "Après vérification d’un nouveau code reçu par e-mail, choisissez un nouveau code personnel à 8 chiffres."
+              : mode === "creer"
+              ? "Ce code personnel sera demandé en plus du code reçu par e-mail pour les actions sensibles. Seule son empreinte salée est conservée."
+              : "Saisissez votre code personnel à 8 chiffres pour autoriser cette action sensible."}
+        </p>
+        {modifier && (
+          <label className={styles.champ}>
+            <span>Code actuel à 8 chiffres</span>
+            <input
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]{8}"
+              autoComplete="off"
+              maxLength={8}
+              required
+              value={anciennePhrase}
+              onChange={(evenement) => setAnciennePhrase(evenement.target.value.replace(/\D/g, "").slice(0, 8))}
+            />
+          </label>
+        )}
+        <label className={styles.champ}>
+          <span>{creer ? "Nouveau code personnel (8 chiffres)" : "Votre code personnel (8 chiffres)"}</span>
+          <input
+            ref={champPrincipal}
+            type="password"
+            inputMode="numeric"
+            pattern="[0-9]{8}"
+            autoComplete="off"
+            maxLength={8}
+            required
+            value={phrase}
+            onChange={(evenement) => setPhrase(evenement.target.value.replace(/\D/g, "").slice(0, 8))}
+          />
+        </label>
+        {creer && (
+          <label className={styles.champ}>
+            <span>Confirmer le code à 8 chiffres</span>
+            <input
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]{8}"
+              autoComplete="off"
+              maxLength={8}
+              required
+              value={confirmation}
+              onChange={(evenement) => setConfirmation(evenement.target.value.replace(/\D/g, "").slice(0, 8))}
+            />
+          </label>
+        )}
+        {erreur && <p className="notice warning" role="alert">{erreur}</p>}
+        <div className={styles.actions}>
+          <button type="button" className="button-secondary" onClick={() => fermer(null)}>
+            Annuler
+          </button>
+          <button type="submit">
+            {modifier
+              ? "Enregistrer"
+              : mode === "reinitialiser"
+                ? "Réinitialiser"
+                : mode === "creer"
+                  ? "Enregistrer mon code"
+                  : "Continuer"}
+          </button>
+        </div>
+        {!modifier && creer && (
+          <p className={styles.note}>Ne partagez pas ce code. Après cinq essais incorrects, sa vérification est bloquée temporairement.</p>
+        )}
+      </form>
     </div>
   );
 }

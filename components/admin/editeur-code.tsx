@@ -42,6 +42,12 @@ import { fetchAvecReauthentification } from "./reauthentification";
 
 type Entree = { name: string; path: string; type: "file" | "dir"; size: number | null };
 type ListeFichiers = { kind: "files"; files: string[]; truncated: boolean };
+type NoeudArbre = {
+  name: string;
+  path: string;
+  type: "file" | "dir";
+  children: NoeudArbre[];
+};
 
 type ContenuDepot =
   | {
@@ -83,7 +89,13 @@ type Integrations = {
     error: string | null;
   };
   vercel: {
-    deployments: { id: string; url: string; status: string; branch: string | null }[];
+    deployments: {
+      id: string;
+      url: string;
+      status: string;
+      branch: string | null;
+      created_at?: number | null;
+    }[];
     error: string | null;
   };
 };
@@ -171,6 +183,69 @@ function scoreChemin(path: string, terme: string): number | null {
   return score;
 }
 
+function construireArbre(paths: string[], racine: string): NoeudArbre[] {
+  const racineArbre: NoeudArbre = {
+    name: racine ? nomCourt(racine) : "racine",
+    path: racine,
+    type: "dir",
+    children: [],
+  };
+  const index = new Map([[racine, racineArbre]]);
+
+  for (const path of paths) {
+    const relatif = racine
+      ? path.startsWith(`${racine}/`) ? path.slice(racine.length + 1) : ""
+      : path;
+    const segments = relatif.split("/");
+    if (!relatif || segments.some((segment) => !segment || segment === "." || segment === "..")) continue;
+    let parent = racineArbre;
+    segments.forEach((name, position) => {
+      const chemin = parent.path ? `${parent.path}/${name}` : name;
+      const estFichier = position === segments.length - 1;
+      let noeud = index.get(chemin);
+      if (!noeud) {
+        noeud = { name, path: chemin, type: estFichier ? "file" : "dir", children: [] };
+        index.set(chemin, noeud);
+        parent.children.push(noeud);
+      }
+      parent = noeud;
+    });
+  }
+
+  function trier(noeuds: NoeudArbre[]) {
+    noeuds.sort((a, b) =>
+      Number(b.type === "dir") - Number(a.type === "dir") ||
+      a.name.localeCompare(b.name, "fr-FR", { numeric: true, sensitivity: "base" }),
+    );
+    for (const noeud of noeuds) trier(noeud.children);
+  }
+  trier(racineArbre.children);
+  return racineArbre.children;
+}
+
+function filtrerArbre(noeuds: NoeudArbre[], terme: string): NoeudArbre[] {
+  if (!terme) return noeuds;
+  const recherche = terme.toLocaleLowerCase("fr-FR");
+  return noeuds.flatMap((noeud) => {
+    const enfants = filtrerArbre(noeud.children, terme);
+    if (!noeud.name.toLocaleLowerCase("fr-FR").includes(recherche) &&
+      !noeud.path.toLocaleLowerCase("fr-FR").includes(recherche) && enfants.length === 0) return [];
+    return [{ ...noeud, children: enfants }];
+  });
+}
+
+function libelleStatutDeploiement(statut: string): string {
+  const normalise = statut.toUpperCase();
+  if (normalise === "READY") return "Aperçu prêt";
+  if (["BUILDING", "QUEUED", "INITIALIZING", "DEPLOYING"].includes(normalise)) {
+    return "Compilation Vercel en cours";
+  }
+  if (["ERROR", "CANCELED", "CANCELLED", "FAILED", "BUILD_ERROR", "DEPLOYMENT_ERROR"].includes(normalise)) {
+    return "Échec du déploiement Vercel";
+  }
+  return `Vercel · ${statut}`;
+}
+
 async function lireJson<T>(response: Response): Promise<T | ReponseErreur> {
   return await response.json().catch(() => ({})) as T | ReponseErreur;
 }
@@ -198,6 +273,9 @@ export function EditeurCode({
   const [ongletActif, setOngletActif] = useState<string | null>(null);
   const [rechercheFichiers, setRechercheFichiers] = useState("");
   const [fichiersDepot, setFichiersDepot] = useState<string[]>([]);
+  const [dossiersDeveloppes, setDossiersDeveloppes] = useState<Set<string>>(
+    () => new Set([RACINE_DEPLOYEE, `${RACINE_DEPLOYEE}/app`]),
+  );
   const [listeFichiersCoupee, setListeFichiersCoupee] = useState(false);
   const [chargementFichiers, setChargementFichiers] = useState(false);
   const [paletteOuverte, setPaletteOuverte] = useState(false);
@@ -217,6 +295,8 @@ export function EditeurCode({
   const [creationPr, setCreationPr] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
+  const [surveillanceApercu, setSurveillanceApercu] = useState(false);
+  const [heureDernierCommit, setHeureDernierCommit] = useState<number | null>(null);
   const [sombre] = useState(() =>
     typeof document === "undefined" ? true : document.documentElement.dataset.theme !== "light",
   );
@@ -444,6 +524,46 @@ export function EditeurCode({
     return () => controleur.abort();
   }, [branche, site.id, version]);
 
+  useEffect(() => {
+    if (!surveillanceApercu || !branche || !heureDernierCommit) return;
+    let actif = true;
+    let enCours = false;
+    let tentatives = 0;
+    const verifier = async () => {
+      if (enCours || !actif) return;
+      enCours = true;
+      tentatives += 1;
+      try {
+        const donnees = await chargerIntegrations();
+        if (!actif) return;
+        setIntegrations(donnees);
+        const deploiement = donnees.vercel.deployments
+          .filter((item) =>
+            item.branch === branche &&
+            typeof item.created_at === "number" &&
+            item.created_at >= heureDernierCommit - 30_000,
+          )
+          .sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0))[0];
+        const statut = deploiement?.status.toUpperCase();
+        const termine = ["READY", "ERROR", "CANCELED", "CANCELLED", "FAILED", "BUILD_ERROR", "DEPLOYMENT_ERROR"].includes(statut ?? "");
+        if (termine || tentatives >= 18) setSurveillanceApercu(false);
+      } catch (cause) {
+        if (actif) {
+          setErreur(cause instanceof Error ? cause.message : "Le statut Vercel est indisponible.");
+          setSurveillanceApercu(false);
+        }
+      } finally {
+        enCours = false;
+      }
+    };
+    void verifier();
+    const intervalle = window.setInterval(() => void verifier(), 10_000);
+    return () => {
+      actif = false;
+      window.clearInterval(intervalle);
+    };
+  }, [branche, chargerIntegrations, heureDernierCommit, surveillanceApercu]);
+
   const branches = useMemo(() => {
     const defaut = integrations?.github.repository?.default_branch ?? null;
     const developpement = (integrations?.github.repository?.branches ?? [])
@@ -455,16 +575,30 @@ export function EditeurCode({
     ];
   }, [integrations, site.id]);
 
+  const deploiementApercu = useMemo(() => {
+    if (!branche) return null;
+    const deploiements = (integrations?.vercel.deployments ?? [])
+      .filter((item) => item.branch === branche)
+      .sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0));
+    const recent = deploiements[0] ?? null;
+    return heureDernierCommit && (!recent?.created_at || recent.created_at < heureDernierCommit - 30_000)
+      ? null
+      : recent;
+  }, [branche, heureDernierCommit, integrations]);
+
   const surBranchePrincipale = Boolean(
     branche && branche === integrations?.github.repository?.default_branch,
   );
   const peutModifier = canEdit && Boolean(branche) && !surBranchePrincipale;
-  const apercu = useMemo(() => {
-    if (!branche) return null;
-    const deploiement = (integrations?.vercel.deployments ?? [])
-      .find((item) => item.branch === branche);
-    return urlHttpExterne(deploiement?.url ?? null);
-  }, [branche, integrations]);
+  const apercu = urlHttpExterne(deploiementApercu?.url ?? null);
+  const racineArbre = repliRacine ? "" : RACINE_DEPLOYEE;
+  const arbreFichiers = useMemo(() => {
+    const paths = [...new Set([
+      ...fichiersDepot,
+      ...onglets.map((onglet) => onglet.path),
+    ])];
+    return filtrerArbre(construireArbre(paths, racineArbre), rechercheFichiers.trim());
+  }, [fichiersDepot, onglets, racineArbre, rechercheFichiers]);
   const depot = useMemo(() => {
     const nom = integrations?.github.repository?.name;
     return nom ? urlHttpExterne(`https://github.com/${nom}`) : null;
@@ -478,6 +612,7 @@ export function EditeurCode({
   }
 
   async function ouvrirFichier(path: string) {
+    developperDossiers(path);
     const onglet = onglets.find((item) => item.path === path);
     if (onglet) {
       setOngletActif(path);
@@ -537,6 +672,10 @@ export function EditeurCode({
     setChemin(RACINE_DEPLOYEE);
     setContenu(null);
     setSucces(null);
+    setSurveillanceApercu(false);
+    setHeureDernierCommit(null);
+    setFichiersDepot([]);
+    setListeFichiersCoupee(false);
     setBranche(nouvelle);
   }
 
@@ -622,6 +761,8 @@ export function EditeurCode({
       setOnglets([]);
       setOngletActif(null);
       setRepliRacine(false);
+      setFichiersDepot([]);
+      setListeFichiersCoupee(false);
       setChemin(RACINE_DEPLOYEE);
       setContenu(null);
       setBranche(payload.branch);
@@ -670,9 +811,11 @@ export function EditeurCode({
         : null;
       setSucces(
         lien
-          ? `Modifications enregistrées sur ${branche}. Un aperçu sera bientôt disponible.`
+          ? `Modifications enregistrées sur ${branche}. L’état de l’aperçu Vercel est affiché ci-dessus.`
           : `Modifications enregistrées sur ${branche}.`,
       );
+      setHeureDernierCommit(Date.now());
+      setSurveillanceApercu(true);
       setOnglets((actuels) => actuels.map((onglet) => onglet.path === fichierOuvert.path
         ? { ...onglet, originalContent: contenuEnregistre, sha: payload.file_sha as string, nouveau: false }
         : onglet));
@@ -753,8 +896,10 @@ export function EditeurCode({
         ? payload.commit_url
         : null;
       setSucces(commitUrl
-        ? `${instantane.length} fichier(s) enregistré(s) sur ${branche}. Un aperçu sera bientôt disponible.`
+        ? `${instantane.length} fichier(s) enregistré(s) sur ${branche}. L’état de l’aperçu Vercel est affiché ci-dessus.`
         : `${instantane.length} fichier(s) enregistré(s) sur ${branche}.`);
+      setHeureDernierCommit(Date.now());
+      setSurveillanceApercu(true);
       setVersion((valeur) => valeur + 1);
       const donnees = await chargerIntegrations();
       setIntegrations(donnees);
@@ -937,14 +1082,6 @@ export function EditeurCode({
     return resultat;
   }, [cheminFichierOuvert, retourALaLigne]);
 
-  const entreesAffichees = useMemo(() => {
-    if (contenu?.kind !== "directory") return [];
-    const terme = rechercheFichiers.trim().toLocaleLowerCase("fr-FR");
-    return contenu.entries.filter((entree) =>
-      !terme || entree.name.toLocaleLowerCase("fr-FR").includes(terme) ||
-      entree.path.toLocaleLowerCase("fr-FR").includes(terme),
-    );
-  }, [contenu, rechercheFichiers]);
   const resultatsRapides = useMemo(() => [...new Set([
     ...fichiersDepot,
     ...onglets.map((onglet) => onglet.path),
@@ -957,6 +1094,63 @@ export function EditeurCode({
     setPaletteOuverte(false);
     setRechercheRapide("");
     void ouvrirFichier(path);
+  }
+
+  function developperDossiers(path: string) {
+    setDossiersDeveloppes((actuels) => {
+      const suivants = new Set(actuels);
+      let dossier = parentDe(path);
+      while (dossier && (repliRacine || dossier.startsWith(`${RACINE_DEPLOYEE}/`))) {
+        suivants.add(dossier);
+        if (dossier === RACINE_DEPLOYEE) break;
+        dossier = parentDe(dossier);
+      }
+      return suivants;
+    });
+  }
+
+  function rendreEntrees(entrees: NoeudArbre[], profondeur: number): React.ReactNode[] {
+    return entrees.map((entree) => {
+      const onglet = onglets.find((item) => item.path === entree.path);
+      const estModifie = Boolean(onglet && (onglet.nouveau || onglet.content !== onglet.originalContent));
+      const ouvert = entree.type === "dir" &&
+        (dossiersDeveloppes.has(entree.path) || (Boolean(rechercheFichiers.trim()) && entree.children.length > 0));
+      return (
+        <li key={entree.path}>
+          <button
+            type="button"
+            className={styles.entree}
+            style={{ paddingLeft: `${8 + profondeur * 14}px` }}
+            data-dossier={entree.type === "dir" ? "true" : undefined}
+            data-actif={ongletActif === entree.path ? "true" : undefined}
+            data-ouvert={onglet ? "true" : undefined}
+            aria-expanded={entree.type === "dir" ? ouvert : undefined}
+            aria-current={ongletActif === entree.path ? "page" : undefined}
+            onClick={() => {
+              if (entree.type === "dir") {
+                setDossiersDeveloppes((actuels) => {
+                  const suivants = new Set(actuels);
+                  if (suivants.has(entree.path)) suivants.delete(entree.path);
+                  else suivants.add(entree.path);
+                  return suivants;
+                });
+                changerDeChemin(entree.path);
+              } else {
+                void ouvrirFichier(entree.path);
+              }
+            }}>
+            <span className={entree.type === "dir" ? styles.iconeDossier : styles.iconeFichier} aria-hidden="true">
+              {entree.type === "dir" ? ouvert ? "▾" : "▸" : "·"}
+            </span>
+            <span className={styles.nomEntree}>{entree.name}</span>
+            {estModifie && <span className={styles.indicateurModifie} aria-label="Modifications non enregistrées">●</span>}
+          </button>
+          {entree.type === "dir" && ouvert && entree.children.length > 0 && (
+            <ul className={styles.listeImbrique}>{rendreEntrees(entree.children, profondeur + 1)}</ul>
+          )}
+        </li>
+      );
+    });
   }
 
   function ouvrirPalette() {
@@ -1051,7 +1245,18 @@ export function EditeurCode({
           <button type="button" onClick={ouvrirPalette} disabled={chargementFichiers}>
             Ouvrir un fichier
           </button>
+          <span className={styles.etatApercu} role="status" aria-live="polite">
+            {surveillanceApercu && !deploiementApercu
+              ? "En attente du déploiement Vercel…"
+              : deploiementApercu
+                ? libelleStatutDeploiement(deploiementApercu.status)
+                : "Aucun aperçu Vercel détecté pour cette branche"}
+          </span>
         </div>
+
+        <p className={styles.guideDeveloppement}>
+          <strong>Flux de travail :</strong> la branche principale est en lecture seule. Créez une branche MGS, modifiez puis enregistrez pour pousser un commit sur GitHub. Si Vercel est relié au dépôt, il lance alors un aperçu — pas de compilation locale ni de mise à jour à chaque frappe. Quand il est prêt, ouvrez une pull request pour proposer la mise en production ; la fusion reste manuelle.
+        </p>
 
         {(erreur || succes) && (
           <div className={styles.messages}>
@@ -1072,8 +1277,8 @@ export function EditeurCode({
                 type="search"
                 value={rechercheFichiers}
                 onChange={(event) => setRechercheFichiers(event.target.value)}
-                placeholder="Filtrer ce dossier…"
-                aria-label="Rechercher un fichier dans le dossier"
+                placeholder="Filtrer l’explorateur…"
+                aria-label="Rechercher dans l’arborescence des fichiers"
               />
             </label>
             {listeFichiersCoupee && (
@@ -1091,38 +1296,12 @@ export function EditeurCode({
               ))}
             </nav>
             {chargement && !contenu && <p className={styles.vide}>Chargement…</p>}
-            {contenu?.kind === "directory" && (
+            {(contenu?.kind === "directory" || fichiersDepot.length > 0) && (
               <ul className={styles.liste}>
-                {chemin && (
-                  <li>
-                    <button type="button" className={styles.entree} onClick={() => changerDeChemin(parentDe(chemin))}>
-                      <span aria-hidden="true">↰</span> ..
-                    </button>
-                  </li>
-                )}
-                {entreesAffichees.map((entree) => {
-                  const onglet = onglets.find((item) => item.path === entree.path);
-                  const estModifie = Boolean(onglet && (onglet.nouveau || onglet.content !== onglet.originalContent));
-                  return (
-                    <li key={entree.path}>
-                    <button
-                      type="button"
-                      className={styles.entree}
-                      data-actif={ongletActif === entree.path ? "true" : undefined}
-                      data-ouvert={onglet ? "true" : undefined}
-                      onClick={() => entree.type === "dir"
-                        ? changerDeChemin(entree.path)
-                        : void ouvrirFichier(entree.path)}>
-                      <span aria-hidden="true">{entree.type === "dir" ? "▸" : "·"}</span>
-                      {entree.name}
-                      {estModifie && <span className={styles.indicateurModifie} aria-label="Modifications non enregistrées">●</span>}
-                    </button>
-                    </li>
-                  );
-                })}
-                {entreesAffichees.length === 0 && (
+                {rendreEntrees(arbreFichiers, 0)}
+                {arbreFichiers.length === 0 && (
                   <li className={styles.vide}>
-                    {rechercheFichiers ? "Aucun fichier correspondant." : "Dossier vide."}
+                    {rechercheFichiers ? "Aucun fichier correspondant." : "Aucun fichier affichable."}
                   </li>
                 )}
               </ul>

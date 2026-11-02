@@ -522,7 +522,7 @@ export async function PATCH(request: Request) {
   // formule change ce que paieront les clients. La confirmation recente passe
   // apres l'identification de l'acteur, pour que le 428 ne masque jamais un
   // probleme de session.
-  const reauthentification = exigerReauthentification(request, autorisation.email);
+  const reauthentification = await exigerReauthentification(request, autorisation.email);
   if (reauthentification) return reauthentification;
 
   const corps = await request.json().catch(() => null);

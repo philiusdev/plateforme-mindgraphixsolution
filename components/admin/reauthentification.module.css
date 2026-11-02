@@ -86,6 +86,12 @@
   outline-offset: 2px;
 }
 
+.champ input[type="password"] {
+  font-size: 15px;
+  letter-spacing: normal;
+  text-align: left;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
