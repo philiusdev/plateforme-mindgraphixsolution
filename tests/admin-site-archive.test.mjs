@@ -49,16 +49,25 @@ test("l'ecriture exige un site rattache au tenant joint et la permission sites.m
   assert.doesNotMatch(routeArchive, /\.delete\(/);
 });
 
-test("les suppressions definitives sont bloquees, sans supprimer les donnees clients", () => {
+test("la suppression definitive est raccordee, archivee et confirmee par l'identifiant client", () => {
   assert.match(routeAdmin, /if \(kind === "site"\) \{[\s\S]{0,250}status: 409/);
   assert.match(routeAdmin, /if \(kind === "tenant"\) \{[\s\S]{0,250}status: 409/);
   assert.doesNotMatch(routeAdmin, /\.from\("sites"\)\s*\.delete\(/);
   assert.doesNotMatch(routeAdmin, /\.from\("tenants"\)\s*\.delete\(/);
 
   assert.match(routeSuppression, /requirePlatformPermission\(request, "sites\.manage"\)/);
-  assert.match(routeSuppression, /status: 409/);
+  assert.match(routeSuppression, /authorization\.role !== "owner"/);
+  assert.match(routeSuppression, /archived_at === null/);
+  assert.match(routeSuppression, /sites\.some\(\(site\) => site\.archived_at === null\)/);
+  assert.match(routeSuppression, /method: "DELETE"/);
+  assert.match(routeSuppression, /\.in\("github_repository", depotsUniques\)/);
+  assert.match(routeSuppression, /\.in\("vercel_project_id", projetsUniques\)/);
+  assert.match(routeSuppression, /supprimer_espace_client_definitivement/);
   assert.doesNotMatch(routeSuppression, /\.delete\(/);
-  assert.doesNotMatch(panneauSites, /onSupprimerSite|onSupprimerEspace|Supprimer le site|Supprimer l’espace client/);
+  assert.match(panneauSites, /onSupprimerEspace/);
+  assert.match(panneauSites, /Supprimer le client définitivement/);
+  assert.match(panneauSites, /saisieRequise:[\s\S]{0,200}valeur: slug/);
+  assert.match(panneauSites, /ne sont pas effacées automatiquement/);
   assert.doesNotMatch(ficheSite, /onSupprimer|Supprimer ce site/);
 });
 

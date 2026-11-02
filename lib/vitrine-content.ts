@@ -145,6 +145,24 @@ export type TextesVitrine = {
   [cle: string]: unknown;
 };
 
+/**
+ * Referencement de la page d'accueil.
+ *
+ * Les champs vides ne sont pas une erreur : le site reprend ses valeurs par
+ * defaut. La console les rend modifiables pour que le titre et la description
+ * affiches dans les moteurs de recherche ne dependent plus d'un deploiement.
+ */
+export type SeoVitrine = {
+  title: string;
+  description: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  keywords: string[];
+  noindex: boolean;
+  [cle: string]: unknown;
+};
+
 export type ContenuVitrine = {
   agency: AgenceVitrine;
   services: ServiceVitrine[];
@@ -161,6 +179,7 @@ export type ContenuVitrine = {
   faqs: { q: string; a: string; [cle: string]: unknown }[];
   navigation: { label: string; href: string; [cle: string]: unknown }[];
   textes: TextesVitrine;
+  seo: SeoVitrine;
   [cle: string]: unknown;
 };
 
@@ -316,6 +335,7 @@ export function normaliserContenuVitrine(brut: unknown): ContenuVitrine {
   const agence = objet(racine.agency);
   const social = objet(agence.social);
   const textes = objet(racine.textes);
+  const seo = objet(racine.seo);
 
   return {
     ...racine,
@@ -382,6 +402,16 @@ export function normaliserContenuVitrine(brut: unknown): ContenuVitrine {
         const ligne = objet(element);
         return { ...ligne, texte: chaine(ligne.texte), accent: ligne.accent === true };
       }),
+    },
+    seo: {
+      ...seo,
+      title: chaine(seo.title),
+      description: chaine(seo.description),
+      ogTitle: chaine(seo.ogTitle),
+      ogDescription: chaine(seo.ogDescription),
+      ogImage: chaine(seo.ogImage),
+      keywords: listeChaines(seo.keywords),
+      noindex: seo.noindex === true,
     },
   };
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { urlHttpExterne } from "@/lib/http-url";
 
+import { fetchAvecReauthentification } from "./reauthentification";
 import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
 
@@ -347,7 +348,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
 
     try {
       // Étape 1 : Création espace & provisionnement
-      const response = await fetch("/api/admin/sites/provision", {
+      const response = await fetchAvecReauthentification("/api/admin/sites/provision", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -660,68 +661,103 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               {/* Aperçu en direct */}
               <div className={styles.apercuLive}>
                 <div className={styles.apercuEntete}>
-                <span>Aperçu du projet</span>
-                <span>Dépôt et projet automatiques</span>
+                  <div>
+                    <span className={styles.apercuTitre}>Votre espace est prêt à être configuré</span>
+                    <span className={styles.apercuDescription}>Les ressources seront créées avec le nom du site.</span>
+                  </div>
+                  <span className={styles.apercuBadge}>Aperçu en direct</span>
                 </div>
-                <div className={styles.apercuLigne}>
-                <span>🐙 Nom du dépôt GitHub :</span>
-                  <code>{repoGithubPrevu}</code>
-                </div>
-                <div className={styles.apercuLigne}>
-                <span>🚀 Domaine Vercel prévu :</span>
-                  <code>{urlVercelPrevue}</code>
+                <div className={styles.apercuRessources}>
+                  <div className={styles.apercuRessource}>
+                    <span className={styles.apercuRessourceIcone} aria-hidden="true">⌘</span>
+                    <span className={styles.apercuRessourceTexte}>
+                      <span>Dépôt GitHub privé</span>
+                      <code>{repoGithubPrevu}</code>
+                    </span>
+                  </div>
+                  <div className={styles.apercuRessource}>
+                    <span className={styles.apercuRessourceIcone} aria-hidden="true">▲</span>
+                    <span className={styles.apercuRessourceTexte}>
+                      <span>Adresse Vercel prévue</span>
+                      <code>{urlVercelPrevue}</code>
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className={styles.formulaireGrille}>
-                <label className={styles.champLabel}>Nom du client ou entreprise
-                  <input
-                    required
-                    minLength={2}
-                    maxLength={120}
-                    value={name}
-                    onChange={(e) => modifierNom(e.target.value)}
-                    placeholder="Ex. Faso Mode SARL"
-                  />
-                </label>
+              <section className={styles.sectionFormulaire} aria-labelledby="identite-client-titre">
+                <div className={styles.sectionEntete}>
+                  <span className={styles.sectionEtape}>01</span>
+                  <div>
+                    <h3 id="identite-client-titre">Identité du client</h3>
+                    <p>Ces informations servent à créer son espace et son site.</p>
+                  </div>
+                </div>
+                <div className={styles.formulaireGrille}>
+                  <label className={styles.champLabel}>Nom du client ou de l’entreprise
+                    <input
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={name}
+                      onChange={(e) => modifierNom(e.target.value)}
+                      placeholder="Ex. Faso Mode SARL"
+                    />
+                  </label>
 
-                <label className={styles.champLabel}>Nom public du site / marque
-                  <input
-                    required
-                    minLength={2}
-                    maxLength={120}
-                    value={siteName}
-                    onChange={(e) => modifierSiteName(e.target.value)}
-                    placeholder="Ex. Faso Mode"
-                  />
-                </label>
-              </div>
+                  <label className={styles.champLabel}>Nom public du site ou de la marque
+                    <input
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={siteName}
+                      onChange={(e) => modifierSiteName(e.target.value)}
+                      placeholder="Ex. Faso Mode"
+                    />
+                  </label>
+                </div>
+              </section>
 
-              <div className={styles.formulaireGrille}>
-                <label className={styles.champLabel}>Identifiant technique (slug)
-                  <input
-                    required
-                    pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                    value={slug}
-                    onChange={(e) => modifierIdentifiantClient(e.target.value)}
-                    placeholder="faso-mode"
-                  />
-                </label>
+              <section className={styles.sectionFormulaire} aria-labelledby="acces-client-titre">
+                <div className={styles.sectionEntete}>
+                  <span className={styles.sectionEtape}>02</span>
+                  <div>
+                    <h3 id="acces-client-titre">Identifiant et accès</h3>
+                    <p>L’identifiant technique forme l’adresse du projet et le nom du dépôt.</p>
+                  </div>
+                </div>
+                <div className={styles.formulaireGrille}>
+                  <label className={styles.champLabel}>Identifiant technique
+                    <input
+                      required
+                      pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                      value={slug}
+                      onChange={(e) => modifierIdentifiantClient(e.target.value)}
+                      placeholder="faso-mode"
+                    />
+                  </label>
 
-                <label className={styles.champLabel}>Email du responsable client
-                  <input
-                    type="email"
-                    required
-                    value={adminEmail}
-                    onChange={(e) => setAdminEmail(e.target.value)}
-                    placeholder="directeur@fasomode.com"
-                  />
-                </label>
-              </div>
+                  <label className={styles.champLabel}>E-mail du responsable client
+                    <input
+                      type="email"
+                      required
+                      value={adminEmail}
+                      onChange={(e) => setAdminEmail(e.target.value)}
+                      placeholder="directeur@fasomode.com"
+                    />
+                  </label>
+                </div>
+              </section>
 
               {/* Sélecteur de type de site */}
-              <div>
-                <span className={styles.typeProjetLabel} id="type-projet-label">Type de projet</span>
+              <section className={styles.sectionFormulaire} aria-labelledby="type-projet-label">
+                <div className={styles.sectionEntete}>
+                  <span className={styles.sectionEtape}>03</span>
+                  <div>
+                    <h3 id="type-projet-label">Type de projet</h3>
+                    <p>Le modèle de départ dépend du besoin du client.</p>
+                  </div>
+                </div>
                 <div className={styles.grilleTypes} role="group" aria-labelledby="type-projet-label">
                   {TYPES_INFOS.map((item) => (
                     <button
@@ -730,7 +766,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                       className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
                       aria-pressed={siteType === item.id}
                       onClick={() => setSiteType(item.id)}>
-                      <span style={{ fontSize: 20 }}>{item.icon}</span>
+                      <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
                       <div className={styles.carteTypeContenu}>
                         <span className={styles.carteTypeNom}>{item.label}</span>
                         <span className={styles.carteTypeDesc}>{item.desc}</span>
@@ -738,39 +774,56 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     </button>
                   ))}
                 </div>
-              </div>
+              </section>
 
-              {/* Automatisation Toggle */}
-              <div className={styles.switchAutomatisation}>
-                <input
-                  type="checkbox"
-                  id="switch-auto-deploy"
-                  checked={creerProjetAutomatique}
-                  onChange={(e) => setCreerProjetAutomatique(e.target.checked)}
-                  style={{ marginTop: 3, cursor: "pointer" }}
-                />
-                <label htmlFor="switch-auto-deploy" className={styles.switchInfo} style={{ cursor: "pointer" }}>
-                  <span className={styles.switchTitre}>Créer automatiquement le dépôt GitHub et le projet Vercel</span>
-                  <span className={styles.switchDesc}>
-                    {siteType === "application"
-                      ? <>Le dépôt privé et le site passerelle Vercel sont préparés ici. Le modèle Expo fournit un APK Android à générer manuellement depuis GitHub Actions. L’adresse prévue est <code>{urlVercelPrevue}</code>.</>
-                      : <>Le dépôt privé, le projet Vercel, les variables du connecteur et le premier déploiement sont préparés en une seule action. L’adresse prévue est <code>{urlVercelPrevue}</code>.</>}
+              <section className={styles.sectionFormulaire} aria-labelledby="deploiement-titre">
+                <div className={styles.sectionEntete}>
+                  <span className={styles.sectionEtape}>04</span>
+                  <div>
+                    <h3 id="deploiement-titre">Mise en ligne</h3>
+                    <p>Choisissez si les ressources techniques sont créées maintenant.</p>
+                  </div>
+                </div>
+                <label className={styles.switchAutomatisation} htmlFor="switch-auto-deploy">
+                  <input
+                    type="checkbox"
+                    id="switch-auto-deploy"
+                    checked={creerProjetAutomatique}
+                    onChange={(e) => setCreerProjetAutomatique(e.target.checked)}
+                  />
+                  <span className={styles.switchInfo}>
+                    <span className={styles.switchTitre}>Créer le dépôt et déployer le site</span>
+                    <span className={styles.switchDesc}>
+                      {siteType === "application"
+                        ? "Le modèle Expo fournit un APK Android via GitHub Actions. Le dépôt privé et le projet passerelle Vercel sont préparés automatiquement."
+                        : "Prépare le dépôt privé, le projet Vercel et le premier déploiement en une seule opération."}
+                    </span>
                   </span>
+                  <span className={styles.switchEtat}>{creerProjetAutomatique ? "Activé" : "Désactivé"}</span>
                 </label>
-              </div>
+              </section>
 
               {/* Forfait optionnel */}
               {plansCompatibles.length > 0 && (
-                <label>Forfait d’abonnement (facultatif)
-                  <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
-                    <option value="">Aucun forfait pour le moment</option>
-                    {plansCompatibles.map((plan) => (
-                      <option key={plan.id} value={plan.id}>
-                        {plan.name} · {new Intl.NumberFormat("fr-FR", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price_cents / 100)} / {plan.billing_interval === "month" ? "mois" : "an"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <section className={styles.sectionFormulaire} aria-labelledby="forfait-client-titre">
+                  <div className={styles.sectionEntete}>
+                    <span className={styles.sectionEtape}>05</span>
+                    <div>
+                      <h3 id="forfait-client-titre">Abonnement</h3>
+                      <p>Facultatif : vous pourrez aussi le configurer plus tard.</p>
+                    </div>
+                  </div>
+                  <label className={styles.champLabel}>Forfait
+                    <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                      <option value="">Aucun forfait pour le moment</option>
+                      {plansCompatibles.map((plan) => (
+                        <option key={plan.id} value={plan.id}>
+                          {plan.name} · {new Intl.NumberFormat("fr-FR", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price_cents / 100)} / {plan.billing_interval === "month" ? "mois" : "an"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </section>
               )}
             </form>
           )}

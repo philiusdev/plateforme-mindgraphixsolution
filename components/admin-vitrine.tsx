@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useState,
   type ChangeEvent,
   type ReactNode,
@@ -24,6 +25,13 @@ import {
   type TextesVitrine,
   type TitreHeroVitrine,
 } from "@/lib/vitrine-content";
+import {
+  diagnostiquerContenuVitrine,
+  type DiagnosticVitrine,
+  type RapportVitrine,
+} from "@/lib/vitrine-diagnostic";
+import type { VersionVitrine } from "@/lib/vitrine-historique";
+import type { MediaVitrine } from "@/lib/vitrine-medias";
 
 import { useFileMessages } from "./admin/etats";
 import styles from "./admin-vitrine.module.css";
@@ -61,6 +69,8 @@ import { EnTeteConsole } from "./admin/console-ui";
 
 const URL_VITRINE = "/api/admin/agency/vitrine";
 const URL_MEDIA = "/api/admin/agency/vitrine/media";
+const URL_MEDIAS = "/api/admin/agency/vitrine/medias";
+const URL_HISTORIQUE = "/api/admin/agency/vitrine/historique";
 const URL_PUBLIQUE = "https://site-vitrine-mindgraphixsolution.vercel.app/";
 
 type ReponseContenu = {
@@ -332,6 +342,88 @@ function ChampNombre({
   );
 }
 
+function ChampImage({
+  libelle,
+  valeur,
+  onChange,
+  onTeleverser,
+  onOuvrirBibliotheque,
+  onMessage,
+  envoi,
+  aide,
+  placeholder,
+}: {
+  libelle: string;
+  valeur: string;
+  onChange: (valeur: string) => void;
+  onTeleverser: (fichier: File) => Promise<string | null>;
+  onOuvrirBibliotheque: (appliquer: (url: string) => void) => void;
+  onMessage: (ton: Ton, texte: string) => void;
+  envoi: boolean;
+  aide?: string;
+  placeholder?: string;
+}) {
+  const id = useId();
+  const aideId = `${id}-aide`;
+  const fichierId = `${id}-fichier`;
+
+  async function choisirFichier(event: ChangeEvent<HTMLInputElement>) {
+    const fichier = event.target.files?.[0];
+    event.target.value = "";
+    if (!fichier) return;
+    const url = await onTeleverser(fichier);
+    if (!url) return;
+    onChange(url);
+    onMessage("vert", "Image envoyée et associée au champ.");
+  }
+
+  return (
+    <div className={`${styles.champ} ${styles.champImage}`}>
+      <label htmlFor={id}>
+        <span>{libelle}</span>
+        <input
+          id={id}
+          value={valeur}
+          placeholder={placeholder}
+          aria-describedby={aide ? aideId : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </label>
+      <div className={styles.champImageActions}>
+        <label className={styles.boutonFichier} htmlFor={fichierId}>
+          {envoi ? "Envoi…" : "Envoyer une image"}
+          <input
+            id={fichierId}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            disabled={envoi}
+            onChange={(event) => void choisirFichier(event)}
+          />
+        </label>
+        <button className="text-button" type="button" onClick={() => onOuvrirBibliotheque(onChange)}>
+          Choisir dans la bibliothèque
+        </button>
+        {valeur ? (
+          <button className="text-button danger" type="button" onClick={() => onChange("")}>
+            Retirer
+          </button>
+        ) : null}
+      </div>
+      {valeur ? (
+        <div className={styles.vignette}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- image distante du stockage Supabase, domaine configure a l'execution */}
+          <img src={valeur} alt="" loading="lazy" />
+        </div>
+      ) : null}
+      {aide ? (
+        <small id={aideId} className="muted">
+          {aide}
+        </small>
+      ) : null}
+    </div>
+  );
+}
+
 function ListeChaines({
   libelle,
   valeurs,
@@ -504,12 +596,15 @@ function Section({
 function EditeurJson({
   contenu,
   onAppliquer,
+  onMessage,
 }: {
   contenu: ContenuVitrine;
   onAppliquer: (contenu: ContenuVitrine) => void;
+  onMessage: (ton: Ton, texte: string) => void;
 }) {
   const [texte, setTexte] = useState(() => JSON.stringify(contenu, null, 2));
   const [erreur, setErreur] = useState<string | null>(null);
+  const fichierId = useId();
 
   function appliquer() {
     let brut: unknown;
@@ -525,6 +620,39 @@ function EditeurJson({
     }
     setErreur(null);
     onAppliquer(normaliserContenuVitrine(brut));
+  }
+
+  function telecharger() {
+    const blob = new Blob([JSON.stringify(contenu, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const lien = document.createElement("a");
+    lien.href = url;
+    lien.download = `vitrine-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(lien);
+    lien.click();
+    lien.remove();
+    URL.revokeObjectURL(url);
+    onMessage("vert", "Le brouillon a été téléchargé au format JSON.");
+  }
+
+  async function importer(event: ChangeEvent<HTMLInputElement>) {
+    const fichier = event.target.files?.[0];
+    event.target.value = "";
+    if (!fichier) return;
+    try {
+      const brut: unknown = JSON.parse(await fichier.text());
+      if (!estObjet(brut)) {
+        setErreur("Le fichier importé doit contenir un objet JSON.");
+        return;
+      }
+      const document = normaliserContenuVitrine(brut);
+      onAppliquer(document);
+      setTexte(JSON.stringify(document, null, 2));
+      setErreur(null);
+      onMessage("vert", "Le fichier JSON a été chargé dans le brouillon. Vérifiez-le avant de publier.");
+    } catch {
+      setErreur("Le fichier n’est pas un document JSON lisible.");
+    }
   }
 
   return (
@@ -570,6 +698,341 @@ function EditeurJson({
         <button className="text-button" type="button" onClick={() => setTexte(JSON.stringify(contenu, null, 2))}>
           Recharger le brouillon
         </button>
+        <button className="text-button" type="button" onClick={telecharger}>
+          Télécharger le brouillon
+        </button>
+        <label className={`${styles.boutonFichier} text-button`} htmlFor={fichierId}>
+          Importer un fichier
+          <input
+            id={fichierId}
+            type="file"
+            accept="application/json,.json"
+            onChange={(event) => void importer(event)}
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+const LIBELLES_SECTIONS_HISTORIQUE: Record<string, string> = {
+  agency: "Agence",
+  services: "Services",
+  processSteps: "Processus",
+  etapesProjet: "Méthode",
+  offresCartes: "Cartes métiers",
+  creations: "Créations",
+  statistiques: "Chiffres clés",
+  avantages: "Avantages",
+  conseils: "Conseils",
+  projects: "Réalisations",
+  team: "Équipe",
+  timeline: "Chronologie",
+  faqs: "FAQ",
+  navigation: "Navigation",
+  textes: "Textes",
+  seo: "Référencement",
+};
+
+function formaterDateHistorique(valeur: string): string {
+  const date = new Date(valeur);
+  if (Number.isNaN(date.getTime())) return valeur;
+  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function HistoriqueVitrine({
+  onRestaurer,
+  onMessage,
+  enregistrement,
+}: {
+  onRestaurer: (id: number) => Promise<boolean>;
+  onMessage: (ton: Ton, texte: string) => void;
+  enregistrement: boolean;
+}) {
+  const [versions, setVersions] = useState<VersionVitrine[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [chargement, setChargement] = useState(true);
+  const [restauration, setRestauration] = useState<number | null>(null);
+
+  const charger = useCallback(async () => {
+    setChargement(true);
+    setErreur(null);
+    try {
+      const response = await fetch(URL_HISTORIQUE, { cache: "no-store" });
+      const resultat = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(resultat?.versions)) {
+        setErreur(
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "L’historique de la vitrine n’a pas pu être chargé.",
+        );
+        setVersions([]);
+        return;
+      }
+      setVersions(resultat.versions as VersionVitrine[]);
+    } catch {
+      setErreur("L’historique de la vitrine n’a pas pu être joint.");
+      setVersions([]);
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialisation = window.setTimeout(() => void charger(), 0);
+    return () => window.clearTimeout(initialisation);
+  }, [charger]);
+
+  async function restaurer(version: VersionVitrine) {
+    const confirmation = window.confirm(
+      `Restaurer la version du ${formaterDateHistorique(version.at)} ? Le contenu actuellement publié sera remplacé.`,
+    );
+    if (!confirmation) return;
+    setRestauration(version.id);
+    const reussie = await onRestaurer(version.id);
+    setRestauration(null);
+    if (reussie) {
+      onMessage("vert", "La version choisie a été restaurée et publiée.");
+      await charger();
+    }
+  }
+
+  return (
+    <div className="stack">
+      <p className="muted">
+        Chaque publication laisse une trace dans le journal d’administration. Restaurer une version
+        remplace le contenu publié par celui de cette publication ; les clés ajoutées plus tard par
+        le site sont conservées.
+      </p>
+      <div className="actions">
+        <button className="text-button" type="button" onClick={() => void charger()} disabled={chargement}>
+          {chargement ? "Lecture…" : "Actualiser l’historique"}
+        </button>
+      </div>
+      {erreur ? (
+        <p className="notice warning" role="alert">
+          {erreur}
+        </p>
+      ) : null}
+      {chargement && !versions ? (
+        <p className="muted" role="status">
+          Chargement de l’historique…
+        </p>
+      ) : null}
+      {versions && versions.length === 0 && !chargement ? (
+        <p className="muted">Aucune publication enregistrée pour le moment.</p>
+      ) : null}
+      {versions?.map((version) => (
+        <article className={styles.fiche} key={version.id}>
+          <div className={styles.ficheActions}>
+            <div>
+              <strong>{formaterDateHistorique(version.at)}</strong>
+              <p className="muted">Par {version.acteur || "administrateur inconnu"}</p>
+            </div>
+            <button
+              className="text-button"
+              type="button"
+              disabled={enregistrement || restauration !== null}
+              onClick={() => void restaurer(version)}
+            >
+              {restauration === version.id ? "Restauration…" : "Restaurer cette version"}
+            </button>
+          </div>
+          <div className={styles.etiquettes}>
+            {version.sections.length === 0 ? (
+              <Badge ton="neutre">Document complet</Badge>
+            ) : (
+              version.sections.map((section) => (
+                <Badge ton="bleu" key={section}>
+                  {LIBELLES_SECTIONS_HISTORIQUE[section] ?? section}
+                </Badge>
+              ))
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+const TON_DIAGNOSTIC: Record<DiagnosticVitrine["niveau"], Ton> = {
+  erreur: "rouge",
+  avertissement: "orange",
+  conseil: "bleu",
+};
+
+const TITRE_DIAGNOSTIC: Record<DiagnosticVitrine["niveau"], string> = {
+  erreur: "Erreurs",
+  avertissement: "Avertissements",
+  conseil: "Conseils",
+};
+
+function ControlesVitrine({
+  rapport,
+  onOuvrirOnglet,
+}: {
+  rapport: RapportVitrine;
+  onOuvrirOnglet: (onglet: string) => void;
+}) {
+  const groupes: DiagnosticVitrine["niveau"][] = ["erreur", "avertissement", "conseil"];
+
+  return (
+    <div className="stack">
+      <p className="muted">
+        Ces contrôles ne remplacent pas la relecture : ils signalent les incohérences qui cassent
+        une page ou une navigation. Les erreurs bloquent la publication ; les avertissements et les
+        conseils restent informatifs.
+      </p>
+      {rapport.diagnostics.length === 0 ? (
+        <p className="notice success">Aucun problème détecté dans le contenu.</p>
+      ) : null}
+      {groupes.map((niveau) => {
+        const diagnostics = rapport.diagnostics.filter((diagnostic) => diagnostic.niveau === niveau);
+        if (diagnostics.length === 0) return null;
+        return (
+          <Section key={niveau} titre={`${TITRE_DIAGNOSTIC[niveau]} (${diagnostics.length})`}>
+            {diagnostics.map((diagnostic) => (
+              <div className={styles.diagnostic} key={`${diagnostic.code}-${diagnostic.message}`}>
+                <Badge ton={TON_DIAGNOSTIC[niveau]}>{diagnostic.code}</Badge>
+                <p>{diagnostic.message}</p>
+                <button className="text-button" type="button" onClick={() => onOuvrirOnglet(diagnostic.onglet)}>
+                  Modifier
+                </button>
+              </div>
+            ))}
+          </Section>
+        );
+      })}
+    </div>
+  );
+}
+
+function BibliothequeMedias({
+  onChoisir,
+  onFermer,
+  onMessage,
+}: {
+  onChoisir: (url: string) => void;
+  onFermer: () => void;
+  onMessage: (ton: Ton, texte: string) => void;
+}) {
+  const [medias, setMedias] = useState<MediaVitrine[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [chargement, setChargement] = useState(true);
+  const [suppression, setSuppression] = useState<string | null>(null);
+
+  const charger = useCallback(async () => {
+    setChargement(true);
+    setErreur(null);
+    try {
+      const response = await fetch(`${URL_MEDIAS}?jours=30`, { cache: "no-store" });
+      const resultat = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(resultat?.medias)) {
+        setErreur(
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "La bibliothèque d’images n’a pas pu être chargée.",
+        );
+        setMedias([]);
+        return;
+      }
+      setMedias(resultat.medias as MediaVitrine[]);
+    } catch {
+      setErreur("La bibliothèque d’images n’a pas pu être jointe.");
+      setMedias([]);
+    } finally {
+      setChargement(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialisation = window.setTimeout(() => void charger(), 0);
+    return () => window.clearTimeout(initialisation);
+  }, [charger]);
+
+  async function supprimer(media: MediaVitrine) {
+    if (!window.confirm(`Supprimer définitivement « ${media.nom} » ? Vérifiez qu’aucune page ne l’utilise.`)) {
+      return;
+    }
+    setSuppression(media.chemin);
+    try {
+      const response = await fetch(URL_MEDIAS, {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chemin: media.chemin }),
+      });
+      const resultat = await response.json().catch(() => null);
+      if (!response.ok || resultat?.ok !== true) {
+        onMessage(
+          "rouge",
+          typeof resultat?.error === "string" ? resultat.error : "L’image n’a pas pu être supprimée.",
+        );
+        return;
+      }
+      onMessage("vert", "L’image a été supprimée du stockage.");
+      await charger();
+    } catch {
+      onMessage("rouge", "La suppression de l’image a échoué.");
+    } finally {
+      setSuppression(null);
+    }
+  }
+
+  return (
+    <div
+      className={styles.surcouche}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="vitrine-bibliotheque-titre"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onFermer();
+      }}
+    >
+      <div className={styles.fenetre}>
+        <header className={styles.fenetreEntete}>
+          <div>
+            <h3 id="vitrine-bibliotheque-titre">Bibliothèque d’images</h3>
+            <p className="muted">Images envoyées ces trente derniers jours. Choisissez-en une pour la champ courant.</p>
+          </div>
+          <button className="text-button" type="button" onClick={onFermer}>
+            Fermer
+          </button>
+        </header>
+        {erreur ? (
+          <p className="notice warning" role="alert">
+            {erreur}
+          </p>
+        ) : null}
+        {chargement && !medias ? (
+          <p className="muted" role="status">
+            Chargement des images…
+          </p>
+        ) : null}
+        {medias && medias.length === 0 && !chargement ? (
+          <p className="muted">Aucune image envoyée récemment. Utilisez « Envoyer une image » dans un champ.</p>
+        ) : null}
+        <div className={styles.grilleMedias}>
+          {medias?.map((media) => (
+            <figure className={styles.media} key={media.chemin}>
+              <button className={styles.mediaChoix} type="button" onClick={() => onChoisir(media.url)}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- image distante du stockage Supabase */}
+                <img src={media.url} alt="" loading="lazy" />
+                <span>Utiliser cette image</span>
+              </button>
+              <figcaption>
+                <span title={media.chemin}>{media.nom}</span>
+                <button
+                  className="text-button danger"
+                  type="button"
+                  disabled={suppression !== null}
+                  onClick={() => void supprimer(media)}
+                >
+                  {suppression === media.chemin ? "Suppression…" : "Supprimer"}
+                </button>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -1239,7 +1702,11 @@ function EditeurVitrine({
     {
       id: "avance",
       label: "JSON avancé",
-      content: <EditeurJson contenu={contenu} onAppliquer={(document) => maj([], document)} />,
+      content: <EditeurJson
+        contenu={contenu}
+        onAppliquer={(document) => maj([], document)}
+        onMessage={onMessage}
+      />,
     },
   ];
 

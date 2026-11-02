@@ -24,7 +24,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
   // Encaisser une facture est une ecriture comptable. Une session volee ne doit
   // pas pouvoir la marquer payee sans le code recu par e-mail.
-  const reauthentification = exigerReauthentification(request, agent.email);
+  const reauthentification = await exigerReauthentification(request, agent.email);
   if (reauthentification) return reauthentification;
 
   const { id } = await context.params;

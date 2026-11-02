@@ -1436,7 +1436,7 @@ export async function PATCH(request: Request) {
   // Meme regle que pour la creation : changer un statut d'abonnement, encaisser
   // une facture ou modifier le reglage d'acces est une decision d'argent.
   if (permission === "billing.manage") {
-    const reauthentification = exigerReauthentification(request, authorization.email);
+    const reauthentification = await exigerReauthentification(request, authorization.email);
     if (reauthentification) return reauthentification;
   }
 
@@ -1895,7 +1895,7 @@ export async function POST(request: Request) {
   // e-mail. La garde passe apres le controle de role, pour qu'un compte sans
   // droit recoive toujours 403 et non 428.
   if (permission === "billing.manage") {
-    const reauthentification = exigerReauthentification(request, authorization.email);
+    const reauthentification = await exigerReauthentification(request, authorization.email);
     if (reauthentification) return reauthentification;
   }
 

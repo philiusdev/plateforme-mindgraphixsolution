@@ -98,7 +98,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
   // Envoyer un devis engage l'agence sur un montant : une session volee ne doit
   // pas pouvoir le faire sans le code recu par e-mail.
-  const reauthentification = exigerReauthentification(request, agent.email);
+  const reauthentification = await exigerReauthentification(request, agent.email);
   if (reauthentification) return reauthentification;
 
   const { id } = await context.params;
@@ -151,7 +151,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const { agent } = acces;
 
   // Accepter un devis cree le contrat et engage le client sur son montant.
-  const reauthentification = exigerReauthentification(request, agent.email);
+  const reauthentification = await exigerReauthentification(request, agent.email);
   if (reauthentification) return reauthentification;
 
   const { id } = await context.params;

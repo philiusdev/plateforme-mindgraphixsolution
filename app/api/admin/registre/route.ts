@@ -253,7 +253,7 @@ export async function POST(request: Request) {
   if ("response" in authorization) return authorization.response;
   // Accorder un acces est le point de persistance d'une session volee : le
   // registre ne s'ecrit qu'apres une confirmation recente, comme les secrets.
-  const reauthentification = exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
 
   const parsed = schemaAjout.safeParse(await request.json().catch(() => null));
@@ -313,7 +313,7 @@ export async function DELETE(request: Request) {
 
   const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
-  const reauthentification = exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
 
   const parsed = schemaRetrait.safeParse(await request.json().catch(() => null));
@@ -343,7 +343,7 @@ export async function PATCH(request: Request) {
 
   const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
-  const reauthentification = exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
 
   const parsed = schemaRole.safeParse(await request.json().catch(() => null));

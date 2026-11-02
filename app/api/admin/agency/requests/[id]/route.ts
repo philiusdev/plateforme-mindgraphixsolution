@@ -96,7 +96,7 @@ export async function PATCH(
   // Meme regle que la route de collection : seules les actions qui engagent un
   // montant demandent la confirmation recente.
   if (actionEngageUnMontant(charge.action)) {
-    const reauthentification = exigerReauthentification(request, agent.email);
+    const reauthentification = await exigerReauthentification(request, agent.email);
     if (reauthentification) return reauthentification;
   }
 

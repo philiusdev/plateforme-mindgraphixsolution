@@ -21,13 +21,21 @@ function initiales(email: string): string {
 export function MenuCompte({
   email,
   onDeconnexion,
+  onConfigurerCode,
+  onModifierPhrase,
+  onReinitialiserPhrase,
   occupe,
 }: {
   email: string;
   onDeconnexion: () => void | Promise<void>;
+  onConfigurerCode: () => void | Promise<void>;
+  onModifierPhrase: () => void | Promise<void>;
+  onReinitialiserPhrase: () => void | Promise<void>;
   occupe: boolean;
 }) {
   const [ouvert, setOuvert] = useState(false);
+  const [etatCode, setEtatCode] = useState<"chargement" | "configure" | "a_configurer" | "erreur">("chargement");
+  const [erreurCode, setErreurCode] = useState<string | null>(null);
   const zone = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
 
@@ -52,6 +60,32 @@ export function MenuCompte({
     };
   }, [ouvert]);
 
+  useEffect(() => {
+    if (!ouvert) return;
+    const controleur = new AbortController();
+    void (async () => {
+      setEtatCode("chargement");
+      setErreurCode(null);
+      try {
+        const response = await fetch("/api/admin/security-phrase", {
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controleur.signal,
+        });
+        const resultat = await response.json().catch(() => null) as { configured?: unknown; error?: unknown } | null;
+        if (!response.ok || typeof resultat?.configured !== "boolean") {
+          throw new Error(typeof resultat?.error === "string" ? resultat.error : "Le statut du code est indisponible.");
+        }
+        setEtatCode(resultat.configured ? "configure" : "a_configurer");
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setErreurCode(cause instanceof Error ? cause.message : "Le statut du code est indisponible.");
+        setEtatCode("erreur");
+      }
+    })();
+    return () => controleur.abort();
+  }, [ouvert]);
+
   return (
     <div className={styles.zone} ref={zone}>
       <button
@@ -72,6 +106,54 @@ export function MenuCompte({
             <small>Connecté en tant que</small>
             <span>{email}</span>
           </p>
+          <p className={styles.etatCode} aria-live="polite">
+            {etatCode === "chargement"
+              ? "Vérification du code de sécurité…"
+              : etatCode === "configure"
+                ? "Code de sécurité personnel configuré"
+                : etatCode === "a_configurer"
+                  ? "Code de sécurité personnel à configurer"
+                  : erreurCode}
+          </p>
+          {etatCode === "erreur" ? (
+            <button className={styles.actionCompte} type="button" onClick={() => setOuvert(false)}>
+              Fermer et réessayer
+            </button>
+          ) : etatCode === "chargement" ? null : etatCode === "a_configurer" ? (
+            <button
+              className={styles.actionCompte}
+              type="button"
+              disabled={occupe}
+              onClick={() => {
+                setOuvert(false);
+                void onConfigurerCode();
+              }}>
+              Configurer mon code à 8 chiffres
+            </button>
+          ) : (
+            <>
+              <button
+                className={styles.actionCompte}
+                type="button"
+                disabled={occupe}
+                onClick={() => {
+                  setOuvert(false);
+                  void onModifierPhrase();
+                }}>
+                Modifier mon code de sécurité
+              </button>
+              <button
+                className={styles.actionCompte}
+                type="button"
+                disabled={occupe}
+                onClick={() => {
+                  setOuvert(false);
+                  void onReinitialiserPhrase();
+                }}>
+                Code oublié ? Réinitialiser
+              </button>
+            </>
+          )}
           <button
             className={styles.deconnexion}
             type="button"

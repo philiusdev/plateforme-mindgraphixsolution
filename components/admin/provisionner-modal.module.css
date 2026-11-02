@@ -240,6 +240,319 @@
   }
 }
 
+.modalBoite {
+  max-width: 760px;
+  max-height: min(92vh, 920px);
+  border-radius: 18px;
+  box-shadow: 0 32px 90px -24px rgba(0, 0, 0, 0.72);
+}
+
+.modalEntete {
+  padding: 22px 28px;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(91, 141, 239, 0.12), transparent 55%),
+    var(--surface);
+}
+
+.titreGroupe h2 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+}
+
+.titreGroupe p {
+  max-width: 58ch;
+  margin-top: 6px;
+  line-height: 1.55;
+}
+
+.modalCorps {
+  gap: 20px;
+  padding: 22px 28px;
+}
+
+.apercuLive {
+  gap: 16px;
+  padding: 18px;
+  border-color: color-mix(in srgb, var(--primary) 25%, var(--line));
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(91, 141, 239, 0.1), transparent 52%),
+    var(--surface-2);
+}
+
+.apercuEntete {
+  align-items: flex-start;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.apercuEntete > div {
+  display: grid;
+  gap: 4px;
+}
+
+.apercuTitre {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.apercuDescription {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.apercuBadge {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-doux);
+  background: var(--surface);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.apercuRessources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.apercuRessource {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.apercuRessourceIcone {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.apercuRessourceTexte {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.apercuRessourceTexte code {
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectionFormulaire {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+}
+
+.sectionEntete {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.sectionEtape {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.sectionEntete h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sectionEntete p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.formulaireGrille {
+  gap: 12px 14px;
+}
+
+.champLabel {
+  gap: 7px;
+  font-size: 11.5px;
+}
+
+.grilleTypes {
+  gap: 9px;
+}
+
+.carteType {
+  align-items: flex-start;
+  min-height: 76px;
+  padding: 13px;
+  border-radius: 10px;
+}
+
+.carteTypeActive {
+  background: color-mix(in srgb, var(--success) 8%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--success);
+}
+
+.carteTypeIcone {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 17px;
+}
+
+.carteTypeNom {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.carteTypeDesc {
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.switchAutomatisation {
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease;
+}
+
+.switchAutomatisation:hover {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+}
+
+.switchAutomatisation input {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.switchInfo {
+  gap: 4px;
+  flex: 1;
+  cursor: pointer;
+}
+
+.switchTitre {
+  font-size: 12px;
+}
+
+.switchDesc {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.switchEtat {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+  color: var(--success);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.modalPied {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 14px 28px;
+  background: color-mix(in srgb, var(--surface-2) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.boutonLancer {
+  min-height: 40px;
+  justify-content: center;
+  padding: 9px 16px;
+  border-radius: 9px;
+}
+
+@media (max-width: 600px) {
+  .modalBoite {
+    max-height: 95vh;
+    border-radius: 14px;
+  }
+
+  .modalEntete,
+  .modalCorps,
+  .modalPied {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .apercuRessources {
+    grid-template-columns: 1fr;
+  }
+
+  .apercuBadge,
+  .switchEtat {
+    display: none;
+  }
+
+  .sectionFormulaire {
+    padding: 13px;
+  }
+
+  .modalPied {
+    align-items: stretch;
+  }
+
+  .modalPied > button {
+    flex: 1;
+  }
+}
+
 /* ---------- Automatisation Switch ---------- */
 .switchAutomatisation {
   display: flex;
