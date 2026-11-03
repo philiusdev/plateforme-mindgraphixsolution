@@ -606,7 +606,7 @@
 .etapeActive {
   color: var(--ink);
   border-color: var(--primary);
-  background: rgba(37, 99, 235, 0.05);
+  background: rgba(255, 154, 66, 0.05);
   font-weight: 600;
 }
 

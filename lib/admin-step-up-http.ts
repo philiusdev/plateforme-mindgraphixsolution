@@ -151,7 +151,23 @@ export async function exigerReauthentification(request: Request, email: string):
         { status: 503, headers: { "cache-control": "no-store, private" } },
       );
     }
-    if (typeof verrouCree === "string") {
+    const { data: etatApresEchec, error: erreurEtat } = await admin
+      .from("admin_security_attempts")
+      .select("failed_attempts,locked_at")
+      .eq("admin_email", adresse)
+      .maybeSingle();
+    if (erreurEtat || !etatApresEchec) {
+      console.error("[mgs-admin-step-up] État après échec illisible.", erreurEtat?.code);
+      return NextResponse.json(
+        { error: "Le verrouillage de sécurité est temporairement indisponible." },
+        { status: 503, headers: { "cache-control": "no-store, private" } },
+      );
+    }
+    if (
+      typeof verrouCree === "string" ||
+      etatApresEchec.locked_at ||
+      etatApresEchec.failed_attempts >= 3
+    ) {
       return NextResponse.json(
         { error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
         { status: 423, headers: { "cache-control": "no-store, private" } },
