@@ -146,8 +146,9 @@ export async function POST(request: Request) {
     );
   }
   if (
-    verrou?.locked_at ||
-    (typeof verrou?.locked_until === "string" && Date.parse(verrou.locked_until) > Date.now())
+    adresseConnectee !== ADMIN_PROPRIETAIRE_EMAIL &&
+    (verrou?.locked_at ||
+      (typeof verrou?.locked_until === "string" && Date.parse(verrou.locked_until) > Date.now()))
   ) {
     await supabase.auth.signOut({ scope: "local" });
     const reponse = NextResponse.json(

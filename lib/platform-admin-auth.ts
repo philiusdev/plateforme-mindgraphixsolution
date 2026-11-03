@@ -25,6 +25,7 @@ import {
   type PermissionAdministration,
 } from "@/lib/permissions-administration";
 import { roleDepuisRegistre } from "@/lib/roles-administration";
+import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
 
 /**
  * La porte unique de l'administration de la plateforme : qui a le droit
@@ -406,8 +407,9 @@ export async function requirePlatformAdmin(
     };
   }
   if (
-    verrouillage?.locked_at ||
-    (typeof verrouillage?.locked_until === "string" && Date.parse(verrouillage.locked_until) > Date.now())
+    emailConnecte !== ADMIN_PROPRIETAIRE_EMAIL &&
+    (verrouillage?.locked_at ||
+      (typeof verrouillage?.locked_until === "string" && Date.parse(verrouillage.locked_until) > Date.now()))
   ) {
     await fermerSessionVerrouillee();
     return {
