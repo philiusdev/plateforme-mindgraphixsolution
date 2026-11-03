@@ -397,7 +397,11 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
         onSubmit={(evenement) => {
           evenement.preventDefault();
           if (mode === "saisir") {
-            if (phrase) fermer(phrase);
+            if (!/^[\x21-\x7e]{8}$/.test(phrase)) {
+              setErreur("Saisissez les 8 caractères de votre code personnel ou du code maître.");
+              return;
+            }
+            fermer(phrase);
             return;
           }
           if (modifier && !anciennePhrase) {
@@ -436,19 +440,49 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
         </p>
         <div className={styles.ecranSecurite}>
           <div className={styles.ecranEntete}>
-            <span>MGS · AUTHORIZATION TERMINAL</span>
-            <span>{phrase.length}/8</span>
+            <span className={styles.terminalTitre}>
+              <span className={styles.terminalLed} aria-hidden="true" />
+              MGS · AUTHORIZATION TERMINAL
+            </span>
+            <span className={styles.compteur}>{phrase.length}<span>/8</span></span>
+            {!creer && (
+              <button
+                type="button"
+                className={styles.boutonTerminal}
+                aria-pressed={codeVisible}
+                onClick={() => setCodeVisible((visible) => !visible)}>
+                {codeVisible ? "Masquer" : "Afficher"}
+              </button>
+            )}
           </div>
-          <div className={styles.ecranCases} aria-hidden="true">
+          <label className={styles.ecranCases}>
             {Array.from({ length: 8 }, (_, index) => (
-              <span key={index}>
-                {phrase[index] ? codeVisible ? phrase[index] : "•" : "·"}
+              <span key={index} aria-hidden="true">
+                {phrase[index] ? codeVisible ? phrase[index] : "●" : "·"}
               </span>
             ))}
-          </div>
+            {!creer && (
+              <input
+                ref={champPrincipal}
+                className={styles.saisieTerminal}
+                type={codeVisible ? "text" : "password"}
+                inputMode="text"
+                pattern="[\x21-\x7e]{8}"
+                autoComplete="off"
+                maxLength={8}
+                aria-label="Saisissez votre code dans les huit cases du terminal"
+                required
+                value={phrase}
+                onChange={(evenement) => setPhrase(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
+              />
+            )}
+          </label>
+          {!creer && (
+            <p className={styles.terminalAide}>Cliquez dans les cases ci-dessus et tapez votre code</p>
+          )}
           <div className={styles.ecranPied}>
             <span className={styles.indicateurSecurite} />
-            {phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "SAISIE SÉCURISÉE EN COURS"}
+            <span>{phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
           </div>
         </div>
         {modifier && (
@@ -466,9 +500,9 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             />
           </label>
         )}
-        <label className={styles.champ}>
+        {creer ? <label className={styles.champ}>
           <span className={styles.champEntete}>
-            {creer ? "Nouveau code personnel (8 caractères)" : "Votre code personnel (8 caractères)"}
+            Nouveau code personnel (8 caractères)
             <button
               type="button"
               className={styles.boutonVisibilite}
@@ -488,7 +522,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             value={phrase}
             onChange={(evenement) => setPhrase(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
           />
-        </label>
+        </label> : null}
         {creer && (
           <label className={styles.champ}>
             <span>Confirmer le code (8 caractères)</span>

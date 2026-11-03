@@ -88,7 +88,6 @@ export function AdminLoginSecurityForm({ onSuccess }: { onSuccess: () => void })
         <div className={styles.ecranPied} id="login-security-status" aria-live="polite">
           <span className={styles.indicateurSecurite} />
           <span>{phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
-          <span className={styles.curseur} aria-hidden="true" />
         </div>
       </div>
       {erreur && <p className="notice warning" role="alert">{erreur}</p>}

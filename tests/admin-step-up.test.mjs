@@ -37,6 +37,21 @@ test("le navigateur reconnait le code, demande confirmation puis rejoue la reque
   assert.match(client, /token: valeur/);
 });
 
+test("le code personnel utilise le même terminal à la connexion et pour les actions sensibles", async () => {
+  const connexion = await lire("../components/admin-login-security-form.tsx");
+  const actions = await lire("../components/admin/reauthentification.tsx");
+  const styles = await lire("../components/admin/reauthentification.module.css");
+
+  for (const interfaceCode of [connexion, actions]) {
+    assert.match(interfaceCode, /className=\{styles\.ecranCases\}/);
+    assert.match(interfaceCode, /className=\{styles\.saisieTerminal\}/);
+    assert.match(interfaceCode, /Saisissez votre code dans les huit cases du terminal/);
+  }
+  assert.match(actions, /\^\[\\x21-\\x7e\]\{8\}\$/);
+  assert.doesNotMatch(connexion, /styles\.curseur/);
+  assert.doesNotMatch(styles, /\.curseur\s*\{|@keyframes curseur-terminal/);
+});
+
 test("chaque administrateur conserve une empreinte personnelle et peut la réinitialiser par e-mail", async () => {
   const route = await lire("../app/api/admin/security-phrase/route.ts");
   assert.match(route, /export async function GET/);
