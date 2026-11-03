@@ -1473,6 +1473,7 @@ export function EditeurCode({
                   style={{ "--taille-police-editeur": `${taillePolice}px` } as React.CSSProperties}>
                   <CodeMirror
                     key={fichierOuvert.path}
+                    className={styles.codeMirror}
                     value={fichierOuvert.content}
                     height="100%"
                     theme={sombre ? oneDark : "light"}
