@@ -17,6 +17,7 @@ const routeOverview = readFileSync(
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
 const editeur = readFileSync(new URL("../components/admin/editeur-code.tsx", import.meta.url), "utf8");
 const editeurStyles = readFileSync(new URL("../components/admin/editeur-code.module.css", import.meta.url), "utf8");
+const reauthStyles = readFileSync(new URL("../components/admin/reauthentification.module.css", import.meta.url), "utf8");
 
 test("la lecture du code exige development.view et github.view", () => {
   assert.match(routeCode, /export async function GET/);
@@ -263,6 +264,14 @@ test("l'editeur reste sur les routes MGS et ne touche jamais la production", () 
   assert.match(editeur, /action: "create_pull_request"/);
   assert.match(editeur, /La branche principale est protégée/);
   assert.doesNotMatch(editeur, /force:\s*true/);
+});
+
+test("la demande de code reste visible et utilisable au-dessus de l'editeur", () => {
+  assert.match(reauthStyles, /\.overlay\s*\{[^}]*z-index:\s*140/s);
+  assert.match(
+    editeur,
+    /!boiteActuelle\?\.contains\(elementActif\)[\s\S]{0,120}elementActif\.closest\('\[role="dialog"\]\[aria-modal="true"\]'\)/,
+  );
 });
 
 test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {
