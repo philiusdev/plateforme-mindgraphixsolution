@@ -4,31 +4,44 @@ import test from "node:test";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-test("le code e-mail ouvre une vérification finale avant toute session active", async () => {
+test("la connexion exige le code e-mail puis le code personnel, sans demander un code e-mail aux actions courantes", async () => {
   const session = await lire("../app/api/admin/session/route.ts");
-  assert.match(session, /security_phrase_required: codeConfigure/);
-  assert.match(session, /if \(codeConfigure\)[\s\S]*?NOM_COOKIE_ACTIVITE, "",/);
+  assert.match(session, /security_phrase_required: true/);
+  assert.match(session, /security_phrase_configured: codePersonnelConfigure/);
+  assert.match(session, /if \(demandeStepUp\)[\s\S]*?step_up_confirmed: true/);
+  assert.match(session, /sessionActuelle\.user\?\.email\?\.trim\(\)\.toLowerCase\(\) !== email/);
   assert.match(session, /credential_version/);
 
   const formulaire = await lire("../components/admin-login-form.tsx");
   assert.match(formulaire, /security_phrase_required\?: boolean/);
+  assert.match(formulaire, /security_phrase_configured\?: boolean/);
   assert.match(formulaire, /<AdminLoginSecurityForm/);
+  assert.match(formulaire, /setupRequired=\{codePersonnelAConfigurer\}/);
 
   const interfaceCode = await lire("../components/admin-login-security-form.tsx");
   assert.match(interfaceCode, /className=\{styles\.ecranCases\}[\s\S]*?className=\{styles\.saisieTerminal\}/);
   assert.match(interfaceCode, /<label className=\{styles\.ecranCases\}>/);
   assert.match(interfaceCode, /Cliquez dans les cases ci-dessus et tapez votre code/);
   assert.match(interfaceCode, /aria-label="Saisissez votre code dans les huit cases du terminal"/);
-  assert.match(interfaceCode, /Le compte propriétaire reste soumis à une limite temporaire anti-rafale/);
+  assert.match(interfaceCode, /Vérification e-mail confirmée\. Entrez votre code personnel pour continuer/);
+  assert.doesNotMatch(interfaceCode, /code maître/);
+  assert.match(interfaceCode, /Votre code personnel est obligatoire après le code e-mail à chaque connexion/);
   assert.doesNotMatch(interfaceCode, /<label className=\{styles\.champ\}>/);
 
   const callback = await lire("../app/connexion/termine/page.tsx");
   assert.match(callback, /security_phrase_required === true/);
+  assert.match(callback, /security_phrase_configured\?: boolean/);
+  assert.match(callback, /setupRequired=\{codePersonnelAConfigurer\}/);
   assert.match(callback, /<AdminLoginSecurityForm/);
 
   const secondFacteur = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
+  assert.match(secondFacteur, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
+  assert.match(secondFacteur, /\.eq\("admin_email", email\)/);
+  assert.match(secondFacteur, /if \(!codePersonnelConfigure\)/);
+  assert.match(secondFacteur, /confirmation !== phrase/);
+  assert.match(secondFacteur, /hacherPhraseSecurite\(phrase\)/);
+  assert.doesNotMatch(secondFacteur, /const maitre =/);
   assert.match(secondFacteur, /CODE_PHRASE_SECURITE_REQUISE/);
-  assert.match(secondFacteur, /if \(!personnel && !maitre\) return reponseSucces\(email\)/);
   assert.match(secondFacteur, /consommerLimiteConnexion\("verification", request, email\)/);
   assert.match(secondFacteur, /noter_echec_code_securite_admin/);
   assert.match(secondFacteur, /select\("failed_attempts,locked_at"\)/);
@@ -62,6 +75,7 @@ test("les comptes administrateurs ordinaires sont verrouillés après trois code
 
   const verificationLogin = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
   assert.match(verificationLogin, /if \([\s\S]*?etatApresEchec\.failed_attempts >= 3[\s\S]*?423[\s\S]*?COMPTE_ADMIN_VERROUILLE/);
+  assert.match(verificationLogin, /action: "compte_administrateur_verrouille"/);
 
   const confirmationSensible = await lire("../lib/admin-step-up-http.ts");
   assert.match(confirmationSensible, /etatApresEchec\.failed_attempts >= 3/);
@@ -105,6 +119,11 @@ test("un autre administrateur autorisé peut débloquer un compte verrouillé", 
   assert.match(routeDeblocage, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
   assert.match(routeDeblocage, /exigerReauthentification\(request, autorisation\.email\)/);
   assert.match(routeDeblocage, /deverrouiller_compte_admin/);
+  assert.match(routeDeblocage, /action: "compte_administrateur_deverrouille"/);
+
+  const journal = await lire("../components/admin-journal.tsx");
+  assert.match(journal, /compte_administrateur_verrouille: "Compte administrateur verrouillé"/);
+  assert.match(journal, /compte_administrateur_deverrouille: "Compte administrateur déverrouillé"/);
 });
 
 test("les autres administrateurs reçoivent une alerte et peuvent débloquer le compte", async () => {

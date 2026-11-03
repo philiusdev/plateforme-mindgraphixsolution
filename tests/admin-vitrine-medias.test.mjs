@@ -34,6 +34,22 @@ test("seuls les chemins de fichiers vitrine generes par l’envoi sont acceptes"
   }
 });
 
+test("la lecture des medias exige agency.view et borne le nombre de fichiers", async () => {
+  const route = await readFile(
+    new URL("../app/api/admin/agency/vitrine/medias/route.ts", import.meta.url),
+    "utf8",
+  );
+  const get = route.slice(route.indexOf("export async function GET"), route.indexOf("export async function DELETE"));
+
+  assert.match(get, /requirePlatformPermission\(request, "agency\.view"\)/);
+  assert.match(get, /normaliserJoursMedias\(url\.searchParams\.get\("jours"\)\)/);
+  assert.match(get, /MEDIAS_MAX/);
+  assert.match(get, /getPublicUrl\(chemin\)/);
+  // Un dossier absent ne doit pas rendre toute la bibliotheque indisponible.
+  assert.match(get, /continue;/);
+  assert.doesNotMatch(get, /reponseErreur\("La bibliothèque d’images est momentanément indisponible\.", 503\)/);
+});
+
 test("la suppression de media est reservee aux administrateurs et protegee par le code", async () => {
   const route = await readFile(
     new URL("../app/api/admin/agency/vitrine/medias/route.ts", import.meta.url),
@@ -45,4 +61,5 @@ test("la suppression de media est reservee aux administrateurs et protegee par l
   assert.match(route, /await exigerReauthentification\(request, autorisation\.email\)/);
   assert.match(route, /\.remove\(\[corps\.data\.chemin\]\)/);
   assert.match(route, /estCheminMediaValide\(corps\.data\.chemin\)/);
+  assert.match(route, /action: "media_vitrine_supprime"/);
 });

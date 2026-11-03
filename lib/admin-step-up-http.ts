@@ -19,6 +19,7 @@ import {
   reinitialiserLimiteConnexion,
   reponseLimiteConnexion,
 } from "./admin-rate-limit.ts";
+import { journaliserAction } from "./admin-journal.ts";
 import { getAdminClient } from "./supabase-admin.ts";
 
 /**
@@ -59,8 +60,14 @@ export function reponseReauthentificationRequise(): NextResponse {
  * doit dire « confirme ton identite » a quelqu'un dont la session est deja
  * reconnue, et un visiteur sans session doit continuer a recevoir `401`.
  */
-export async function exigerReauthentification(request: Request, email: string): Promise<NextResponse | null> {
-  if (!reauthentificationRecente(request, email)) return reponseReauthentificationRequise();
+async function exigerCodeSecurite(
+  request: Request,
+  email: string,
+  confirmationEmailRequise: boolean,
+): Promise<NextResponse | null> {
+  if (confirmationEmailRequise && !reauthentificationRecente(request, email)) {
+    return reponseReauthentificationRequise();
+  }
 
   let admin: ReturnType<typeof getAdminClient>;
   try {
@@ -74,7 +81,7 @@ export async function exigerReauthentification(request: Request, email: string):
 
   const adresse = email.trim().toLowerCase();
   const proprietaire = adresse === ADMIN_PROPRIETAIRE_EMAIL;
-  const emailsCode = adresse === ADMIN_PROPRIETAIRE_EMAIL
+  const emailsCode = adresse === ADMIN_PROPRIETAIRE_EMAIL || !confirmationEmailRequise
     ? [adresse]
     : [adresse, ADMIN_PROPRIETAIRE_EMAIL];
   const [{ data: codes, error }, { data: tentatives, error: erreurTentativesLecture }] = await Promise.all([
@@ -97,7 +104,9 @@ export async function exigerReauthentification(request: Request, email: string):
   }
   const codesValides = (codes ?? []).filter((code) => code.credential_version === 2);
   const codePersonnel = codesValides.find((code) => code.admin_email === adresse);
-  const codeMaitre = codesValides.find((code) => code.admin_email === ADMIN_PROPRIETAIRE_EMAIL);
+  const codeMaitre = confirmationEmailRequise
+    ? codesValides.find((code) => code.admin_email === ADMIN_PROPRIETAIRE_EMAIL)
+    : undefined;
   const codeMaitreDisponible = Boolean(codeMaitre);
   if (!codePersonnel && !codeMaitreDisponible) {
     return NextResponse.json(
@@ -121,7 +130,12 @@ export async function exigerReauthentification(request: Request, email: string):
   const phraseEncodee = request.headers.get("x-admin-security-phrase")?.trim() ?? "";
   if (!phraseEncodee) {
     return NextResponse.json(
-      { error: "Saisissez votre code personnel ou le code maître de Philippe (8 caractères).", code: CODE_PHRASE_SECURITE_REQUISE },
+      {
+        error: confirmationEmailRequise
+          ? "Saisissez votre code personnel ou le code maître de Philippe (8 caractères)."
+          : "Saisissez votre code personnel (8 caractères).",
+        code: CODE_PHRASE_SECURITE_REQUISE,
+      },
       { status: 428, headers: { "cache-control": "no-store, private" } },
     );
   }
@@ -146,7 +160,7 @@ export async function exigerReauthentification(request: Request, email: string):
     Boolean(code && phraseSecuriteValide(phrase) &&
       await verifierPhraseSecurite(phrase, code.salt, code.phrase_hash));
   const codePersonnelValide = await codeValide(codePersonnel);
-  const codeMaitreValide = codePersonnelValide
+  const codeMaitreValide = !confirmationEmailRequise || codePersonnelValide
     ? false
     : await codeValide(codeMaitre);
   if (!codePersonnelValide && !codeMaitreValide) {
@@ -180,6 +194,14 @@ export async function exigerReauthentification(request: Request, email: string):
         etatApresEchec.locked_at ||
         etatApresEchec.failed_attempts >= 3)
     ) {
+      await journaliserAction(admin, adresse, {
+        action: "compte_administrateur_verrouille",
+        cible: "platform_admins",
+        cible_id: adresse,
+        avant: { acces_verrouille: false },
+        apres: { acces_verrouille: true },
+        detail: { motif: "trois_codes_personnels_incorrects" },
+      });
       return NextResponse.json(
         { error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
         { status: 423, headers: { "cache-control": "no-store, private" } },
@@ -209,4 +231,14 @@ export async function exigerReauthentification(request: Request, email: string):
   }
   if (proprietaire) await reinitialiserLimiteConnexion("verification", adresse);
   return null;
+}
+
+/** Une action courante exige le code de sécurité, sans renvoyer un code e-mail. */
+export function exigerCodePersonnel(request: Request, email: string): Promise<NextResponse | null> {
+  return exigerCodeSecurite(request, email, false);
+}
+
+/** Une action critique exige le code e-mail récent puis le code de sécurité. */
+export function exigerReauthentification(request: Request, email: string): Promise<NextResponse | null> {
+  return exigerCodeSecurite(request, email, true);
 }

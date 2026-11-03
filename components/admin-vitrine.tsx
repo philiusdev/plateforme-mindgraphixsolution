@@ -494,6 +494,19 @@ function BlocListe<T>({
     onChange(copie);
   }
 
+  /**
+   * Duplique une entree juste apres elle. La copie est profonde : modifier les
+   * points forts ou les offres du double ne doit pas toucher l'original.
+   */
+  function dupliquer(index: number) {
+    const copie = JSON.parse(JSON.stringify(elements[index])) as T;
+    onChange([
+      ...elements.slice(0, index + 1),
+      copie,
+      ...elements.slice(index + 1),
+    ]);
+  }
+
   return (
     <section className="panel-subsection">
       <div className={styles.enteteListe}>
@@ -528,6 +541,9 @@ function BlocListe<T>({
                 onClick={() => deplacer(index, 1)}
               >
                 Descendre
+              </button>
+              <button className="text-button" type="button" onClick={() => dupliquer(index)}>
+                Dupliquer
               </button>
               <button
                 className="text-button danger"
@@ -743,11 +759,9 @@ function formaterDateHistorique(valeur: string): string {
 
 function HistoriqueVitrine({
   onRestaurer,
-  onMessage,
   enregistrement,
 }: {
   onRestaurer: (id: number) => Promise<boolean>;
-  onMessage: (ton: Ton, texte: string) => void;
   enregistrement: boolean;
 }) {
   const [versions, setVersions] = useState<VersionVitrine[] | null>(null);
@@ -792,10 +806,7 @@ function HistoriqueVitrine({
     setRestauration(version.id);
     const reussie = await onRestaurer(version.id);
     setRestauration(null);
-    if (reussie) {
-      onMessage("vert", "La version choisie a été restaurée et publiée.");
-      await charger();
-    }
+    if (reussie) await charger();
   }
 
   return (
@@ -921,10 +932,12 @@ function BibliothequeMedias({
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(true);
   const [suppression, setSuppression] = useState<string | null>(null);
+  const [partiel, setPartiel] = useState(false);
 
   const charger = useCallback(async () => {
     setChargement(true);
     setErreur(null);
+    setPartiel(false);
     try {
       const response = await fetch(`${URL_MEDIAS}?jours=30`, { cache: "no-store" });
       const resultat = await response.json().catch(() => null);
@@ -938,6 +951,7 @@ function BibliothequeMedias({
         return;
       }
       setMedias(resultat.medias as MediaVitrine[]);
+      setPartiel(resultat.partiel === true);
     } catch {
       setErreur("La bibliothèque d’images n’a pas pu être jointe.");
       setMedias([]);
@@ -993,7 +1007,7 @@ function BibliothequeMedias({
         <header className={styles.fenetreEntete}>
           <div>
             <h3 id="vitrine-bibliotheque-titre">Bibliothèque d’images</h3>
-            <p className="muted">Images envoyées ces trente derniers jours. Choisissez-en une pour la champ courant.</p>
+            <p className="muted">Images envoyées ces trente derniers jours. Choisissez-en une pour le champ courant.</p>
           </div>
           <button className="text-button" type="button" onClick={onFermer}>
             Fermer
@@ -1002,6 +1016,12 @@ function BibliothequeMedias({
         {erreur ? (
           <p className="notice warning" role="alert">
             {erreur}
+          </p>
+        ) : null}
+        {partiel ? (
+          <p className="notice warning" role="note">
+            Certains dossiers d’images n’ont pas pu être lus. La liste peut être incomplète ;
+            l’envoi d’une nouvelle image reste disponible.
           </p>
         ) : null}
         {chargement && !medias ? (
@@ -1140,6 +1160,19 @@ function ApercuVitrine({ contenu }: { contenu: ContenuVitrine }) {
           </ul>
         </section>
 
+        <section className={styles.apercuSection}>
+          <p className="eyebrow">{texteDe(contenu.textes, "heroEyebrow")}</p>
+          <h3>Aperçu dans les résultats de recherche</h3>
+          <article className={styles.apercuSeo}>
+            <span className={styles.apercuSeoUrl}>
+              {contenu.agency.domain || "mindgraphixsolution.vercel.app"}
+            </span>
+            <strong>{contenu.seo.title || "Titre par défaut du site"}</strong>
+            <p>{contenu.seo.description || "Description par défaut du site."}</p>
+            {contenu.seo.noindex ? <Badge ton="orange">Page non indexée</Badge> : null}
+          </article>
+        </section>
+
         <footer className={styles.apercuPied}>
           <span>{contenu.agency.name}</span>
           <span>{contenu.agency.address}</span>
@@ -1156,6 +1189,7 @@ function EditeurVitrine({
   enregistrement,
   onEnregistrer,
   onRetablir,
+  onRestaurerVersion,
   onMessage,
   maj,
 }: {
@@ -1164,22 +1198,21 @@ function EditeurVitrine({
   enregistrement: boolean;
   onEnregistrer: () => void;
   onRetablir: () => void;
+  onRestaurerVersion: (id: number) => Promise<boolean>;
   onMessage: (ton: Ton, texte: string) => void;
   maj: (chemin: readonly (string | number)[], valeur: unknown) => void;
 }) {
   const [onglet, setOnglet] = useState("agence");
   const [urlImage, setUrlImage] = useState("");
   const [envoi, setEnvoi] = useState(false);
+  const [bibliotheque, setBibliotheque] = useState<((url: string) => void) | null>(null);
+  const rapport = useMemo(() => diagnostiquerContenuVitrine(contenu), [contenu]);
 
   function changerTexte(cle: string, valeur: string) {
     maj(["textes", cle], valeur);
   }
 
-  async function envoyerImage(event: ChangeEvent<HTMLInputElement>) {
-    const fichier = event.target.files?.[0];
-    event.target.value = "";
-    if (!fichier) return;
-
+  async function televerserImage(fichier: File): Promise<string | null> {
     setEnvoi(true);
     const donnees = new FormData();
     donnees.set("fichier", fichier);
@@ -1191,15 +1224,32 @@ function EditeurVitrine({
           "rouge",
           typeof resultat?.error === "string" ? resultat.error : "L’image n’a pas été envoyée.",
         );
-        return;
+        return null;
       }
       setUrlImage(resultat.url);
-      onMessage("vert", "Image envoyée. Copiez son URL dans le champ image ou couverture voulu.");
+      return resultat.url;
     } catch {
       onMessage("rouge", "L’envoi de l’image a échoué. Vérifiez la connexion puis réessayez.");
+      return null;
     } finally {
       setEnvoi(false);
     }
+  }
+
+  async function envoyerImage(event: ChangeEvent<HTMLInputElement>) {
+    const fichier = event.target.files?.[0];
+    event.target.value = "";
+    if (!fichier) return;
+    const url = await televerserImage(fichier);
+    if (url) onMessage("vert", "Image envoyée. Copiez son URL dans le champ image ou couverture voulu.");
+  }
+
+  function ouvrirBibliotheque(appliquer: (url: string) => void) {
+    setBibliotheque(() => (url: string) => {
+      appliquer(url);
+      setBibliotheque(null);
+      onMessage("vert", "Image choisie dans la bibliothèque.");
+    });
   }
 
   async function copierUrl() {
@@ -1210,8 +1260,6 @@ function EditeurVitrine({
       onMessage("orange", "La copie automatique est refusée par le navigateur. Sélectionnez et copiez l’URL.");
     }
   }
-
-  const titreHeroValide = contenu.textes.heroTitle.some((ligne) => ligne.texte.trim().length > 0);
 
   const onglets = [
     {
@@ -1422,17 +1470,26 @@ function EditeurVitrine({
       label: "Réalisations",
       content: (
         <div className="stack">
-          <Section titre="Images" description="Envoyez un visuel puis copiez son URL dans une couverture ou une création.">
-            <label className={styles.champ}>
-              <span>Ajouter une image</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                onChange={(event) => void envoyerImage(event)}
-                disabled={envoi}
-              />
-              <small className="muted">JPEG, PNG, WebP ou AVIF, maximum 5 Mo.</small>
-            </label>
+          <Section titre="Images" description="Chaque champ image ci-dessous permet d’envoyer un visuel ou d’en choisir un dans la bibliothèque.">
+            <div className="actions">
+              <label className={styles.boutonFichier}>
+                {envoi ? "Envoi…" : "Ajouter une image"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  onChange={(event) => void envoyerImage(event)}
+                  disabled={envoi}
+                />
+              </label>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => ouvrirBibliotheque((url) => setUrlImage(url))}
+              >
+                Parcourir la bibliothèque
+              </button>
+            </div>
+            <small className="muted">JPEG, PNG, WebP ou AVIF, maximum 5 Mo.</small>
             {envoi ? <span role="status">Envoi de l’image…</span> : null}
             {urlImage ? (
               <div className={styles.urlImage}>
@@ -1468,8 +1525,17 @@ function EditeurVitrine({
                         Retirer l’étude
                       </button>
                     </div>
-                    <Champ libelle="Couverture" valeur={projet.caseStudy.cover} onChange={(valeur) => changer({ caseStudy: { ...projet.caseStudy!, cover: valeur } })} />
-                    <Champ libelle="Texte alternatif de la couverture" valeur={projet.caseStudy.coverAlt} onChange={(valeur) => changer({ caseStudy: { ...projet.caseStudy!, coverAlt: valeur } })} />
+                    <ChampImage
+                      libelle="Couverture"
+                      valeur={projet.caseStudy.cover}
+                      onChange={(valeur) => changer({ caseStudy: { ...projet.caseStudy!, cover: valeur } })}
+                      onTeleverser={televerserImage}
+                      onOuvrirBibliotheque={ouvrirBibliotheque}
+                      onMessage={onMessage}
+                      envoi={envoi}
+                      aide="URL de l’image envoyée, ou chemin local du site."
+                    />
+                    <Champ libelle="Texte alternatif de la couverture" valeur={projet.caseStudy.coverAlt} onChange={(valeur) => changer({ caseStudy: { ...projet.caseStudy!, coverAlt: valeur } })} aide="Décrit l’image pour les lecteurs d’écran et les moteurs de recherche." />
                     <Champ libelle="Introduction" zone valeur={projet.caseStudy.introduction} onChange={(valeur) => changer({ caseStudy: { ...projet.caseStudy!, introduction: valeur } })} />
                     <BlocListe
                       titre="Faits"
@@ -1532,8 +1598,17 @@ function EditeurVitrine({
               <>
                 <Champ libelle="Titre" valeur={creation.titre} onChange={(valeur) => changer({ titre: valeur })} />
                 <Champ libelle="Légende" valeur={creation.legende} onChange={(valeur) => changer({ legende: valeur })} />
-                <Champ libelle="Image" valeur={creation.image ?? ""} onChange={(valeur) => changer({ image: valeur })} aide="URL renvoyée par l’envoi d’image, ou chemin local du site." />
-                <Champ libelle="Texte alternatif" valeur={creation.alt ?? ""} onChange={(valeur) => changer({ alt: valeur })} />
+                <ChampImage
+                  libelle="Image"
+                  valeur={creation.image ?? ""}
+                  onChange={(valeur) => changer({ image: valeur })}
+                  onTeleverser={televerserImage}
+                  onOuvrirBibliotheque={ouvrirBibliotheque}
+                  onMessage={onMessage}
+                  envoi={envoi}
+                  aide="URL renvoyée par l’envoi d’image, ou chemin local du site."
+                />
+                <Champ libelle="Texte alternatif" valeur={creation.alt ?? ""} onChange={(valeur) => changer({ alt: valeur })} aide="Décrit l’image pour les lecteurs d’écran et les moteurs de recherche." />
                 <Champ libelle="Description" zone valeur={creation.description ?? ""} onChange={(valeur) => changer({ description: valeur })} />
                 <Champ libelle="Lien" valeur={creation.lien ?? ""} onChange={(valeur) => changer({ lien: valeur })} />
                 <ListeChaines libelle="Étiquettes" valeurs={creation.tags ?? []} onChange={(tags) => changer({ tags })} />
@@ -1696,6 +1771,88 @@ function EditeurVitrine({
       ),
     },
     {
+      id: "seo",
+      label: "Référencement",
+      content: (
+        <div className="stack">
+          <p className="muted">
+            Ces valeurs composent le titre, la description et l’aperçu de partage de la page
+            d’accueil. Un champ vide garde la valeur par défaut du site ; les pages légales restent
+            hors de cet éditeur.
+          </p>
+          <Section titre="Métadonnées de l’accueil" description="Ce que voient les moteurs de recherche et les réseaux sociaux.">
+            <Champ
+              libelle="Titre de la page"
+              valeur={contenu.seo.title}
+              onChange={(valeur) => maj(["seo", "title"], valeur)}
+              aide="Idéalement moins de 60 caractères."
+            />
+            <Champ
+              libelle="Description"
+              zone
+              valeur={contenu.seo.description}
+              onChange={(valeur) => maj(["seo", "description"], valeur)}
+              aide="Idéalement moins de 160 caractères."
+            />
+            <Champ
+              libelle="Titre de partage"
+              valeur={contenu.seo.ogTitle}
+              onChange={(valeur) => maj(["seo", "ogTitle"], valeur)}
+              aide="Utilisé par les réseaux sociaux quand il est renseigné."
+            />
+            <Champ
+              libelle="Description de partage"
+              zone
+              valeur={contenu.seo.ogDescription}
+              onChange={(valeur) => maj(["seo", "ogDescription"], valeur)}
+            />
+            <ChampImage
+              libelle="Image de partage"
+              valeur={contenu.seo.ogImage}
+              onChange={(valeur) => maj(["seo", "ogImage"], valeur)}
+              onTeleverser={televerserImage}
+              onOuvrirBibliotheque={ouvrirBibliotheque}
+              onMessage={onMessage}
+              envoi={envoi}
+              aide="Chemin local du site (/og-image.jpg) ou URL https. Format paysage conseillé."
+            />
+            <ListeChaines
+              libelle="Mots-clés"
+              valeurs={contenu.seo.keywords}
+              onChange={(keywords) => maj(["seo", "keywords"], keywords)}
+              ajout="Ajouter un mot-clé"
+            />
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={contenu.seo.noindex === true}
+                onChange={(event) => maj(["seo", "noindex"], event.target.checked)}
+              />
+              Demander aux moteurs de recherche de ne pas indexer la page
+            </label>
+          </Section>
+        </div>
+      ),
+    },
+    {
+      id: "controles",
+      label:
+        rapport.compteurs.erreurs > 0
+          ? `Contrôles (${rapport.compteurs.erreurs})`
+          : "Contrôles",
+      content: <ControlesVitrine rapport={rapport} onOuvrirOnglet={setOnglet} />,
+    },
+    {
+      id: "historique",
+      label: "Historique",
+      content: (
+        <HistoriqueVitrine
+          onRestaurer={onRestaurerVersion}
+          enregistrement={enregistrement}
+        />
+      ),
+    },
+    {
       id: "apercu",
       label: "Aperçu",
       content: <ApercuVitrine contenu={contenu} />,
@@ -1722,17 +1879,22 @@ function EditeurVitrine({
         </span>
       </div>
 
-      {titreHeroValide ? null : (
-        <p className="notice warning" role="alert">
-          Le titre du hero est vide : ajoutez au moins une ligne dans l’onglet Hero avant de publier.
+      {rapport.compteurs.erreurs > 0 ? (
+        <p className="notice error" role="alert">
+          La publication est bloquée par {rapport.compteurs.erreurs}{" "}
+          {rapport.compteurs.erreurs === 1 ? "erreur" : "erreurs"}. Ouvrez l’onglet Contrôles pour
+          les corriger.
         </p>
-      )}
+      ) : null}
 
       <Tabs items={onglets} selectedId={onglet} onChange={setOnglet} label="Sections du contenu de la vitrine" />
 
       <div className={styles.pied}>
         <span className="muted">
           {modifie ? "Les modifications restent dans ce navigateur jusqu’à la publication." : "Aucune modification en attente."}
+          {rapport.compteurs.avertissements > 0
+            ? ` ${rapport.compteurs.avertissements} avertissement${rapport.compteurs.avertissements === 1 ? "" : "s"} à relire.`
+            : ""}
         </span>
         <div className="actions">
           <button className="text-button" type="button" disabled={!modifie || enregistrement} onClick={onRetablir}>
@@ -1740,13 +1902,21 @@ function EditeurVitrine({
           </button>
           <button
             type="button"
-            disabled={enregistrement || !modifie || !titreHeroValide}
+            disabled={enregistrement || !modifie || rapport.compteurs.erreurs > 0}
             onClick={onEnregistrer}
           >
             {enregistrement ? "Publication…" : "Enregistrer et publier"}
           </button>
         </div>
       </div>
+
+      {bibliotheque ? (
+        <BibliothequeMedias
+          onChoisir={bibliotheque}
+          onFermer={() => setBibliotheque(null)}
+          onMessage={onMessage}
+        />
+      ) : null}
     </>
   );
 }
@@ -1800,8 +1970,67 @@ export function AdminVitrine() {
 
   const modifie = contenu !== null && JSON.stringify(contenu) !== initial;
 
+  // Un brouillon non publie ne doit pas disparaitre a la fermeture de l'onglet
+  // ni a un rechargement : le navigateur demande confirmation avant de partir.
+  useEffect(() => {
+    if (!modifie) return;
+    function avantFermeture(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", avantFermeture);
+    return () => window.removeEventListener("beforeunload", avantFermeture);
+  }, [modifie]);
+
+  function recharger() {
+    if (
+      modifie &&
+      !window.confirm(
+        "Des modifications ne sont pas publiées. Les abandonner et recharger le contenu publié ?",
+      )
+    ) {
+      return;
+    }
+    void charger();
+  }
+
   function maj(chemin: readonly (string | number)[], valeur: unknown) {
     setContenu((courant) => (courant ? avecChemin(courant, chemin, valeur) : courant));
+  }
+
+  async function restaurerVersion(id: number): Promise<boolean> {
+    setEnregistrement(true);
+    setErreur(null);
+    try {
+      const response = await fetchAvecReauthentification(URL_HISTORIQUE, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const resultat = await response.json().catch(() => null);
+      if (!response.ok || resultat?.ok !== true || !estObjet(resultat?.content)) {
+        setErreur(
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "La version choisie n’a pas pu être restaurée.",
+        );
+        return false;
+      }
+      const normalise = normaliserContenuVitrine(resultat.content);
+      setContenu(normalise);
+      setInitial(JSON.stringify(normalise));
+      setSource("Contenu restauré depuis l’historique");
+      ajouter(
+        "vert",
+        "La version a été restaurée et publiée. Le site public la récupérera sous 30 secondes.",
+      );
+      return true;
+    } catch {
+      setErreur("La restauration a échoué. Vérifiez la connexion avant de réessayer.");
+      return false;
+    } finally {
+      setEnregistrement(false);
+    }
   }
 
   function retablir() {
@@ -1858,7 +2087,7 @@ export function AdminVitrine() {
             <button
               className="ui-bouton-fantome"
               type="button"
-              onClick={() => void charger()}
+              onClick={recharger}
               disabled={chargement || enregistrement}>
               {chargement ? "Lecture…" : "Recharger"}
             </button>
@@ -1894,7 +2123,7 @@ export function AdminVitrine() {
 
       {!chargement && !contenu ? (
         <div className="actions">
-          <button type="button" onClick={() => void charger()}>
+          <button type="button" onClick={recharger}>
             Réessayer
           </button>
         </div>
@@ -1907,6 +2136,7 @@ export function AdminVitrine() {
           enregistrement={enregistrement}
           onEnregistrer={() => void enregistrer()}
           onRetablir={retablir}
+          onRestaurerVersion={restaurerVersion}
           onMessage={ajouter}
           maj={maj}
         />

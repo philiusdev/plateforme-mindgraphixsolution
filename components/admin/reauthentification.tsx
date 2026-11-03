@@ -11,16 +11,14 @@ import {
 import styles from "./reauthentification.module.css";
 
 /**
- * Confirmation recente demandee par les routes sensibles.
+ * Code de sécurité ou confirmation renforcée demandés par les routes mutantes.
  *
  * ---------------------------------------------------------------------------
  * LE PROBLEME QUE CE DIALOGUE RESOUT
  * ---------------------------------------------------------------------------
- * Le serveur refuse certaines mutations avec `428 AUTH_RECENTE_REQUISE` quand
- * le cookie signe pose a la connexion par code a plus de cinq minutes. Sans ce
- * dialogue, l'administrateur lisait « action non effectuee » et devait se
- * deconnecter pour retrouver le formulaire de code — au milieu d'un travail
- * qu'il n'avait pas termine.
+ * Les opérations courantes demandent le code personnel. Le serveur demande
+ * aussi un nouveau code e-mail pour les opérations critiques, puis le rejeu
+ * réclame le code personnel. Le code e-mail reste valable cinq minutes.
  *
  * ---------------------------------------------------------------------------
  * POURQUOI UN DEMANDEUR DE MODULE, ET NON UN CONTEXTE REACT
@@ -32,10 +30,7 @@ import styles from "./reauthentification.module.css";
  * appelants peuvent invoquer sans connaitre l'arbre React ; un seul dialogue
  * est monte, et il repond a tous.
  *
- * Le dialogue ne fait rien de secret lui-meme : il envoie le code par le meme
- * chemin que la connexion (`/api/admin/connexion`) et le fait verifier par la
- * meme route (`/api/admin/session`), qui pose le cookie httpOnly. Aucun jeton
- * n'est lu ni stocke par le navigateur.
+ * Aucun jeton de session n'est lu ni stocké par le navigateur.
  */
 
 type Resolveur = (confirme: boolean) => void;
@@ -244,7 +239,7 @@ export function DialogueReauthentification({ email }: { email: string }) {
       const reponse = await fetch("/api/admin/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, token: valeur }),
+        body: JSON.stringify({ email, token: valeur, step_up: true }),
       });
       const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
       if (!reponse.ok) {
@@ -271,7 +266,7 @@ export function DialogueReauthentification({ email }: { email: string }) {
       <div className={styles.boite}>
         <h2 id="reauthentification-titre">Confirmer votre identité</h2>
         <p className={styles.texte}>
-          Cette action est sensible. Confirmez-la avec le code à 8 chiffres envoyé à{" "}
+          Cette action critique nécessite une nouvelle confirmation par e-mail. Saisissez le code à 8 chiffres envoyé à{" "}
           <strong>{email || "votre adresse"}</strong>.
         </p>
         {info && !erreur && <p className={styles.info} role="status">{info}</p>}
@@ -314,7 +309,7 @@ export function DialogueReauthentification({ email }: { email: string }) {
             </button>
           </div>
         </form>
-        <p className={styles.note}>La confirmation reste valable cinq minutes.</p>
+        <p className={styles.note}>Après cette vérification, le terminal vous demandera votre code personnel. La confirmation e-mail reste valable cinq minutes.</p>
       </div>
     </div>
   );
@@ -398,7 +393,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           evenement.preventDefault();
           if (mode === "saisir") {
             if (!/^[\x21-\x7e]{8}$/.test(phrase)) {
-              setErreur("Saisissez les 8 caractères de votre code personnel ou du code maître.");
+              setErreur("Saisissez les 8 caractères de votre code personnel. Le code maître est réservé aux actions critiques confirmées par e-mail.");
               return;
             }
             fermer(phrase);
@@ -436,7 +431,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               ? ownerAccount
                 ? "Ce code maître de 8 caractères sera accepté pour les actions sensibles de tous les administrateurs, en plus de leur code personnel. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
                 : "Ce code personnel de 8 caractères protège les actions sensibles. Le code maître de Philippe est aussi accepté. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
-              : "Saisissez votre code personnel ou le code maître de Philippe (8 caractères) pour autoriser cette action sensible."}
+              : "Saisissez votre code personnel de 8 caractères. Le code maître de Philippe est accepté uniquement après confirmation par e-mail pour une action critique."}
         </p>
         <div className={styles.ecranSecurite}>
           <div className={styles.ecranEntete}>

@@ -27,7 +27,7 @@ test("la lecture du code exige development.view et github.view", () => {
 
 test("les ecritures exigent une confirmation recente", () => {
   assert.equal(
-    (routeCode.match(/exigerReauthentification\(request, authorization\.email\)/g) ?? []).length,
+    (routeCode.match(/exigerCodePersonnel\(request, authorization\.email\)/g) ?? []).length,
     2,
   );
 });
