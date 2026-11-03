@@ -38,6 +38,7 @@ export async function GET(request: Request) {
     taille: number;
     modifie: string | null;
   }[] = [];
+  let dossiersIllisibles = 0;
 
   for (const date of datesMedias(jours)) {
     const { data, error } = await admin.storage
@@ -47,8 +48,15 @@ export async function GET(request: Request) {
         sortBy: { column: "created_at", order: "desc" },
       });
     if (error) {
-      console.error("[mgs-vitrine-admin] Bibliothèque d’images illisible.", error.message);
-      return reponseErreur("La bibliothèque d’images est momentanément indisponible.", 503);
+      // Un dossier absent ou illisible ne doit pas vider l'ecran : les autres
+      // journees restent consultables et l'envoi d'une nouvelle image marche
+      // toujours. La reponse signale seulement que la liste est partielle.
+      console.error("[mgs-vitrine-admin] Dossier d’images illisible.", {
+        date,
+        erreur: error.message,
+      });
+      dossiersIllisibles += 1;
+      continue;
     }
 
     for (const objet of data ?? []) {
@@ -71,7 +79,7 @@ export async function GET(request: Request) {
     if (medias.length === MEDIAS_MAX) break;
   }
 
-  return NextResponse.json({ medias }, {
+  return NextResponse.json({ medias, partiel: dossiersIllisibles > 0 }, {
     headers: { "cache-control": "no-store, private" },
   });
 }
