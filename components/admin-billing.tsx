@@ -830,8 +830,6 @@ export function AdminBillingPanel({
   const abonnements = billing.abonnements;
   const actifs = abonnements.filter((a) => ACTIF.has(a.status));
   const enRetard = abonnements.filter((a) => EN_RETARD.has(a.status));
-  const abonnesIds = new Set(abonnements.map((a) => a.tenant_id));
-  const sansAbonnement = espaces.filter((e) => !abonnesIds.has(e.id));
 
   // L'offre choisie est-elle encore au catalogue ? Le selecteur ne propose que
   // les offres actives, mais le choix reste memorise d'un formulaire a l'autre :
@@ -1076,40 +1074,6 @@ export function AdminBillingPanel({
           />
           </SuiviDossiers>
         )}
-
-        {sansAbonnement.length > 0 ? (
-          <div className="tenant-list">
-            <h3>Espaces sans abonnement</h3>
-            <p className="muted">
-              {sansAbonnement.length} espace(s) n’ont pas d’offre en cours : ils
-              restent accessibles tant que le réglage « coupure d’accès » est
-              désactivé.
-            </p>
-            <div className="tenant-list">
-              {sansAbonnement.map((e) => (
-                <div className="tenant-row" key={e.id}>
-                  <span>
-                    <strong>{e.name}</strong>
-                    <small>Sans offre</small>
-                  </span>
-                  <span className="muted-badge">Aucun abonnement</span>
-                  {peutGerer ? (
-                    <button
-                      className="text-button"
-                      disabled={busy}
-                      onClick={() => {
-                        choisirEspace(e.id, e.name);
-                        setAmene(true);
-                      }}
-                    >
-                      Abonner
-                    </button>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
       </article>
 
       <div className="panel-grid">

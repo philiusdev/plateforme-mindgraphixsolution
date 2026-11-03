@@ -20,6 +20,12 @@ test("les formulaires d’abonnement et de facture partagent la recherche pagin�
   assert.match(panneau, /nom ou identifiant/);
 });
 
+test("les espaces sans abonnement ne sont pas répétés en liste sous les abonnements", () => {
+  assert.doesNotMatch(panneau, /Espaces sans abonnement/);
+  assert.doesNotMatch(panneau, /sansAbonnement\.map/);
+  assert.match(panneau, /Recherche sur tous les espaces par nom ou identifiant/);
+});
+
 test("la recherche du sélecteur est filtrée et bornée en base par page", () => {
   const debut = routeAgence.indexOf("async function lireEspaces(");
   const fin = routeAgence.indexOf("\n}", debut) + 2;
