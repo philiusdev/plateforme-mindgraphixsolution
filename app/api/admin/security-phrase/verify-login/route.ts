@@ -100,8 +100,9 @@ export async function POST(request: Request) {
     return erreur("La vérification de sécurité est indisponible.", 503);
   }
   if (
-    verrou?.locked_at ||
-    (typeof verrou?.locked_until === "string" && Date.parse(verrou.locked_until) > Date.now())
+    email !== ADMIN_PROPRIETAIRE_EMAIL &&
+    (verrou?.locked_at ||
+      (typeof verrou?.locked_until === "string" && Date.parse(verrou.locked_until) > Date.now()))
   ) {
     return erreur(
       "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.",
@@ -153,9 +154,10 @@ export async function POST(request: Request) {
       return erreur("Le verrouillage de sécurité est temporairement indisponible.", 503);
     }
     if (
-      typeof verrouCree === "string" ||
-      etatApresEchec.locked_at ||
-      etatApresEchec.failed_attempts >= 3
+      email !== ADMIN_PROPRIETAIRE_EMAIL &&
+      (typeof verrouCree === "string" ||
+        etatApresEchec.locked_at ||
+        etatApresEchec.failed_attempts >= 3)
     ) {
       return erreur(
         "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.",
@@ -174,7 +176,7 @@ export async function POST(request: Request) {
     console.error("[mgs-admin-login-security] Réinitialisation des tentatives impossible.", erreurTentatives.code);
     return erreur("La vérification de sécurité est indisponible.", 503);
   }
-  if (reinitialise !== true) {
+  if (reinitialise !== true && email !== ADMIN_PROPRIETAIRE_EMAIL) {
     return erreur(
       "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.",
       423,
