@@ -17,6 +17,7 @@ import {
   consommerLimiteConnexion,
   empreinteIpRequete,
   reinitialiserLimiteConnexion,
+  reponseLimiteConnexionIndisponible,
   reponseLimiteConnexion,
 } from "./admin-rate-limit.ts";
 import { journaliserAction } from "./admin-journal.ts";
@@ -140,8 +141,10 @@ async function exigerCodeSecurite(
     );
   }
 
-  if (proprietaire && !(await consommerLimiteConnexion("verification", request, adresse))) {
-    return reponseLimiteConnexion();
+  if (proprietaire) {
+    const limite = await consommerLimiteConnexion("verification", request, adresse);
+    if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
+    if (limite === "limitee") return reponseLimiteConnexion();
   }
 
   let phrase: string;
