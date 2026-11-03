@@ -10,7 +10,7 @@ import styles from "./accueil.module.css";
 import type { Facturation } from "../admin-billing";
 import { nombre } from "./affichage";
 import { SantePlateforme } from "./sante-plateforme";
-import { EnTeteConsole, GrilleKpi, KpiConsole } from "./console-ui";
+import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole, classesConsole } from "./console-ui";
 import type { Mesures, Tab } from "./contrat";
 
 type EntreeJournal = {
@@ -181,75 +181,69 @@ export function AccueilConsole({
       : `${sitesInjoignables && sitesInjoignables > 0 ? `${sitesInjoignables} site(s) injoignable(s). ` : "Tous les sites mesurés répondent. "}${ticketsOuverts && ticketsOuverts > 0 ? `${ticketsOuverts} ticket(s) ouvert(s) à traiter.` : "Aucun ticket en attente."}`;
 
   return (
-    <section className={styles.accueil} aria-label="Vue d’ensemble">
-      <EnTeteConsole
-        surtitre="Console · Accueil"
-        titre="Vue d’ensemble"
-        description="L’état de la plateforme, les priorités du jour et les raccourcis vers les espaces de travail."
-      />
-      <GrilleKpi auto>
-        <KpiConsole
-          icone="espaces"
-          ton="bleu"
-          libelle="Espaces actifs"
-          valeur={mesures?.active_tenants === null || mesures?.active_tenants === undefined ? "—" : nombre(mesures.active_tenants)}
-          note="clients en service"
+    <section className={`${classesConsole.conteneur} ${styles.accueil}`} aria-label="Vue d’ensemble">
+      <div className={styles.enteteAccueil}>
+        <EnTeteConsole
+          surtitre="Console · Accueil"
+          titre="Vue d’ensemble"
+          description="L’état de la plateforme, les priorités du jour et les raccourcis vers les espaces de travail."
         />
-        <KpiConsole
-          icone="sites"
-          ton="vert"
-          libelle="Sites en ligne"
-          valeur={mesures?.live_sites === null || mesures?.live_sites === undefined ? "—" : nombre(mesures.live_sites)}
-          note={mesures?.total_sites === null || mesures?.total_sites === undefined ? "total indisponible" : `sur ${nombre(mesures.total_sites)} site(s)`}
-        />
-        <KpiConsole
-          icone="alerte"
-          ton={sitesInjoignables ? "orange" : "neutre"}
-          libelle="Sites injoignables"
-          valeur={sitesInjoignables === null ? "—" : nombre(sitesInjoignables)}
-          note="mesure de disponibilité"
-        />
-        <KpiConsole
-          icone="ticket"
-          ton={ticketsOuverts ? "orange" : "vert"}
-          libelle="Tickets ouverts"
-          valeur={ticketsOuverts === null ? "—" : nombre(ticketsOuverts)}
-          note="file support"
-        />
-        <KpiConsole
-          icone="facture"
-          ton={facturesImpayees ? "rouge" : "neutre"}
-          libelle="Factures impayées"
-          valeur={impayesLibelle}
-          note="sur toute la base"
-        />
-      </GrilleKpi>
-      {/* Bannière de santé globale de la plateforme */}
-      <div className={styles.banniereSante}>
-        <div className={styles.santeScoreBox}>
-          <span className={styles.santePourcentage}>{scoreSante === null ? "—" : `${scoreSante}%`}</span>
-          <span className={styles.santeLibelle}>Santé</span>
-        </div>
-        <div className={styles.santeDetails}>
-          <p className={styles.santeTitre}>{santeTitre}</p>
-          <p className={styles.santeDescription}>{santeDescription}</p>
-        </div>
-        {onExporterRapport && (
+        <GrilleKpi>
+          <KpiConsole
+            icone="espaces"
+            ton="bleu"
+            libelle="Espaces actifs"
+            valeur={mesures?.active_tenants === null || mesures?.active_tenants === undefined ? "—" : nombre(mesures.active_tenants)}
+            note="clients en service"
+          />
+          <KpiConsole
+            icone="sites"
+            ton={sitesInjoignables ? "orange" : "vert"}
+            libelle="Sites en ligne"
+            valeur={mesures?.live_sites === null || mesures?.live_sites === undefined ? "—" : nombre(mesures.live_sites)}
+            note={sitesInjoignables === null
+              ? "disponibilité indisponible"
+              : `${nombre(sitesInjoignables)} injoignable(s) · ${mesures?.total_sites === null || mesures?.total_sites === undefined ? "total indisponible" : `${nombre(mesures.total_sites)} site(s) au total`}`}
+          />
+          <KpiConsole
+            icone="ticket"
+            ton={ticketsOuverts ? "orange" : "vert"}
+            libelle="Tickets ouverts"
+            valeur={ticketsOuverts === null ? "—" : nombre(ticketsOuverts)}
+            note="file support"
+          />
+          <KpiConsole
+            icone="facture"
+            ton={facturesImpayees ? "rouge" : "neutre"}
+            libelle="Factures impayées"
+            valeur={impayesLibelle}
+            note="sur toute la base"
+          />
+        </GrilleKpi>
+      </div>
+
+      <PanneauConsole
+        titre={santeTitre}
+        description="État de la plateforme"
+        actions={onExporterRapport && (
           <button
-            className="button-secondary"
+            className={classesConsole.boutonSecondaire}
             type="button"
             onClick={onExporterRapport}
             title="Télécharger l'instantané de santé de la plateforme au format JSON">
             Rapport complet (JSON)
           </button>
-        )}
-      </div>
-
-      {/* Raccourcis d'actions immédiates */}
-      <section className={styles.actionsRapides} aria-label="Actions rapides">
-        <div className={styles.titreActionsRapides}>
-          <p className="eyebrow">ACTIONS IMMÉDIATES</p>
+        )}>
+        <div className={styles.banniereSante}>
+          <div className={styles.santeScoreBox}>
+            <span className={styles.santePourcentage}>{scoreSante === null ? "—" : `${scoreSante}%`}</span>
+            <span className={styles.santeLibelle}>Santé</span>
+          </div>
+          <p className={styles.santeDescription}>{santeDescription}</p>
         </div>
+      </PanneauConsole>
+
+      <PanneauConsole titre="Actions rapides" description="Accès direct aux espaces de travail">
         <div className={styles.grilleActionsRapides}>
           {voirSites && (
             <button
@@ -312,7 +306,7 @@ export function AccueilConsole({
             </button>
           )}
         </div>
-      </section>
+      </PanneauConsole>
 
       {derniereActualisation && (
         <p className="muted" style={{ fontSize: 12, margin: "0 0 8px" }} role="status" aria-live="polite">
@@ -321,13 +315,7 @@ export function AccueilConsole({
       )}
       <div className={styles.panneaux}>
         {(voirSites || voirSupport || voirFacturation) && (
-          <section className={styles.panneau} aria-labelledby="titre-a-traiter">
-            <div className={styles.entetePanneau}>
-              <div>
-                <p className="eyebrow">PRIORITÉS</p>
-                <h3 id="titre-a-traiter">À traiter</h3>
-              </div>
-            </div>
+          <PanneauConsole titre="À traiter" description="Alertes et éléments nécessitant votre attention">
             <ul className={styles.actions}>
               {voirSites && sitesInjoignables === null && (
                 <li>
@@ -375,18 +363,14 @@ export function AccueilConsole({
                 <li><span>Aucune facture impayée.</span></li>
               )}
             </ul>
-          </section>
+          </PanneauConsole>
         )}
 
         {voirJournal && (
-          <section className={styles.panneau} aria-labelledby="titre-activite">
-            <div className={styles.entetePanneau}>
-              <div>
-                <p className="eyebrow">DERNIÈRES ACTIONS</p>
-                <h3 id="titre-activite">Activité récente</h3>
-              </div>
-              <button type="button" onClick={() => onNaviguer("journal")}>Ouvrir le journal</button>
-            </div>
+          <PanneauConsole
+            titre="Activité récente"
+            description="Dernières actions de la plateforme"
+            actions={<button className={classesConsole.boutonSecondaire} type="button" onClick={() => onNaviguer("journal")}>Ouvrir le journal</button>}>
             {erreurJournal ? (
               <div className={styles.etatErreur} role="alert">
                 <p>Le journal est momentanément indisponible.</p>
@@ -407,7 +391,7 @@ export function AccueilConsole({
             ) : (
               <EtatVide titre="Aucune activité enregistrée." description="Les actions récentes apparaîtront ici." />
             )}
-          </section>
+          </PanneauConsole>
         )}
       </div>
 
