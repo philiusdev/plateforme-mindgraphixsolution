@@ -279,6 +279,7 @@ export function EditeurCode({
   const [listeFichiersCoupee, setListeFichiersCoupee] = useState(false);
   const [chargementFichiers, setChargementFichiers] = useState(false);
   const [paletteOuverte, setPaletteOuverte] = useState(false);
+  const [typePalette, setTypePalette] = useState<"fichiers" | "commandes">("fichiers");
   const [rechercheRapide, setRechercheRapide] = useState("");
   const [resultatActif, setResultatActif] = useState(0);
   const [dialogueNouveauFichier, setDialogueNouveauFichier] = useState(false);
@@ -312,6 +313,15 @@ export function EditeurCode({
   const vueEditeurRef = useRef<EditorView | null>(null);
   const corpsRef = useRef<HTMLDivElement>(null);
   const focusAvantOuvertureRef = useRef<HTMLElement | null>(null);
+  const ouverturesFichierRef = useRef(new Map<string, AbortController>());
+  const generationBrancheRef = useRef(0);
+
+  function annulerOuverturesFichier() {
+    generationBrancheRef.current += 1;
+    for (const controleur of ouverturesFichierRef.current.values()) controleur.abort();
+    ouverturesFichierRef.current.clear();
+    setChargement(false);
+  }
 
   const fichierOuvert = onglets.find((onglet) => onglet.path === ongletActif) ?? null;
   const ongletsModifies = onglets.filter((onglet) => onglet.nouveau || onglet.content !== onglet.originalContent);
@@ -325,6 +335,12 @@ export function EditeurCode({
   useEffect(() => {
     modifieRef.current = modifie;
   }, [modifie]);
+
+  useEffect(() => () => {
+    generationBrancheRef.current += 1;
+    for (const controleur of ouverturesFichierRef.current.values()) controleur.abort();
+    ouverturesFichierRef.current.clear();
+  }, []);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -460,6 +476,7 @@ export function EditeurCode({
         ) {
           const brancheParDefaut = payload.default_branch;
           if (typeof brancheParDefaut === "string" && brancheParDefaut && !modifieRef.current) {
+            annulerOuverturesFichier();
             setOnglets([]);
             setOngletActif(null);
             setContenu(null);
@@ -630,25 +647,34 @@ export function EditeurCode({
       setChemin(dossierParent);
       return;
     }
+    const brancheOuverture = branche;
+    if (!brancheOuverture) return;
     if (onglets.length >= ONGLET_MAX) {
       setErreur(`Fermez un onglet avant d’en ouvrir un autre (maximum : ${ONGLET_MAX} fichiers).`);
       return;
     }
+    const cleOuverture = JSON.stringify([brancheOuverture, path]);
+    if (ouverturesFichierRef.current.has(cleOuverture)) return;
+    const generationOuverture = generationBrancheRef.current;
+    const controleur = new AbortController();
+    ouverturesFichierRef.current.set(cleOuverture, controleur);
     setChargement(true);
     setErreur(null);
     try {
       const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
-      url.searchParams.set("branch", branche ?? "");
+      url.searchParams.set("branch", brancheOuverture);
       url.searchParams.set("path", path);
       const response = await fetch(url, {
         cache: "no-store",
         credentials: "same-origin",
+        signal: controleur.signal,
       });
       const payload = await lireJson<ContenuDepot>(response);
       if (!response.ok) throw new Error(messageErreur(payload, "Ce fichier du dépôt est indisponible."));
       if (!payload || !("kind" in payload) || payload.kind !== "file") {
         throw new Error("GitHub n’a pas renvoyé un fichier texte consultable.");
       }
+      if (controleur.signal.aborted || generationOuverture !== generationBrancheRef.current) return;
       const nouveauOnglet: OngletFichier = {
         path: payload.path,
         content: payload.content,
@@ -665,15 +691,22 @@ export function EditeurCode({
       setChemin(dossierParent);
       setSucces(null);
     } catch (cause) {
+      if (controleur.signal.aborted || (cause instanceof DOMException && cause.name === "AbortError")) return;
       setErreur(cause instanceof Error ? cause.message : "Ce fichier du dépôt est indisponible.");
     } finally {
-      setChargement(false);
+      if (ouverturesFichierRef.current.get(cleOuverture) === controleur) {
+        ouverturesFichierRef.current.delete(cleOuverture);
+      }
+      if (generationOuverture === generationBrancheRef.current) {
+        setChargement(ouverturesFichierRef.current.size > 0);
+      }
     }
   }
 
   function changerDeBranche(nouvelle: string) {
     if (nouvelle === branche) return;
     if (modifie && !window.confirm("Les modifications non enregistrées seront perdues. Continuer ?")) return;
+    annulerOuverturesFichier();
     setOnglets([]);
     setOngletActif(null);
     setRepliRacine(false);
@@ -750,6 +783,7 @@ export function EditeurCode({
   async function creerBranche() {
     if (!canEdit || creationBranche) return;
     if (modifie && !window.confirm("Créer une branche et fermer les fichiers modifiés sans les enregistrer ?")) return;
+    annulerOuverturesFichier();
     setCreationBranche(true);
     setErreur(null);
     setSucces(null);
@@ -766,6 +800,7 @@ export function EditeurCode({
       }
       const donnees = await chargerIntegrations();
       setIntegrations(donnees);
+      annulerOuverturesFichier();
       setOnglets([]);
       setOngletActif(null);
       setRepliRacine(false);
@@ -1016,6 +1051,9 @@ export function EditeurCode({
         event.preventDefault();
         if (event.shiftKey) void enregistrerTous();
         else void enregistrer();
+      } else if (touche === "p" && event.shiftKey) {
+        event.preventDefault();
+        ouvrirPalette("commandes");
       } else if (touche === "p" && !event.shiftKey) {
         event.preventDefault();
         ouvrirPalette();
@@ -1090,6 +1128,26 @@ export function EditeurCode({
     return resultat;
   }, [cheminFichierOuvert, retourALaLigne]);
 
+  const commandesEditeur = [
+    { nom: "Ouvrir un fichier", groupe: "Navigation", raccourci: "Ctrl+P", disponible: true, executer: () => ouvrirPalette("fichiers") },
+    { nom: "Nouveau fichier", groupe: "Fichier", raccourci: "", disponible: peutModifier, executer: ouvrirDialogueNouveauFichier },
+    { nom: "Enregistrer le fichier", groupe: "Fichier", raccourci: "Ctrl+S", disponible: peutModifier && fichierModifie, executer: () => void enregistrer() },
+    { nom: "Tout enregistrer", groupe: "Fichier", raccourci: "Ctrl+Maj+S", disponible: peutModifier && ongletsModifies.length > 0, executer: () => void enregistrerTous() },
+    { nom: "Rechercher / remplacer", groupe: "Édition", raccourci: "Ctrl+F", disponible: Boolean(fichierOuvert), executer: () => { if (vueEditeurRef.current) openSearchPanel(vueEditeurRef.current); } },
+    { nom: "Aller à une ligne", groupe: "Navigation", raccourci: "Ctrl+G", disponible: Boolean(fichierOuvert), executer: allerALigne },
+    { nom: retourALaLigne ? "Désactiver le retour à la ligne" : "Activer le retour à la ligne", groupe: "Affichage", raccourci: "Alt+Z", disponible: true, executer: () => setRetourALaLigne((active) => !active) },
+    { nom: "Augmenter la taille du texte", groupe: "Affichage", raccourci: "Ctrl++", disponible: taillePolice < 22, executer: () => ajusterTaillePolice(1) },
+    { nom: "Réduire la taille du texte", groupe: "Affichage", raccourci: "Ctrl+-", disponible: taillePolice > 11, executer: () => ajusterTaillePolice(-1) },
+    { nom: "Fermer l’onglet actif", groupe: "Fichier", raccourci: "Ctrl+W", disponible: Boolean(ongletActif), executer: () => { if (ongletActif) fermerOnglet(ongletActif); } },
+    { nom: "Créer une pull request", groupe: "GitHub", raccourci: "", disponible: canEdit && Boolean(branche) && !surBranchePrincipale, executer: () => void creerPullRequest() },
+  ];
+  const resultatsCommandes = commandesEditeur
+    .flatMap((commande) => {
+      const score = scoreChemin(`${commande.nom} ${commande.groupe}`, rechercheRapide);
+      return score === null ? [] : [{ ...commande, score }];
+    })
+    .sort((a, b) => a.score - b.score || a.nom.localeCompare(b.nom, "fr-FR"))
+    .slice(0, RESULTATS_RECHERCHE_MAX);
   const resultatsRapides = useMemo(() => [...new Set([
     ...fichiersDepot,
     ...onglets.map((onglet) => onglet.path),
@@ -1098,10 +1156,26 @@ export function EditeurCode({
     .filter((item): item is { path: string; score: number } => item.score !== null)
     .sort((a, b) => a.score - b.score || a.path.localeCompare(b.path))
     .slice(0, RESULTATS_RECHERCHE_MAX), [fichiersDepot, onglets, rechercheRapide]);
+  const nombreResultatsPalette = typePalette === "commandes"
+    ? resultatsCommandes.length
+    : resultatsRapides.length;
   function ouvrirResultatRapide(path: string) {
     setPaletteOuverte(false);
     setRechercheRapide("");
     void ouvrirFichier(path);
+  }
+
+  function executerCommandeRapide(index: number) {
+    const commande = resultatsCommandes[index];
+    if (!commande?.disponible) return;
+    setPaletteOuverte(false);
+    setRechercheRapide("");
+    commande.executer();
+  }
+
+  function ouvrirResultatPalette(index: number) {
+    if (typePalette === "commandes") executerCommandeRapide(index);
+    else if (resultatsRapides[index]) ouvrirResultatRapide(resultatsRapides[index].path);
   }
 
   function developperDossiers(path: string) {
@@ -1161,9 +1235,10 @@ export function EditeurCode({
     });
   }
 
-  function ouvrirPalette() {
+  function ouvrirPalette(type: "fichiers" | "commandes" = "fichiers") {
     setRechercheRapide("");
     setResultatActif(0);
+    setTypePalette(type);
     setPaletteOuverte(true);
   }
 
@@ -1250,8 +1325,17 @@ export function EditeurCode({
               ? "La branche principale est protégée : créez une branche pour modifier."
               : "Les commits restent sur la branche de développement ; la production n’est jamais modifiée ici."}
           </span>
-          <button type="button" onClick={ouvrirPalette} disabled={chargementFichiers}>
-            Ouvrir un fichier
+          {chargement && (
+            <span className={styles.chargement} role="status" aria-live="polite">
+              <span className={styles.indicateurChargement} aria-hidden="true" />
+              Chargement…
+            </span>
+          )}
+          <button type="button" onClick={() => ouvrirPalette()} disabled={chargementFichiers}>
+            Ouvrir un fichier <kbd>Ctrl+P</kbd>
+          </button>
+          <button type="button" onClick={() => ouvrirPalette("commandes")}>
+            Commandes <kbd>Ctrl+Maj+P</kbd>
           </button>
           <span className={styles.etatApercu} role="status" aria-live="polite">
             {surveillanceApercu && !deploiementApercu
@@ -1303,7 +1387,12 @@ export function EditeurCode({
                 </button>
               ))}
             </nav>
-            {chargement && !contenu && <p className={styles.vide}>Chargement…</p>}
+            {chargement && !contenu && (
+              <p className={`${styles.vide} ${styles.chargement}`} role="status" aria-live="polite">
+                <span className={styles.indicateurChargement} aria-hidden="true" />
+                Chargement des fichiers…
+              </p>
+            )}
             {(contenu?.kind === "directory" || fichiersDepot.length > 0) && (
               <ul className={styles.liste}>
                 {rendreEntrees(arbreFichiers, 0)}
@@ -1519,6 +1608,7 @@ export function EditeurCode({
                     type="button"
                     onClick={() => void enregistrer()}
                     disabled={!peutModifier || !fichierModifie || fichierOuvert.secretsMasked > 0 || enregistrement || enregistrementTout}>
+                    {enregistrement && <span className={`${styles.indicateurChargement} ${styles.indicateurChargementPetit}`} aria-hidden="true" />}
                     {enregistrement ? "Enregistrement…" : "Enregistrer"}
                   </button>
                   <button
@@ -1526,6 +1616,7 @@ export function EditeurCode({
                     className={styles.boutonSecondaire}
                     onClick={() => void enregistrerTous()}
                     disabled={!peutModifier || ongletsModifies.length === 0 || ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX || enregistrement || enregistrementTout}>
+                    {enregistrementTout && <span className={`${styles.indicateurChargement} ${styles.indicateurChargementPetit}`} aria-hidden="true" />}
                     {enregistrementTout
                       ? "Enregistrement…"
                       : `Tout enregistrer (${ongletsModifies.length})`}
@@ -1617,7 +1708,7 @@ export function EditeurCode({
         <div className={styles.voilePalette} onMouseDown={(event) => {
           if (event.target === event.currentTarget) setPaletteOuverte(false);
         }}>
-          <section className={styles.palette} aria-label="Ouvrir un fichier">
+          <section className={styles.palette} aria-label={typePalette === "commandes" ? "Palette de commandes" : "Ouvrir un fichier"}>
             <input
               ref={rechercheRapideRef}
               type="search"
@@ -1627,49 +1718,79 @@ export function EditeurCode({
                 setResultatActif(0);
               }}
               onKeyDown={(event) => {
-                if (event.key === "ArrowDown" && resultatsRapides.length) {
+                if (event.key === "ArrowDown" && nombreResultatsPalette) {
                   event.preventDefault();
-                  setResultatActif((index) => (index + 1) % resultatsRapides.length);
-                } else if (event.key === "ArrowUp" && resultatsRapides.length) {
+                  setResultatActif((index) => (index + 1) % nombreResultatsPalette);
+                } else if (event.key === "ArrowUp" && nombreResultatsPalette) {
                   event.preventDefault();
-                  setResultatActif((index) => (index - 1 + resultatsRapides.length) % resultatsRapides.length);
-                } else if (event.key === "Enter" && resultatsRapides[resultatActif]) {
+                  setResultatActif((index) => (index - 1 + nombreResultatsPalette) % nombreResultatsPalette);
+                } else if (event.key === "Enter" && nombreResultatsPalette) {
                   event.preventDefault();
-                  ouvrirResultatRapide(resultatsRapides[resultatActif].path);
+                  ouvrirResultatPalette(resultatActif);
                 } else if (event.key === "Escape") {
                   event.preventDefault();
                   setPaletteOuverte(false);
                 }
               }}
-              placeholder="Nom du fichier…"
-              aria-label="Chercher un fichier dans le dépôt"
-              aria-controls="liste-resultats-fichiers"
-              aria-activedescendant={resultatsRapides[resultatActif] ? `fichier-rapide-${resultatActif}` : undefined}
+              placeholder={typePalette === "commandes" ? "Rechercher une commande…" : "Nom du fichier…"}
+              aria-label={typePalette === "commandes" ? "Rechercher une commande" : "Chercher un fichier dans le dépôt"}
+              aria-controls={typePalette === "commandes" ? "liste-commandes-editeur" : "liste-resultats-fichiers"}
+              aria-activedescendant={nombreResultatsPalette
+                ? `${typePalette === "commandes" ? "commande-editeur" : "fichier-rapide"}-${resultatActif}`
+                : undefined}
             />
-            <ul id="liste-resultats-fichiers" className={styles.resultatsRapides} role="listbox">
-              {resultatsRapides.map(({ path }, index) => (
-                <li key={path}>
-                  <button
-                    id={`fichier-rapide-${index}`}
-                    type="button"
-                    role="option"
-                    aria-selected={index === resultatActif}
-                    data-actif={index === resultatActif ? "true" : undefined}
-                    onMouseEnter={() => setResultatActif(index)}
-                    onClick={() => ouvrirResultatRapide(path)}>
-                    <strong>{nomCourt(path)}</strong>
-                    <span>{path}</span>
-                  </button>
-                </li>
-              ))}
-              {chargementFichiers && <li className={styles.vide}>Chargement des fichiers…</li>}
-              {!chargementFichiers && resultatsRapides.length === 0 && (
-                <li className={styles.vide}>
-                  {fichiersDepot.length === 0 ? "Aucun fichier disponible." : "Aucun fichier correspondant."}
-                </li>
-              )}
-            </ul>
-            {listeFichiersCoupee && (
+            {typePalette === "commandes" ? (
+              <ul id="liste-commandes-editeur" className={styles.resultatsRapides} role="listbox">
+                {resultatsCommandes.map((commande, index) => (
+                  <li key={commande.nom}>
+                    <button
+                      id={`commande-editeur-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={index === resultatActif}
+                      aria-disabled={!commande.disponible}
+                      data-actif={index === resultatActif ? "true" : undefined}
+                      onMouseEnter={() => setResultatActif(index)}
+                      onClick={() => executerCommandeRapide(index)}
+                      disabled={!commande.disponible}>
+                      <strong>{commande.nom}</strong>
+                      <span>{commande.groupe}{commande.raccourci ? ` · ${commande.raccourci}` : ""}</span>
+                    </button>
+                  </li>
+                ))}
+                {resultatsCommandes.length === 0 && <li className={styles.vide}>Aucune commande correspondante.</li>}
+              </ul>
+            ) : (
+              <ul id="liste-resultats-fichiers" className={styles.resultatsRapides} role="listbox">
+                {resultatsRapides.map(({ path }, index) => (
+                  <li key={path}>
+                    <button
+                      id={`fichier-rapide-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={index === resultatActif}
+                      data-actif={index === resultatActif ? "true" : undefined}
+                      onMouseEnter={() => setResultatActif(index)}
+                      onClick={() => ouvrirResultatRapide(path)}>
+                      <strong>{nomCourt(path)}</strong>
+                      <span>{path}</span>
+                    </button>
+                  </li>
+                ))}
+                {chargementFichiers && (
+                  <li className={`${styles.vide} ${styles.chargement}`} role="status" aria-live="polite">
+                    <span className={`${styles.indicateurChargement} ${styles.indicateurChargementPetit}`} aria-hidden="true" />
+                    Chargement des fichiers…
+                  </li>
+                )}
+                {!chargementFichiers && resultatsRapides.length === 0 && (
+                  <li className={styles.vide}>
+                    {fichiersDepot.length === 0 ? "Aucun fichier disponible." : "Aucun fichier correspondant."}
+                  </li>
+                )}
+              </ul>
+            )}
+            {typePalette === "fichiers" && listeFichiersCoupee && (
               <p className={styles.vide}>Résultats limités aux 1 000 premiers fichiers.</p>
             )}
           </section>

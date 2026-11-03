@@ -57,6 +57,26 @@ test("la recherche rapide reste limitee aux fichiers visibles de la branche auto
   assert.match(editeur, /scoreChemin/);
 });
 
+test("Ctrl+Maj+P ouvre une palette filtrable de commandes de l’editeur", () => {
+  assert.match(editeur, /touche === "p" && event\.shiftKey[\s\S]{0,100}ouvrirPalette\("commandes"\)/);
+  assert.match(editeur, /Commandes <kbd>Ctrl\+Maj\+P<\/kbd>/);
+  assert.match(editeur, /const commandesEditeur = \[/);
+  assert.match(editeur, /"Enregistrer le fichier"/);
+  assert.match(editeur, /"Rechercher \/ remplacer"/);
+  assert.match(editeur, /"Créer une pull request"/);
+  assert.match(editeur, /ouvrirResultatPalette\(resultatActif\)/);
+  assert.match(editeur, /aria-label=\{typePalette === "commandes" \? "Palette de commandes"/);
+});
+
+test("les chargements de l’editeur ont un indicateur accessible et respectent la reduction des animations", () => {
+  assert.match(editeur, /className=\{styles\.indicateurChargement\}/);
+  assert.match(editeur, /role="status" aria-live="polite"/);
+  assert.match(editeur, /styles\.indicateurChargementPetit/);
+  assert.match(editeurStyles, /\.indicateurChargement\s*\{[^}]*animation:\s*rotationEditeur/s);
+  assert.match(editeurStyles, /@keyframes rotationEditeur\s*\{/);
+  assert.match(editeurStyles, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.indicateurChargement\s*\{[^}]*animation:\s*none/s);
+});
+
 test("l'editeur permet de rechercher et remplacer dans un fichier", () => {
   assert.match(editeur, /import \{ openSearchPanel, search \} from "@codemirror\/search"/);
   assert.match(editeur, /Rechercher \/ remplacer/);
@@ -288,6 +308,23 @@ test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {
   assert.match(editeur, /\+ Nouveau fichier/);
   assert.match(editeur, /sha: fichierOuvert\.sha/);
   assert.match(editeur, /fichierOuvert\.content !== fichierOuvert\.originalContent/);
+});
+
+test("un chargement de fichier annule ne peut pas contaminer la branche suivante", () => {
+  const changementBranche = editeur.slice(
+    editeur.indexOf("function changerDeBranche("),
+    editeur.indexOf("\n  /**", editeur.indexOf("function changerDeBranche(")),
+  );
+  const creationBranche = editeur.slice(
+    editeur.indexOf("async function creerBranche()"),
+    editeur.indexOf("async function enregistrer()", editeur.indexOf("async function creerBranche()")),
+  );
+  assert.match(editeur, /const ouverturesFichierRef = useRef\(new Map<string, AbortController>\(\)\)/);
+  assert.match(editeur, /generationBrancheRef\.current \+= 1/);
+  assert.match(editeur, /signal: controleur\.signal/);
+  assert.match(editeur, /generationOuverture !== generationBrancheRef\.current/);
+  assert.match(changementBranche, /annulerOuverturesFichier\(\)/);
+  assert.match(creationBranche, /annulerOuverturesFichier\(\)/);
 });
 
 test("l’editeur conserve plusieurs brouillons et les enregistre en commit atomique", () => {
