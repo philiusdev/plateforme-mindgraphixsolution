@@ -13,7 +13,6 @@ import {
 import {
   NOM_COOKIE_ACTIVITE,
   optionsCookieActivite,
-  valeurActivite,
 } from "@/lib/admin-session-idle";
 import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
 import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
@@ -45,6 +44,7 @@ export async function POST(request: Request) {
   const token = typeof charge.token === "string" ? charge.token.trim() : "";
   const tokenHash = typeof charge.token_hash === "string" ? charge.token_hash.trim() : "";
   const tokenType = charge.type;
+  const demandeStepUp = charge.step_up === true;
   const hashRequest = Boolean(tokenHash || tokenType);
   const otpRequest = Boolean(email || token);
   if (otpRequest && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8}$/.test(token))) {
@@ -55,6 +55,9 @@ export async function POST(request: Request) {
   }
   if (!otpRequest && !hashRequest && ((!code || code.length > 2048) && (!accessToken || !refreshToken))) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
+  }
+  if (demandeStepUp && !otpRequest) {
+    return NextResponse.json({ error: "La confirmation critique exige un code e-mail." }, { status: 400 });
   }
 
   // Limitation avant tout appel a Supabase, et avant toute lecture du registre.
@@ -70,6 +73,15 @@ export async function POST(request: Request) {
   }
 
   const supabase = await creerClientServeur();
+  if (demandeStepUp) {
+    const { data: sessionActuelle, error: erreurSessionActuelle } = await supabase.auth.getUser();
+    if (erreurSessionActuelle || sessionActuelle.user?.email?.trim().toLowerCase() !== email) {
+      return NextResponse.json(
+        { error: "Reconnectez-vous au compte concerné avant de confirmer cette action." },
+        { status: 401, headers: { "Cache-Control": "no-store, private" } },
+      );
+    }
+  }
   let result = otpRequest
     ? await supabase.auth.verifyOtp({ email, token, type: "email" })
     : hashRequest
@@ -168,13 +180,37 @@ export async function POST(request: Request) {
     });
     return reponse;
   }
-  const codeConfigure = (codes ?? []).some((ligne) => ligne.credential_version === 2);
-
   // Authentification et appartenance confirmees : les essais precedents de
   // cette adresse ne doivent pas la verrouiller a la connexion suivante.
   if (adresseConnectee) {
     await reinitialiserLimiteConnexion(otpRequest ? "verification" : "session", adresseConnectee);
   }
+
+  if (demandeStepUp) {
+    const valeur = valeurCookieReauthentification(adresseConnectee);
+    if (!valeur) {
+      return NextResponse.json(
+        { error: "La confirmation critique est indisponible. Réessayez." },
+        { status: 503, headers: { "Cache-Control": "no-store, private" } },
+      );
+    }
+    const reponse = NextResponse.json(
+      { ok: true, step_up_confirmed: true },
+      { headers: { "Cache-Control": "no-store, private" } },
+    );
+    reponse.cookies.set(cookieReauthentificationNom(), valeur, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      maxAge: cookieReauthentificationDureeSecondes(),
+    });
+    return reponse;
+  }
+
+  const codePersonnelConfigure = (codes ?? []).some((ligne) =>
+    ligne.admin_email === adresseConnectee && ligne.credential_version === 2,
+  );
 
   function codeErreurJournal(erreur: unknown): string | undefined {
     if (!erreur || typeof erreur !== "object" || !("code" in erreur)) return undefined;
@@ -183,46 +219,16 @@ export async function POST(request: Request) {
   }
 
   const reponse = NextResponse.json(
-    { ok: true, security_phrase_required: codeConfigure },
+    { ok: true, security_phrase_required: true, security_phrase_configured: codePersonnelConfigure },
     { headers: { "Cache-Control": "no-store, private" } },
   );
-  if (codeConfigure) {
-    reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });
-    reponse.cookies.set(cookieReauthentificationNom(), "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 0,
-    });
-    return reponse;
-  }
-
-  const reauthentification = valeurCookieReauthentification(data.session.user.email ?? "");
-  if (reauthentification) {
-    reponse.cookies.set(cookieReauthentificationNom(), reauthentification, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: cookieReauthentificationDureeSecondes(),
-    });
-  } else {
-    reponse.cookies.set(cookieReauthentificationNom(), "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 0,
-    });
-  }
-
-  // L'echeance d'inactivite part de cette preuve d'identite, pas de l'ouverture
-  // de l'onglet. Elle sera repoussee par chaque appel autorise de la garde.
-  const activite = valeurActivite(data.session.user.email ?? "");
-  if (activite) {
-    reponse.cookies.set(NOM_COOKIE_ACTIVITE, activite, optionsCookieActivite());
-  }
-
+  reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });
+  reponse.cookies.set(cookieReauthentificationNom(), "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
   return reponse;
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import {
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
   if ("response" in authorization) return authorization.response;
   // Desactiver un site coupe l'acces public d'un client et touche la protection
   // Vercel : cette bascule demande la meme confirmation qu'un secret.
-  const reauthentification = await exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerCodePersonnel(request, authorization.email);
   if (reauthentification) return reauthentification;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
