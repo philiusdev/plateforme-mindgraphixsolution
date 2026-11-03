@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import {
   consommerLimiteConnexion,
+  reponseLimiteConnexionIndisponible,
   reponseLimiteConnexion,
 } from "@/lib/admin-rate-limit";
 
@@ -27,7 +28,9 @@ export async function POST(request: Request) {
   // Avant l'appel au prestataire : cinq demandes pour une meme adresse, ou
   // vingt pour une meme IP, suffisent a fermer la porte quinze minutes. Le
   // compteur est remis a zero apres une connexion reussie, plus bas.
-  if (!(await consommerLimiteConnexion("connexion", request, parsed.data.email))) {
+  const limite = await consommerLimiteConnexion("connexion", request, parsed.data.email);
+  if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
+  if (limite === "limitee") {
     return reponseLimiteConnexion();
   }
 

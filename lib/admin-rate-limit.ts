@@ -23,12 +23,12 @@ import { configurationServiceDisponible, getAdminClient } from "./supabase-admin
  * de service comme secret, et la ligne expire au bout d'un jour.
  *
  * ---------------------------------------------------------------------------
- * UNE PANNE DE COMPTEUR N'EST PAS UNE PANNE DE CONNEXION
+ * SANS COMPTEUR, AUCUNE TENTATIVE N'EST AUTORISEE
  * ---------------------------------------------------------------------------
- * Si la table, la fonction ou la configuration manque, la connexion continue :
- * Supabase garde sa propre limite, et refuser tout le monde parce qu'un
- * compteur secondaire est indisponible serait une panne pire que le risque
- * qu'il couvre. L'incident est journalise sans adresse.
+ * Si la table, la fonction ou la configuration manque, les routes refusent
+ * temporairement la tentative avec un 503 : elles ne prétendent pas qu'une
+ * limite a été appliquée. Ce refus est distinct du 429 qui signifie que la
+ * fenêtre est pleine, et chaque incident est journalisé sans adresse.
  *
  * Le succes, lui, remet le compteur de l'adresse a zero. Les essais d'une
  * meme IP ne sont pas remis a zero : plusieurs personnes peuvent la partager,
@@ -36,6 +36,7 @@ import { configurationServiceDisponible, getAdminClient } from "./supabase-admin
  */
 
 export type ActionLimiteConnexion = "connexion" | "verification" | "session";
+export type ResultatLimiteConnexion = "autorisee" | "limitee" | "indisponible";
 
 /** Duree annoncee au client quand la fenetre est pleine (15 minutes). */
 export const LIMITE_FENETRE_SECONDES = 15 * 60;
@@ -86,7 +87,7 @@ export function empreinteIpRequete(request: Request): string | null {
 }
 
 /**
- * `true` quand la tentative est admise, `false` quand la fenetre est pleine.
+ * Renvoie si la tentative est admise, limitee ou impossible a verifier.
  *
  * @param action `connexion` pour l'envoi d'un lien, `verification` pour la
  *               validation d'un code ou d'un lien.
@@ -98,13 +99,19 @@ export async function consommerLimiteConnexion(
   action: ActionLimiteConnexion,
   request: Request,
   email: string,
-): Promise<boolean> {
-  if (!estActionLimite(action)) return true;
-  if (!configurationServiceDisponible()) return true;
+): Promise<ResultatLimiteConnexion> {
+  if (!estActionLimite(action)) return "indisponible";
+  if (!configurationServiceDisponible()) {
+    console.error("[mgs-admin] Limitation de connexion indisponible : configuration absente.");
+    return "indisponible";
+  }
 
   const emailHash = empreinte(email);
   const ipHash = empreinte(adresseIpRequete(request));
-  if (!emailHash || !ipHash) return true;
+  if (!emailHash || !ipHash) {
+    console.error("[mgs-admin] Limitation de connexion indisponible : empreinte impossible.");
+    return "indisponible";
+  }
 
   try {
     const { data, error } = await getAdminClient().rpc("consume_admin_auth_rate_limit", {
@@ -118,14 +125,18 @@ export async function consommerLimiteConnexion(
       console.error("[mgs-admin] Limitation de connexion indisponible.", {
         code: typeof error.code === "string" ? error.code : undefined,
       });
-      return true;
+      return "indisponible";
     }
-    return data === true;
+    if (typeof data !== "boolean") {
+      console.error("[mgs-admin] Limitation de connexion indisponible : réponse invalide.");
+      return "indisponible";
+    }
+    return data ? "autorisee" : "limitee";
   } catch (erreur) {
     console.error("[mgs-admin] Limitation de connexion en erreur.", {
       nom: erreur instanceof Error ? erreur.name : undefined,
     });
-    return true;
+    return "indisponible";
   }
 }
 
@@ -170,6 +181,20 @@ export function reponseLimiteConnexion(): NextResponse {
       headers: {
         "Cache-Control": "no-store, private",
         "Retry-After": String(LIMITE_FENETRE_SECONDES),
+      },
+    },
+  );
+}
+
+/** Refus temporaire quand le compteur ne peut pas garantir la limite. */
+export function reponseLimiteConnexionIndisponible(): NextResponse {
+  return NextResponse.json(
+    { error: "La vérification anti-tentatives est temporairement indisponible. Réessayez dans un instant." },
+    {
+      status: 503,
+      headers: {
+        "Cache-Control": "no-store, private",
+        "Retry-After": "60",
       },
     },
   );
