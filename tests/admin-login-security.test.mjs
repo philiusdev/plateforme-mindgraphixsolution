@@ -110,7 +110,8 @@ test("le propriétaire n'est pas verrouillé au troisième échec et garde une l
 
   const reauth = await lire("../lib/admin-step-up-http.ts");
   assert.match(reauth, /const proprietaire = adresse === ADMIN_PROPRIETAIRE_EMAIL/);
-  assert.match(reauth, /proprietaire && !\(await consommerLimiteConnexion\("verification", request, adresse\)\)/);
+  assert.match(reauth, /if \(proprietaire\) \{[\s\S]*consommerLimiteConnexion\("verification", request, adresse\)/);
+  assert.match(reauth, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
   assert.match(reauth, /if \(proprietaire\) await reinitialiserLimiteConnexion\("verification", adresse\)/);
 });
 
