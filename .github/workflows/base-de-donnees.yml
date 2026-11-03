@@ -223,6 +223,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/roles_administration_boutiques.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/historique_deploiements_vercel.sql
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/site_runner_snapshot_tickets.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/membres_recherche_globale.sql
 
   smtp:
     name: Configurer l'envoi d'emails

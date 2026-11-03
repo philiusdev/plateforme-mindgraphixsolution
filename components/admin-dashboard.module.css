@@ -540,54 +540,191 @@
   min-width: 0;
 }
 
+.registreMembres {
+  margin-top: 22px;
+}
+
+.enteteMembres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.enteteMembres h3,
+.enteteNomination h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.enteteMembres p,
+.enteteNomination p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.outilsMembres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+  padding: 12px 0 4px;
+}
+
 .rechercheMembres {
-  max-width: 420px;
-  margin-top: 16px;
+  display: grid;
+  flex: 1 1 280px;
+  gap: 5px;
+  max-width: 460px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rechercheMembres input {
+  width: 100%;
+}
+
+.outilsMembres > p {
+  margin: 0 0 8px auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.aideRechercheMembres {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .listeMembres {
   display: grid;
   gap: 8px;
-  max-height: min(52vh, 440px);
-  margin: 14px 0;
+  max-height: min(58vh, 560px);
+  margin: 10px 0 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 4px;
 }
 
-/* Une carte porte une colonne de texte et une action. `justify-content:
-   space-between` les oppose sans fixer de largeur a l'action : un libelle comme
-   « Retirer » ne doit pas se retrouver dans un cadre de quarante pixels sur un
-   poste et dans un cadre de cent sur un autre. */
 .carteMembre {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 16px;
+  padding: 14px;
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
 }
 
-/* Le texte de la carte vit en colonne : une adresse, un droit, deux dates. Pose
-   en rangee, il s'alignerait sur une seule ligne et le detail passerait sous la
-   largeur disponible — donc hors de vue, sur un nom long. */
 .carteMembreTexte {
   display: grid;
-  gap: 2px;
+  gap: 8px;
   min-width: 0;
-  flex: 1 1 220px;
 }
 
-.carteMembreTexte > strong {
+.identiteMembre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.identiteMembre > strong {
   overflow-wrap: anywhere;
 }
 
-.carteMembreTexte > small {
+.detailsMembre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.detailsMembre > small {
   font-size: 12px;
   color: var(--muted);
+}
+
+.suiviMembre {
+  max-width: 300px;
+}
+
+.suiviMembre > label {
+  display: grid;
+  grid-template-columns: auto minmax(120px, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.carteMembre > button {
+  align-self: center;
+  min-height: 36px;
+  padding-inline: 10px;
+}
+
+.formulaireNomination {
+  max-width: none;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.enteteNomination {
+  margin-bottom: 2px;
+}
+
+.champsNomination {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 0.7fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.champsNomination > label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.champsNomination input,
+.champsNomination select {
+  width: 100%;
+  min-width: 0;
+}
+
+.champsNomination > button {
+  min-height: 42px;
+}
+
+@media (max-width: 700px) {
+  .carteMembre {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .carteMembre > button {
+    justify-self: start;
+  }
+
+  .champsNomination {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .champsNomination > button {
+    justify-self: start;
+  }
+
+  .outilsMembres > p {
+    flex-basis: 100%;
+    margin: 0;
+  }
 }
 
 .editionSite {
