@@ -33,7 +33,7 @@ const COULEUR_SEVERITE: Record<Verification["severite"], string> = {
   information: "neutre",
 };
 
-export function SantePlateforme() {
+export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () => void }) {
   const [sante, setSante] = useState<Sante | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
@@ -91,6 +91,15 @@ export function SantePlateforme() {
           <h3 id="titre-sante">Diagnostic en direct</h3>
         </div>
         <div className={styles.actions}>
+          {onExporterRapport && (
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={onExporterRapport}
+              title="Télécharger l'instantané de santé de la plateforme au format JSON">
+              Rapport complet (JSON)
+            </button>
+          )}
           {derniere && (
             <span className={styles.horodatage} aria-live="polite">
               Dernière sonde : {derniere.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
