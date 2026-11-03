@@ -1,13 +1,100 @@
 .accueil {
   display: grid;
+  gap: 16px;
+}
+
+.introAccueil {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 20px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--carte-border);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 62%),
+    var(--surface);
 }
 
-.enteteAccueil {
+.introAccueil > div:first-child {
   display: grid;
-  gap: 18px;
+  gap: 5px;
+  min-width: 0;
 }
 
+.surtitre {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.introAccueil h2 {
+  color: var(--ink);
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.introAccueil p {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.etatPlateforme {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: min(100%, 380px);
+  flex: 0 1 380px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+}
+
+.indicateurEtat {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 14%, transparent);
+}
+
+.etatPlateforme[data-etat="attention"] .indicateurEtat {
+  background: var(--warning);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.etatPlateforme[data-etat="inconnu"] .indicateurEtat {
+  background: var(--muted);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 14%, transparent);
+}
+
+.etatPlateforme > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.etatPlateforme strong {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.etatPlateforme span:not(.indicateurEtat) {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.accueil h2,
 .accueil h3,
 .accueil p {
   margin: 0;
@@ -15,8 +102,15 @@
 
 .panneaux {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.majStatut {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .actions button,
@@ -72,48 +166,6 @@
     align-items: stretch;
     flex-direction: column;
   }
-}
-
-/* Bannière de score de santé globale */
-.banniereSante {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-}
-
-.santeScoreBox {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-width: 72px;
-  padding-right: 16px;
-  border-right: 1px solid var(--line);
-}
-
-.santePourcentage {
-  font-size: 26px;
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1;
-  letter-spacing: -0.035em;
-}
-
-.santeLibelle {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.santeDescription {
-  flex: 1 1 240px;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.5;
 }
 
 /* Actions rapides immédiates */
@@ -181,8 +233,25 @@
 
 
 @media (max-width: 520px) {
-  .santeScoreBox {
-    min-width: 60px;
-    padding-right: 12px;
+  .introAccueil {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+    padding: 15px;
+  }
+
+  .etatPlateforme {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .panneaux {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 521px) and (max-width: 900px) {
+  .panneaux {
+    grid-template-columns: 1fr;
   }
 }
