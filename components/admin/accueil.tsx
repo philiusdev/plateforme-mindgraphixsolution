@@ -10,7 +10,7 @@ import styles from "./accueil.module.css";
 import type { Facturation } from "../admin-billing";
 import { nombre } from "./affichage";
 import { SantePlateforme } from "./sante-plateforme";
-import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole, classesConsole } from "./console-ui";
+import { PanneauConsole, classesConsole } from "./console-ui";
 import type { Mesures, Tab } from "./contrat";
 
 type EntreeJournal = {
@@ -147,6 +147,7 @@ export function AccueilConsole({
   }));
   const ticketsOuverts = mesures?.open_tickets ?? null;
   const sitesInjoignables = voirSites ? mesures?.unreachable_sites ?? null : null;
+  const sitesInactifs = voirSites ? mesures?.idle_sites ?? null : null;
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
@@ -156,92 +157,42 @@ export function AccueilConsole({
       : "Non configuré"
     : "—";
 
-  let scoreSante: number | null = mesures ? 100 : null;
-  if (mesures && scoreSante !== null) {
-    const totalSites = (mesures.live_sites ?? 0) + (mesures.unreachable_sites ?? 0);
-    if (mesures.unreachable_sites && totalSites > 0) {
-      scoreSante -= Math.round((mesures.unreachable_sites / totalSites) * 50);
-    }
-    if (mesures.open_tickets) {
-      scoreSante -= Math.min(25, mesures.open_tickets * 5);
-    }
-    scoreSante = Math.max(0, Math.min(100, scoreSante));
-  }
-  const santeTitre =
-    scoreSante === null
-      ? "Mesures en cours"
-      : scoreSante >= 90
-        ? "Tous les systèmes opérationnels"
-        : scoreSante >= 60
-          ? "Attention requise sur certains services"
-          : "Incident ou dégradation constatée";
-  const santeDescription =
-    scoreSante === null
-      ? "Les mesures de la plateforme ne sont pas encore disponibles."
-      : `${sitesInjoignables && sitesInjoignables > 0 ? `${sitesInjoignables} site(s) injoignable(s). ` : "Tous les sites mesurés répondent. "}${ticketsOuverts && ticketsOuverts > 0 ? `${ticketsOuverts} ticket(s) ouvert(s) à traiter.` : "Aucun ticket en attente."}`;
+  const mesuresDisponibles = mesures !== null &&
+    (!voirSites || sitesInjoignables !== null) &&
+    (!voirSupport || ticketsOuverts !== null);
+  const etatPlateforme = !mesuresDisponibles
+    ? "inconnu"
+    : (voirSites && (sitesInjoignables ?? 0) > 0) || (voirSupport && (ticketsOuverts ?? 0) > 0)
+      ? "attention"
+      : "stable";
+  const resumePlateforme = !mesuresDisponibles
+    ? "Les mesures de la plateforme ne sont pas encore disponibles."
+    : sitesInjoignables !== null && sitesInjoignables > 0
+      ? `${nombre(sitesInjoignables)} site(s) injoignable(s) à examiner.`
+      : `Tous les sites mesurés répondent.${sitesInactifs ? ` ${nombre(sitesInactifs)} sans visite récente, mais joignable(s).` : ""}`;
 
   return (
     <section className={`${classesConsole.conteneur} ${styles.accueil}`} aria-label="Vue d’ensemble">
-      <div className={styles.enteteAccueil}>
-        <EnTeteConsole
-          surtitre="Console · Accueil"
-          titre="Vue d’ensemble"
-          description="L’état de la plateforme, les priorités du jour et les raccourcis vers les espaces de travail."
-        />
-        <GrilleKpi>
-          <KpiConsole
-            icone="espaces"
-            ton="bleu"
-            libelle="Espaces actifs"
-            valeur={mesures?.active_tenants === null || mesures?.active_tenants === undefined ? "—" : nombre(mesures.active_tenants)}
-            note="clients en service"
-          />
-          <KpiConsole
-            icone="sites"
-            ton={sitesInjoignables ? "orange" : "vert"}
-            libelle="Sites en ligne"
-            valeur={mesures?.live_sites === null || mesures?.live_sites === undefined ? "—" : nombre(mesures.live_sites)}
-            note={sitesInjoignables === null
-              ? "disponibilité indisponible"
-              : `${nombre(sitesInjoignables)} injoignable(s) · ${mesures?.total_sites === null || mesures?.total_sites === undefined ? "total indisponible" : `${nombre(mesures.total_sites)} site(s) au total`}`}
-          />
-          <KpiConsole
-            icone="ticket"
-            ton={ticketsOuverts ? "orange" : "vert"}
-            libelle="Tickets ouverts"
-            valeur={ticketsOuverts === null ? "—" : nombre(ticketsOuverts)}
-            note="file support"
-          />
-          <KpiConsole
-            icone="facture"
-            ton={facturesImpayees ? "rouge" : "neutre"}
-            libelle="Factures impayées"
-            valeur={impayesLibelle}
-            note="sur toute la base"
-          />
-        </GrilleKpi>
-      </div>
-
-      <PanneauConsole
-        titre={santeTitre}
-        description="État de la plateforme"
-        actions={onExporterRapport && (
-          <button
-            className={classesConsole.boutonSecondaire}
-            type="button"
-            onClick={onExporterRapport}
-            title="Télécharger l'instantané de santé de la plateforme au format JSON">
-            Rapport complet (JSON)
-          </button>
-        )}>
-        <div className={styles.banniereSante}>
-          <div className={styles.santeScoreBox}>
-            <span className={styles.santePourcentage}>{scoreSante === null ? "—" : `${scoreSante}%`}</span>
-            <span className={styles.santeLibelle}>Santé</span>
-          </div>
-          <p className={styles.santeDescription}>{santeDescription}</p>
+      <div className={styles.introAccueil}>
+        <div>
+          <span className={styles.surtitre}>PILOTAGE</span>
+          <h2>Vue opérationnelle</h2>
+          <p>Un aperçu clair des services, de l’activité et des actions à suivre.</p>
         </div>
-      </PanneauConsole>
+        <div className={styles.etatPlateforme} data-etat={etatPlateforme} role="status">
+          <span className={styles.indicateurEtat} aria-hidden="true" />
+          <div>
+            <strong>
+              {etatPlateforme === "inconnu"
+                ? "Mesures indisponibles"
+                : etatPlateforme === "attention"
+                  ? "Attention requise"
+                  : "Services stables"}
+            </strong>
+            <span>{resumePlateforme}</span>
+          </div>
+        </div>
+      </div>
 
       <PanneauConsole titre="Actions rapides" description="Accès direct aux espaces de travail">
         <div className={styles.grilleActionsRapides}>
@@ -309,7 +260,7 @@ export function AccueilConsole({
       </PanneauConsole>
 
       {derniereActualisation && (
-        <p className="muted" style={{ fontSize: 12, margin: "0 0 8px" }} role="status" aria-live="polite">
+        <p className={styles.majStatut} role="status" aria-live="polite">
           Dernière actualisation : {derniereActualisation.toLocaleTimeString("fr-FR")}
         </p>
       )}
@@ -329,8 +280,11 @@ export function AccueilConsole({
                   <button type="button" onClick={() => onNaviguer("sites")}>Examiner les sites</button>
                 </li>
               )}
-              {voirSites && sitesInjoignables === 0 && (
-                <li><span>Aucun site n’est actuellement signalé injoignable.</span></li>
+              {voirSites && sitesInactifs !== null && sitesInactifs > 0 && (
+                <li>
+                  <span>{nombre(sitesInactifs)} site(s) joignable(s), sans visite récente</span>
+                  <button type="button" onClick={() => onNaviguer("sites")}>Voir les sites</button>
+                </li>
               )}
               {voirSupport && ticketsOuverts === null && (
                 <li>
@@ -344,9 +298,6 @@ export function AccueilConsole({
                   <button type="button" onClick={() => onNaviguer("support")}>Ouvrir les tickets</button>
                 </li>
               )}
-              {voirSupport && ticketsOuverts === 0 && (
-                <li><span>Aucun ticket ouvert.</span></li>
-              )}
               {voirFacturation && !facturationLue && (
                 <li><span>Lecture des factures en cours…</span></li>
               )}
@@ -359,10 +310,14 @@ export function AccueilConsole({
                   <button type="button" onClick={() => onNaviguer("billing")}>Ouvrir la facturation</button>
                 </li>
               )}
-              {voirFacturation && facturation?.disponible && facturesImpayees === 0 && (
-                <li><span>Aucune facture impayée.</span></li>
-              )}
             </ul>
+            {(!voirSites || sitesInjoignables === 0) && (ticketsOuverts === 0 || !voirSupport) &&
+              (facturesImpayees === 0 || !voirFacturation) && (!sitesInactifs || !voirSites) && (
+                <EtatVide
+                  titre="Rien à traiter pour le moment."
+                  description="Aucun site injoignable, ticket ouvert ou facture impayée."
+                />
+              )}
           </PanneauConsole>
         )}
 
@@ -395,7 +350,7 @@ export function AccueilConsole({
         )}
       </div>
 
-      {voirSites && <SantePlateforme />}
+      {voirSites && <SantePlateforme onExporterRapport={onExporterRapport} />}
     </section>
   );
 }
