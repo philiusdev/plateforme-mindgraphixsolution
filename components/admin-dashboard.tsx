@@ -20,7 +20,6 @@ import { PaletteCommandes, type Commande } from "./admin/palette-commandes";
 import { CentreNotifications } from "./admin/centre-notifications";
 import { MenuCompte } from "./admin/menu-compte";
 import { MenuOptions } from "./admin/menu-options";
-import { BandeauMesures, mesuresIncompletes } from "./admin/bandeau-mesures";
 import {
   ecrireAutoRelecture,
   ecrireIntervalleAuto,
@@ -1588,22 +1587,6 @@ export function AdminDashboard() {
         </PanneauOnglet>
       )}
 
-      {onglet === "home" && (
-        <>
-          <BandeauMesures
-            mesures={mesures}
-            role={role}
-            onNaviguer={naviguerVersOnglet}
-            onFiltrerSites={filtrerSitesEtOuvrir}
-          />
-          {mesuresIncompletes(mesures, role) && (
-            <p className="notice warning" role="alert">
-              Certaines mesures n’ont pas pu être comptées et s’affichent « — ». C’est une lecture
-              impossible, pas une plateforme vide : rechargez avant d’en tirer une conclusion.
-            </p>
-          )}
-        </>
-      )}
       {/*
         L'avertissement ne s'affiche qu'une fois la section lue, pas avant.
         Les sections sont demandees a l'ouverture de leur onglet : tant que
@@ -1637,6 +1620,7 @@ export function AdminDashboard() {
             actualisation={rafraichit}
             onNaviguer={naviguerVersOnglet}
             onReessayer={rafraichir}
+            onFiltrerSites={filtrerSitesEtOuvrir}
             onExporterRapport={exporterRapportSante}
           />
         </PanneauOnglet>
