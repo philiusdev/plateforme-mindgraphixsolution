@@ -143,6 +143,37 @@
   color: var(--muted);
 }
 
+.chargement {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.indicateurChargement {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: rotationEditeur 0.75s linear infinite;
+}
+
+.indicateurChargementPetit {
+  width: 12px;
+  height: 12px;
+  border-width: 1.5px;
+}
+
+@keyframes rotationEditeur {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .etatApercu {
   flex: 1 1 100%;
   min-width: 0;
@@ -568,6 +599,10 @@
 }
 
 .piedEditeur button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   min-height: 32px;
   padding: 0 var(--ui-space-4);
   border: 1px solid var(--primary);
@@ -739,6 +774,19 @@
 .resultatsRapides button span {
   color: var(--muted);
   font-size: 11px;
+}
+
+.resultatsRapides button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicateurChargement {
+    animation: none;
+    border-color: var(--primary);
+    border-right-color: transparent;
+  }
 }
 
 .voileDialogue {
