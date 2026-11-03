@@ -363,6 +363,11 @@ function SelecteurEspace({
   const chargement = !ajour;
 
   useEffect(() => {
+    if (!recherche) {
+      sequence.current += 1;
+      return;
+    }
+
     const maCle = cle;
     const maSequence = ++sequence.current;
     const parametres = new URLSearchParams();
@@ -472,12 +477,15 @@ function SelecteurEspace({
       ) : null}
 
       <p className={`muted ${styles.aide}`} role="status" aria-describedby={`${id}-aide`}>
-        {panne ?? resumeEspaces(espaces, chargement)}
+        {panne ??
+          (filtrage
+            ? resumeEspaces(espaces, chargement)
+            : "Saisissez un nom ou un identifiant pour rechercher et sélectionner un espace.")}
       </p>
 
-      {chargement ? (
+      {filtrage && chargement ? (
         <Squelette lignes={4} colonnes={2} />
-      ) : (
+      ) : filtrage ? (
         <div className={styles.lignes}>
           {espaces.lignes.map((espace) => (
             <button
@@ -496,34 +504,26 @@ function SelecteurEspace({
             </button>
           ))}
         </div>
-      )}
+      ) : null}
 
-      {!chargement && !trouve && !panne ? (
+      {filtrage && !chargement && !trouve && !panne ? (
         <EtatVide
           titre={
-            filtrage
-              ? "Aucun espace ne porte ce nom dans les résultats affichés."
-              : "Aucun espace client n’est lisible."
+            "Aucun espace ne porte ce nom dans les résultats affichés."
           }
-          description={
-            filtrage
-              ? "Vérifiez l’orthographe, ou effacez la recherche pour revenir à la liste des espaces. Cette recherche porte sur le nom et l’identifiant de l’espace, pas sur son adresse de boutique."
-              : "Sans espace lisible, aucune souscription ni facture ne peut être créée ici."
-          }
+          description="Vérifiez l’orthographe, ou effacez la recherche pour saisir un autre nom ou identifiant. La recherche porte sur le nom et l’identifiant de l’espace, pas sur son adresse de boutique."
         />
       ) : null}
 
-      {!chargement && !trouve && !panne ? (
+      {filtrage && !chargement && !trouve && !panne ? (
         <div className="actions">
-          {filtrage ? (
-            <button className="text-button" type="button" onClick={() => setSaisie("")}>
-              Effacer la recherche
-            </button>
-          ) : null}
+          <button className="text-button" type="button" onClick={() => setSaisie("")}>
+            Effacer la recherche
+          </button>
         </div>
       ) : null}
 
-      {!chargement && espaces.pages > 1 ? (
+      {filtrage && !chargement && espaces.pages > 1 ? (
         <Pagination
           page={page}
           pages={espaces.pages}

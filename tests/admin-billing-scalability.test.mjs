@@ -26,6 +26,13 @@ test("les espaces sans abonnement ne sont pas répétés en liste sous les abonn
   assert.match(panneau, /Recherche sur tous les espaces par nom ou identifiant/);
 });
 
+test("les espaces des sélecteurs ne s’affichent qu’après une recherche", () => {
+  assert.match(panneau, /if \(!recherche\) \{\s+sequence\.current \+= 1;\s+return;/);
+  assert.match(panneau, /\{filtrage && chargement \?/);
+  assert.match(panneau, /\{filtrage && !chargement && espaces\.pages > 1 \?/);
+  assert.match(panneau, /Saisissez un nom ou un identifiant pour rechercher et sélectionner un espace/);
+});
+
 test("la recherche du sélecteur est filtrée et bornée en base par page", () => {
   const debut = routeAgence.indexOf("async function lireEspaces(");
   const fin = routeAgence.indexOf("\n}", debut) + 2;
