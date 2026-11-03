@@ -34,6 +34,7 @@ test("les routes de connexion comptent avant de parler au prestataire", async ()
   const connexion = await lire("../app/api/admin/connexion/route.ts");
   assert.match(connexion, /consommerLimiteConnexion\("connexion", request, parsed\.data\.email\)/);
   assert.match(connexion, /reponseLimiteConnexion\(\)/);
+  assert.match(connexion, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
   // Un envoi reussi n'est pas une authentification : il ne doit pas remettre
   // le compteur a zero, sinon l'attaquant le remet lui-meme a chaque envoi.
   assert.doesNotMatch(connexion, /reinitialiserLimiteConnexion/);
@@ -41,10 +42,17 @@ test("les routes de connexion comptent avant de parler au prestataire", async ()
   const session = await lire("../app/api/admin/session/route.ts");
   assert.match(session, /consommerLimiteConnexion\(actionLimite, request, cleLimite\)/);
   assert.match(session, /reponseLimiteConnexion\(\)/);
+  assert.match(session, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
   assert.match(session, /reinitialiserLimiteConnexion\(otpRequest \? "verification" : "session"/);
   // Le refus ne doit pas differer selon que l'adresse figure ou non au registre :
   // le controle du registre a lieu apres la verification du code, jamais avant.
   assert.doesNotMatch(session, /Vérification du registre avant OTP impossible/);
+
+  const phrase = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
+  assert.match(phrase, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
+
+  const stepUp = await lire("../lib/admin-step-up-http.ts");
+  assert.match(stepUp, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
 });
 
 test("le compteur ne stocke pas les adresses et journalise sans elles", async () => {
@@ -53,6 +61,11 @@ test("le compteur ne stocke pas les adresses et journalise sans elles", async ()
   assert.match(helper, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(helper, /x-vercel-forwarded-for/);
   assert.match(helper, /Réessayez dans quinze minutes/);
+  assert.match(helper, /Promise<ResultatLimiteConnexion>/);
+  assert.match(helper, /return "indisponible"/);
+  assert.match(helper, /status: 503/);
+  assert.match(helper, /Retry-After": "60"/);
+  assert.match(helper, /if \(typeof data !== "boolean"\)[\s\S]*return "indisponible"/);
   // Les erreurs ne doivent pas recopier l'adresse dans les journaux.
   const journaux = helper.match(/console\.error\([^;]+\);/g) ?? [];
   assert.ok(journaux.length >= 3);

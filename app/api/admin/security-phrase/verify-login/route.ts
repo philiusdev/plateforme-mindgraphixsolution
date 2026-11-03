@@ -11,6 +11,7 @@ import {
   consommerLimiteConnexion,
   empreinteIpRequete,
   reinitialiserLimiteConnexion,
+  reponseLimiteConnexionIndisponible,
   reponseLimiteConnexion,
 } from "@/lib/admin-rate-limit";
 import {
@@ -118,7 +119,9 @@ export async function POST(request: Request) {
   }
 
   const codePersonnelConfigure = personnel?.credential_version === 2;
-  if (!(await consommerLimiteConnexion("verification", request, email))) {
+  const limite = await consommerLimiteConnexion("verification", request, email);
+  if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
+  if (limite === "limitee") {
     return reponseLimiteConnexion();
   }
 

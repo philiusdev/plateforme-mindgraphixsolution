@@ -7,6 +7,7 @@ import {
 } from "@/lib/admin-step-up";
 import {
   consommerLimiteConnexion,
+  reponseLimiteConnexionIndisponible,
   reponseLimiteConnexion,
   reinitialiserLimiteConnexion,
 } from "@/lib/admin-rate-limit";
@@ -68,7 +69,9 @@ export async function POST(request: Request) {
   // inoperant et laisse seule la limite par IP.
   const cleLimite = otpRequest ? email : `anonyme:${crypto.randomUUID()}`;
   const actionLimite = otpRequest ? "verification" : "session";
-  if (!(await consommerLimiteConnexion(actionLimite, request, cleLimite))) {
+  const limite = await consommerLimiteConnexion(actionLimite, request, cleLimite);
+  if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
+  if (limite === "limitee") {
     return reponseLimiteConnexion();
   }
 
