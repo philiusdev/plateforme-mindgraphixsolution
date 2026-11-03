@@ -4,11 +4,15 @@ function celluleCsv(value: unknown): string {
   return `"${texte.replaceAll('"', '""')}"`;
 }
 
+export function serialiserLigneCsv(ligne: readonly unknown[]): string {
+  return ligne.map(celluleCsv).join(";");
+}
+
 export function serialiserCsv(
   entetes: readonly string[],
   lignes: readonly (readonly unknown[])[],
 ): string {
   return `\uFEFF${[entetes, ...lignes]
-    .map((ligne) => ligne.map(celluleCsv).join(";"))
+    .map(serialiserLigneCsv)
     .join("\r\n")}`;
 }

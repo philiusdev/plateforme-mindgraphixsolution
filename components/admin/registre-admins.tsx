@@ -27,9 +27,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "../admin-dashboard.module.css";
 import { displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
-import { exporterListeCsv } from "./export-csv";
 import { TAILLES_PAGE, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { BarreEspaces } from "./liste-espaces";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 /** Les droits que la nomination peut donner, et rien d'autre. */
@@ -47,6 +47,7 @@ type Droit = (typeof DROITS)[number]["valeur"];
  * devient pas « Client » sous peine de retirer a quelqu'un un acces qu'il avait.
  */
 function droitMembre(membre: Membre): string {
+  if (membre.role === "owner") return "Propriétaire de l’espace";
   if (membre.role === "admin") return "Administrateur de l’espace";
   if (membre.role === "customer") return "Client";
   return "Droit non lu";
@@ -82,7 +83,9 @@ export function PanneauAdmins({
   const [saisies, setSaisies] = useState<Record<string, string>>({});
   const [droits, setDroits] = useState<Record<string, Droit>>({});
   const [espaceSelectionne, setEspaceSelectionne] = useState<string | null>(null);
+  const [espaceMemorise, setEspaceMemorise] = useState<Tenant | null>(null);
   const [rechercheMembres, setRechercheMembres] = useState("");
+  const [rechercheMembresServeur, setRechercheMembresServeur] = useState("");
   const [pageMembres, setPageMembres] = useState(1);
   const [taillePageMembres, setTaillePageMembres] = useState(20);
   const [actualisationMembres, setActualisationMembres] = useState(0);
@@ -95,15 +98,25 @@ export function PanneauAdmins({
   const [erreurMembres, setErreurMembres] = useState<{ cle: string; message: string } | null>(null);
   const sequenceMembres = useRef(0);
 
-  const espaceActifId = espaces.find((espace) => espace.id === espaceSelectionne)?.id
-    ?? espaces[0]?.id
-    ?? null;
-  const espaceActif = espaces.find((espace) => espace.id === espaceActifId) ?? null;
-  const cleRequeteMembres = `${espaceActifId ?? ""}:${pageMembres}:${taillePageMembres}:${actualisationMembres}`;
+  const rechercheNormalisee = rechercheMembres.trim().toLowerCase();
+  useEffect(() => {
+    const temporisateur = window.setTimeout(
+      () => setRechercheMembresServeur(rechercheNormalisee),
+      250,
+    );
+    return () => window.clearTimeout(temporisateur);
+  }, [rechercheNormalisee]);
+
+  const espaceActifId = espaceSelectionne ?? espaceMemorise?.id ?? espaces[0]?.id ?? null;
+  const espaceActif = espaces.find((espace) => espace.id === espaceActifId)
+    ?? (espaceMemorise?.id === espaceActifId ? espaceMemorise : null);
+  const cleRequeteMembres = `${espaceActifId ?? ""}:${pageMembres}:${taillePageMembres}:${actualisationMembres}:${rechercheMembresServeur}`;
   const chargementMembres =
     Boolean(espaceActifId)
-    && registre?.cle !== cleRequeteMembres
-    && erreurMembres?.cle !== cleRequeteMembres;
+    && (
+      rechercheNormalisee !== rechercheMembresServeur
+      || (registre?.cle !== cleRequeteMembres && erreurMembres?.cle !== cleRequeteMembres)
+    );
   const messageErreurMembres = erreurMembres?.cle === cleRequeteMembres ? erreurMembres.message : null;
   useEffect(() => {
     if (!espaceActifId) return;
@@ -118,6 +131,7 @@ export function PanneauAdmins({
       page: String(pageMembres),
       taille: String(taillePageMembres),
     });
+    if (rechercheMembresServeur) parametres.set("recherche", rechercheMembresServeur);
     void fetch(`/api/admin/membres?${parametres.toString()}`, {
       cache: "no-store",
       signal: controleur.signal,
@@ -159,7 +173,7 @@ export function PanneauAdmins({
       actif = false;
       controleur.abort();
     };
-  }, [espaceActifId, pageMembres, taillePageMembres, actualisationMembres, cleRequeteMembres]);
+  }, [espaceActifId, pageMembres, taillePageMembres, actualisationMembres, rechercheMembresServeur, cleRequeteMembres]);
 
   const membresActifs = useMemo(
     () => registre?.cle === cleRequeteMembres ? registre.membres : [],
@@ -167,29 +181,14 @@ export function PanneauAdmins({
   );
   const paginationMembres =
     registre?.cle === cleRequeteMembres ? registre.pagination : null;
-  const membresFiltres = useMemo(() => {
-    const terme = rechercheMembres.trim().toLowerCase();
-    if (!terme) return membresActifs;
-    return membresActifs.filter((membre) =>
-      [membre.email, droitMembre(membre), libelleMembre(membre).principal]
-        .some((valeur) => valeur?.toLowerCase().includes(terme)),
-    );
-  }, [membresActifs, rechercheMembres]);
+  const membresFiltres = membresActifs;
 
-  /** Exporte uniquement les membres actuellement visibles dans ce registre. */
-  function exporterMembres() {
-    if (!espaceActif || !membresFiltres.length) return;
-    exporterListeCsv(
-      `membres-espace-page-${pageMembres}`,
-      ["Espace", "E-mail", "Identité", "Droit", "Depuis le"],
-      membresFiltres.map((membre) => [
-        espaceActif.name,
-        membre.email ?? "",
-        libelleMembre(membre).principal,
-        droitMembre(membre),
-        displayDate(membre.joined_at),
-      ]),
-    );
+  function selectionnerEspace(espace: Tenant) {
+    setEspaceSelectionne(espace.id);
+    setEspaceMemorise(espace);
+    setRechercheMembres("");
+    setRechercheMembresServeur("");
+    setPageMembres(1);
   }
 
   /** Retirer quelqu'un demande confirmation : l'acces disparait, la personne ne le saura pas. */
@@ -236,15 +235,17 @@ export function PanneauAdmins({
           type="button"
           aria-pressed={espace.id === espaceActifId}
           onClick={() => {
-            setEspaceSelectionne(espace.id);
-            setRechercheMembres("");
-            setPageMembres(1);
+            selectionnerEspace(espace);
           }}>
           {espace.id === espaceActifId ? "Sélectionné" : "Gérer"}
         </button>
       ),
     },
   ];
+
+  const parametresExport = new URLSearchParams({ tenant_id: espaceActif?.id ?? "" });
+  if (rechercheNormalisee) parametresExport.set("recherche", rechercheNormalisee);
+  const lienExport = `/api/admin/membres/export?${parametresExport.toString()}`;
 
   return (
     <section className="console-page">
@@ -265,9 +266,11 @@ export function PanneauAdmins({
         <KpiConsole
           icone="users"
           ton="vert"
-          libelle="Espace sélectionné"
+          libelle={rechercheNormalisee ? "Correspondances" : "Espace sélectionné"}
           valeur={espaceActif ? nombre(paginationMembres?.total ?? 0) : "—"}
-          note={espaceActif ? `${espaceActif.name} · membre(s)` : "aucun espace sélectionné"}
+          note={espaceActif
+            ? `${espaceActif.name} · ${rechercheNormalisee ? "résultat(s) de recherche" : "membre(s)"}`
+            : "aucun espace sélectionné"}
         />
         <KpiConsole
           icone="securite"
@@ -287,7 +290,16 @@ export function PanneauAdmins({
       <div className="master-detail">
         <PanneauConsole
           titre="Espaces affichés"
-          description="Choisissez un espace pour consulter ses membres et gérer ses accès. Un seul registre est affiché à la fois, même lorsque la liste des boutiques grandit. Le total exact n’est demandé que pour l’espace sélectionné ; le tableau n’affiche pas de comptes partiels.">
+          description="Recherchez un espace par son nom ou son adresse, puis ouvrez son registre. La recherche porte sur tous les espaces, pas seulement sur la page affichée.">
+          <BarreEspaces
+            suffixe="admins"
+            filtres={filtres}
+            onFiltres={(patch) => {
+              if (!espaceMemorise && espaceActif) setEspaceMemorise(espaceActif);
+              onFiltres({ ...patch, page: 1 });
+            }}
+            placeholder="Nom ou identifiant de l’espace…"
+          />
 
           {chargement ? (
             <Squelette lignes={6} colonnes={4} />
@@ -331,14 +343,16 @@ export function PanneauAdmins({
                 </p>
               </div>
               <label className={styles.selecteurEspace}>
-                Espace à gérer
+                Espace à gérer · {nombre(espaces.length)} affiché(s)
                 <select
                   value={espaceActif.id}
                   onChange={(evenement) => {
-                    setEspaceSelectionne(evenement.target.value);
-                    setRechercheMembres("");
-                    setPageMembres(1);
+                    const choisi = espaces.find((espace) => espace.id === evenement.target.value);
+                    if (choisi) selectionnerEspace(choisi);
                   }}>
+                  {!espaces.some((espace) => espace.id === espaceActif.id) && (
+                    <option value={espaceActif.id}>{espaceActif.name} · sélectionné</option>
+                  )}
                   {espaces.map((espace) => (
                     <option key={espace.id} value={espace.id}>
                       {espace.name}
@@ -354,27 +368,70 @@ export function PanneauAdmins({
               </p>
             )}
 
-            {(paginationMembres?.total ?? 0) > 5 && (
-              <label className={`stack ${styles.rechercheMembres}`}>
-                Rechercher dans cette page de membres
-                <input
-                  type="search"
-                  value={rechercheMembres}
-                  onChange={(evenement) => setRechercheMembres(evenement.target.value)}
-                  placeholder="E-mail ou droit"
-                />
-              </label>
+            {((paginationMembres?.total ?? 0) > 0 || rechercheNormalisee) && (
+              <section className={styles.registreMembres} aria-labelledby={`titre-membres-${espaceActif.id}`}>
+                <header className={styles.enteteMembres}>
+                  <div>
+                    <h3 id={`titre-membres-${espaceActif.id}`}>Membres</h3>
+                    <p>
+                      {chargementMembres
+                        ? "Recherche en cours…"
+                        : rechercheNormalisee
+                          ? `${nombre(paginationMembres?.total ?? 0)} résultat(s)`
+                          : `${nombre(paginationMembres?.total ?? 0)} accès attribué(s)`}
+                      {(paginationMembres?.pages ?? 1) > 1
+                        ? ` · page ${paginationMembres?.page} sur ${paginationMembres?.pages}`
+                        : ""}
+                    </p>
+                  </div>
+                  {(paginationMembres?.total ?? 0) > 0 && !chargementMembres && !messageErreurMembres
+                    ? (
+                      <a
+                        className="button-secondary"
+                        href={lienExport}
+                        download={`membres-${espaceActif.slug}.csv`}>
+                        Exporter tout le CSV · {nombre(paginationMembres?.total ?? 0)}
+                      </a>
+                    )
+                    : (
+                      <button className="ui-bouton-fantome" type="button" disabled>
+                        Exporter tout le CSV · {nombre(paginationMembres?.total ?? 0)}
+                      </button>
+                    )}
+                </header>
+                <div className={styles.outilsMembres}>
+                  <label className={styles.rechercheMembres}>
+                    <span>Rechercher dans tous les membres</span>
+                    <input
+                      type="search"
+                      value={rechercheMembres}
+                      onChange={(evenement) => {
+                        setRechercheMembres(evenement.target.value);
+                        setPageMembres(1);
+                      }}
+                      placeholder="E-mail ou droit"
+                    />
+                  </label>
+                  {rechercheMembres && (
+                    <button className="text-button" type="button" onClick={() => setRechercheMembres("")}>
+                      Effacer
+                    </button>
+                  )}
+                  <p role="status" aria-live="polite">
+                    {chargementMembres
+                      ? "Recherche en cours…"
+                      : rechercheNormalisee
+                        ? `${nombre(paginationMembres?.total ?? 0)} correspondance(s) dans tout le registre`
+                        : `${nombre(membresActifs.length)} sur ${nombre(paginationMembres?.total ?? 0)} affiché(s)`}
+                  </p>
+                </div>
+              </section>
             )}
-
-            {paginationMembres && paginationMembres.total > 0 ? (
-              <button
-                className="ui-bouton-fantome"
-                type="button"
-                disabled={!membresFiltres.length || chargementMembres || Boolean(messageErreurMembres)}
-                onClick={exporterMembres}>
-                Exporter les membres affichés en CSV ({membresFiltres.length})
-              </button>
-            ) : null}
+            {paginationMembres && (paginationMembres.pages > 1 || rechercheNormalisee) && (
+              <p className={styles.aideRechercheMembres}>
+                La recherche porte sur tout l’espace. L’export télécharge tous les membres correspondants, pas seulement la page affichée.
+              </p>
+            )}
 
             {chargementMembres ? (
               <Squelette lignes={4} />
@@ -400,17 +457,23 @@ export function PanneauAdmins({
                   const identite = libelleMembre(membre);
                   const precision = precisionMembre(membre);
                   return (
-                    <div key={membre.user_id} className={styles.carteMembre}>
+                    <article key={membre.user_id} className={styles.carteMembre}>
                       <div className={styles.carteMembreTexte}>
-                        <strong>{identite.principal}</strong>{" "}
-                        <Badge ton={identite.ton}>{droitMembre(membre)}</Badge>
-                        {precision ? <small>{precision}</small> : null}
-                        <small>Depuis le {displayDate(membre.joined_at)}</small>
-                        {identite.detail ? <small className="muted">{identite.detail}</small> : null}
-                        <SelecteurSuivi
-                          id={`${membre.tenant_id}:${membre.user_id}`}
-                          libelle={`la nomination de ${identite.principal}`}
-                        />
+                        <div className={styles.identiteMembre}>
+                          <strong>{identite.principal}</strong>
+                          <Badge ton={identite.ton}>{droitMembre(membre)}</Badge>
+                        </div>
+                        <div className={styles.detailsMembre}>
+                          {precision ? <small>{precision}</small> : null}
+                          <small>Depuis le {displayDate(membre.joined_at)}</small>
+                          {identite.detail ? <small className="muted">{identite.detail}</small> : null}
+                        </div>
+                        <div className={styles.suiviMembre}>
+                          <SelecteurSuivi
+                            id={`${membre.tenant_id}:${membre.user_id}`}
+                            libelle={`la nomination de ${identite.principal}`}
+                          />
+                        </div>
                       </div>
                       <button
                         className="text-button danger"
@@ -419,7 +482,7 @@ export function PanneauAdmins({
                         onClick={() => demanderRetrait(espaceActif, membre)}>
                         Retirer
                       </button>
-                    </div>
+                    </article>
                   );
                 })}
                 {membresFiltres.length === 0 && <p className="muted">Aucun membre ne correspond.</p>}
@@ -427,9 +490,11 @@ export function PanneauAdmins({
               </SuiviDossiers>
             ) : (
               <p className="muted">
-                {paginationMembres?.total === 0
-                  ? "Personne pour l’instant. L’administrateur MGS reste seul à y accéder."
-                  : "Aucun membre ne correspond à cette recherche."}
+                {rechercheNormalisee
+                  ? "Aucun membre ne correspond à cette recherche."
+                  : paginationMembres?.total === 0
+                    ? "Personne pour l’instant. L’administrateur MGS reste seul à y accéder."
+                    : "Aucun membre ne correspond à cette recherche."}
               </p>
             )}
             {paginationMembres && paginationMembres.total > 0 ? (
@@ -449,7 +514,7 @@ export function PanneauAdmins({
             ) : null}
 
             <form
-              className={`stack ${styles.pileEtroite}`}
+              className={`stack ${styles.formulaireNomination}`}
               onSubmit={(evenement) => {
                 evenement.preventDefault();
                 const adresse = (saisies[espaceActif.id] ?? "").trim();
@@ -461,32 +526,42 @@ export function PanneauAdmins({
                   }
                 });
               }}>
-              <label htmlFor={`email-${espaceActif.id}`}>Adresse e-mail de la personne à nommer</label>
-              <input
-                id={`email-${espaceActif.id}`}
-                type="email"
-                required
-                maxLength={254}
-                placeholder="prenom.nom@exemple.com"
-                value={saisies[espaceActif.id] ?? ""}
-                onChange={(evenement) =>
-                  setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }))
-                }
-              />
-              <label htmlFor={`role-${espaceActif.id}`}>Droit</label>
-              <select
-                id={`role-${espaceActif.id}`}
-                value={droits[espaceActif.id] ?? "admin"}
-                onChange={(evenement) =>
-                  setDroits((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value as Droit }))
-                }>
-                {DROITS.map((droit) => (
-                  <option key={droit.valeur} value={droit.valeur}>
-                    {droit.libelle}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" disabled={busy}>Nommer</button>
+              <div className={styles.enteteNomination}>
+                <h3>Nommer une personne</h3>
+                <p>Choisissez son adresse et le niveau d’accès à cet espace.</p>
+              </div>
+              <div className={styles.champsNomination}>
+                <label htmlFor={`email-${espaceActif.id}`}>
+                  Adresse e-mail
+                  <input
+                    id={`email-${espaceActif.id}`}
+                    type="email"
+                    required
+                    maxLength={254}
+                    placeholder="prenom.nom@exemple.com"
+                    value={saisies[espaceActif.id] ?? ""}
+                    onChange={(evenement) =>
+                      setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }))
+                    }
+                  />
+                </label>
+                <label htmlFor={`role-${espaceActif.id}`}>
+                  Droit
+                  <select
+                    id={`role-${espaceActif.id}`}
+                    value={droits[espaceActif.id] ?? "admin"}
+                    onChange={(evenement) =>
+                      setDroits((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value as Droit }))
+                    }>
+                    {DROITS.map((droit) => (
+                      <option key={droit.valeur} value={droit.valeur}>
+                        {droit.libelle}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit" disabled={busy}>Nommer</button>
+              </div>
             </form>
           </PanneauConsole>
         ) : null}
