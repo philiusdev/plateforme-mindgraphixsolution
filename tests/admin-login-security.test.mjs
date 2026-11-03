@@ -14,6 +14,11 @@ test("le code e-mail ouvre une vérification finale avant toute session active",
   assert.match(formulaire, /security_phrase_required\?: boolean/);
   assert.match(formulaire, /<AdminLoginSecurityForm/);
 
+  const interfaceCode = await lire("../components/admin-login-security-form.tsx");
+  assert.match(interfaceCode, /className=\{styles\.ecranCases\}[\s\S]*?className=\{styles\.saisieTerminal\}/);
+  assert.doesNotMatch(interfaceCode, /<label className=\{styles\.champ\}>/);
+  assert.match(interfaceCode, /aria-label="Code de sécurité, 8 caractères"/);
+
   const callback = await lire("../app/connexion/termine/page.tsx");
   assert.match(callback, /security_phrase_required === true/);
   assert.match(callback, /<AdminLoginSecurityForm/);
@@ -24,6 +29,12 @@ test("le code e-mail ouvre une vérification finale avant toute session active",
   assert.match(secondFacteur, /consommerLimiteConnexion\("verification", request, email\)/);
   assert.match(secondFacteur, /reinitialiserLimiteConnexion\("verification", email\)/);
   assert.match(secondFacteur, /reponseSucces\(email\)/);
+});
+
+test("le terminal de code utilise une accentuation orange", async () => {
+  const styles = await lire("../components/admin/reauthentification.module.css");
+  assert.match(styles, /#ff9a42/i);
+  assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
 });
 
 test("trois codes faux verrouillent les API jusqu’au déblocage par un autre administrateur", async () => {
