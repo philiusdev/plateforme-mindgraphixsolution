@@ -143,7 +143,20 @@ export async function POST(request: Request) {
       console.error("[mgs-admin-login-security] Échec de comptage impossible.", erreurTentatives.code);
       return erreur("La vérification de sécurité est indisponible.", 503);
     }
-    if (typeof verrouCree === "string") {
+    const { data: etatApresEchec, error: erreurEtat } = await admin
+      .from("admin_security_attempts")
+      .select("failed_attempts,locked_at")
+      .eq("admin_email", email)
+      .maybeSingle();
+    if (erreurEtat || !etatApresEchec) {
+      console.error("[mgs-admin-login-security] État après échec illisible.", erreurEtat?.code);
+      return erreur("Le verrouillage de sécurité est temporairement indisponible.", 503);
+    }
+    if (
+      typeof verrouCree === "string" ||
+      etatApresEchec.locked_at ||
+      etatApresEchec.failed_attempts >= 3
+    ) {
       return erreur(
         "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.",
         423,
