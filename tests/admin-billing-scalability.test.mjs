@@ -33,6 +33,18 @@ test("les espaces des sélecteurs ne s’affichent qu’après une recherche", (
   assert.match(panneau, /Saisissez un nom ou un identifiant pour rechercher et sélectionner un espace/);
 });
 
+test("les abonnements sont masqués tant qu’aucun espace n’est recherché", () => {
+  const debut = panneau.indexOf("<h2>Abonnements</h2>");
+  const fin = panneau.indexOf("</article>", debut);
+  assert.ok(debut >= 0 && fin > debut);
+  const bloc = panneau.slice(debut, fin);
+
+  assert.match(bloc, /\{!rechercheEspace \?/);
+  assert.match(bloc, /Recherchez un espace pour afficher son abonnement/);
+  assert.match(bloc, /abonnements\.length === 0/);
+  assert.match(bloc, /pour la recherche « \$\{rechercheEspace\} »/);
+});
+
 test("la recherche du sélecteur est filtrée et bornée en base par page", () => {
   const debut = routeAgence.indexOf("async function lireEspaces(");
   const fin = routeAgence.indexOf("\n}", debut) + 2;

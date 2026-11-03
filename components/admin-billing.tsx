@@ -587,6 +587,7 @@ const TEXTES_OPERATION: Record<Operation["genre"], { titre: string; description:
 export function AdminBillingPanel({
   billing,
   espaces,
+  rechercheEspace = "",
   busy,
   peutGerer = false,
   onAction,
@@ -594,6 +595,8 @@ export function AdminBillingPanel({
 }: {
   billing: Facturation;
   espaces: Espace[];
+  /** Filtre global de l’onglet, utilisé pour éviter d’afficher tous les espaces par défaut. */
+  rechercheEspace?: string;
   busy: boolean;
   peutGerer?: boolean;
   onAction: (body: Record<string, unknown>) => Promise<boolean>;
@@ -922,24 +925,28 @@ export function AdminBillingPanel({
           <div>
             <h2>Abonnements</h2>
             <p>
-              Un espace, une offre, une échéance. Cette liste ne porte que les espaces
-              affichés par le tableau de bord, et le revenu ci-dessus se limite donc à
-              eux. À l’échéance, le renouvellement émet une facture ; aucun prélèvement
+              Recherchez un espace dans le champ au-dessus pour consulter son abonnement.
+              À l’échéance, le renouvellement émet une facture ; aucun prélèvement
               récurrent n’est lancé automatiquement.
             </p>
           </div>
         </div>
-        {abonnements.length === 0 ? (
+        {!rechercheEspace ? (
           <EtatVide
-            titre="Aucun espace affiché n’est abonné."
-            description="Faites défiler la liste des espaces du tableau de bord pour voir les abonnements des autres espaces : ils ne sont pas perdus, ils sont ailleurs."
+            titre="Recherchez un espace pour afficher son abonnement."
+            description="Utilisez la recherche d’espace au-dessus de cette page : les abonnements des autres espaces ne seront plus affichés en liste."
+          />
+        ) : abonnements.length === 0 ? (
+          <EtatVide
+            titre="Aucun abonnement pour les espaces correspondant à cette recherche."
+            description="Essayez un autre nom ou identifiant d’espace."
           />
         ) : (
           <SuiviDossiers type="subscription" ids={abonnements.map((abonnement) => abonnement.id)}>
           <TableauDonnees
             lignes={abonnements}
             cleLigne={(a) => a.id}
-            resume={`${abonnements.length} ${abonnements.length === 1 ? "abonnement" : "abonnements"} sur les espaces affichés`}
+            resume={`${abonnements.length} ${abonnements.length === 1 ? "abonnement" : "abonnements"} pour la recherche « ${rechercheEspace} »`}
             colonnes={[
               {
                 cle: "espace",
