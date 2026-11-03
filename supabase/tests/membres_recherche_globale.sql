@@ -24,7 +24,6 @@ begin
 end;
 $$;
 
-set local role service_role;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
 do $$
@@ -88,6 +87,15 @@ begin
   then
     raise exception 'La recherche sans résultat renvoie une pagination ou une liste invalide.';
   end if;
+
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  begin
+    perform public.rechercher_membres_tenant_admin(v_tenant, '', 1, 20);
+    raise exception 'Une session authentifiee non privilegiee a execute la recherche.';
+  exception
+    when insufficient_privilege then
+      null;
+  end;
 end;
 $$;
 
