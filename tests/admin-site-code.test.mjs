@@ -274,6 +274,13 @@ test("la demande de code reste visible et utilisable au-dessus de l'editeur", ()
   );
 });
 
+test("la zone de code a une hauteur contrainte pour activer le defilement interne", () => {
+  assert.match(editeur, /className=\{styles\.codeMirror\}/);
+  assert.match(editeurStyles, /\.zoneEditeur\s*\{[^}]*min-height:\s*0/s);
+  assert.match(editeurStyles, /\.codeMirror\s*\{[^}]*height:\s*100%[^}]*min-height:\s*0[^}]*overflow:\s*hidden/s);
+  assert.match(editeurStyles, /\.zoneEditeur :global\(\.cm-scroller\)\s*\{[^}]*overflow:\s*auto/s);
+});
+
 test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {
   assert.match(editeur, /const RACINE_DEPLOYEE = "templates\/next-generic"/);
   assert.match(editeur, /useState\(RACINE_DEPLOYEE\)/);
