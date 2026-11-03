@@ -9,7 +9,7 @@ import {
 } from "@/lib/agency-requests";
 import { lireEvenements } from "@/lib/agency-service-couche";
 import { actionEngageUnMontant, premierMessage, schemaActions } from "@/lib/agency-validation";
-import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * Une demande, cote agence.
@@ -98,6 +98,9 @@ export async function PATCH(
   if (actionEngageUnMontant(charge.action)) {
     const reauthentification = await exigerReauthentification(request, agent.email);
     if (reauthentification) return reauthentification;
+  } else {
+    const confirmation = await exigerCodePersonnel(request, agent.email);
+    if (confirmation) return confirmation;
   }
 
   const resultat = await appliquerActions(agent, charge, [id]);

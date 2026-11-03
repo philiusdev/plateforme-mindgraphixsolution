@@ -162,6 +162,8 @@ const LIBELLES_ACTION: Record<string, string> = {
   administrateur_ajoute: "Administrateur ajouté au registre",
   administrateur_role_modifie: "Rôle d’administrateur rétrogradé",
   administrateur_retire: "Administrateur retiré du registre",
+  compte_administrateur_verrouille: "Compte administrateur verrouillé",
+  compte_administrateur_deverrouille: "Compte administrateur déverrouillé",
 };
 
 /** Cibles en francais, pour la colonne « cible ». */

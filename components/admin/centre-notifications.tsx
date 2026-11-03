@@ -6,6 +6,7 @@ import { displayDate } from "./affichage";
 import { compterAlertes, FILTRES_ALERTES, filtrerAlertes, type FiltreAlerte } from "./alertes";
 import { emettreSon } from "./son-alertes";
 import type { Tab } from "./contrat";
+import { fetchAvecReauthentification } from "./reauthentification";
 import { Squelette } from "@/components/ui";
 import styles from "./centre-notifications.module.css";
 
@@ -211,7 +212,7 @@ export function CentreNotifications({
     setErreur(null);
     setConfirmationPreferences(null);
     try {
-      const response = await fetch("/api/admin/notifications", {
+      const response = await fetchAvecReauthentification("/api/admin/notifications", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
@@ -240,7 +241,7 @@ export function CentreNotifications({
     setOperation(true);
     setErreur(null);
     try {
-      const response = await fetch("/api/admin/notifications", {
+      const response = await fetchAvecReauthentification("/api/admin/notifications", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
