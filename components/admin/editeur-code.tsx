@@ -333,8 +333,16 @@ export function EditeurCode({
     document.body.style.overflow = "hidden";
     boite.current?.focus();
     function surTouche(event: KeyboardEvent) {
+      const boiteActuelle = boite.current;
+      const elementActif = document.activeElement;
+      if (
+        elementActif instanceof HTMLElement &&
+        !boiteActuelle?.contains(elementActif) &&
+        elementActif.closest('[role="dialog"][aria-modal="true"]')
+      ) {
+        return;
+      }
       if (event.key === "Tab") {
-        const boiteActuelle = boite.current;
         if (!boiteActuelle) return;
         const elements = Array.from(boiteActuelle.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
