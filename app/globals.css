@@ -1,7 +1,7 @@
 /* ==========================================================================
    Centre de controle MindGraphixSolution.
    Une interface neutre, dense et lisible : fonds presque noirs, filets fins,
-   un seul bleu d'action et une echelle typographique serree. Les jetons sont
+   un seul accent orange et une echelle typographique serree. Les jetons sont
    poses une seule fois ici et alimentent toute la console.
    ========================================================================== */
 
@@ -15,7 +15,7 @@
      LES VALEURS SONT CELLES DE LA VITRINE, PAS DES COPIES APPROCHEES.
      `--fond`, `--surface`, `--surface-2`, `--surface-3`, `--ink`, `--ink-doux`,
      `--primary`, `--corail`, `--success`, `--warning`, `--danger` et les
-     filets suivent la meme echelle neutre et le meme accent bleu que la
+     filets suivent la meme echelle neutre et le meme accent orange que la
      vitrine. Une meme marque ne peut pas avoir deux accents.
      ========================================================================== */
 
@@ -51,19 +51,15 @@
   --line: #1f1f1f;
   --line-fort: #333333;
 
-  /* Accent
-   *
-   * Un seul bleu pour l'action principale et le lien actif. Le texte pose
-   * dessus est blanc ; les pastilles d'etat ont leurs propres encres.
-   */
-  --primary: #2563eb;
-  --primary-vif: #1d4ed8;
-  --primary-profond: #1e40af;
+  /* Accent orange de la console, avec un contraste blanc controle. */
+  --primary: #e87924;
+  --primary-vif: #ff963f;
+  --primary-profond: #bd5712;
   --sur-accent: #ffffff;
 
-  /* Le bleu d'information, reserve aux etats de service et aux liens. */
-  --corail: #60a5fa;
-  --info: #60a5fa;
+  /* Accent d'information assorti a la console. */
+  --corail: #ffab66;
+  --info: #ffab66;
 
   /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
      pastilles pleines. */
@@ -100,7 +96,7 @@
   /* Elevation et mouvement — ombres portees dans le noir, jamais du gris plat */
   --ombre: 0 10px 30px rgba(0, 0, 0, 0.35);
   --ombre-forte: 0 20px 60px rgba(0, 0, 0, 0.55);
-  --lueur: 0 0 0 1px rgba(37, 99, 235, 0.35), 0 18px 50px -22px rgba(37, 99, 235, 0.26);
+  --lueur: 0 0 0 1px rgba(255, 145, 57, 0.35), 0 18px 50px -22px rgba(255, 145, 57, 0.26);
   --transition: 200ms;
   --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
 
@@ -130,12 +126,12 @@
   --muted: #6f6f6f;
   --line: #ebebeb;
   --line-fort: #d4d4d4;
-  --primary: #0070f3;
-  --primary-vif: #0062d1;
-  --primary-profond: #0051a8;
+  --primary: #bd5712;
+  --primary-vif: #a9480b;
+  --primary-profond: #873a08;
   --sur-accent: #ffffff;
-  --corail: #0070f3;
-  --info: #0070f3;
+  --corail: #bd5712;
+  --info: #bd5712;
   --success: #067647;
   --warning: #b54708;
   --danger: #d92d20;
@@ -147,7 +143,7 @@
   --voile: rgba(0, 0, 0, 0.4);
   --ombre: 0px 1px 1px rgba(0, 0, 0, 0.01), 0px 10px 40px -10px rgba(0, 0, 0, 0.08);
   --ombre-forte: 0px 20px 60px -20px rgba(0, 0, 0, 0.12);
-  --lueur: 0 0 0 1px rgba(0, 112, 243, 0.1);
+  --lueur: 0 0 0 1px rgba(189, 87, 18, 0.16);
 }
 
 [data-densite="compact"] {
@@ -286,40 +282,86 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 /* ---------- Ecran de connexion ---------- */
 
 .auth-shell {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
+  min-height: 100svh;
   display: grid;
   place-items: center;
-  padding: 24px;
-  background: var(--fond);
+  overflow: hidden;
+  padding: 36px 20px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
+    radial-gradient(ellipse at 100% 100%, rgba(255, 126, 35, 0.07), transparent 36%),
+    #070604;
 }
 
-.auth-cadre { width: min(100%, 440px); display: grid; gap: 20px; }
+.auth-shell::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background:
+    linear-gradient(rgba(255, 157, 82, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 157, 82, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  content: "";
+  mask-image: linear-gradient(to bottom, black, transparent 90%);
+  pointer-events: none;
+}
+
+.auth-cadre {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 500px);
+  display: grid;
+  gap: 22px;
+}
 
 .auth-marque {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 0;
+  color: #f5e9dd;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
 }
 /* Le logo de la vitrine, tel quel : un PNG transparent, donc largeur seule pour
    garder le rapport 368x400. */
-.auth-marque img { width: 32px; height: auto; }
+.auth-marque img {
+  width: 38px;
+  height: auto;
+  filter: drop-shadow(0 0 14px rgba(255, 153, 66, 0.22));
+}
 
 .auth-card {
-  padding: 30px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-  box-shadow: var(--ombre);
+  position: relative;
+  overflow: hidden;
+  padding: clamp(24px, 6vw, 38px);
+  border: 1px solid rgba(255, 153, 66, 0.24);
+  border-radius: 16px;
+  background:
+    linear-gradient(145deg, rgba(255, 153, 66, 0.055), transparent 42%),
+    rgba(13, 11, 9, 0.96);
+  box-shadow:
+    0 28px 90px -38px rgba(0, 0, 0, 0.95),
+    0 0 50px -28px rgba(255, 126, 35, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(18px);
 }
-.auth-card h1 { margin: 0 0 10px; font: 600 clamp(26px, 4vw, 32px) / 1.12 var(--font-sans); letter-spacing: -0.03em; }
+.auth-card h1 {
+  margin: 0 0 12px;
+  color: #fff7ef;
+  font: 650 clamp(30px, 5vw, 40px) / 1.08 var(--font-sans);
+  letter-spacing: -0.045em;
+}
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
    propre couleur : sur-titre, notice d'état, mention de bas de carte. */
 .auth-card > p { margin: 0 0 8px; }
-.auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) { color: var(--ink-doux); line-height: 1.65; }
+.auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) { color: #b7aaa0; line-height: 1.65; }
 .auth-card .auth-titre { margin-bottom: 6px; color: var(--primary); }
 .auth-bas {
   margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--line);
@@ -330,7 +372,7 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 
 .stack { display: grid; gap: 10px; margin-top: 0; }
 /* La carte de connexion garde son air au-dessus du premier champ. */
-.auth-card .stack { margin-top: 24px; }
+.auth-card .stack { margin-top: 26px; }
 .stack label { color: var(--ink-doux); font-size: 12px; font-weight: 500; }
 .stack input, .stack textarea, .stack select, .record select {
   width: 100%; min-height: 38px; padding: 8px 11px;
@@ -483,7 +525,7 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
   box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(96,165,250,0.06); }
+.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(255,154,66,0.06); }
 
 /* ---------- Onglets ---------- */
 
@@ -540,7 +582,7 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
   box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset, 0 10px 30px -20px rgba(0,0,0,0.9);
   transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
-.panel:hover { border-color: color-mix(in srgb, var(--primary) 28%, var(--carte-border)); box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset, 0 0 0 1px rgba(96,165,250,0.08), 0 20px 40px -30px rgba(96,165,250,0.18); }
+.panel:hover { border-color: color-mix(in srgb, var(--primary) 28%, var(--carte-border)); box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset, 0 0 0 1px rgba(255,154,66,0.08), 0 20px 40px -30px rgba(255,154,66,0.18); }
 
 .panel h2 {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -1154,7 +1196,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte);
   transition: border-color 150ms ease, box-shadow 150ms ease; box-shadow: var(--carte-ombre);
 }
-.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
+.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(255, 154, 66, 0.12); }
 .ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }

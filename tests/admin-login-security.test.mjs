@@ -16,8 +16,10 @@ test("le code e-mail ouvre une vérification finale avant toute session active",
 
   const interfaceCode = await lire("../components/admin-login-security-form.tsx");
   assert.match(interfaceCode, /className=\{styles\.ecranCases\}[\s\S]*?className=\{styles\.saisieTerminal\}/);
+  assert.match(interfaceCode, /<label className=\{styles\.ecranCases\}>/);
+  assert.match(interfaceCode, /Cliquez dans les cases ci-dessus et tapez votre code/);
+  assert.match(interfaceCode, /aria-label="Saisissez votre code dans les huit cases du terminal"/);
   assert.doesNotMatch(interfaceCode, /<label className=\{styles\.champ\}>/);
-  assert.match(interfaceCode, /aria-label="Code de sécurité, 8 caractères"/);
 
   const callback = await lire("../app/connexion/termine/page.tsx");
   assert.match(callback, /security_phrase_required === true/);
@@ -27,6 +29,9 @@ test("le code e-mail ouvre une vérification finale avant toute session active",
   assert.match(secondFacteur, /CODE_PHRASE_SECURITE_REQUISE/);
   assert.match(secondFacteur, /if \(!personnel && !maitre\) return reponseSucces\(email\)/);
   assert.match(secondFacteur, /consommerLimiteConnexion\("verification", request, email\)/);
+  assert.match(secondFacteur, /noter_echec_code_securite_admin/);
+  assert.match(secondFacteur, /select\("failed_attempts,locked_at"\)/);
+  assert.match(secondFacteur, /etatApresEchec\.failed_attempts >= 3/);
   assert.match(secondFacteur, /reinitialiserLimiteConnexion\("verification", email\)/);
   assert.match(secondFacteur, /reponseSucces\(email\)/);
 });
@@ -35,6 +40,12 @@ test("le terminal de code utilise une accentuation orange", async () => {
   const styles = await lire("../components/admin/reauthentification.module.css");
   assert.match(styles, /#ff9a42/i);
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
+  assert.match(styles, /\.ecranSecurite \.saisieTerminal/);
+
+  const global = await lire("../app/globals.css");
+  assert.match(global, /--primary:\s*#e87924/i);
+  assert.match(global, /--primary-vif:\s*#ff963f/i);
+  assert.doesNotMatch(global, /--primary:\s*#2563eb|--primary:\s*#0070f3/i);
 });
 
 test("trois codes faux verrouillent les API jusqu’au déblocage par un autre administrateur", async () => {
@@ -42,10 +53,17 @@ test("trois codes faux verrouillent les API jusqu’au déblocage par un autre a
     "../supabase/migrations/202611020005_verification_finale_et_verrouillage_admin.sql",
   );
   assert.match(migration, /v_echecs >= 3/);
+  assert.match(migration, /event_type[\s\S]*?account_locked/);
   assert.match(migration, /locked_at = v_verrouille_le/);
   assert.match(migration, /admin_security_events/);
   assert.match(migration, /deverrouiller_compte_admin/);
   assert.match(migration, /v_email = v_acteur/);
+
+  const verificationLogin = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
+  assert.match(verificationLogin, /if \([\s\S]*?etatApresEchec\.failed_attempts >= 3[\s\S]*?423[\s\S]*?COMPTE_ADMIN_VERROUILLE/);
+
+  const confirmationSensible = await lire("../lib/admin-step-up-http.ts");
+  assert.match(confirmationSensible, /etatApresEchec\.failed_attempts >= 3/);
 
   const garde = await lire("../lib/platform-admin-auth.ts");
   assert.match(garde, /select\("locked_at,locked_until"\)/);

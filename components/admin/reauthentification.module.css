@@ -108,60 +108,105 @@
   position: relative;
   overflow: hidden;
   display: grid;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid rgba(255, 153, 66, 0.38);
-  border-radius: 10px;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgba(255, 153, 66, 0.42);
+  border-radius: 12px;
   background:
-    linear-gradient(rgba(255, 153, 66, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 153, 66, 0.045) 1px, transparent 1px),
-    #130d08;
-  background-size: 18px 18px;
-  box-shadow: inset 0 0 24px rgba(255, 126, 35, 0.1), 0 0 18px rgba(255, 126, 35, 0.08);
+    linear-gradient(rgba(255, 153, 66, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 153, 66, 0.055) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 0%, rgba(255, 126, 35, 0.12), transparent 70%),
+    #100b07;
+  background-size: 20px 20px, 20px 20px, auto, auto;
+  box-shadow:
+    inset 0 0 34px rgba(255, 126, 35, 0.1),
+    0 0 30px rgba(255, 126, 35, 0.08);
 }
 
 .ecranEntete,
 .ecranPied {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  color: #e7a66e;
+  font: 600 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.09em;
+}
+
+.ecranEntete {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: 28px;
+}
+
+.terminalTitre {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
   gap: 8px;
-  color: #d7a170;
-  font: 600 9px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.terminalLed,
+.boutonLed {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #ff9a42;
+  box-shadow: 0 0 10px rgba(255, 154, 66, 0.8);
+}
+
+.compteur {
+  color: #ffd1a5;
+  font: 700 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.compteur span {
+  color: #9d7250;
+  font-size: 10px;
 }
 
 .ecranCases {
   position: relative;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 5px;
+  gap: 7px;
+  width: 100%;
+  padding: 2px 0;
+  cursor: text;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.ecranCases span {
+.ecranCases > span {
   display: grid;
   place-items: center;
   min-width: 0;
-  aspect-ratio: 1;
-  border: 1px solid rgba(255, 153, 66, 0.3);
-  border-radius: 5px;
-  background: rgba(48, 29, 15, 0.9);
-  color: #ffbd7d;
-  font: 700 17px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  text-shadow: 0 0 10px rgba(255, 153, 66, 0.65);
+  min-height: 52px;
+  border: 1px solid rgba(255, 153, 66, 0.34);
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(67, 39, 19, 0.8), rgba(31, 19, 11, 0.96));
+  color: #ffc184;
+  font: 700 clamp(16px, 4vw, 21px)/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-shadow: 0 0 12px rgba(255, 153, 66, 0.75);
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 
 .ecranCases:focus-within span {
-  border-color: rgba(255, 153, 66, 0.58);
-  box-shadow: inset 0 0 12px rgba(255, 126, 35, 0.12);
+  border-color: rgba(255, 153, 66, 0.66);
+  background: linear-gradient(180deg, rgba(82, 45, 19, 0.94), rgba(37, 22, 12, 0.98));
+  box-shadow: inset 0 0 14px rgba(255, 126, 35, 0.16), 0 0 10px rgba(255, 126, 35, 0.08);
 }
 
-.saisieTerminal {
+.ecranSecurite .saisieTerminal {
   position: absolute;
   z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 5px;
@@ -174,15 +219,92 @@
   caret-color: #ff9a42;
   -webkit-text-fill-color: transparent;
   cursor: text;
+  opacity: 0.01;
 }
 
-.saisieTerminal:disabled {
+.ecranSecurite .saisieTerminal:focus {
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+}
+
+.ecranSecurite .saisieTerminal:disabled {
   cursor: not-allowed;
 }
 
+.terminalAide {
+  margin: -4px 0 0;
+  color: #bd9977;
+  font: 500 10px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.035em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
 .ecranPied {
-  justify-content: flex-start;
+  position: relative;
+  min-height: 30px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 153, 66, 0.18);
   color: #ffd1a5;
+  font-size: 9px;
+}
+
+.curseur {
+  width: 6px;
+  height: 13px;
+  margin-left: auto;
+  background: #ff9a42;
+  box-shadow: 0 0 9px rgba(255, 154, 66, 0.6);
+  animation: curseur-terminal 1.1s steps(2, start) infinite;
+}
+
+@keyframes curseur-terminal {
+  to { visibility: hidden; }
+}
+
+.instruction {
+  margin: 0;
+  color: #c4b4a7;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.noteSecurite {
+  margin: 0;
+  color: #9c8b7c;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+form.auth-security-form button.boutonAutoriser {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  border: 1px solid rgba(255, 183, 120, 0.42);
+  border-radius: 8px;
+  background: linear-gradient(110deg, #c55d18, #f08a32 58%, #e87522);
+  color: #fffaf5;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 26px -14px rgba(255, 126, 35, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+form.auth-security-form button.boutonAutoriser:hover:not(:disabled) {
+  filter: brightness(1.13);
+  box-shadow: 0 10px 32px -13px rgba(255, 126, 35, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+form.auth-security-form button.boutonAutoriser:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+form.auth-security-form button.boutonAutoriser:disabled {
+  filter: saturate(0.55);
 }
 
 .indicateurSecurite {
@@ -194,8 +316,9 @@
   box-shadow: 0 0 9px #ff9a42;
 }
 
-.boutonTerminal {
-  padding: 3px 7px;
+form.auth-security-form .ecranSecurite button.boutonTerminal {
+  min-height: 28px;
+  padding: 3px 9px;
   border: 1px solid rgba(255, 153, 66, 0.38);
   border-radius: 5px;
   background: rgba(48, 29, 15, 0.9);
@@ -206,9 +329,36 @@
   cursor: pointer;
 }
 
-.boutonTerminal:focus-visible {
+form.auth-security-form .ecranSecurite button.boutonTerminal:focus-visible {
   outline: 2px solid #ff9a42;
   outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .ecranSecurite {
+    gap: 12px;
+    padding: 14px 12px;
+  }
+
+  .terminalTitre {
+    gap: 6px;
+    font-size: 8px;
+    letter-spacing: 0.045em;
+  }
+
+  .ecranCases {
+    gap: 4px;
+  }
+
+  .ecranCases > span {
+    min-height: 42px;
+    border-radius: 5px;
+  }
+
+  form.auth-security-form .ecranSecurite button.boutonTerminal {
+    padding-inline: 6px;
+    font-size: 9px;
+  }
 }
 
 .champEntete {

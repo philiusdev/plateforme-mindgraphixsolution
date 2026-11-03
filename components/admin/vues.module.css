@@ -104,7 +104,7 @@
   background: var(--carte);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.ligne:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(37, 99, 235, 0.12); }
+.ligne:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(255, 154, 66, 0.12); }
 
 .ouvrir {
   flex: 1 1 auto;
