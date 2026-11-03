@@ -146,6 +146,7 @@ export function PanneauFacturation({
         <AdminBillingPanel
           billing={facturation}
           espaces={espaces.map((espace) => ({ id: espace.id, name: espace.name, slug: espace.slug }))}
+          rechercheEspace={filtres.saisie.trim()}
           busy={busy}
           peutGerer={peutGerer}
           onAction={onAction}
