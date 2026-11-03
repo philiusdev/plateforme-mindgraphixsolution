@@ -1,257 +1,355 @@
+/* ==========================================================================
+   Vue d'ensemble — même direction que l'onglet Sites.
+   Un en-tête qui donne le pouls, quatre indicateurs compacts, puis un panneau
+   à sous-onglets : priorités, activité récente et accès rapides.
+   ========================================================================== */
+
 .accueil {
-  display: grid;
-  gap: 16px;
+  min-width: 0;
 }
 
-.introAccueil {
+.descriptionEntete {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Panneau ---------- */
+
+.panneau {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--carte-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.barreNavigation {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  min-width: 0;
-  padding: 18px 20px;
-  border: 1px solid var(--carte-border);
-  border-radius: 14px;
-  background:
-    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 62%),
-    var(--surface);
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
 }
 
-.introAccueil > div:first-child {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-
-.surtitre {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
-.introAccueil h2 {
-  color: var(--ink);
-  font-size: clamp(20px, 2.2vw, 26px);
-  font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-}
-
-.introAccueil p {
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.etatPlateforme {
+.sousOnglets {
   display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  width: min(100%, 380px);
-  flex: 0 1 380px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
-}
-
-.indicateurEtat {
-  width: 9px;
-  height: 9px;
-  flex: none;
-  margin-top: 4px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 14%, transparent);
-}
-
-.etatPlateforme[data-etat="attention"] .indicateurEtat {
-  background: var(--warning);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 14%, transparent);
-}
-
-.etatPlateforme[data-etat="inconnu"] .indicateurEtat {
-  background: var(--muted);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 14%, transparent);
-}
-
-.etatPlateforme > div {
-  display: grid;
+  flex-wrap: wrap;
   gap: 3px;
-  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
 }
 
-.etatPlateforme strong {
-  color: var(--ink);
+.sousOnglet {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--ui-motion-fast, 150ms) ease, color var(--ui-motion-fast, 150ms) ease,
+    border-color var(--ui-motion-fast, 150ms) ease;
 }
 
-.etatPlateforme span:not(.indicateurEtat) {
+.sousOnglet:hover {
+  color: var(--ink);
+}
+
+.sousOngletActif {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.compteurBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink-doux);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.barreNavigationDroite {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.resultatCompteur {
   color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.45;
-}
-
-.accueil h2,
-.accueil h3,
-.accueil p {
-  margin: 0;
-}
-
-.panneaux {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  align-items: start;
-  gap: 14px;
-}
-
-.majStatut {
-  color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
-.actions button,
-.etatErreur button {
-  min-height: 32px;
+/* ---------- Tableau des priorités ---------- */
+
+.tableauWrapper {
+  overflow-x: auto;
+}
+
+.tableau {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.tableau thead th {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--carte-border);
+  background: color-mix(in srgb, var(--surface-2) 72%, var(--carte));
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tableau tbody td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  vertical-align: middle;
+  white-space: normal;
+}
+
+.tableau tbody tr {
+  transition: background var(--ui-motion-fast, 150ms) ease;
+}
+
+.tableau tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-2) 58%, transparent);
+}
+
+.tableau tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.colActions {
+  width: 210px;
+  text-align: right;
+}
+
+.point {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.iconePoint {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-doux);
+}
+
+.iconePoint svg {
+  width: 15px;
+  height: 15px;
+}
+
+.pointTexte {
+  display: block;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pointDetail {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.boutonLigne {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius);
-  background: transparent;
+  background: var(--surface);
   color: var(--ink-doux);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--ui-motion-fast, 150ms) ease, background var(--ui-motion-fast, 150ms) ease,
+    color var(--ui-motion-fast, 150ms) ease;
 }
 
-.actions button:hover,
-.etatErreur button:hover {
+.boutonLigne:hover:not(:disabled) {
   border-color: var(--line-fort);
   background: var(--surface-2);
   color: var(--ink);
 }
 
-.actions {
+.boutonLigne:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Corps des autres vues ---------- */
+
+.corpsPanneau {
   display: grid;
-  gap: var(--ui-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.actions li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-block: 10px;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-doux);
-  font-size: 12.5px;
-}
-
-.actions li:last-child {
-  border-bottom: 0;
+  gap: 16px;
+  min-width: 0;
+  padding: 18px;
 }
 
 .etatErreur {
   display: grid;
   justify-items: start;
-  gap: var(--ui-space-2);
+  gap: 10px;
 }
 
-@media (max-width: 600px) {
-  .actions li {
-    align-items: stretch;
-    flex-direction: column;
-  }
+.etatErreur p {
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 12.5px;
 }
 
-/* Actions rapides immédiates */
-.grilleActionsRapides {
+/* ---------- Accès rapides ---------- */
+
+.grilleRaccourcis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+  padding: 16px;
 }
 
-.boutonActionRapide {
+.raccourci {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 10px 12px;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
+  transition: border-color var(--ui-motion-fast, 150ms) ease, background var(--ui-motion-fast, 150ms) ease,
+    transform var(--ui-motion-fast, 150ms) ease;
 }
 
-.boutonActionRapide:hover {
+.raccourci:hover {
   border-color: var(--line-fort);
   background: var(--surface-2);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  transform: translateX(2px);
 }
 
-.boutonActionRapide strong {
-  display: block;
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.boutonActionRapide small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.iconeActionRapide {
+.iconeRaccourci {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex: none;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: var(--rayon);
+  border-radius: 9px;
   background: var(--surface-2);
   color: var(--ink-doux);
 }
 
-.iconeActionRapide svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
+.iconeRaccourci svg {
+  width: 16px;
+  height: 16px;
 }
 
+.texteRaccourci {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+}
 
-@media (max-width: 520px) {
-  .introAccueil {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 14px;
-    padding: 15px;
+.texteRaccourci strong {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.texteRaccourci small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.chevronRaccourci {
+  flex: none;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 620px) {
+  .barreNavigation {
+    align-items: flex-start;
   }
 
-  .etatPlateforme {
+  .barreNavigationDroite {
     width: 100%;
-    flex-basis: auto;
+    justify-content: space-between;
   }
 
-  .panneaux {
-    grid-template-columns: 1fr;
+  .sousOnglets {
+    width: 100%;
   }
-}
 
-@media (min-width: 521px) and (max-width: 900px) {
-  .panneaux {
+  .sousOnglet {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .colActions {
+    width: 140px;
+  }
+
+  .grilleRaccourcis {
     grid-template-columns: 1fr;
+    padding: 14px;
+  }
+
+  .corpsPanneau {
+    padding: 14px;
   }
 }
