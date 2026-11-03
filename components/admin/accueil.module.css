@@ -1,257 +1,440 @@
+/* ==========================================================================
+   Vue d'ensemble — tableau de bord d'arrivée de la console.
+   L'en-tête donne le pouls, le bandeau d'état résume la plateforme, les
+   indicateurs chiffrent l'essentiel, puis deux panneaux séparent ce qui est
+   à traiter des raccourcis. L'activité et la santé ferment la page.
+   ========================================================================== */
+
 .accueil {
   display: grid;
-  gap: 16px;
+  gap: 18px;
+  min-width: 0;
 }
 
-.introAccueil {
+/* ---------- Bandeau d'état ---------- */
+
+.bandeauEtat {
+  --etat-teinte: var(--success);
+
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 18px 28px;
   min-width: 0;
-  padding: 18px 20px;
+  padding: 20px 22px;
+  overflow: hidden;
   border: 1px solid var(--carte-border);
-  border-radius: 14px;
+  border-radius: 16px;
   background:
-    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 62%),
-    var(--surface);
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--etat-teinte) 12%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--carte) 97%, transparent), var(--carte));
+  box-shadow: var(--carte-ombre);
 }
 
-.introAccueil > div:first-child {
-  display: grid;
-  gap: 5px;
+.bandeauEtat::after {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--etat-teinte) 14%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+  opacity: 0.25;
+  content: "";
+  pointer-events: none;
+  mask-image: linear-gradient(110deg, transparent 35%, black 100%);
+}
+
+.bandeauEtat[data-etat="attention"] {
+  --etat-teinte: var(--warning);
+}
+
+.bandeauEtat[data-etat="inconnu"] {
+  --etat-teinte: var(--muted);
+}
+
+.etatPrincipal {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
 }
 
-.surtitre {
+.medaillonEtat {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--etat-teinte) 30%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--etat-teinte) 14%, var(--surface));
+  color: var(--etat-teinte);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--etat-teinte) 7%, transparent);
+}
+
+.medaillonEtat svg {
+  width: 22px;
+  height: 22px;
+}
+
+.etatTexte {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.etatSurtitre {
   color: var(--muted);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.introAccueil h2 {
+.etatTitre {
   color: var(--ink);
-  font-size: clamp(20px, 2.2vw, 26px);
+  font-size: 17px;
   font-weight: 650;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
-.introAccueil p {
+.etatResume {
+  max-width: 62ch;
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.5;
 }
 
-.etatPlateforme {
+.etatChiffres {
+  position: relative;
+  z-index: 1;
   display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  width: min(100%, 380px);
-  flex: 0 1 380px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+  align-items: stretch;
+  gap: 22px;
 }
 
-.indicateurEtat {
-  width: 9px;
-  height: 9px;
-  flex: none;
-  margin-top: 4px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 14%, transparent);
-}
-
-.etatPlateforme[data-etat="attention"] .indicateurEtat {
-  background: var(--warning);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 14%, transparent);
-}
-
-.etatPlateforme[data-etat="inconnu"] .indicateurEtat {
-  background: var(--muted);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 14%, transparent);
-}
-
-.etatPlateforme > div {
+.chiffreEtat {
   display: grid;
-  gap: 3px;
-  min-width: 0;
+  gap: 2px;
+  min-width: 96px;
+  padding-left: 22px;
+  border-left: 1px solid var(--line);
 }
 
-.etatPlateforme strong {
-  color: var(--ink);
-  font-size: 12.5px;
+.chiffreEtat:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.chiffreEtatLibelle {
+  color: var(--muted);
+  font-size: 10px;
   font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.etatPlateforme span:not(.indicateurEtat) {
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.45;
-}
-
-.accueil h2,
-.accueil h3,
-.accueil p {
-  margin: 0;
-}
-
-.panneaux {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  align-items: start;
-  gap: 14px;
-}
-
-.majStatut {
-  color: var(--muted);
-  font-size: 11px;
+.chiffreEtatValeur {
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
-.actions button,
-.etatErreur button {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: transparent;
-  color: var(--ink-doux);
+.chiffreEtatValeur small {
+  color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
 
-.actions button:hover,
-.etatErreur button:hover {
-  border-color: var(--line-fort);
-  background: var(--surface-2);
-  color: var(--ink);
+/* ---------- Panneaux ---------- */
+
+.panneaux {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  align-items: start;
+  gap: 16px;
 }
 
-.actions {
+/* ---------- File de traitement ---------- */
+
+.listeTraitement {
   display: grid;
-  gap: var(--ui-space-2);
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.actions li {
+.ligneTraitement {
+  --ton-ligne: var(--muted);
+
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding-block: 10px;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-doux);
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ton-ligne);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+
+.ligneTraitement[data-ton="bleu"] {
+  --ton-ligne: var(--info);
+}
+
+.ligneTraitement[data-ton="vert"] {
+  --ton-ligne: var(--success);
+}
+
+.ligneTraitement[data-ton="orange"] {
+  --ton-ligne: var(--warning);
+}
+
+.ligneTraitement[data-ton="rouge"] {
+  --ton-ligne: var(--danger);
+}
+
+.iconeTraitement {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--ton-ligne) 24%, var(--line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ton-ligne) 12%, var(--surface));
+  color: var(--ton-ligne);
+}
+
+.iconeTraitement svg {
+  width: 16px;
+  height: 16px;
+}
+
+.texteTraitement {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+}
+
+.texteTraitement strong {
+  color: var(--ink);
   font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
-.actions li:last-child {
-  border-bottom: 0;
+.texteTraitement span {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
 }
 
-.etatErreur {
+.boutonTraitement {
+  min-height: 30px;
+  flex: none;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
+  color: var(--ink-doux);
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--ui-motion-fast, 150ms) ease, background var(--ui-motion-fast, 150ms) ease,
+    color var(--ui-motion-fast, 150ms) ease;
+}
+
+.boutonTraitement:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.boutonTraitement:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.videTraitement {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 18px;
+  border: 1px dashed color-mix(in srgb, var(--success) 40%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--success) 5%, transparent);
+}
+
+.iconeVide {
   display: grid;
-  justify-items: start;
-  gap: var(--ui-space-2);
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+  color: var(--success);
 }
 
-@media (max-width: 600px) {
-  .actions li {
-    align-items: stretch;
-    flex-direction: column;
-  }
+.iconeVide svg {
+  width: 20px;
+  height: 20px;
 }
 
-/* Actions rapides immédiates */
-.grilleActionsRapides {
+.videTraitement strong {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.videTraitement p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* ---------- Accès rapides ---------- */
+
+.listeRaccourcis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr));
   gap: 8px;
 }
 
-.boutonActionRapide {
+.raccourci {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 10px 12px;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease, box-shadow var(--ui-motion-fast) ease;
+  transition: border-color var(--ui-motion-fast, 150ms) ease, background var(--ui-motion-fast, 150ms) ease,
+    transform var(--ui-motion-fast, 150ms) ease;
 }
 
-.boutonActionRapide:hover {
+.raccourci:hover {
   border-color: var(--line-fort);
   background: var(--surface-2);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  transform: translateX(2px);
 }
 
-.boutonActionRapide strong {
-  display: block;
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.boutonActionRapide small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.iconeActionRapide {
+.iconeRaccourci {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex: none;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: var(--rayon);
+  border-radius: 9px;
   background: var(--surface-2);
   color: var(--ink-doux);
 }
 
-.iconeActionRapide svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
+.iconeRaccourci svg {
+  width: 16px;
+  height: 16px;
 }
 
+.texteRaccourci {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+}
+
+.texteRaccourci strong {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.texteRaccourci small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.chevronRaccourci {
+  flex: none;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+
+/* ---------- États ---------- */
+
+.etatErreur {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.etatErreur p {
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 12.5px;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 960px) {
+  .panneaux {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .bandeauEtat {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .etatChiffres {
+    width: 100%;
+  }
+
+  .chiffreEtat {
+    flex: 1 1 0;
+  }
+}
 
 @media (max-width: 520px) {
-  .introAccueil {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 14px;
-    padding: 15px;
+  .bandeauEtat {
+    padding: 16px;
   }
 
-  .etatPlateforme {
+  .etatChiffres {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .chiffreEtat {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .ligneTraitement {
+    flex-wrap: wrap;
+  }
+
+  .boutonTraitement {
     width: 100%;
-    flex-basis: auto;
-  }
-
-  .panneaux {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (min-width: 521px) and (max-width: 900px) {
-  .panneaux {
-    grid-template-columns: 1fr;
   }
 }
