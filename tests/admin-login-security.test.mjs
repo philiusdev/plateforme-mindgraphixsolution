@@ -19,6 +19,7 @@ test("le code e-mail ouvre une vérification finale avant toute session active",
   assert.match(interfaceCode, /<label className=\{styles\.ecranCases\}>/);
   assert.match(interfaceCode, /Cliquez dans les cases ci-dessus et tapez votre code/);
   assert.match(interfaceCode, /aria-label="Saisissez votre code dans les huit cases du terminal"/);
+  assert.match(interfaceCode, /Le compte propriétaire reste soumis à une limite temporaire anti-rafale/);
   assert.doesNotMatch(interfaceCode, /<label className=\{styles\.champ\}>/);
 
   const callback = await lire("../app/connexion/termine/page.tsx");
@@ -48,7 +49,7 @@ test("le terminal de code utilise une accentuation orange", async () => {
   assert.doesNotMatch(global, /--primary:\s*#2563eb|--primary:\s*#0070f3/i);
 });
 
-test("trois codes faux verrouillent les API jusqu’au déblocage par un autre administrateur", async () => {
+test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {
   const migration = await lire(
     "../supabase/migrations/202611020005_verification_finale_et_verrouillage_admin.sql",
   );
@@ -72,7 +73,34 @@ test("trois codes faux verrouillent les API jusqu’au déblocage par un autre a
   const reauth = await lire("../lib/admin-step-up-http.ts");
   assert.match(reauth, /p_ip_hash: empreinteIpRequete\(request\)/);
   assert.match(reauth, /p_user_agent: request\.headers\.get\("user-agent"\)/);
+});
 
+test("le propriétaire n'est pas verrouillé au troisième échec et garde une limite temporaire", async () => {
+  const migration = await lire(
+    "../supabase/migrations/202611030001_exemption_verrouillage_proprietaire.sql",
+  );
+  assert.match(migration, /v_echecs >= 3 and v_email <> 'philippefaizsanon@gmail\.com'/);
+  assert.match(migration, /locked_at = null/);
+  assert.match(migration, /Le propriétaire fondateur est exempté du verrouillage permanent/);
+
+  const verificationLogin = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
+  assert.match(verificationLogin, /email !== ADMIN_PROPRIETAIRE_EMAIL/);
+  assert.match(verificationLogin, /consommerLimiteConnexion\("verification", request, email\)/);
+  assert.match(verificationLogin, /reinitialise !== true && email !== ADMIN_PROPRIETAIRE_EMAIL/);
+
+  const session = await lire("../app/api/admin/session/route.ts");
+  assert.match(session, /adresseConnectee !== ADMIN_PROPRIETAIRE_EMAIL/);
+
+  const garde = await lire("../lib/platform-admin-auth.ts");
+  assert.match(garde, /emailConnecte !== ADMIN_PROPRIETAIRE_EMAIL/);
+
+  const reauth = await lire("../lib/admin-step-up-http.ts");
+  assert.match(reauth, /const proprietaire = adresse === ADMIN_PROPRIETAIRE_EMAIL/);
+  assert.match(reauth, /proprietaire && !\(await consommerLimiteConnexion\("verification", request, adresse\)\)/);
+  assert.match(reauth, /if \(proprietaire\) await reinitialiserLimiteConnexion\("verification", adresse\)/);
+});
+
+test("un autre administrateur autorisé peut débloquer un compte verrouillé", async () => {
   const routeDeblocage = await lire("../app/api/admin/security-phrase/unlock/route.ts");
   assert.match(routeDeblocage, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
   assert.match(routeDeblocage, /exigerReauthentification\(request, autorisation\.email\)/);

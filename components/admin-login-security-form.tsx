@@ -93,7 +93,7 @@ export function AdminLoginSecurityForm({ onSuccess }: { onSuccess: () => void })
       </div>
       {erreur && <p className="notice warning" role="alert">{erreur}</p>}
       <p className={styles.noteSecurite}>
-        3 essais maximum · En cas de blocage, un autre administrateur devra rétablir l’accès.
+        Les autres comptes sont verrouillés après 3 échecs. Le compte propriétaire reste soumis à une limite temporaire anti-rafale.
       </p>
       <button className={styles.boutonAutoriser} type="submit" disabled={occupe || verrouille || phrase.length !== 8}>
         <span className={styles.boutonLed} aria-hidden="true" />
