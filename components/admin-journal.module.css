@@ -65,9 +65,15 @@
    lignes ne s'alignent plus. `tabular-nums` sur une colonne de nombres est le
    moyen le moins cher de tenir une colonne lisible. */
 .quand {
+  display: grid;
+  gap: 3px;
   font-size: 12px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.quand small {
+  font-size: 10px;
 }
 
 .acteur {
@@ -167,6 +173,46 @@
 .detail {
   display: grid;
   gap: 14px;
+}
+
+.detailMeta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.detailMeta > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.detailMeta dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.detailMeta dd {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.detailMeta code {
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /*

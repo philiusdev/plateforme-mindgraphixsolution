@@ -480,6 +480,13 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
   background: var(--fond);
 }
 
+main.dashboard {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+}
+
 .entete-console {
   min-width: 0;
   padding-bottom: 8px;
