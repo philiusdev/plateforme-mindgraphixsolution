@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { fetchAvecReauthentification } from "./reauthentification";
 import styles from "./suivi-dossiers.module.css";
 
 export type TypeDossierSuivi =
@@ -87,7 +88,7 @@ export function SuiviDossiers({
     setOccupes((courants) => new Set(courants).add(id));
     setErreurLue(null);
     try {
-      const response = await fetch("/api/admin/suivi", {
+      const response = await fetchAvecReauthentification("/api/admin/suivi", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ type, id, statut }),

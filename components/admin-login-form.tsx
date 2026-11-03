@@ -30,6 +30,7 @@ export function AdminLoginForm() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
   const [phraseRequise, setPhraseRequise] = useState(false);
+  const [codePersonnelAConfigurer, setCodePersonnelAConfigurer] = useState(false);
   const [occupe, setOccupe] = useState(false);
 
   useEffect(() => {
@@ -90,13 +91,14 @@ export function AdminLoginForm() {
         body: JSON.stringify({ email, token: codeAVerifier }),
       });
       const resultat = (await reponse.json().catch(() => null)) as
-        | { error?: string; security_phrase_required?: boolean }
+        | { error?: string; security_phrase_required?: boolean; security_phrase_configured?: boolean }
         | null;
       if (!reponse.ok) {
         setErreur(resultat?.error ?? "Le code n'a pas pu être vérifié.");
         return;
       }
       if (resultat?.security_phrase_required === true) {
+        setCodePersonnelAConfigurer(resultat.security_phrase_configured !== true);
         setPhraseRequise(true);
       } else {
         router.replace("/");
@@ -111,6 +113,7 @@ export function AdminLoginForm() {
   if (phraseRequise) {
     return (
       <AdminLoginSecurityForm
+        setupRequired={codePersonnelAConfigurer}
         onSuccess={() => {
           router.replace("/");
           router.refresh();

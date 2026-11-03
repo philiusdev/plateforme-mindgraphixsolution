@@ -16,12 +16,14 @@ test("le refus de confirmation est un contrat partage et non recopie", async () 
   assert.match(route, /MESSAGE_REAUTHENTIFICATION_REQUISE/);
   assert.match(route, /"cache-control": "no-store, private"/);
   assert.equal(CODE_REAUTHENTIFICATION_REQUISE, "AUTH_RECENTE_REQUISE");
-  assert.match(MESSAGE_REAUTHENTIFICATION_REQUISE, /code reçu par e-mail/);
+  assert.match(MESSAGE_REAUTHENTIFICATION_REQUISE, /chiffres reçu par e-mail/);
   assert.match(route, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
   assert.match(route, /CODE_PHRASE_SECURITE_REQUISE/);
   assert.match(route, /noter_echec_code_securite_admin/);
   assert.match(route, /ADMIN_PROPRIETAIRE_EMAIL/);
   assert.match(route, /codeMaitreValide/);
+  assert.match(route, /confirmationEmailRequise\s*\?\s*codesValides\.find/);
+  assert.match(route, /compte_administrateur_verrouille/);
 });
 
 test("le navigateur reconnait le code, demande confirmation puis rejoue la requete", async () => {
@@ -34,6 +36,7 @@ test("le navigateur reconnait le code, demande confirmation puis rejoue la reque
   assert.match(client, /\/api\/admin\/security-phrase/);
   assert.match(client, /encoderPhraseSecurite/);
   assert.match(client, /\/api\/admin\/session/);
+  assert.match(client, /step_up: true/);
   assert.match(client, /token: valeur/);
 });
 
@@ -107,14 +110,13 @@ test("le propriétaire fondateur ne peut être retiré ni rétrogradé", async (
   assert.match(migration, /before update or delete on public\.platform_admins/);
 });
 
-test("les mutations sensibles passent toutes par la confirmation recente", async () => {
+test("les mutations critiques demandent le code personnel et un code e-mail recent", async () => {
   const attendus = new Map([
     ["../app/api/admin/registre/route.ts", 3],
-    ["../app/api/admin/sites/archive/route.ts", 1],
-    ["../app/api/admin/sites/[siteId]/code/route.ts", 2],
     ["../app/api/admin/sites/credential/route.ts", 1],
     ["../app/api/admin/sites/deploy/route.ts", 1],
     ["../app/api/admin/sites/provision/route.ts", 1],
+    ["../app/api/admin/sites/suppression/route.ts", 1],
   ]);
 
   for (const [chemin, minimum] of attendus) {
@@ -125,17 +127,22 @@ test("les mutations sensibles passent toutes par la confirmation recente", async
       `${chemin} doit appeler la garde ${minimum} fois`,
     );
   }
+
+  const code = await lire("../app/api/admin/sites/[siteId]/code/route.ts");
+  assert.equal((code.match(/await exigerCodePersonnel\(request, authorization\.email\)/g) ?? []).length, 2);
+  const archivage = await lire("../app/api/admin/sites/archive/route.ts");
+  assert.match(archivage, /await exigerCodePersonnel\(request, authorization\.email\)/);
 });
 
 test("les mutations agence, messages et vitrine exigent aussi le code de sécurité", async () => {
   const attentes = new Map([
     ["../app/api/admin/agency/config/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/demandes/[id]/messages/route.ts", /exigerReauthentification\(request, acces\.agent\.email\)/],
-    ["../app/api/admin/agency/vitrine/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/vitrine/media/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/demandes/[id]/messages/route.ts", /exigerCodePersonnel\(request, acces\.agent\.email\)/],
+    ["../app/api/admin/agency/vitrine/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/vitrine/media/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
     ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
     ["../app/api/admin/agency/vitrine/medias/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
-    ["../app/api/admin/leads/convert/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
+    ["../app/api/admin/leads/convert/route.ts", /exigerCodePersonnel\(request, authorization\.email\)/],
   ]);
   for (const [chemin, garde] of attentes) {
     assert.match(await lire(chemin), garde, chemin);
@@ -151,6 +158,25 @@ test("les mutations agence, messages et vitrine exigent aussi le code de sécuri
   assert.match(vitrine, /fetchAvecReauthentification\(URL_VITRINE/);
 });
 
+test("la mise à jour du suivi des dossiers exige le code personnel et rejoue la requête", async () => {
+  const route = await lire("../app/api/admin/suivi/route.ts");
+  assert.match(route, /export async function PUT[\s\S]*?await exigerCodePersonnel\(request, authorization\.email\)/);
+
+  const composant = await lire("../components/admin/suivi-dossiers.tsx");
+  assert.match(composant, /fetchAvecReauthentification\("\/api\/admin\/suivi"/);
+});
+
+test("les modifications de notifications exigent le code personnel", async () => {
+  const route = await lire("../app/api/admin/notifications/route.ts");
+  assert.match(route, /export async function PATCH[\s\S]*?await exigerCodePersonnel\(request, authorization\.email\)/);
+
+  const composant = await lire("../components/admin/centre-notifications.tsx");
+  assert.equal(
+    (composant.match(/fetchAvecReauthentification\("\/api\/admin\/notifications"/g) ?? []).length,
+    2,
+  );
+});
+
 test("les decisions d'argent passent toutes par la confirmation recente", async () => {
   // La route generique porte deux ecritures possibles — creation et
   // modification — et la garde doit etre posee sur les deux : un abonnement
@@ -158,9 +184,11 @@ test("les decisions d'argent passent toutes par la confirmation recente", async 
   const tableauDeBord = await lire("../app/api/admin/route.ts");
   assert.equal(
     (tableauDeBord.match(/await exigerReauthentification\(request, authorization\.email\)/g) ?? []).length,
-    2,
+    3,
   );
+  assert.match(tableauDeBord, /const actionCritique/);
   assert.match(tableauDeBord, /permission === "billing\.manage"/);
+  assert.match(tableauDeBord, /await exigerCodePersonnel\(request, authorization\.email\)/);
 
   const attendus = new Map([
     ["../app/api/admin/agency/formules/route.ts", /await exigerReauthentification\(request, autorisation\.email\)/],
@@ -203,7 +231,11 @@ test("les devis et les actions de demande qui engagent un montant sont couverts"
     const code = await lire(chemin);
     assert.match(code, /actionEngageUnMontant\(charge\.action\)/, chemin);
     assert.match(code, /await exigerReauthentification\(request, agent\.email\)/, chemin);
+    assert.match(code, /await exigerCodePersonnel\(request, agent\.email\)/, chemin);
   }
+
+  const suppression = await lire("../app/api/admin/route.ts");
+  assert.match(suppression, /export async function DELETE[\s\S]*?await exigerReauthentification\(request, authorization\.email\)/);
 
   // La liste est la seule definition : si une action d'argent est ajoutee
   // ailleurs, elle ne sera pas protegee par accident.

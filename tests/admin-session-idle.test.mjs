@@ -105,10 +105,12 @@ test("la garde et l'ecran appliquent la meme echeance", async () => {
 
 test("la connexion pose l'echeance et la deconnexion l'efface", async () => {
   const session = await lire("../app/api/admin/session/route.ts");
-  assert.match(session, /reponse\.cookies\.set\(NOM_COOKIE_ACTIVITE, activite, optionsCookieActivite\(\)\)/);
-  assert.match(session, /security_phrase_required: codeConfigure/);
-  assert.match(session, /if \(codeConfigure\)/);
+  assert.match(session, /security_phrase_required: true/);
+  assert.match(session, /security_phrase_configured: codePersonnelConfigure/);
+  assert.match(session, /if \(demandeStepUp\)[\s\S]*?step_up_confirmed: true/);
   assert.match(session, /reponse\.cookies\.set\(NOM_COOKIE_ACTIVITE, "", \{ \.\.\.optionsCookieActivite\(\), maxAge: 0 \}\)/);
+  const dialogue = await lire("../components/admin/reauthentification.tsx");
+  assert.match(dialogue, /step_up: true/);
   const secondFacteur = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
   assert.match(secondFacteur, /export async function POST/);
   assert.match(secondFacteur, /credential_version === 2/);

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import {
   brancheDeveloppementValide,
@@ -435,7 +435,7 @@ export async function POST(
   }
   // Ecrire dans le depot d'un site client engage le code qui sera deploye :
   // une session volee ne doit pas pouvoir le faire sans le code recu par e-mail.
-  const reauthentification = await exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerCodePersonnel(request, authorization.email);
   if (reauthentification) return reauthentification;
   const params = paramsSchema.safeParse(await context.params);
   if (!params.success) {
@@ -732,7 +732,7 @@ export async function PUT(
   ) {
     return NextResponse.json({ error: "La modification de fichiers est interdite." }, { status: 403 });
   }
-  const reauthentification = await exigerReauthentification(request, authorization.email);
+  const reauthentification = await exigerCodePersonnel(request, authorization.email);
   if (reauthentification) return reauthentification;
   const params = paramsSchema.safeParse(await context.params);
   if (!params.success) {

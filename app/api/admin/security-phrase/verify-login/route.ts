@@ -15,10 +15,15 @@ import {
 } from "@/lib/admin-rate-limit";
 import {
   ADMIN_PROPRIETAIRE_EMAIL,
+  hacherPhraseSecurite,
   phraseSecuriteValide,
   verifierPhraseSecurite,
 } from "@/lib/admin-security-phrase";
-import { CODE_PHRASE_SECURITE_REQUISE } from "@/lib/admin-step-up-partage";
+import { journaliserAction } from "@/lib/admin-journal";
+import {
+  CODE_PHRASE_SECURITE_A_CONFIGURER,
+  CODE_PHRASE_SECURITE_REQUISE,
+} from "@/lib/admin-step-up-partage";
 import {
   NOM_COOKIE_ACTIVITE,
   optionsCookieActivite,
@@ -28,7 +33,10 @@ import { roleAdministrationPlateforme } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
 
-const schema = z.object({ phrase: z.string().max(512).optional() });
+const schema = z.object({
+  phrase: z.string().max(512).optional(),
+  confirmation: z.string().max(512).optional(),
+});
 
 function erreur(message: string, status: number, code?: string) {
   return NextResponse.json({ error: message, ...(code ? { code } : {}) }, {
@@ -81,14 +89,12 @@ export async function POST(request: Request) {
   } catch {
     return erreur("La vérification de sécurité est indisponible.", 503);
   }
-  const adresseCodes = email === ADMIN_PROPRIETAIRE_EMAIL
-    ? [email]
-    : [email, ADMIN_PROPRIETAIRE_EMAIL];
-  const [{ data: codes, error: erreurCodes }, { data: verrou, error: erreurVerrou }] = await Promise.all([
+  const [{ data: personnel, error: erreurCodes }, { data: verrou, error: erreurVerrou }] = await Promise.all([
     admin
       .from("admin_security_phrases")
       .select("admin_email,salt,phrase_hash,credential_version")
-      .in("admin_email", adresseCodes),
+      .eq("admin_email", email)
+      .maybeSingle(),
     admin
       .from("admin_security_attempts")
       .select("locked_at,locked_until")
@@ -111,10 +117,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const valides = (codes ?? []).filter((code) => code.credential_version === 2);
-  const personnel = valides.find((code) => code.admin_email === email);
-  const maitre = valides.find((code) => code.admin_email === ADMIN_PROPRIETAIRE_EMAIL);
-  if (!personnel && !maitre) return reponseSucces(email);
+  const codePersonnelConfigure = personnel?.credential_version === 2;
   if (!(await consommerLimiteConnexion("verification", request, email))) {
     return reponseLimiteConnexion();
   }
@@ -122,19 +125,74 @@ export async function POST(request: Request) {
   const corps = schema.safeParse(await request.json().catch(() => null));
   if (!corps.success || !corps.data.phrase) {
     return erreur(
-      "Saisissez votre code personnel de 8 caractères pour terminer la connexion.",
+      codePersonnelConfigure
+        ? "Saisissez votre code personnel de 8 caractères pour terminer la connexion."
+        : "Créez votre code personnel de 8 caractères pour terminer la connexion.",
       428,
-      CODE_PHRASE_SECURITE_REQUISE,
+      codePersonnelConfigure ? CODE_PHRASE_SECURITE_REQUISE : CODE_PHRASE_SECURITE_A_CONFIGURER,
     );
   }
   const phrase = corps.data.phrase;
-  const verifier = async (code: typeof personnel) =>
-    Boolean(code && phraseSecuriteValide(phrase) &&
-      await verifierPhraseSecurite(phrase, code.salt, code.phrase_hash));
-  const codePersonnelValide = await verifier(personnel);
-  const codeMaitreValide = codePersonnelValide ? false : await verifier(maitre);
+  if (!codePersonnelConfigure) {
+    if (!phraseSecuriteValide(phrase) || corps.data.confirmation !== phrase) {
+      return erreur("Confirmez deux fois le même code de 8 caractères, sans espace.", 400);
+    }
+    let empreinte: Awaited<ReturnType<typeof hacherPhraseSecurite>>;
+    try {
+      empreinte = await hacherPhraseSecurite(phrase);
+    } catch (cause) {
+      console.error("[mgs-admin-login-security] Création du code impossible.", cause);
+      return erreur("Le code personnel n’a pas pu être enregistré.", 503);
+    }
+    const valeursCode = {
+      admin_email: email,
+      salt: empreinte.salt,
+      phrase_hash: empreinte.hash,
+      credential_version: 2,
+      failed_attempts: 0,
+      failure_window_started_at: null,
+      locked_until: null,
+      updated_at: new Date().toISOString(),
+    };
+    const { data: ancienCode, error: erreurMiseAJour } = await admin
+      .from("admin_security_phrases")
+      .update(valeursCode)
+      .eq("admin_email", email)
+      .eq("credential_version", 1)
+      .select("admin_email")
+      .maybeSingle();
+    if (erreurMiseAJour) {
+      console.error("[mgs-admin-login-security] Mise à jour du code impossible.", erreurMiseAJour.code);
+      return erreur("Le code personnel n’a pas pu être enregistré.", 503);
+    }
+    if (!ancienCode) {
+      const { error: erreurInsertion } = await admin.from("admin_security_phrases").insert(valeursCode);
+      if (erreurInsertion?.code === "23505") {
+        return erreur("Un code personnel vient d’être configuré pour ce compte. Rechargez puis saisissez-le.", 409);
+      }
+      if (erreurInsertion) {
+        console.error("[mgs-admin-login-security] Enregistrement du code impossible.", erreurInsertion.code);
+        return erreur("Le code personnel n’a pas pu être enregistré.", 503);
+      }
+    }
+    await journaliserAction(admin, email, {
+      action: "phrase_securite_configuree",
+      cible: "platform_admins",
+      cible_id: email,
+      avant: null,
+      apres: { code_securite_configure: true },
+      detail: { origine: "premiere_connexion" },
+    });
+    await reinitialiserLimiteConnexion("verification", email);
+    return reponseSucces(email);
+  }
+  const codePersonnelValide = Boolean(
+    personnel &&
+    phraseSecuriteValide(phrase) &&
+    await verifierPhraseSecurite(phrase, personnel.salt, personnel.phrase_hash),
+  );
 
-  if (!codePersonnelValide && !codeMaitreValide) {
+  if (!codePersonnelValide) {
     const { data: verrouCree, error: erreurTentatives } = await admin.rpc("noter_echec_code_securite_admin", {
       p_email: email,
       p_ip_hash: empreinteIpRequete(request),
@@ -159,6 +217,14 @@ export async function POST(request: Request) {
         etatApresEchec.locked_at ||
         etatApresEchec.failed_attempts >= 3)
     ) {
+      await journaliserAction(admin, email, {
+        action: "compte_administrateur_verrouille",
+        cible: "platform_admins",
+        cible_id: email,
+        avant: { acces_verrouille: false },
+        apres: { acces_verrouille: true },
+        detail: { motif: "trois_codes_personnels_incorrects" },
+      });
       return erreur(
         "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.",
         423,

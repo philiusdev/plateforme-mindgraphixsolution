@@ -18,6 +18,7 @@ import { AdminLoginSecurityForm } from "@/components/admin-login-security-form";
 export default function Page() {
   const [message, setMessage] = useState("Ouverture de l’espace administrateur…");
   const [phraseRequise, setPhraseRequise] = useState(false);
+  const [codePersonnelAConfigurer, setCodePersonnelAConfigurer] = useState(false);
   const parti = useRef(false);
 
   useEffect(() => {
@@ -56,7 +57,7 @@ export default function Page() {
       })
         .then(async (reponse) => {
           const corps = await reponse.json().catch(() => null) as
-            | { error?: unknown; security_phrase_required?: boolean }
+            | { error?: unknown; security_phrase_required?: boolean; security_phrase_configured?: boolean }
             | null;
           if (!reponse.ok) {
             throw new Error(
@@ -66,6 +67,7 @@ export default function Page() {
             );
           }
           if (corps?.security_phrase_required === true) {
+            setCodePersonnelAConfigurer(corps.security_phrase_configured !== true);
             setPhraseRequise(true);
             return;
           }
@@ -103,7 +105,7 @@ export default function Page() {
     })
       .then(async (reponse) => {
         const corps = await reponse.json().catch(() => null) as
-          | { error?: unknown; security_phrase_required?: boolean }
+          | { error?: unknown; security_phrase_required?: boolean; security_phrase_configured?: boolean }
           | null;
         if (!reponse.ok) {
           throw new Error(
@@ -113,6 +115,7 @@ export default function Page() {
           );
         }
         if (corps?.security_phrase_required === true) {
+          setCodePersonnelAConfigurer(corps.security_phrase_configured !== true);
           setPhraseRequise(true);
           return;
         }
@@ -135,7 +138,10 @@ export default function Page() {
           </p>
           <section className="auth-card">
             <h1>Vérification finale</h1>
-            <AdminLoginSecurityForm onSuccess={() => window.location.replace("/")} />
+            <AdminLoginSecurityForm
+              setupRequired={codePersonnelAConfigurer}
+              onSuccess={() => window.location.replace("/")}
+            />
           </section>
         </div>
       </main>

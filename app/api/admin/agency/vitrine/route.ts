@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { fusionnerProfond } from "@/lib/vitrine-content";
@@ -349,7 +349,7 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
-  const reauthentification = await exigerReauthentification(request, autorisation.email);
+  const reauthentification = await exigerCodePersonnel(request, autorisation.email);
   if (reauthentification) return reauthentification;
 
   const corpsBrut = await request.text();

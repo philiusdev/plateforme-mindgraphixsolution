@@ -325,11 +325,234 @@
   font-size: 12.5px;
 }
 
+.apercuSeo {
+  display: grid;
+  gap: 4px;
+  max-width: 65ch;
+  padding: 12px 14px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.apercuSeoUrl {
+  color: var(--success);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.apercuSeo strong {
+  color: #8ab4f8;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.apercuSeo p {
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 .apercuPied {
   padding-top: 12px;
   padding-bottom: 0;
   border-top: 1px solid var(--line);
   border-bottom: 0;
+}
+
+/* Champ image : saisie d'URL, envoi de fichier, bibliotheque et vignette. */
+.champImage {
+  padding: 12px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.champImage > label {
+  display: grid;
+  gap: 5px;
+}
+
+.champImage > label > span {
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.champImageActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.boutonFichier {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.boutonFichier:hover {
+  border-color: var(--primary);
+}
+
+.boutonFichier:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.boutonFichier input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.vignette {
+  overflow: hidden;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.vignette img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+}
+
+.etiquettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Rapport de controle : code, message, puis action vers l'onglet concerne. */
+.diagnostic {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.diagnostic p {
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Bibliotheque d'images : fenetre modale au-dessus de l'editeur. */
+.surcouche {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.fenetre {
+  display: grid;
+  gap: 16px;
+  width: min(960px, 100%);
+  max-height: 86vh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+  box-shadow: var(--ombre-forte);
+}
+
+.fenetreEntete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fenetreEntete h3 {
+  margin: 0;
+}
+
+.fenetreEntete p {
+  margin: 4px 0 0;
+}
+
+.grilleMedias {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.media {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.mediaChoix {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+
+.mediaChoix:hover {
+  border-color: var(--primary);
+}
+
+.mediaChoix img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.mediaChoix span {
+  padding: 6px 8px;
+}
+
+.media figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.media figcaption span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 760px) {
@@ -338,6 +561,15 @@
   }
 
   .apercuCadre {
+    padding: 12px;
+  }
+
+  .diagnostic {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .surcouche {
     padding: 12px;
   }
 }
