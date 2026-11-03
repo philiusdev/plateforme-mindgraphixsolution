@@ -50,41 +50,41 @@ export function AdminLoginSecurityForm({ onSuccess }: { onSuccess: () => void })
         <div className={styles.ecranEntete}>
           <span>MGS · AUTHORIZATION TERMINAL</span>
           <span>{phrase.length}/8</span>
-        </div>
-        <div className={styles.ecranCases} aria-hidden="true">
-          {Array.from({ length: 8 }, (_, index) => (
-            <span key={index}>{phrase[index] ? visible ? phrase[index] : "•" : "·"}</span>
-          ))}
-        </div>
-        <div className={styles.ecranPied}>
-          <span className={styles.indicateurSecurite} />
-          {phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "SAISIE SÉCURISÉE EN COURS"}
-        </div>
-      </div>
-      <label className={styles.champ}>
-        <span className={styles.champEntete}>
-          Code de sécurité (8 caractères)
           <button
             type="button"
-            className={styles.boutonVisibilite}
+            className={styles.boutonTerminal}
             aria-pressed={visible}
             onClick={() => setVisible((value) => !value)}>
             {visible ? "Masquer" : "Afficher"}
           </button>
-        </span>
-        <input
-          type={visible ? "text" : "password"}
-          inputMode="text"
-          pattern="[\x21-\x7e]{8}"
-          autoComplete="off"
-          maxLength={8}
-          required
-          disabled={verrouille}
-          autoFocus
-          value={phrase}
-          onChange={(event) => setPhrase(event.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
-        />
-      </label>
+        </div>
+        <div className={styles.ecranCases}>
+          {Array.from({ length: 8 }, (_, index) => (
+            <span key={index} aria-hidden="true">
+              {phrase[index] ? visible ? phrase[index] : "•" : "·"}
+            </span>
+          ))}
+          <input
+            className={styles.saisieTerminal}
+            type="password"
+            inputMode="text"
+            pattern="[\x21-\x7e]{8}"
+            autoComplete="off"
+            maxLength={8}
+            aria-label="Code de sécurité, 8 caractères"
+            aria-describedby="login-security-status"
+            required
+            disabled={verrouille}
+            autoFocus
+            value={phrase}
+            onChange={(event) => setPhrase(event.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
+          />
+        </div>
+        <div className={styles.ecranPied} id="login-security-status" aria-live="polite">
+          <span className={styles.indicateurSecurite} />
+          {phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "SAISIE SÉCURISÉE EN COURS"}
+        </div>
+      </div>
       {erreur && <p className="notice warning" role="alert">{erreur}</p>}
       <p className="muted">
         Trois codes incorrects verrouillent le compte. Un autre administrateur devra le débloquer.
