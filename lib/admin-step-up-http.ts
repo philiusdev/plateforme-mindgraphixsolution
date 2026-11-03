@@ -13,7 +13,12 @@ import {
   phraseSecuriteValide,
   verifierPhraseSecurite,
 } from "./admin-security-phrase.ts";
-import { empreinteIpRequete } from "./admin-rate-limit.ts";
+import {
+  consommerLimiteConnexion,
+  empreinteIpRequete,
+  reinitialiserLimiteConnexion,
+  reponseLimiteConnexion,
+} from "./admin-rate-limit.ts";
 import { getAdminClient } from "./supabase-admin.ts";
 
 /**
@@ -68,6 +73,7 @@ export async function exigerReauthentification(request: Request, email: string):
   }
 
   const adresse = email.trim().toLowerCase();
+  const proprietaire = adresse === ADMIN_PROPRIETAIRE_EMAIL;
   const emailsCode = adresse === ADMIN_PROPRIETAIRE_EMAIL
     ? [adresse]
     : [adresse, ADMIN_PROPRIETAIRE_EMAIL];
@@ -102,8 +108,9 @@ export async function exigerReauthentification(request: Request, email: string):
 
   const verrouJusqua = tentatives?.locked_until;
   if (
-    tentatives?.locked_at ||
-    (typeof verrouJusqua === "string" && Date.parse(verrouJusqua) > Date.now())
+    !proprietaire &&
+    (tentatives?.locked_at ||
+      (typeof verrouJusqua === "string" && Date.parse(verrouJusqua) > Date.now()))
   ) {
     return NextResponse.json(
       { error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
@@ -117,6 +124,10 @@ export async function exigerReauthentification(request: Request, email: string):
       { error: "Saisissez votre code personnel ou le code maître de Philippe (8 caractères).", code: CODE_PHRASE_SECURITE_REQUISE },
       { status: 428, headers: { "cache-control": "no-store, private" } },
     );
+  }
+
+  if (proprietaire && !(await consommerLimiteConnexion("verification", request, adresse))) {
+    return reponseLimiteConnexion();
   }
 
   let phrase: string;
@@ -164,9 +175,10 @@ export async function exigerReauthentification(request: Request, email: string):
       );
     }
     if (
-      typeof verrouCree === "string" ||
-      etatApresEchec.locked_at ||
-      etatApresEchec.failed_attempts >= 3
+      !proprietaire &&
+      (typeof verrouCree === "string" ||
+        etatApresEchec.locked_at ||
+        etatApresEchec.failed_attempts >= 3)
     ) {
       return NextResponse.json(
         { error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
@@ -189,11 +201,12 @@ export async function exigerReauthentification(request: Request, email: string):
       { status: 503, headers: { "cache-control": "no-store, private" } },
     );
   }
-  if (reinitialise !== true) {
+  if (reinitialise !== true && !proprietaire) {
     return NextResponse.json(
       { error: "Compte verrouillé après trois codes incorrects. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
       { status: 423, headers: { "cache-control": "no-store, private" } },
     );
   }
+  if (proprietaire) await reinitialiserLimiteConnexion("verification", adresse);
   return null;
 }
