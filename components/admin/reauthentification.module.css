@@ -250,19 +250,6 @@
   font-size: 9px;
 }
 
-.curseur {
-  width: 6px;
-  height: 13px;
-  margin-left: auto;
-  background: #ff9a42;
-  box-shadow: 0 0 9px rgba(255, 154, 66, 0.6);
-  animation: curseur-terminal 1.1s steps(2, start) infinite;
-}
-
-@keyframes curseur-terminal {
-  to { visibility: hidden; }
-}
-
 .instruction {
   margin: 0;
   color: #c4b4a7;
@@ -316,7 +303,7 @@ form.auth-security-form button.boutonAutoriser:disabled {
   box-shadow: 0 0 9px #ff9a42;
 }
 
-form.auth-security-form .ecranSecurite button.boutonTerminal {
+.ecranSecurite button.boutonTerminal {
   min-height: 28px;
   padding: 3px 9px;
   border: 1px solid rgba(255, 153, 66, 0.38);
@@ -329,7 +316,7 @@ form.auth-security-form .ecranSecurite button.boutonTerminal {
   cursor: pointer;
 }
 
-form.auth-security-form .ecranSecurite button.boutonTerminal:focus-visible {
+.ecranSecurite button.boutonTerminal:focus-visible {
   outline: 2px solid #ff9a42;
   outline-offset: 2px;
 }
@@ -355,7 +342,7 @@ form.auth-security-form .ecranSecurite button.boutonTerminal:focus-visible {
     border-radius: 5px;
   }
 
-  form.auth-security-form .ecranSecurite button.boutonTerminal {
+  .ecranSecurite button.boutonTerminal {
     padding-inline: 6px;
     font-size: 9px;
   }
