@@ -75,6 +75,12 @@ const FILTRE_MAX = 120;
 
 const schemaFiltres = z
   .object({
+    id: z.coerce
+      .number({ error: "Identifiant invalide." })
+      .int("Identifiant invalide.")
+      .min(1, "Identifiant invalide.")
+      .max(Number.MAX_SAFE_INTEGER, "Identifiant invalide.")
+      .optional(),
     acteur: z
       .string({ error: "Acteur invalide." })
       .trim()
@@ -147,6 +153,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const parsed = schemaFiltres.safeParse({
+    id: parametre(url, "id"),
     acteur: parametre(url, "acteur"),
     cible: parametre(url, "cible"),
     action: parametre(url, "action"),
@@ -185,6 +192,9 @@ export async function GET(request: Request) {
   // croit que tout l'historique a disparu. Si le filtre est presente, on
   // compare la chaine entiere, pas sa versionatee : c'est une adresse, pas un
   // fragment — la casse et les espaces autour sont traits plus haut.
+  if (filtres.id !== undefined) {
+    requete = requete.eq("id", filtres.id);
+  }
   if (filtres.acteur) {
     requete = requete.eq("acteur", filtres.acteur);
   }
@@ -275,9 +285,10 @@ export async function GET(request: Request) {
       // se purge pas, et c'est un cout qu'on refuse de payer a chaque page
       // consultee.
       total_exact: false,
-      ...(filtres.acteur || filtres.cible || filtres.action || filtres.depuis || filtres.jusqua
+      ...(filtres.id !== undefined || filtres.acteur || filtres.cible || filtres.action || filtres.depuis || filtres.jusqua
         ? {
             filtre: {
+              id: filtres.id ?? null,
               acteur: filtres.acteur ?? null,
               cible: filtres.cible ?? null,
               action: filtres.action ?? null,

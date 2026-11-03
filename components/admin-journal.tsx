@@ -55,7 +55,7 @@ import { exporterListeCsv } from "./admin/export-csv";
  *
  * Contrat appele, celui de `app/api/admin/journal` :
  *
- *   GET /api/admin/journal?acteur=&cible=&action=&depuis=&jusqua=&page=&taille=
+ *   GET /api/admin/journal?id=&acteur=&cible=&action=&depuis=&jusqua=&page=&taille=
  *      -> 400 { error }   filtre mal forme
  *      -> 503 { error }   journal illisible
  *      -> 200 { entrees, pagination: { page, taille, total, pages, tri, total_exact } }
@@ -91,6 +91,7 @@ type PaginationJournal = {
 };
 
 type Filtres = {
+  id: string;
   acteur: string;
   cible: string;
   action: string;
@@ -230,12 +231,41 @@ function libelleCible(cible: string): string {
 function dateLisible(valeur: string): string {
   const date = new Date(valeur);
   if (Number.isNaN(date.getTime())) return valeur;
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return new Intl.DateTimeFormat("fr-FR", {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "short",
+  }).format(date);
+}
+
+function dateUtc(valeur: string): string {
+  const date = new Date(valeur);
+  return Number.isNaN(date.getTime()) ? valeur : date.toISOString();
 }
 
 /** Un objet JSON, ou `null` quand la valeur n'en est pas un. */
 function objetOuNull(valeur: unknown): Record<string, unknown> | null {
   return valeur && typeof valeur === "object" && !Array.isArray(valeur) ? (valeur as Record<string, unknown>) : null;
+}
+
+function egalAudit(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((valeur, index) => egalAudit(valeur, b[index]));
+  }
+  const objetA = a as Record<string, unknown>;
+  const objetB = b as Record<string, unknown>;
+  const clesA = Object.keys(objetA).sort();
+  const clesB = Object.keys(objetB).sort();
+  return clesA.length === clesB.length &&
+    clesA.every((cle, index) => cle === clesB[index] && egalAudit(objetA[cle], objetB[cle]));
 }
 
 /** Une valeur unique : objets et tableaux rendus compacts, jamais `[object Object]`. */
@@ -306,17 +336,26 @@ function difference(avant: unknown, apres: unknown): Champ[] {
   const cles = new Set([...Object.keys(avantObjet ?? {}), ...Object.keys(apresObjet ?? {})]);
   const champs: Champ[] = [];
   for (const cle of [...cles].sort()) {
+    const avantPresent = Object.hasOwn(avantObjet ?? {}, cle);
+    const apresPresent = Object.hasOwn(apresObjet ?? {}, cle);
     const valeurAvant = avantObjet?.[cle];
     const valeurApres = apresObjet?.[cle];
     champs.push({
       cle,
       libelle: humaniser(cle),
-      avant: valeurLisible(cle, valeurAvant, avantObjet),
-      apres: valeurLisible(cle, valeurApres, apresObjet),
-      change: valeurSimple(valeurAvant) !== valeurSimple(valeurApres),
+      avant: avantPresent ? valeurLisible(cle, valeurAvant, avantObjet) : "Champ absent",
+      apres: apresPresent ? valeurLisible(cle, valeurApres, apresObjet) : "Champ absent",
+      change: avantPresent !== apresPresent || !egalAudit(valeurAvant, valeurApres),
     });
   }
   return champs;
+}
+
+function libelleSansDifference(entree: Pick<Entree, "avant" | "apres">): string {
+  if (entree.avant !== null && entree.apres === null) return "Enregistrement supprimé.";
+  if (entree.avant === null && entree.apres === null) return "Aucun état avant/après n’a été enregistré.";
+  if (entree.avant === null) return "Création enregistrée, sans état antérieur à comparer.";
+  return "Aucun changement de valeur détecté.";
 }
 
 function nombreFr(valeur: number | null | undefined): string {
@@ -366,8 +405,8 @@ function lireReponse(corps: unknown): { entrees: Entree[]; pagination: Paginatio
 }
 
 export function AdminJournal() {
-  const [saisies, setSaisies] = useState<Filtres>({ acteur: "", cible: "", action: "", depuis: "", jusqua: "" });
-  const [filtres, setFiltres] = useState<Filtres>({ acteur: "", cible: "", action: "", depuis: "", jusqua: "" });
+  const [saisies, setSaisies] = useState<Filtres>({ id: "", acteur: "", cible: "", action: "", depuis: "", jusqua: "" });
+  const [filtres, setFiltres] = useState<Filtres>({ id: "", acteur: "", cible: "", action: "", depuis: "", jusqua: "" });
   const [page, setPage] = useState(1);
   const [taille, setTaille] = useState(TAILLE_PAR_DEFAUT);
   /**
@@ -471,24 +510,45 @@ export function AdminJournal() {
   const pagination = reponse?.pagination ?? { page: 1, taille: TAILLE_PAR_DEFAUT, total: 0, pages: 1, total_exact: false };
   const entrees = reponse?.entrees ?? [];
 
-  /** Exporte les metadonnees et changements visibles, jamais le detail brut. */
+  /** Exporte tous les champs de la page, avec les valeurs deja redactees par l'API. */
   function exporterJournal() {
     if (!aJour || erreurCourante || !entrees.length) return;
     exporterListeCsv(
       `journal-administration-page-${pagination.page}`,
-      ["Date", "Acteur", "Action", "Cible", "Identifiant cible", "Changements"],
+      [
+        "ID journal",
+        "Horodatage UTC exact",
+        "Horodatage local (avec fuseau)",
+        "Acteur",
+        "Action lisible",
+        "Action technique",
+        "Cible lisible",
+        "Cible technique",
+        "Identifiant cible",
+        "Changements",
+        "État avant (JSON expurgé)",
+        "État après (JSON expurgé)",
+        "Détails (JSON expurgé)",
+      ],
       entrees.map((entree) => {
         const changements = difference(entree.avant, entree.apres)
           .filter((champ) => champ.change)
           .map((champ) => `${champ.libelle} : ${champ.avant} → ${champ.apres}`)
           .join(" · ");
         return [
+          entree.id,
+          dateUtc(entree.at),
           dateLisible(entree.at),
           entree.acteur,
           libelleAction(entree.action),
+          entree.action,
           libelleCible(entree.cible),
+          entree.cible,
           entree.cible_id ?? "",
-          changements || (entree.apres === null && entree.avant ? "Supprimé." : "Aucun changement de valeur."),
+          changements || libelleSansDifference(entree),
+          entree.avant === null ? "" : JSON.stringify(entree.avant),
+          entree.apres === null ? "" : JSON.stringify(entree.apres),
+          entree.detail === null ? "" : JSON.stringify(entree.detail),
         ];
       }),
     );
@@ -508,7 +568,12 @@ export function AdminJournal() {
     {
       cle: "quand",
       titre: "Quand",
-      rendu: (entree) => <span className={styles.quand}>{dateLisible(entree.at)}</span>,
+      rendu: (entree) => (
+        <span className={styles.quand}>
+          <time dateTime={entree.at} title={`UTC : ${dateUtc(entree.at)}`}>{dateLisible(entree.at)}</time>
+          <small className={styles.cibleId}>entrée #{entree.id}</small>
+        </span>
+      ),
     },
     {
       cle: "acteur",
@@ -516,7 +581,6 @@ export function AdminJournal() {
       rendu: (entree) => (
         <span className={styles.acteur}>
           {entree.acteur}
-          {entree.cible_id ? <small className={styles.cibleId}>cible : {entree.cible_id}</small> : null}
         </span>
       ),
     },
@@ -527,6 +591,7 @@ export function AdminJournal() {
         <span className={styles.action}>
           <Badge ton={tonAction(entree.action)}>{libelleAction(entree.action)}</Badge>
           <small className={styles.cible}>{libelleCible(entree.cible)}</small>
+          {entree.cible_id ? <small className={styles.cibleId}>ID : {entree.cible_id}</small> : null}
         </span>
       ),
     },
@@ -536,7 +601,7 @@ export function AdminJournal() {
       rendu: (entree) => {
         const champs = difference(entree.avant, entree.apres).filter((champ) => champ.change);
         if (!champs.length) {
-          return <span className={styles.rien}>{entree.apres === null && entree.avant ? "Supprimé." : "Aucun changement de valeur."}</span>;
+          return <span className={styles.rien}>{libelleSansDifference(entree)}</span>;
         }
         // Trois champs suffisent à comprendre un changement ; les suivants sont
         // dans l’aperçu. Une cellule de dix lignes ferait exploser la page et
@@ -590,7 +655,7 @@ export function AdminJournal() {
       />
       <PanneauConsole
         titre="Filtrer le journal"
-        description="Cinq filtres suffisent à retrouver une action : qui, sur quoi, quoi, et sur quelle période. Un filtre ne supprime jamais l’historique, il en change seulement la page.">
+        description="Retrouvez une trace par son identifiant exact, son auteur, sa cible, son action ou sa période. Un filtre ne supprime jamais l’historique.">
       <form
         className="toolbar"
         onSubmit={(evenement) => {
@@ -600,6 +665,19 @@ export function AdminJournal() {
           setFiltres(saisies);
           setPage(1);
         }}>
+        <div className={styles.champFiltre}>
+          <label htmlFor={`${idDetail}-id`}>ID exact</label>
+          <input
+            id={`${idDetail}-id`}
+            type="number"
+            min="1"
+            step="1"
+            inputMode="numeric"
+            value={saisies.id}
+            placeholder="ex. 1842"
+            onChange={(evenement) => poserFiltre("id", evenement.target.value)}
+          />
+        </div>
         <div className={styles.champFiltre}>
           <label htmlFor={`${idDetail}-acteur`}>Qui</label>
           <input
@@ -662,7 +740,7 @@ export function AdminJournal() {
           className="ui-bouton-fantome"
           disabled={!filtresActifs}
           onClick={() => {
-            const vide: Filtres = { acteur: "", cible: "", action: "", depuis: "", jusqua: "" };
+            const vide: Filtres = { id: "", acteur: "", cible: "", action: "", depuis: "", jusqua: "" };
             setSaisies(vide);
             setFiltres(vide);
             setPage(1);
@@ -757,9 +835,9 @@ export function AdminJournal() {
           <Drawer
             open={entreeDetail !== null}
             title={entreeDetail
-              ? `${libelleAction(entreeDetail.action)} · ${libelleCible(entreeDetail.cible)}${entreeDetail.cible_id ? ` (${entreeDetail.cible_id})` : ""}`
+              ? `Entrée #${entreeDetail.id} · ${libelleAction(entreeDetail.action)} · ${libelleCible(entreeDetail.cible)}${entreeDetail.cible_id ? ` (${entreeDetail.cible_id})` : ""}`
               : "Détail du journal"}
-            description={entreeDetail ? `${dateLisible(entreeDetail.at)} par ${entreeDetail.acteur}` : undefined}
+            description={entreeDetail ? `${dateLisible(entreeDetail.at)} par ${entreeDetail.acteur} · UTC ${dateUtc(entreeDetail.at)}` : undefined}
             onClose={() => setDetailOuvert(null)}>
             {entreeDetail ? <DetailEntree entree={entreeDetail} /> : null}
           </Drawer>
@@ -806,6 +884,14 @@ function DetailEntree({ entree }: { entree: Entree }) {
 
   return (
     <div className={styles.detail}>
+      <dl className={styles.detailMeta}>
+        <div><dt>Identifiant de trace</dt><dd>{entree.id}</dd></div>
+        <div><dt>Horodatage UTC</dt><dd><code>{dateUtc(entree.at)}</code></dd></div>
+        <div><dt>Acteur</dt><dd>{entree.acteur}</dd></div>
+        <div><dt>Action</dt><dd>{libelleAction(entree.action)} <code>{entree.action}</code></dd></div>
+        <div><dt>Cible</dt><dd>{libelleCible(entree.cible)} <code>{entree.cible}</code></dd></div>
+        <div><dt>Identifiant cible</dt><dd>{entree.cible_id ?? "Non renseigné par l’événement"}</dd></div>
+      </dl>
       {champs.length ? (
         <table className={styles.detailTableau}>
           <caption className="visually-hidden">État avant et après, champ par champ</caption>
@@ -827,7 +913,7 @@ function DetailEntree({ entree }: { entree: Entree }) {
           </tbody>
         </table>
       ) : (
-        <p className="muted">Cette entrée ne porte ni état avant ni état après : seul le libellé de l’action dit ce qui a été fait.</p>
+        <p className="muted">{libelleSansDifference(entree)}</p>
       )}
 
       {brut ? (
