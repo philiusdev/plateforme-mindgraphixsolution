@@ -1,6 +1,11 @@
 .accueil {
   display: grid;
-  gap: 16px;
+  gap: 20px;
+}
+
+.enteteAccueil {
+  display: grid;
+  gap: 18px;
 }
 
 .accueil h3,
@@ -14,33 +19,6 @@
   gap: 16px;
 }
 
-.panneau {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-  min-width: 0;
-  padding: 20px;
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--carte);
-  box-shadow: var(--carte-ombre);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(255, 154, 66, 0.12); }
-
-.entetePanneau {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-3);
-}
-
-.entetePanneau h3 {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.entetePanneau button,
 .actions button,
 .etatErreur button {
   min-height: 32px;
@@ -53,7 +31,6 @@
   font-weight: 500;
 }
 
-.entetePanneau button:hover,
 .actions button:hover,
 .etatErreur button:hover {
   border-color: var(--line-fort);
@@ -103,14 +80,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 16px;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--surface);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
-  transition: border-color var(--ui-motion-fast) ease;
 }
-.banniereSante:hover { border-color: var(--line-fort); }
 
 .santeScoreBox {
   display: flex;
@@ -139,36 +109,14 @@
   text-transform: uppercase;
 }
 
-.santeDetails {
-  flex: 1 1 240px;
-  display: grid;
-  gap: 2px;
-}
-
-.santeTitre {
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .santeDescription {
+  flex: 1 1 240px;
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.5;
 }
 
 /* Actions rapides immédiates */
-.actionsRapides {
-  display: grid;
-  gap: 8px;
-}
-
-.titreActionsRapides {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .grilleActionsRapides {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr));
@@ -234,9 +182,7 @@
 
 @media (max-width: 520px) {
   .santeScoreBox {
-    min-width: 100%;
-    padding: 0 0 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    min-width: 60px;
+    padding-right: 12px;
   }
 }
