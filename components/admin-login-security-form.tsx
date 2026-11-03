@@ -41,15 +41,17 @@ export function AdminLoginSecurityForm({ onSuccess }: { onSuccess: () => void })
   }
 
   return (
-    <form className="stack" onSubmit={verifier}>
-      <p className="muted">
-        La vérification par e-mail est réussie. Saisissez maintenant votre code personnel
-        ou le code maître du propriétaire pour ouvrir la console.
+    <form className="stack auth-security-form" onSubmit={verifier}>
+      <p className={styles.instruction}>
+        Vérification e-mail confirmée. Entrez votre code personnel ou le code maître pour continuer.
       </p>
       <div className={styles.ecranSecurite}>
         <div className={styles.ecranEntete}>
-          <span>MGS · AUTHORIZATION TERMINAL</span>
-          <span>{phrase.length}/8</span>
+          <span className={styles.terminalTitre}>
+            <span className={styles.terminalLed} aria-hidden="true" />
+            MGS · AUTHORIZATION TERMINAL
+          </span>
+          <span className={styles.compteur}>{phrase.length}<span>/8</span></span>
           <button
             type="button"
             className={styles.boutonTerminal}
@@ -58,10 +60,10 @@ export function AdminLoginSecurityForm({ onSuccess }: { onSuccess: () => void })
             {visible ? "Masquer" : "Afficher"}
           </button>
         </div>
-        <div className={styles.ecranCases}>
+        <label className={styles.ecranCases}>
           {Array.from({ length: 8 }, (_, index) => (
             <span key={index} aria-hidden="true">
-              {phrase[index] ? visible ? phrase[index] : "•" : "·"}
+              {phrase[index] ? visible ? phrase[index] : "●" : "·"}
             </span>
           ))}
           <input
@@ -71,28 +73,34 @@ export function AdminLoginSecurityForm({ onSuccess }: { onSuccess: () => void })
             pattern="[\x21-\x7e]{8}"
             autoComplete="off"
             maxLength={8}
-            aria-label="Code de sécurité, 8 caractères"
-            aria-describedby="login-security-status"
+            aria-label="Saisissez votre code dans les huit cases du terminal"
+            aria-describedby="login-security-hint login-security-status"
             required
             disabled={verrouille}
             autoFocus
             value={phrase}
             onChange={(event) => setPhrase(event.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
           />
-        </div>
+        </label>
+        <p className={styles.terminalAide} id="login-security-hint">
+          Cliquez dans les cases ci-dessus et tapez votre code
+        </p>
         <div className={styles.ecranPied} id="login-security-status" aria-live="polite">
           <span className={styles.indicateurSecurite} />
-          {phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "SAISIE SÉCURISÉE EN COURS"}
+          <span>{phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
+          <span className={styles.curseur} aria-hidden="true" />
         </div>
       </div>
       {erreur && <p className="notice warning" role="alert">{erreur}</p>}
-      <p className="muted">
-        Trois codes incorrects verrouillent le compte. Un autre administrateur devra le débloquer.
+      <p className={styles.noteSecurite}>
+        3 essais maximum · En cas de blocage, un autre administrateur devra rétablir l’accès.
       </p>
-      <button type="submit" disabled={occupe || verrouille || phrase.length !== 8}>
-        {occupe ? "Vérification…" : "Vérifier et ouvrir la console"}
+      <button className={styles.boutonAutoriser} type="submit" disabled={occupe || verrouille || phrase.length !== 8}>
+        <span className={styles.boutonLed} aria-hidden="true" />
+        {occupe ? "Vérification de l’accès…" : verrouille ? "Accès verrouillé" : "Vérifier le code et ouvrir MGS Center"}
+        {!occupe && !verrouille && <span aria-hidden="true">↗</span>}
       </button>
-      {verrouille && <a className="text-button" href="/connexion">Revenir à la connexion</a>}
+      {verrouille && <a className="text-button" href="/connexion">Retour à la connexion</a>}
     </form>
   );
 }
