@@ -1,208 +1,401 @@
 /* ==========================================================================
-   Vue d'ensemble — même direction que l'onglet Sites.
-   Un en-tête qui donne le pouls, quatre indicateurs compacts, puis un panneau
-   à sous-onglets : priorités, activité récente et accès rapides.
+   Vue d'ensemble — le poste de pilotage de la console.
+   Un hero qui donne l'etat de la plateforme, une rangee d'indicateurs, puis
+   deux colonnes de travail : les priorites et le journal. Les acces rapides
+   restent en pleine largeur, suivis du diagnostic de sante.
    ========================================================================== */
 
 .accueil {
   min-width: 0;
 }
 
-.descriptionEntete {
+/* ---------- Hero d'etat ---------- */
+
+.hero {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  overflow: hidden;
+  padding: 22px 24px 0;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background:
+    radial-gradient(680px 240px at 8% -45%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--carte) 96%, var(--primary) 4%), var(--carte));
+  box-shadow: var(--carte-ombre);
+}
+
+.hero::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--primary), transparent 64%);
+  content: "";
+  opacity: 0.9;
+}
+
+.hero[data-etat="attention"]::before {
+  background: linear-gradient(90deg, var(--warning), var(--primary) 42%, transparent 72%);
+}
+
+.hero[data-etat="inconnu"]::before {
+  background: linear-gradient(90deg, var(--line-fort), transparent 64%);
+}
+
+.heroContenu {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.heroTitre {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.heroSurtitre {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.heroSignal {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 14%, transparent);
+}
+
+.heroSignal[data-etat="attention"] {
+  background: var(--warning);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 16%, transparent);
+}
+
+.heroSignal[data-etat="inconnu"] {
+  background: var(--muted);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 14%, transparent);
+}
+
+.heroTitre h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(30px, 3.1vw, 40px);
+  font-weight: 650;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
+.heroTitre p {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.heroActions {
+  display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-/* ---------- Panneau ---------- */
+.heroActions > button {
+  min-width: 146px;
+}
+
+.heroMesures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 2px -24px 0;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 42%, transparent);
+}
+
+.heroMesures > div {
+  display: grid;
+  flex: 1 1 150px;
+  gap: 3px;
+  min-width: 0;
+  padding-block: 2px;
+}
+
+.heroMesures dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.heroMesures dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Colonnes de travail ---------- */
+
+.grillePrincipale {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  align-items: start;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* ---------- Panneaux ---------- */
 
 .panneau {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid var(--carte-border);
-  border-radius: 12px;
-  background: var(--surface);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
 }
 
-.barreNavigation {
+.entetePanneau {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 14px;
+  padding: 18px 20px 16px;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 44%, transparent), transparent);
 }
 
-.sousOnglets {
-  display: flex;
-  flex-wrap: wrap;
+.titrePanneau {
+  display: grid;
   gap: 3px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface-2);
-}
-
-.sousOnglet {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 550;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background var(--ui-motion-fast, 150ms) ease, color var(--ui-motion-fast, 150ms) ease,
-    border-color var(--ui-motion-fast, 150ms) ease;
-}
-
-.sousOnglet:hover {
-  color: var(--ink);
-}
-
-.sousOngletActif {
-  border-color: var(--line-fort);
-  background: var(--surface-3);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-}
-
-.compteurBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 19px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  color: var(--ink-doux);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
-.barreNavigationDroite {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.resultatCompteur {
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------- Tableau des priorités ---------- */
-
-.tableauWrapper {
-  overflow-x: auto;
-}
-
-.tableau {
-  width: 100%;
-  min-width: 720px;
-  border-collapse: separate;
-  border-spacing: 0;
-  text-align: left;
-}
-
-.tableau thead th {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--carte-border);
-  background: color-mix(in srgb, var(--surface-2) 72%, var(--carte));
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.tableau tbody td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-doux);
-  font-size: 12.5px;
-  vertical-align: middle;
-  white-space: normal;
-}
-
-.tableau tbody tr {
-  transition: background var(--ui-motion-fast, 150ms) ease;
-}
-
-.tableau tbody tr:hover {
-  background: color-mix(in srgb, var(--surface-2) 58%, transparent);
-}
-
-.tableau tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.colActions {
-  width: 210px;
-  text-align: right;
-}
-
-.point {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   min-width: 0;
 }
 
-.iconePoint {
+.surtitrePanneau {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.titrePanneau h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.titrePanneau p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.compteurPanneau {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-doux);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.metaPanneau {
+  flex: none;
+  padding-top: 2px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+/* ---------- Priorites ---------- */
+
+.listePriorites {
   display: grid;
-  width: 30px;
-  height: 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.priorite {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  transition: background var(--ui-motion-fast, 150ms) ease;
+}
+
+.priorite:last-child {
+  border-bottom: 0;
+}
+
+.priorite:hover {
+  background: color-mix(in srgb, var(--surface-2) 52%, transparent);
+}
+
+.iconePriorite {
+  display: grid;
+  width: 34px;
+  height: 34px;
   flex: none;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface-2);
   color: var(--ink-doux);
 }
 
-.iconePoint svg {
-  width: 15px;
-  height: 15px;
+.iconePriorite svg {
+  width: 17px;
+  height: 17px;
 }
 
-.pointTexte {
-  display: block;
+.priorite[data-ton="rouge"] .iconePriorite {
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--line));
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface-2));
+  color: var(--danger);
+}
+
+.priorite[data-ton="orange"] .iconePriorite {
+  border-color: color-mix(in srgb, var(--warning) 28%, var(--line));
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface-2));
+  color: var(--warning);
+}
+
+.priorite[data-ton="bleu"] .iconePriorite {
+  border-color: color-mix(in srgb, var(--info) 28%, var(--line));
+  background: color-mix(in srgb, var(--info) 10%, var(--surface-2));
+  color: var(--info);
+}
+
+.priorite[data-ton="vert"] .iconePriorite {
+  border-color: color-mix(in srgb, var(--success) 28%, var(--line));
+  background: color-mix(in srgb, var(--success) 10%, var(--surface-2));
+  color: var(--success);
+}
+
+.textePriorite {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.textePriorite strong {
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
 }
 
-.pointDetail {
-  display: block;
+.textePriorite strong ~ span {
   color: var(--muted);
   font-size: 11.5px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
+
+/* ---------- Corps des panneaux ---------- */
+
+.corpsPanneau {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 18px 20px;
+}
+
+.corpsActivite {
+  max-height: 470px;
+  overflow-y: auto;
+  padding: 16px 20px 18px;
+  overscroll-behavior: contain;
+}
+
+.corpsActivite :global(.ui-timeline) {
+  gap: 14px;
+}
+
+.corpsActivite :global(.ui-timeline-content) {
+  gap: 2px;
+}
+
+.corpsActivite :global(.ui-timeline-content strong) {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.corpsActivite :global(.ui-timeline-content time) {
+  font-size: 11px;
+}
+
+.corpsActivite :global(.ui-timeline-content > div) {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.chargeActivite {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 330px;
+}
+
+.etatErreur {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.etatErreur p {
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 12.5px;
+}
+
+/* ---------- Actions de ligne ---------- */
 
 .boutonLigne {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 30px;
-  padding: 0 10px;
+  padding: 0 11px;
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
+  border-radius: var(--rayon);
   background: var(--surface);
   color: var(--ink-doux);
   font-size: 11.5px;
@@ -224,34 +417,13 @@
   cursor: not-allowed;
 }
 
-/* ---------- Corps des autres vues ---------- */
-
-.corpsPanneau {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  padding: 18px;
-}
-
-.etatErreur {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-}
-
-.etatErreur p {
-  margin: 0;
-  color: var(--ink-doux);
-  font-size: 12.5px;
-}
-
-/* ---------- Accès rapides ---------- */
+/* ---------- Acces rapides ---------- */
 
 .grilleRaccourcis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   gap: 10px;
-  padding: 16px;
+  padding: 16px 20px 20px;
 }
 
 .raccourci {
@@ -260,10 +432,10 @@
   gap: 12px;
   width: 100%;
   min-width: 0;
-  padding: 11px 12px;
+  padding: 12px 13px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface-2) 42%, var(--carte));
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -272,26 +444,32 @@
 }
 
 .raccourci:hover {
-  border-color: var(--line-fort);
-  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--primary) 34%, var(--line));
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface-2));
   transform: translateX(2px);
 }
 
 .iconeRaccourci {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   flex: none;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface-2);
+  border-radius: 10px;
+  background: var(--surface);
   color: var(--ink-doux);
+  transition: color var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease;
+}
+
+.raccourci:hover .iconeRaccourci {
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--line));
+  color: var(--primary);
 }
 
 .iconeRaccourci svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
 }
 
 .texteRaccourci {
@@ -317,39 +495,87 @@
   color: var(--muted);
   font-size: 15px;
   line-height: 1;
+  transition: color var(--ui-motion-fast, 150ms) ease, transform var(--ui-motion-fast, 150ms) ease;
+}
+
+.raccourci:hover .chevronRaccourci {
+  color: var(--primary);
+  transform: translateX(2px);
 }
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 620px) {
-  .barreNavigation {
-    align-items: flex-start;
+@media (max-width: 1120px) {
+  .grillePrincipale {
+    grid-template-columns: 1fr;
   }
 
-  .barreNavigationDroite {
+  .corpsActivite {
+    max-height: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    padding: 18px 16px 0;
+  }
+
+  .heroMesures {
+    margin-inline: -16px;
+    padding: 14px 16px;
+    gap: 12px 24px;
+  }
+
+  .entetePanneau,
+  .corpsPanneau {
+    padding-inline: 16px;
+  }
+
+  .corpsActivite {
+    padding-inline: 16px;
+  }
+
+  .priorite {
+    padding-inline: 16px;
+  }
+
+  .grilleRaccourcis {
+    padding: 14px 16px 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .heroTitre h2 {
+    font-size: 28px;
+  }
+
+  .heroActions {
     width: 100%;
-    justify-content: space-between;
   }
 
-  .sousOnglets {
-    width: 100%;
-  }
-
-  .sousOnglet {
+  .heroActions > button {
     flex: 1 1 auto;
-    justify-content: center;
   }
 
-  .colActions {
-    width: 140px;
+  .heroMesures > div {
+    flex: 1 1 45%;
+  }
+
+  .entetePanneau {
+    flex-wrap: wrap;
+  }
+
+  .priorite {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .priorite > .boutonLigne {
+    grid-column: 2;
+    justify-self: start;
   }
 
   .grilleRaccourcis {
     grid-template-columns: 1fr;
-    padding: 14px;
-  }
-
-  .corpsPanneau {
-    padding: 14px;
   }
 }
