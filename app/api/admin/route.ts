@@ -2309,6 +2309,10 @@ export async function DELETE(request: Request) {
   if (kind === "site_admin") {
     const { tenant_id, user_id } = parsed.data;
     const admin = getAdminClient();
+    const { data: compte, error: erreurCompte } = await admin.auth.admin.getUserById(user_id);
+    if (erreurCompte) {
+      console.error("[mgs-admin] Adresse du membre retiré illisible pour le journal.", erreurCompte.message);
+    }
 
     const { data: mutation, error } = await admin.rpc("modifier_membre_tenant", {
       p_tenant_id: tenant_id,
@@ -2344,7 +2348,7 @@ export async function DELETE(request: Request) {
       cible_id: user_id,
       avant: resultatMutation.previous,
       apres: null,
-      detail: { tenant_id },
+      detail: { tenant_id, email: compte.user?.email ?? null },
     });
     return NextResponse.json({ ok: true });
   }

@@ -91,6 +91,7 @@ type Integrations = {
         draft: boolean;
         head_branch: string;
         base_branch: string;
+        head_sha: string | null;
       }[];
     } | null;
     error: string | null;
@@ -1138,6 +1139,10 @@ export function EditeurCode({
       setErreur("Cette pull request est encore en brouillon. Publiez-la sur GitHub avant de la fusionner.");
       return;
     }
+    if (!pullRequestBranche.head_sha) {
+      setErreur("Le commit actuel de la pull request est indisponible. Actualisez l’état GitHub avant de continuer.");
+      return;
+    }
     const branchePrincipale = integrations?.github.repository?.default_branch;
     if (!branchePrincipale) {
       setErreur("La branche principale du dépôt est indisponible.");
@@ -1145,6 +1150,7 @@ export function EditeurCode({
     }
     if (!window.confirm(
       `Fusionner la pull request #${pullRequestBranche.number} vers ${branchePrincipale} ? ` +
+      `Commit examiné : ${pullRequestBranche.head_sha.slice(0, 7)}. ` +
       "Cela modifie le code de production et peut déclencher son déploiement. " +
       "GitHub doit confirmer que les contrôles requis sont réussis. Cette action est irréversible.",
     )) return;
@@ -1157,7 +1163,11 @@ export function EditeurCode({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "merge_pull_request", branch: branche }),
+        body: JSON.stringify({
+          action: "merge_pull_request",
+          branch: branche,
+          reviewed_head_sha: pullRequestBranche.head_sha,
+        }),
       });
       const payload = await lireJson<{ number?: number; merged?: boolean; sha?: string; base_branch?: string }>(response);
       if (!response.ok || !payload || !("merged" in payload) || payload.merged !== true) {
@@ -1399,7 +1409,9 @@ export function EditeurCode({
             <button
               type="button"
               onClick={() => void fusionnerPullRequest()}
-              disabled={fusionPr || creationPr || modifie || pullRequestBranche.draft}
+              disabled={
+                fusionPr || creationPr || modifie || pullRequestBranche.draft || !pullRequestBranche.head_sha
+              }
               title={pullRequestBranche.draft
                 ? "Publiez cette pull request brouillon sur GitHub avant de la fusionner."
                 : "Fusionner cette pull request dans la branche principale après confirmation renforcée."}

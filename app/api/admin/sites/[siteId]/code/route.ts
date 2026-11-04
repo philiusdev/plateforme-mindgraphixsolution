@@ -72,6 +72,7 @@ const BRANCHE_DEV = (siteId: string) => `mgs/development/${siteId}/`;
 const mutationSchema = z.object({
   action: z.enum(["create_branch", "create_pull_request", "commit_files", "merge_pull_request"]).optional().default("create_branch"),
   branch: z.string().min(1).max(200).optional(),
+  reviewed_head_sha: z.string().regex(/^[a-f0-9]{40}$/i).optional(),
   title: z.string().trim().min(3).max(120).optional(),
   body: z.string().max(2_000).optional(),
   message: z.string().trim().min(3).max(120).regex(/^[^\r\n\u0000-\u001f\u007f]+$/).optional(),
@@ -100,12 +101,12 @@ type GitHubEntry = {
   sha?: unknown;
 };
 
-type RepoLie = { owner: string; repo: string; base: string; vercelProjectId: string | null };
+type RepoLie = { owner: string; repo: string; base: string; vercelProjectId: string | null; siteName: string };
 
 async function lireDepot(siteId: string): Promise<RepoLie | NextResponse> {
   const { data: site, error } = await getAdminClient()
     .from("sites")
-    .select("github_repository,vercel_project_id")
+    .select("name,github_repository,vercel_project_id")
     .eq("id", siteId)
     .maybeSingle();
   if (error) {
@@ -125,6 +126,7 @@ async function lireDepot(siteId: string): Promise<RepoLie | NextResponse> {
     repo,
     base: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
     vercelProjectId: typeof site.vercel_project_id === "string" ? site.vercel_project_id : null,
+    siteName: site.name,
   };
 }
 
@@ -483,7 +485,7 @@ export async function POST(
         merged?: unknown;
         mergeable?: unknown;
         mergeable_state?: unknown;
-        head?: { ref?: unknown } | null;
+        head?: { ref?: unknown; sha?: unknown } | null;
         base?: { ref?: unknown } | null;
       }[]>(recherchePull, token);
       const pull = Array.isArray(pulls) ? pulls[0] : null;
@@ -505,16 +507,36 @@ export async function POST(
           error: "GitHub ne confirme pas que la pull request est prête. Vérifiez les conflits et les contrôles requis, puis réessayez.",
         }, { status: 409 });
       }
+      if (
+        typeof pull.head?.sha !== "string" ||
+        !/^[a-f0-9]{40}$/i.test(pull.head.sha) ||
+        !parsed.data.reviewed_head_sha ||
+        pull.head.sha !== parsed.data.reviewed_head_sha
+      ) {
+        return NextResponse.json({
+          error: "Le commit de la pull request a changé depuis votre confirmation. Actualisez l’éditeur et vérifiez à nouveau le code.",
+        }, { status: 409 });
+      }
 
-      const fusion = await githubJson<{ merged?: unknown; sha?: unknown }>(
-        new URL(`${depot.base}/pulls/${pull.number}/merge`),
-        token,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ merge_method: "squash" }),
-        },
-      );
+      let fusion: { merged?: unknown; sha?: unknown };
+      try {
+        fusion = await githubJson<{ merged?: unknown; sha?: unknown }>(
+          new URL(`${depot.base}/pulls/${pull.number}/merge`),
+          token,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ merge_method: "squash", sha: parsed.data.reviewed_head_sha }),
+          },
+        );
+      } catch (error) {
+        if (error instanceof ErreurGitHub && (error.statut === 409 || error.statut === 422)) {
+          return NextResponse.json({
+            error: "GitHub a refusé la fusion : le commit ou les conditions de la pull request ont changé. Actualisez et vérifiez à nouveau.",
+          }, { status: 409 });
+        }
+        throw error;
+      }
       if (fusion.merged !== true || typeof fusion.sha !== "string" || !/^[a-f0-9]{40}$/i.test(fusion.sha)) {
         return NextResponse.json({ error: "GitHub n’a pas confirmé la fusion. Vérifiez l’état de la pull request avant de réessayer." }, { status: 502 });
       }
@@ -523,8 +545,9 @@ export async function POST(
         action: "pull_request_fusionnee_production",
         cible: "sites",
         cible_id: params.data.siteId,
-        avant: { branche: branch, base: repo.default_branch, numero: pull.number },
+        avant: { branche: branch, base: repo.default_branch, numero: pull.number, head_sha: parsed.data.reviewed_head_sha },
         apres: { fusionnee: true, sha: fusion.sha, methode: "squash" },
+        detail: { site_name: depot.siteName },
       });
       return NextResponse.json({
         branch,
@@ -598,6 +621,7 @@ export async function POST(
         cible: "sites",
         cible_id: params.data.siteId,
         apres: { branche: branch, base: repo.default_branch, numero: pull.number },
+        detail: { site_name: depot.siteName },
       });
       return NextResponse.json({
         branch,
