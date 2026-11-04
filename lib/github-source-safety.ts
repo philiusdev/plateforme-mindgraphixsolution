@@ -26,15 +26,15 @@ const EXTENSIONS_INTERDITES = /\.(?:pem|key|p12|pfx|keystore|jks|mobileprovision
  * ecriture.
  *
  * Les cles propres au site (`MGS_SITE_KEY`, `MGS_SITE_SECRET`, les valeurs
- * `NEXT_PUBLIC_*`) sont attendues en Preview : un site client a besoin des
- * memes identifiants dans ses apercus, et la route de deploiement ne les
- * accorde qu'en production pour les identifiants sensibles. Les bloquer
- * rendrait l'editeur inutilisable sur tous les sites reels sans rien proteger
- * de plus. Le nom seul ne distingue pas la cle Supabase d'un site de celle de
- * la plateforme : la garantie tient au fait que la plateforme n'injecte jamais
- * ses propres cles dans un projet client.
+ * `NEXT_PUBLIC_*`) restent permises en Preview : un site client a besoin de
+ * ses propres identifiants. En revanche, les cles administrateur/base de
+ * donnees sont refusees par leur nom, y compris les variantes non prevues
+ * dans la premiere liste. Ces noms sont volontairement conservateurs : une
+ * preview ne doit jamais pouvoir recevoir un secret qui donne acces a toute la
+ * plateforme ou a sa base.
  */
 const CLES_PLATEFORME = /^(?:MGS_GITHUB_TOKEN|MGS_VERCEL_TOKEN|CRON_SECRET|RESEND_API_KEY|WAVE_[A-Z0-9_]+|ORANGE_MONEY_[A-Z0-9_]+)$/;
+const CLES_PRIVILEGEES = /(?:^|_)(?:SUPABASE_(?:SERVICE_ROLE|SERVICE|SECRET|DB)_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_MANAGEMENT_API_TOKEN|DATABASE_URL|DIRECT_URL|POSTGRES(?:_[A-Z0-9]+)*_(?:URL|PASSWORD)|DB_PASSWORD|SERVICE_ROLE_KEY|ADMIN_(?:KEY|TOKEN)|ROOT_(?:KEY|TOKEN))(?:$|_)/;
 
 export function cheminValide(path: string): boolean {
   if (path.includes("\\") || path.startsWith("/") || path.endsWith("/") || /[\u0000-\u001f\u007f]/.test(path)) {
@@ -79,7 +79,7 @@ export function verifierVariablesPreview(envs: unknown): "safe" | "unsafe" | "un
     ) return "unknown";
     const ciblePreview = variable.target.includes("preview") || variable.target.includes("development");
     if (!ciblePreview) continue;
-    if (CLES_PLATEFORME.test(variable.key)) return "unsafe";
+    if (CLES_PLATEFORME.test(variable.key) || CLES_PRIVILEGEES.test(variable.key)) return "unsafe";
   }
   return "safe";
 }

@@ -45,7 +45,7 @@ test("les previews refusent les identifiants de la plateforme, pas ceux du site"
   assert.equal(verifierVariablesPreview([
     { key: "MGS_SITE_ID", type: "plain", target: ["production", "preview", "development"] },
     { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", type: "sensitive", target: ["preview"] },
-    { key: "SUPABASE_SERVICE_ROLE_KEY", type: "sensitive", target: ["preview"] },
+    { key: "MGS_SITE_SECRET", type: "encrypted", target: ["preview"] },
     { key: "MGS_SITE_SECRET", type: "encrypted", target: ["production"] },
   ]), "safe");
   assert.equal(verifierVariablesPreview([
@@ -57,6 +57,23 @@ test("les previews refusent les identifiants de la plateforme, pas ceux du site"
   assert.equal(verifierVariablesPreview([
     { key: "WAVE_API_KEY", type: "encrypted", target: ["preview"] },
   ]), "unsafe");
+  for (const key of [
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_SECRET_KEY",
+    "DATABASE_URL",
+    "POSTGRES_PASSWORD",
+    "POSTGRES_PRISMA_URL",
+    "DB_PASSWORD",
+    "SERVICE_ROLE_KEY",
+    "ADMIN_TOKEN",
+  ]) {
+    assert.equal(verifierVariablesPreview([
+      { key, type: "encrypted", target: ["preview"] },
+    ]), "unsafe", `${key} must not reach an unreviewed preview`);
+  }
+  assert.equal(verifierVariablesPreview([
+    { key: "SUPABASE_SERVICE_ROLE_KEY", type: "encrypted", target: ["production"] },
+  ]), "safe");
   assert.equal(verifierVariablesPreview([
     { key: "MGS_GITHUB_TOKEN", type: "encrypted", target: ["production"] },
   ]), "safe");
