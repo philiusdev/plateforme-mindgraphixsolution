@@ -281,17 +281,17 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 
 /* ---------- Ecran de connexion ---------- */
 
-.auth-shell {
+main.auth-shell {
   position: relative;
   isolation: isolate;
-  width: 100%;
+  width: 100vw;
   max-width: none;
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
   place-items: center;
   overflow: hidden;
-  margin: 0;
+  margin-inline: calc(50% - 50vw);
   padding: 48px 24px;
   box-sizing: border-box;
   background:
@@ -964,10 +964,9 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 /* ---------- Chargement de la console ---------- */
 
-/* Un chargement qui porte la marque, sans occuper l'ecran comme une page
-   d'attente publicitaire : le logo respire, un anneau tourne lentement, une
-   barre fine dit que la lecture avance. Aucune couleur en dur : le meme bloc
-   fonctionne en clair et en sombre par les seuls jetons. */
+/* Un chargement discret et identitaire : un anneau fin encadre la marque,
+   tandis qu'un trait indetermine indique l'attente sans simuler un pourcentage.
+   Les couleurs viennent des jetons pour rester coherentes avec le theme. */
 .ui-chargement {
   position: relative;
   isolation: isolate;
@@ -1011,15 +1010,6 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   height: 92px;
 }
 
-.ui-chargement-halo {
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 28%, transparent), transparent 68%);
-  filter: blur(2px);
-  animation: ui-chargement-halo 2.6s ease-in-out infinite;
-}
-
 .ui-chargement-medaillon {
   position: relative;
   z-index: 1;
@@ -1038,19 +1028,18 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-chargement-medaillon::before {
   content: "";
   position: absolute;
-  inset: -6px;
+  inset: -8px;
   border: 1px solid transparent;
-  border-top-color: color-mix(in srgb, var(--primary) 55%, transparent);
-  border-right-color: color-mix(in srgb, var(--primary) 18%, transparent);
-  border-radius: 25px;
-  animation: ui-chargement-rotation 2.4s linear infinite;
+  border-top-color: var(--primary);
+  border-right-color: color-mix(in srgb, var(--primary) 24%, transparent);
+  border-radius: 50%;
+  animation: ui-chargement-rotation 1.8s linear infinite;
 }
 
 .ui-chargement-logo {
   width: 36px;
   height: auto;
   object-fit: contain;
-  animation: ui-chargement-respiration 2.6s ease-in-out infinite;
 }
 
 .ui-chargement-texte {
@@ -1076,8 +1065,8 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 .ui-chargement-barre {
   position: relative;
-  width: min(220px, 72%);
-  height: 3px;
+  width: min(192px, 72%);
+  height: 2px;
   overflow: hidden;
   border-radius: var(--puce);
   background: var(--surface-3);
@@ -1087,10 +1076,11 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   position: absolute;
   inset-block: 0;
   left: 0;
-  width: 45%;
+  width: 28%;
   border-radius: inherit;
-  background: linear-gradient(90deg, transparent, var(--primary), color-mix(in srgb, var(--primary) 60%, transparent));
-  animation: ui-chargement-barre 1.5s var(--ease) infinite;
+  background: var(--primary);
+  animation: ui-chargement-barre 1.35s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--primary) 32%, transparent);
 }
 
 .ui-chargement-detail {
@@ -1107,29 +1097,17 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes ui-chargement-halo {
-  0%, 100% { opacity: 0.45; transform: scale(0.92); }
-  50% { opacity: 0.9; transform: scale(1.08); }
-}
-
 @keyframes ui-chargement-rotation {
   to { transform: rotate(360deg); }
 }
 
-@keyframes ui-chargement-respiration {
-  0%, 100% { transform: scale(0.98); }
-  50% { transform: scale(1.03); }
-}
-
 @keyframes ui-chargement-barre {
-  from { transform: translateX(-120%); }
-  to { transform: translateX(320%); }
+  from { transform: translateX(-110%); }
+  to { transform: translateX(470%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-chargement-halo,
   .ui-chargement-medaillon::before,
-  .ui-chargement-logo,
   .ui-chargement-barre > span {
     animation: none;
   }
