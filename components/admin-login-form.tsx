@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { ChargementConsole } from "@/components/ui/chargement-console";
+
 import { AdminLoginSecurityForm } from "./admin-login-security-form";
 
 /** Codes courts produits par `/connexion/termine` vers des messages lisibles. */
@@ -32,6 +34,7 @@ export function AdminLoginForm() {
   const [phraseRequise, setPhraseRequise] = useState(false);
   const [codePersonnelAConfigurer, setCodePersonnelAConfigurer] = useState(false);
   const [occupe, setOccupe] = useState(false);
+  const [ouvertureCentre, setOuvertureCentre] = useState(false);
 
   useEffect(() => {
     try {
@@ -101,6 +104,7 @@ export function AdminLoginForm() {
         setCodePersonnelAConfigurer(resultat.security_phrase_configured !== true);
         setPhraseRequise(true);
       } else {
+        setOuvertureCentre(true);
         router.replace("/");
       }
     } catch {
@@ -110,11 +114,25 @@ export function AdminLoginForm() {
     }
   }
 
+  if (ouvertureCentre) {
+    return (
+      <div className="auth-transition">
+        <ChargementConsole
+          variante="plein"
+          titre="Code vérifié"
+          description="Ouverture de votre centre de contrôle…"
+          detail="MINDGRAPHIXSOLUTION"
+        />
+      </div>
+    );
+  }
+
   if (phraseRequise) {
     return (
       <AdminLoginSecurityForm
         setupRequired={codePersonnelAConfigurer}
         onSuccess={() => {
+          setOuvertureCentre(true);
           router.replace("/");
           router.refresh();
         }}
