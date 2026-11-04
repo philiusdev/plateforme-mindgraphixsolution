@@ -263,6 +263,7 @@ test("les actions de developpement sont journalisees", () => {
     "fichier_developpement_modifie",
     "fichiers_developpement_commites",
     "pull_request_developpement_creee",
+    "pull_request_fusionnee_production",
   ]) {
     assert.match(routeCode, new RegExp(action));
   }
@@ -274,7 +275,9 @@ test("la fiche site ouvre un editeur de code dans une section dediee", () => {
   assert.match(ficheSite, /Ouvrir l’éditeur de code/);
   assert.match(ficheSite, /<EditeurCode/);
   assert.match(ficheSite, /canEdit=\{permissions\?\.development_edit === true\}/);
+  assert.match(ficheSite, /canMerge=\{permissions\?\.production_deploy === true\}/);
   assert.match(routeOverview, /development_edit: roleAutorisePermission\(authorization\.role, "development\.edit"\)/);
+  assert.match(routeOverview, /production_deploy: roleAutorisePermission\(authorization\.role, "production\.deploy"\)/);
 });
 
 test("l'editeur reste sur les routes MGS et ne touche jamais la production", () => {
@@ -282,8 +285,23 @@ test("l'editeur reste sur les routes MGS et ne touche jamais la production", () 
   assert.match(editeur, /\/code`, \{/);
   assert.match(editeur, /action: "create_branch"/);
   assert.match(editeur, /action: "create_pull_request"/);
+  assert.match(editeur, /action: "merge_pull_request"/);
+  assert.match(editeur, /pull\.head_branch === branche/);
+  assert.match(editeur, /GitHub doit confirmer que les contrôles requis sont réussis/);
   assert.match(editeur, /La branche principale est protégée/);
   assert.doesNotMatch(editeur, /force:\s*true/);
+});
+
+test("la fusion exige le role production, une reauthentification et une PR propre", () => {
+  assert.match(routeCode, /"merge_pull_request"/);
+  assert.match(routeCode, /roleAutorisePermission\(authorization\.role, "production\.deploy"\)/);
+  assert.match(routeCode, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, branch\)/);
+  assert.match(routeCode, /pull\.draft === true/);
+  assert.match(routeCode, /pull\.mergeable !== true \|\| pull\.mergeable_state !== "clean"/);
+  assert.match(routeCode, /method: "PUT"/);
+  assert.match(routeCode, /merge_method: "squash"/);
+  assert.match(routeCode, /fusion\.merged !== true/);
 });
 
 test("la demande de code reste visible et utilisable au-dessus de l'editeur", () => {
@@ -351,5 +369,7 @@ test("un dossier absent renvoie 404 et l'editeur revient a la racine", () => {
 test("la vue integrations annonce l'edition seulement aux roles autorises", () => {
   assert.match(routeIntegrations, /const editionSource = roleAutorisePermission\(authorization\.role, "development\.edit"\)/);
   assert.match(routeIntegrations, /source_editing: editionSource/);
-  assert.match(routeIntegrations, /production_deploy: false/);
+  assert.match(routeIntegrations, /production_deploy: deploiementProduction/);
+  assert.match(routeIntegrations, /head_branch: typeof pull\.head\?\.ref === "string"/);
+  assert.match(routeIntegrations, /base_branch: typeof pull\.base\?\.ref === "string"/);
 });
