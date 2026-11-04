@@ -59,7 +59,7 @@ export function PanneauCommerce({
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="Console · Boutiques"
+        surtitre="Clients et sites"
         titre="Boutiques"
         compteur={nombre(pagination.total)}
         description="Vue consolidée des catalogues et commandes du backend partagé. La liste est paginée : utilisez les filtres pour cibler un espace."

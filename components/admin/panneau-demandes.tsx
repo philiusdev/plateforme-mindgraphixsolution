@@ -346,7 +346,7 @@ export function PanneauDemandes({
     <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Console · Support"
+        surtitre="Support"
         titre="Demandes et tickets"
         compteur={devisPagination.total + ticketsPagination.total}
         description="Gérez les devis et les tickets depuis un même espace. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche filtre la page affichée."
