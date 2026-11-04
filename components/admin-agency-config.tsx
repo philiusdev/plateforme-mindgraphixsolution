@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, EtatVide, FileMessages } from "@/components/ui";
+import { Badge, EtatVide, FileMessages, Pagination } from "@/components/ui";
 import {
   LIBELLE_BOUTON_DEFAUT,
   NIVEAUX_URGENCE_BOUTON,
@@ -100,7 +100,6 @@ type Configuration = {
   demandes_par_service: Record<string, number>;
   comptage_tronque: boolean;
   formules: Formule[];
-  espaces: Espace[];
 };
 
 type FormulaireIdentite = { name: string; whatsapp: string; email: string; website: string };
@@ -130,6 +129,7 @@ type Brouillon = {
   prix: string;
   turnaround: string;
   tenant_id: string;
+  tenant_name: string;
   billing_plan_id: string;
   is_site_creation: boolean;
   is_training: boolean;
@@ -144,6 +144,7 @@ const BROUILLON_VIDE: Brouillon = {
   prix: "",
   turnaround: "",
   tenant_id: "",
+  tenant_name: "",
   billing_plan_id: "",
   is_site_creation: false,
   is_training: false,
@@ -160,6 +161,7 @@ function brouillonDepuis(ligne: LigneService): Brouillon {
     prix: ligne.price_cents === null || ligne.price_cents === undefined ? "" : String(Math.round(ligne.price_cents / 100)),
     turnaround: ligne.turnaround_hours === null || ligne.turnaround_hours === undefined ? "" : String(ligne.turnaround_hours),
     tenant_id: ligne.tenant_id ?? "",
+    tenant_name: ligne.espace_nom ?? "",
     billing_plan_id: ligne.billing_plan_id ?? "",
     is_site_creation: ligne.is_site_creation === true,
     is_training: ligne.is_training === true,
@@ -267,6 +269,7 @@ function lireConfig(brut: unknown): { config: Configuration } | { erreur: string
     services.push({
       id,
       tenant_id: texte(service.tenant_id) || null,
+      espace_nom: texte(service.espace_nom) || null,
       code,
       title: titre,
       description: texte(service.description) || null,
@@ -300,15 +303,6 @@ function lireConfig(brut: unknown): { config: Configuration } | { erreur: string
     const id = texte(formule.id);
     if (!id) continue;
     formules.push({ id, code: texte(formule.code), name: texte(formule.name, "Formule sans nom"), is_active: formule.is_active !== false });
-  }
-
-  const espaces: Espace[] = [];
-  for (const element of Array.isArray(enveloppe.espaces) ? enveloppe.espaces : []) {
-    if (!element || typeof element !== "object") continue;
-    const espace = element as Record<string, unknown>;
-    const id = texte(espace.id);
-    if (!id) continue;
-    espaces.push({ id, name: texte(espace.name, "Espace sans nom"), slug: texte(espace.slug) });
   }
 
   const boutonBrut = enveloppe.bouton;
@@ -347,7 +341,6 @@ function lireConfig(brut: unknown): { config: Configuration } | { erreur: string
       comptage_tronque:
         enveloppeCatalogue && typeof enveloppeCatalogue === "object" ? (enveloppeCatalogue as Record<string, unknown>).comptage_tronque === true : false,
       formules,
-      espaces,
     },
   };
 }
@@ -456,7 +449,6 @@ function ApercuBouton({ bouton, position, urgence }: { bouton: BoutonFlottantAff
  */
 function FormulairePrestation({
   brouillon,
-  espaces,
   formules,
   nouveau,
   occupe,
@@ -466,7 +458,6 @@ function FormulairePrestation({
   onAnnuler,
 }: {
   brouillon: Brouillon;
-  espaces: Espace[];
   formules: Formule[];
   nouveau: boolean;
   occupe: boolean;
@@ -475,6 +466,16 @@ function FormulairePrestation({
   onValider: () => void;
   onAnnuler: () => void;
 }) {
+  const [saisieEspace, setSaisieEspace] = useState("");
+  const [rechercheEspace, setRechercheEspace] = useState("");
+  const [pageEspace, setPageEspace] = useState(1);
+  const [reessaiEspaces, setReessaiEspaces] = useState(0);
+  const [resultatEspaces, setResultatEspaces] = useState<{
+    cle: string;
+    espaces: Espace[];
+    page: { page: number; pages: number; total: number; taille: number };
+    erreur: string | null;
+  } | null>(null);
   const prixVide = brouillon.prix.trim() === "";
   const prixInvalide = !prixVide && (!Number.isFinite(Number(brouillon.prix)) || Number(brouillon.prix) <= 0);
   const prixTropGrand = !prixInvalide && Number.isFinite(Number(brouillon.prix)) && Math.round(Number(brouillon.prix)) * 100 > PRIX_MAX_CENTS;
@@ -497,6 +498,85 @@ function FormulairePrestation({
     delaiTropGrand;
 
   const formuleChoisie = formules.find((formule) => formule.id === brouillon.billing_plan_id) ?? null;
+  const cleEspaces = `${rechercheEspace}|${pageEspace}`;
+  const resultatEspacesAJour = resultatEspaces?.cle === cleEspaces ? resultatEspaces : null;
+  const rechercheEspaceEnCours = saisieEspace.trim() !== rechercheEspace;
+  const chargementEspaces = rechercheEspaceEnCours ||
+    (Boolean(rechercheEspace) && !resultatEspacesAJour);
+
+  useEffect(() => {
+    const minuteur = window.setTimeout(() => {
+      setRechercheEspace(saisieEspace.trim());
+      setPageEspace(1);
+    }, 250);
+    return () => window.clearTimeout(minuteur);
+  }, [saisieEspace]);
+
+  useEffect(() => {
+    if (!rechercheEspace) return;
+    const controleur = new AbortController();
+    const cle = cleEspaces;
+    const parametres = new URLSearchParams({
+      q: rechercheEspace,
+      page: String(pageEspace),
+    });
+    void fetch(`/api/admin/agency/espaces?${parametres}`, {
+      cache: "no-store",
+      signal: controleur.signal,
+    })
+      .then(async (reponse) => {
+        const corps = await reponse.json().catch(() => null);
+        if (!reponse.ok) {
+          throw new Error(
+            typeof corps?.error === "string"
+              ? corps.error
+              : "Les espaces clients sont momentanément indisponibles.",
+          );
+        }
+        const pagination = corps?.pagination;
+        if (
+          !Array.isArray(corps?.espaces)
+          || !corps.espaces.every((espace: unknown): espace is Espace =>
+            Boolean(
+              espace
+              && typeof espace === "object"
+              && "id" in espace
+              && typeof espace.id === "string"
+              && "name" in espace
+              && typeof espace.name === "string"
+              && "slug" in espace
+              && typeof espace.slug === "string",
+            ))
+          || typeof pagination?.page !== "number"
+          || typeof pagination?.taille !== "number"
+          || typeof pagination?.total !== "number"
+          || typeof pagination?.pages !== "number"
+        ) {
+          throw new Error("La recherche des espaces a renvoyé une réponse illisible.");
+        }
+        return {
+          espaces: corps.espaces as Espace[],
+          page: pagination as { page: number; pages: number; total: number; taille: number },
+        };
+      })
+      .then((donnees) => {
+        if (controleur.signal.aborted) return;
+        setResultatEspaces({ cle, ...donnees, erreur: null });
+        if (donnees.page.page !== pageEspace) setPageEspace(donnees.page.page);
+      })
+      .catch((cause: unknown) => {
+        if (controleur.signal.aborted) return;
+        setResultatEspaces({
+          cle,
+          espaces: [],
+          page: { page: pageEspace, pages: 1, total: 0, taille: 20 },
+          erreur: cause instanceof Error
+            ? cause.message
+            : "Les espaces clients sont momentanément indisponibles.",
+        });
+      });
+    return () => controleur.abort();
+  }, [cleEspaces, pageEspace, rechercheEspace, reessaiEspaces]);
 
   function erreur(id: string) {
     return erreurs[id] ? (
@@ -658,27 +738,81 @@ function FormulairePrestation({
       ) : null}
       {erreur("turnaround_hours")}
 
-      <label htmlFor="prestation-espace">Espace réservé</label>
-      <select
-        id="prestation-espace"
-        value={brouillon.tenant_id}
+      <label htmlFor="prestation-recherche-espace">Espace réservé</label>
+      {brouillon.tenant_id ? (
+        <p className="record" role="status">
+          Réservée à {brouillon.tenant_name || `l’espace ${brouillon.tenant_id}`}
+          <button
+            className="text-button"
+            type="button"
+            disabled={occupe}
+            onClick={() => onChange({ tenant_id: "", tenant_name: "" })}>
+            Proposer à tous les espaces
+          </button>
+        </p>
+      ) : (
+        <p className={`muted ${styles.note}`}>Proposée à tous les espaces.</p>
+      )}
+      <input
+        id="prestation-recherche-espace"
+        type="search"
+        value={saisieEspace}
         disabled={occupe}
+        maxLength={120}
+        autoComplete="off"
+        placeholder="Rechercher par nom ou identifiant"
         aria-describedby="aide-espace"
         aria-invalid={Boolean(erreurs.tenant_id)}
-        onChange={(event) => onChange({ tenant_id: event.target.value })}
-      >
-        <option value="">Proposée à tous les espaces</option>
-        {espaces.map((espace) => (
-          <option key={espace.id} value={espace.id}>
-            Réservée à {espace.name}
-          </option>
-        ))}
-      </select>
-      <p className={`muted ${styles.note}`} id="aide-espace">
-        {espaces.length === 0
-          ? "Aucun espace client n’existe dans la base : la prestation sera proposée à tous les sites."
-          : "Réserver une prestation à un espace la retire des autres sites, sans toucher à l’identité ni au bouton flottant, qui restent communs."}
+        onChange={(event) => setSaisieEspace(event.target.value)}
+      />
+      <p className={`muted ${styles.note}`} id="aide-espace" role="status">
+        {resultatEspacesAJour?.erreur
+          ?? (chargementEspaces
+            ? "Recherche des espaces…"
+            : rechercheEspace
+              ? `${resultatEspacesAJour?.page.total ?? 0} résultat(s) sur tous les espaces`
+              : "Saisissez un nom ou un identifiant pour rechercher un espace.")}
       </p>
+      {resultatEspacesAJour?.erreur ? (
+        <button
+          className="text-button"
+          type="button"
+          disabled={occupe}
+          onClick={() => {
+            setResultatEspaces(null);
+            setReessaiEspaces((valeur) => valeur + 1);
+          }}>
+          Réessayer
+        </button>
+      ) : null}
+      {!chargementEspaces && rechercheEspace && !resultatEspacesAJour?.erreur ? (
+        <div className="stack" aria-label="Résultats de la recherche d’espaces">
+          {resultatEspacesAJour?.espaces.map((espace) => (
+            <button
+              className="button-secondary"
+              type="button"
+              key={espace.id}
+              disabled={occupe}
+              aria-pressed={brouillon.tenant_id === espace.id}
+              onClick={() => onChange({ tenant_id: espace.id, tenant_name: espace.name })}>
+              {espace.name} · {espace.slug}
+            </button>
+          ))}
+          {resultatEspacesAJour?.page.total === 0 ? (
+            <p className="muted">Aucun espace ne correspond à cette recherche.</p>
+          ) : null}
+          {resultatEspacesAJour && resultatEspacesAJour.page.pages > 1 ? (
+            <Pagination
+              page={resultatEspacesAJour.page.page}
+              pages={resultatEspacesAJour.page.pages}
+              total={resultatEspacesAJour.page.total}
+              taille={resultatEspacesAJour.page.taille}
+              libelle="espaces"
+              onPage={setPageEspace}
+            />
+          ) : null}
+        </div>
+      ) : null}
       {erreur("tenant_id")}
 
       <label htmlFor="prestation-abonnement">Couverte par un abonnement</label>
@@ -822,7 +956,8 @@ export function AdminAgencyConfig() {
 
   const charger = useCallback(async () => {
     try {
-      const reponse = await fetch(URL_CONFIG, { cache: "no-store" });
+      const parametres = new URLSearchParams({ espaces_taille: "1" });
+      const reponse = await fetch(`${URL_CONFIG}?${parametres}`, { cache: "no-store" });
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) throw erreurDeReponse(reponse, corps);
       const lecture = lireConfig(corps);
@@ -1232,7 +1367,6 @@ export function AdminAgencyConfig() {
               <div className={`record ${styles.recordEspace}`}>
                 <FormulairePrestation
                   brouillon={brouillon}
-                  espaces={config.espaces}
                   formules={config.formules}
                   nouveau={brouillon.id === null}
                   occupe={enTraitement}
@@ -1291,7 +1425,9 @@ export function AdminAgencyConfig() {
                   const demandesLiees = config.demandes_par_service[service.id] ?? 0;
                   const occupe = enCours === service.id;
                   const enSuppression = suppression === service.id;
-                  const espace = service.tenant_id ? config.espaces.find((element) => element.id === service.tenant_id) : null;
+                  const espaceNom = service.tenant_id
+                    ? service.espace_nom ?? `espace ${service.tenant_id}`
+                    : null;
                   const formule = service.billing_plan_id ? config.formules.find((element) => element.id === service.billing_plan_id) : null;
 
                   return (
@@ -1309,7 +1445,7 @@ export function AdminAgencyConfig() {
 
                       <p className="muted">
                         <code>{service.code}</code> ·{" "}
-                        {espace ? `réservée à ${espace.name}` : "proposée à tous les espaces"} ·{" "}
+                        {service.tenant_id ? `réservée à ${espaceNom}` : "proposée à tous les espaces"} ·{" "}
                         {fiche.delai_libelle ? `délai ${fiche.delai_libelle}` : "délai non précisé"}
                         {formule ? ` · couverte par ${formule.name}` : ""}
                       </p>

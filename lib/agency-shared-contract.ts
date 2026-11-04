@@ -404,6 +404,8 @@ export type LigneOffre = {
 export type LigneService = {
   id: string;
   tenant_id: string | null;
+  /** Nom résolu pour les écrans d’administration ; absent des lignes métier. */
+  espace_nom?: string | null;
   code: string;
   title: string;
   description: string | null;

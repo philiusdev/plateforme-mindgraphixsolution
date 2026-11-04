@@ -342,24 +342,6 @@ export function PanneauAdmins({
                       : "Total des membres indisponible"}
                 </p>
               </div>
-              <label className={styles.selecteurEspace}>
-                Espace à gérer · {nombre(espaces.length)} affiché(s)
-                <select
-                  value={espaceActif.id}
-                  onChange={(evenement) => {
-                    const choisi = espaces.find((espace) => espace.id === evenement.target.value);
-                    if (choisi) selectionnerEspace(choisi);
-                  }}>
-                  {!espaces.some((espace) => espace.id === espaceActif.id) && (
-                    <option value={espaceActif.id}>{espaceActif.name} · sélectionné</option>
-                  )}
-                  {espaces.map((espace) => (
-                    <option key={espace.id} value={espace.id}>
-                      {espace.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
             </div>
             {espaceActif.status !== "active" && (
               <p className="notice warning">

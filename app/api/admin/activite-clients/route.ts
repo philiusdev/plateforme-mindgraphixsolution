@@ -15,6 +15,8 @@ const filtresSchema = z.object({
   q: z.string().trim().max(120, "Recherche trop longue.").optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   taille: z.coerce.number().int().min(1).max(100).default(20),
+  boutiques_q: z.string().trim().max(120, "Recherche de boutique trop longue.").default(""),
+  boutiques_page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 
 const statistiquesSchema = z.object({
@@ -24,15 +26,6 @@ const statistiquesSchema = z.object({
   commandes: z.number().int().nonnegative(),
   montant: z.coerce.number().nonnegative(),
   boutiques_actives: z.number().int().nonnegative(),
-  boutiques: z.array(z.object({
-    tenant_id: z.string().uuid(),
-    name: z.string(),
-    actions: z.number().int().nonnegative(),
-    clients: z.number().int().nonnegative(),
-    commandes: z.number().int().nonnegative(),
-    montant: z.coerce.number().nonnegative(),
-    identifiants_actifs: z.boolean(),
-  })),
 });
 
 const achatSchema = z.object({
@@ -72,6 +65,8 @@ export async function GET(request: Request) {
     q: url.searchParams.get("q") ?? undefined,
     page: url.searchParams.get("page") ?? undefined,
     taille: url.searchParams.get("taille") ?? undefined,
+    boutiques_q: url.searchParams.get("boutiques_q") ?? undefined,
+    boutiques_page: url.searchParams.get("boutiques_page") ?? undefined,
   });
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Filtres invalides." }, { status: 400 });
@@ -79,15 +74,28 @@ export async function GET(request: Request) {
 
   const filtres = parsed.data;
   const supabase = getAdminClient();
-  const [resultatBoutiques, resultatStatistiques] = await Promise.all([
-    supabase.from("tenants").select("id,slug,name").order("name"),
+  const tailleBoutiques = 20;
+  const lireBoutiques = (page: number) => {
+    let requete = supabase.from("tenants").select("id,slug,name", { count: "exact" });
+    if (filtres.boutiques_q) {
+      const motif = `%${echapperRecherche(filtres.boutiques_q)}%`;
+      requete = requete.or(`name.ilike.${motif},slug.ilike.${motif}`);
+    }
+    const debut = (page - 1) * tailleBoutiques;
+    return requete
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(debut, debut + tailleBoutiques - 1);
+  };
+  const [resultatBoutiquesInitial, resultatStatistiques] = await Promise.all([
+    lireBoutiques(filtres.boutiques_page),
     supabase.rpc("statistiques_activite_clients_admin", {
       p_tenant_id: filtres.tenant_id ?? null,
     }),
   ]);
 
-  if (resultatBoutiques.error) {
-    console.error("[mgs-admin] Liste des boutiques illisible.", resultatBoutiques.error.message);
+  if (resultatBoutiquesInitial.error || resultatBoutiquesInitial.count === null) {
+    console.error("[mgs-admin] Liste des boutiques illisible.", resultatBoutiquesInitial.error?.message);
     return NextResponse.json({ error: "La liste des boutiques est momentanément indisponible." }, { status: 503 });
   }
   if (resultatStatistiques.error) {
@@ -99,13 +107,18 @@ export async function GET(request: Request) {
     console.error("[mgs-admin] Statistiques d’activité avec une forme invalide.", statistiques.error.issues);
     return NextResponse.json({ error: "Les chiffres d’activité ont renvoyé des données illisibles." }, { status: 503 });
   }
+  const totalBoutiques = resultatBoutiquesInitial.count;
+  const pagesBoutiques = Math.max(1, Math.ceil(totalBoutiques / tailleBoutiques));
+  const pageBoutiques = Math.min(filtres.boutiques_page, pagesBoutiques);
+  const resultatBoutiques = pageBoutiques === filtres.boutiques_page
+    ? resultatBoutiquesInitial
+    : await lireBoutiques(pageBoutiques);
+  if (resultatBoutiques.error) {
+    console.error("[mgs-admin] Dernière page des boutiques illisible.", resultatBoutiques.error.message);
+    return NextResponse.json({ error: "La page des boutiques est momentanément indisponible." }, { status: 503 });
+  }
   const boutiques = (resultatBoutiques.data ?? []).map((boutique) => {
-    const activite = statistiques.data.boutiques.find((element) => element.tenant_id === boutique.id);
-    return {
-      ...boutique,
-      actions_90_jours: activite?.actions ?? 0,
-      identifiants_actifs: activite?.identifiants_actifs ?? false,
-    };
+    return { id: boutique.id, slug: boutique.slug, name: boutique.name };
   });
 
   if (filtres.type === "achats") {
@@ -137,8 +150,14 @@ export async function GET(request: Request) {
         total_exact: true,
       },
       boutiques,
+      boutiques_pagination: {
+        page: pageBoutiques,
+        taille: tailleBoutiques,
+        total: totalBoutiques,
+        pages: pagesBoutiques,
+      },
       statistiques: statistiques.data,
-    });
+    }, { headers: { "Cache-Control": "no-store, private" } });
   }
 
   const depuis = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
@@ -180,7 +199,13 @@ export async function GET(request: Request) {
       total_exact: count !== null,
     },
     boutiques,
+    boutiques_pagination: {
+      page: pageBoutiques,
+      taille: tailleBoutiques,
+      total: totalBoutiques,
+      pages: pagesBoutiques,
+    },
     statistiques: statistiques.data,
     retention_jours: 90,
-  });
+  }, { headers: { "Cache-Control": "no-store, private" } });
 }

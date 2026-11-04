@@ -13,8 +13,6 @@ type Boutique = {
   id: string;
   slug: string;
   name: string;
-  actions_90_jours: number;
-  identifiants_actifs: boolean;
 };
 type Article = { nom: string; quantite: number };
 type Achat = {
@@ -53,6 +51,7 @@ type Resultat = {
   lignes: (Achat | Activite)[];
   pagination: Page;
   boutiques: Boutique[];
+  boutiquesPagination: { page: number; taille: number; total: number; pages: number };
   retention_jours?: number;
   statistiques: Statistiques;
 };
@@ -91,6 +90,7 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
   const enveloppe = corps as Record<string, unknown>;
   if (!Array.isArray(enveloppe.lignes) || !Array.isArray(enveloppe.boutiques)
     || !enveloppe.pagination || typeof enveloppe.pagination !== "object"
+    || !enveloppe.boutiques_pagination || typeof enveloppe.boutiques_pagination !== "object"
     || !enveloppe.statistiques || typeof enveloppe.statistiques !== "object") return null;
 
   const lignes: (Achat | Activite)[] = [];
@@ -150,6 +150,7 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
   }
 
   const pagination = enveloppe.pagination as Record<string, unknown>;
+  const paginationBoutiques = enveloppe.boutiques_pagination as Record<string, unknown>;
   const statistiquesBrutes = enveloppe.statistiques as Record<string, unknown>;
   const boutiques = enveloppe.boutiques
     .filter((boutique): boutique is Record<string, unknown> =>
@@ -160,14 +161,14 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
       id: boutique.id as string,
       slug: boutique.slug as string,
       name: boutique.name as string,
-      actions_90_jours: typeof boutique.actions_90_jours === "number" ? boutique.actions_90_jours : 0,
-      identifiants_actifs: boutique.identifiants_actifs === true,
     }));
 
   if (
     typeof pagination.page !== "number" || typeof pagination.taille !== "number"
     || typeof pagination.total !== "number" || typeof pagination.pages !== "number"
     || typeof pagination.total_exact !== "boolean"
+    || typeof paginationBoutiques.page !== "number" || typeof paginationBoutiques.taille !== "number"
+    || typeof paginationBoutiques.total !== "number" || typeof paginationBoutiques.pages !== "number"
     || typeof statistiquesBrutes.periode_jours !== "number"
     || typeof statistiquesBrutes.actions !== "number"
     || typeof statistiquesBrutes.clients !== "number"
@@ -180,6 +181,12 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
     type,
     lignes,
     boutiques,
+    boutiquesPagination: {
+      page: paginationBoutiques.page,
+      taille: paginationBoutiques.taille,
+      total: paginationBoutiques.total,
+      pages: paginationBoutiques.pages,
+    },
     statistiques: {
       periode_jours: statistiquesBrutes.periode_jours,
       actions: statistiquesBrutes.actions,
@@ -302,6 +309,10 @@ function exporterActivite(resultat: Resultat) {
 export function AdminActiviteClients() {
   const [type, setType] = useState<"actions" | "achats">("achats");
   const [tenantId, setTenantId] = useState("");
+  const [boutiqueChoisie, setBoutiqueChoisie] = useState<Pick<Boutique, "id" | "name" | "slug"> | null>(null);
+  const [saisieBoutique, setSaisieBoutique] = useState("");
+  const [rechercheBoutique, setRechercheBoutique] = useState("");
+  const [pageBoutiques, setPageBoutiques] = useState(1);
   const [saisie, setSaisie] = useState("");
   const [recherche, setRecherche] = useState("");
   const [page, setPage] = useState(1);
@@ -311,7 +322,7 @@ export function AdminActiviteClients() {
   const [erreur, setErreur] = useState<{ cle: string; message: string } | null>(null);
   const sequence = useRef(0);
   const rechercheEnCours = saisie.trim() !== recherche;
-  const cleRequete = `${type}|${tenantId}|${recherche}|${page}|${taille}|${revision}`;
+  const cleRequete = `${type}|${tenantId}|${recherche}|${page}|${taille}|${rechercheBoutique}|${pageBoutiques}|${revision}`;
   const resultat = !rechercheEnCours && reponse?.cle === cleRequete ? reponse.resultat : null;
   const erreurActuelle = !rechercheEnCours && erreur?.cle === cleRequete ? erreur.message : "";
   const charge = resultat === null && erreurActuelle === "";
@@ -320,7 +331,13 @@ export function AdminActiviteClients() {
     const numero = ++sequence.current;
     const arret = new AbortController();
     const cle = `${type}|${tenantId}|${recherche}|${page}|${taille}|${revision}`;
-    const parametres = new URLSearchParams({ type, page: String(page), taille: String(taille) });
+    const parametres = new URLSearchParams({
+      type,
+      page: String(page),
+      taille: String(taille),
+      boutiques_q: rechercheBoutique,
+      boutiques_page: String(pageBoutiques),
+    });
     if (tenantId) parametres.set("tenant_id", tenantId);
     if (recherche) parametres.set("q", recherche);
 
@@ -343,7 +360,12 @@ export function AdminActiviteClients() {
         return resultat;
       })
       .then((donnees) => {
-        if (numero === sequence.current) setReponse({ cle, resultat: donnees });
+        if (numero === sequence.current) {
+          setReponse({ cle, resultat: donnees });
+          if (donnees.boutiquesPagination.page !== pageBoutiques) {
+            setPageBoutiques(donnees.boutiquesPagination.page);
+          }
+        }
       })
       .catch((cause: unknown) => {
         if (numero === sequence.current && !(cause instanceof DOMException && cause.name === "AbortError")) {
@@ -358,7 +380,7 @@ export function AdminActiviteClients() {
       arret.abort();
       if (numero === sequence.current) sequence.current += 1;
     };
-  }, [type, tenantId, recherche, page, taille, revision]);
+  }, [type, tenantId, recherche, page, taille, rechercheBoutique, pageBoutiques, revision]);
 
   useEffect(() => {
     const minuterie = window.setTimeout(() => {
@@ -367,6 +389,14 @@ export function AdminActiviteClients() {
     }, 250);
     return () => window.clearTimeout(minuterie);
   }, [saisie]);
+
+  useEffect(() => {
+    const minuterie = window.setTimeout(() => {
+      setRechercheBoutique(saisieBoutique.trim());
+      setPageBoutiques(1);
+    }, 250);
+    return () => window.clearTimeout(minuterie);
+  }, [saisieBoutique]);
 
   function changerType(nouveau: "actions" | "achats") {
     setType(nouveau);
@@ -454,23 +484,16 @@ export function AdminActiviteClients() {
           </button>
         </div>
         <div className="toolbar" style={{ flex: 1, justifyContent: "space-between" }}>
-          <label className={styles.boutique}>
-            Boutique
-            <select
-              value={tenantId}
-              onChange={(event) => {
-                setTenantId(event.target.value);
-                setPage(1);
-              }}>
-              <option value="">Toutes les boutiques</option>
-              {(resultat?.boutiques ?? reponse?.resultat.boutiques ?? []).map((boutique) => (
-                <option key={boutique.id} value={boutique.id}>
-                  {boutique.name} · {boutique.actions_90_jours
-                    ? `${boutique.actions_90_jours} action${boutique.actions_90_jours > 1 ? "s" : ""} / 90 j`
-                    : boutique.identifiants_actifs ? "aucune activité / 90 j · identifiants actifs" : "aucun identifiant actif"}
-                </option>
-              ))}
-            </select>
+          <label className={styles.rechercheBoutique}>
+            Rechercher une boutique par nom ou identifiant
+            <input
+              type="search"
+              value={saisieBoutique}
+              onChange={(event) => setSaisieBoutique(event.target.value)}
+              placeholder="Nom ou identifiant de l’espace"
+              maxLength={120}
+              autoComplete="off"
+            />
           </label>
           <label className={styles.recherche}>
             Rechercher une personne, commande ou un article
@@ -484,6 +507,52 @@ export function AdminActiviteClients() {
             />
           </label>
         </div>
+        <div className={styles.selecteurBoutiques} aria-label="Résultats de boutiques">
+          <button
+            type="button"
+            className={tenantId === "" ? styles.boutiqueActive : ""}
+            aria-pressed={tenantId === ""}
+            disabled={charge && !resultat}
+            onClick={() => {
+              setTenantId("");
+              setBoutiqueChoisie(null);
+              setPage(1);
+            }}>
+            Toutes les boutiques
+          </button>
+          {resultat?.boutiques.map((boutique) => (
+            <button
+              type="button"
+              key={boutique.id}
+              className={tenantId === boutique.id ? styles.boutiqueActive : ""}
+              aria-pressed={tenantId === boutique.id}
+              onClick={() => {
+                setTenantId(boutique.id);
+                setBoutiqueChoisie({ id: boutique.id, name: boutique.name, slug: boutique.slug });
+                setPage(1);
+              }}>
+              {boutique.name} <small>{boutique.slug}</small>
+            </button>
+          ))}
+        </div>
+        <p className="muted" role="status">
+          {tenantId
+            ? `Boutique sélectionnée : ${boutiqueChoisie?.name ?? resultat?.boutiques.find((boutique) => boutique.id === tenantId)?.name ?? "espace sélectionné"}`
+            : `${resultat?.boutiquesPagination.total ?? "—"} boutique(s) au total`}
+          {resultat?.boutiquesPagination.pages && resultat.boutiquesPagination.pages > 1
+            ? ` · page ${resultat.boutiquesPagination.page} sur ${resultat.boutiquesPagination.pages}`
+            : ""}
+        </p>
+        {resultat?.boutiquesPagination.pages && resultat.boutiquesPagination.pages > 1 ? (
+          <Pagination
+            page={resultat.boutiquesPagination.page}
+            pages={resultat.boutiquesPagination.pages}
+            total={resultat.boutiquesPagination.total}
+            taille={resultat.boutiquesPagination.taille}
+            libelle="boutiques"
+            onPage={setPageBoutiques}
+          />
+        ) : null}
         <button
           className="button-secondary"
           type="button"

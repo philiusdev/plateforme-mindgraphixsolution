@@ -528,18 +528,6 @@
   gap: 18px;
 }
 
-.selecteurEspace {
-  display: grid;
-  flex: 0 1 320px;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.selecteurEspace select {
-  min-width: 0;
-}
-
 .registreMembres {
   margin-top: 22px;
 }
