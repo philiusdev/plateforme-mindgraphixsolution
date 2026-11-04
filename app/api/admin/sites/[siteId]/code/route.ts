@@ -186,7 +186,7 @@ async function verifierIsolationPreview(depot: RepoLie): Promise<NextResponse | 
   }
   if (securiteVariables === "unsafe") {
     return NextResponse.json({
-      error: "Des identifiants de la plateforme sont présents en Preview/Development. Retirez-les de ces environnements puis réessayez.",
+      error: "Des secrets à privilèges élevés sont configurés en Preview/Development. Retirez-les de ces environnements puis réessayez.",
     }, { status: 409 });
   }
   return null;
