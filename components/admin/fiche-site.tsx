@@ -35,7 +35,14 @@ type DonneesFiche = {
       deployment_updated_at: string | null;
     } | null;
   };
-  permissions: { support: boolean; billing: boolean; security: boolean; development: boolean; development_edit: boolean };
+  permissions: {
+    support: boolean;
+    billing: boolean;
+    security: boolean;
+    development: boolean;
+    development_edit: boolean;
+    production_deploy: boolean;
+  };
   tickets: { id: string; subject: string; status: string; priority: string; assigned_to: string | null; created_at: string }[] | null;
   invoices: {
     id: string; number: string; status: string; amount: string; issued_at: string;
@@ -432,6 +439,7 @@ export function FicheSite({
       <EditeurCode
         site={{ id: site.id, name: site.name }}
         canEdit={permissions?.development_edit === true}
+        canMerge={permissions?.production_deploy === true}
         onClose={() => setEditeurOuvert(false)}
       />
     )}

@@ -84,7 +84,14 @@ type Integrations = {
       name: string;
       default_branch: string | null;
       branches: { name: string }[];
-      pull_requests: { number: number; title: string; url: string; draft: boolean }[];
+      pull_requests: {
+        number: number;
+        title: string;
+        url: string;
+        draft: boolean;
+        head_branch: string;
+        base_branch: string;
+      }[];
     } | null;
     error: string | null;
   };
@@ -259,10 +266,12 @@ function messageErreur(payload: unknown, defaut: string): string {
 export function EditeurCode({
   site,
   canEdit,
+  canMerge,
   onClose,
 }: {
   site: { id: string; name: string };
   canEdit: boolean;
+  canMerge: boolean;
   onClose: () => void;
 }) {
   const [integrations, setIntegrations] = useState<Integrations | null>(null);
@@ -294,6 +303,7 @@ export function EditeurCode({
   const [enregistrementTout, setEnregistrementTout] = useState(false);
   const [creationBranche, setCreationBranche] = useState(false);
   const [creationPr, setCreationPr] = useState(false);
+  const [fusionPr, setFusionPr] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
   const [surveillanceApercu, setSurveillanceApercu] = useState(false);
@@ -615,6 +625,11 @@ export function EditeurCode({
     branche && branche === integrations?.github.repository?.default_branch,
   );
   const peutModifier = canEdit && Boolean(branche) && !surBranchePrincipale;
+  const depotGitHub = integrations?.github.repository;
+  const pullRequestBranche = depotGitHub?.pull_requests.find(
+    (pull) => pull.head_branch === branche &&
+      pull.base_branch === depotGitHub.default_branch,
+  ) ?? null;
   const apercu = urlHttpExterne(deploiementApercu?.url ?? null);
   const racineArbre = repliRacine ? "" : RACINE_DEPLOYEE;
   const arbreFichiers = useMemo(() => {
@@ -1076,7 +1091,7 @@ export function EditeurCode({
   });
 
   async function creerPullRequest() {
-    if (!branche || creationPr || surBranchePrincipale) return;
+    if (!branche || creationPr || fusionPr || surBranchePrincipale || pullRequestBranche) return;
     const titre = window.prompt(
       "Titre de la pull request",
       `MGS · ${site.name} · ${branche.split("/").pop() ?? "développement"}`,
@@ -1113,6 +1128,65 @@ export function EditeurCode({
     }
   }
 
+  async function fusionnerPullRequest() {
+    if (!branche || !canMerge || !pullRequestBranche || fusionPr || surBranchePrincipale) return;
+    if (modifie) {
+      setErreur("Enregistrez ou fermez vos modifications locales avant de fusionner la pull request.");
+      return;
+    }
+    if (pullRequestBranche.draft) {
+      setErreur("Cette pull request est encore en brouillon. Publiez-la sur GitHub avant de la fusionner.");
+      return;
+    }
+    const branchePrincipale = integrations?.github.repository?.default_branch;
+    if (!branchePrincipale) {
+      setErreur("La branche principale du dépôt est indisponible.");
+      return;
+    }
+    if (!window.confirm(
+      `Fusionner la pull request #${pullRequestBranche.number} vers ${branchePrincipale} ? ` +
+      "Cela modifie le code de production et peut déclencher son déploiement. " +
+      "GitHub doit confirmer que les contrôles requis sont réussis. Cette action est irréversible.",
+    )) return;
+
+    setFusionPr(true);
+    setErreur(null);
+    setSucces(null);
+    try {
+      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "merge_pull_request", branch: branche }),
+      });
+      const payload = await lireJson<{ number?: number; merged?: boolean; sha?: string; base_branch?: string }>(response);
+      if (!response.ok || !payload || !("merged" in payload) || payload.merged !== true) {
+        throw new Error(messageErreur(payload, "La pull request n’a pas pu être fusionnée."));
+      }
+
+      const donnees = await chargerIntegrations();
+      setIntegrations(donnees);
+      setBranche(payload.base_branch ?? branchePrincipale);
+      annulerOuverturesFichier();
+      setOnglets([]);
+      setOngletActif(null);
+      setChemin(RACINE_DEPLOYEE);
+      setContenu(null);
+      setFichiersDepot([]);
+      setSurveillanceApercu(true);
+      setHeureDernierCommit(Date.now());
+      setSucces(
+        `Pull request #${payload.number ?? pullRequestBranche.number} fusionnée dans ${payload.base_branch ?? branchePrincipale}` +
+        (payload.sha ? ` (${payload.sha.slice(0, 7)}).` : ".") +
+        " Le déploiement de production dépend maintenant de GitHub et Vercel.",
+      );
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "La pull request n’a pas pu être fusionnée.");
+    } finally {
+      setFusionPr(false);
+    }
+  }
+
   const cheminFichierOuvert = fichierOuvert?.path;
   const langageFichier = cheminFichierOuvert
     ? NOM_LANGAGE[cheminFichierOuvert.split(".").pop()?.toLowerCase() ?? ""] ?? "Texte brut"
@@ -1139,7 +1213,8 @@ export function EditeurCode({
     { nom: "Augmenter la taille du texte", groupe: "Affichage", raccourci: "Ctrl++", disponible: taillePolice < 22, executer: () => ajusterTaillePolice(1) },
     { nom: "Réduire la taille du texte", groupe: "Affichage", raccourci: "Ctrl+-", disponible: taillePolice > 11, executer: () => ajusterTaillePolice(-1) },
     { nom: "Fermer l’onglet actif", groupe: "Fichier", raccourci: "Ctrl+W", disponible: Boolean(ongletActif), executer: () => { if (ongletActif) fermerOnglet(ongletActif); } },
-    { nom: "Créer une pull request", groupe: "GitHub", raccourci: "", disponible: canEdit && Boolean(branche) && !surBranchePrincipale, executer: () => void creerPullRequest() },
+    { nom: "Créer une pull request", groupe: "GitHub", raccourci: "", disponible: peutModifier && !pullRequestBranche, executer: () => void creerPullRequest() },
+    { nom: "Fusionner vers la production", groupe: "GitHub", raccourci: "", disponible: canMerge && Boolean(pullRequestBranche) && !surBranchePrincipale, executer: () => void fusionnerPullRequest() },
   ];
   const resultatsCommandes = commandesEditeur
     .flatMap((commande) => {
@@ -1315,9 +1390,23 @@ export function EditeurCode({
               {creationBranche ? "Création…" : "Nouvelle branche"}
             </button>
           )}
-          {canEdit && !surBranchePrincipale && branche && (
-            <button type="button" onClick={() => void creerPullRequest()} disabled={creationPr}>
+          {peutModifier && !pullRequestBranche && (
+            <button type="button" onClick={() => void creerPullRequest()} disabled={creationPr || fusionPr}>
               {creationPr ? "Ouverture…" : "Pull request"}
+            </button>
+          )}
+          {canMerge && pullRequestBranche && !surBranchePrincipale && (
+            <button
+              type="button"
+              onClick={() => void fusionnerPullRequest()}
+              disabled={fusionPr || creationPr || modifie || pullRequestBranche.draft}
+              title={pullRequestBranche.draft
+                ? "Publiez cette pull request brouillon sur GitHub avant de la fusionner."
+                : "Fusionner cette pull request dans la branche principale après confirmation renforcée."}
+            >
+              {fusionPr ? "Vérification et fusion…" : pullRequestBranche.draft
+                ? "PR en brouillon"
+                : `Fusionner la PR #${pullRequestBranche.number}`}
             </button>
           )}
           <span className={styles.info}>

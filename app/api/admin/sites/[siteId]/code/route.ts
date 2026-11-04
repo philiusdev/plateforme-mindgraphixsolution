@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
+import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import {
   brancheDeveloppementValide,
@@ -28,13 +28,13 @@ import {
  * CE QUE CETTE ROUTE GARANTIT, ET POURQUOI
  * ---------------------------------------------------------------------------
  * Le code d'un site client est heberge dans un depot GitHub prive, pas dans la
- * base MGS. Cette route ne fait donc que relayer GitHub, avec quatre garde-fous
+ * base MGS. Cette route ne fait donc que relayer GitHub, avec cinq garde-fous
  * qui ne dependent pas du navigateur :
  *
- *   1. Aucune ecriture sur la branche principale. Un commit part toujours sur
- *      une branche `mgs/development/<site>/...`, et la pull request reste le
- *      seul chemin vers la production. Une console d'exploitation ne doit pas
- *      pouvoir casser un site client en un clic.
+ *   1. Aucun commit direct sur la branche principale. Les commits partent sur
+ *      une branche `mgs/development/<site>/...` ; seule une pull request peut
+ *      publier en production, avec le role `production.deploy` et une
+ *      reauthentification renforcee.
  *   2. Aucun secret ne sort. Les fichiers d'environnement et de credentials
  *      sont refuses a la lecture comme a l'ecriture, et les motifs probables de
  *      cle sont masques avant l'envoi au navigateur.
@@ -44,9 +44,9 @@ import {
  *      a l'exposer dans un build non protege.
  *   4. Chaque commit verifie le SHA lu par l'editeur. Deux personnes qui
  *      modifient le meme fichier ne s'ecrasent pas en silence.
- *   5. Toute ecriture exige une confirmation recente par code recu par e-mail,
- *      comme la rotation d'un secret. Une session volee ne suffit donc pas a
- *      modifier le depot d'un client.
+ *   5. Toute ecriture exige le code de securite personnel ; fusionner une pull
+ *      request demande aussi une confirmation recente par e-mail. Une session
+ *      volee ne suffit donc pas a modifier ou publier le depot d'un client.
  *
  * Le serveur MGS n'execute jamais le code du site : il lit et ecrit des
  * fichiers. C'est la limite volontaire de cette fonctionnalite.
@@ -70,7 +70,7 @@ const CORPS_MUTATION_MAX = TAILLE_COMMIT_TOTAL_MAX * 6 + 65_536;
 const BRANCHE_DEV = (siteId: string) => `mgs/development/${siteId}/`;
 
 const mutationSchema = z.object({
-  action: z.enum(["create_branch", "create_pull_request", "commit_files"]).optional().default("create_branch"),
+  action: z.enum(["create_branch", "create_pull_request", "commit_files", "merge_pull_request"]).optional().default("create_branch"),
   branch: z.string().min(1).max(200).optional(),
   title: z.string().trim().min(3).max(120).optional(),
   body: z.string().max(2_000).optional(),
@@ -457,6 +457,83 @@ export async function POST(
     const repo = await githubJson<{ default_branch?: unknown }>(new URL(depot.base), token);
     if (typeof repo.default_branch !== "string" || !repo.default_branch) {
       throw new Error("GitHub did not return the default branch");
+    }
+    if (parsed.data.action === "merge_pull_request") {
+      if (!roleAutorisePermission(authorization.role, "production.deploy")) {
+        return NextResponse.json({ error: "Votre rôle ne permet pas de publier sur la branche principale." }, { status: 403 });
+      }
+
+      const confirmationCritique = await exigerReauthentification(request, authorization.email);
+      if (confirmationCritique) return confirmationCritique;
+
+      const branch = parsed.data.branch;
+      if (!branch || !brancheDeveloppementValide(params.data.siteId, branch) || branch === repo.default_branch) {
+        return NextResponse.json({ error: "Seule une branche de développement MGS peut être proposée à la fusion." }, { status: 400 });
+      }
+
+      const recherchePull = new URL(`${depot.base}/pulls`);
+      recherchePull.searchParams.set("head", `${depot.owner}:${branch}`);
+      recherchePull.searchParams.set("base", repo.default_branch);
+      recherchePull.searchParams.set("state", "open");
+      recherchePull.searchParams.set("per_page", "1");
+      const pulls = await githubJson<{
+        number?: unknown;
+        state?: unknown;
+        draft?: unknown;
+        merged?: unknown;
+        mergeable?: unknown;
+        mergeable_state?: unknown;
+        head?: { ref?: unknown } | null;
+        base?: { ref?: unknown } | null;
+      }[]>(recherchePull, token);
+      const pull = Array.isArray(pulls) ? pulls[0] : null;
+      if (
+        !pull ||
+        typeof pull.number !== "number" ||
+        pull.state !== "open" ||
+        pull.merged === true ||
+        pull.head?.ref !== branch ||
+        pull.base?.ref !== repo.default_branch
+      ) {
+        return NextResponse.json({ error: "Aucune pull request ouverte ne relie cette branche à la branche principale." }, { status: 409 });
+      }
+      if (pull.draft === true) {
+        return NextResponse.json({ error: "Cette pull request est encore en brouillon. Publiez-la sur GitHub avant de la fusionner." }, { status: 409 });
+      }
+      if (pull.mergeable !== true || pull.mergeable_state !== "clean") {
+        return NextResponse.json({
+          error: "GitHub ne confirme pas que la pull request est prête. Vérifiez les conflits et les contrôles requis, puis réessayez.",
+        }, { status: 409 });
+      }
+
+      const fusion = await githubJson<{ merged?: unknown; sha?: unknown }>(
+        new URL(`${depot.base}/pulls/${pull.number}/merge`),
+        token,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ merge_method: "squash" }),
+        },
+      );
+      if (fusion.merged !== true || typeof fusion.sha !== "string" || !/^[a-f0-9]{40}$/i.test(fusion.sha)) {
+        return NextResponse.json({ error: "GitHub n’a pas confirmé la fusion. Vérifiez l’état de la pull request avant de réessayer." }, { status: 502 });
+      }
+
+      await journaliserAction(getAdminClient(), authorization.email, {
+        action: "pull_request_fusionnee_production",
+        cible: "sites",
+        cible_id: params.data.siteId,
+        avant: { branche: branch, base: repo.default_branch, numero: pull.number },
+        apres: { fusionnee: true, sha: fusion.sha, methode: "squash" },
+      });
+      return NextResponse.json({
+        branch,
+        base_branch: repo.default_branch,
+        number: pull.number,
+        merged: true,
+        sha: fusion.sha,
+        commit_url: `https://github.com/${encodeURIComponent(depot.owner)}/${encodeURIComponent(depot.repo)}/commit/${encodeURIComponent(fusion.sha)}`,
+      }, { headers: { "Cache-Control": "no-store, private" } });
     }
     if (parsed.data.action === "create_pull_request") {
       const branch = parsed.data.branch;

@@ -9,6 +9,7 @@ const parametres = z.object({ site_id: z.string().uuid() });
 const DEPLOIS_MAX = 10;
 const BRANCHES_MAX = 100;
 const PULLS_MAX = 10;
+const PULL_REQUESTS_MAX = 100;
 const DELAI_REQUETE_MS = 8_000;
 
 type GitHubRepository = {
@@ -26,6 +27,8 @@ type GitHubPullRequest = {
   title?: unknown;
   html_url?: unknown;
   draft?: unknown;
+  head?: { ref?: unknown } | null;
+  base?: { ref?: unknown } | null;
 };
 
 type GitHubCommit = {
@@ -160,7 +163,7 @@ export async function GET(request: Request) {
     default_branch: string | null;
     branches: { name: string; commit: string | null }[];
     commits: { sha: string; message: string; url: string; committed_at: string | null }[];
-    pull_requests: { number: number; title: string; url: string; draft: boolean }[];
+    pull_requests: { number: number; title: string; url: string; draft: boolean; head_branch: string; base_branch: string }[];
   }, repository_configured: Boolean(repository), error: null as string | null };
   const vercel = { configured: Boolean(config.vercelToken), project_id: site.vercel_project_id, deployments: [] as {
     id: string;
@@ -217,7 +220,7 @@ export async function GET(request: Request) {
         const [repo, branches, pulls, commits] = await Promise.all([
           githubJson<GitHubRepository>(base, config.githubToken!),
           githubJson<GitHubBranch[]>(`${base}/branches?per_page=${BRANCHES_MAX}`, config.githubToken!),
-          githubJson<GitHubPullRequest[]>(`${base}/pulls?state=open&per_page=${PULLS_MAX}`, config.githubToken!),
+          githubJson<GitHubPullRequest[]>(`${base}/pulls?state=open&per_page=${PULL_REQUESTS_MAX}`, config.githubToken!),
           githubJson<GitHubCommit[]>(`${base}/commits?per_page=${PULLS_MAX}`, config.githubToken!),
         ]);
         const defaultBranch = typeof repo.default_branch === "string" ? repo.default_branch : null;
@@ -253,6 +256,8 @@ export async function GET(request: Request) {
                   title: pull.title,
                   url: urlGitHub(pull.html_url, repository.owner, repository.repo, pull.number),
                   draft: pull.draft === true,
+                  head_branch: typeof pull.head?.ref === "string" ? pull.head.ref : "",
+                  base_branch: typeof pull.base?.ref === "string" ? pull.base.ref : "",
                 }]
               : [],
           ) : [],
@@ -309,6 +314,7 @@ export async function GET(request: Request) {
   const indisponibles = [github.error, vercel.error].filter(Boolean);
   const editionSource = roleAutorisePermission(authorization.role, "development.edit") &&
     roleAutorisePermission(authorization.role, "github.manage");
+  const deploiementProduction = roleAutorisePermission(authorization.role, "production.deploy");
   return NextResponse.json(
     {
       site: { id: site.id, name: site.name, url: site.url, deployment_status: site.deployment_status },
@@ -317,9 +323,11 @@ export async function GET(request: Request) {
       limitations: {
         source_editing: editionSource,
         terminal: false,
-        production_deploy: false,
+        production_deploy: deploiementProduction,
         message: editionSource
-          ? "Les modifications partent sur une branche de développement MGS ; la branche principale reste protégée et aucune fusion n’est automatique."
+          ? deploiementProduction
+            ? "Les modifications partent sur une branche MGS. Une pull request propre peut être fusionnée par un rôle autorisé après confirmation renforcée."
+            : "Les modifications partent sur une branche de développement MGS ; seule une pull request peut proposer la mise en production."
           : "Cette vue est en lecture seule avec votre rôle. Le code s’exécute dans GitHub/Vercel, jamais sur le serveur MGS.",
       },
     },
