@@ -5,6 +5,9 @@ import test from "node:test";
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
 test("la connexion exige le code e-mail puis le code personnel, sans demander un code e-mail aux actions courantes", async () => {
+  const styles = await lire("../app/globals.css");
+  assert.match(styles, /main\.auth-shell\s*\{[\s\S]*?width:\s*100vw;[\s\S]*?max-width:\s*none;[\s\S]*?margin-inline:\s*calc\(50% - 50vw\)/);
+
   const session = await lire("../app/api/admin/session/route.ts");
   assert.match(session, /security_phrase_required: true/);
   assert.match(session, /security_phrase_configured: codePersonnelConfigure/);

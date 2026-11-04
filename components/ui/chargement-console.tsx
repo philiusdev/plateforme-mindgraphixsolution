@@ -21,7 +21,6 @@ export function ChargementConsole({
       aria-live="polite"
       aria-atomic="true">
       <div className="ui-chargement-marque" aria-hidden="true">
-        <span className="ui-chargement-halo" />
         <span className="ui-chargement-medaillon">
           <Image
             src="/images/logo-mark.png"
