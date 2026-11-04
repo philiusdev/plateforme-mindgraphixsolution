@@ -37,3 +37,32 @@ test("l’export contient les horodatages exacts et les états expurgés", () =>
   assert.match(route, /apres: masquerValeursAudit\(entree\.apres\)/);
   assert.match(route, /detail: masquerValeursAudit\(entree\.detail\)/);
 });
+
+test("les événements ciblant un site résolvent et affichent son nom", () => {
+  assert.match(route, /\.from\("sites"\)[\s\S]*?\.select\("id,name"\)[\s\S]*?\.in\("id", idsSites\)/);
+  assert.match(route, /function nomDansAudit/);
+  assert.match(route, /cible_nom: entree\.cible_id/);
+  assert.match(route, /const sourcesLibelles = \[/);
+  assert.match(journal, /cible_nom: typeof ligne\.cible_nom === "string"/);
+  assert.match(journal, /Nom \/ référence de la cible/);
+});
+
+test("les autres cibles du journal ont un libellé et un nom ou une référence visible", () => {
+  for (const cible of [
+    "site_credentials",
+    "billing_plans",
+    "agency_quotes",
+    "agency_invoices",
+    "agency_site_content",
+    "storage.agency-showcase",
+    "agency_contracts",
+  ]) {
+    assert.ok(journal.includes(`"${cible}"`), `cible non proposée dans les filtres : ${cible}`);
+    assert.ok(
+      journal.includes(`${cible}:`) || journal.includes(`${cible}":`),
+      `cible sans libellé : ${cible}`,
+    );
+  }
+  assert.match(route, /if \(entree\.cible !== "tenant_membership"/);
+  assert.match(route, /cible_nom: entree\.cible_id/);
+});

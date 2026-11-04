@@ -287,6 +287,8 @@ test("l'editeur reste sur les routes MGS et ne touche jamais la production", () 
   assert.match(editeur, /action: "create_pull_request"/);
   assert.match(editeur, /action: "merge_pull_request"/);
   assert.match(editeur, /pull\.head_branch === branche/);
+  assert.match(editeur, /reviewed_head_sha: pullRequestBranche\.head_sha/);
+  assert.match(editeur, /Commit examiné/);
   assert.match(editeur, /GitHub doit confirmer que les contrôles requis sont réussis/);
   assert.match(editeur, /La branche principale est protégée/);
   assert.doesNotMatch(editeur, /force:\s*true/);
@@ -299,8 +301,10 @@ test("la fusion exige le role production, une reauthentification et une PR propr
   assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, branch\)/);
   assert.match(routeCode, /pull\.draft === true/);
   assert.match(routeCode, /pull\.mergeable !== true \|\| pull\.mergeable_state !== "clean"/);
+  assert.match(routeCode, /pull\.head\.sha !== parsed\.data\.reviewed_head_sha/);
   assert.match(routeCode, /method: "PUT"/);
-  assert.match(routeCode, /merge_method: "squash"/);
+  assert.match(routeCode, /merge_method: "squash", sha: parsed\.data\.reviewed_head_sha/);
+  assert.match(routeIntegrations, /head_sha: typeof pull\.head\?\.sha === "string"/);
   assert.match(routeCode, /fusion\.merged !== true/);
 });
 

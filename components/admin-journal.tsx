@@ -77,6 +77,7 @@ type Entree = {
   action: string;
   cible: string;
   cible_id: string | null;
+  cible_nom: string | null;
   avant: unknown;
   apres: unknown;
   detail: unknown;
@@ -111,7 +112,9 @@ type Filtres = {
 const CIBLES_CONNUES = [
   "tenants",
   "sites",
+  "lead",
   "leads",
+  "ticket",
   "tickets",
   "agency_requests",
   "agency_offer",
@@ -119,9 +122,16 @@ const CIBLES_CONNUES = [
   "agency_settings",
   "announcement",
   "tenant_membership",
+  "site_credentials",
   "billing_settings",
   "billing_subscription",
   "billing_invoice",
+  "billing_plans",
+  "agency_quotes",
+  "agency_invoices",
+  "agency_contracts",
+  "agency_site_content",
+  "storage.agency-showcase",
   "platform_admins",
 ];
 
@@ -164,13 +174,39 @@ const LIBELLES_ACTION: Record<string, string> = {
   administrateur_retire: "Administrateur retiré du registre",
   compte_administrateur_verrouille: "Compte administrateur verrouillé",
   compte_administrateur_deverrouille: "Compte administrateur déverrouillé",
+  pull_request_developpement_creee: "Pull request de développement créée",
+  pull_request_fusionnee_production: "Pull request fusionnée en production",
+  branche_developpement_creee: "Branche de développement créée",
+  fichiers_developpement_commites: "Fichiers de développement enregistrés",
+  fichier_developpement_modifie: "Fichier de développement modifié",
+  site_client_provisionne: "Site client provisionné",
+  site_archive: "Site archivé",
+  site_restaure: "Site restauré",
+  identifiants_site_renouveles: "Identifiants du site renouvelés",
+  demande_vitrine_transferee: "Demande transférée à l’agence",
+  media_vitrine_ajoute: "Média ajouté à la vitrine",
+  devis_cree: "Devis créé",
+  devis_envoye: "Devis envoyé",
+  devis_accepte: "Devis accepté",
+  devis_refuse: "Devis refusé",
+  facture_emise: "Facture émise",
+  facture_encaissee: "Facture encaissée",
+  formule_creee: "Formule créée",
+  formule_modifiee: "Formule modifiée",
+  formule_activee: "Formule activée",
+  formule_desactivee: "Formule désactivée",
+  phrase_securite_configuree: "Phrase de sécurité configurée",
+  phrase_securite_modifiee: "Phrase de sécurité modifiée",
+  phrase_securite_reinitialisee: "Phrase de sécurité réinitialisée",
 };
 
 /** Cibles en francais, pour la colonne « cible ». */
 const LIBELLES_CIBLE: Record<string, string> = {
   tenants: "espaces",
   sites: "sites",
+  lead: "demande de devis",
   leads: "demandes de devis",
+  ticket: "ticket",
   tickets: "tickets",
   agency_requests: "demandes d’agence",
   agency_offer: "offres de l’agence",
@@ -181,7 +217,14 @@ const LIBELLES_CIBLE: Record<string, string> = {
   billing_settings: "réglages de facturation",
   billing_subscription: "abonnements",
   billing_invoice: "factures",
-  platform_admins: "registre des administrateurs",
+  billing_plans: "formules d’abonnement",
+  agency_quotes: "devis",
+  agency_invoices: "factures de prestation",
+  site_credentials: "identifiants de site",
+  agency_site_content: "contenu de la vitrine",
+  "storage.agency-showcase": "médias de la vitrine",
+  agency_contracts: "contrats",
+  platform_admins: "administrateurs de la plateforme",
 };
 
 /** Champs dont la valeur est un etat technique, traduit pour un lecteur humain. */
@@ -387,6 +430,7 @@ function lireReponse(corps: unknown): { entrees: Entree[]; pagination: Paginatio
       action: ligne.action,
       cible: typeof ligne.cible === "string" ? ligne.cible : "",
       cible_id: typeof ligne.cible_id === "string" ? ligne.cible_id : null,
+      cible_nom: typeof ligne.cible_nom === "string" ? ligne.cible_nom : null,
       avant: ligne.avant ?? null,
       apres: ligne.apres ?? null,
       detail: ligne.detail ?? null,
@@ -526,6 +570,7 @@ export function AdminJournal() {
         "Action technique",
         "Cible lisible",
         "Cible technique",
+        "Nom / référence de la cible",
         "Identifiant cible",
         "Changements",
         "État avant (JSON expurgé)",
@@ -546,6 +591,7 @@ export function AdminJournal() {
           entree.action,
           libelleCible(entree.cible),
           entree.cible,
+          entree.cible_nom ?? "",
           entree.cible_id ?? "",
           changements || libelleSansDifference(entree),
           entree.avant === null ? "" : JSON.stringify(entree.avant),
@@ -592,7 +638,9 @@ export function AdminJournal() {
       rendu: (entree) => (
         <span className={styles.action}>
           <Badge ton={tonAction(entree.action)}>{libelleAction(entree.action)}</Badge>
-          <small className={styles.cible}>{libelleCible(entree.cible)}</small>
+          <small className={styles.cible}>
+            {libelleCible(entree.cible)}{entree.cible_nom ? ` · ${entree.cible_nom}` : ""}
+          </small>
           {entree.cible_id ? <small className={styles.cibleId}>ID : {entree.cible_id}</small> : null}
         </span>
       ),
@@ -635,7 +683,7 @@ export function AdminJournal() {
           type="button"
           className={styles.boutonDetail}
           aria-haspopup="dialog"
-          aria-label={`Voir le détail de l’action ${libelleAction(entree.action)} sur ${libelleCible(entree.cible)}`}
+          aria-label={`Voir le détail de l’action ${libelleAction(entree.action)} sur ${libelleCible(entree.cible)}${entree.cible_nom ? ` ${entree.cible_nom}` : ""}`}
           onClick={() => setDetailOuvert(entree.id)}>
           Voir
         </button>
@@ -837,7 +885,7 @@ export function AdminJournal() {
           <Drawer
             open={entreeDetail !== null}
             title={entreeDetail
-              ? `Entrée #${entreeDetail.id} · ${libelleAction(entreeDetail.action)} · ${libelleCible(entreeDetail.cible)}${entreeDetail.cible_id ? ` (${entreeDetail.cible_id})` : ""}`
+              ? `Entrée #${entreeDetail.id} · ${libelleAction(entreeDetail.action)} · ${libelleCible(entreeDetail.cible)}${entreeDetail.cible_nom ? ` · ${entreeDetail.cible_nom}` : ""}${entreeDetail.cible_id ? ` (${entreeDetail.cible_id})` : ""}`
               : "Détail du journal"}
             description={entreeDetail ? `${dateLisible(entreeDetail.at)} par ${entreeDetail.acteur} · UTC ${dateUtc(entreeDetail.at)}` : undefined}
             onClose={() => setDetailOuvert(null)}>
@@ -892,6 +940,10 @@ function DetailEntree({ entree }: { entree: Entree }) {
         <div><dt>Acteur</dt><dd>{entree.acteur}</dd></div>
         <div><dt>Action</dt><dd>{libelleAction(entree.action)} <code>{entree.action}</code></dd></div>
         <div><dt>Cible</dt><dd>{libelleCible(entree.cible)} <code>{entree.cible}</code></dd></div>
+        <div>
+          <dt>Nom / référence de la cible</dt>
+          <dd>{entree.cible_nom ?? "Non disponible dans l’événement ou l’enregistrement"}</dd>
+        </div>
         <div><dt>Identifiant cible</dt><dd>{entree.cible_id ?? "Non renseigné par l’événement"}</dd></div>
       </dl>
       {champs.length ? (

@@ -27,7 +27,7 @@ type GitHubPullRequest = {
   title?: unknown;
   html_url?: unknown;
   draft?: unknown;
-  head?: { ref?: unknown } | null;
+  head?: { ref?: unknown; sha?: unknown } | null;
   base?: { ref?: unknown } | null;
 };
 
@@ -163,7 +163,15 @@ export async function GET(request: Request) {
     default_branch: string | null;
     branches: { name: string; commit: string | null }[];
     commits: { sha: string; message: string; url: string; committed_at: string | null }[];
-    pull_requests: { number: number; title: string; url: string; draft: boolean; head_branch: string; base_branch: string }[];
+    pull_requests: {
+      number: number;
+      title: string;
+      url: string;
+      draft: boolean;
+      head_branch: string;
+      base_branch: string;
+      head_sha: string | null;
+    }[];
   }, repository_configured: Boolean(repository), error: null as string | null };
   const vercel = { configured: Boolean(config.vercelToken), project_id: site.vercel_project_id, deployments: [] as {
     id: string;
@@ -258,6 +266,9 @@ export async function GET(request: Request) {
                   draft: pull.draft === true,
                   head_branch: typeof pull.head?.ref === "string" ? pull.head.ref : "",
                   base_branch: typeof pull.base?.ref === "string" ? pull.base.ref : "",
+                  head_sha: typeof pull.head?.sha === "string" && /^[a-f0-9]{40}$/i.test(pull.head.sha)
+                    ? pull.head.sha
+                    : null,
                 }]
               : [],
           ) : [],

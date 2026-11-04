@@ -147,6 +147,31 @@ function borneBasse(date: string): string {
   return `${date}T00:00:00.000Z`;
 }
 
+function objetAudit(valeur: unknown): Record<string, unknown> | null {
+  return valeur && typeof valeur === "object" && !Array.isArray(valeur)
+    ? valeur as Record<string, unknown>
+    : null;
+}
+
+function nomDansAudit(...valeurs: unknown[]): string | null {
+  const cles = ["site_name", "tenant_name", "name", "title", "subject", "number", "email", "slug", "code", "url", "path"];
+  for (const valeur of valeurs) {
+    const objet = objetAudit(valeur);
+    if (!objet) continue;
+    for (const cle of cles) {
+      const nom = objet[cle];
+      if (typeof nom === "string" && nom.trim()) return nom.trim();
+    }
+  }
+  return null;
+}
+
+const NOMS_CIBLES_FIXES: Record<string, string> = {
+  agency_settings: "Réglages de l’agence",
+  billing_settings: "Réglages de facturation",
+  agency_site_content: "Contenu du site de l’agence",
+};
+
 export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "audit.view");
   if ("response" in authorization) return authorization.response;
@@ -171,7 +196,8 @@ export async function GET(request: Request) {
   const filtres = parsed.data;
 
   const debut = (filtres.page - 1) * filtres.taille;
-  let requete = getAdminClient()
+  const admin = getAdminClient();
+  let requete = admin
     .from("admin_audit_log")
     // `count: "planned"` lit le plan de la requete sans l'executer. Le journal
     // ne se purge pas — c'est une piece comptable — donc un `count(*)` exact
@@ -232,7 +258,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const entrees = ((data ?? []) as {
+  const entreesBrutes = ((data ?? []) as {
     id: number;
     at: string;
     acteur: string;
@@ -247,6 +273,161 @@ export async function GET(request: Request) {
     avant: masquerValeursAudit(entree.avant),
     apres: masquerValeursAudit(entree.apres),
     detail: masquerValeursAudit(entree.detail),
+  }));
+  const nomsCibles = new Map<string, string>();
+  const idsTenant = new Set<string>();
+  for (const entree of entreesBrutes) {
+    if (entree.cible_id) {
+      const nom = nomDansAudit(entree.detail, entree.apres, entree.avant);
+      if (nom) nomsCibles.set(`${entree.cible}:${entree.cible_id}`, nom);
+      if (entree.cible === "tenants") idsTenant.add(entree.cible_id);
+      if (entree.cible === "billing_subscription") idsTenant.add(entree.cible_id);
+      if (entree.cible === "platform_admins") {
+        nomsCibles.set(`${entree.cible}:${entree.cible_id}`, entree.cible_id);
+      }
+    }
+    for (const valeur of [entree.apres, entree.avant]) {
+      const tenantId = objetAudit(valeur)?.tenant_id;
+      if (typeof tenantId === "string") idsTenant.add(tenantId);
+    }
+    const tenantDansDetail = objetAudit(entree.detail)?.tenant_id;
+    if (typeof tenantDansDetail === "string") idsTenant.add(tenantDansDetail);
+    if (entree.cible_id && NOMS_CIBLES_FIXES[entree.cible]) {
+      nomsCibles.set(`${entree.cible}:${entree.cible_id}`, NOMS_CIBLES_FIXES[entree.cible]);
+    }
+    if (entree.cible.startsWith("storage.") && entree.cible_id) {
+      nomsCibles.set(`${entree.cible}:${entree.cible_id}`, entree.cible_id);
+    }
+  }
+
+  const nomsTenants = new Map<string, string>();
+  if (idsTenant.size > 0) {
+    const { data: tenants, error: erreurTenants } = await admin
+      .from("tenants")
+      .select("id,name,slug")
+      .in("id", [...idsTenant]);
+    if (erreurTenants) {
+      console.error("[mgs-admin] Résolution des noms d’espaces du journal impossible.", erreurTenants.message);
+    } else {
+      for (const tenant of tenants ?? []) {
+        if (typeof tenant.id === "string" && typeof tenant.name === "string") {
+          nomsTenants.set(tenant.id, tenant.name);
+          const cle = `tenants:${tenant.id}`;
+          if (!nomsCibles.has(cle)) nomsCibles.set(cle, tenant.name);
+        }
+      }
+    }
+  }
+
+  for (const entree of entreesBrutes) {
+    const cle = `${entree.cible}:${entree.cible_id ?? ""}`;
+    if (nomsCibles.has(cle)) continue;
+    const etat = objetAudit(entree.apres) ?? objetAudit(entree.avant);
+    const tenantId = etat?.tenant_id;
+    if (typeof tenantId === "string") {
+      const nomTenant = nomsTenants.get(tenantId);
+      if (nomTenant) {
+        const nomDocument = nomDansAudit(entree.detail, entree.apres, entree.avant);
+        nomsCibles.set(cle, nomDocument ? `${nomDocument} · ${nomTenant}` : nomTenant);
+      }
+    }
+    for (const entree of entreesBrutes) {
+      if (entree.cible !== "tenant_membership" || !entree.cible_id) continue;
+      const nomMembre = nomsCibles.get(`tenant_membership:${entree.cible_id}`);
+      const tenantId = objetAudit(entree.detail)?.tenant_id ??
+        objetAudit(entree.apres)?.tenant_id ??
+        objetAudit(entree.avant)?.tenant_id;
+      const nomTenant = typeof tenantId === "string" ? nomsTenants.get(tenantId) : null;
+      if (nomMembre && nomTenant) {
+        nomsCibles.set(`tenant_membership:${entree.cible_id}`, `${nomMembre} · ${nomTenant}`);
+      } else if (nomTenant) {
+        nomsCibles.set(`tenant_membership:${entree.cible_id}`, `Membre · ${nomTenant}`);
+      }
+    }
+  }
+
+  const idsSites = [...new Set(
+    entreesBrutes
+      .filter((entree) =>
+        (entree.cible === "sites" || entree.cible === "site_credentials") &&
+        entree.cible_id &&
+        !nomsCibles.has(`${entree.cible}:${entree.cible_id}`),
+      )
+      .flatMap((entree) => entree.cible_id ? [entree.cible_id] : []),
+  )];
+  if (idsSites.length > 0) {
+    const { data: sites, error: erreurSites } = await admin
+      .from("sites")
+      .select("id,name")
+      .in("id", idsSites);
+    if (erreurSites) {
+      console.error("[mgs-admin] Résolution des noms de sites du journal impossible.", erreurSites.message);
+    } else {
+      for (const site of sites ?? []) {
+        if (typeof site.id === "string" && typeof site.name === "string") {
+          nomsCibles.set(`sites:${site.id}`, site.name);
+          nomsCibles.set(`site_credentials:${site.id}`, site.name);
+        }
+      }
+    }
+  }
+
+  const sourcesLibelles = [
+    { cible: "lead", table: "leads", colonnes: "id,name", champs: ["name"] },
+    { cible: "leads", table: "leads", colonnes: "id,name", champs: ["name"] },
+    { cible: "tickets", table: "tickets", colonnes: "id,subject", champs: ["subject"] },
+    { cible: "announcement", table: "announcements", colonnes: "id,title", champs: ["title"] },
+    { cible: "agency_offer", table: "agency_offers", colonnes: "id,title", champs: ["title"] },
+    { cible: "agency_services", table: "agency_services", colonnes: "id,title", champs: ["title"] },
+    { cible: "billing_plans", table: "billing_plans", colonnes: "id,name", champs: ["name"] },
+    { cible: "billing_invoice", table: "billing_invoices", colonnes: "id,number", champs: ["number"] },
+    { cible: "agency_invoices", table: "agency_invoices", colonnes: "id,number", champs: ["number"] },
+    { cible: "agency_quotes", table: "agency_quotes", colonnes: "id,number", champs: ["number"] },
+    { cible: "agency_requests", table: "agency_requests", colonnes: "id,subject", champs: ["subject"] },
+    { cible: "billing_subscription", table: "billing_subscriptions", colonnes: "id,tenant:tenants(name)", champs: [] },
+  ] as const;
+  await Promise.all(sourcesLibelles.map(async (source) => {
+    const ids = [...new Set(
+      entreesBrutes
+        .filter((entree) =>
+          entree.cible === source.cible &&
+          entree.cible_id &&
+          !nomsCibles.has(`${entree.cible}:${entree.cible_id}`),
+        )
+        .flatMap((entree) => entree.cible_id ? [entree.cible_id] : []),
+    )];
+    if (ids.length === 0) return;
+    const { data: lignes, error: erreurLibelles } = await admin
+      .from(source.table)
+      .select(source.colonnes)
+      .in("id", ids);
+    if (erreurLibelles) {
+      console.error("[mgs-admin] Résolution d’une cible du journal impossible.", {
+        cible: source.cible,
+        erreur: erreurLibelles.message,
+      });
+      return;
+    }
+    for (const ligne of lignes ?? []) {
+      if (typeof ligne.id !== "string") continue;
+      const relationTenant = Object.getOwnPropertyDescriptor(ligne, "tenant")?.value;
+      const tenantLie = Array.isArray(relationTenant) ? relationTenant[0] : relationTenant;
+      const nom = source.cible === "billing_subscription"
+        ? objetAudit(tenantLie)?.name
+        : source.champs
+          .map((champ) => Object.getOwnPropertyDescriptor(ligne, champ)?.value)
+          .find((valeur): valeur is string => typeof valeur === "string" && Boolean(valeur.trim()));
+      if (typeof nom === "string" && nom.trim()) {
+        nomsCibles.set(`${source.cible}:${ligne.id}`, nom.trim());
+      }
+    }
+  }));
+
+  const entrees = entreesBrutes.map((entree) => ({
+    ...entree,
+    cible_nom: entree.cible_id
+      ? nomsCibles.get(`${entree.cible}:${entree.cible_id}`) ?? null
+      : null,
   }));
 
   // `count` vaut `null` quand PostgREST n'a pas su borner l'annonce. Le repli

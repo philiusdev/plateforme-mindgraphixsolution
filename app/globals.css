@@ -284,12 +284,16 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 .auth-shell {
   position: relative;
   isolation: isolate;
+  width: 100%;
+  max-width: none;
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
   place-items: center;
   overflow: hidden;
-  padding: 36px 20px;
+  margin: 0;
+  padding: 48px 24px;
+  box-sizing: border-box;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
     radial-gradient(ellipse at 100% 100%, rgba(255, 126, 35, 0.07), transparent 36%),
@@ -312,7 +316,7 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 .auth-cadre {
   position: relative;
   z-index: 1;
-  width: min(100%, 500px);
+  width: min(100%, 560px);
   display: grid;
   gap: 22px;
 }
@@ -340,7 +344,7 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 .auth-card {
   position: relative;
   overflow: hidden;
-  padding: clamp(24px, 6vw, 38px);
+  padding: clamp(30px, 6vw, 44px);
   border: 1px solid rgba(255, 153, 66, 0.24);
   border-radius: 16px;
   background:
@@ -355,7 +359,7 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 .auth-card h1 {
   margin: 0 0 12px;
   color: #fff7ef;
-  font: 650 clamp(30px, 5vw, 40px) / 1.08 var(--font-sans);
+  font: 650 clamp(34px, 5vw, 44px) / 1.08 var(--font-sans);
   letter-spacing: -0.045em;
 }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
@@ -373,6 +377,16 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 .stack { display: grid; gap: 10px; margin-top: 0; }
 /* La carte de connexion garde son air au-dessus du premier champ. */
 .auth-card .stack { margin-top: 26px; }
+.auth-card .stack label { font-size: 14px; }
+.auth-card .stack input {
+  min-height: 48px;
+  padding: 10px 13px;
+  font-size: 16px;
+}
+.auth-card .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger) {
+  min-height: 48px;
+  font-size: 15px;
+}
 .stack label { color: var(--ink-doux); font-size: 12px; font-weight: 500; }
 .stack input, .stack textarea, .stack select, .record select {
   width: 100%; min-height: 38px; padding: 8px 11px;
