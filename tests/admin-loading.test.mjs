@@ -9,9 +9,12 @@ test("l’écran de chargement utilise une animation de marque sobre et accessib
   const styles = await lire("../app/globals.css");
 
   assert.match(composant, /role="status"[\s\S]*aria-live="polite"/);
+  assert.match(composant, /ui-chargement-orbite--externe/);
+  assert.match(composant, /ui-chargement-orbite--interne/);
   assert.match(composant, /className="ui-chargement-medaillon"/);
   assert.doesNotMatch(composant, /ui-chargement-halo/);
-  assert.match(styles, /\.ui-chargement-medaillon::before[\s\S]*?border-radius:\s*50%;[\s\S]*?animation:\s*ui-chargement-rotation/);
+  assert.match(styles, /\.ui-chargement-orbite--externe\s*\{\s*inset:\s*3px;/);
+  assert.match(styles, /\.ui-chargement-orbite--interne\s*\{[\s\S]*?border-style:\s*dashed;[\s\S]*?animation-direction:\s*reverse;/);
   assert.match(styles, /\.ui-chargement-barre > span[\s\S]*?animation:\s*ui-chargement-barre/);
-  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ui-chargement-barre > span\s*\{\s*animation:\s*none;/);
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ui-chargement-orbite,[\s\S]*?\.ui-chargement-barre > span\s*\{\s*animation:\s*none;/);
 });
