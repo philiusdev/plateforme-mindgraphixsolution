@@ -5,10 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./sante-plateforme.module.css";
 
 import type { StatutSante, Verification } from "@/lib/health-severite";
-import {
-  lireReponseDiagnosticRoyalShop,
-  type DiagnosticRoyalShop,
-} from "@/lib/royal-shop-readiness";
+import { urlHttpExterne } from "@/lib/http-url";
 
 type Sante = {
   status: StatutSante;
@@ -36,6 +33,9 @@ type DiagnosticsSites = {
   diagnostics: DiagnosticSite[];
 };
 
+type TypeFiltreSite = "tous" | "boutique" | "vitrine" | "application" | "custom";
+type StatutFiltreSite = "tous" | DiagnosticSite["status"];
+
 const COULEUR_STATUT: Record<Sante["status"], string> = {
   ok: "vert",
   degrade: "orange",
@@ -62,18 +62,6 @@ const LIBELLE_STATUT_SITE: Record<DiagnosticSite["status"], string> = {
   inconnu: "Inconnu",
 };
 
-const COULEUR_STATUT_ROYAL: Record<DiagnosticRoyalShop["status"], string> = {
-  ok: "vert",
-  degrade: "orange",
-  indisponible: "rouge",
-};
-
-const LIBELLE_STATUT_ROYAL: Record<DiagnosticRoyalShop["status"], string> = {
-  ok: "Opérationnelle",
-  degrade: "Dégradée",
-  indisponible: "Indisponible",
-};
-
 const COULEUR_SEVERITE: Record<Verification["severite"], string> = {
   bloquante: "rouge",
   a_surveiller: "orange",
@@ -83,42 +71,18 @@ const COULEUR_SEVERITE: Record<Verification["severite"], string> = {
 export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () => void }) {
   const [sante, setSante] = useState<Sante | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [royalShop, setRoyalShop] = useState<DiagnosticRoyalShop | null>(null);
-  const [erreurRoyalShop, setErreurRoyalShop] = useState<string | null>(null);
   const [diagnosticsSites, setDiagnosticsSites] = useState<DiagnosticsSites | null>(null);
   const [erreurDiagnosticsSites, setErreurDiagnosticsSites] = useState<string | null>(null);
   const [pageSites, setPageSites] = useState(0);
+  const [rechercheSites, setRechercheSites] = useState("");
+  const [typeFiltre, setTypeFiltre] = useState<TypeFiltreSite>("tous");
+  const [statutFiltre, setStatutFiltre] = useState<StatutFiltreSite>("tous");
   const [chargement, setChargement] = useState(false);
-  const [chargementRoyalShop, setChargementRoyalShop] = useState(false);
   const [chargementSites, setChargementSites] = useState(false);
   const [derniere, setDerniere] = useState<Date | null>(null);
-  const controleur = useRef<AbortController | null>(null);
-
-  const sonderRoyalShop = useCallback(async (signal: AbortSignal) => {
-    setChargementRoyalShop(true);
-    setErreurRoyalShop(null);
-    try {
-      const reponse = await fetch("/api/admin/agency/royal-shop/readiness", {
-        cache: "no-store",
-        signal,
-      });
-      const corps: unknown = await reponse.json().catch(() => null);
-      if (!reponse.ok) {
-        const message = corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string"
-          ? corps.error
-          : "Le diagnostic Royal Shop est indisponible.";
-        throw new Error(message);
-      }
-      const diagnostic = lireReponseDiagnosticRoyalShop(corps);
-      if (!diagnostic) throw new Error("Le diagnostic Royal Shop a renvoyé une réponse invalide.");
-      setRoyalShop(diagnostic);
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return;
-      setErreurRoyalShop(e instanceof Error ? e.message : "Le diagnostic Royal Shop est indisponible.");
-    } finally {
-      if (!signal.aborted) setChargementRoyalShop(false);
-    }
-  }, []);
+  const [derniereSondeSites, setDerniereSondeSites] = useState<Date | null>(null);
+  const controleurPlateforme = useRef<AbortController | null>(null);
+  const controleurSites = useRef<AbortController | null>(null);
 
   const sonderSites = useCallback(async (signal: AbortSignal, page: number) => {
     setChargementSites(true);
@@ -138,6 +102,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
         throw new Error(message);
       }
       setDiagnosticsSites(corps as DiagnosticsSites);
+      setDerniereSondeSites(new Date());
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
       setErreurDiagnosticsSites(e instanceof Error ? e.message : "Le diagnostic des sites est indisponible.");
@@ -146,16 +111,11 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
     }
   }, []);
 
-  const sonder = useCallback(async () => {
-    controleur.current?.abort();
-    const c = new AbortController();
-    controleur.current = c;
+  const sonderPlateforme = useCallback(async (signal: AbortSignal) => {
     setChargement(true);
     setErreur(null);
-    void sonderRoyalShop(c.signal);
-    void sonderSites(c.signal, pageSites);
     try {
-      const reponse = await fetch("/api/health", { cache: "no-store", signal: c.signal });
+      const reponse = await fetch("/api/health", { cache: "no-store", signal });
       const corps = await reponse.json().catch(() => null);
       // Une réponse 503 porte aussi un corps valide (statut « hs ») : c'est
       // précisément le cas où le diagnostic compte le plus. On n'écarte donc
@@ -173,23 +133,72 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
       if (e instanceof DOMException && e.name === "AbortError") return;
       setErreur(e instanceof Error ? e.message : "Sonde indisponible.");
     } finally {
-      setChargement(false);
+      if (!signal.aborted) setChargement(false);
     }
-  }, [sonderRoyalShop, sonderSites, pageSites]);
+  }, []);
 
   useEffect(() => {
-    let actif = true;
+    const controller = new AbortController();
+    controleurPlateforme.current = controller;
+    let active = true;
     queueMicrotask(() => {
-      if (!actif) return;
-      void sonder();
+      if (active) void sonderPlateforme(controller.signal);
     });
     return () => {
-      actif = false;
-      controleur.current?.abort();
+      active = false;
+      controller.abort();
     };
+  }, [sonderPlateforme]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    controleurSites.current?.abort();
+    controleurSites.current = controller;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void sonderSites(controller.signal, pageSites);
+    });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [pageSites, sonderSites]);
+
+  const sonder = useCallback(() => {
+    controleurPlateforme.current?.abort();
+    controleurSites.current?.abort();
+    const plateforme = new AbortController();
+    const sites = new AbortController();
+    controleurPlateforme.current = plateforme;
+    controleurSites.current = sites;
+    void sonderPlateforme(plateforme.signal);
+    void sonderSites(sites.signal, pageSites);
+  }, [sonderPlateforme, sonderSites, pageSites]);
+
+  useEffect(() => {
+    const intervalle = window.setInterval(() => {
+      if (document.visibilityState === "visible") sonder();
+    }, 5 * 60 * 1000);
+    return () => window.clearInterval(intervalle);
   }, [sonder]);
 
-  const statut = sante?.status ?? (erreur ? "hs" : null);
+  const diagnostics = diagnosticsSites?.diagnostics ?? [];
+  const rechercheNormalisee = rechercheSites.trim().toLocaleLowerCase("fr-FR");
+  const diagnosticsFiltres = diagnostics.filter((site) => {
+    const correspondRecherche = !rechercheNormalisee ||
+      site.nom.toLocaleLowerCase("fr-FR").includes(rechercheNormalisee) ||
+      (site.url?.toLocaleLowerCase("fr-FR").includes(rechercheNormalisee) ?? false);
+    return correspondRecherche &&
+      (typeFiltre === "tous" || site.type === typeFiltre) &&
+      (statutFiltre === "tous" || site.status === statutFiltre);
+  });
+  const comptageStatuts = diagnostics.reduce<Record<DiagnosticSite["status"], number>>(
+    (compte, site) => {
+      compte[site.status] += 1;
+      return compte;
+    },
+    { ok: 0, degrade: 0, indisponible: 0, inconnu: 0 },
+  );
 
   return (
     <section className={styles.panneau} aria-labelledby="titre-sante">
@@ -216,10 +225,10 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
           <button
             type="button"
             className="button-secondary"
-            onClick={() => void sonder()}
-            disabled={chargement || chargementRoyalShop || chargementSites}
-            aria-busy={chargement || chargementRoyalShop || chargementSites}>
-            {chargement || chargementRoyalShop || chargementSites ? "Sonde en cours…" : "Resonder"}
+            onClick={sonder}
+            disabled={chargement || chargementSites}
+            aria-busy={chargement || chargementSites}>
+            {chargement || chargementSites ? "Sonde en cours…" : "Resonder"}
           </button>
         </div>
       </div>
@@ -264,7 +273,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
 
           {sante.activite && (
             <p className={styles.activite}>
-              Activité : {sante.activite.actives} boutique(s) active(s) sur {sante.activite.actives + sante.activite.inactives} joignable(s) (fenêtre {sante.activite.fenetre_minutes} min).
+              Activité : {sante.activite.actives} site(s) actif(s) sur {sante.activite.actives + sante.activite.inactives} joignable(s) (fenêtre {sante.activite.fenetre_minutes} min).
             </p>
           )}
         </>
@@ -278,7 +287,10 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
           </div>
           {diagnosticsSites && (
             <span className={styles.horodatage}>
-              {diagnosticsSites.total} site(s) · page {pageSites + 1}
+              {diagnosticsSites.total} site(s) · {diagnostics.length
+                ? `${diagnosticsSites.offset + 1}–${diagnosticsSites.offset + diagnostics.length} affichés`
+                : "aucun site affiché"}
+              {derniereSondeSites && ` · vérifiés à ${derniereSondeSites.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}
             </span>
           )}
         </div>
@@ -290,29 +302,89 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
         {diagnosticsSites && diagnosticsSites.diagnostics.length === 0 && (
           <p className={styles.chargement}>Aucun site actif à diagnostiquer.</p>
         )}
+        {diagnosticsSites && diagnostics.length > 0 && (
+          <>
+            <div className={styles.mesures} aria-label="Résumé des sites de cette page">
+              <button
+                type="button"
+                onClick={() => {
+                  setStatutFiltre("tous");
+                  setTypeFiltre("tous");
+                  setRechercheSites("");
+                }}
+                aria-pressed={statutFiltre === "tous" && typeFiltre === "tous" && !rechercheSites}>
+                <span>Sur cette page</span><strong>{diagnostics.length}</strong>
+              </button>
+              <button type="button" onClick={() => setStatutFiltre("ok")} aria-pressed={statutFiltre === "ok"}>
+                <span>Opérationnels</span><strong>{comptageStatuts.ok}</strong>
+              </button>
+              <button type="button" onClick={() => setStatutFiltre("degrade")} aria-pressed={statutFiltre === "degrade"}>
+                <span>À corriger</span><strong>{comptageStatuts.degrade}</strong>
+              </button>
+              <button type="button" onClick={() => setStatutFiltre("indisponible")} aria-pressed={statutFiltre === "indisponible"}>
+                <span>Indisponibles</span><strong>{comptageStatuts.indisponible}</strong>
+              </button>
+              <button type="button" onClick={() => setStatutFiltre("inconnu")} aria-pressed={statutFiltre === "inconnu"}>
+                <span>Inconnus</span><strong>{comptageStatuts.inconnu}</strong>
+              </button>
+            </div>
+            <div className={styles.filtres} aria-label="Filtres des sites">
+              <label>
+                <span>Rechercher un site</span>
+                <input
+                  type="search"
+                  value={rechercheSites}
+                  onChange={(event) => setRechercheSites(event.target.value)}
+                  placeholder="Nom ou adresse"
+                />
+              </label>
+              <label>
+                <span>Type</span>
+                <select value={typeFiltre} onChange={(event) => setTypeFiltre(event.target.value as TypeFiltreSite)}>
+                  <option value="tous">Tous les types</option>
+                  <option value="boutique">Boutiques</option>
+                  <option value="vitrine">Sites vitrines</option>
+                  <option value="application">Applications</option>
+                  <option value="custom">Personnalisés</option>
+                </select>
+              </label>
+            </div>
+          </>
+        )}
         {diagnosticsSites && diagnosticsSites.diagnostics.length > 0 && (
           <>
             <ul className={styles.controles} aria-label="État des sites clients">
-              {diagnosticsSites.diagnostics.map((site) => (
-                <li key={site.site_id} className={styles.controle}>
-                  <span
-                    className={`${styles.pastille} ${styles["pastille_" + COULEUR_STATUT_SITE[site.status]]}`}
-                    aria-hidden="true"
-                  />
-                  <div className={styles.controleCorps}>
-                    <strong>{site.nom} · {site.type}</strong>
-                    <span className={styles.detail}>
-                      {LIBELLE_STATUT_SITE[site.status]} · {site.url ?? "Aucune adresse"} · {site.duree_ms} ms
-                    </span>
-                    {site.controles.map((controle) => (
-                      <span className={styles.detail} key={controle.nom}>
-                        {controle.ok === null ? "Info" : controle.ok ? "OK" : "À corriger"} · {controle.nom} : {controle.detail}
+              {diagnosticsFiltres.map((site) => {
+                const siteUrl = urlHttpExterne(site.url);
+                return (
+                  <li key={site.site_id} className={styles.controle}>
+                    <span
+                      className={`${styles.pastille} ${styles["pastille_" + COULEUR_STATUT_SITE[site.status]]}`}
+                      aria-hidden="true"
+                    />
+                    <div className={styles.controleCorps}>
+                      <strong>{site.nom} · {site.type}</strong>
+                      <span className={styles.detail}>
+                        {LIBELLE_STATUT_SITE[site.status]} · {site.duree_ms} ms
                       </span>
-                    ))}
-                  </div>
-                </li>
-              ))}
+                      {siteUrl && (
+                        <a className={styles.lienSite} href={siteUrl} target="_blank" rel="noopener noreferrer">
+                          Ouvrir le site ↗
+                        </a>
+                      )}
+                      {site.controles.map((controle) => (
+                        <span className={styles.detail} key={controle.nom}>
+                          {controle.ok === null ? "Info" : controle.ok ? "OK" : "À corriger"} · {controle.nom} : {controle.detail}
+                        </span>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
+            {diagnosticsFiltres.length === 0 && (
+              <p className={styles.chargement}>Aucun site de cette page ne correspond aux filtres.</p>
+            )}
             <div className={styles.actions}>
               <button
                 type="button"
@@ -330,54 +402,6 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
               </button>
             </div>
           </>
-        )}
-      </section>
-
-      <section aria-labelledby="titre-royal-shop">
-        <div className={styles.entete}>
-          <div>
-            <p className="eyebrow">BOUTIQUE CLIENT</p>
-            <h3 id="titre-royal-shop">Royal Shop</h3>
-          </div>
-          {royalShop && (
-            <span className={`${styles.badge} ${styles["badge_" + COULEUR_STATUT_ROYAL[royalShop.status]]}`}>
-              {LIBELLE_STATUT_ROYAL[royalShop.status]}
-            </span>
-          )}
-        </div>
-
-        {erreurRoyalShop && (
-          <p className={styles.erreur} role="alert">
-            Échec du dernier contrôle Royal Shop : {erreurRoyalShop}
-          </p>
-        )}
-        {royalShop && (
-          <>
-            <div className={styles.resume}>
-              <p className={styles.resumeTexte}>{royalShop.resume}</p>
-              <span className={styles.duree}>{royalShop.duree_ms} ms</span>
-            </div>
-            {royalShop.controles.length > 0 && (
-              <ul className={styles.controles} aria-label="Contrôles Royal Shop">
-                {royalShop.controles.map((controle) => (
-                  <li key={controle.nom} className={styles.controle}>
-                    <span
-                      className={`${styles.pastille} ${styles["pastille_" + (controle.ok ? "vert" : "orange")]}`}
-                      aria-hidden="true"
-                    />
-                    <div className={styles.controleCorps}>
-                      <strong>{controle.nom}</strong>
-                      <span className={styles.detail}>{controle.detail}</span>
-                    </div>
-                    <span className={styles.etat}>{controle.ok ? "OK" : "À corriger"}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-        {chargementRoyalShop && !royalShop && (
-          <p className={styles.chargement} role="status">Vérification de Royal Shop en cours…</p>
         )}
       </section>
 
