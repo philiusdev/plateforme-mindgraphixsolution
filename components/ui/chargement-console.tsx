@@ -21,6 +21,12 @@ export function ChargementConsole({
       aria-live="polite"
       aria-atomic="true">
       <div className="ui-chargement-marque" aria-hidden="true">
+        <span className="ui-chargement-orbite ui-chargement-orbite--externe">
+          <span />
+        </span>
+        <span className="ui-chargement-orbite ui-chargement-orbite--interne">
+          <span />
+        </span>
         <span className="ui-chargement-medaillon">
           <Image
             src="/images/logo-mark.png"

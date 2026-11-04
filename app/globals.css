@@ -1006,8 +1006,47 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   position: relative;
   display: grid;
   place-items: center;
-  width: 92px;
-  height: 92px;
+  width: 116px;
+  height: 116px;
+}
+
+.ui-chargement-orbite {
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+  border-radius: 50%;
+  animation: ui-chargement-rotation 8s linear infinite;
+}
+
+.ui-chargement-orbite--externe {
+  inset: 3px;
+}
+
+.ui-chargement-orbite--interne {
+  inset: 13px;
+  border-color: color-mix(in srgb, var(--ink) 12%, transparent);
+  border-style: dashed;
+  animation-direction: reverse;
+  animation-duration: 14s;
+}
+
+.ui-chargement-orbite > span {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary-vif);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--primary) 75%, transparent);
+  transform: translateX(-50%);
+}
+
+.ui-chargement-orbite--interne > span {
+  top: 4px;
+  width: 4px;
+  height: 4px;
+  background: var(--ink-doux);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ink) 45%, transparent);
 }
 
 .ui-chargement-medaillon {
@@ -1015,29 +1054,18 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 66px;
-  height: 66px;
+  width: 58px;
+  height: 58px;
   border: 1px solid var(--line-fort);
-  border-radius: 20px;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--ink) 6%, var(--surface-2)), var(--surface));
+  border-radius: 18px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ink) 9%, var(--surface-2)), var(--surface));
   box-shadow:
-    0 10px 24px -14px color-mix(in srgb, var(--primary) 55%, transparent),
+    0 0 28px -12px color-mix(in srgb, var(--primary) 72%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
-.ui-chargement-medaillon::before {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  border: 1px solid transparent;
-  border-top-color: var(--primary);
-  border-right-color: color-mix(in srgb, var(--primary) 24%, transparent);
-  border-radius: 50%;
-  animation: ui-chargement-rotation 1.8s linear infinite;
-}
-
 .ui-chargement-logo {
-  width: 36px;
+  width: 32px;
   height: auto;
   object-fit: contain;
 }
@@ -1065,22 +1093,22 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 .ui-chargement-barre {
   position: relative;
-  width: min(192px, 72%);
-  height: 2px;
+  width: min(224px, 72%);
+  height: 3px;
   overflow: hidden;
   border-radius: var(--puce);
-  background: var(--surface-3);
+  background: color-mix(in srgb, var(--primary) 15%, var(--surface-3));
 }
 
 .ui-chargement-barre > span {
   position: absolute;
   inset-block: 0;
   left: 0;
-  width: 28%;
+  width: 34%;
   border-radius: inherit;
-  background: var(--primary);
-  animation: ui-chargement-barre 1.35s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--primary) 32%, transparent);
+  background: linear-gradient(90deg, var(--primary-profond), var(--primary-vif));
+  animation: ui-chargement-barre 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--primary) 52%, transparent);
 }
 
 .ui-chargement-detail {
@@ -1103,11 +1131,11 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 @keyframes ui-chargement-barre {
   from { transform: translateX(-110%); }
-  to { transform: translateX(470%); }
+  to { transform: translateX(320%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-chargement-medaillon::before,
+  .ui-chargement-orbite,
   .ui-chargement-barre > span {
     animation: none;
   }
