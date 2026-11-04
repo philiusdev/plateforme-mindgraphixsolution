@@ -38,7 +38,7 @@ test("le type et le nom du site sont transmis au modèle Vercel", () => {
   assert.match(routeDeploy, /site_type: typeSite\.data/);
   assert.match(routeDeploy, /key: "MGS_SITE_NAME", value: entrees\.site_name/);
   assert.match(routeDeploy, /key: "MGS_SITE_TYPE", value: entrees\.site_type/);
-  assert.match(routeDeploy, /key: "MGS_TEMPLATE_VERSION", value: "1\.2\.0"/);
+  assert.match(routeDeploy, /key: "MGS_TEMPLATE_VERSION", value: "1\.3\.0"/);
   assert.match(routeDeploy, /site_type: TypeSite/);
   assert.match(routeDeploy, /z\.enum\(TYPES_SITE\)\.safeParse\(linkedSite\.site_type\)/);
 });

@@ -697,7 +697,7 @@ export async function creerProjet(
       { key: "MGS_SITE_NAME", value: entrees.site_name, type: "plain", target: targets },
       { key: "MGS_SITE_TYPE", value: entrees.site_type, type: "plain", target: targets },
       { key: "MGS_WEBSITE_URL", value: websiteUrl, type: "plain", target: targets },
-      { key: "MGS_TEMPLATE_VERSION", value: "1.2.0", type: "plain", target: targets },
+      { key: "MGS_TEMPLATE_VERSION", value: "1.3.0", type: "plain", target: targets },
       { key: "NEXT_PUBLIC_SUPABASE_URL", value: config.supabaseUrl, type: "plain", target: targets },
       { key: "NEXT_PUBLIC_SUPABASE_ANON_KEY", value: config.supabaseAnonKey, type: "encrypted", target: targets },
       // Preview builds run code from non-production branches. Never give them
