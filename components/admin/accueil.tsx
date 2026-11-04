@@ -381,28 +381,50 @@ export function AccueilConsole({
         {voirSites ? (
           <KpiConsole
             icone="alerte"
-            ton={(sitesInjoignables ?? 0) > 0 ? "rouge" : "vert"}
+            ton={
+              sitesInjoignables === null
+                ? "neutre"
+                : sitesInjoignables > 0
+                  ? "rouge"
+                  : "vert"
+            }
             libelle="Sites injoignables"
             valeur={nombre(sitesInjoignables)}
-            note="au dernier test"
+            note={sitesInjoignables === null ? "mesure indisponible" : "au dernier test"}
           />
         ) : null}
         {voirSupport ? (
           <KpiConsole
             icone="ticket"
-            ton={(ticketsOuverts ?? 0) > 0 ? "orange" : "vert"}
+            ton={
+              ticketsOuverts === null
+                ? "neutre"
+                : ticketsOuverts > 0
+                  ? "orange"
+                  : "vert"
+            }
             libelle="Tickets ouverts"
             valeur={nombre(ticketsOuverts)}
-            note="file support"
+            note={ticketsOuverts === null ? "mesure indisponible" : "file support"}
           />
         ) : null}
         {voirFacturation ? (
           <KpiConsole
             icone="facture"
-            ton={(facturesImpayees ?? 0) > 0 ? "orange" : "vert"}
+            ton={
+              facturesImpayees === null
+                ? "neutre"
+                : facturesImpayees > 0
+                  ? "orange"
+                  : "vert"
+            }
             libelle="Factures impayées"
             valeur={impayesLibelle}
-            note={facturationLue && facturation?.disponible ? "règlements en attente" : "lecture de la facturation"}
+            note={
+              facturesImpayees === null
+                ? "mesure indisponible"
+                : "règlements en attente"
+            }
           />
         ) : null}
       </GrilleKpi>

@@ -67,6 +67,24 @@ function reponseSucces(email: string) {
   return reponse;
 }
 
+async function journaliserConnexion(
+  admin: ReturnType<typeof getAdminClient>,
+  email: string,
+  request: Request,
+) {
+  await journaliserAction(admin, email, {
+    action: "administrateur_connecte",
+    cible: "platform_admins",
+    cible_id: email,
+    avant: { session_active: false },
+    apres: { session_active: true },
+    detail: {
+      ip_hash: empreinteIpRequete(request),
+      user_agent: request.headers.get("user-agent")?.slice(0, 512) ?? null,
+    },
+  });
+}
+
 export async function POST(request: Request) {
   const origine = verifierOrigineMutation(request);
   if (!origine.autorise) return reponseOrigineRefusee(origine.motif);
@@ -187,7 +205,9 @@ export async function POST(request: Request) {
       detail: { origine: "premiere_connexion" },
     });
     await reinitialiserLimiteConnexion("verification", email);
-    return reponseSucces(email);
+    const reponse = reponseSucces(email);
+    if (reponse.ok) await journaliserConnexion(admin, email, request);
+    return reponse;
   }
   const codePersonnelValide = Boolean(
     personnel &&
@@ -254,5 +274,7 @@ export async function POST(request: Request) {
   }
 
   await reinitialiserLimiteConnexion("verification", email);
-  return reponseSucces(email);
+  const reponse = reponseSucces(email);
+  if (reponse.ok) await journaliserConnexion(admin, email, request);
+  return reponse;
 }

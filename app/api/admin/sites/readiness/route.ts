@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { interrogerSite } from "@/lib/site-readiness-probe";
+import { diagnostiquerSondeSite } from "@/lib/site-health-contract";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 export const maxDuration = 30;
 
-const TYPES_SITE = new Set(["boutique", "vitrine", "application", "custom"]);
 const TAILLE_PAGE = 20;
 const ENTETES_PRIVEES = { "cache-control": "no-store, private" };
 
@@ -56,64 +56,16 @@ async function diagnostiquer(site: Site): Promise<Diagnostic> {
     interrogerSite(site.url, "/api/health"),
   ]);
   const controles: Controle[] = [verifierPage(page?.status ?? null, page?.body ?? "")];
-  let contratValide = false;
-  let sondeOk = false;
-  let metierConfigure = false;
-
-  if (sante) {
-    let payload: unknown;
-    try {
-      payload = JSON.parse(sante.body);
-    } catch {
-      payload = null;
-    }
-    if (payload && typeof payload === "object") {
-      const sonde = payload as {
-        service?: unknown;
-        status?: unknown;
-        site_type?: unknown;
-        checks?: { configuration?: unknown; business?: unknown };
-      };
-      contratValide = sonde.service === "mgs-client-site" &&
-        TYPES_SITE.has(site.site_type) &&
-        sonde.site_type === site.site_type &&
-        (sonde.status === "ok" || sonde.status === "degraded") &&
-        (sonde.checks?.configuration === "ok" || sonde.checks?.configuration === "incomplete") &&
-        (sonde.checks?.business === "not_configured" || sonde.checks?.business === "ok");
-      if (contratValide) {
-        sondeOk = sonde.status === "ok" && sonde.checks?.configuration === "ok" && sante.status < 500;
-        metierConfigure = sonde.checks?.business === "ok";
-      }
-    }
-  }
-
-  controles.push({
-    nom: "Sonde applicative",
-    ok: contratValide ? sondeOk : false,
-    detail: !sante
-      ? "La route /api/health ne répond pas."
-      : !contratValide
-        ? "Le contrat de santé MGS est absent ou invalide. Redéployez le modèle à jour."
-        : sondeOk
-          ? "Le modèle et sa configuration répondent correctement."
-          : `La configuration du modèle est incomplète (HTTP ${sante.status}).`,
-    type: "controle",
-  });
-  if (contratValide && !metierConfigure) {
-    controles.push({
-      nom: "Fonctionnalités métier",
-      ok: null,
-      detail: "Le modèle de départ ne configure pas encore les fonctions métier propres au client.",
-      type: "information",
-    });
-  }
+  const diagnosticSonde = diagnostiquerSondeSite(site.site_type, sante);
+  controles.push(...diagnosticSonde.controles);
 
   const controlesEnEchec = controles.some((controle) => controle.ok === false);
+  const pageOk = controles[0]?.ok === true;
   const statut = !page && !sante
     ? "indisponible"
     : controlesEnEchec
       ? "degrade"
-      : page && sante
+      : pageOk && diagnosticSonde.statut === "ok"
         ? "ok"
         : "inconnu";
   return {

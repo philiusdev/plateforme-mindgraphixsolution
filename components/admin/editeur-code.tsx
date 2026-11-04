@@ -109,6 +109,20 @@ type Integrations = {
 };
 
 type ReponseErreur = { error?: string; code?: string; default_branch?: string };
+type FournisseurIA = {
+  id: "anthropic" | "google";
+  label: string;
+  model: string;
+  configured: boolean;
+};
+type PropositionIA = {
+  path: string;
+  branch: string;
+  original: string;
+  content: string;
+  provider: string;
+  model: string;
+};
 
 /**
  * Racine du projet Vercel d'un site client.
@@ -309,6 +323,14 @@ export function EditeurCode({
   const [succes, setSucces] = useState<string | null>(null);
   const [surveillanceApercu, setSurveillanceApercu] = useState(false);
   const [heureDernierCommit, setHeureDernierCommit] = useState<number | null>(null);
+  const [assistantOuvert, setAssistantOuvert] = useState(false);
+  const [fournisseursIA, setFournisseursIA] = useState<FournisseurIA[]>([]);
+  const [fournisseurIA, setFournisseurIA] = useState("");
+  const [clesIA, setClesIA] = useState<Partial<Record<FournisseurIA["id"], string>>>({});
+  const [erreurConfigurationIA, setErreurConfigurationIA] = useState<string | null>(null);
+  const [instructionIA, setInstructionIA] = useState("");
+  const [generationIA, setGenerationIA] = useState(false);
+  const [propositionIA, setPropositionIA] = useState<PropositionIA | null>(null);
   const [sombre] = useState(() =>
     typeof document === "undefined" ? true : document.documentElement.dataset.theme !== "light",
   );
@@ -461,6 +483,41 @@ export function EditeurCode({
     })();
     return () => controleur.abort();
   }, [chargerIntegrations, site.id]);
+
+  useEffect(() => {
+    const controleur = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/ai`, {
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controleur.signal,
+        });
+        const payload = await lireJson<{ providers?: FournisseurIA[] }>(response);
+        if (!response.ok) {
+          throw new Error(messageErreur(payload, "La configuration de l’assistant IA est indisponible."));
+        }
+        if (!("providers" in payload)) {
+          throw new Error("La configuration de l’assistant IA est illisible.");
+        }
+        const fournisseurs = Array.isArray(payload.providers) ? payload.providers : [];
+        if (controleur.signal.aborted) return;
+        setFournisseursIA(fournisseurs);
+        setFournisseurIA((actuel) =>
+          fournisseurs.some((fournisseur) => fournisseur.id === actuel)
+            ? actuel
+            : fournisseurs[0]?.id ?? "",
+        );
+        setErreurConfigurationIA(null);
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setErreurConfigurationIA(
+          cause instanceof Error ? cause.message : "La configuration de l’assistant IA est indisponible.",
+        );
+      }
+    })();
+    return () => controleur.abort();
+  }, [site.id]);
 
   useEffect(() => {
     if (!branche) return;
@@ -1244,6 +1301,7 @@ export function EditeurCode({
   const nombreResultatsPalette = typePalette === "commandes"
     ? resultatsCommandes.length
     : resultatsRapides.length;
+  const fournisseurActifIA = fournisseursIA.find((item) => item.id === fournisseurIA) ?? null;
   function ouvrirResultatRapide(path: string) {
     setPaletteOuverte(false);
     setRechercheRapide("");
@@ -1353,6 +1411,90 @@ export function EditeurCode({
     });
     vue.focus();
     setErreur(null);
+  }
+
+  async function demanderPropositionIA() {
+    const fournisseurSelectionne = fournisseursIA.find((fournisseur) => fournisseur.id === fournisseurIA);
+    if (
+      !fichierOuvert ||
+      !branche ||
+      !peutModifier ||
+      fichierOuvert.secretsMasked > 0 ||
+      !instructionIA.trim() ||
+      !fournisseurSelectionne ||
+      (!fournisseurSelectionne.configured && !clesIA[fournisseurSelectionne.id]?.trim()) ||
+      generationIA
+    ) return;
+    setGenerationIA(true);
+    setPropositionIA(null);
+    setErreur(null);
+    setSucces(null);
+    const fichier = fichierOuvert;
+    const brancheDemandee = branche;
+    try {
+      const response = await fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/ai`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: fournisseurIA,
+          ...(!fournisseurSelectionne.configured
+            ? { apiKey: clesIA[fournisseurSelectionne.id]?.trim() }
+            : {}),
+          branch: brancheDemandee,
+          path: fichier.path,
+          instruction: instructionIA.trim(),
+          content: fichier.content,
+        }),
+      });
+      const payload = await lireJson<{
+        content?: string;
+        provider?: string;
+        model?: string;
+      }>(response);
+      if (!response.ok) {
+        throw new Error(messageErreur(payload, "L’assistant IA n’a pas pu proposer de modification."));
+      }
+      if (
+        !("content" in payload) ||
+        typeof payload.content !== "string" ||
+        typeof payload.provider !== "string" ||
+        typeof payload.model !== "string"
+      ) {
+        throw new Error("La réponse de l’assistant IA est incomplète.");
+      }
+      setPropositionIA({
+        path: fichier.path,
+        branch: brancheDemandee,
+        original: fichier.content,
+        content: payload.content,
+        provider: payload.provider,
+        model: payload.model,
+      });
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "L’assistant IA n’a pas pu proposer de modification.");
+    } finally {
+      setGenerationIA(false);
+    }
+  }
+
+  const propositionPerimee = Boolean(
+    propositionIA &&
+    (propositionIA.path !== fichierOuvert?.path ||
+      propositionIA.branch !== branche ||
+      propositionIA.original !== fichierOuvert?.content),
+  );
+
+  function appliquerPropositionIA() {
+    if (!propositionIA || propositionPerimee || !fichierOuvert || !peutModifier) return;
+    setOnglets((actuels) => actuels.map((onglet) =>
+      onglet.path === propositionIA.path
+        ? { ...onglet, content: propositionIA.content }
+        : onglet,
+    ));
+    setPropositionIA(null);
+    setAssistantOuvert(false);
+    setSucces("La proposition a été appliquée au brouillon. Elle n’est pas encore enregistrée sur GitHub.");
   }
 
   const filAriane = chemin ? chemin.split("/") : [];
@@ -1572,6 +1714,15 @@ export function EditeurCode({
                     <button
                       type="button"
                       className={styles.boutonRecherche}
+                      aria-expanded={assistantOuvert}
+                      onClick={() => setAssistantOuvert((ouvert) => !ouvert)}
+                      disabled={!peutModifier || fichierOuvert.secretsMasked > 0}
+                      title="Demander une proposition de code à Claude ou Google Gemini">
+                      Assistant IA
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
                       onClick={() => {
                         if (vueEditeurRef.current) undo(vueEditeurRef.current);
                       }}
@@ -1661,6 +1812,141 @@ export function EditeurCode({
                 <div
                   className={styles.zoneEditeur}
                   style={{ "--taille-police-editeur": `${taillePolice}px` } as React.CSSProperties}>
+                  {assistantOuvert ? (
+                    <section className={styles.assistantIA} aria-label="Assistant IA pour le fichier ouvert">
+                      <div className={styles.assistantEntete}>
+                        <div>
+                          <strong>Assistant IA</strong>
+                          <p>
+                            Seul le fichier ouvert et votre instruction seront envoyés au fournisseur choisi.
+                            La proposition reste en aperçu jusqu’à votre confirmation.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className={styles.fermer}
+                          onClick={() => setAssistantOuvert(false)}
+                          aria-label="Fermer l’assistant IA">
+                          ×
+                        </button>
+                      </div>
+                      {fournisseursIA.length > 0 ? (
+                        <>
+                          <label className={styles.assistantChamp}>
+                            <span>Fournisseur</span>
+                            <select
+                              value={fournisseurIA}
+                              onChange={(event) => {
+                                setFournisseurIA(event.target.value);
+                                setPropositionIA(null);
+                              }}>
+                              {fournisseursIA.map((fournisseur) => (
+                                <option key={fournisseur.id} value={fournisseur.id}>
+                                  {fournisseur.label} · {fournisseur.model}
+                                  {fournisseur.configured ? " (configuré)" : " (clé requise)"}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {fournisseurActifIA && !fournisseurActifIA.configured ? (
+                            <label className={styles.assistantChamp}>
+                              <span>Clé API {fournisseurActifIA.label}</span>
+                              <input
+                                type="password"
+                                autoComplete="off"
+                                spellCheck={false}
+                                value={clesIA[fournisseurActifIA.id] ?? ""}
+                                onChange={(event) => setClesIA((actuelles) => ({
+                                  ...actuelles,
+                                  [fournisseurActifIA.id]: event.target.value,
+                                }))}
+                                maxLength={500}
+                                placeholder="Collez votre clé API ici"
+                              />
+                            </label>
+                          ) : null}
+                          <label className={styles.assistantChamp}>
+                            <span>Que voulez-vous modifier dans {nomCourt(fichierOuvert.path)} ?</span>
+                            <textarea
+                              value={instructionIA}
+                              onChange={(event) => setInstructionIA(event.target.value)}
+                              maxLength={2_000}
+                              rows={3}
+                              placeholder="Ex. : ajoute une validation accessible et affiche un message clair en cas d’erreur."
+                            />
+                          </label>
+                          <div className={styles.assistantActions}>
+                            <span>
+                              La clé saisie reste en mémoire jusqu’à la fermeture de l’éditeur; elle n’est ni
+                              enregistrée ni journalisée.                               Le fichier et l’instruction sont envoyés à {fournisseurActifIA?.label ?? "ce fournisseur"},
+                              selon ses conditions et tarifs. Les fichiers contenant des secrets sont refusés.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void demanderPropositionIA()}
+                              disabled={
+                                !peutModifier ||
+                                !instructionIA.trim() ||
+                                !fournisseurActifIA ||
+                                (!fournisseurActifIA.configured && !clesIA[fournisseurActifIA.id]?.trim()) ||
+                                generationIA ||
+                                fichierOuvert.secretsMasked > 0
+                              }>
+                              {generationIA ? (
+                                <>
+                                  <span className={`${styles.indicateurChargement} ${styles.indicateurChargementPetit}`} aria-hidden="true" />
+                                  Génération…
+                                </>
+                              ) : (
+                                "Générer une proposition"
+                              )}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <p className={styles.assistantIndisponible} role="status">
+                          {erreurConfigurationIA ??
+                            "Aucun fournisseur IA n’est configuré. Ajoutez MGS_ANTHROPIC_API_KEY ou MGS_GEMINI_API_KEY côté serveur, puis rechargez l’éditeur."}
+                        </p>
+                      )}
+                      {propositionIA ? (
+                        <div className={styles.apercuIA}>
+                          <div className={styles.apercuEntete}>
+                            <div>
+                              <strong>Proposition · {propositionIA.provider}</strong>
+                              <span>{propositionIA.model} · {propositionIA.path}</span>
+                            </div>
+                            <div className={styles.assistantActionsCourtes}>
+                              <button type="button" className={styles.boutonRecherche} onClick={() => setPropositionIA(null)}>
+                                Ignorer
+                              </button>
+                              <button
+                                type="button"
+                                onClick={appliquerPropositionIA}
+                                disabled={!peutModifier || propositionPerimee}>
+                                Appliquer au brouillon
+                              </button>
+                            </div>
+                          </div>
+                          {propositionPerimee ? (
+                            <p className={styles.assistantIndisponible} role="alert">
+                              Le fichier ou la branche a changé depuis cette proposition. Générez-en une nouvelle avant de l’appliquer.
+                            </p>
+                          ) : null}
+                          <div className={styles.comparaisonIA}>
+                            <section>
+                              <h3>Avant</h3>
+                              <pre>{propositionIA.original}</pre>
+                            </section>
+                            <section>
+                              <h3>Après · aperçu non appliqué</h3>
+                              <pre>{propositionIA.content}</pre>
+                            </section>
+                          </div>
+                        </div>
+                      ) : null}
+                    </section>
+                  ) : null}
                   <CodeMirror
                     key={fichierOuvert.path}
                     className={styles.codeMirror}
