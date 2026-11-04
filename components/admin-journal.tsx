@@ -172,6 +172,8 @@ const LIBELLES_ACTION: Record<string, string> = {
   administrateur_ajoute: "Administrateur ajouté au registre",
   administrateur_role_modifie: "Rôle d’administrateur rétrogradé",
   administrateur_retire: "Administrateur retiré du registre",
+  administrateur_connecte: "Connexion d’un administrateur",
+  administrateur_deconnecte: "Déconnexion d’un administrateur",
   compte_administrateur_verrouille: "Compte administrateur verrouillé",
   compte_administrateur_deverrouille: "Compte administrateur déverrouillé",
   pull_request_developpement_creee: "Pull request de développement créée",

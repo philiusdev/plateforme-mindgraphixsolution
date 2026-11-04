@@ -144,3 +144,26 @@ test("les autres administrateurs reçoivent une alerte et peuvent débloquer le 
   assert.match(registre, /Débloquer/);
   assert.match(registre, /failed_attempts/);
 });
+
+test("les connexions ne sont journalisées qu’après le second facteur validé", async () => {
+  const route = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
+  assert.equal((route.match(/await journaliserConnexion\(admin, email, request\)/g) ?? []).length, 2);
+  assert.match(route, /async function journaliserConnexion[\s\S]*?action: "administrateur_connecte"[\s\S]*?ip_hash: empreinteIpRequete\(request\)/);
+  assert.match(route, /await reinitialiserLimiteConnexion\("verification", email\);[\s\S]*?const reponse = reponseSucces\(email\);[\s\S]*?if \(reponse\.ok\) await journaliserConnexion\(admin, email, request\);/);
+  assert.match(route, /if \(!codePersonnelConfigure\)[\s\S]*?return reponse;[\s\S]*?reinitialise !== true[\s\S]*?return reponse;/);
+});
+
+test("la déconnexion confirmée est journalisée pour le compte administrateur", async () => {
+  const route = await lire("../app/api/admin/deconnexion/route.ts");
+  const signOut = route.indexOf("await supabase.auth.signOut()");
+  const audit = route.indexOf('action: "administrateur_deconnecte"');
+
+  assert.match(route, /roleAdministrationPlateforme\(supabase, acteur\)/);
+  assert.ok(signOut > 0, "la session doit être invalidée par Supabase");
+  assert.ok(audit > signOut, "la déconnexion doit être journalisée après confirmation");
+  assert.match(route, /ip_hash: empreinteIpRequete\(request\)/);
+
+  const journal = await lire("../components/admin-journal.tsx");
+  assert.match(journal, /administrateur_connecte: "Connexion d’un administrateur"/);
+  assert.match(journal, /administrateur_deconnecte: "Déconnexion d’un administrateur"/);
+});

@@ -250,6 +250,7 @@
 }
 
 .priorite {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -265,6 +266,16 @@
 
 .priorite:hover {
   background: color-mix(in srgb, var(--surface-2) 52%, transparent);
+}
+
+.priorite[data-ton="rouge"] {
+  background: color-mix(in srgb, var(--danger) 4%, transparent);
+  box-shadow: inset 2px 0 var(--danger);
+}
+
+.priorite[data-ton="orange"] {
+  background: color-mix(in srgb, var(--warning) 4%, transparent);
+  box-shadow: inset 2px 0 var(--warning);
 }
 
 .iconePriorite {
@@ -410,6 +421,12 @@
   border-color: var(--line-fort);
   background: var(--surface-2);
   color: var(--ink);
+}
+
+.boutonLigne:focus-visible,
+.raccourci:focus-visible {
+  outline: 2px solid var(--primary-vif);
+  outline-offset: 3px;
 }
 
 .boutonLigne:disabled {

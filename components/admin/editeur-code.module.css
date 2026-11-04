@@ -548,10 +548,210 @@
 }
 
 .zoneEditeur {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow: hidden;
   background: var(--surface);
+}
+
+.assistantIA {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 12px;
+  max-height: min(58%, 560px);
+  overflow: auto;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line-fort);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--primary) 7%, transparent), transparent 55%),
+    var(--surface-2);
+}
+
+.assistantEntete,
+.apercuEntete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.assistantEntete strong,
+.apercuEntete strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.assistantEntete p {
+  max-width: 760px;
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.assistantChamp {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.assistantChamp select,
+.assistantChamp input,
+.assistantChamp textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.assistantChamp :is(select, input) {
+  min-height: 34px;
+}
+
+.assistantChamp textarea {
+  min-height: 68px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.assistantChamp :is(select, textarea):focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid color-mix(in srgb, var(--primary) 42%, transparent);
+  outline-offset: 1px;
+}
+
+.assistantActions,
+.assistantActionsCourtes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.assistantActions > span {
+  flex: 1 1 360px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.assistantActions button,
+.assistantActionsCourtes button:not(.boutonRecherche) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: var(--primary);
+  color: #fff;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.assistantActions button:disabled,
+.assistantActionsCourtes button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.assistantActionsCourtes {
+  justify-content: flex-end;
+}
+
+.assistantIndisponible {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 32%, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--warning) 7%, var(--surface));
+  color: var(--ink-doux);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.apercuIA {
+  display: grid;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.apercuEntete {
+  align-items: center;
+}
+
+.apercuEntete > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.apercuEntete span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comparaisonIA {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+}
+
+.comparaisonIA section {
+  display: grid;
+  grid-template-rows: auto minmax(90px, 1fr);
+  gap: 5px;
+  min-width: 0;
+}
+
+.comparaisonIA h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.comparaisonIA pre {
+  max-height: 220px;
+  min-height: 90px;
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink-doux);
+  font: 11px / 1.5 var(--font-mono);
+  tab-size: 2;
+  white-space: pre;
+}
+
+.assistantIA button:focus-visible {
+  outline: 2px solid var(--primary-vif);
+  outline-offset: 2px;
+}
+
+.zoneEditeur > .codeMirror {
+  flex: 1;
 }
 
 .codeMirror {
@@ -925,5 +1125,18 @@
 
   .actionsFichier {
     flex-wrap: wrap;
+  }
+
+  .assistantIA {
+    max-height: 60%;
+    padding-inline: 12px;
+  }
+
+  .comparaisonIA {
+    grid-template-columns: 1fr;
+  }
+
+  .comparaisonIA pre {
+    max-height: 160px;
   }
 }

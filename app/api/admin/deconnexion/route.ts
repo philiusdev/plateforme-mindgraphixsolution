@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 
+import { empreinteIpRequete } from "@/lib/admin-rate-limit";
+import { journaliserAction } from "@/lib/admin-journal";
 import { cookieReauthentificationNom } from "@/lib/admin-step-up";
 import { NOM_COOKIE_ACTIVITE, optionsCookieActivite } from "@/lib/admin-session-idle";
+import { roleAdministrationPlateforme } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * Deconnexion de l'espace administrateur.
@@ -15,9 +19,26 @@ import { creerClientServeur } from "@/lib/supabase/server";
  * On invalide la session aupres de Supabase, pas seulement le cookie : un cookie
  * copie avant la deconnexion doit cesser de fonctionner.
  */
-export async function POST() {
+export async function POST(request: Request) {
+  let supabase: Awaited<ReturnType<typeof creerClientServeur>>;
+  let acteur: string | null = null;
+  let peutJournaliser = false;
   try {
-    const supabase = await creerClientServeur();
+    supabase = await creerClientServeur();
+    try {
+      const { data: session, error: erreurSession } = await supabase.auth.getUser();
+      if (!erreurSession) acteur = session.user?.email?.trim().toLowerCase() ?? null;
+    } catch {
+      console.error("[mgs-admin] Session non lisible pendant la déconnexion; événement non journalisé.");
+    }
+    if (acteur) {
+      try {
+        peutJournaliser = (await roleAdministrationPlateforme(supabase, acteur)) !== null;
+      } catch {
+        console.error("[mgs-admin] Registre indisponible pendant la déconnexion; événement non journalisé.");
+      }
+    }
+
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.error("[mgs-admin] Déconnexion non confirmée par Supabase.");
@@ -25,6 +46,29 @@ export async function POST() {
         { ok: false, error: "La déconnexion n’a pas pu être confirmée. Réessayez." },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
+    }
+
+    if (acteur && peutJournaliser) {
+      try {
+        await journaliserAction(getAdminClient(), acteur, {
+          action: "administrateur_deconnecte",
+          cible: "platform_admins",
+          cible_id: acteur,
+          avant: { session_active: true },
+          apres: { session_active: false },
+          detail: {
+            ip_hash: empreinteIpRequete(request),
+            user_agent: request.headers.get("user-agent")?.slice(0, 512) ?? null,
+          },
+        });
+      } catch (erreur) {
+        console.error("[mgs-admin] Journalisation de la déconnexion impossible.", {
+          code: erreur && typeof erreur === "object" && "code" in erreur &&
+            typeof erreur.code === "string" && /^[A-Z0-9_-]{1,32}$/.test(erreur.code)
+            ? erreur.code
+            : undefined,
+        });
+      }
     }
   } catch (erreur) {
     console.error("[mgs-admin] Échec de la déconnexion.", {
