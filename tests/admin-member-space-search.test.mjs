@@ -38,7 +38,13 @@ test("la recherche d’espace ne change pas le registre sélectionné sans actio
   assert.match(panneau, /const espaceActifId = espaceSelectionne \?\? espaceMemorise\?\.id \?\? espaces\[0\]\?\.id \?\? null/);
   assert.match(panneau, /espaceMemorise\?\.id === espaceActifId \? espaceMemorise : null/);
   assert.match(panneau, /function selectionnerEspace\(espace: Tenant\)/);
-  assert.match(panneau, /espaceActif\.name\} · sélectionné/);
+  assert.match(panneau, /{espace\.id === espaceActifId \? "Sélectionné" : "Gérer"}/);
+});
+
+test("la liste recherchable est l’unique sélecteur d’espace du registre admin", () => {
+  assert.match(panneau, /<BarreEspaces/);
+  assert.match(panneau, /onClick=\{\(\) => \{\s+selectionnerEspace\(espace\);/);
+  assert.doesNotMatch(panneau, /<select[\s\S]{0,300}espaces\.map\(\(espace\) => \(\s*<option/);
 });
 
 test("la recherche des membres est globale, paginée côté serveur et sans changement d’espace implicite", () => {

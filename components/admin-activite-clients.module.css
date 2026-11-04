@@ -4,21 +4,18 @@
   margin: 0;
 }
 
-.boutique select:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.boutique {
+.rechercheBoutique {
   display: grid;
-  min-width: min(100%, 220px);
+  flex: 1 1 280px;
+  min-width: min(100%, 280px);
   gap: 4px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
 }
 
-.boutique select {
+.rechercheBoutique input {
+  width: 100%;
   min-height: 38px;
   padding: 7px 10px;
   border: 1px solid var(--line);
@@ -26,6 +23,49 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+}
+
+.rechercheBoutique input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.selecteurBoutiques {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 2px;
+}
+
+.selecteurBoutiques button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.selecteurBoutiques button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.selecteurBoutiques button small {
+  color: var(--muted);
+}
+
+.selecteurBoutiques .boutiqueActive {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
 }
 
 .recherche {
@@ -78,7 +118,7 @@
     width: 100%;
   }
 
-  .boutique {
+  .rechercheBoutique {
     width: 100%;
   }
 
