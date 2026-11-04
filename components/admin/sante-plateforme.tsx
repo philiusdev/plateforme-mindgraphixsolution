@@ -5,6 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./sante-plateforme.module.css";
 
 import type { StatutSante, Verification } from "@/lib/health-severite";
+import {
+  lireReponseDiagnosticRoyalShop,
+  type DiagnosticRoyalShop,
+} from "@/lib/royal-shop-readiness";
 
 type Sante = {
   status: StatutSante;
@@ -27,6 +31,18 @@ const LIBELLE_STATUT: Record<Sante["status"], string> = {
   hs: "Hors service",
 };
 
+const COULEUR_STATUT_ROYAL: Record<DiagnosticRoyalShop["status"], string> = {
+  ok: "vert",
+  degrade: "orange",
+  indisponible: "rouge",
+};
+
+const LIBELLE_STATUT_ROYAL: Record<DiagnosticRoyalShop["status"], string> = {
+  ok: "Opérationnelle",
+  degrade: "Dégradée",
+  indisponible: "Indisponible",
+};
+
 const COULEUR_SEVERITE: Record<Verification["severite"], string> = {
   bloquante: "rouge",
   a_surveiller: "orange",
@@ -36,9 +52,38 @@ const COULEUR_SEVERITE: Record<Verification["severite"], string> = {
 export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () => void }) {
   const [sante, setSante] = useState<Sante | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [royalShop, setRoyalShop] = useState<DiagnosticRoyalShop | null>(null);
+  const [erreurRoyalShop, setErreurRoyalShop] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
+  const [chargementRoyalShop, setChargementRoyalShop] = useState(false);
   const [derniere, setDerniere] = useState<Date | null>(null);
   const controleur = useRef<AbortController | null>(null);
+
+  const sonderRoyalShop = useCallback(async (signal: AbortSignal) => {
+    setChargementRoyalShop(true);
+    setErreurRoyalShop(null);
+    try {
+      const reponse = await fetch("/api/admin/agency/royal-shop/readiness", {
+        cache: "no-store",
+        signal,
+      });
+      const corps: unknown = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        const message = corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string"
+          ? corps.error
+          : "Le diagnostic Royal Shop est indisponible.";
+        throw new Error(message);
+      }
+      const diagnostic = lireReponseDiagnosticRoyalShop(corps);
+      if (!diagnostic) throw new Error("Le diagnostic Royal Shop a renvoyé une réponse invalide.");
+      setRoyalShop(diagnostic);
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      setErreurRoyalShop(e instanceof Error ? e.message : "Le diagnostic Royal Shop est indisponible.");
+    } finally {
+      if (!signal.aborted) setChargementRoyalShop(false);
+    }
+  }, []);
 
   const sonder = useCallback(async () => {
     controleur.current?.abort();
@@ -46,6 +91,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
     controleur.current = c;
     setChargement(true);
     setErreur(null);
+    void sonderRoyalShop(c.signal);
     try {
       const reponse = await fetch("/api/health", { cache: "no-store", signal: c.signal });
       const corps = await reponse.json().catch(() => null);
@@ -67,7 +113,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
     } finally {
       setChargement(false);
     }
-  }, []);
+  }, [sonderRoyalShop]);
 
   useEffect(() => {
     let actif = true;
@@ -109,9 +155,9 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
             type="button"
             className="button-secondary"
             onClick={() => void sonder()}
-            disabled={chargement}
-            aria-busy={chargement}>
-            {chargement ? "Sonde en cours…" : "Resonder"}
+            disabled={chargement || chargementRoyalShop}
+            aria-busy={chargement || chargementRoyalShop}>
+            {chargement || chargementRoyalShop ? "Sonde en cours…" : "Resonder"}
           </button>
         </div>
       </div>
@@ -161,6 +207,54 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
           )}
         </>
       )}
+
+      <section aria-labelledby="titre-royal-shop">
+        <div className={styles.entete}>
+          <div>
+            <p className="eyebrow">BOUTIQUE CLIENT</p>
+            <h3 id="titre-royal-shop">Royal Shop</h3>
+          </div>
+          {royalShop && (
+            <span className={`${styles.badge} ${styles["badge_" + COULEUR_STATUT_ROYAL[royalShop.status]]}`}>
+              {LIBELLE_STATUT_ROYAL[royalShop.status]}
+            </span>
+          )}
+        </div>
+
+        {erreurRoyalShop && (
+          <p className={styles.erreur} role="alert">
+            Échec du dernier contrôle Royal Shop : {erreurRoyalShop}
+          </p>
+        )}
+        {royalShop && (
+          <>
+            <div className={styles.resume}>
+              <p className={styles.resumeTexte}>{royalShop.resume}</p>
+              <span className={styles.duree}>{royalShop.duree_ms} ms</span>
+            </div>
+            {royalShop.controles.length > 0 && (
+              <ul className={styles.controles} aria-label="Contrôles Royal Shop">
+                {royalShop.controles.map((controle) => (
+                  <li key={controle.nom} className={styles.controle}>
+                    <span
+                      className={`${styles.pastille} ${styles["pastille_" + (controle.ok ? "vert" : "orange")]}`}
+                      aria-hidden="true"
+                    />
+                    <div className={styles.controleCorps}>
+                      <strong>{controle.nom}</strong>
+                      <span className={styles.detail}>{controle.detail}</span>
+                    </div>
+                    <span className={styles.etat}>{controle.ok ? "OK" : "À corriger"}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        {chargementRoyalShop && !royalShop && (
+          <p className={styles.chargement} role="status">Vérification de Royal Shop en cours…</p>
+        )}
+      </section>
 
       {chargement && !sante && <p className={styles.chargement} role="status">Sonde de la plateforme en cours…</p>}
     </section>
