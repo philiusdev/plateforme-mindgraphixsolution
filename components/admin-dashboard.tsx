@@ -1,6 +1,6 @@
 "use client";
 
-import { ChargementConsole, Confirmation, useToast } from "@/components/ui";
+import { Confirmation, Squelette, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1303,13 +1303,8 @@ export function AdminDashboard() {
   if (!dashboard) {
     if (charge && !expiree) {
       return (
-        <main className="auth-shell" id="contenu" aria-busy="true" style={{ padding: 0 }}>
-          <ChargementConsole
-            variante="plein"
-            titre="Chargement du centre de contrôle"
-            description="Nous préparons les données de votre plateforme."
-            detail="MindGraphixSolution · Espace privé"
-          />
+        <main id="contenu" aria-busy="true">
+          <Squelette lignes={8} colonnes={5} />
         </main>
       );
     }
@@ -1578,12 +1573,7 @@ export function AdminDashboard() {
 
       {ongletEnAttente && (
         <PanneauOnglet id={onglet} occupe>
-          <ChargementConsole
-            variante="panneau"
-            titre={`Chargement de « ${libelleOnglet} »`}
-            description="Les données de cette section arrivent. Le reste de la console reste disponible."
-            detail="Lecture sécurisée"
-          />
+          <Squelette lignes={6} colonnes={5} />
         </PanneauOnglet>
       )}
 
