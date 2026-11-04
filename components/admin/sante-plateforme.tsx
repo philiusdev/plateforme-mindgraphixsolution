@@ -77,12 +77,14 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
   const [rechercheSites, setRechercheSites] = useState("");
   const [typeFiltre, setTypeFiltre] = useState<TypeFiltreSite>("tous");
   const [statutFiltre, setStatutFiltre] = useState<StatutFiltreSite>("tous");
+  const [siteRecontrole, setSiteRecontrole] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
   const [chargementSites, setChargementSites] = useState(false);
   const [derniere, setDerniere] = useState<Date | null>(null);
   const [derniereSondeSites, setDerniereSondeSites] = useState<Date | null>(null);
   const controleurPlateforme = useRef<AbortController | null>(null);
   const controleurSites = useRef<AbortController | null>(null);
+  const controleurSiteUnique = useRef<AbortController | null>(null);
 
   const sonderSites = useCallback(async (signal: AbortSignal, page: number) => {
     setChargementSites(true);
@@ -167,6 +169,8 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
   const sonder = useCallback(() => {
     controleurPlateforme.current?.abort();
     controleurSites.current?.abort();
+    controleurSiteUnique.current?.abort();
+    setSiteRecontrole(null);
     const plateforme = new AbortController();
     const sites = new AbortController();
     controleurPlateforme.current = plateforme;
@@ -175,12 +179,49 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
     void sonderSites(sites.signal, pageSites);
   }, [sonderPlateforme, sonderSites, pageSites]);
 
+  const recontrolerSite = useCallback(async (siteId: string) => {
+    controleurSiteUnique.current?.abort();
+    const controller = new AbortController();
+    controleurSiteUnique.current = controller;
+    setSiteRecontrole(siteId);
+    setErreurDiagnosticsSites(null);
+    try {
+      const reponse = await fetch(`/api/admin/sites/readiness?site_id=${encodeURIComponent(siteId)}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const corps: unknown = await reponse.json().catch(() => null);
+      if (!reponse.ok || !corps || typeof corps !== "object" || !("diagnostics" in corps) ||
+        !Array.isArray(corps.diagnostics) || corps.diagnostics.length !== 1) {
+        const message = corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string"
+          ? corps.error
+          : "Le contrôle ciblé du site a échoué.";
+        throw new Error(message);
+      }
+      const diagnostic = corps.diagnostics[0] as DiagnosticSite;
+      setDiagnosticsSites((precedent) => precedent
+        ? {
+          ...precedent,
+          diagnostics: precedent.diagnostics.map((site) => site.site_id === siteId ? diagnostic : site),
+        }
+        : precedent);
+      setDerniereSondeSites(new Date());
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      setErreurDiagnosticsSites(e instanceof Error ? e.message : "Le contrôle ciblé du site a échoué.");
+    } finally {
+      if (!controller.signal.aborted) setSiteRecontrole(null);
+    }
+  }, []);
+
   useEffect(() => {
     const intervalle = window.setInterval(() => {
       if (document.visibilityState === "visible") sonder();
     }, 5 * 60 * 1000);
     return () => window.clearInterval(intervalle);
   }, [sonder]);
+
+  useEffect(() => () => controleurSiteUnique.current?.abort(), []);
 
   const diagnostics = diagnosticsSites?.diagnostics ?? [];
   const rechercheNormalisee = rechercheSites.trim().toLocaleLowerCase("fr-FR");
@@ -199,6 +240,31 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
     },
     { ok: 0, degrade: 0, indisponible: 0, inconnu: 0 },
   );
+  const exporterCsv = useCallback(() => {
+    const cellule = (value: string) => {
+      const sur = /^[\t\r ]*[=+\-@]/.test(value) ? `'${value}` : value;
+      return `"${sur.replaceAll('"', '""')}"`;
+    };
+    const lignes = [
+      ["Site", "Type", "Statut", "URL", "Durée (ms)", "Contrôles"],
+      ...diagnosticsFiltres.map((site) => [
+        site.nom,
+        site.type,
+        LIBELLE_STATUT_SITE[site.status],
+        site.url ?? "",
+        String(site.duree_ms),
+        site.controles.map((controle) => `${controle.nom}: ${controle.detail}`).join(" | "),
+      ]),
+    ];
+    const contenu = `\uFEFF${lignes.map((ligne) => ligne.map(cellule).join(";")).join("\r\n")}`;
+    const blob = new Blob([contenu], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const lien = document.createElement("a");
+    lien.href = url;
+    lien.download = `diagnostic-sites-page-${pageSites + 1}.csv`;
+    lien.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  }, [diagnosticsFiltres, pageSites]);
 
   return (
     <section className={styles.panneau} aria-labelledby="titre-sante">
@@ -349,6 +415,15 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
                 </select>
               </label>
             </div>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={exporterCsv}
+                disabled={diagnosticsFiltres.length === 0}>
+                Exporter la sélection en CSV
+              </button>
+            </div>
           </>
         )}
         {diagnosticsSites && diagnosticsSites.diagnostics.length > 0 && (
@@ -372,6 +447,14 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
                           Ouvrir le site ↗
                         </a>
                       )}
+                      <button
+                        type="button"
+                        className={styles.actionSite}
+                        onClick={() => void recontrolerSite(site.site_id)}
+                        disabled={chargementSites || siteRecontrole !== null}
+                        aria-busy={siteRecontrole === site.site_id}>
+                        {siteRecontrole === site.site_id ? "Contrôle en cours…" : "Recontrôler ce site"}
+                      </button>
                       {site.controles.map((controle) => (
                         <span className={styles.detail} key={controle.nom}>
                           {controle.ok === null ? "Info" : controle.ok ? "OK" : "À corriger"} · {controle.nom} : {controle.detail}

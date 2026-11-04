@@ -135,15 +135,24 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const offsetParam = Number(url.searchParams.get("offset") ?? 0);
+  const siteId = url.searchParams.get("site_id");
+  if (siteId && !/^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(siteId)) {
+    return NextResponse.json(
+      { error: "L’identifiant du site est invalide." },
+      { status: 400, headers: ENTETES_PRIVEES },
+    );
+  }
+  const offsetParam = Number(siteId ? 0 : url.searchParams.get("offset") ?? 0);
   const offset = Number.isSafeInteger(offsetParam) && offsetParam >= 0 ? Math.min(offsetParam, 100_000) : 0;
   const admin = getAdminClient();
-  const { data, error, count } = await admin
+  let requete = admin
     .from("sites")
     .select("id,name,url,site_type", { count: "exact" })
-    .is("archived_at", null)
+    .is("archived_at", null);
+  if (siteId) requete = requete.eq("id", siteId);
+  const { data, error, count } = await requete
     .order("name", { ascending: true })
-    .range(offset, offset + TAILLE_PAGE - 1);
+    .range(offset, offset + (siteId ? 0 : TAILLE_PAGE - 1));
 
   if (error || !data) {
     console.error("[mgs-admin-sante] Lecture des sites active impossible.", error?.message);
@@ -167,7 +176,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     total: count ?? 0,
     offset,
-    limit: TAILLE_PAGE,
+    limit: siteId ? 1 : TAILLE_PAGE,
     diagnostics,
   }, { headers: ENTETES_PRIVEES });
 }

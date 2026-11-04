@@ -13,5 +13,19 @@ test("le centre de contrôle utilise le diagnostic universel, filtre et actualis
   assert.match(dashboard, /setStatutFiltre\("indisponible"\)/);
   assert.match(dashboard, /document\.visibilityState === "visible"/);
   assert.match(dashboard, /Ouvrir le site/);
+  assert.match(dashboard, /recontrolerSite\(site\.site_id\)/);
+  assert.match(dashboard, /Exporter la sélection en CSV/);
+  assert.ok(dashboard.includes("const sur = /^[\\t\\r ]*[=+\\-@]/.test(value)"));
   assert.doesNotMatch(dashboard, /royal-shop\/readiness|Royal Shop/);
+});
+
+test("la route de santé accepte un recontrôle unitaire avec un identifiant borné", async () => {
+  const route = await readFile(
+    new URL("../app/api/admin/sites/readiness/route.ts", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(route, /searchParams\.get\("site_id"\)/);
+  assert.match(route, /requete = requete\.eq\("id", siteId\)/);
+  assert.match(route, /L’identifiant du site est invalide/);
 });
