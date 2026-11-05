@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 
-import { Drawer } from "@/components/ui";
+import { ChargementConsole, Drawer } from "@/components/ui";
 
 import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-agency-requests.module.css";
@@ -148,7 +148,13 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
               {chargement ? "Actualisation…" : "Actualiser"}
             </button>
           </div>
-          {chargement && <p className="muted" role="status">Chargement des messages…</p>}
+          {chargement && (
+            <ChargementConsole
+              variante="ligne"
+              titre="Chargement des messages"
+              description="Lecture de la conversation et des pièces jointes…"
+            />
+          )}
           {erreur && (
             <p className="notice warning" role="alert">
               {erreur}

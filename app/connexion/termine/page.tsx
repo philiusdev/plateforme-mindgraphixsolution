@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 import { AdminLoginSecurityForm } from "@/components/admin-login-security-form";
+import { ChargementConsole } from "@/components/ui/chargement-console";
 
 /**
  * Point d'arrivee du lien de connexion administrateur.
@@ -158,9 +159,11 @@ export default function Page() {
         </p>
         <section className="auth-card">
           <h1>Ouverture de l’espace</h1>
-          <p className="muted" role="status">
-            {message}
-          </p>
+          <ChargementConsole
+            variante="ligne"
+            titre="Connexion sécurisée"
+            description={message}
+          />
           <div className="actions">
             <a className="button-secondary" href="/connexion">Revenir à la connexion</a>
           </div>

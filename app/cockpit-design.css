@@ -185,7 +185,7 @@ main.chargement-route,
   background-color: #05080b;
   background-image:
     radial-gradient(ellipse 60% 50% at 78% 4%, color-mix(in srgb, var(--hud-cyan) 10%, transparent), transparent 58%),
-    radial-gradient(ellipse 50% 42% at 14% 100%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%),
+    radial-gradient(ellipse 50% 42% at 14% 100%, color-mix(in srgb, var(--hud-cyan) 8%, transparent), transparent 60%),
     radial-gradient(circle 1px at 18px 26px, var(--hud-etoile) 45%, transparent 46%),
     radial-gradient(circle 1px at 132px 88px, var(--hud-etoile-cyan) 45%, transparent 46%),
     linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 4%, transparent) 1px, transparent 1px),
@@ -244,14 +244,112 @@ main.chargement-route::after {
   pointer-events: none;
 }
 
+main.auth-shell,
+main.chargement-route,
+.auth-transition {
+  /* La connexion est un poste de veille, pas une action de marque : elle
+     reprend le cyan HUD de bout en bout. L'orange reste l'accent de la
+     console, jamais celui de l'authentification. */
+  --primary: var(--hud-cyan);
+  --primary-vif: var(--hud-cyan-vif);
+  --primary-profond: var(--hud-cyan-profond);
+  --sur-accent: #041117;
+  --halo-page: transparent;
+}
+
+[data-theme="light"] main.auth-shell,
+[data-theme="light"] main.chargement-route,
+[data-theme="light"] .auth-transition {
+  --sur-accent: #ffffff;
+}
+
+main.auth-shell {
+  color: var(--ink);
+}
+
 main.auth-shell .auth-marque {
+  color: var(--ink);
   font-family: var(--font-mono);
   letter-spacing: 0.18em;
 }
 
+main.auth-shell .auth-card h1 {
+  color: var(--ink);
+}
+
+main.auth-shell .auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) {
+  color: var(--muted);
+}
+
+main.auth-shell .auth-card .auth-titre {
+  color: var(--hud-cyan);
+}
+
+main.auth-shell .auth-card .text-button {
+  color: var(--hud-cyan);
+}
+
+main.auth-shell .auth-card .text-button:hover:not(:disabled) {
+  color: var(--hud-cyan-vif);
+}
+
+main.auth-shell .notice {
+  border-left-color: var(--hud-cyan);
+  background: color-mix(in srgb, var(--hud-cyan) 7%, var(--surface-2));
+  color: var(--ink-doux);
+}
+
+main.auth-shell .notice.warning {
+  border-left-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  color: var(--warning);
+}
+
+main.auth-shell .auth-card .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger) {
+  border-color: color-mix(in srgb, var(--hud-cyan) 55%, var(--line-fort));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #ffffff 12%, transparent), transparent 62%),
+    var(--hud-cyan);
+  color: var(--sur-accent);
+  box-shadow:
+    0 10px 30px -18px color-mix(in srgb, var(--hud-cyan) 78%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 20%, transparent);
+}
+
+main.auth-shell .auth-card .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled) {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #ffffff 16%, transparent), transparent 62%),
+    var(--hud-cyan-vif);
+  color: var(--sur-accent);
+  filter: brightness(1.03);
+}
+
+main.auth-shell .auth-card .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled) {
+  transform: translateY(1px) scale(0.995);
+}
+
+main.auth-shell :focus-visible {
+  outline-color: var(--hud-cyan);
+}
+
+main.auth-shell ::selection {
+  background: var(--hud-cyan);
+  color: var(--sur-accent);
+}
+
 main.auth-shell .auth-marque img {
   animation: hud-flotte 7s ease-in-out infinite;
-  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--hud-cyan) 34%, transparent));
+  /* Le fichier de marque est orange : sur l'ecran d'authentification, il est
+     ramene au cyan du poste pour qu'aucun accent chaud ne subsiste. */
+  filter:
+    hue-rotate(168deg) saturate(1.25) brightness(1.05)
+    drop-shadow(0 0 16px color-mix(in srgb, var(--hud-cyan) 34%, transparent));
+}
+
+[data-theme="light"] main.auth-shell .auth-marque img {
+  filter:
+    hue-rotate(168deg) saturate(1.35) brightness(0.82)
+    drop-shadow(0 0 14px color-mix(in srgb, var(--hud-cyan) 26%, transparent));
 }
 
 main.auth-shell .auth-card {
@@ -1153,16 +1251,6 @@ main.dashboard .ui-vide-icone {
   filter: drop-shadow(0 0 10px var(--hud-lueur-forte));
 }
 
-main.dashboard .ui-squelette-cellule {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--hud-cyan) 5%, var(--surface-2)) 0%,
-    color-mix(in srgb, var(--hud-cyan) 14%, var(--surface-3)) 45%,
-    color-mix(in srgb, var(--hud-cyan) 5%, var(--surface-2)) 90%
-  );
-  background-size: 220% 100%;
-}
-
 /* --------------------------------------------------------------------------
    Dialogue, tiroir, palette, menus : la verre de cockpit.
    -------------------------------------------------------------------------- */
@@ -1309,8 +1397,21 @@ body [class*="_compteur"] {
   background: color-mix(in srgb, var(--hud-cyan) 14%, var(--surface-3));
 }
 
+.ui-chargement--ligne {
+  border-color: var(--hud-file);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 5%, transparent), transparent 55%),
+    var(--surface);
+}
+
+.ui-chargement--mini .ui-chargement-titre {
+  color: var(--hud-cyan);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
 .ui-chargement-barre > span {
-  background: linear-gradient(90deg, var(--hud-cyan-profond), var(--hud-cyan-vif), var(--primary));
+  background: linear-gradient(90deg, var(--hud-cyan-profond), var(--hud-cyan-vif), var(--hud-cyan));
   box-shadow: 0 0 14px color-mix(in srgb, var(--hud-cyan) 62%, transparent);
 }
 

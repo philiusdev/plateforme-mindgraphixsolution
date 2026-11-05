@@ -9,6 +9,7 @@ import {
 } from "@/lib/admin-step-up-partage";
 
 import styles from "./reauthentification.module.css";
+import { CodeSegmente } from "./code-segmente";
 
 /**
  * Code de sécurité ou confirmation renforcée demandés par les routes mutantes.
@@ -440,98 +441,52 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               MGS · AUTHORIZATION TERMINAL
             </span>
             <span className={styles.compteur}>{phrase.length}<span>/8</span></span>
-            {!creer && (
-              <button
-                type="button"
-                className={styles.boutonTerminal}
-                aria-pressed={codeVisible}
-                onClick={() => setCodeVisible((visible) => !visible)}>
-                {codeVisible ? "Masquer" : "Afficher"}
-              </button>
-            )}
+            <button
+              type="button"
+              className={styles.boutonTerminal}
+              aria-pressed={codeVisible}
+              onClick={() => setCodeVisible((visible) => !visible)}>
+              {codeVisible ? "Masquer" : "Afficher"}
+            </button>
           </div>
-          <label className={styles.ecranCases}>
-            {Array.from({ length: 8 }, (_, index) => (
-              <span key={index} aria-hidden="true">
-                {phrase[index] ? codeVisible ? phrase[index] : "●" : "·"}
-              </span>
-            ))}
-            {!creer && (
-              <input
-                ref={champPrincipal}
-                className={styles.saisieTerminal}
-                type={codeVisible ? "text" : "password"}
-                inputMode="text"
-                pattern="[\x21-\x7e]{8}"
-                autoComplete="off"
-                maxLength={8}
-                aria-label="Saisissez votre code dans les huit cases du terminal"
-                required
-                value={phrase}
-                onChange={(evenement) => setPhrase(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
-              />
-            )}
-          </label>
-          {!creer && (
-            <p className={styles.terminalAide}>Cliquez dans les cases ci-dessus et tapez votre code</p>
-          )}
+          <CodeSegmente
+            valeur={phrase}
+            onChange={setPhrase}
+            label="Saisissez votre code personnel dans les huit cases du terminal"
+            aideId={creer ? "phrase-securite-hint" : "phrase-securite-hint"}
+            autoComplete="off"
+            inputRef={champPrincipal}
+            masque={!codeVisible}
+          />
+          <p className={styles.terminalAide} id="phrase-securite-hint">
+            {creer
+              ? "Cliquez dans les cases et composez votre code, puis confirmez-le"
+              : "Cliquez dans les cases ci-dessus et tapez votre code"}
+          </p>
           <div className={styles.ecranPied}>
             <span className={styles.indicateurSecurite} />
             <span>{phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
           </div>
         </div>
         {modifier && (
-          <label className={styles.champ}>
-            <span>Code actuel (8 caractères)</span>
-            <input
-              type={codeVisible ? "text" : "password"}
-              inputMode="text"
-              pattern="[\x21-\x7e]{8}"
-              autoComplete="off"
-              maxLength={8}
-              required
-              value={anciennePhrase}
-              onChange={(evenement) => setAnciennePhrase(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
-            />
-          </label>
-        )}
-        {creer ? <label className={styles.champ}>
-          <span className={styles.champEntete}>
-            Nouveau code personnel (8 caractères)
-            <button
-              type="button"
-              className={styles.boutonVisibilite}
-              aria-pressed={codeVisible}
-              onClick={() => setCodeVisible((visible) => !visible)}>
-              {codeVisible ? "Masquer" : "Afficher"}
-            </button>
-          </span>
-          <input
-            ref={champPrincipal}
-            type={codeVisible ? "text" : "password"}
-            inputMode="text"
-            pattern="[\x21-\x7e]{8}"
+          <CodeSegmente
+            legende="Code actuel (8 caractères)"
+            label="Code actuel de huit caractères"
+            valeur={anciennePhrase}
+            onChange={setAnciennePhrase}
             autoComplete="off"
-            maxLength={8}
-            required
-            value={phrase}
-            onChange={(evenement) => setPhrase(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
+            masque={!codeVisible}
           />
-        </label> : null}
+        )}
         {creer && (
-          <label className={styles.champ}>
-            <span>Confirmer le code (8 caractères)</span>
-            <input
-              type={codeVisible ? "text" : "password"}
-              inputMode="text"
-              pattern="[\x21-\x7e]{8}"
-              autoComplete="off"
-              maxLength={8}
-              required
-              value={confirmation}
-              onChange={(evenement) => setConfirmation(evenement.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
-            />
-          </label>
+          <CodeSegmente
+            legende="Confirmer le code (8 caractères)"
+            label="Confirmation du code personnel"
+            valeur={confirmation}
+            onChange={setConfirmation}
+            autoComplete="off"
+            masque={!codeVisible}
+          />
         )}
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         <div className={styles.actions}>

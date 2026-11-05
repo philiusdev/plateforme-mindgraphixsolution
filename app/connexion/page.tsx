@@ -2,6 +2,7 @@ import Image from "next/image";
 import { Suspense } from "react";
 
 import { AdminLoginForm } from "@/components/admin-login-form";
+import { ChargementConsole } from "@/components/ui/chargement-console";
 
 export const metadata = {
   title: "MGS Center | Mind Graphix Solution",
@@ -19,7 +20,14 @@ export default function Page() {
         </p>
         <section className="auth-card">
           <h1>MGS Center</h1>
-          <Suspense fallback={<p className="muted">Chargement…</p>}>
+          <Suspense
+            fallback={
+              <ChargementConsole
+                variante="compact"
+                titre="Préparation du poste de connexion"
+                description="Vérification du lien sécurisé…"
+              />
+            }>
             <AdminLoginForm />
           </Suspense>
         </section>

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ChargementConsole } from "@/components/ui";
+
 import styles from "./menu-compte.module.css";
 
 /**
@@ -118,10 +120,11 @@ export function MenuCompte({
             <small>Connecté en tant que</small>
             <span>{email}</span>
           </p>
-          <p className={styles.etatCode} aria-live="polite">
-            {etatCode === "chargement"
-              ? "Vérification du code de sécurité…"
-              : etatCode === "personnel"
+          {etatCode === "chargement" ? (
+            <ChargementConsole variante="mini" titre="Vérification du code de sécurité" />
+          ) : (
+            <p className={styles.etatCode} aria-live="polite">
+              {etatCode === "personnel"
                 ? "Votre code personnel est configuré"
                 : etatCode === "personnel_maitre"
                   ? "Votre code personnel et le code maître de Philippe sont acceptés"
@@ -130,7 +133,8 @@ export function MenuCompte({
                 : etatCode === "a_configurer"
                   ? "Code de sécurité personnel à configurer"
                   : erreurCode}
-          </p>
+            </p>
+          )}
           {etatCode === "erreur" ? (
             <button className={styles.actionCompte} type="button" onClick={() => setOuvert(false)}>
               Fermer et réessayer

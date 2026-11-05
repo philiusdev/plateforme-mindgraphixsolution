@@ -1,0 +1,145 @@
+/* Saisie segmentee des codes courts.
+   Huit cases lisent comme un clavier de terminal, un seul champ porte la
+   valeur. Le cyan ne sert qu'a l'etat actif et aux bordures ; le texte saisi
+   reste a fort contraste. */
+
+.champ {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  color: var(--muted);
+  cursor: text;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.legende {
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cases {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: clamp(4px, 1.2vw, 7px);
+  width: 100%;
+}
+
+.cases > span {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 52px;
+  border: 1px solid color-mix(in srgb, var(--hud-cyan) 30%, var(--line-fort));
+  border-radius: 7px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 5%, transparent), transparent 72%),
+    var(--surface-2);
+  color: var(--ink);
+  font: 700 clamp(16px, 4vw, 21px) / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color var(--hud-duree) var(--hud-ease),
+    background var(--hud-duree) var(--hud-ease),
+    box-shadow var(--hud-duree) var(--hud-ease),
+    color var(--hud-duree) var(--hud-ease);
+}
+
+.cases > span[data-etat="remplie"] {
+  border-color: color-mix(in srgb, var(--hud-cyan) 56%, var(--line-fort));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 12%, transparent), transparent 74%),
+    var(--surface-2);
+  color: var(--hud-cyan-vif);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--hud-cyan) 55%, transparent);
+}
+
+.cases > span[data-etat="suivante"] {
+  border-color: color-mix(in srgb, var(--hud-cyan) 62%, var(--line-fort));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--hud-cyan) 26%, transparent),
+    0 0 20px -12px var(--hud-cyan);
+}
+
+.champ:focus-within .cases > span {
+  border-color: color-mix(in srgb, var(--hud-cyan) 48%, var(--line-fort));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 8%, transparent), transparent 74%),
+    var(--surface-2);
+}
+
+.champ:focus-within .cases > span[data-etat="suivante"] {
+  border-color: var(--hud-cyan);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--hud-cyan) 20%, transparent),
+    0 0 24px -10px var(--hud-cyan);
+}
+
+.champ[data-desactive="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Le champ porte la valeur et le focus ; il est superpose aux cases pour que
+   le clic, le collage et le clavier mobile restent ceux d'une saisie normale.
+   Les declarations `!important` tiennent tete aux regles globales des champs,
+   qui peindraient sinon un rectangle visible sur cette zone. */
+.champ > .saisie {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 7px;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: transparent;
+  caret-color: transparent;
+  font: 700 17px / 1 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-align: center;
+  -webkit-text-fill-color: transparent;
+  cursor: text;
+  opacity: 0.01;
+}
+
+.champ > .saisie:focus,
+.champ > .saisie:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.champ[data-desactive="true"] > .saisie {
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .champ {
+    gap: 5px;
+  }
+
+  .cases {
+    gap: 4px;
+  }
+
+  .cases > span {
+    min-height: 44px;
+    border-radius: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cases > span {
+    transition: none;
+  }
+}

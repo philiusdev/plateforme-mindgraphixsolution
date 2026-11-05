@@ -236,7 +236,9 @@
   display: flex;
   align-items: center;
   gap: 18px;
+  height: 60px;
   min-height: 60px;
+  flex: 0 0 60px;
   padding: 0 28px;
 }
 
@@ -938,6 +940,9 @@
 
 @media (max-width: 1180px) {
   .topbar {
+    height: auto;
+    min-height: 60px;
+    flex-basis: auto;
     gap: 14px;
     padding-inline: 20px;
   }
@@ -1676,6 +1681,17 @@
 .champBranche input[type="search"]:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* Le voile de l'entete cree un bloc conteneur pour ses enfants en
+   `position: fixed` : les menus du compte, des options et des notifications
+   se placeraient alors par rapport a l'entete et non au viewport, donc hors
+   de l'ecran sur mobile. On rend le fond opaque et on retire le filtre. */
+@media (max-width: 760px) {
+  .enteteConsole {
+    background: var(--fond);
+    backdrop-filter: none;
+  }
 }
 
 @media (max-width: 760px) {

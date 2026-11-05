@@ -17,7 +17,7 @@
  * confirmation de l'ecran, et il disparait au profit de la primitive.
  */
 
-import { Badge, EtatVide, Squelette } from "@/components/ui";
+import { Badge, ChargementConsole, EtatVide, Squelette } from "@/components/ui";
 import { useEffect, useState } from "react";
 
 import { displayDate } from "./affichage";
@@ -276,7 +276,13 @@ export function PanneauAnnonces({
                   </button>
                 </p>
               ) : null}
-              {chargementSites ? <p className="muted" role="status">Chargement des sites…</p> : null}
+              {chargementSites ? (
+                <ChargementConsole
+                  variante="ligne"
+                  titre="Chargement des sites"
+                  description="Lecture du catalogue des espaces publiés…"
+                />
+              ) : null}
               {!chargementSites && !erreurSites ? (
                 <>
                   <p className="muted" role="status">
