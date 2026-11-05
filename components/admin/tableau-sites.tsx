@@ -281,25 +281,31 @@ export function PanneauSites({
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
 
   const dialogueEdition = useRef<HTMLDialogElement>(null);
+  const boutonMenuActif = useRef<HTMLButtonElement | null>(null);
+  const menuActionsActif = useRef<HTMLDivElement | null>(null);
 
   const fermerFiche = useCallback(() => setSiteFiche(null), []);
 
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const cible = event.target as HTMLElement | null;
-      if (!cible) return;
-      if (cible.closest(`.${styles.menuActionsDropdown}`) || cible.closest("[data-menu-site]")) return;
+    function handlePointerDownOutside(event: PointerEvent) {
+      const cible = event.target;
+      if (!(cible instanceof Node)) return;
+      if (menuActionsActif.current?.contains(cible) || boutonMenuActif.current?.contains(cible)) return;
+      boutonMenuActif.current = null;
+      menuActionsActif.current = null;
       setMenuOuvertId(null);
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("pointerdown", handlePointerDownOutside);
+    return () => document.removeEventListener("pointerdown", handlePointerDownOutside);
   }, []);
 
   useEffect(() => {
     if (!menuOuvertId) return;
     const fermer = (evenement: Event) => {
       const cible = evenement.target;
-      if (cible instanceof Element && cible.closest(`.${styles.menuActionsDropdown}`)) return;
+      if (cible instanceof Node && menuActionsActif.current?.contains(cible)) return;
+      boutonMenuActif.current = null;
+      menuActionsActif.current = null;
       setMenuOuvertId(null);
     };
     window.addEventListener("scroll", fermer, true);
@@ -473,15 +479,21 @@ export function PanneauSites({
 
   function basculerMenu(site: Site, evenement: { currentTarget: HTMLButtonElement }) {
     if (menuOuvertId === site.id) {
+      boutonMenuActif.current = null;
+      menuActionsActif.current = null;
       setMenuOuvertId(null);
       return;
     }
+    boutonMenuActif.current = evenement.currentTarget;
     const rect = evenement.currentTarget.getBoundingClientRect();
-    const largeur = 244;
+    const largeur = Math.min(244, window.innerWidth - 24);
     const hauteur = 460;
     const maxLeft = Math.max(12, window.innerWidth - largeur - 12);
     const left = Math.min(Math.max(12, rect.right - largeur), maxLeft);
-    const top = rect.bottom + hauteur > window.innerHeight ? Math.max(12, rect.top - hauteur - 6) : rect.bottom + 6;
+    const hauteurVisible = Math.min(hauteur, window.innerHeight - 24);
+    const top = rect.bottom + hauteurVisible > window.innerHeight
+      ? Math.max(12, rect.top - hauteurVisible - 6)
+      : rect.bottom + 6;
     setMenuPosition({ top, left });
     setMenuOuvertId(site.id);
   }
@@ -983,11 +995,13 @@ export function PanneauSites({
                               {peutModifierSites && (
                                 <button
                                   className={styles.boutonIcone}
+                                  ref={menuEstOuvert ? boutonMenuActif : undefined}
                                   type="button"
                                   data-menu-site={site.id}
                                   aria-label={`Actions pour ${site.name}`}
                                   aria-haspopup="menu"
                                   aria-expanded={menuEstOuvert}
+                                  aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
                                   onClick={(evenement) => basculerMenu(site, evenement)}>
                                   <Icone nom="more" taille={17} />
                                 </button>
@@ -998,6 +1012,8 @@ export function PanneauSites({
                               createPortal(
                               <div
                                 className={styles.menuActionsDropdown}
+                                id={`menu-actions-${site.id}`}
+                                ref={menuActionsActif}
                                 style={{ top: menuPosition.top, left: menuPosition.left }}
                                 role="menu"
                                 aria-label={`Actions pour ${site.name}`}>
