@@ -90,6 +90,9 @@ test("une branche refusee ramene l’editeur vers la branche principale", () => 
   assert.match(routeCode, /code: "BRANCHE_NON_CONSULTABLE"[\s\S]{0,100}default_branch: repository\.default_branch/);
   assert.match(editeur, /payload\.code === "BRANCHE_NON_CONSULTABLE"/);
   assert.match(editeur, /setBranche\(brancheParDefaut\)/);
+  assert.match(editeur, /function brancheDeveloppementValide\(siteId: string, branch: string\)/);
+  assert.match(editeur, /filter\(\(nom\) => brancheDeveloppementValide\(site\.id, nom\)\)/);
+  assert.match(ficheSite, /<EditeurCode\s+key=\{site\.id\}/);
 });
 
 test("la recherche rapide reste limitee aux fichiers visibles de la branche autorisee", () => {

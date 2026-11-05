@@ -313,13 +313,19 @@ export function PanneauSites({
       const rect = bouton.getBoundingClientRect();
       const largeur = Math.min(244, window.innerWidth - 24);
       const hauteurMenu = menuActionsActif.current?.getBoundingClientRect().height ?? 460;
+      const hauteurDisponible = Math.max(0, window.innerHeight - 24);
+      const hauteurBorne = Math.min(hauteurMenu, hauteurDisponible);
       const maxLeft = Math.max(12, window.innerWidth - largeur - 12);
       const left = Math.min(Math.max(12, rect.right - largeur), maxLeft);
-      const top = rect.bottom + hauteurMenu + 6 <= window.innerHeight
-        ? rect.bottom + 6
-        : Math.max(12, rect.top - hauteurMenu - 6);
+      const topSousBouton = rect.bottom + 6;
+      const topAuDessus = rect.top - hauteurBorne - 6;
+      const topChoisi = topSousBouton + hauteurBorne <= window.innerHeight - 12
+        ? topSousBouton
+        : topAuDessus;
+      const top = Math.max(12, Math.min(topChoisi, window.innerHeight - hauteurBorne - 12));
       setMenuPosition({ top, left });
     };
+    repositionner();
     window.addEventListener("scroll", repositionner, true);
     window.addEventListener("resize", repositionner);
     return () => {
