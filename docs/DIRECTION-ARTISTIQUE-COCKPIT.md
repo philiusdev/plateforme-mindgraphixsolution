@@ -246,8 +246,18 @@ npm run build
 
 Puis par audits CDP sur un serveur de développement :
 
+- balayage des 13 onglets (Vue d'ensemble, Sites, Boutiques, Accès clients,
+  Demandes et tickets, Facturation, Mon agence, Vitrine, Annonces, Activité
+  clients, Journal, Accès API, Accès plateforme) en thème sombre à 1440 et
+  390 px et en thème clair à 1440 px : chaque onglet s'ouvre, un seul panneau
+  est actif, aucun débordement de page et aucune erreur console ;
 - absence de débordement horizontal à 1440, 1281, 1024, 768, 390 et 320 px ;
 - télémétrie masquée à 1280 px sans débordement ;
+- bande d'onglets défilante à 390 px : les cibles restent lisibles et
+  atteignables sans réduire la taille du texte ;
+- contrôles d'accessibilité de base : aucun bouton, lien ou champ sans nom
+  accessible, aucun identifiant dupliqué, toutes les images ont un `alt`, un
+  seul `h1` par écran ;
 - thèmes clair et sombre ;
 - état `hors-ligne` : cadre rouge et balayage en pause ;
 - `prefers-reduced-motion` : radar, voyants, balayages et transitions coupés ;
