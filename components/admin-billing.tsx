@@ -831,6 +831,13 @@ export function AdminBillingPanel({
   const nomDe = (id: string) => espaces.find((e) => e.id === id)?.name ?? "Espace";
 
   const abonnements = billing.abonnements;
+  const espaceAbonnementUnique =
+    new Set(abonnements.map((abonnement) => abonnement.tenant_id)).size === 1
+      ? abonnements[0]
+      : null;
+  const nomEspaceAbonnement = espaceAbonnementUnique
+    ? espaceAbonnementUnique.tenant?.name ?? nomDe(espaceAbonnementUnique.tenant_id)
+    : null;
   const actifs = abonnements.filter((a) => ACTIF.has(a.status));
   const enRetard = abonnements.filter((a) => EN_RETARD.has(a.status));
 
@@ -923,7 +930,11 @@ export function AdminBillingPanel({
       <article className="panel">
         <div className="panel-heading">
           <div>
-            <h2>Abonnements</h2>
+            <h2>
+              {rechercheEspace && nomEspaceAbonnement
+                ? `Abonnements · ${nomEspaceAbonnement}`
+                : "Abonnements"}
+            </h2>
             <p>
               Recherchez un espace dans le champ au-dessus pour consulter son abonnement.
               À l’échéance, le renouvellement émet une facture ; aucun prélèvement

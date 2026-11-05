@@ -24,53 +24,55 @@
      `<select>` ouvert s'affiche en blanc sur blanc. */
   color-scheme: dark;
 
-  /* Fonds neutres, du plus profond au plus eleve. */
-  --fond: #000000;
-  --surface: #0a0a0a;
-  --surface-2: #111111;
-  --surface-3: #1a1a1a;
+  /* Fonds neutres, du plus profond au plus eleve. Un charbon legerement
+     bleute, plutot que le noir pur : les cartes se detachent sans qu'un
+     filet ait a hurler, et les longues sessions fatiguent moins l'oeil. */
+  --fond: #060608;
+  --surface: #0b0b0e;
+  --surface-2: #111114;
+  --surface-3: #18181d;
 
-  /* ---------- Tokens "carte" style Vercel ---------- */
-  /* Fond des cartes : un cran plus clair que --surface pour detacher le
-     contenu sans casser l'obscurite du theme. */
-  --carte: #141414;
-  /* Bordure fine des cartes, visible sur fond sombre. */
-  --carte-border: #252525;
-  /* Ombre douce sous les cartes. */
-  --carte-ombre: 0 1px 0 rgba(255, 255, 255, 0.06) inset,
-                 0 12px 32px -14px rgba(0, 0, 0, 0.5);
-  /* Rayon des cartes, plus arrondi pour le look moderne. */
-  --carte-rayon: 10px;
+  /* ---------- Tokens "carte" ---------- */
+  /* Le fond des cartes est un cran au-dessus de la surface : c'est ce
+     contraste, pas une bordure epaisse, qui separe le contenu du fond. */
+  --carte: #0e0e11;
+  --carte-border: #2c2c34;
+  --carte-ombre: inset 0 1px 0 rgba(255, 255, 255, 0.035),
+                 0 18px 44px -28px rgba(0, 0, 0, 0.9);
+  --carte-rayon: 14px;
 
-  /* Texte : trois niveaux de gris, verifies sur le fond noir. */
-  --ink: #ededed;
-  --ink-doux: #a1a1a1;
-  --muted: #8f8f8f;
+  /* Texte : trois niveaux, verifies sur le charbon. */
+  --ink: #f4f4f5;
+  --ink-doux: #b8b8c0;
+  --muted: #92929c;
 
-  /* Filets — les memes que la vitrine */
-  --line: #1f1f1f;
-  --line-fort: #333333;
+  /* Filets */
+  --line: #1d1d22;
+  --line-fort: #35353d;
 
-  /* Accent orange de la console, avec un contraste blanc controle. */
+  /* Accent orange de la marque. Le libelle d'un aplat orange est en encre
+     sombre : c'est ce qui maintient le contraste au-dela de 4.5:1, la ou
+     un blanc sur orange restait autour de 3:1. */
   --primary: #e87924;
   --primary-vif: #ff963f;
-  --primary-profond: #bd5712;
-  --sur-accent: #ffffff;
+  --primary-profond: #9a3412;
+  --sur-accent: #190c02;
 
-  /* Accent d'information assorti a la console. */
-  --corail: #ffab66;
-  --info: #ffab66;
+  /* Accent d'information distinct de l'orange : un etat « information » ne
+     doit pas se confondre avec une alerte de marque. */
+  --corail: #fdba74;
+  --info: #8ab4ff;
 
   /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
      pastilles pleines. */
-  --success: #3fb950;
-  --warning: #d29922;
-  --danger: #f85149;
-  --danger-fonce: #ff7b72;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --danger-fonce: #fca5a5;
   --neutral: var(--ink-doux);
-  --sur-succes: #0a0a0a;
-  --sur-danger: #0a0a0a;
-  --sur-warning: #0a0a0a;
+  --sur-succes: #0b0b0e;
+  --sur-danger: #0b0b0e;
+  --sur-warning: #0b0b0e;
 
   /* Les deux lueurs decoratives du heros de la vitrine. Elles ne portent
      aucune information : elles donnent au fond sa profondeur. */
@@ -79,25 +81,31 @@
 
   /* Voile : assombrit le contenu derriere une superposition. En theme
      sombre, un voile clair eclairerait au lieu d'assombrir. */
-  --voile: rgba(0, 0, 0, 0.72);
+  --voile: rgba(3, 3, 4, 0.78);
+
+  /* Lueur de page : une seule tache chaude en haut du contenu, pour donner
+     de la profondeur au fond sans ajouter de decoration aux cartes. */
+  --halo-page: rgba(232, 121, 36, 0.075);
 
   /* Forme tactile, coherente avec le site vitrine */
-  --rayon: 6px;
-  --rayon-lg: 8px;
+  --rayon: 8px;
+  --rayon-lg: 12px;
   --puce: 999px;
   --cible-tactile: 44px;
-  --navigation-largeur: 240px;
+  --navigation-largeur: 252px;
   --espace-1: 4px;
   --espace-2: 8px;
   --espace-3: 12px;
   --espace-4: 16px;
   --espace-5: 24px;
+  --espace-6: 32px;
 
   /* Elevation et mouvement — ombres portees dans le noir, jamais du gris plat */
-  --ombre: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --ombre-forte: 0 20px 60px rgba(0, 0, 0, 0.55);
-  --lueur: 0 0 0 1px rgba(255, 145, 57, 0.35), 0 18px 50px -22px rgba(255, 145, 57, 0.26);
-  --transition: 200ms;
+  --ombre: 0 12px 32px -18px rgba(0, 0, 0, 0.72);
+  --ombre-forte: 0 28px 70px -32px rgba(0, 0, 0, 0.9);
+  --lueur: 0 0 0 1px color-mix(in srgb, var(--primary) 32%, transparent),
+           0 22px 54px -28px color-mix(in srgb, var(--primary) 34%, transparent);
+  --transition: 180ms;
   --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
 
   --largeur: 1200px;
@@ -109,41 +117,44 @@
   --font-mono: var(--police-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 }
 
-/* Thème clair : style Vercel */
+/* Thème clair : le meme systeme, eclaire. Les cartes restent blanches et le
+   fond prend un blanc casse tres legerement chaud, pour que la console ne
+   ressemble pas a une feuille de calcul. */
 [data-theme="light"] {
   color-scheme: light;
-  --fond: #fafafa;
+  --fond: #f6f6f3;
   --surface: #ffffff;
-  --surface-2: #f7f7f7;
-  --surface-3: #f0f0f0;
+  --surface-2: #f7f7f4;
+  --surface-3: #ecece6;
   --carte: #ffffff;
-  --carte-border: #e5e5e5;
-  --carte-ombre: 0px 1px 1px rgba(0, 0, 0, 0.02),
-                 0px 10px 40px -10px rgba(0, 0, 0, 0.08);
-  --carte-rayon: 12px;
-  --ink: #171717;
-  --ink-doux: #666666;
-  --muted: #6f6f6f;
-  --line: #ebebeb;
-  --line-fort: #d4d4d4;
-  --primary: #bd5712;
-  --primary-vif: #a9480b;
-  --primary-profond: #873a08;
+  --carte-border: #deded5;
+  --carte-ombre: 0 1px 2px rgba(24, 24, 18, 0.04),
+                 0 16px 36px -26px rgba(24, 24, 18, 0.22);
+  --carte-rayon: 14px;
+  --ink: #17171a;
+  --ink-doux: #505058;
+  --muted: #63636b;
+  --line: #ebebe5;
+  --line-fort: #d3d3cb;
+  --primary: #c2410c;
+  --primary-vif: #9a3412;
+  --primary-profond: #7c2d12;
   --sur-accent: #ffffff;
-  --corail: #bd5712;
-  --info: #bd5712;
-  --success: #067647;
-  --warning: #b54708;
-  --danger: #d92d20;
-  --danger-fonce: #b42318;
+  --corail: #c2410c;
+  --info: #1d4ed8;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #dc2626;
+  --danger-fonce: #b91c1c;
   --neutral: var(--ink-doux);
   --sur-succes: #ffffff;
   --sur-danger: #ffffff;
   --sur-warning: #ffffff;
-  --voile: rgba(0, 0, 0, 0.4);
-  --ombre: 0px 1px 1px rgba(0, 0, 0, 0.01), 0px 10px 40px -10px rgba(0, 0, 0, 0.08);
-  --ombre-forte: 0px 20px 60px -20px rgba(0, 0, 0, 0.12);
-  --lueur: 0 0 0 1px rgba(189, 87, 18, 0.16);
+  --voile: rgba(24, 24, 18, 0.42);
+  --halo-page: rgba(194, 65, 12, 0.05);
+  --ombre: 0 12px 30px -20px rgba(24, 24, 18, 0.28);
+  --ombre-forte: 0 28px 60px -30px rgba(24, 24, 18, 0.28);
+  --lueur: 0 0 0 1px rgba(194, 65, 12, 0.18);
 }
 
 [data-densite="compact"] {
@@ -171,13 +182,16 @@
 
 body {
   margin: 0;
-  background: var(--fond);
+  background:
+    radial-gradient(1100px 520px at 14% -8%, var(--halo-page), transparent 68%),
+    var(--fond);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss01";
 }
 
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -509,14 +523,19 @@ main.auth-shell {
 
 /* ---------- Ossature du tableau de bord ---------- */
 
+/* La coque occupe tout l'ecran : la navigation est une colonne pleine
+   hauteur, et la zone de contenu gere elle-meme ses marges. Une grille sans
+   gouttiere evite le liseré de fond qui separait la barre laterale du contenu
+   dans l'ancienne version. */
 .dashboard {
   display: grid;
   grid-template-columns: var(--navigation-largeur) minmax(0, 1fr);
-  max-width: 1600px;
+  max-width: none;
   min-width: 0;
-  gap: 24px;
-  padding: 24px;
-  background: var(--fond);
+  min-height: 100dvh;
+  gap: 0;
+  padding: 0;
+  background: transparent;
 }
 
 main.dashboard {
@@ -528,12 +547,11 @@ main.dashboard {
 
 .entete-console {
   min-width: 0;
-  padding-bottom: 8px;
+  padding-bottom: 0;
 }
 
 .entete-console--ombre {
-  box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--voile) 65%, transparent);
-  transition: box-shadow var(--transition) var(--ease);
+  box-shadow: none;
 }
 
 .topbar {
@@ -561,7 +579,7 @@ main.dashboard {
 
 /* ---------- Indicateurs ---------- */
 
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .metrics.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* Une rangee de mesures dont le nombre varie : deux, cinq ou davantage. */
 .metrics.auto { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
@@ -617,18 +635,19 @@ main.dashboard {
 .panneau:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: var(--rayon); }
 .panneau .panel-contenu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; padding: 4px 0 0; }
 
-/* Carte de base : fond --carte (un cran plus clair que surface), bordure
-   tres fine, ombre douce interieure. C'est le look "carte" de Vercel. */
+/* Carte de base : le fond `--carte`, un filet d'un cran plus clair et une
+   ombre tres basse. L'elevation se lit au contraste du fond, pas a l'epaisseur
+   de la bordure ; le survol ne fait que rechauffer le filet. */
 .panel {
   min-width: 0;
-  padding: 24px;
+  padding: 22px;
   border: 1px solid var(--carte-border);
-  border-radius: 12px;
-  background: radial-gradient(1200px 400px at 50% -10%, rgba(255,255,255,0.02), transparent), var(--carte);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset, 0 10px 30px -20px rgba(0,0,0,0.9);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
   transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
-.panel:hover { border-color: color-mix(in srgb, var(--primary) 28%, var(--carte-border)); box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset, 0 0 0 1px rgba(255,154,66,0.08), 0 20px 40px -30px rgba(255,154,66,0.18); }
+.panel:hover { border-color: color-mix(in srgb, var(--primary) 24%, var(--carte-border)); }
 
 .panel h2 {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -666,8 +685,15 @@ main.dashboard {
 .panel-subsection { display: grid; gap: 12px; min-width: 0; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--carte-border); }
 .panel-subsection:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 
-/* Une barre de recherche et de filtres posee dans un panneau. */
-.toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 14px; border: 1px solid var(--carte-border); border-radius: 12px; background: radial-gradient(800px 200px at 50% -10%, rgba(255,255,255,0.01), transparent), var(--carte); box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset; }
+/* Une barre de recherche et de filtres posee dans un panneau. Sa surface est
+   un cran sous la carte qui la porte : elle se lit comme un outil, pas comme
+   un second panneau. */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--carte-border); border-radius: calc(var(--carte-rayon) - 2px);
+  background: color-mix(in srgb, var(--surface-2) 58%, transparent);
+}
 .toolbar > * { min-width: 0; }
 
 /* ---------- Tableaux ---------- */
@@ -675,17 +701,21 @@ main.dashboard {
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--carte-border);
-  border-radius: 12px;
+  border-radius: var(--carte-rayon);
   background: var(--carte);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset;
 }
 table { width: 100%; border-collapse: collapse; text-align: left; }
-thead th { position: sticky; top: 0; background: color-mix(in srgb, var(--surface-2) 92%, transparent); z-index: 2; box-shadow: 0 1px 0 var(--carte-border); backdrop-filter: blur(6px); }
-th, td { padding: 10px 12px; border-bottom: 1px solid var(--carte-border); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-th { color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: color-mix(in srgb, var(--surface-2) 86%, var(--carte));
+  box-shadow: 0 1px 0 var(--carte-border);
+  backdrop-filter: blur(6px);
+}
+th, td { padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
 td strong { color: var(--ink); font-weight: 600; }
 tbody tr { transition: background 150ms ease; }
-tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 72%, transparent); }
+tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 52%, transparent); }
 tbody tr:last-child td { border-bottom: 0; }
 
 .ui-toast-region { position: fixed; right: 16px; bottom: 16px; z-index: 1000; width: min(360px, calc(100vw - 32px)); display: grid; gap: 8px; }
@@ -788,7 +818,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .switch input { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
 .switch input:disabled { cursor: not-allowed; opacity: 0.6; }
 
-.dashboard-footer { padding: 14px 0; color: var(--muted); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+.dashboard-footer { padding: 18px 0 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; letter-spacing: 0; text-transform: none; }
 .dashboard-footer a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .dashboard-footer a:hover { color: var(--primary-vif); }
 
@@ -1275,11 +1305,12 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 html { scroll-behavior: smooth; }
 
-/* ---------- Admin polish ---------- */
+/* ---------- Finitions de la console ---------- */
+
 .console-page > .panel,
 .console-page > article.panel {
   border-radius: var(--carte-rayon);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--carte) 98%, transparent) 0%, var(--carte) 100%);
+  background: var(--carte);
   border: 1px solid var(--carte-border);
   box-shadow: var(--carte-ombre);
 }
@@ -1287,7 +1318,7 @@ html { scroll-behavior: smooth; }
 .panel .panel-heading h2 {
   font-size: 16px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 .panel .panel-heading p {
@@ -1295,47 +1326,17 @@ html { scroll-behavior: smooth; }
   margin-top: 4px;
 }
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 14px;
-  border-radius: calc(var(--carte-rayon) - 2px);
-  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
-  border: 1px solid var(--carte-border);
-}
-
-/* Les onglets gardent le style Vercel defini plus haut (soulignement fin sous
-   l'onglet actif) : aucune surcharge en pilule ici, elle ecrasait la regle
-   `.tabs` de la section « Onglets » et faisait deux apparences pour le meme
-   composant. */
-
-.table-wrap {
-  border-radius: var(--carte-rayon);
-  border: 1px solid var(--carte-border);
-  background: var(--carte);
-  overflow: auto;
-}
-
-.table-wrap table {
-  width: 100%;
-  border-collapse: collapse;
-}
+/* Les onglets de filtre d'une liste (Tous, En service, Ne repond pas...) se
+   posent entre l'en-tete du panneau et la recherche, avec le meme filet. */
+.panel > .tabs { margin-bottom: 14px; }
 
 .table-wrap table th {
-  background: color-mix(in srgb, var(--surface-2) 65%, transparent);
-  color: var(--muted);
-  font-weight: 500;
-  font-size: 11.5px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--carte-border);
+  padding: 10px 14px;
   text-align: left;
 }
 
 .table-wrap table td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--carte-border);
+  padding: 12px 14px;
   vertical-align: middle;
 }
 
@@ -1360,10 +1361,6 @@ html { scroll-behavior: smooth; }
 
 .table-wrap table td a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-fort); text-underline-offset: 3px; }
 .table-wrap table td a:hover { color: var(--primary); text-decoration-color: var(--primary); }
-
-/* Les onglets de filtre d'une liste (Tous, En service, Ne repond pas...) se
-   posent entre l'en-tete du panneau et la recherche, avec le meme filet. */
-.panel > .tabs { margin-bottom: 14px; }
 
 .table-wrap table tr:hover td {
   background: color-mix(in srgb, var(--surface-2) 40%, transparent);

@@ -47,70 +47,114 @@
   min-width: 0;
 }
 
-/* La navigation est une colonne persistante sur ordinateur et devient la barre
-   basse unique sur mobile. Les vues existantes restent des onglets ARIA. */
+/* La navigation est une colonne pleine hauteur sur ordinateur et devient la
+   barre basse unique sur mobile. Les vues existantes restent des onglets ARIA.
+ *
+ * Elle n'est plus une carte flottante : elle touche les bords de la fenetre et
+ * se termine par le statut de session. Le contenu defile a l'interieur, la
+ * marque et le pied restent fixes, donc le repere ne bouge jamais. */
 .navigationConsole {
   position: sticky;
-  top: 24px;
-  display: grid;
-  align-content: start;
-  gap: 12px;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   grid-column: 1;
   min-width: 0;
-  max-height: calc(100dvh - 48px);
+  height: 100dvh;
+  overflow: hidden;
+  padding: 18px 12px 12px;
+  border-right: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--primary) 4%, transparent), transparent 240px),
+    var(--surface);
+}
+
+/* Seule cette zone defile : un grand nombre d'onglets ne doit pas emporter la
+   marque ni le statut hors de l'ecran. */
+.navigationScroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-height: 0;
   overflow-y: auto;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  padding-right: 2px;
   scrollbar-width: thin;
 }
 
 .marqueConsole {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   min-width: 0;
-  padding: 4px 6px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 2px 8px 16px;
 }
 
 .logoConsole {
-  width: 26px;
-  height: 28px;
+  width: 30px;
+  height: 32px;
   flex: none;
   object-fit: contain;
+  filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--primary) 24%, transparent));
 }
 
 .marqueConsole > div {
   display: grid;
+  gap: 1px;
   min-width: 0;
 }
 
 .marqueConsole strong {
   overflow: hidden;
   color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .marqueConsole span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .piedNavigation {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
-  padding: 10px 6px 2px;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 12px 10px 2px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
   text-transform: capitalize;
+}
+
+.piedNavigation > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-doux);
+}
+
+.piedNavigation > span:first-child::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 16%, transparent);
+  content: "";
+}
+
+.piedNavigation[data-etat="hors-ligne"] > span:first-child::before {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
 }
 
 .iconeOnglet {
@@ -123,16 +167,16 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.7;
-  opacity: 0.62;
-  transition: opacity var(--transition) var(--ease);
+  opacity: 0.7;
+  transition: opacity var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 
 .titreNavigation {
-  margin: 4px 6px 0;
+  margin: 0 10px 2px;
   color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
 }
 
@@ -156,13 +200,107 @@
 .etatAction {
   color: var(--muted);
   font-size: 11.5px;
+  white-space: nowrap;
 }
 
 .zoneConsole {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   grid-column: 2;
-  gap: var(--espace-5);
   min-width: 0;
+  min-height: 100dvh;
+}
+
+/* ---------- Bandeau superieur ---------- */
+
+/* Le bandeau colle en haut, mais ne prend pas de place dans l'axe vertical :
+   il se pose par-dessus le defilement avec un fond translucide. Le filet reste
+   la seule separation, jamais une ombre lourde. */
+.enteteConsole {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fond) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  transition: box-shadow var(--transition) var(--ease);
+}
+
+.enteteConsoleOmbre {
+  box-shadow: 0 18px 36px -30px rgba(0, 0, 0, 0.9);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 60px;
+  padding: 0 28px;
+}
+
+.filAriane {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.filMarque {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.filSep {
+  color: var(--line-fort);
+  font-size: 12px;
+}
+
+.filGroupe {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+}
+
+.filCourant {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+}
+
+.topbarRecherche {
+  display: flex;
+  flex: 1 1 240px;
+  justify-content: center;
+  min-width: 0;
+  max-width: 440px;
+  margin-inline: auto;
+}
+
+/* La zone de contenu garde ses propres marges : le bandeau et le pied
+   touchent les bords, le travail respire au milieu. */
+.contenuConsole {
+  display: grid;
+  align-content: start;
+  flex: 1 1 auto;
+  gap: 18px;
+  min-width: 0;
+  padding: 22px 28px 34px;
+}
+
+/* Un ecran d'onglet respire comme une page, pas comme une carte dans une
+   carte : le panneau racine n'ajoute ni fond ni filet. */
+.zoneConsole :global(.panneau .panel-contenu) {
+  gap: 18px;
 }
 
 .groupeOnglets {
@@ -178,7 +316,7 @@
 .navigationConsole :global(.tabs) {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   overflow: visible;
   padding: 0;
   border-bottom: none;
@@ -188,19 +326,19 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
-  min-height: 36px;
+  min-height: 34px;
   padding: 7px 10px;
   border: 0;
-  border-radius: 0;
-  border-right: 2px solid transparent;
+  border-radius: var(--rayon);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.2;
   text-align: left;
   background: transparent;
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 
 .navigationConsole :global(.tabs button:hover) {
@@ -209,52 +347,63 @@
 }
 
 .navigationConsole :global(.tabs button:hover) .iconeOnglet {
-  opacity: 0.9;
+  opacity: 0.95;
 }
 
 .navigationConsole :global(.tabs button.active) {
-  border-right-color: var(--primary);
   color: var(--ink);
   font-weight: 600;
-  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--primary);
 }
 
 .navigationConsole :global(.tabs button.active) .iconeOnglet {
+  color: var(--primary);
   opacity: 1;
 }
 
 .libelleGroupeOnglets {
-  padding: 5px 9px 3px;
+  padding: 12px 10px 4px;
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
 }
 
-/* L'heure de la derniere lecture se lit sous la recherche, comme l'etat de la
- * console ; les actions restent alignees sur le haut de la barre. */
+/* La bande de synchronisation : l'heure de lecture a gauche, les gestes de
+ * rafraichissement a droite. Elle se lit comme une barre d'etat, pas comme un
+ * second en-tete. */
 .etatActualisation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   color: var(--muted);
   font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.etatActualisation::before {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 14%, transparent);
+  content: "";
 }
 
 .barreOutils {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.colonneRecherche {
-  display: grid;
-  flex: 1 1 320px;
-  gap: 5px;
-  min-width: 0;
+  gap: 10px 18px;
+  min-height: 42px;
+  padding: 6px 28px 8px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
 }
 
 .actionsOutils {
@@ -264,17 +413,22 @@
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  min-height: 38px;
   min-width: 0;
 }
 
 .cadence {
-  min-height: 36px;
+  min-height: 34px;
   padding: 0 26px 0 10px;
   border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--ink);
+  font-size: 12px;
+}
+
+.barreOutils :global(.button-secondary) {
+  min-height: 32px;
+  padding-inline: 10px;
   font-size: 12px;
 }
 
@@ -782,21 +936,52 @@
   padding-top: 8px;
 }
 
+@media (max-width: 1180px) {
+  .topbar {
+    gap: 14px;
+    padding-inline: 20px;
+  }
+
+  .barreOutils {
+    padding-inline: 20px;
+  }
+
+  .contenuConsole {
+    padding-inline: 20px;
+  }
+
+  .filMarque,
+  .filSep:first-of-type {
+    display: none;
+  }
+
+  .topbarRecherche {
+    max-width: 360px;
+  }
+}
+
 @media (max-width: 900px) {
   .navigationConsole {
     position: fixed;
     inset: auto 0 0;
     z-index: 50;
     display: block;
+    height: auto;
     max-height: none;
     overflow: visible;
-    padding: var(--espace-2) var(--espace-3) calc(var(--espace-2) + env(safe-area-inset-bottom));
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
     border: 0;
     border-top: 1px solid var(--line-fort);
     border-radius: 0;
-    background: color-mix(in srgb, var(--surface) 96%, transparent);
-    backdrop-filter: blur(16px);
-    box-shadow: 0 -10px 30px color-mix(in srgb, var(--voile) 70%, transparent);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 -14px 34px color-mix(in srgb, var(--voile) 60%, transparent);
+  }
+
+  .navigationScroll {
+    display: block;
+    overflow: visible;
+    padding: 0;
   }
 
   .titreNavigation,
@@ -821,6 +1006,7 @@
 
   .navigationConsole :global(.tabs) {
     display: flex;
+    flex-direction: row;
     overflow-x: auto;
     gap: var(--espace-1);
     padding: 0 0 2px;
@@ -835,18 +1021,98 @@
 
   .navigationConsole :global(.tabs button) {
     flex: 1 0 auto;
-    min-width: 110px;
+    min-width: 108px;
     min-height: 44px;
     justify-content: center;
+    border-radius: var(--rayon);
+  }
+
+  .navigationConsole :global(.tabs button.active) {
+    box-shadow: none;
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
   }
 
   .zoneConsole {
     grid-column: 1;
-    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .filMarque,
+  .filSep,
+  .filGroupe {
+    display: none;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 0;
+    padding: 8px 12px;
+  }
+
+  .filAriane {
+    flex: 1 1 auto;
+  }
+
+  .topbarRecherche {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  .barreOutils {
+    padding-inline: 14px;
+  }
+
+  .contenuConsole {
+    padding: 14px 14px 24px;
   }
 
   .etatActualisation {
     white-space: normal;
+  }
+}
+
+@media (max-width: 560px) {
+  .accountActions {
+    gap: 0;
+  }
+
+  .statutPlateforme {
+    display: none;
+  }
+
+  .actionsOutils {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+
+  .barreOutils {
+    gap: 4px 12px;
+    padding: 4px 12px 6px;
+  }
+
+  .barreOutils :global(.button-secondary) {
+    min-height: 30px;
+    padding-inline: 8px;
+    font-size: 11.5px;
+  }
+
+  .cadence {
+    min-height: 30px;
+    padding: 0 22px 0 8px;
+    font-size: 11.5px;
+  }
+
+  .etatActualisation {
+    font-size: 10.5px;
+  }
+
+  .contenuConsole {
+    gap: 12px;
+    padding: 12px 12px 20px;
   }
 }
 
@@ -1413,26 +1679,12 @@
 }
 
 @media (max-width: 760px) {
-  .accountActions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-
   .barreOutils {
-    align-items: stretch;
+    align-items: center;
   }
 
   .actionsOutils {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .colonneRecherche {
-    flex-basis: 100%;
-  }
-
-  .etatActualisation {
-    white-space: normal;
+    flex: 1 1 auto;
   }
 }
 
@@ -1498,97 +1750,38 @@
   background: var(--warning);
 }
 
-/* La meme direction visuelle que l'onglet Sites, appliquee aux autres
-   surfaces de travail sans toucher a leurs contrats ni a leurs controles. */
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) {
-  --rayon-panneau-travail: 18px;
-}
-
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel) {
-  border: 1px solid color-mix(in srgb, var(--line-fort) 48%, var(--carte-border));
-  border-radius: var(--rayon-panneau-travail);
-  background:
-    radial-gradient(900px 240px at 0% 0%, color-mix(in srgb, var(--primary) 5%, transparent), transparent 70%),
-    linear-gradient(160deg, color-mix(in srgb, var(--carte) 98%, var(--surface)), var(--carte));
-  box-shadow: var(--carte-ombre), 0 1px 0 color-mix(in srgb, white 3%, transparent) inset;
-}
-
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel:hover) {
-  border-color: color-mix(in srgb, var(--primary) 30%, var(--carte-border));
-  box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent);
-}
-
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel-heading) {
-  gap: 14px 22px;
-  margin-bottom: 20px;
-  padding-bottom: 18px;
-  border-color: color-mix(in srgb, var(--line-fort) 55%, transparent);
-}
-
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel-heading h2) {
-  font-size: 17px;
-  letter-spacing: -0.025em;
-}
-
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel-heading p) {
-  max-width: 72ch;
-  line-height: 1.65;
-}
-
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel-grid) {
+/* Une seule surface de travail. Le panneau racine d'un onglet n'est qu'un
+   conteneur ARIA : ce sont ses cartes qui portent l'elevation. Seuls les
+   enregistrements gagnent une carte, parce qu'ils se lisent un par un. */
+.zoneConsole :global(.panneau[data-onglet-console]) :global(.panel-grid) {
   gap: 18px;
 }
 
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.ui-stat) {
-  border-color: color-mix(in srgb, var(--line-fort) 42%, var(--carte-border));
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--primary) 5%, var(--carte)), var(--carte));
-}
-
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record) {
+.zoneConsole :global(.panneau[data-onglet-console]) :global(.record) {
   gap: 10px;
   margin-block: 10px;
   padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--line-fort) 42%, var(--carte-border));
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--surface) 44%, var(--carte));
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon-lg);
+  background: color-mix(in srgb, var(--surface-2) 36%, var(--carte));
   animation: none;
 }
 
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record:first-of-type) {
+.zoneConsole :global(.panneau[data-onglet-console]) :global(.record:first-of-type) {
   padding-top: 16px;
 }
 
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record-title) {
+.zoneConsole :global(.panneau[data-onglet-console]) :global(.record-title) {
   align-items: flex-start;
 }
 
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record-title strong) {
+.zoneConsole :global(.panneau[data-onglet-console]) :global(.record-title strong) {
   font-size: 14px;
   letter-spacing: -0.01em;
 }
 
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.commerce-card) {
-  border-radius: 16px;
-  background:
-    radial-gradient(700px 180px at 0% 0%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 72%),
-    var(--carte);
-  box-shadow: var(--carte-ombre);
-}
-
-.zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.toolbar) {
-  border-color: color-mix(in srgb, var(--line-fort) 45%, var(--carte-border));
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--surface) 36%, var(--carte));
-}
-
 @media (max-width: 760px) {
-  .zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.panel) {
-    padding: 18px;
-    border-radius: 16px;
-  }
-
-  .zoneConsole :global(.panneau[data-onglet-console]:not([data-onglet-console="sites"])) :global(.record) {
+  .zoneConsole :global(.panneau[data-onglet-console]) :global(.record) {
     padding: 13px;
   }
 }

@@ -34,11 +34,12 @@ test("les espaces des sélecteurs ne s’affichent qu’après une recherche", (
 });
 
 test("les abonnements sont masqués tant qu’aucun espace n’est recherché", () => {
-  const debut = panneau.indexOf("<h2>Abonnements</h2>");
+  const debut = panneau.indexOf("<h2>\n              {rechercheEspace && nomEspaceAbonnement");
   const fin = panneau.indexOf("</article>", debut);
   assert.ok(debut >= 0 && fin > debut);
   const bloc = panneau.slice(debut, fin);
 
+  assert.match(bloc, /Abonnements · \$\{nomEspaceAbonnement\}/);
   assert.match(bloc, /\{!rechercheEspace \?/);
   assert.match(bloc, /Recherchez un espace pour afficher son abonnement/);
   assert.match(bloc, /abonnements\.length === 0/);

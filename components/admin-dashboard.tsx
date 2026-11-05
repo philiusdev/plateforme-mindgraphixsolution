@@ -69,6 +69,7 @@ import { patcherFiltres, useConfirmation } from "./admin/etats";
 import { lienOnglet } from "./admin/liens";
 import { useEnLigne } from "./admin/reseau";
 import { NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
+import { TelemetrieCockpit } from "./admin/telemetrie-cockpit";
 import { PanneauAdmins } from "./admin/registre-admins";
 import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
 import { PanneauCommerce } from "./admin/panneau-commerce";
@@ -335,6 +336,7 @@ export function AdminDashboard() {
   const visibles = useMemo(() => ongletsVisibles(etatFacturation, role), [etatFacturation, role]);
   const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "home";
   const libelleOnglet = visibles.find((item) => item.id === onglet)?.label ?? "Centre de contrôle";
+  const groupeOnglet = visibles.find((item) => item.id === onglet)?.group ?? "Accueil";
 
   /**
    * Le titre du navigateur suit l'onglet et les alertes non lues.
@@ -1402,23 +1404,17 @@ export function AdminDashboard() {
   const chargement = rafraichit && sectionsOuvertes().length > 0;
 
   return (
-    <main className="dashboard" id="contenu" tabIndex={-1} role="main">
+    <main
+      className="dashboard"
+      id="contenu"
+      tabIndex={-1}
+      role="main"
+      data-liaison={enLigne ? "en-ligne" : "hors-ligne"}>
       <DialogueReauthentification email={dashboard.admin_email} />
       <DialoguePhraseSecurite ownerAccount={dashboard.admin_email.toLowerCase() === "philippefaizsanon@gmail.com"} />
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          height: 3,
-          width: `${progressionDefilement * 100}%`,
-          background: "var(--primary)",
-          zIndex: 60,
-          transition: "width 100ms linear",
-          pointerEvents: "none",
-        }}
-      />
+      <div className="cockpit-progression" aria-hidden="true">
+        <span style={{ width: `${progressionDefilement * 100}%` }} />
+      </div>
       <aside className={styles.navigationConsole} aria-label="Navigation principale du centre de contrôle">
         <div className={styles.marqueConsole}>
           <Image
@@ -1435,14 +1431,16 @@ export function AdminDashboard() {
             <span>Centre de contrôle</span>
           </div>
         </div>
-        <p className={styles.titreNavigation}>Sections</p>
-        <NavigationOnglets
-          onglet={onglet}
-          facturation={etatFacturation}
-          role={role}
-          onChange={naviguerVersOnglet}
-        />
-        <div className={styles.piedNavigation}>
+        <div className={styles.navigationScroll}>
+          <p className={styles.titreNavigation}>Sections</p>
+          <NavigationOnglets
+            onglet={onglet}
+            facturation={etatFacturation}
+            role={role}
+            onChange={naviguerVersOnglet}
+          />
+        </div>
+        <div className={styles.piedNavigation} data-etat={enLigne ? "en-ligne" : "hors-ligne"}>
           <span>{enLigne ? "En ligne" : "Hors ligne"}</span>
           <span aria-hidden="true">·</span>
           <span>{role.replaceAll("_", " ")}</span>
@@ -1453,15 +1451,34 @@ export function AdminDashboard() {
         Le bandeau reste dans le flux normal : coller ensemble le titre, la
         recherche et les onglets masquait le debut du contenu en defilant.
       */}
-      <div className={`entete-console${enteteOmbre ? " entete-console--ombre" : ""}`}>
-        <header className="topbar">
-          <div className="topbar-titre">
-            <div>
-              <p className="eyebrow">Centre de contrôle</p>
-              <h1>{libelleOnglet}</h1>
+      <div className={`${styles.enteteConsole}${enteteOmbre ? ` ${styles.enteteConsoleOmbre}` : ""}`}>
+        <header className={styles.topbar}>
+          {/* Le titre de page vit dans le panneau de contenu : le bandeau ne le
+              repete pas. Ce h1 garde la page nommee pour les lecteurs d'ecran. */}
+          <h1 className="visually-hidden">{libelleOnglet}</h1>
+          <nav className={styles.filAriane} aria-label="Fil d’Ariane">
+            <span className={styles.filMarque}>Centre de contrôle</span>
+            <span className={styles.filSep} aria-hidden="true">/</span>
+            <span className={styles.filGroupe}>{groupeOnglet}</span>
+            <span className={styles.filSep} aria-hidden="true">/</span>
+            <span className={styles.filCourant} aria-current="page">{libelleOnglet}</span>
+          </nav>
+          {peutRechercherGlobalement ? (
+            <div
+              className={styles.topbarRecherche}
+              data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
+              <div className={styles.barreRecherche}>
+                <AdminRecherche onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
+              </div>
             </div>
-          </div>
+          ) : null}
           <div className={styles.accountActions}>
+            <TelemetrieCockpit
+              enLigne={enLigne}
+              latenceMs={latenceMs}
+              autoActif={autoActif}
+              intervalleAuto={intervalleAuto}
+            />
             <span
               className={styles.statutPlateforme}
               data-etat={enLigne ? (latenceMs && latenceMs > 1000 ? "degrade" : "en-ligne") : "hors-ligne"}
@@ -1510,21 +1527,14 @@ export function AdminDashboard() {
         </header>
 
         <div className={styles.barreOutils}>
-          <div className={styles.colonneRecherche}>
-            {peutRechercherGlobalement ? (
-              <div className={styles.barreRecherche} data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
-                <AdminRecherche onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
-              </div>
-            ) : null}
-            <p className={styles.etatActualisation}>
-              Dernière lecture : {displayHorodatage(derniereLecture)}
-              {autoActif && enLigne
-                ? ` · relecture dans ${secondesRestantes} s`
-                : autoActif
-                  ? " · en pause hors ligne"
-                  : ""}
-            </p>
-          </div>
+          <p className={styles.etatActualisation}>
+            Dernière lecture : {displayHorodatage(derniereLecture)}
+            {autoActif && enLigne
+              ? ` · relecture dans ${secondesRestantes} s`
+              : autoActif
+                ? " · en pause hors ligne"
+                : ""}
+          </p>
           <div className={styles.actionsOutils}>
             <button
               className="button-secondary"
@@ -1564,6 +1574,7 @@ export function AdminDashboard() {
         </div>
       </div>
 
+      <div className={styles.contenuConsole}>
       {!enLigne && (
         <p className="notice warning" role="alert">
           Hors ligne : la console ne peut pas relire la plateforme. Les données affichées peuvent être
@@ -2005,6 +2016,7 @@ export function AdminDashboard() {
         {" · "}
         <a href="https://mindgraphixsolution.vercel.app/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
       </footer>
+      </div>
       </div>
     </main>
   );
