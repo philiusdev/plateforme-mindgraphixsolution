@@ -156,7 +156,7 @@ export function FicheSite({
   return (
     <>
     <Drawer
-      open={Boolean(site)}
+      open={Boolean(site) && !editeurOuvert}
       title={site ? `Fiche du site · ${site.name}` : "Fiche du site"}
       description={site?.tenant?.name ?? "Espace client"}
       onClose={onClose}>

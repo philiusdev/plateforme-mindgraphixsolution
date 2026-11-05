@@ -185,9 +185,9 @@
 }
 
 .kpiIconeBleu {
-  color: var(--info);
-  background: color-mix(in srgb, var(--info) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--info) 24%, var(--line));
+  color: var(--primary-vif);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 24%, var(--line));
 }
 
 .kpiIconeVert {
@@ -548,9 +548,9 @@
 }
 
 .avatar[data-type="boutique"] {
-  border-color: color-mix(in srgb, var(--info) 26%, var(--line));
-  background: color-mix(in srgb, var(--info) 11%, var(--surface));
-  color: var(--info);
+  border-color: color-mix(in srgb, var(--primary) 26%, var(--line));
+  background: color-mix(in srgb, var(--primary) 11%, var(--surface));
+  color: var(--primary-vif);
 }
 
 .avatar[data-type="vitrine"] {

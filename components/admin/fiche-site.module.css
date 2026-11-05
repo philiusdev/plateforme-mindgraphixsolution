@@ -58,7 +58,7 @@
   box-shadow: var(--carte-ombre);
   transition: border-color 150ms ease;
 }
-.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(56, 189, 248, 0.12); }
+.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
 
 .panneau h3,
 .panneau p {

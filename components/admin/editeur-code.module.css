@@ -7,7 +7,7 @@
 .voile {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: 1300;
   display: flex;
   overflow: hidden;
   padding: var(--ui-space-3);

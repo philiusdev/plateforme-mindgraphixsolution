@@ -326,6 +326,9 @@ export function PanneauSites({
       setMenuPosition({ top, left });
     };
     repositionner();
+    menuActionsActif.current
+      ?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')
+      ?.focus();
     window.addEventListener("scroll", repositionner, true);
     window.addEventListener("resize", repositionner);
     return () => {
@@ -1006,22 +1009,20 @@ export function PanneauSites({
                                 <Icone nom="fichier" taille={14} />
                                 Fiche
                               </button>
-                              {peutModifierSites && (
-                                <button
-                                  className={`${styles.boutonIcone} ${styles.boutonMenuActions}`}
-                                  ref={menuEstOuvert ? boutonMenuActif : undefined}
-                                  type="button"
-                                  data-menu-site={site.id}
-                                  aria-label={`Actions pour ${site.name}`}
-                                  title={`Afficher les actions de ${site.name}`}
-                                  aria-haspopup="menu"
-                                  aria-expanded={menuEstOuvert}
-                                  aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
-                                  onClick={(evenement) => basculerMenu(site, evenement)}>
-                                  <Icone nom="more" taille={17} />
-                                  <span className={styles.libelleMenuActions}>Options</span>
-                                </button>
-                              )}
+                              <button
+                                className={`${styles.boutonIcone} ${styles.boutonMenuActions}`}
+                                ref={menuEstOuvert ? boutonMenuActif : undefined}
+                                type="button"
+                                data-menu-site={site.id}
+                                aria-label={`Actions pour ${site.name}`}
+                                title={`Afficher les actions de ${site.name}`}
+                                aria-haspopup="menu"
+                                aria-expanded={menuEstOuvert}
+                                aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
+                                onClick={(evenement) => basculerMenu(site, evenement)}>
+                                <Icone nom="more" taille={17} />
+                                <span className={styles.libelleMenuActions}>Options</span>
+                              </button>
                             </div>
 
                             {menuEstOuvert && menuPosition && typeof document !== "undefined" &&
@@ -1033,13 +1034,33 @@ export function PanneauSites({
                                 ref={menuActionsActif}
                                 style={{ top: menuPosition.top, left: menuPosition.left, zIndex: 1100 }}
                                 role="menu"
-                                aria-label={`Actions pour ${site.name}`}>
+                                aria-label={`Actions pour ${site.name}`}
+                                onKeyDown={(event) => {
+                                  if (event.key !== "Escape") return;
+                                  event.stopPropagation();
+                                  boutonMenuActif.current?.focus();
+                                  boutonMenuActif.current = null;
+                                  menuActionsActif.current = null;
+                                  setMenuOuvertId(null);
+                                }}>
                                 <div className={styles.menuEntete}>
                                   <strong>{site.name}</strong>
                                   <span>{site.tenant?.name ?? "Client"}</span>
                                 </div>
 
-                                {!site.archived_at && (
+                                <button
+                                  className={styles.menuItem}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMenuOuvertId(null);
+                                    setSiteFiche(site);
+                                  }}>
+                                  <Icone nom="fichier" taille={14} />
+                                  Ouvrir la fiche du site
+                                </button>
+
+                                {peutModifierSites && !site.archived_at && (
                                   <>
                                     <button
                                       className={styles.menuItem}
@@ -1078,6 +1099,11 @@ export function PanneauSites({
                                       <Icone nom="calendrier" taille={14} />
                                       Échéance du domaine
                                     </button>
+                                  </>
+                                )}
+
+                                {!site.archived_at && (
+                                  <>
                                     {peutGererIdentifiants && (
                                       <button
                                         className={styles.menuItem}
@@ -1135,27 +1161,37 @@ export function PanneauSites({
                                   </>
                                 )}
 
-                                <div className={styles.menuSeparateur} aria-hidden="true" />
+                                {(peutModifierSites || roleAutorisePermission(role, "dossier_tracking.view")) && (
+                                  <div className={styles.menuSeparateur} aria-hidden="true" />
+                                )}
 
-                                <div className={styles.menuSuivi}>
-                                  <SelecteurSuivi id={site.id} libelle={`le site ${site.name}`} />
-                                </div>
+                                {roleAutorisePermission(role, "dossier_tracking.view") && (
+                                  <div className={styles.menuSuivi}>
+                                    <SelecteurSuivi
+                                      id={site.id}
+                                      libelle={`le site ${site.name}`}
+                                      lectureSeule={!roleAutorisePermission(role, "dossier_tracking.manage")}
+                                    />
+                                  </div>
+                                )}
 
-                                <button
-                                  className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                                  type="button"
-                                  role="menuitem"
-                                  disabled={actionEnCours === site.id || (!site.archived_at && Boolean(site.url && !site.deploiement?.vercel_project_id))}
-                                  title={!site.archived_at && site.url && !site.deploiement?.vercel_project_id
-                                    ? "Reliez le projet Vercel avant d’archiver cette adresse publique."
-                                    : undefined}
-                                  onClick={() => {
-                                    setMenuOuvertId(null);
-                                    confirmerArchivage(site);
-                                  }}>
-                                  <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
-                                  {site.archived_at ? "Restaurer le site" : "Archiver le site"}
-                                </button>
+                                {peutModifierSites && (
+                                  <button
+                                    className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={actionEnCours === site.id || (!site.archived_at && Boolean(site.url && !site.deploiement?.vercel_project_id))}
+                                    title={!site.archived_at && site.url && !site.deploiement?.vercel_project_id
+                                      ? "Reliez le projet Vercel avant d’archiver cette adresse publique."
+                                      : undefined}
+                                    onClick={() => {
+                                      setMenuOuvertId(null);
+                                      confirmerArchivage(site);
+                                    }}>
+                                    <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
+                                    {site.archived_at ? "Restaurer le site" : "Archiver le site"}
+                                  </button>
+                                )}
                                 {role === "owner" && site.archived_at && (
                                   <button
                                     className={`${styles.menuItem} ${styles.menuItemDanger}`}
