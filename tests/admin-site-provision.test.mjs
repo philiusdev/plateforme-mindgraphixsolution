@@ -67,6 +67,7 @@ test("les applications mobiles créent un dépôt GitHub sans déploiement Verce
 test("les choix de type gardent leur apparence, et la fenêtre sort des calques du tableau de bord", () => {
   assert.match(stylesCockpit, /button:not\([^)]*\[class\*="_carteType"\]\)/);
   assert.match(stylesCockpit, /:hover:not\(:disabled\)[^{]*\[class\*="_carteType"\]/);
+  assert.match(stylesProvision, /\.carteType\.carteTypeActive:hover/);
   assert.match(interfaceProvision, /return createPortal\(/);
   assert.match(stylesProvision, /z-index:\s*1200/);
   assert.match(interfaceProvision, /Application Android ou iOS/);

@@ -188,6 +188,11 @@
   color: var(--ink);
 }
 
+.carteType.carteTypeActive:hover {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+}
+
 .carteTypeActive .carteTypeDesc {
   color: var(--ink-doux);
 }
