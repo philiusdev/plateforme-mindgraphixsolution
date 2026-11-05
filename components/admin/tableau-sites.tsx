@@ -172,9 +172,9 @@ const TRACES: Record<NomIcone, ReactNode> = {
   ),
   more: (
     <>
-      <circle cx="5" cy="12" r="1.5" />
-      <circle cx="12" cy="12" r="1.5" />
-      <circle cx="19" cy="12" r="1.5" />
+      <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
@@ -994,11 +994,12 @@ export function PanneauSites({
                               </button>
                               {peutModifierSites && (
                                 <button
-                                  className={styles.boutonIcone}
+                                  className={`${styles.boutonIcone} ${styles.boutonMenuActions}`}
                                   ref={menuEstOuvert ? boutonMenuActif : undefined}
                                   type="button"
                                   data-menu-site={site.id}
                                   aria-label={`Actions pour ${site.name}`}
+                                  title="Afficher les actions du site"
                                   aria-haspopup="menu"
                                   aria-expanded={menuEstOuvert}
                                   aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
@@ -1014,7 +1015,7 @@ export function PanneauSites({
                                 className={styles.menuActionsDropdown}
                                 id={`menu-actions-${site.id}`}
                                 ref={menuActionsActif}
-                                style={{ top: menuPosition.top, left: menuPosition.left }}
+                                style={{ top: menuPosition.top, left: menuPosition.left, zIndex: 1100 }}
                                 role="menu"
                                 aria-label={`Actions pour ${site.name}`}>
                                 <div className={styles.menuEntete}>
