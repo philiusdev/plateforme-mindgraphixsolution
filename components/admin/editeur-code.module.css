@@ -62,7 +62,7 @@
 }
 
 .actionsEntete a {
-  color: var(--primary);
+  color: var(--hud-cyan);
   text-decoration: none;
 }
 
@@ -110,7 +110,7 @@
 }
 
 .barre button:hover:not(:disabled) {
-  border-color: var(--primary);
+  border-color: var(--hud-cyan);
 }
 
 .barre button:disabled {
@@ -143,37 +143,6 @@
   color: var(--muted);
 }
 
-.chargement {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.indicateurChargement {
-  display: inline-block;
-  flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
-  border: 2px solid color-mix(in srgb, var(--primary) 22%, transparent);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: rotationEditeur 0.75s linear infinite;
-}
-
-.indicateurChargementPetit {
-  width: 12px;
-  height: 12px;
-  border-width: 1.5px;
-}
-
-@keyframes rotationEditeur {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .etatApercu {
   flex: 1 1 100%;
   min-width: 0;
@@ -186,7 +155,7 @@
   margin: 0;
   padding: var(--ui-space-2) var(--ui-space-4);
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  background: color-mix(in srgb, var(--hud-cyan) 7%, var(--surface));
   color: var(--muted);
   font-size: 11px;
   line-height: 1.5;
@@ -229,7 +198,7 @@
 
 .separateurExplorateur:hover,
 .separateurExplorateur:focus-visible {
-  background: var(--primary);
+  background: var(--hud-cyan);
   outline: none;
 }
 
@@ -266,7 +235,7 @@
 }
 
 .rechercheFichiers input:focus {
-  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--hud-cyan) 55%, transparent);
   outline-offset: 1px;
 }
 
@@ -332,7 +301,7 @@
 
 .iconeDossier {
   flex: 0 0 12px;
-  color: var(--primary) !important;
+  color: var(--hud-cyan) !important;
 }
 
 .iconeFichier {
@@ -369,7 +338,7 @@
 }
 
 .nouveauFichier:hover {
-  border-color: var(--primary);
+  border-color: var(--hud-cyan);
   color: var(--ink);
 }
 
@@ -401,7 +370,7 @@
 .onglet[data-actif="true"] {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: inset 0 2px 0 var(--primary);
+  box-shadow: inset 0 2px 0 var(--hud-cyan);
 }
 
 .fermerTous {
@@ -462,7 +431,7 @@
 }
 
 .indicateurModifie {
-  color: var(--primary);
+  color: var(--hud-cyan);
   font-size: 9px;
 }
 
@@ -502,7 +471,7 @@
 }
 
 .boutonRecherche:hover {
-  border-color: var(--primary);
+  border-color: var(--hud-cyan);
   color: var(--ink);
 }
 
@@ -565,7 +534,7 @@
   padding: 14px 16px;
   border-bottom: 1px solid var(--line-fort);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--primary) 7%, transparent), transparent 55%),
+    linear-gradient(135deg, color-mix(in srgb, var(--hud-cyan) 7%, transparent), transparent 55%),
     var(--surface-2);
 }
 
@@ -625,8 +594,8 @@
 }
 
 .assistantChamp :is(select, textarea):focus-visible {
-  border-color: var(--primary);
-  outline: 2px solid color-mix(in srgb, var(--primary) 42%, transparent);
+  border-color: var(--hud-cyan);
+  outline: 2px solid color-mix(in srgb, var(--hud-cyan) 42%, transparent);
   outline-offset: 1px;
 }
 
@@ -654,10 +623,10 @@
   gap: 7px;
   min-height: 32px;
   padding: 0 11px;
-  border: 1px solid var(--primary);
+  border: 1px solid var(--hud-cyan);
   border-radius: 6px;
-  background: var(--primary);
-  color: #fff;
+  background: var(--hud-cyan);
+  color: var(--sur-accent);
   cursor: pointer;
   font-size: 11px;
   font-weight: 600;
@@ -746,7 +715,7 @@
 }
 
 .assistantIA button:focus-visible {
-  outline: 2px solid var(--primary-vif);
+  outline: 2px solid var(--hud-cyan-vif);
   outline-offset: 2px;
 }
 
@@ -805,10 +774,10 @@
   gap: 7px;
   min-height: 32px;
   padding: 0 var(--ui-space-4);
-  border: 1px solid var(--primary);
+  border: 1px solid var(--hud-cyan);
   border-radius: 6px;
-  background: var(--primary);
-  color: #fff;
+  background: var(--hud-cyan);
+  color: var(--sur-accent);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
@@ -826,7 +795,7 @@
 }
 
 .piedEditeur .boutonSecondaire:hover:not(:disabled) {
-  border-color: var(--primary);
+  border-color: var(--hud-cyan);
 }
 
 .accueilEditeur {
@@ -936,7 +905,7 @@
 }
 
 .palette > input:focus {
-  box-shadow: inset 0 -2px 0 var(--primary);
+  box-shadow: inset 0 -2px 0 var(--hud-cyan);
 }
 
 .resultatsRapides {
@@ -982,11 +951,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .indicateurChargement {
-    animation: none;
-    border-color: var(--primary);
-    border-right-color: transparent;
-  }
 }
 
 .voileDialogue {
@@ -1035,7 +999,7 @@
 }
 
 .dialogue input:focus {
-  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--hud-cyan) 55%, transparent);
   outline-offset: 1px;
 }
 
@@ -1064,9 +1028,9 @@
 }
 
 .actionsDialogue button[type="submit"] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: #fff;
+  border-color: var(--hud-cyan);
+  background: var(--hud-cyan);
+  color: var(--sur-accent);
   font-weight: 600;
 }
 

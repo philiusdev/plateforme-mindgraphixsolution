@@ -1,6 +1,6 @@
 "use client";
 
-import { Confirmation, Squelette, useToast } from "@/components/ui";
+import { ChargementConsole, Confirmation, Squelette, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1305,8 +1305,13 @@ export function AdminDashboard() {
   if (!dashboard) {
     if (charge && !expiree) {
       return (
-        <main id="contenu" aria-busy="true">
-          <Squelette lignes={8} colonnes={5} />
+        <main className="chargement-route" id="contenu" aria-busy="true">
+          <ChargementConsole
+            variante="plein"
+            titre="Préparation de votre espace"
+            description="Chargement sécurisé du centre de contrôle…"
+            detail="MINDGRAPHIXSOLUTION"
+          />
         </main>
       );
     }
@@ -1486,8 +1491,8 @@ export function AdminDashboard() {
               {enLigne ? "En ligne" : "Hors ligne"}
             </span>
             {busy && (
-              <span className={styles.etatAction} role="status" aria-live="polite">
-                Actualisation…
+              <span className={styles.etatAction}>
+                <ChargementConsole variante="mini" titre="Actualisation" />
               </span>
             )}
             <GestionnaireVues
@@ -1584,7 +1589,11 @@ export function AdminDashboard() {
 
       {ongletEnAttente && (
         <PanneauOnglet id={onglet} occupe>
-          <Squelette lignes={6} colonnes={5} />
+          <ChargementConsole
+            variante="compact"
+            titre="Ouverture de la section"
+            description="Lecture des données de cet onglet…"
+          />
         </PanneauOnglet>
       )}
 

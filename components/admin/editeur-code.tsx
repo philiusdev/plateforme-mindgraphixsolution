@@ -15,6 +15,7 @@ import { EditorView } from "@codemirror/view";
 
 import { urlHttpExterne } from "@/lib/http-url";
 
+import { ChargementConsole, Spinner } from "@/components/ui";
 import styles from "./editeur-code.module.css";
 import { fetchAvecReauthentification } from "./reauthentification";
 
@@ -1569,10 +1570,7 @@ export function EditeurCode({
               : "Les commits restent sur la branche de développement ; la production n’est jamais modifiée ici."}
           </span>
           {chargement && (
-            <span className={styles.chargement} role="status" aria-live="polite">
-              <span className={styles.indicateurChargement} aria-hidden="true" />
-              Chargement…
-            </span>
+            <ChargementConsole variante="mini" titre="Chargement" />
           )}
           <button type="button" onClick={() => ouvrirPalette()} disabled={chargementFichiers}>
             Ouvrir un fichier <kbd>Ctrl+P</kbd>
@@ -1631,10 +1629,11 @@ export function EditeurCode({
               ))}
             </nav>
             {chargement && !contenu && (
-              <p className={`${styles.vide} ${styles.chargement}`} role="status" aria-live="polite">
-                <span className={styles.indicateurChargement} aria-hidden="true" />
-                Chargement des fichiers…
-              </p>
+              <ChargementConsole
+                variante="ligne"
+                titre="Chargement des fichiers"
+                description="Lecture de l’arborescence du dépôt…"
+              />
             )}
             {(contenu?.kind === "directory" || fichiersDepot.length > 0) && (
               <ul className={styles.liste}>
@@ -1894,7 +1893,7 @@ export function EditeurCode({
                               }>
                               {generationIA ? (
                                 <>
-                                  <span className={`${styles.indicateurChargement} ${styles.indicateurChargementPetit}`} aria-hidden="true" />
+                                  <Spinner taille={12} libelle="Génération en cours" />
                                   Génération…
                                 </>
                               ) : (
@@ -1995,7 +1994,7 @@ export function EditeurCode({
                     type="button"
                     onClick={() => void enregistrer()}
                     disabled={!peutModifier || !fichierModifie || fichierOuvert.secretsMasked > 0 || enregistrement || enregistrementTout}>
-                    {enregistrement && <span className={`${styles.indicateurChargement} ${styles.indicateurChargementPetit}`} aria-hidden="true" />}
+                    {enregistrement && <Spinner taille={12} libelle="Enregistrement en cours" />}
                     {enregistrement ? "Enregistrement…" : "Enregistrer"}
                   </button>
                   <button
@@ -2003,7 +2002,7 @@ export function EditeurCode({
                     className={styles.boutonSecondaire}
                     onClick={() => void enregistrerTous()}
                     disabled={!peutModifier || ongletsModifies.length === 0 || ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX || enregistrement || enregistrementTout}>
-                    {enregistrementTout && <span className={`${styles.indicateurChargement} ${styles.indicateurChargementPetit}`} aria-hidden="true" />}
+                    {enregistrementTout && <Spinner taille={12} libelle="Enregistrement en cours" />}
                     {enregistrementTout
                       ? "Enregistrement…"
                       : `Tout enregistrer (${ongletsModifies.length})`}
@@ -2015,7 +2014,7 @@ export function EditeurCode({
                 <strong>Bienvenue dans l’éditeur · {site.name}</strong>
                 {contenu?.kind === "directory"
                   ? <p>Ouvrez un fichier dans l’Explorateur pour commencer. Vos modifications restent ici jusqu’à ce que vous les enregistriez.</p>
-                  : <p>Chargement de l’espace de travail…</p>}
+                  : <ChargementConsole variante="mini" titre="Chargement de l’espace de travail" />}
                 <ul>
                   <li><kbd>Ctrl</kbd>+<kbd>S</kbd> : enregistrer le fichier ouvert</li>
                   <li><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd> : enregistrer tous les fichiers modifiés (5 maximum)</li>
@@ -2165,9 +2164,8 @@ export function EditeurCode({
                   </li>
                 ))}
                 {chargementFichiers && (
-                  <li className={`${styles.vide} ${styles.chargement}`} role="status" aria-live="polite">
-                    <span className={`${styles.indicateurChargement} ${styles.indicateurChargementPetit}`} aria-hidden="true" />
-                    Chargement des fichiers…
+                  <li className={styles.vide}>
+                    <ChargementConsole variante="mini" titre="Chargement des fichiers" />
                   </li>
                 )}
                 {!chargementFichiers && resultatsRapides.length === 0 && (

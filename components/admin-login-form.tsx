@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ChargementConsole } from "@/components/ui/chargement-console";
 
 import { AdminLoginSecurityForm } from "./admin-login-security-form";
+import { CodeSegmente } from "./admin/code-segmente";
 
 /** Codes courts produits par `/connexion/termine` vers des messages lisibles. */
 const MESSAGES: Record<string, string> = {
@@ -81,10 +82,8 @@ export function AdminLoginForm() {
     }
   }
 
-  async function verifierCode(evenement: React.FormEvent, jeton?: string) {
-    evenement?.preventDefault?.();
+  async function verifierCode(codeAVerifier: string) {
     if (occupe) return;
-    const codeAVerifier = jeton ?? code;
     setOccupe(true);
     setErreur(null);
     try {
@@ -127,6 +126,20 @@ export function AdminLoginForm() {
     );
   }
 
+  if (occupe) {
+    return (
+      <ChargementConsole
+        variante="compact"
+        titre={envoye ? "Vérification du code" : "Connexion en cours"}
+        description={
+          envoye
+            ? "Le code à huit chiffres est contrôlé par le serveur sécurisé…"
+            : "Envoi du lien et du code de connexion à votre adresse…"
+        }
+      />
+    );
+  }
+
   if (phraseRequise) {
     return (
       <AdminLoginSecurityForm
@@ -146,31 +159,33 @@ export function AdminLoginForm() {
         <p style={{ margin: 0 }}>
           Un lien et un code à 8 chiffres viennent de vous être envoyés par e-mail.
         </p>
-        <form className="stack" onSubmit={verifierCode}>
-          <label>
-            Code reçu par e-mail
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{8}"
-              maxLength={8}
-              required
-              value={code}
-              onChange={(event) => {
-                const suivant = event.target.value.replace(/\D/g, "").slice(0, 8);
-                setCode(suivant);
-                if (suivant.length === 8) {
-                  // Auto-soumission quand le code complet est saisi : evite un clic
-                  // supplementaire sur un ecran de verification.
-                  void verifierCode(new Event("submit") as unknown as React.FormEvent, suivant);
-                }
-              }}
-            />
-          </label>
-          {erreur && <p className="notice" role="alert">{erreur}</p>}
+        <form
+          className="stack"
+          onSubmit={(evenement) => {
+            evenement.preventDefault();
+            if (code.length === 8) void verifierCode(code);
+          }}>
+          <CodeSegmente
+            legende="Code reçu par e-mail"
+            label="Code à huit chiffres reçu par e-mail"
+            valeur={code}
+            onChange={(suivant) => {
+              setCode(suivant);
+              if (erreur) setErreur(null);
+            }}
+            numerique
+            autoComplete="one-time-code"
+            autoFocus
+            desactive={occupe}
+            onComplete={(complet) => {
+              // Auto-soumission quand la derniere case se remplit : evite un
+              // clic supplementaire sur un ecran de verification.
+              if (!occupe) void verifierCode(complet);
+            }}
+          />
+          {erreur && <p className="notice warning" role="alert">{erreur}</p>}
           <button type="submit" disabled={occupe || code.length !== 8}>
-            {occupe ? "Vérification…" : "Vérifier le code"}
+            Vérifier le code
           </button>
         </form>
         <button type="button" className="text-button" onClick={() => { setEnvoye(false); setCode(""); setErreur(null); }}>
@@ -200,7 +215,7 @@ export function AdminLoginForm() {
       {erreur && <p className="notice" role="alert">{erreur}</p>}
 
       <button type="submit" disabled={occupe}>
-        {occupe ? "Envoi…" : "Recevoir mon lien de connexion"}
+        Recevoir mon lien de connexion
       </button>
     </form>
   );

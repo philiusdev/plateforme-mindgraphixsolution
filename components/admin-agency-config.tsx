@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, EtatVide, FileMessages, Pagination } from "@/components/ui";
+import { Badge, ChargementConsole, EtatVide, FileMessages, Pagination } from "@/components/ui";
 import {
   LIBELLE_BOUTON_DEFAUT,
   NIVEAUX_URGENCE_BOUTON,
@@ -1114,9 +1114,11 @@ export function AdminAgencyConfig() {
       ) : null}
 
       {!affiche && !panne ? (
-        <p className="muted" role="status">
-          Chargement de la configuration de l’agence…
-        </p>
+        <ChargementConsole
+          variante="ligne"
+          titre="Chargement de la configuration de l’agence"
+          description="Lecture de l’identité, du bouton et des prestations…"
+        />
       ) : null}
 
       {affiche && config && identite && bouton && apercu ? (

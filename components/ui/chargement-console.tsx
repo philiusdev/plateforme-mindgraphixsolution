@@ -5,7 +5,14 @@ export type ChargementConsoleProps = {
   titre?: string;
   description?: string;
   detail?: string;
-  variante?: "plein" | "panneau" | "compact";
+  /**
+   * `plein`   : page entiere, pendant une redirection ou un chargement initial.
+   * `panneau` : contenu d'un onglet ou d'une carte, avec cadre.
+   * `compact` : carte de connexion ou zone etroite.
+   * `ligne`   : bandeau horizontal pour une section ou une liste.
+   * `mini`    : etat inline pour une barre d'outils ou un bouton.
+   */
+  variante?: "plein" | "panneau" | "compact" | "ligne" | "mini";
 };
 
 export function ChargementConsole({
