@@ -1139,6 +1139,26 @@ export function AdminDashboard() {
     [ajouter, ecrire],
   );
 
+  const supprimerSite = useCallback(
+    async (site: Site, confirmation: string): Promise<boolean> => {
+      const reponse = await ecrire(
+        "POST",
+        { site_id: site.id, confirmation, portee: "site" },
+        SECTIONS_PAR_KIND.site,
+        "/api/admin/sites/suppression",
+      );
+      if (!reponse.ok) return false;
+      ajouter(
+        reponse.rafraichie ? "vert" : "orange",
+        reponse.rafraichie
+          ? `Le site « ${site.name} » et ses ressources non partagées ont été supprimés.`
+          : "La suppression est terminée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.",
+      );
+      return true;
+    },
+    [ajouter, ecrire],
+  );
+
   /**
    * Les kinds a creation unique sont des POST. Les autres sont des PATCH, sauf
    * les offres et abonnements qui utilisent le meme kind a la creation et a la
@@ -1687,6 +1707,7 @@ export function AdminDashboard() {
             onRenouvelerCles={renouvelerCles}
             onCreerProjet={creerProjet}
             onChangerArchive={changerArchiveSite}
+            onSupprimerSite={supprimerSite}
             onSupprimerEspace={supprimerEspaceClient}
             onNavigate={naviguerVersOnglet}
             onStatutEspace={(espace, statut) =>

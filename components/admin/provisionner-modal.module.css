@@ -725,3 +725,47 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.modalOverlay {
+  align-items: flex-start;
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.modalBoite {
+  max-height: calc(100dvh - max(32px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  flex: 0 0 auto;
+}
+
+.modalEntete,
+.modalPied {
+  flex: 0 0 auto;
+}
+
+.modalCorps {
+  min-height: 0;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+}
+
+.switchEtatActif {
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+  color: var(--success);
+}
+
+.switchDesactive {
+  opacity: 0.68;
+  cursor: not-allowed;
+}
+
+.switchDesactive:hover {
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+
+.noteLangage {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}

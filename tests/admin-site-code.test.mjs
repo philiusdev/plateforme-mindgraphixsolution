@@ -22,11 +22,18 @@ const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", imp
 const editeur = readFileSync(new URL("../components/admin/editeur-code.tsx", import.meta.url), "utf8");
 const editeurStyles = readFileSync(new URL("../components/admin/editeur-code.module.css", import.meta.url), "utf8");
 const reauthStyles = readFileSync(new URL("../components/admin/reauthentification.module.css", import.meta.url), "utf8");
+const chargementConsole = readFileSync(new URL("../components/ui/chargement-console.tsx", import.meta.url), "utf8");
+const stylesGlobaux = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
 test("la lecture du code exige development.view et github.view", () => {
   assert.match(routeCode, /export async function GET/);
   assert.match(routeCode, /requirePlatformPermission\(request, "development\.view"\)/);
   assert.match(routeCode, /roleAutorisePermission\(authorization\.role, "github\.view"\)/);
+});
+
+test("l’éditeur est monté au-dessus du tiroir de fiche dans le portail global", () => {
+  assert.match(editeur, /import \{ createPortal \} from "react-dom"/);
+  assert.match(editeur, /return createPortal\([\s\S]*document\.body/);
 });
 
 test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistrer seul les propositions", () => {
@@ -107,12 +114,12 @@ test("Ctrl+Maj+P ouvre une palette filtrable de commandes de l’editeur", () =>
 });
 
 test("les chargements de l’editeur ont un indicateur accessible et respectent la reduction des animations", () => {
-  assert.match(editeur, /className=\{styles\.indicateurChargement\}/);
-  assert.match(editeur, /role="status" aria-live="polite"/);
-  assert.match(editeur, /styles\.indicateurChargementPetit/);
-  assert.match(editeurStyles, /\.indicateurChargement\s*\{[^}]*animation:\s*rotationEditeur/s);
-  assert.match(editeurStyles, /@keyframes rotationEditeur\s*\{/);
-  assert.match(editeurStyles, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.indicateurChargement\s*\{[^}]*animation:\s*none/s);
+  assert.match(editeur, /<ChargementConsole variante="mini" titre="Chargement" \/>/);
+  assert.match(editeur, /<ChargementConsole\s+variante="ligne"/);
+  assert.match(chargementConsole, /role="status"\s+aria-live="polite"/);
+  assert.match(stylesGlobaux, /\.ui-chargement-orbite\s*\{[^}]*animation:\s*ui-chargement-rotation/s);
+  assert.match(stylesGlobaux, /@keyframes ui-chargement-rotation\s*\{/);
+  assert.match(stylesGlobaux, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ui-chargement-orbite,[\s\S]*?animation:\s*none/s);
 });
 
 test("l'editeur permet de rechercher et remplacer dans un fichier", () => {

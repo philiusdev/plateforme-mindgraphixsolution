@@ -330,7 +330,7 @@ export function AdminActiviteClients() {
   useEffect(() => {
     const numero = ++sequence.current;
     const arret = new AbortController();
-    const cle = `${type}|${tenantId}|${recherche}|${page}|${taille}|${revision}`;
+    const cle = `${type}|${tenantId}|${recherche}|${page}|${taille}|${rechercheBoutique}|${pageBoutiques}|${revision}`;
     const parametres = new URLSearchParams({
       type,
       page: String(page),

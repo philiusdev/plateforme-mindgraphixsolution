@@ -8,7 +8,8 @@ import { getAdminClient } from "@/lib/supabase-admin";
 
 const schema = z.object({
   site_id: z.string().uuid(),
-  confirmation: z.string().trim().min(2).max(80),
+  confirmation: z.string().trim().min(2).max(120),
+  portee: z.enum(["site", "client"]).default("client"),
 });
 
 const API_GITHUB = "https://api.github.com";
@@ -151,7 +152,7 @@ export async function POST(request: Request) {
   const authorization = await requirePlatformPermission(request, "sites.manage");
   if ("response" in authorization) return authorization.response;
   if (authorization.role !== "owner") {
-    return reponseErreur("Seul le superadministrateur peut supprimer un espace client.", 403);
+    return reponseErreur("Seul le superadministrateur peut supprimer un site ou un espace client.", 403);
   }
 
   const reauthentification = await exigerReauthentification(request, authorization.email);
@@ -180,6 +181,122 @@ export async function POST(request: Request) {
   ) {
     return reponseErreur("Site ou espace client introuvable.", 404);
   }
+
+  if (corps.data.portee === "site") {
+    if (cible.archived_at === null) {
+      return reponseErreur("Archivez d’abord ce site avant de le supprimer définitivement.", 409);
+    }
+    if (typeof cible.name !== "string" || corps.data.confirmation !== cible.name) {
+      return reponseErreur("Le nom du site ne correspond pas.", 400);
+    }
+
+    const usagesDepot = cible.github_repository
+      ? await admin
+          .from("sites")
+          .select("id")
+          .neq("id", cible.id)
+          .eq("github_repository", cible.github_repository)
+          .limit(1)
+      : { data: [], error: null };
+    const usagesVercel = cible.vercel_project_id
+      ? await admin
+          .from("sites")
+          .select("id")
+          .neq("id", cible.id)
+          .eq("vercel_project_id", cible.vercel_project_id)
+          .limit(1)
+      : { data: [], error: null };
+    if (usagesDepot.error || usagesVercel.error) {
+      console.error("[mgs-admin-suppression] Vérification des ressources du site impossible.", {
+        github: usagesDepot.error?.code,
+        vercel: usagesVercel.error?.code,
+      });
+      return reponseErreur("Les ressources du site ne peuvent pas être vérifiées.", 503);
+    }
+
+    const depotPartage = Boolean(usagesDepot.data?.length);
+    const projetPartage = Boolean(usagesVercel.data?.length);
+    const proprietaireGitHub = process.env.MGS_GITHUB_OWNER?.trim();
+    let depot: { owner: string; repo: string } | null = null;
+    if (cible.github_repository && !depotPartage) {
+      if (!proprietaireGitHub) {
+        return reponseErreur("Le compte propriétaire GitHub n’est pas configuré.", 503);
+      }
+      try {
+        depot = depotGitHub(cible.github_repository, proprietaireGitHub);
+      } catch (error) {
+        return reponseErreur(
+          error instanceof Error ? error.message : "Le dépôt GitHub est invalide.",
+          409,
+        );
+      }
+    }
+
+    const tokenGitHub = process.env.MGS_GITHUB_TOKEN?.trim();
+    const tokenVercel = process.env.MGS_VERCEL_TOKEN?.trim();
+    if (
+      (depot && !tokenGitHub) ||
+      (cible.vercel_project_id && !projetPartage && !tokenVercel)
+    ) {
+      return reponseErreur("Les accès GitHub ou Vercel nécessaires à la suppression ne sont pas configurés.", 503);
+    }
+
+    let depotExiste = false;
+    let projetExiste = false;
+    try {
+      if (depot) depotExiste = await lireDepotGitHub(depot, tokenGitHub!);
+      if (cible.vercel_project_id && !projetPartage) {
+        projetExiste = await lireProjetVercel(cible.vercel_project_id, tokenVercel!);
+      }
+      if (projetExiste) await supprimerProjetVercel(cible.vercel_project_id!, tokenVercel!);
+      if (depotExiste && depot) await supprimerDepotGitHub(depot, tokenGitHub!);
+    } catch (error) {
+      console.error("[mgs-admin-suppression] Suppression du site incomplète.", error);
+      return reponseErreur(
+        "Une ressource GitHub ou Vercel n’a pas pu être supprimée. Le site reste archivé ; corrigez l’accès puis réessayez.",
+        503,
+      );
+    }
+
+    const { error: erreurSuppressionSite } = await admin.rpc(
+      "supprimer_site_archive_definitivement",
+      { p_site_id: cible.id },
+    );
+    if (erreurSuppressionSite) {
+      console.error("[mgs-admin-suppression] Suppression transactionnelle du site impossible.", erreurSuppressionSite.code);
+      return reponseErreur(
+        "Les ressources externes ont été traitées, mais la suppression du site en base n’a pas été confirmée. Réessayez.",
+        503,
+      );
+    }
+
+    await journaliserAction(admin, authorization.email, {
+      action: "site_supprime",
+      cible: "sites",
+      cible_id: cible.id,
+      avant: {
+        nom: cible.name,
+        tenant_id: cible.tenant_id,
+        github_repository: cible.github_repository,
+        vercel_project_id: cible.vercel_project_id,
+      },
+      apres: null,
+      detail: {
+        depot_github_supprime: depotExiste && !depotPartage,
+        projet_vercel_supprime: projetExiste && !projetPartage,
+        depot_github_partage_conserve: depotPartage,
+        projet_vercel_partage_conserve: projetPartage,
+        donnees_authentification_partagees_conservees: true,
+      },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      site_supprime: true,
+      ressources_partagees: { github: depotPartage, vercel: projetPartage },
+    }, { headers: { "cache-control": "no-store, private" } });
+  }
+
   if (cible.archived_at === null) {
     return reponseErreur("Archivez d’abord ce site avant de supprimer l’espace client.", 409);
   }

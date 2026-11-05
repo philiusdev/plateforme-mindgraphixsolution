@@ -44,14 +44,17 @@ test("le code personnel utilise le même terminal à la connexion et pour les ac
   const connexion = await lire("../components/admin-login-security-form.tsx");
   const actions = await lire("../components/admin/reauthentification.tsx");
   const styles = await lire("../components/admin/reauthentification.module.css");
+  const codeSegmente = await lire("../components/admin/code-segmente.tsx");
 
   for (const interfaceCode of [connexion, actions]) {
-    assert.match(interfaceCode, /className=\{styles\.ecranCases\}/);
-    assert.match(interfaceCode, /className=\{styles\.saisieTerminal\}/);
-    assert.match(interfaceCode, /Saisissez votre code dans les huit cases du terminal/);
+    assert.match(interfaceCode, /<CodeSegmente/);
+    assert.match(interfaceCode, /label="Saisissez votre code personnel dans les huit cases du terminal"/);
   }
-  assert.match(actions, /\^\[\\x21-\\x7e\]\{8\}\$/);
-  assert.doesNotMatch(connexion, /styles\.curseur/);
+  assert.match(codeSegmente, /pattern=\{numerique \?/);
+  assert.match(codeSegmente, /`\[0-9\]\{\$\{longueur\}\}`/);
+  assert.match(codeSegmente, /x21-\\\\x7e/);
+  assert.match(codeSegmente, /<span className=\{styles\.cases\}>\{cases\}<\/span>/);
+  assert.doesNotMatch(codeSegmente, /styles\.curseur/);
   assert.doesNotMatch(styles, /\.curseur\s*\{|@keyframes curseur-terminal/);
 });
 

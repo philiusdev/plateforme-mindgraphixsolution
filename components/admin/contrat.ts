@@ -73,6 +73,7 @@ export type Site = {
     github_repository: string | null;
     vercel_project_id: string | null;
     statut: "queued" | "ready" | "error" | null;
+    updated_at: string | null;
   } | null;
 };
 

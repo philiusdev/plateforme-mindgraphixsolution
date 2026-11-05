@@ -182,6 +182,8 @@ const LIBELLES_ACTION: Record<string, string> = {
   fichiers_developpement_commites: "Fichiers de développement enregistrés",
   fichier_developpement_modifie: "Fichier de développement modifié",
   site_client_provisionne: "Site client provisionné",
+  depot_client_cree: "Dépôt GitHub créé",
+  projet_client_deploye: "Déploiement Vercel lancé",
   site_archive: "Site archivé",
   site_restaure: "Site restauré",
   identifiants_site_renouveles: "Identifiants du site renouvelés",
@@ -268,6 +270,14 @@ function humaniser(cle: string): string {
 
 function libelleAction(action: string): string {
   return LIBELLES_ACTION[action] ?? humaniser(action);
+}
+
+function libelleActionEntree(entree: Pick<Entree, "action" | "apres">): string {
+  if (entree.action === "site_client_provisionne") {
+    const apres = objetOuNull(entree.apres);
+    return apres?.site_type === "application" ? "Application mobile créée" : "Site web créé";
+  }
+  return libelleAction(entree.action);
 }
 
 function libelleCible(cible: string): string {
@@ -589,7 +599,7 @@ export function AdminJournal() {
           dateUtc(entree.at),
           dateLisible(entree.at),
           entree.acteur,
-          libelleAction(entree.action),
+          libelleActionEntree(entree),
           entree.action,
           libelleCible(entree.cible),
           entree.cible,
@@ -610,7 +620,13 @@ export function AdminJournal() {
   // regardent pas comme un changement d'etat ordinaire.
   function tonAction(action: string) {
     if (action.includes("retire") || action.includes("supprime") || action.includes("annul")) return "rouge" as const;
-    if (action.includes("cree") || action.includes("ajoute") || action.includes("paye") || action.includes("nomme")) return "vert" as const;
+    if (
+      action.includes("cree") ||
+      action.includes("ajoute") ||
+      action.includes("paye") ||
+      action.includes("nomme") ||
+      action === "site_client_provisionne"
+    ) return "vert" as const;
     return "neutre" as const;
   }
 
@@ -639,7 +655,7 @@ export function AdminJournal() {
       titre: "Quoi",
       rendu: (entree) => (
         <span className={styles.action}>
-          <Badge ton={tonAction(entree.action)}>{libelleAction(entree.action)}</Badge>
+          <Badge ton={tonAction(entree.action)}>{libelleActionEntree(entree)}</Badge>
           <small className={styles.cible}>
             {libelleCible(entree.cible)}{entree.cible_nom ? ` · ${entree.cible_nom}` : ""}
           </small>
@@ -685,7 +701,7 @@ export function AdminJournal() {
           type="button"
           className={styles.boutonDetail}
           aria-haspopup="dialog"
-          aria-label={`Voir le détail de l’action ${libelleAction(entree.action)} sur ${libelleCible(entree.cible)}${entree.cible_nom ? ` ${entree.cible_nom}` : ""}`}
+          aria-label={`Voir le détail de l’action ${libelleActionEntree(entree)} sur ${libelleCible(entree.cible)}${entree.cible_nom ? ` ${entree.cible_nom}` : ""}`}
           onClick={() => setDetailOuvert(entree.id)}>
           Voir
         </button>
@@ -698,7 +714,7 @@ export function AdminJournal() {
     : entrees.find((entree) => entree.id === detailOuvert) ?? null;
 
   return (
-    <section className="console-page" aria-label="Journal d’administration">
+    <section className={`console-page ${styles.journal}`} aria-label="Journal d’administration">
       <EnTeteConsole
         surtitre="Console · Journal"
         titre="Journal d’administration"
@@ -871,7 +887,7 @@ export function AdminJournal() {
             cleLigne={(entree) => String(entree.id)}
             resume={`entrées du journal d’administration, page ${pagination.page}`}
             carteMobile={{
-              titre: (entree) => `${libelleAction(entree.action)} · ${entree.acteur}`,
+              titre: (entree) => `${libelleActionEntree(entree)} · ${entree.acteur}`,
               colonnes: ["quand", "changement", "detail"],
             }}>
             <EtatVide
@@ -887,7 +903,7 @@ export function AdminJournal() {
           <Drawer
             open={entreeDetail !== null}
             title={entreeDetail
-              ? `Entrée #${entreeDetail.id} · ${libelleAction(entreeDetail.action)} · ${libelleCible(entreeDetail.cible)}${entreeDetail.cible_nom ? ` · ${entreeDetail.cible_nom}` : ""}${entreeDetail.cible_id ? ` (${entreeDetail.cible_id})` : ""}`
+              ? `Entrée #${entreeDetail.id} · ${libelleActionEntree(entreeDetail)} · ${libelleCible(entreeDetail.cible)}${entreeDetail.cible_nom ? ` · ${entreeDetail.cible_nom}` : ""}${entreeDetail.cible_id ? ` (${entreeDetail.cible_id})` : ""}`
               : "Détail du journal"}
             description={entreeDetail ? `${dateLisible(entreeDetail.at)} par ${entreeDetail.acteur} · UTC ${dateUtc(entreeDetail.at)}` : undefined}
             onClose={() => setDetailOuvert(null)}>
@@ -940,7 +956,7 @@ function DetailEntree({ entree }: { entree: Entree }) {
         <div><dt>Identifiant de trace</dt><dd>{entree.id}</dd></div>
         <div><dt>Horodatage UTC</dt><dd><code>{dateUtc(entree.at)}</code></dd></div>
         <div><dt>Acteur</dt><dd>{entree.acteur}</dd></div>
-        <div><dt>Action</dt><dd>{libelleAction(entree.action)} <code>{entree.action}</code></dd></div>
+        <div><dt>Action</dt><dd>{libelleActionEntree(entree)} <code>{entree.action}</code></dd></div>
         <div><dt>Cible</dt><dd>{libelleCible(entree.cible)} <code>{entree.cible}</code></dd></div>
         <div>
           <dt>Nom / référence de la cible</dt>

@@ -16,6 +16,10 @@ const routeSuppression = readFileSync(
   new URL("../app/api/admin/sites/suppression/route.ts", import.meta.url),
   "utf8",
 );
+const migrationSuppressionSite = readFileSync(
+  new URL("../supabase/migrations/202611050001_suppression_site_archive.sql", import.meta.url),
+  "utf8",
+);
 const panneauSites = readFileSync(new URL("../components/admin/tableau-sites.tsx", import.meta.url), "utf8");
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
 
@@ -72,6 +76,30 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(ficheSite, /Supprimer le client définitivement/);
   assert.match(ficheSite, /onSupprimerEspace\(site, slug\)/);
   assert.match(ficheSite, /disabled={!detail\.archived_at/);
+});
+
+test("un site archive peut être supprimé sans supprimer les autres projets du client", () => {
+  assert.match(routeSuppression, /portee: z\.enum\(\["site", "client"\]\)\.default\("client"\)/);
+  assert.match(routeSuppression, /if \(corps\.data\.portee === "site"\)/);
+  assert.match(routeSuppression, /cible\.archived_at === null/);
+  assert.match(routeSuppression, /corps\.data\.confirmation !== cible\.name/);
+  assert.match(routeSuppression, /\.neq\("id", cible\.id\)/);
+  assert.match(routeSuppression, /supprimer_site_archive_definitivement/);
+  assert.match(migrationSuppressionSite, /auth\.role\(\).*service_role/);
+  assert.match(migrationSuppressionSite, /and archived_at is not null/);
+  assert.match(migrationSuppressionSite, /on function public\.supprimer_site_archive_definitivement\(uuid\)\s+to service_role/);
+  assert.match(panneauSites, /Supprimer le site définitivement/);
+  assert.match(panneauSites, /onSupprimerSite\(site, site\.name\)/);
+  assert.match(ficheSite, /onSupprimerSite\(site, site\.name\)/);
+});
+
+test("le centre affiche l’état du déploiement Vercel et la date du dernier événement", () => {
+  assert.match(routeAdmin, /deployment_updated_at,archived_at/);
+  assert.match(routeAdmin, /updated_at: site\.deployment_updated_at/);
+  assert.match(panneauSites, /Construction en cours/);
+  assert.match(panneauSites, /Échec du déploiement/);
+  assert.match(panneauSites, /Dernier état reçu le \$\{displayDate\(date\)\}/);
+  assert.match(panneauSites, /Mis à jour \{displayDate\(site\.deploiement\.updated_at\)\}/);
 });
 
 test("le filtre archive est transmis et le defaut reste actif", () => {

@@ -67,11 +67,11 @@ type SiteTenu = Omit<SiteLie, "tenant"> & { tenant: { id: string; status: string
 /** Ce que la creation rend a l'ecran, quel que soit le chemin qui l'a appelee. */
 export type ProjetCree = {
   github_repository: string;
-  vercel_project: string;
-  website_url: string;
+  vercel_project: string | null;
+  website_url: string | null;
   invitation_sent: boolean;
   client_user_id: string | null;
-  deployment_status: "queued";
+  deployment_status: "queued" | null;
   deployment_id: string | null;
   avertissement: string | null;
 };
@@ -110,6 +110,16 @@ export function configuration() {
 
 type Configuration = ReturnType<typeof configuration>;
 
+export type ConfigurationGithubPrete = Pick<
+  Configuration,
+  "githubToken" | "githubOwner" | "templateOwner" | "templateName"
+> & {
+  githubToken: string;
+  githubOwner: string;
+  templateOwner: string;
+  templateName: string;
+};
+
 /**
  * La meme configuration, une fois les secrets verifies.
  *
@@ -119,11 +129,8 @@ type Configuration = ReturnType<typeof configuration>;
  * type, chaque appel GitHub ou Vercel porterait un `string | undefined` que rien
  * ne garantit. `teamId` reste facultatif — Vercel l'accepte absent.
  */
-export type ConfigurationPrete = Configuration & {
-  githubToken: string;
-  githubOwner: string;
-  templateOwner: string;
-  templateName: string;
+export type ConfigurationPrete = ConfigurationGithubPrete & {
+  vercelTeamId: Configuration["vercelTeamId"];
   vercelToken: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
@@ -136,6 +143,17 @@ export function configurationPrete(config: Configuration): ConfigurationPrete | 
     config.templateName && config.vercelToken && config.supabaseUrl && config.supabaseAnonKey &&
     config.serviceRoleKey
     ? (config as ConfigurationPrete)
+    : null;
+}
+
+export function configurationGithubPrete(config: Configuration): ConfigurationGithubPrete | null {
+  return config.githubToken && config.githubOwner && config.templateOwner && config.templateName
+    ? {
+        githubToken: config.githubToken,
+        githubOwner: config.githubOwner,
+        templateOwner: config.templateOwner,
+        templateName: config.templateName,
+      }
     : null;
 }
 
@@ -364,6 +382,10 @@ export async function verifierConfigurationProvisionnement(config: Configuration
   ]);
 }
 
+export async function verifierConfigurationGithubProvisionnement(config: ConfigurationGithubPrete): Promise<void> {
+  await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
+}
+
 export type DisponibiliteNomProjet =
   | { disponible: true; nom: string; repo: string }
   | { disponible: false; nom: string; repo: string; suggestions: string[]; message: string };
@@ -402,6 +424,32 @@ export async function verifierDisponibiliteNom(
     "Rien n’a été créé : choisissez un autre nom de site, ou supprimez/renommez la ressource existante.",
   ].join(" ");
   return { disponible: false, nom, repo, suggestions, message };
+}
+
+export async function verifierDisponibiliteNomGithub(
+  config: ConfigurationGithubPrete,
+  siteName: string,
+): Promise<DisponibiliteNomProjet> {
+  const nom = nomProjetSite(siteName);
+  if (!nom) {
+    throw new Error("Le nom du site doit contenir au moins une lettre ou un chiffre.");
+  }
+  const repo = `${config.githubOwner}/${nom}`;
+  const depot = await githubRequestOptionnel<{ full_name?: string }>(`/repos/${repo}`, config.githubToken);
+  if (!depot) return { disponible: true, nom, repo };
+  const suggestions: string[] = [];
+  for (let suffixe = 2; suffixe <= 6 && suggestions.length < 3; suffixe += 1) {
+    const candidat = `${nom.slice(0, 49 - String(suffixe).length)}-${suffixe}`;
+    const existant = await githubRequestOptionnel(`/repos/${config.githubOwner}/${candidat}`, config.githubToken);
+    if (!existant) suggestions.push(candidat);
+  }
+  return {
+    disponible: false,
+    nom,
+    repo,
+    suggestions,
+    message: `Le dépôt GitHub « ${repo} » existe déjà. Rien n’a été créé : choisissez un autre nom de site ou renommez le dépôt existant.`,
+  };
 }
 
 /** Trois variantes au plus, verifiees des deux cotes avant d'etre proposees. */
@@ -483,9 +531,101 @@ type EntreesCreation = {
   site_secret: string;
   admin_email: string;
   inviterResponsable?: boolean;
+  deployerVercel?: boolean;
+  programmationLangage?: string;
   /** Renseignee par la reprise : les identifiants viennent d'etre renouveles. */
   identifiantsRenouveles?: boolean;
 };
+
+function descriptionDepot(entrees: EntreesCreation): string {
+  const technologie = entrees.programmationLangage
+    ? ` Technologie choisie : ${entrees.programmationLangage}.`
+    : "";
+  return `Site client ${entrees.site_name} — connecteur MindGraphixSolution.${technologie}`;
+}
+
+async function creerDepotGithubSeulement(
+  admin: ReturnType<typeof getAdminClient>,
+  config: ConfigurationGithubPrete,
+  authorization: { email: string },
+  entrees: EntreesCreation,
+): Promise<ProjetCree> {
+  const normalized = nomProjetSite(entrees.site_name);
+  if (!normalized) throw new Error("Le nom du site doit contenir au moins une lettre ou un chiffre.");
+  const githubRepository = `${config.githubOwner}/${normalized}`;
+  const { data: associations, error: associationError } = await admin
+    .from("sites")
+    .select("github_repository,vercel_project_id")
+    .eq("id", entrees.site_id)
+    .maybeSingle();
+  if (associationError || !associations) {
+    throw new Error("Les associations GitHub du site n’ont pas pu être vérifiées.");
+  }
+  if (associations.github_repository && associations.github_repository.toLowerCase() !== githubRepository.toLowerCase()) {
+    throw new Error("Ce site est déjà associé à un autre dépôt GitHub. Aucun projet existant ne sera modifié.");
+  }
+  const depotExistant = await githubRequestOptionnel<{
+    id?: number;
+    full_name?: string;
+    default_branch?: string;
+  }>(`/repos/${githubRepository}`, config.githubToken);
+  let depot = depotExistant;
+  if (!depot) {
+    await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
+    await githubRequest(
+      `/repos/${config.templateOwner}/${config.templateName}`,
+      config.githubToken,
+      { method: "PATCH", body: JSON.stringify({ is_template: true }) },
+    );
+    depot = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
+      `/repos/${config.templateOwner}/${config.templateName}/generate`,
+      config.githubToken,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          owner: config.githubOwner,
+          name: normalized,
+          description: descriptionDepot(entrees),
+          private: true,
+          include_all_branches: false,
+        }),
+      },
+    );
+  } else if (associations.github_repository !== githubRepository) {
+    throw new Error("Un dépôt GitHub portant ce nom existe déjà mais n’est pas associé à ce site.");
+  }
+  if (typeof depot?.id !== "number" || !Number.isSafeInteger(depot.id)) {
+    throw new Error("GitHub n’a pas confirmé le dépôt généré.");
+  }
+  if (!associations.github_repository) {
+    const { data: saved, error } = await admin
+      .from("sites")
+      .update({ github_repository: githubRepository })
+      .eq("id", entrees.site_id)
+      .is("github_repository", null)
+      .select("id")
+      .maybeSingle();
+    if (error || !saved) throw new Error("Le dépôt existe, mais son association à ce site n’a pas pu être enregistrée.");
+  }
+  await journaliserAction(admin, authorization.email, {
+    action: "depot_client_cree",
+    cible: "sites",
+    cible_id: entrees.site_id,
+    avant: null,
+    apres: { github_repository: githubRepository },
+    detail: { programmation_langage: entrees.programmationLangage ?? null },
+  });
+  return {
+    github_repository: `https://github.com/${githubRepository}`,
+    vercel_project: null,
+    website_url: null,
+    invitation_sent: false,
+    client_user_id: null,
+    deployment_status: null,
+    deployment_id: null,
+    avertissement: null,
+  };
+}
 
 /**
  * Demarre le premier build de production dans Vercel.
@@ -556,10 +696,16 @@ async function declencherPremierDeploiement(
  */
 export async function creerProjet(
   admin: ReturnType<typeof getAdminClient>,
-  config: ConfigurationPrete,
+  config: ConfigurationGithubPrete | ConfigurationPrete,
   authorization: { email: string },
   entrees: EntreesCreation,
 ): Promise<ProjetCree> {
+  if (entrees.deployerVercel === false) {
+    return creerDepotGithubSeulement(admin, config, authorization, entrees);
+  }
+  if (!("vercelToken" in config) || !config.vercelToken) {
+    throw new Error("La configuration Vercel est requise pour déployer ce site.");
+  }
   const normalized = nomProjetSite(entrees.site_name);
   if (!normalized) {
     throw new Error("Le nom du site doit contenir au moins une lettre ou un chiffre.");
@@ -658,7 +804,7 @@ export async function creerProjet(
           body: JSON.stringify({
             owner: config.githubOwner,
             name: repoName,
-            description: `Site client ${entrees.site_name} — connecteur MindGraphixSolution`,
+            description: descriptionDepot(entrees),
             private: true,
             include_all_branches: false,
           }),

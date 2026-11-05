@@ -7,21 +7,23 @@ const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 test("les vues de tableau utilisent le squelette et le premier chargement la marque animée", async () => {
   const squelette = await lire("../components/ui/squelette.tsx");
   const dashboard = await lire("../components/admin-dashboard.tsx");
+  const sites = await lire("../components/admin/tableau-sites.tsx");
+  const accueil = await lire("../components/admin/accueil.tsx");
   const chargementRoute = await lire("../app/loading.tsx");
   const styles = await lire("../app/globals.css");
 
   assert.match(squelette, /aria-busy="true"/);
   assert.match(squelette, /role="status"/);
-  assert.match(dashboard, /import \{ Confirmation, Squelette, useToast \} from "@\/components\/ui"/);
-  assert.match(dashboard, /<Squelette lignes=\{8\} colonnes=\{5\} \/>/);
-  assert.match(dashboard, /<Squelette lignes=\{6\} colonnes=\{5\} \/>/);
-  assert.match(dashboard, /<Squelette/);
-  assert.doesNotMatch(dashboard, /<ChargementConsole/);
+  assert.match(dashboard, /import \{ ChargementConsole, Confirmation, Squelette, useToast \} from "@\/components\/ui"/);
+  assert.match(sites, /<Squelette lignes=\{6\} colonnes=\{6\} \/>/);
+  assert.match(accueil, /<Squelette lignes=\{4\} colonnes=\{3\} \/>/);
+  assert.match(dashboard, /<ChargementConsole/);
   assert.match(chargementRoute, /<ChargementConsole/);
   assert.match(chargementRoute, /variante="plein"/);
   assert.match(chargementRoute, /Préparation de votre espace/);
-  assert.match(styles, /\.ui-squelette-cellule\s*\{[\s\S]*?animation:\s*ui-balayage/);
-  assert.match(styles, /@keyframes ui-balayage/);
+  assert.match(styles, /\.ui-squelette\s*\{/);
+  assert.match(styles, /\.ui-chargement-orbite\s*\{[^}]*animation:\s*ui-chargement-rotation/s);
+  assert.match(styles, /@keyframes ui-chargement-rotation/);
 });
 
 test("l’animation de marque apparaît après validation du code et au premier chargement", async () => {

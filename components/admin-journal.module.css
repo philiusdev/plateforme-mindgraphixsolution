@@ -306,7 +306,18 @@
   line-height: 1.5;
 }
 
+.journal :global(.table-wrap) {
+  max-height: min(68dvh, 760px);
+  overflow: auto;
+  overscroll-behavior-y: auto;
+  scrollbar-gutter: stable;
+}
+
 @media (max-width: 720px) {
+  .journal :global(.table-wrap) {
+    max-height: min(58dvh, 560px);
+  }
+
   .detailLibre div {
     grid-template-columns: 1fr;
     gap: 2px;
