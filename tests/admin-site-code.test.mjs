@@ -6,6 +6,10 @@ const routeCode = readFileSync(
   new URL("../app/api/admin/sites/[siteId]/code/route.ts", import.meta.url),
   "utf8",
 );
+const routeCodeIA = readFileSync(
+  new URL("../app/api/admin/sites/[siteId]/ai/route.ts", import.meta.url),
+  "utf8",
+);
 const routeIntegrations = readFileSync(
   new URL("../app/api/admin/sites/integrations/route.ts", import.meta.url),
   "utf8",
@@ -23,6 +27,40 @@ test("la lecture du code exige development.view et github.view", () => {
   assert.match(routeCode, /export async function GET/);
   assert.match(routeCode, /requirePlatformPermission\(request, "development\.view"\)/);
   assert.match(routeCode, /roleAutorisePermission\(authorization\.role, "github\.view"\)/);
+});
+
+test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistrer seul les propositions", () => {
+  assert.match(editeur, /Assistant IA/);
+  assert.match(editeur, /fichier ouvert et votre instruction seront envoyés au fournisseur choisi/);
+  assert.match(editeur, /Générer une proposition/);
+  assert.match(editeur, /Avant/);
+  assert.match(editeur, /Après · aperçu non appliqué/);
+  assert.match(editeur, /Appliquer au brouillon/);
+  assert.match(editeur, /type="password"/);
+  assert.match(editeur, /setClesIA/);
+  assert.match(editeur, /elle n’est ni\s+enregistrée ni journalisée/);
+  assert.match(editeur, /appliquerPropositionIA/);
+  assert.match(editeur, /Elle n’est pas encore enregistrée sur GitHub/);
+  assert.match(editeur, /propositionPerimee/);
+  assert.match(editeurStyles, /\.comparaisonIA\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
+});
+
+test("l’assistant IA utilise uniquement les clés serveur et protège l’accès au dépôt", () => {
+  assert.match(routeCodeIA, /requirePlatformPermission\(request, "development\.edit"\)/);
+  assert.match(routeCodeIA, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
+  assert.match(routeCodeIA, /MGS_ANTHROPIC_API_KEY/);
+  assert.match(routeCodeIA, /MGS_GEMINI_API_KEY/);
+  assert.match(routeCodeIA, /apiKey: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(500\)\.optional\(\)/);
+  assert.match(routeCodeIA, /const key = keyServeur \|\| apiKey/);
+  assert.match(routeCodeIA, /key_source: keyServeur \? "server" : "session"/);
+  assert.doesNotMatch(routeCodeIA, /NEXT_PUBLIC_.*(?:ANTHROPIC|GEMINI).*KEY/);
+  assert.match(routeCodeIA, /brancheDeveloppementValide\(resultat\.siteId, branch\)/);
+  assert.match(routeCodeIA, /cheminSensible\(path\)/);
+  assert.match(routeCodeIA, /masquerSecrets\(content\)/);
+  assert.match(routeCodeIA, /masquerSecrets\(instruction\)/);
+  assert.match(routeCodeIA, /lireJsonLimite\(request\)/);
+  assert.match(routeCodeIA, /reponseComplete\(provider, payload\)/);
+  assert.doesNotMatch(routeCodeIA, /githubJson\(|create_branch|commit_files|merge_pull_request/);
 });
 
 test("les ecritures exigent une confirmation recente", () => {

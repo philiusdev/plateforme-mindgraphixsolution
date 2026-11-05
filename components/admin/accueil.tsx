@@ -19,7 +19,6 @@ import { nombre } from "./affichage";
 import { mesuresIncompletes } from "./bandeau-mesures";
 import { SantePlateforme } from "./sante-plateforme";
 import {
-  EnTeteConsole,
   GrilleKpi,
   IconeConsole,
   KpiConsole,
@@ -45,8 +44,6 @@ type LigneTraitement = {
   detail?: string;
   action?: { libelle: string; onClick: () => void; desactive?: boolean };
 };
-
-type VuePanneau = "traitement" | "activite" | "raccourcis";
 
 const TON_BADGE: Record<TonKpi, Ton> = {
   bleu: "bleu",
@@ -123,9 +120,9 @@ export function AccueilConsole({
   const voirSites = roleAutorisePermission(role, "sites.view");
   const voirSupport = roleAutorisePermission(role, "support.view");
   const voirFacturation = roleAutorisePermission(role, "billing.view");
-  const voirJournal = destinations.some(({ id }) => id === "journal");
-  const voirVitrine = destinations.some(({ id }) => id === "vitrine");
-  const [vueActive, setVueActive] = useState<VuePanneau>("traitement");
+  const acces = (id: Tab) => destinations.some((destination) => destination.id === id);
+  const voirJournal = acces("journal");
+  const voirVitrine = acces("vitrine");
   const [entrees, setEntrees] = useState<EntreeJournal[] | null>(null);
   const [erreurJournal, setErreurJournal] = useState(false);
   const [nouvelEssai, setNouvelEssai] = useState(0);
@@ -201,7 +198,7 @@ export function AccueilConsole({
       : voirSupport && ((ticketsOuverts ?? 0) > 0 || (demandesOuvertes ?? 0) > 0)
         ? `Les sites répondent. ${nombre(demandesOuvertes)} demande(s) et ${nombre(ticketsOuverts)} ticket(s) restent ouverts.`
         : voirSites
-          ? `Tous les sites mesurés répondent.${sitesInactifs ? ` ${nombre(sitesInactifs)} sans visite récente, mais joignable(s).` : ""}`
+          ? "Tous les sites mesurés répondent."
           : "Aucune alerte mesurée pour le moment.";
 
   const lignesTraitement: LigneTraitement[] = [];
@@ -305,40 +302,55 @@ export function AccueilConsole({
 
   return (
     <section className={`${classesConsole.conteneur} ${styles.accueil}`} aria-label="Vue d’ensemble">
-      <EnTeteConsole
-        surtitre="Console · Vue d’ensemble"
-        titre="Vue d’ensemble"
-        compteur={lignesTraitement.length}
-        description={
-          <span className={styles.descriptionEntete}>
-            Pilotez les priorités de la plateforme, l’activité récente et les accès directs depuis une vue unique.
-            <Badge ton={etatPlateforme === "stable" ? "vert" : etatPlateforme === "attention" ? "orange" : "neutre"}>
+      <header className={styles.hero} data-etat={etatPlateforme}>
+        <div className={styles.heroContenu}>
+          <div className={styles.heroTitre}>
+            <span className={styles.heroSurtitre}>
+              <span className={styles.heroSignal} data-etat={etatPlateforme} aria-hidden="true" />
+              Pilotage
+            </span>
+            <h2>Vue d’ensemble</h2>
+            <p>{resumePlateforme}</p>
+          </div>
+          <div className={styles.heroActions}>
+            {onExporterRapport ? (
+              <button className={classesConsole.boutonPrimaire} type="button" onClick={onExporterRapport}>
+                Exporter le rapport
+              </button>
+            ) : null}
+            {!onExporterRapport ? (
+              <button
+                className={classesConsole.boutonSecondaire}
+                type="button"
+                onClick={onReessayer}
+                disabled={actualisation}
+                aria-busy={actualisation}>
+                {actualisation ? "Actualisation…" : "Actualiser"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <dl className={styles.heroMesures}>
+          <div>
+            <dt>État de la plateforme</dt>
+            <dd>
               {etatPlateforme === "inconnu"
                 ? "Mesures indisponibles"
                 : etatPlateforme === "attention"
                   ? "Attention requise"
                   : "Services stables"}
-            </Badge>
-          </span>
-        }
-        actions={
-          <>
-            {onExporterRapport ? (
-              <button className={classesConsole.boutonSecondaire} type="button" onClick={onExporterRapport}>
-                Exporter le rapport
-              </button>
-            ) : null}
-            <button
-              className={classesConsole.boutonSecondaire}
-              type="button"
-              onClick={onReessayer}
-              disabled={actualisation}
-              aria-busy={actualisation}>
-              {actualisation ? "Actualisation…" : "Actualiser"}
-            </button>
-          </>
-        }
-      />
+            </dd>
+          </div>
+          <div>
+            <dt>File d’attention</dt>
+            <dd>{nombre(lignesTraitement.length)} point(s)</dd>
+          </div>
+          <div>
+            <dt>Dernière lecture</dt>
+            <dd>{heureActualisation ? `À ${heureActualisation}` : "En cours"}</dd>
+          </div>
+        </dl>
+      </header>
 
       {mesuresIncompletes(mesures, role) && (
         <p className="notice warning" role="alert">
@@ -347,7 +359,7 @@ export function AccueilConsole({
         </p>
       )}
 
-      <GrilleKpi>
+      <GrilleKpi auto>
         {voirClients ? (
           <KpiConsole
             icone="users"
@@ -369,112 +381,91 @@ export function AccueilConsole({
         {voirSites ? (
           <KpiConsole
             icone="alerte"
-            ton={(sitesInjoignables ?? 0) > 0 ? "rouge" : "vert"}
+            ton={
+              sitesInjoignables === null
+                ? "neutre"
+                : sitesInjoignables > 0
+                  ? "rouge"
+                  : "vert"
+            }
             libelle="Sites injoignables"
             valeur={nombre(sitesInjoignables)}
-            note="au dernier test"
+            note={sitesInjoignables === null ? "mesure indisponible" : "au dernier test"}
           />
         ) : null}
         {voirSupport ? (
           <KpiConsole
             icone="ticket"
-            ton={(ticketsOuverts ?? 0) > 0 ? "orange" : "vert"}
+            ton={
+              ticketsOuverts === null
+                ? "neutre"
+                : ticketsOuverts > 0
+                  ? "orange"
+                  : "vert"
+            }
             libelle="Tickets ouverts"
             valeur={nombre(ticketsOuverts)}
-            note="file support"
+            note={ticketsOuverts === null ? "mesure indisponible" : "file support"}
+          />
+        ) : null}
+        {voirFacturation ? (
+          <KpiConsole
+            icone="facture"
+            ton={
+              facturesImpayees === null
+                ? "neutre"
+                : facturesImpayees > 0
+                  ? "orange"
+                  : "vert"
+            }
+            libelle="Factures impayées"
+            valeur={impayesLibelle}
+            note={
+              facturesImpayees === null
+                ? "mesure indisponible"
+                : "règlements en attente"
+            }
           />
         ) : null}
       </GrilleKpi>
 
-      <section className={styles.panneau} aria-label="Synthèse de la plateforme">
-        <div className={styles.barreNavigation}>
-          <div className={styles.sousOnglets} role="tablist" aria-label="Vues de la synthèse">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={vueActive === "traitement"}
-              className={`${styles.sousOnglet} ${vueActive === "traitement" ? styles.sousOngletActif : ""}`}
-              onClick={() => setVueActive("traitement")}>
-              À traiter
-              <span className={styles.compteurBadge}>{lignesTraitement.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={vueActive === "activite"}
-              className={`${styles.sousOnglet} ${vueActive === "activite" ? styles.sousOngletActif : ""}`}
-              onClick={() => setVueActive("activite")}>
-              Activité récente
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={vueActive === "raccourcis"}
-              className={`${styles.sousOnglet} ${vueActive === "raccourcis" ? styles.sousOngletActif : ""}`}
-              onClick={() => setVueActive("raccourcis")}>
-              Accès rapides
-            </button>
-          </div>
-
-          <div className={styles.barreNavigationDroite}>
-            <span className={styles.resultatCompteur}>
-              {heureActualisation ? `Actualisé à ${heureActualisation}` : "Mesures en cours"}
-            </span>
-            {vueActive === "activite" && voirJournal ? (
-              <button className={styles.boutonLigne} type="button" onClick={() => onNaviguer("journal")}>
-                Ouvrir le journal
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        {vueActive === "traitement" ? (
-          lignesTraitement.length > 0 ? (
-            <div className={styles.tableauWrapper}>
-              <table className={styles.tableau}>
-                <caption className="visually-hidden">Points à traiter sur la plateforme</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Priorité</th>
-                    <th scope="col">Point à traiter</th>
-                    <th scope="col" className={styles.colActions}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lignesTraitement.map((ligne) => (
-                    <tr key={ligne.id}>
-                      <td>
-                        <Badge ton={TON_BADGE[ligne.ton]}>{LIBELLE_TON[ligne.ton]}</Badge>
-                      </td>
-                      <td>
-                        <div className={styles.point}>
-                          <span className={styles.iconePoint} aria-hidden="true">
-                            <IconeConsole nom={ligne.icone} />
-                          </span>
-                          <div>
-                            <strong className={styles.pointTexte}>{ligne.texte}</strong>
-                            {ligne.detail ? <span className={styles.pointDetail}>{ligne.detail}</span> : null}
-                          </div>
-                        </div>
-                      </td>
-                      <td className={styles.colActions}>
-                        {ligne.action ? (
-                          <button
-                            className={styles.boutonLigne}
-                            type="button"
-                            onClick={ligne.action.onClick}
-                            disabled={ligne.action.desactive}>
-                            {ligne.action.libelle}
-                          </button>
-                        ) : (
-                          <span className={styles.pointDetail}>—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <div className={styles.grillePrincipale}>
+        <section className={styles.panneau} aria-labelledby="titre-priorites">
+          <header className={styles.entetePanneau}>
+            <div className={styles.titrePanneau}>
+              <span className={styles.surtitrePanneau}>Priorités</span>
+              <h3 id="titre-priorites">
+                À traiter
+                <span className={styles.compteurPanneau}>{lignesTraitement.length}</span>
+              </h3>
+              <p>Les points qui demandent une décision maintenant.</p>
             </div>
+          </header>
+
+          {lignesTraitement.length > 0 ? (
+            <ul className={styles.listePriorites}>
+              {lignesTraitement.map((ligne) => (
+                <li className={styles.priorite} data-ton={ligne.ton} key={ligne.id}>
+                  <span className={styles.iconePriorite} aria-hidden="true">
+                    <IconeConsole nom={ligne.icone} />
+                  </span>
+                  <div className={styles.textePriorite}>
+                    <Badge ton={TON_BADGE[ligne.ton]}>{LIBELLE_TON[ligne.ton]}</Badge>
+                    <strong>{ligne.texte}</strong>
+                    {ligne.detail ? <span>{ligne.detail}</span> : null}
+                  </div>
+                  {ligne.action ? (
+                    <button
+                      className={styles.boutonLigne}
+                      type="button"
+                      onClick={ligne.action.onClick}
+                      disabled={ligne.action.desactive}>
+                      {ligne.action.libelle}
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
           ) : mesuresDisponibles ? (
             <div className={styles.corpsPanneau}>
               <EtatVide
@@ -486,111 +477,168 @@ export function AccueilConsole({
             <div className={styles.corpsPanneau}>
               <Squelette lignes={4} colonnes={3} />
             </div>
-          )
-        ) : null}
+          )}
+        </section>
 
-        {vueActive === "activite" ? (
-          <div className={styles.corpsPanneau}>
-            {erreurJournal ? (
-              <div className={styles.etatErreur} role="alert">
-                <p>Le journal est momentanément indisponible.</p>
-                <button
-                  className={styles.boutonLigne}
-                  type="button"
-                  onClick={() => {
-                    setEntrees(null);
-                    setErreurJournal(false);
-                    setNouvelEssai((valeur) => valeur + 1);
-                  }}>
-                  Réessayer
-                </button>
+        {voirJournal ? (
+          <section className={styles.panneau} aria-labelledby="titre-activite">
+            <header className={styles.entetePanneau}>
+              <div className={styles.titrePanneau}>
+                <span className={styles.surtitrePanneau}>Journal</span>
+                <h3 id="titre-activite">Activité récente</h3>
+                <p>Les cinq dernières actions enregistrées.</p>
               </div>
-            ) : entrees === null ? (
-              <Squelette lignes={5} colonnes={2} />
-            ) : activite.length ? (
-              <Timeline items={activite} label="Activité récente de la plateforme" />
-            ) : (
-              <EtatVide titre="Aucune activité enregistrée." description="Les actions récentes apparaîtront ici." />
-            )}
-          </div>
+              <button className={styles.boutonLigne} type="button" onClick={() => onNaviguer("journal")}>
+                Tout voir
+              </button>
+            </header>
+            <div className={`${styles.corpsPanneau} ${styles.corpsActivite}`}>
+              {erreurJournal ? (
+                <div className={styles.etatErreur} role="alert">
+                  <p>Le journal est momentanément indisponible.</p>
+                  <button
+                    className={styles.boutonLigne}
+                    type="button"
+                    onClick={() => {
+                      setEntrees(null);
+                      setErreurJournal(false);
+                      setNouvelEssai((valeur) => valeur + 1);
+                    }}>
+                    Réessayer
+                  </button>
+                </div>
+              ) : entrees === null ? (
+                <div className={styles.chargeActivite}>
+                  <Squelette lignes={5} colonnes={2} />
+                </div>
+              ) : activite.length ? (
+                <Timeline items={activite} label="Activité récente de la plateforme" />
+              ) : (
+                <EtatVide titre="Aucune activité enregistrée." description="Les actions récentes apparaîtront ici." />
+              )}
+            </div>
+          </section>
         ) : null}
+      </div>
 
-        {vueActive === "raccourcis" ? (
-          <div className={styles.grilleRaccourcis}>
-            {voirSites ? (
-              <button className={styles.raccourci} type="button" onClick={() => onNaviguer("sites")}>
-                <span className={styles.iconeRaccourci} aria-hidden="true">
-                  <IconeConsole nom="sites" />
-                </span>
-                <span className={styles.texteRaccourci}>
-                  <strong>Gérer les sites</strong>
-                  <small>Disponibilité, domaines, clés</small>
-                </span>
-                <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
-              </button>
-            ) : null}
-            {roleAutorisePermission(role, "platform_admins.manage") ? (
-              <button className={styles.raccourci} type="button" onClick={() => onNaviguer("registre")}>
-                <span className={styles.iconeRaccourci} aria-hidden="true">
-                  <IconeConsole nom="registre" />
-                </span>
-                <span className={styles.texteRaccourci}>
-                  <strong>Accès plateforme</strong>
-                  <small>Rôles et membres MGS</small>
-                </span>
-                <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
-              </button>
-            ) : null}
-            {roleAutorisePermission(role, "announcements.view") ? (
-              <button className={styles.raccourci} type="button" onClick={() => onNaviguer("announcements")}>
-                <span className={styles.iconeRaccourci} aria-hidden="true">
-                  <IconeConsole nom="annonce" />
-                </span>
-                <span className={styles.texteRaccourci}>
-                  <strong>Publier une annonce</strong>
-                  <small>Communication aux boutiques</small>
-                </span>
-                <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
-              </button>
-            ) : null}
-            {voirVitrine ? (
-              <button className={styles.raccourci} type="button" onClick={() => onNaviguer("vitrine")}>
-                <span className={styles.iconeRaccourci} aria-hidden="true">
-                  <IconeConsole nom="vitrine" />
-                </span>
-                <span className={styles.texteRaccourci}>
-                  <strong>Éditer la vitrine</strong>
-                  <small>Contenus, médias et référencement</small>
-                </span>
-                <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
-              </button>
-            ) : null}
-            {voirSupport ? (
-              <button className={styles.raccourci} type="button" onClick={() => onNaviguer("support")}>
-                <span className={styles.iconeRaccourci} aria-hidden="true">
-                  <IconeConsole nom="ticket" />
-                </span>
-                <span className={styles.texteRaccourci}>
-                  <strong>File support</strong>
-                  <small>{nombre(ticketsOuverts)} ticket(s) en attente</small>
-                </span>
-                <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
-              </button>
-            ) : null}
-            {voirFacturation ? (
-              <button className={styles.raccourci} type="button" onClick={() => onNaviguer("billing")}>
-                <span className={styles.iconeRaccourci} aria-hidden="true">
-                  <IconeConsole nom="facture" />
-                </span>
-                <span className={styles.texteRaccourci}>
-                  <strong>Facturation</strong>
-                  <small>{impayesLibelle} impayé(s)</small>
-                </span>
-                <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
-              </button>
-            ) : null}
+      <section className={styles.panneau} aria-labelledby="titre-raccourcis">
+        <header className={styles.entetePanneau}>
+          <div className={styles.titrePanneau}>
+            <span className={styles.surtitrePanneau}>Navigation</span>
+            <h3 id="titre-raccourcis">Accès rapides</h3>
+            <p>Les gestes courants, sans repasser par le menu.</p>
           </div>
-        ) : null}
+        </header>
+        <div className={styles.grilleRaccourcis}>
+          {voirSites ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("sites")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="sites" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>Gérer les sites</strong>
+                <small>Disponibilité, domaines, clés</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {roleAutorisePermission(role, "platform_admins.manage") ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("registre")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="registre" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>Accès plateforme</strong>
+                <small>Rôles et membres MGS</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {roleAutorisePermission(role, "announcements.view") ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("announcements")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="annonce" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>Publier une annonce</strong>
+                <small>Communication aux boutiques</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {voirVitrine ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("vitrine")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="vitrine" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>Éditer la vitrine</strong>
+                <small>Contenus, médias et référencement</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {voirSupport ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("support")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="ticket" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>File support</strong>
+                <small>{nombre(ticketsOuverts)} ticket(s) en attente</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {voirFacturation ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("billing")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="facture" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>Facturation</strong>
+                <small>{impayesLibelle} impayé(s)</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {voirJournal ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("journal")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="journal" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>Ouvrir le journal</strong>
+                <small>Actions récentes de la plateforme</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {acces("client_activity") ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("client_activity")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="activite" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>Activité clients</strong>
+                <small>Sessions et usages récents</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+          {acces("security") ? (
+            <button className={styles.raccourci} type="button" onClick={() => onNaviguer("security")}>
+              <span className={styles.iconeRaccourci} aria-hidden="true">
+                <IconeConsole nom="securite" />
+              </span>
+              <span className={styles.texteRaccourci}>
+                <strong>Accès API</strong>
+                <small>Clés, secrets et vérifications</small>
+              </span>
+              <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
+            </button>
+          ) : null}
+        </div>
       </section>
 
       {voirSites ? <SantePlateforme onExporterRapport={onExporterRapport} /> : null}

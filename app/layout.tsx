@@ -5,6 +5,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
 import "@/components/ui/tokens.css";
+import "./cockpit-design.css";
 
 /*
   UNE SEULE FAMILLE DE TRAVAIL, CELLE DE LA CONSOLE.

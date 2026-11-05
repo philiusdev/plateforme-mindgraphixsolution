@@ -506,7 +506,7 @@ export function PanneauSites({
         <header className={styles.enteteSection}>
           <div className={styles.titreLigne}>
             <div className={styles.titreBloc}>
-              <span className={styles.surtitre}>Console · Sites</span>
+              <span className={styles.surtitre}>Clients et sites</span>
               <h2>
                 Sites &amp; déploiements
                 <span className={styles.compteurTitre}>{totalSites}</span>
