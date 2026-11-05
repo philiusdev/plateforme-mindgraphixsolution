@@ -37,3 +37,12 @@ test("l'activité client n'affiche plus un menu déroulant non borné de boutiqu
   assert.match(composant, /Toutes les boutiques/);
   assert.doesNotMatch(composant, /<select[\s\S]{0,250}resultat\?\.boutiques\.map/);
 });
+
+test("la clé de réponse de l’activité inclut les mêmes filtres que la clé affichée", () => {
+  const cleAffichee = composant.match(/const cleRequete = `([^`]+)`/)?.[1];
+  const cleChargee = composant.match(/const cle = `([^`]+)`/)?.[1];
+
+  assert.ok(cleAffichee);
+  assert.equal(cleChargee, cleAffichee);
+  assert.match(cleChargee, /\$\{rechercheBoutique\}\|\$\{pageBoutiques\}/);
+});

@@ -85,6 +85,7 @@ export function FicheSite({
   confirmer,
   onRenouvelerCles,
   onChangerArchive,
+  onSupprimerSite,
   onSupprimerEspace,
 }: {
   site: Site | null;
@@ -94,6 +95,7 @@ export function FicheSite({
   confirmer: (demande: DemandeConfirmation) => void;
   onRenouvelerCles: (site: Site) => Promise<boolean>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onSupprimerSite: (site: Site, confirmation: string) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
 }) {
   const [section, setSection] = useState<Section>("overview");
@@ -223,7 +225,7 @@ export function FicheSite({
               <h4 id="fiche-actions-site">Archiver ou supprimer</h4>
               <p>
                 L’archivage suspend le site sans effacer ses données, son dépôt GitHub ni son projet Vercel.
-                La suppression définitive est distincte et réservée au propriétaire.
+                La suppression définitive d’un site archivé est réservée au propriétaire.
               </p>
               <div className={styles.actionsSite}>
                 <button
@@ -246,6 +248,30 @@ export function FicheSite({
                   }}>
                   {detail.archived_at ? "Restaurer le site" : "Archiver le site"}
                 </button>
+                {role === "owner" && detail.archived_at && (
+                  <button
+                    className={styles.action}
+                    type="button"
+                    onClick={() => {
+                      if (!site) return;
+                      confirmer({
+                        titre: `Supprimer définitivement « ${site.name} » ?`,
+                        description:
+                          "Ce site, ses tickets et ses autres données de plateforme seront supprimés. Son dépôt GitHub et son projet Vercel seront aussi supprimés s’ils ne sont pas partagés avec un autre site. L’espace client et ses autres projets resteront.",
+                        libelleConfirmer: "Supprimer le site définitivement",
+                        ton: "rouge",
+                        saisieRequise: {
+                          libelle: `Saisissez le nom exact du site : ${site.name}`,
+                          valeur: site.name,
+                        },
+                        action: async () => {
+                          if (await onSupprimerSite(site, site.name)) onClose();
+                        },
+                      });
+                    }}>
+                    Supprimer le site définitivement
+                  </button>
+                )}
                 {role === "owner" && (
                   <button
                     className={styles.action}
@@ -274,7 +300,7 @@ export function FicheSite({
                 )}
               </div>
               {!detail.archived_at && role === "owner" && (
-                <small className="muted">Pour supprimer, archivez d’abord ce site et tous les autres sites de cet espace.</small>
+                <small className="muted">Archivez ce site avant sa suppression définitive. Les autres projets du client ne seront pas supprimés.</small>
               )}
               {!detail.archived_at && detail.url && !detail.development?.vercel_project_id && (
                 <small className="muted">Reliez d’abord le projet Vercel pour sécuriser l’accès public avant l’archivage.</small>

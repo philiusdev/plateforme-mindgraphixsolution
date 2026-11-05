@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
 import { css } from "@codemirror/lang-css";
@@ -12,6 +12,7 @@ import { redo, undo } from "@codemirror/commands";
 import type { Extension } from "@codemirror/state";
 import { openSearchPanel, search } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
+import { createPortal } from "react-dom";
 
 import { urlHttpExterne } from "@/lib/http-url";
 
@@ -138,6 +139,9 @@ const RACINE_DEPLOYEE = "templates/next-generic";
 const ONGLET_MAX = 10;
 const FICHIERS_ENREGISTREMENT_MAX = 5;
 const RESULTATS_RECHERCHE_MAX = 60;
+const suivreHydratation = () => () => {};
+const hydratationCoteClient = () => true;
+const hydratationCoteServeur = () => false;
 
 const NOM_LANGAGE: Record<string, string> = {
   js: "JavaScript",
@@ -290,6 +294,11 @@ export function EditeurCode({
   canMerge: boolean;
   onClose: () => void;
 }) {
+  const portailDisponible = useSyncExternalStore(
+    suivreHydratation,
+    hydratationCoteClient,
+    hydratationCoteServeur,
+  );
   const [integrations, setIntegrations] = useState<Integrations | null>(null);
   const [branche, setBranche] = useState<string | null>(null);
   const [chemin, setChemin] = useState(RACINE_DEPLOYEE);
@@ -377,6 +386,7 @@ export function EditeurCode({
   }, []);
 
   useEffect(() => {
+    if (!portailDisponible) return;
     const previous = document.body.style.overflow;
     focusAvantOuvertureRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -436,7 +446,7 @@ export function EditeurCode({
       document.body.style.overflow = previous;
       if (focusAvantOuvertureRef.current?.isConnected) focusAvantOuvertureRef.current.focus();
     };
-  }, [dialogueNouveauFichier, onClose, paletteOuverte]);
+  }, [dialogueNouveauFichier, onClose, paletteOuverte, portailDisponible]);
 
   useEffect(() => {
     if (!paletteOuverte) return;
@@ -1500,7 +1510,9 @@ export function EditeurCode({
 
   const filAriane = chemin ? chemin.split("/") : [];
 
-  return (
+  if (!portailDisponible) return null;
+
+  return createPortal(
     <div className={styles.voile} role="dialog" aria-modal="true" aria-labelledby="editeur-code-titre">
       <div className={styles.boite} ref={boite} tabIndex={-1}>
         <header className={styles.entete}>
@@ -2181,6 +2193,7 @@ export function EditeurCode({
           </section>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -27,7 +27,8 @@ test("le provisionnement déclenche l’automatisation serveur uniquement à la 
   assert.match(routeProvision, /auto_deploy/);
   assert.match(routeProvision, /creerProjet/);
   assert.match(routeProvision, /configurationPrete/);
-  assert.match(interfaceProvision, /auto_deploy: automatisationDemandee/);
+  assert.match(interfaceProvision, /create_github: creerDepotGithub/);
+  assert.match(interfaceProvision, /deploy_vercel: deployerSurVercel/);
   assert.match(interfaceProvision, /data\.deploiement/);
   assert.match(routeProvision, /adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
   assert.doesNotMatch(interfaceProvision, /fetch\("\/api\/admin\/sites\/deploy"/);
@@ -43,27 +44,32 @@ test("le type et le nom du site sont transmis au modèle Vercel", () => {
   assert.match(routeDeploy, /z\.enum\(TYPES_SITE\)\.safeParse\(linkedSite\.site_type\)/);
 });
 
-test("les applications mobiles utilisent aussi la création automatique et le modèle Expo", () => {
-  assert.match(routeProvision, /const automatisationDemandee = input\.auto_deploy !== false/);
-  assert.doesNotMatch(routeProvision, /site_type !== "application"/);
-  assert.match(interfaceProvision, /modèle Expo fournit un APK Android/);
+test("les applications mobiles créent un dépôt GitHub sans déploiement Vercel", () => {
+  assert.match(routeProvision, /input\.site_type !== "application"/);
+  assert.match(routeProvision, /programming_language: z\.enum/);
+  assert.match(routeProvision, /deployerVercel: deploiementVercelDemande/);
+  assert.match(interfaceProvision, /disabled=\{siteType === "application" \|\| !creerDepotGithub\}/);
+  assert.match(interfaceProvision, /Le code de démarrage natif n’est pas encore généré/);
+  assert.match(routeDeploy, /description: descriptionDepot\(entrees\)/);
+  assert.match(routeDeploy, /vercel_project: null/);
   assert.match(routeDeploy, /templates\/expo-generic\/mobile\/app\.config\.ts/);
   assert.match(routeDeploy, /templates\/next-generic\/app\/api\/mobile\/config\/route\.ts/);
 });
 
-test("les accès GitHub/Vercel sont vérifiés avant de créer un client", () => {
+test("les accès requis sont vérifiés avant de créer un client", () => {
   const verification = routeProvision.indexOf("await verifierConfigurationProvisionnement(config)");
+  const verificationGithub = routeProvision.indexOf("await verifierConfigurationGithubProvisionnement(config");
   const creation = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
-  assert.notEqual(verification, -1);
+  assert.ok(verification !== -1 || verificationGithub !== -1);
   assert.notEqual(creation, -1);
-  assert.ok(verification < creation);
+  assert.ok(Math.max(verification, verificationGithub) < creation);
   assert.match(routeDeploy, /Le jeton Vercel ne donne pas accès au compte/);
   assert.match(routeProvision, /if \(!automatisationDemandee && !input\.url\)/);
-  assert.match(routeProvision, /automatisationDemandee && !adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
+  assert.match(routeProvision, /deploiementVercelDemande && !adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
 });
 
-test("l’invitation d’un nouveau client sans URL attend que son site automatique soit prêt", () => {
-  assert.match(routeProvision, /const invitationDifferee = !userId && !input\.url && automatisationDemandee/);
+test("l’invitation sans URL attend le déploiement Vercel quand il est demandé", () => {
+  assert.match(routeProvision, /const invitationDifferee = !userId && !input\.url && deploiementVercelDemande/);
   assert.match(routeProvision, /inviterResponsable: invitationDifferee/);
   assert.match(routeDeploy, /if \(entrees\.inviterResponsable\)/);
   assert.match(routeDeploy, /client_user_id: clientUserId/);
@@ -80,9 +86,11 @@ test("le callback central transmet les liens d’invitation et de confirmation a
 });
 
 test("l’interface distingue les ressources créées du statut de déploiement confirmé", () => {
-  assert.match(interfaceProvision, /creerProjetAutomatique/);
+  assert.match(interfaceProvision, /Créer un dépôt privé sur GitHub/);
+  assert.match(interfaceProvision, /Créer le projet et déployer sur Vercel/);
   assert.match(interfaceProvision, /auto_deploy/);
-  assert.match(interfaceProvision, /attend la confirmation du webhook Vercel/);
+  assert.match(interfaceProvision, /attend la confirmation de Vercel/);
+  assert.match(interfaceProvision, /aucun projet Vercel n’a été créé/i);
   assert.doesNotMatch(interfaceProvision, /100% automatique|déploiement instantané/i);
 });
 
@@ -116,12 +124,14 @@ test("les ressources existantes ne sont reprises que si la base les associe au m
 
 test("un nom deja pris est signale avant toute creation", () => {
   assert.match(routeDeploy, /export async function verifierDisponibiliteNom/);
+  assert.match(routeDeploy, /export async function verifierDisponibiliteNomGithub/);
   assert.match(routeDeploy, /proposerNomsLibres/);
   assert.match(routeDeploy, /githubRequestOptionnel<\{ full_name\?: string \}>\(`\/repos\/\$\{repo\}`/);
   assert.match(routeDeploy, /redirect: "manual"/);
   assert.match(routeDeploy, /response\.status >= 300 && response\.status < 400/);
-  assert.match(routeProvision, /await verifierDisponibiliteNom\(config, input\.site_name\)/);
-  const verificationNom = routeProvision.indexOf("await verifierDisponibiliteNom(config, input.site_name)");
+  assert.match(routeProvision, /await verifierDisponibiliteNom\(/);
+  assert.match(routeProvision, /await verifierDisponibiliteNomGithub\(config/);
+  const verificationNom = routeProvision.indexOf("await verifierDisponibiliteNom");
   const creation = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
   assert.notEqual(verificationNom, -1);
   assert.notEqual(creation, -1);

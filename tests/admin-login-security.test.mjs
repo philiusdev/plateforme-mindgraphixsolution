@@ -22,14 +22,14 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(formulaire, /setupRequired=\{codePersonnelAConfigurer\}/);
 
   const interfaceCode = await lire("../components/admin-login-security-form.tsx");
-  assert.match(interfaceCode, /className=\{styles\.ecranCases\}[\s\S]*?className=\{styles\.saisieTerminal\}/);
-  assert.match(interfaceCode, /<label className=\{styles\.ecranCases\}>/);
+  const codeSegmente = await lire("../components/admin/code-segmente.tsx");
+  assert.match(interfaceCode, /<CodeSegmente[\s\S]*?label="Saisissez votre code personnel dans les huit cases du terminal"/);
+  assert.match(codeSegmente, /<span className=\{styles\.cases\}>\{cases\}<\/span>/);
+  assert.match(codeSegmente, /className=\{styles\.saisie\}/);
   assert.match(interfaceCode, /Cliquez dans les cases ci-dessus et tapez votre code/);
-  assert.match(interfaceCode, /aria-label="Saisissez votre code dans les huit cases du terminal"/);
   assert.match(interfaceCode, /Vérification e-mail confirmée\. Entrez votre code personnel pour continuer/);
   assert.doesNotMatch(interfaceCode, /code maître/);
   assert.match(interfaceCode, /Votre code personnel est obligatoire après le code e-mail à chaque connexion/);
-  assert.doesNotMatch(interfaceCode, /<label className=\{styles\.champ\}>/);
 
   const callback = await lire("../app/connexion/termine/page.tsx");
   assert.match(callback, /security_phrase_required === true/);

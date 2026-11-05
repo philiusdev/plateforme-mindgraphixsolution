@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { Badge, BoutonCopie, ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
@@ -76,6 +77,7 @@ export type PropsPanneauSites = {
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onSupprimerSite: (site: Site, confirmation: string) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
   onStatutEspace: (espace: Tenant, statut: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
@@ -217,11 +219,23 @@ function initialesSite(nom: string): string {
   return `${mots[0][0]}${mots[1][0]}`.toUpperCase();
 }
 
-function badgeDeploiement(statut: "queued" | "ready" | "error" | null): ReactElement | null {
-  if (statut === "ready") return <Badge ton="vert">Déployé</Badge>;
-  if (statut === "queued") return <Badge ton="orange">En attente</Badge>;
-  if (statut === "error") return <Badge ton="rouge">Échec</Badge>;
-  return null;
+function badgeDeploiement(
+  statut: "queued" | "ready" | "error" | null,
+  date: string | null,
+): ReactElement {
+  const libelle = statut === "ready"
+    ? "Déployé"
+    : statut === "queued"
+      ? "Construction en cours"
+      : statut === "error"
+        ? "Échec du déploiement"
+        : "État non reçu";
+  const ton = statut === "ready" ? "vert" : statut === "error" ? "rouge" : "orange";
+  return (
+    <span title={date ? `Dernier état reçu le ${displayDate(date)}` : "En attente du premier événement Vercel"}>
+      <Badge ton={ton}>{libelle}</Badge>
+    </span>
+  );
 }
 
 export function PanneauSites({
@@ -243,6 +257,7 @@ export function PanneauSites({
   onRenouvelerCles,
   onCreerProjet,
   onChangerArchive,
+  onSupprimerSite,
   onSupprimerEspace,
   onStatutEspace,
   confirmer,
@@ -414,6 +429,21 @@ export function PanneauSites({
     });
   }
 
+  function confirmerSuppressionSite(site: Site) {
+    confirmer({
+      titre: `Supprimer définitivement « ${site.name} » ?`,
+      description:
+        "Cette action supprime ce site, son dépôt GitHub et son projet Vercel s’ils ne sont pas partagés avec un autre site. Les données liées au site dans la plateforme, dont ses tickets, seront supprimées ; l’espace client et ses autres sites resteront. Les bases propres aux applications clientes ne sont pas effacées automatiquement.",
+      libelleConfirmer: "Supprimer le site définitivement",
+      ton: "rouge",
+      saisieRequise: {
+        libelle: `Saisissez le nom exact du site : ${site.name}`,
+        valeur: site.name,
+      },
+      action: () => onSupprimerSite(site, site.name),
+    });
+  }
+
   function confirmerCreationProjet(site: Site) {
     const nomProjet = nomProjetSite(site.name);
     if (!nomProjet) return;
@@ -448,7 +478,7 @@ export function PanneauSites({
     }
     const rect = evenement.currentTarget.getBoundingClientRect();
     const largeur = 244;
-    const hauteur = 540;
+    const hauteur = 460;
     const maxLeft = Math.max(12, window.innerWidth - largeur - 12);
     const left = Math.min(Math.max(12, rect.right - largeur), maxLeft);
     const top = rect.bottom + hauteur > window.innerHeight ? Math.max(12, rect.top - hauteur - 6) : rect.bottom + 6;
@@ -832,7 +862,17 @@ export function PanneauSites({
                           <td data-label="Statut / Liaison" className={styles.celluleStatut}>
                             <div className={styles.statutEntete}>
                               {etatSiteBadge(site)}
-                              {badgeDeploiement(site.deploiement?.statut ?? null)}
+                              {site.deploiement?.vercel_project_id
+                                ? badgeDeploiement(
+                                    site.deploiement.statut,
+                                    site.deploiement.updated_at,
+                                  )
+                                : null}
+                              {site.deploiement?.vercel_project_id && site.deploiement.updated_at && (
+                                <span className={styles.dateMeta}>
+                                  Mis à jour {displayDate(site.deploiement.updated_at)}
+                                </span>
+                              )}
                             </div>
                             <div className={styles.liaisonLigne}>
                               <span
@@ -954,7 +994,8 @@ export function PanneauSites({
                               )}
                             </div>
 
-                            {menuEstOuvert && menuPosition && (
+                            {menuEstOuvert && menuPosition && typeof document !== "undefined" &&
+                              createPortal(
                               <div
                                 className={styles.menuActionsDropdown}
                                 style={{ top: menuPosition.top, left: menuPosition.left }}
@@ -1082,6 +1123,20 @@ export function PanneauSites({
                                   <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
                                   {site.archived_at ? "Restaurer le site" : "Archiver le site"}
                                 </button>
+                                {role === "owner" && site.archived_at && (
+                                  <button
+                                    className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                                    type="button"
+                                    role="menuitem"
+                                    disabled={actionEnCours === site.id}
+                                    onClick={() => {
+                                      setMenuOuvertId(null);
+                                      confirmerSuppressionSite(site);
+                                    }}>
+                                    <Icone nom="archive" taille={14} />
+                                    Supprimer le site définitivement
+                                  </button>
+                                )}
                                 {role === "owner" && site.tenant?.slug && (
                                   <button
                                     className={`${styles.menuItem} ${styles.menuItemDanger}`}
@@ -1098,7 +1153,9 @@ export function PanneauSites({
                                   </button>
                                 )}
 
-                              </div>
+                              </div>,
+                              document.body,
+                              `menu-site-${site.id}`,
                             )}
                           </td>
                         </tr>
@@ -1246,6 +1303,7 @@ export function PanneauSites({
           confirmer={confirmer}
           onRenouvelerCles={renouvelerDepuisFiche}
           onChangerArchive={onChangerArchive}
+          onSupprimerSite={onSupprimerSite}
           onSupprimerEspace={onSupprimerEspace}
         />
 

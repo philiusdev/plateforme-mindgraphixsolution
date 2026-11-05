@@ -1,8 +1,13 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import styles from "./palette-commandes.module.css";
+
+const suivreHydratation = () => () => {};
+const hydratationCoteClient = () => true;
+const hydratationCoteServeur = () => false;
 
 export type Commande = {
   id: string;
@@ -28,6 +33,11 @@ function normaliser(s: string): string {
 const CLE_RECENTS = "mgs:palette:recents";
 
 export function PaletteCommandes({ commandes, ouvert, onFermer }: Props) {
+  const portailDisponible = useSyncExternalStore(
+    suivreHydratation,
+    hydratationCoteClient,
+    hydratationCoteServeur,
+  );
   const [recherche, setRecherche] = useState("");
   const [index, setIndex] = useState(0);
   const [recents, setRecents] = useState<string[]>(() => {
@@ -73,7 +83,7 @@ export function PaletteCommandes({ commandes, ouvert, onFermer }: Props) {
   }, [commandes, recherche, recents]);
 
   useEffect(() => {
-    if (!ouvert) return;
+    if (!ouvert || !portailDisponible) return;
     declencheurRef.current = document.activeElement as HTMLElement | null;
     let active = true;
     queueMicrotask(() => {
@@ -89,20 +99,20 @@ export function PaletteCommandes({ commandes, ouvert, onFermer }: Props) {
       document.body.style.overflow = precedent;
       declencheurRef.current?.focus?.();
     };
-  }, [ouvert]);
+  }, [ouvert, portailDisponible]);
 
   useEffect(() => {
     queueMicrotask(() => setIndex(0));
   }, [recherche]);
 
   useEffect(() => {
-    if (!ouvert) return;
+    if (!ouvert || !portailDisponible) return;
     const element = document.querySelector(`[data-palette-index="${index}"]`);
     element?.scrollIntoView({ block: "nearest" });
-  }, [index, ouvert]);
+  }, [index, ouvert, portailDisponible]);
 
   useEffect(() => {
-    if (!ouvert) return;
+    if (!ouvert || !portailDisponible) return;
     function surTouche(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -148,11 +158,11 @@ export function PaletteCommandes({ commandes, ouvert, onFermer }: Props) {
     }
     window.addEventListener("keydown", surTouche);
     return () => window.removeEventListener("keydown", surTouche);
-  }, [ouvert, resultats, index, onFermer]);
+  }, [ouvert, resultats, index, onFermer, portailDisponible]);
 
-  if (!ouvert) return null;
+  if (!ouvert || !portailDisponible) return null;
 
-  return (
+  return createPortal(
     <div className={styles.fond} role="dialog" aria-modal="true" aria-label="Palette de commandes" onClick={onFermer}>
       <div className={styles.boite} ref={boiteRef} onClick={(e) => e.stopPropagation()}>
         <input
@@ -202,6 +212,7 @@ export function PaletteCommandes({ commandes, ouvert, onFermer }: Props) {
           ↑↓ naviguer · Entrée exécuter · Échap fermer
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

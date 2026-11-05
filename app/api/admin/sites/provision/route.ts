@@ -12,10 +12,14 @@ import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 import {
   configuration,
+  configurationGithubPrete,
   configurationPrete,
   creerProjet,
+  verifierConfigurationGithubProvisionnement,
   verifierConfigurationProvisionnement,
   verifierDisponibiliteNom,
+  verifierDisponibiliteNomGithub,
+  type ConfigurationGithubPrete,
   type ProjetCree,
 } from "../deploy/route";
 
@@ -36,7 +40,11 @@ const schema = z.object({
       }
     }, "L’adresse existante doit être une URL HTTPS valide."),
   plan_id: z.string().uuid().optional().or(z.literal("")),
-  auto_deploy: z.boolean().default(true).optional(),
+  create_github: z.boolean().optional(),
+  deploy_vercel: z.boolean().optional(),
+  auto_deploy: z.boolean().optional(),
+  programming_language: z.enum(["flutter", "react_native_expo", "kotlin", "swift", "other"]).optional(),
+  programming_language_other: z.string().trim().min(2).max(60).optional(),
 });
 
 type ProvisionResult = { tenant_id?: string; site_id?: string };
@@ -116,7 +124,19 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  const automatisationDemandee = input.auto_deploy !== false;
+  const depotGithubDemande = input.create_github ?? input.auto_deploy !== false;
+  const deploiementVercelDemande = input.site_type !== "application" &&
+    (input.deploy_vercel ?? input.auto_deploy !== false);
+  if (deploiementVercelDemande && !depotGithubDemande) {
+    return NextResponse.json({ error: "La création du dépôt GitHub est nécessaire pour le relier à Vercel." }, { status: 400 });
+  }
+  if (input.site_type === "application" && !input.programming_language) {
+    return NextResponse.json({ error: "Choisissez le langage de l’application mobile." }, { status: 400 });
+  }
+  if (input.programming_language === "other" && !input.programming_language_other) {
+    return NextResponse.json({ error: "Précisez le langage de l’application." }, { status: 400 });
+  }
+  const automatisationDemandee = depotGithubDemande || deploiementVercelDemande;
   if (!automatisationDemandee && !input.url) {
     return NextResponse.json(
       { error: "Indiquez l’adresse HTTPS du site pour envoyer l’invitation, ou activez la création automatique du projet." },
@@ -130,7 +150,7 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (automatisationDemandee && !adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
+  if (deploiementVercelDemande && !adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
     return NextResponse.json(
       { error: "L’adresse existante doit correspondre au domaine Vercel prévu avant de créer le projet." },
       { status: 400 },
@@ -139,14 +159,16 @@ export async function POST(request: Request) {
 
   if (automatisationDemandee) {
     const configBrute = configuration();
-    const config = configurationPrete(configBrute);
+    const config = deploiementVercelDemande
+      ? configurationPrete(configBrute)
+      : configurationGithubPrete(configBrute);
     if (!config) {
       const manquants = [
         !configBrute.githubToken && "MGS_GITHUB_TOKEN",
         !configBrute.githubOwner && "MGS_GITHUB_OWNER",
         !(configBrute.templateOwner && configBrute.templateName) && "MGS_GITHUB_TEMPLATE_REPO",
-        !configBrute.vercelToken && "MGS_VERCEL_TOKEN",
-        !(configBrute.supabaseUrl && configBrute.supabaseAnonKey && configBrute.serviceRoleKey) && "configuration Supabase partagée",
+        deploiementVercelDemande && !configBrute.vercelToken && "MGS_VERCEL_TOKEN",
+        deploiementVercelDemande && !(configBrute.supabaseUrl && configBrute.supabaseAnonKey && configBrute.serviceRoleKey) && "configuration Supabase partagée",
       ].filter((valeur): valeur is string => Boolean(valeur));
       return NextResponse.json(
         { error: `Création automatique indisponible : ${manquants.join(", ")}.` },
@@ -154,7 +176,11 @@ export async function POST(request: Request) {
       );
     }
     try {
-      await verifierConfigurationProvisionnement(config);
+      if (deploiementVercelDemande) {
+        await verifierConfigurationProvisionnement(config as NonNullable<ReturnType<typeof configurationPrete>>);
+      } else {
+        await verifierConfigurationGithubProvisionnement(config as ConfigurationGithubPrete);
+      }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Les accès GitHub et Vercel ne peuvent pas être vérifiés.";
       return NextResponse.json({ error: message }, { status: 503 });
@@ -163,7 +189,9 @@ export async function POST(request: Request) {
     // Controle avant toute ecriture : un nom deja pris creait auparavant un site
     // sans depot, signale seulement apres l'echec de la generation GitHub.
     try {
-      const disponibilite = await verifierDisponibiliteNom(config, input.site_name);
+      const disponibilite = deploiementVercelDemande
+        ? await verifierDisponibiliteNom(config as NonNullable<ReturnType<typeof configurationPrete>>, input.site_name)
+        : await verifierDisponibiliteNomGithub(config as ConfigurationGithubPrete, input.site_name);
       if (!disponibilite.disponible) {
         return NextResponse.json(
           {
@@ -251,7 +279,7 @@ export async function POST(request: Request) {
   let userId: string | null = typeof utilisateurExistant === "string" ? utilisateurExistant : null;
   let existingAccount = userId !== null;
   let invitationSent = false;
-  const invitationDifferee = !userId && !input.url && automatisationDemandee;
+  const invitationDifferee = !userId && !input.url && deploiementVercelDemande;
   if (!userId && !invitationDifferee) {
     const invitation = input.url
       ? await admin.auth.admin.inviteUserByEmail(input.admin_email, {
@@ -371,6 +399,11 @@ export async function POST(request: Request) {
       url: input.url || null,
       subscription_id: subscription?.id ?? null,
       subscription_status: subscription?.status ?? null,
+      programming_language: input.site_type === "application"
+        ? input.programming_language === "other"
+          ? input.programming_language_other
+          : input.programming_language
+        : null,
     },
     detail: {
       tenant_slug: input.slug,
@@ -386,11 +419,13 @@ export async function POST(request: Request) {
   let deploiementErreur: string | null = null;
 
   if (automatisationDemandee) {
-    if (!adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
+    if (deploiementVercelDemande && !adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
       deploiementErreur = "L’adresse publique existante a été conservée. Modifiez-la vers l’adresse Vercel prévue avant de créer le projet.";
     } else {
       const configBrute = configuration();
-      const config = configurationPrete(configBrute);
+      const config = deploiementVercelDemande
+        ? configurationPrete(configBrute)
+        : configurationGithubPrete(configBrute);
       if (config) {
         try {
           deploiement = await creerProjet(admin, config, authorization, {
@@ -401,6 +436,12 @@ export async function POST(request: Request) {
             site_secret: secret,
             admin_email: input.admin_email,
             inviterResponsable: invitationDifferee,
+            deployerVercel: deploiementVercelDemande,
+            programmationLangage: input.site_type === "application"
+              ? input.programming_language === "other"
+                ? input.programming_language_other
+                : input.programming_language
+              : undefined,
           });
           if (deploiement.client_user_id) {
             userId = deploiement.client_user_id;
@@ -431,10 +472,10 @@ export async function POST(request: Request) {
           !configBrute.githubToken && "MGS_GITHUB_TOKEN",
           !configBrute.githubOwner && "MGS_GITHUB_OWNER",
           !(configBrute.templateOwner && configBrute.templateName) && "MGS_GITHUB_TEMPLATE_REPO",
-          !configBrute.vercelToken && "MGS_VERCEL_TOKEN",
-          !(configBrute.supabaseUrl && configBrute.supabaseAnonKey && configBrute.serviceRoleKey) && "configuration Supabase partagée",
+          deploiementVercelDemande && !configBrute.vercelToken && "MGS_VERCEL_TOKEN",
+          deploiementVercelDemande && !(configBrute.supabaseUrl && configBrute.supabaseAnonKey && configBrute.serviceRoleKey) && "configuration Supabase partagée",
         ].filter((valeur): valeur is string => Boolean(valeur));
-        deploiementErreur = `Automatisation GitHub / Vercel non configurée : ${manquants.join(", ")}.`;
+        deploiementErreur = `Création GitHub${deploiementVercelDemande ? " / Vercel" : ""} non configurée : ${manquants.join(", ")}.`;
       }
     }
   }

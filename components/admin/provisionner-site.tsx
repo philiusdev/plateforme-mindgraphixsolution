@@ -10,6 +10,7 @@ import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
 
 type TypeSite = "boutique" | "vitrine" | "application" | "custom";
+type LangageApplication = "flutter" | "react_native_expo" | "kotlin" | "swift" | "other";
 type Plan = {
   id: string;
   name: string;
@@ -26,8 +27,8 @@ type Credential = {
 };
 type Deploiement = {
   github_repository: string;
-  vercel_project: string;
-  website_url: string;
+  vercel_project: string | null;
+  website_url: string | null;
   invitation_sent?: boolean;
   deployment_status: "queued" | "ready" | "error" | null;
   deployment_id?: string | null;
@@ -59,6 +60,14 @@ const TYPES_INFOS: { id: TypeSite; label: string; desc: string; icon: string }[]
   { id: "application", label: "Application mobile", desc: "Client mobile ou API dédiée", icon: "📱" },
 ];
 
+const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
+  { id: "flutter", label: "Flutter (Dart)" },
+  { id: "react_native_expo", label: "React Native (Expo)" },
+  { id: "kotlin", label: "Kotlin (Android)" },
+  { id: "swift", label: "Swift (iOS)" },
+  { id: "other", label: "Autre langage" },
+];
+
 export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, confirmer }: Props) {
   const [ouvertLocal, setOuvertLocal] = useState(ouvert);
   const formulaireOuvert = onFermer ? ouvert : ouvertLocal;
@@ -68,10 +77,13 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const [slug, setSlug] = useState("");
   const [identifiantClientPersonnalise, setIdentifiantClientPersonnalise] = useState(false);
   const [siteType, setSiteType] = useState<TypeSite>("boutique");
+  const [langageApplication, setLangageApplication] = useState<LangageApplication>("flutter");
+  const [autreLangage, setAutreLangage] = useState("");
   const [planId, setPlanId] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [adminEmail, setAdminEmail] = useState("");
-  const [creerProjetAutomatique, setCreerProjetAutomatique] = useState(true);
+  const [creerDepotGithub, setCreerDepotGithub] = useState(true);
+  const [deployerSurVercel, setDeployerSurVercel] = useState(true);
   const [erreurPlans, setErreurPlans] = useState<string | null>(null);
   const [plansChargees, setPlansChargees] = useState(false);
 
@@ -104,6 +116,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const pollingActif = Boolean(
     credential?.site_id &&
     deploiement &&
+    deploiement.vercel_project &&
     statutAffiche !== "ready" &&
     statutAffiche !== "error" &&
     etatDeploiement?.vercel_configured !== false,
@@ -308,9 +321,12 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
     setSlug("");
     setIdentifiantClientPersonnalise(false);
     setSiteType("boutique");
+    setLangageApplication("flutter");
+    setAutreLangage("");
     setPlanId("");
     setAdminEmail("");
-    setCreerProjetAutomatique(true);
+    setCreerDepotGithub(true);
+    setDeployerSurVercel(true);
     setCredential(null);
     setAccesClient(null);
     setDeploiement(null);
@@ -336,7 +352,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
       return;
     }
 
-    const automatisationDemandee = creerProjetAutomatique;
+    const automatisationDemandee = creerDepotGithub || deployerSurVercel;
     setDeploiementDemande(automatisationDemandee);
     setBusy(true);
     setError(null);
@@ -359,7 +375,15 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           url: siteUrl.trim(),
           site_type: siteType,
           admin_email: adminEmail.trim().toLowerCase(),
-          auto_deploy: automatisationDemandee,
+          create_github: creerDepotGithub,
+          deploy_vercel: deployerSurVercel && siteType !== "application",
+          auto_deploy: deployerSurVercel && siteType !== "application",
+          ...(siteType === "application"
+            ? {
+                programming_language: langageApplication,
+                ...(langageApplication === "other" ? { programming_language_other: autreLangage.trim() } : {}),
+              }
+            : {}),
           ...(planId ? { plan_id: planId } : {}),
         }),
       });
@@ -385,8 +409,12 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
       if (data.deploiement) {
         setDeploiement({
           github_repository: data.deploiement.github_repository,
-          vercel_project: data.deploiement.vercel_project,
-          website_url: data.deploiement.website_url,
+          vercel_project: typeof data.deploiement.vercel_project === "string"
+            ? data.deploiement.vercel_project
+            : null,
+          website_url: typeof data.deploiement.website_url === "string"
+            ? data.deploiement.website_url
+            : null,
           invitation_sent: data.deploiement.invitation_sent,
           deployment_status: data.deploiement.deployment_status === "queued" ||
             data.deploiement.deployment_status === "ready" ||
@@ -403,8 +431,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
       }
       if (data.deploiement_erreur) {
         setAvertissement(data.deploiement
-          ? `Le dépôt et le projet ont été créés, mais l’automatisation GitHub/Vercel signale : ${data.deploiement_erreur}`
-          : `L’espace et le site ont été créés, mais le dépôt GitHub et le projet Vercel n’ont pas pu être créés : ${data.deploiement_erreur}`);
+          ? `Les ressources ont été créées, mais une étape signale : ${data.deploiement_erreur}`
+          : `L’espace et le site ont été créés, mais la ressource demandée n’a pas pu être créée : ${data.deploiement_erreur}`);
       } else if (data.deploiement?.avertissement) {
         setAvertissement(String(data.deploiement.avertissement));
       }
@@ -430,19 +458,21 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
             <p>
               {credential
                 ? deploiement
-                  ? statutAffiche === "ready"
-                    ? "Le projet existe et Vercel confirme que le déploiement est prêt."
-                    : statutAffiche === "error"
-                      ? "Le projet existe, mais le dernier statut Vercel signale une erreur."
-                      : verificationEtat
-                        ? "Le projet existe. Vérification de l’état du déploiement Vercel en cours."
-                        : "Le projet existe. Le premier déploiement attend la confirmation du webhook Vercel."
+                  ? deploiement.vercel_project
+                    ? statutAffiche === "ready"
+                      ? "Le dépôt et le projet existent ; Vercel confirme que le déploiement est prêt."
+                      : statutAffiche === "error"
+                        ? "Le dépôt existe, mais le dernier statut Vercel signale une erreur."
+                        : verificationEtat
+                          ? "Le dépôt existe. Vérification du déploiement Vercel en cours."
+                          : "Le dépôt et le projet existent ; le premier déploiement attend la confirmation de Vercel."
+                    : "L’espace et le dépôt GitHub sont prêts. Aucun projet Vercel n’a été créé."
                   : error
                     ? "L’espace et le site sont créés, mais l’automatisation GitHub/Vercel n’a pas abouti."
                     : deploiementDemande
-                      ? "L’espace et le site sont créés ; aucun projet GitHub/Vercel n’a été confirmé."
-                      : "L’espace et le site sont créés sans projet GitHub/Vercel automatique."
-                : "Crée un espace et un site client ; le dépôt GitHub et le projet Vercel sont préparés automatiquement."}
+                      ? "L’espace et le site sont créés ; vérifiez l’état des ressources demandées."
+                      : "L’espace et le site sont créés sans dépôt GitHub ni projet Vercel."
+                : "Crée un espace client, puis choisis séparément le dépôt GitHub et le déploiement Vercel."}
             </p>
           </div>
           <button className={styles.boutonFermer} type="button" onClick={reinitialiser} disabled={busy} aria-label="Fermer">
@@ -497,14 +527,18 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 <Spinner taille={18} libelle="Création du site en cours" />
                 <span>
                   {deploiementDemande
-                    ? "Création de l’espace, du dépôt GitHub, du projet Vercel et démarrage du déploiement."
+                    ? deployerSurVercel
+                      ? "Création de l’espace, du dépôt GitHub et du projet Vercel."
+                      : "Création de l’espace et du dépôt GitHub."
                     : "Création de l’espace client, du site et des accès sécurisés."}
                   {secondesEcoulees > 0 ? ` · ${secondesEcoulees} s` : ""}
                 </span>
               </div>
               <small style={{ color: "var(--muted)", fontSize: 12 }}>
                 {deploiementDemande
-                  ? "Le dépôt et le projet sont créés dans la même opération ; le build Vercel continue ensuite en arrière-plan."
+                  ? deployerSurVercel
+                    ? "GitHub et Vercel sont lancés ensemble ; le build Vercel continue en arrière-plan."
+                    : "Le dépôt GitHub est créé sans lancer de déploiement Vercel."
                   : "Les identifiants sécurisés sont générés pendant cette opération."}
               </small>
             </div>
@@ -516,22 +550,32 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               <div className={styles.succesBanniere}>
                 <div className={styles.succesIcone}>{statutAffiche === "error" ? "!" : "✓"}</div>
                 <div>
-                  <strong>{deploiement ? "Projet GitHub/Vercel créé." : "Espace et site client créés."}</strong>
+                  <strong>
+                    {deploiement?.vercel_project
+                      ? "Dépôt GitHub et projet Vercel créés."
+                      : deploiement
+                        ? "Dépôt GitHub créé."
+                        : "Espace et site client créés."}
+                  </strong>
                   <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--muted)" }}>
-                    {deploiement
+                    {deploiement?.vercel_project
                       ? statutAffiche === "ready"
                         ? `Le déploiement de « ${name} » est confirmé par Vercel.`
                         : statutAffiche === "error"
                           ? `Vercel signale une erreur pour « ${name} ». Le projet et les ressources sont conservés.`
                           : `Le déploiement de « ${name} » attend la confirmation du webhook Vercel.`
-                      : deploiementDemande
-                        ? "L’automatisation a échoué ou n’a pas été confirmée ; consultez l’avertissement avant de réessayer."
-                        : "Aucun projet GitHub/Vercel automatique n’a été demandé."}
+                      : deploiement
+                        ? siteType === "application"
+                          ? `Dépôt créé pour ${langageApplication === "other" ? autreLangage || "un autre langage" : LANGAGES_APPLICATIONS.find((langage) => langage.id === langageApplication)?.label}. Le choix est enregistré dans le dépôt ; le code natif reste à initialiser.`
+                          : "Le dépôt est prêt. Aucun déploiement Vercel n’a été demandé."
+                        : deploiementDemande
+                          ? "La création des ressources demandées a échoué ou n’a pas été confirmée ; consultez l’avertissement."
+                          : "Aucun dépôt GitHub ni déploiement Vercel n’a été demandé."}
                   </p>
                 </div>
               </div>
 
-              {deploiement && (
+              {deploiement?.vercel_project && (
                 <div className={styles.succesLienCarte} role="status" aria-live="polite">
                   <div className={styles.succesLienLabel}>
                     <span
@@ -580,29 +624,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 <div className={styles.succesLiensGrid}>
                   <div className={styles.succesLienCarte}>
                     <div className={styles.succesLienLabel}>
-                      <span>🌐</span> Adresse du projet Vercel
-                    </div>
-                    {liensDeploiement?.site ? (
-                      <a className={styles.succesLienUrl} href={liensDeploiement.site} target="_blank" rel="noreferrer noopener">
-                        {deploiement.website_url} ↗
-                      </a>
-                    ) : <code>{deploiement.website_url}</code>}
-                  </div>
-
-                  {liensDeploiement?.build && etatDeploiement?.deployment_url !== deploiement.website_url && (
-                    <div className={styles.succesLienCarte}>
-                      <div className={styles.succesLienLabel}>
-                        URL du build Vercel
-                      </div>
-                      <a className={styles.succesLienUrl} href={liensDeploiement.build} target="_blank" rel="noreferrer noopener">
-                        {etatDeploiement?.deployment_url?.replace(/^https?:\/\//, "")} ↗
-                      </a>
-                    </div>
-                  )}
-
-                  <div className={styles.succesLienCarte}>
-                    <div className={styles.succesLienLabel}>
-                      <span>🐙</span> Dépôt GitHub dédié
+                      <span aria-hidden="true">⌘</span> Dépôt GitHub dédié
                     </div>
                     {liensDeploiement?.github ? (
                       <a className={styles.succesLienUrl} href={liensDeploiement.github} target="_blank" rel="noreferrer noopener">
@@ -611,16 +633,40 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     ) : <code>{deploiement.github_repository}</code>}
                   </div>
 
-                  <div className={styles.succesLienCarte}>
-                    <div className={styles.succesLienLabel}>
-                      <span>▲</span> Tableau de bord Vercel
-                    </div>
-                    {liensDeploiement?.vercel ? (
-                      <a className={styles.succesLienUrl} href={liensDeploiement.vercel} target="_blank" rel="noreferrer noopener">
-                        Consulter le projet ↗
-                      </a>
-                    ) : <code>{deploiement.vercel_project}</code>}
-                  </div>
+                  {deploiement.vercel_project && deploiement.website_url ? (
+                    <>
+                      <div className={styles.succesLienCarte}>
+                        <div className={styles.succesLienLabel}>
+                          <span aria-hidden="true">▲</span> Adresse du site Vercel
+                        </div>
+                        {liensDeploiement?.site ? (
+                          <a className={styles.succesLienUrl} href={liensDeploiement.site} target="_blank" rel="noreferrer noopener">
+                            {deploiement.website_url} ↗
+                          </a>
+                        ) : <code>{deploiement.website_url}</code>}
+                      </div>
+
+                      {liensDeploiement?.build && etatDeploiement?.deployment_url !== deploiement.website_url && (
+                        <div className={styles.succesLienCarte}>
+                          <div className={styles.succesLienLabel}>URL du build Vercel</div>
+                          <a className={styles.succesLienUrl} href={liensDeploiement.build} target="_blank" rel="noreferrer noopener">
+                            {etatDeploiement?.deployment_url?.replace(/^https?:\/\//, "")} ↗
+                          </a>
+                        </div>
+                      )}
+
+                      <div className={styles.succesLienCarte}>
+                        <div className={styles.succesLienLabel}>
+                          <span aria-hidden="true">▲</span> Projet Vercel
+                        </div>
+                        {liensDeploiement?.vercel ? (
+                          <a className={styles.succesLienUrl} href={liensDeploiement.vercel} target="_blank" rel="noreferrer noopener">
+                            Ouvrir le tableau de bord ↗
+                          </a>
+                        ) : <code>{deploiement.vercel_project}</code>}
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               )}
 
@@ -668,25 +714,36 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 <div className={styles.apercuEntete}>
                   <div>
                     <span className={styles.apercuTitre}>Votre espace est prêt à être configuré</span>
-                    <span className={styles.apercuDescription}>Les ressources seront créées avec le nom du site.</span>
+                    <span className={styles.apercuDescription}>
+                      {siteType === "application"
+                        ? "Application mobile : dépôt GitHub uniquement, sans publication sur Vercel."
+                        : "Choisis séparément les ressources à créer pour ce projet."}
+                    </span>
                   </div>
                   <span className={styles.apercuBadge}>Aperçu en direct</span>
                 </div>
                 <div className={styles.apercuRessources}>
-                  <div className={styles.apercuRessource}>
-                    <span className={styles.apercuRessourceIcone} aria-hidden="true">⌘</span>
-                    <span className={styles.apercuRessourceTexte}>
-                      <span>Dépôt GitHub privé</span>
-                      <code>{repoGithubPrevu}</code>
-                    </span>
-                  </div>
-                  <div className={styles.apercuRessource}>
-                    <span className={styles.apercuRessourceIcone} aria-hidden="true">▲</span>
-                    <span className={styles.apercuRessourceTexte}>
-                      <span>Adresse Vercel prévue</span>
-                      <code>{urlVercelPrevue}</code>
-                    </span>
-                  </div>
+                  {creerDepotGithub && (
+                    <div className={styles.apercuRessource}>
+                      <span className={styles.apercuRessourceIcone} aria-hidden="true">⌘</span>
+                      <span className={styles.apercuRessourceTexte}>
+                        <span>Dépôt GitHub privé</span>
+                        <code>{repoGithubPrevu}</code>
+                      </span>
+                    </div>
+                  )}
+                  {deployerSurVercel && siteType !== "application" && (
+                    <div className={styles.apercuRessource}>
+                      <span className={styles.apercuRessourceIcone} aria-hidden="true">▲</span>
+                      <span className={styles.apercuRessourceTexte}>
+                        <span>Adresse Vercel prévue</span>
+                        <code>{urlVercelPrevue}</code>
+                      </span>
+                    </div>
+                  )}
+                  {!creerDepotGithub && !(deployerSurVercel && siteType !== "application") && (
+                    <p className={styles.apercuDescription}>Aucune ressource externe ne sera créée automatiquement.</p>
+                  )}
                 </div>
               </div>
 
@@ -770,7 +827,10 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                       type="button"
                       className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
                       aria-pressed={siteType === item.id}
-                      onClick={() => setSiteType(item.id)}>
+                      onClick={() => {
+                        setSiteType(item.id);
+                        setDeployerSurVercel(item.id !== "application");
+                      }}>
                       <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
                       <div className={styles.carteTypeContenu}>
                         <span className={styles.carteTypeNom}>{item.label}</span>
@@ -781,30 +841,95 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 </div>
               </section>
 
+              {siteType === "application" && (
+                <section className={styles.sectionFormulaire} aria-labelledby="langage-mobile-titre">
+                  <div className={styles.sectionEntete}>
+                    <span className={styles.sectionEtape}>04</span>
+                    <div>
+                      <h3 id="langage-mobile-titre">Langage de l’application</h3>
+                      <p>Le choix sera noté dans le dépôt. Le code de démarrage natif n’est pas encore généré.</p>
+                    </div>
+                  </div>
+                  <label className={styles.champLabel} htmlFor="langage-application">
+                    Technologie souhaitée
+                    <select
+                      id="langage-application"
+                      value={langageApplication}
+                      onChange={(event) => setLangageApplication(event.target.value as LangageApplication)}>
+                      {LANGAGES_APPLICATIONS.map((langage) => (
+                        <option key={langage.id} value={langage.id}>{langage.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {langageApplication === "other" && (
+                    <label className={styles.champLabel} htmlFor="autre-langage">
+                      Précise le langage
+                      <input
+                        id="autre-langage"
+                        required
+                        minLength={2}
+                        maxLength={60}
+                        value={autreLangage}
+                        onChange={(event) => setAutreLangage(event.target.value)}
+                        placeholder="Ex. Dart, C# ou Unity"
+                      />
+                    </label>
+                  )}
+                  <p className={styles.noteLangage}>
+                    Le dépôt GitHub est créé automatiquement. Flutter, Kotlin, Swift et les autres langages sont enregistrés comme choix de projet ; le modèle de code spécifique reste à initialiser.
+                  </p>
+                </section>
+              )}
+
               <section className={styles.sectionFormulaire} aria-labelledby="deploiement-titre">
                 <div className={styles.sectionEntete}>
-                  <span className={styles.sectionEtape}>04</span>
+                  <span className={styles.sectionEtape}>{siteType === "application" ? "05" : "04"}</span>
                   <div>
-                    <h3 id="deploiement-titre">Mise en ligne</h3>
-                    <p>Choisissez si les ressources techniques sont créées maintenant.</p>
+                    <h3 id="deploiement-titre">Création et déploiement</h3>
+                    <p>Le dépôt GitHub et la publication Vercel sont deux choix distincts.</p>
                   </div>
                 </div>
-                <label className={styles.switchAutomatisation} htmlFor="switch-auto-deploy">
+                <label className={styles.switchAutomatisation} htmlFor="switch-github">
                   <input
                     type="checkbox"
-                    id="switch-auto-deploy"
-                    checked={creerProjetAutomatique}
-                    onChange={(e) => setCreerProjetAutomatique(e.target.checked)}
+                    id="switch-github"
+                    checked={creerDepotGithub}
+                    onChange={(event) => {
+                      setCreerDepotGithub(event.target.checked);
+                      if (!event.target.checked) setDeployerSurVercel(false);
+                    }}
                   />
                   <span className={styles.switchInfo}>
-                    <span className={styles.switchTitre}>Créer le dépôt et déployer le site</span>
+                    <span className={styles.switchTitre}>Créer un dépôt privé sur GitHub</span>
+                    <span className={styles.switchDesc}>Crée automatiquement le dépôt du projet dans le compte configuré.</span>
+                  </span>
+                  <span className={`${styles.switchEtat} ${creerDepotGithub ? styles.switchEtatActif : ""}`}>
+                    {creerDepotGithub ? "Activé" : "Désactivé"}
+                  </span>
+                </label>
+                <label
+                  className={`${styles.switchAutomatisation} ${siteType === "application" || !creerDepotGithub ? styles.switchDesactive : ""}`}
+                  htmlFor="switch-vercel">
+                  <input
+                    type="checkbox"
+                    id="switch-vercel"
+                    checked={deployerSurVercel && siteType !== "application"}
+                    disabled={siteType === "application" || !creerDepotGithub}
+                    onChange={(event) => setDeployerSurVercel(event.target.checked)}
+                  />
+                  <span className={styles.switchInfo}>
+                    <span className={styles.switchTitre}>Créer le projet et déployer sur Vercel</span>
                     <span className={styles.switchDesc}>
                       {siteType === "application"
-                        ? "Le modèle Expo fournit un APK Android via GitHub Actions. Le dépôt privé et le projet passerelle Vercel sont préparés automatiquement."
-                        : "Prépare le dépôt privé, le projet Vercel et le premier déploiement en une seule opération."}
+                        ? "Non disponible pour une application mobile native : elle ne sera pas déployée sur Vercel."
+                        : creerDepotGithub
+                          ? "Crée un projet Vercel lié au dépôt GitHub et lance le premier déploiement."
+                          : "Active d’abord la création du dépôt GitHub pour pouvoir le relier à Vercel."}
                     </span>
                   </span>
-                  <span className={styles.switchEtat}>{creerProjetAutomatique ? "Activé" : "Désactivé"}</span>
+                  <span className={`${styles.switchEtat} ${deployerSurVercel && siteType !== "application" ? styles.switchEtatActif : ""}`}>
+                    {siteType === "application" ? "Non applicable" : deployerSurVercel ? "Activé" : "Désactivé"}
+                  </span>
                 </label>
               </section>
 
@@ -812,7 +937,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               {plansCompatibles.length > 0 && (
                 <section className={styles.sectionFormulaire} aria-labelledby="forfait-client-titre">
                   <div className={styles.sectionEntete}>
-                    <span className={styles.sectionEtape}>05</span>
+                    <span className={styles.sectionEtape}>{siteType === "application" ? "06" : "05"}</span>
                     <div>
                       <h3 id="forfait-client-titre">Abonnement</h3>
                       <p>Facultatif : vous pourrez aussi le configurer plus tard.</p>
@@ -852,9 +977,11 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 disabled={busy || !name.trim() || !adminEmail.trim()}>
                 {busy
                   ? "Création en cours…"
-                  : creerProjetAutomatique
-                    ? "Créer le client et déployer automatiquement"
-                    : "Créer l’espace et le site"}
+                  : deployerSurVercel && siteType !== "application"
+                    ? "Créer le client et déployer sur Vercel"
+                    : creerDepotGithub
+                      ? "Créer le client et le dépôt GitHub"
+                      : "Créer l’espace et le site"}
               </button>
             </>
           )}
