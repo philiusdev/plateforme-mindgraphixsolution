@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ChargementConsole } from "@/components/ui";
+
 import styles from "./sante-plateforme.module.css";
 
 import type { StatutSante, Verification } from "@/lib/health-severite";
@@ -363,7 +365,11 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
 
         {erreurDiagnosticsSites && <p className={styles.erreur} role="alert">{erreurDiagnosticsSites}</p>}
         {chargementSites && !diagnosticsSites && (
-          <p className={styles.chargement} role="status">Vérification des sites en cours…</p>
+          <ChargementConsole
+            variante="ligne"
+            titre="Vérification des sites"
+            description="Sonde des sites actifs de la plateforme…"
+          />
         )}
         {diagnosticsSites && diagnosticsSites.diagnostics.length === 0 && (
           <p className={styles.chargement}>Aucun site actif à diagnostiquer.</p>
@@ -488,7 +494,13 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
         )}
       </section>
 
-      {chargement && !sante && <p className={styles.chargement} role="status">Sonde de la plateforme en cours…</p>}
+      {chargement && !sante && (
+        <ChargementConsole
+          variante="ligne"
+          titre="Sonde de la plateforme"
+          description="Lecture de l’état des services et des connecteurs…"
+        />
+      )}
     </section>
   );
 }

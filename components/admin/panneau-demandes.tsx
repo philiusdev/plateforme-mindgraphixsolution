@@ -8,7 +8,7 @@
  * reste un filtre local de la page affichee et son libelle le precise.
  */
 
-import { ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
+import { ChampRecherche, ChargementConsole, EtatVide, Pagination, Squelette } from "@/components/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
@@ -467,7 +467,11 @@ export function PanneauDemandes({
                     {rechercheEspaces ? ` correspondant à « ${rechercheEspaces} »` : " au total"}.
                   </p>
                 ) : (
-                  <p className="muted" role="status">Lecture des espaces actifs…</p>
+                  <ChargementConsole
+                    variante="ligne"
+                    titre="Lecture des espaces actifs"
+                    description="Recherche des espaces disponibles pour cette demande…"
+                  />
                 )}
                 {espacesSelection && espacesSelection.pagination.pages > 1 ? (
                   <Pagination

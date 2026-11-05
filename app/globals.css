@@ -1003,19 +1003,21 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 /* ---------- Squelette ---------- */
 
-.ui-squelette { display: block; min-width: 0; }
-.ui-squelette-table { width: 100%; border-collapse: collapse; }
-.ui-squelette-table th, .ui-squelette-table td { padding: 12px 10px; }
-.ui-squelette-cellule {
-  display: block; height: 12px; border-radius: var(--rayon);
-  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 45%, var(--surface-2) 90%);
-  background-size: 220% 100%;
-  animation: ui-balayage 1.4s var(--ease) infinite;
+/* Le squelette porte desormais le meme chargement que le reste de la console.
+   Il reserve la hauteur de la table a venir pour que la page ne saute pas. */
+.ui-squelette {
+  display: grid;
+  align-items: stretch;
+  min-width: 0;
 }
-/* Sous `prefers-reduced-motion`, la regle globale neutralise l'animation : le
-   bloc reste un bloc, et l'information « chargement » tient toujours dans la
-   region `role="status"`. */
-@keyframes ui-balayage { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+
+.ui-squelette > .ui-chargement {
+  height: 100%;
+}
+
+.ui-squelette--courte {
+  align-items: center;
+}
 
 /* ---------- Chargement de la console ---------- */
 
@@ -1055,6 +1057,107 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   min-height: 180px;
   gap: var(--ui-space-3);
   padding: var(--ui-space-4);
+}
+
+/* Bandeau horizontal : une section qui attend des donnees sans vider l'ecran.
+   La marque reste contenue a gauche, le texte lit comme une ligne de statut. */
+.ui-chargement--ligne {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "marque texte"
+    "barre barre";
+  align-items: center;
+  justify-items: start;
+  column-gap: var(--ui-space-3);
+  row-gap: 10px;
+  min-height: 86px;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: color-mix(in srgb, var(--primary) 3%, var(--surface));
+  text-align: left;
+}
+
+.ui-chargement--ligne .ui-chargement-marque {
+  grid-area: marque;
+  width: 48px;
+  height: 48px;
+}
+
+.ui-chargement--ligne .ui-chargement-orbite--externe { inset: 0; }
+.ui-chargement--ligne .ui-chargement-orbite--interne { display: none; }
+.ui-chargement--ligne .ui-chargement-marque::before { inset: -6px; }
+.ui-chargement--ligne .ui-chargement-medaillon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+.ui-chargement--ligne .ui-chargement-logo { width: 20px; }
+
+.ui-chargement--ligne .ui-chargement-texte {
+  grid-area: texte;
+  justify-items: start;
+  gap: 2px;
+  max-width: none;
+}
+
+.ui-chargement--ligne .ui-chargement-titre { font-size: 13px; }
+.ui-chargement--ligne .ui-chargement-description {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ui-chargement--ligne .ui-chargement-barre {
+  grid-area: barre;
+  justify-self: stretch;
+  width: 100%;
+  height: 2px;
+}
+
+.ui-chargement--ligne .ui-chargement-detail { display: none; }
+
+/* Etat inline : barre d'outils, bouton, ligne de palette. Le logo suffit a
+   dire l'attente ; aucun texte ne depasse son conteneur. */
+.ui-chargement--mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 0;
+  text-align: left;
+  animation: none;
+}
+
+.ui-chargement--mini .ui-chargement-marque {
+  width: 26px;
+  height: 26px;
+}
+
+.ui-chargement--mini .ui-chargement-orbite--externe { inset: -1px; }
+.ui-chargement--mini .ui-chargement-orbite--interne,
+.ui-chargement--mini .ui-chargement-barre,
+.ui-chargement--mini .ui-chargement-detail,
+.ui-chargement--mini .ui-chargement-description { display: none; }
+
+.ui-chargement--mini .ui-chargement-marque::before { inset: -4px; }
+.ui-chargement--mini .ui-chargement-medaillon {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+.ui-chargement--mini .ui-chargement-logo { width: 13px; }
+
+.ui-chargement--mini .ui-chargement-texte {
+  display: block;
+  max-width: none;
+}
+
+.ui-chargement--mini .ui-chargement-titre {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .ui-chargement-marque {
