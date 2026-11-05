@@ -231,15 +231,6 @@
   letter-spacing: 0;
 }
 
-.metaPanneau {
-  flex: none;
-  padding-top: 2px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  white-space: nowrap;
-}
-
 /* ---------- Priorites ---------- */
 
 .listePriorites {
@@ -534,13 +525,14 @@
 
 @media (max-width: 760px) {
   .hero {
-    padding: 18px 16px 0;
+    padding: 18px 16px;
   }
 
+  /* Les trois releves du hero repetent ce que la rangee d'indicateurs et la
+     barre de synchronisation disent deja. Sur un ecran etroit, ils poussaient
+     les KPI hors du premier ecran : on les reserve au format large. */
   .heroMesures {
-    margin-inline: -16px;
-    padding: 14px 16px;
-    gap: 12px 24px;
+    display: none;
   }
 
   .entetePanneau,
@@ -562,8 +554,26 @@
 }
 
 @media (max-width: 560px) {
+  .hero {
+    gap: 12px;
+    padding: 15px 14px;
+  }
+
+  .heroContenu {
+    gap: 12px;
+  }
+
+  .heroTitre {
+    gap: 5px;
+  }
+
   .heroTitre h2 {
-    font-size: 28px;
+    font-size: 26px;
+  }
+
+  .heroTitre p {
+    font-size: 12.5px;
+    line-height: 1.5;
   }
 
   .heroActions {
@@ -572,10 +582,7 @@
 
   .heroActions > button {
     flex: 1 1 auto;
-  }
-
-  .heroMesures > div {
-    flex: 1 1 45%;
+    min-width: 0;
   }
 
   .entetePanneau {

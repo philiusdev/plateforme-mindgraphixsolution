@@ -8,6 +8,7 @@ Back-office central. Les routes `/api/v1/*` exigent `X-Site-Key` et `Authorizati
 - [`ETAT-DU-PROJET.md`](docs/ETAT-DU-PROJET.md) — état réel du projet, migrations et blocages.
 - [`AUDIT-ARCHITECTURE-MGS.md`](docs/AUDIT-ARCHITECTURE-MGS.md) — cartographie initiale des capacités, écarts et priorités d’architecture/sécurité.
 - [`APPLIQUER-MGS-ACCOUNT.md`](docs/APPLIQUER-MGS-ACCOUNT.md) — appliquer ou réappliquer le MGS Account sur le projet commun.
+- [`DIRECTION-ARTISTIQUE-COCKPIT.md`](docs/DIRECTION-ARTISTIQUE-COCKPIT.md) — références, grammaire visuelle et couverture de la refonte cinématique de la console.
 
 ## Première connexion Supabase
 
