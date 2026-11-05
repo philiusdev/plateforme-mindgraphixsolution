@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const panneau = readFileSync(
+  new URL("../components/admin/tableau-sites.tsx", import.meta.url),
+  "utf8",
+);
+const styles = readFileSync(
+  new URL("../components/admin/panneau-sites.module.css", import.meta.url),
+  "utf8",
+);
+
+test("le bouton trois-points conserve le menu ouvert au clic et ferme seulement hors du menu", () => {
+  assert.match(panneau, /addEventListener\("pointerdown", handlePointerDownOutside\)/);
+  assert.match(panneau, /menuActionsActif\.current\?\.contains\(cible\)/);
+  assert.match(panneau, /boutonMenuActif\.current\?\.contains\(cible\)/);
+  assert.match(panneau, /aria-expanded=\{menuEstOuvert\}/);
+  assert.match(panneau, /aria-controls=\{menuEstOuvert \? `menu-actions-\$\{site\.id\}` : undefined\}/);
+  assert.match(panneau, /id=\{`menu-actions-\$\{site\.id\}`\}/);
+});
+
+test("le menu trois-points tient dans la largeur de l’écran", () => {
+  assert.match(panneau, /const largeur = Math\.min\(244, window\.innerWidth - 24\)/);
+  assert.match(styles, /width:\s*min\(244px,\s*calc\(100vw - 24px\)\)/);
+});
