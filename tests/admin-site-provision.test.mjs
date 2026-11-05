@@ -14,6 +14,14 @@ const interfaceProvision = readFileSync(
   new URL("../components/admin/provisionner-site.tsx", import.meta.url),
   "utf8",
 );
+const stylesProvision = readFileSync(
+  new URL("../components/admin/provisionner-modal.module.css", import.meta.url),
+  "utf8",
+);
+const stylesCockpit = readFileSync(
+  new URL("../app/cockpit-design.css", import.meta.url),
+  "utf8",
+);
 const routeAdmin = readFileSync(
   new URL("../app/api/admin/route.ts", import.meta.url),
   "utf8",
@@ -54,6 +62,17 @@ test("les applications mobiles créent un dépôt GitHub sans déploiement Verce
   assert.match(routeDeploy, /vercel_project: null/);
   assert.match(routeDeploy, /templates\/expo-generic\/mobile\/app\.config\.ts/);
   assert.match(routeDeploy, /templates\/next-generic\/app\/api\/mobile\/config\/route\.ts/);
+});
+
+test("les choix de type gardent leur apparence, et la fenêtre sort des calques du tableau de bord", () => {
+  assert.match(stylesCockpit, /button:not\([^)]*\[class\*="_carteType"\]\)/);
+  assert.match(stylesCockpit, /:hover:not\(:disabled\)[^{]*\[class\*="_carteType"\]/);
+  assert.match(interfaceProvision, /return createPortal\(/);
+  assert.match(stylesProvision, /z-index:\s*1200/);
+  assert.match(interfaceProvision, /Application Android ou iOS/);
+  assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
+  assert.match(interfaceProvision, /if \(item\.id === "application"\) setDeployerSurVercel\(false\)/);
+  assert.match(interfaceProvision, /Nouveau client et projet/);
 });
 
 test("les accès requis sont vérifiés avant de créer un client", () => {

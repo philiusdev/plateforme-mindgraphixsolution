@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { urlHttpExterne } from "@/lib/http-url";
 
@@ -54,10 +55,10 @@ type Props = {
 };
 
 const TYPES_INFOS: { id: TypeSite; label: string; desc: string; icon: string }[] = [
-  { id: "boutique", label: "Boutique e-commerce", desc: "Catalogue, panier, paiements et commandes", icon: "🛒" },
-  { id: "vitrine", label: "Site vitrine", desc: "Présentation de marque, services et contact", icon: "🏢" },
-  { id: "custom", label: "Plateforme personnalisée", desc: "Architecture sur-mesure & API intégrée", icon: "⚡" },
-  { id: "application", label: "Application mobile", desc: "Client mobile ou API dédiée", icon: "📱" },
+  { id: "boutique", label: "Boutique en ligne", desc: "Catalogue, panier, paiement et commandes", icon: "🛒" },
+  { id: "vitrine", label: "Site vitrine", desc: "Présenter une activité, ses services et ses contacts", icon: "🏢" },
+  { id: "custom", label: "Application web sur mesure", desc: "Outil métier, espace client ou plateforme web", icon: "⚡" },
+  { id: "application", label: "Application mobile", desc: "Application Android ou iOS · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -445,15 +446,15 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
     }
   }
 
-  if (!formulaireOuvert) return null;
+  if (!formulaireOuvert || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="modal-titre-provision">
       <div className={styles.modalBoite} ref={modalRef}>
         <div className={styles.modalEntete}>
           <div className={styles.titreGroupe}>
             <h2 id="modal-titre-provision">
-              {credential ? "Espace client créé" : "Nouveau client & site web"}
+              {credential ? "Espace client créé" : "Nouveau client et projet"}
             </h2>
             <p>
               {credential
@@ -827,9 +828,10 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                       type="button"
                       className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
                       aria-pressed={siteType === item.id}
+                      aria-label={`${item.label}. ${item.desc}`}
                       onClick={() => {
                         setSiteType(item.id);
-                        setDeployerSurVercel(item.id !== "application");
+                        if (item.id === "application") setDeployerSurVercel(false);
                       }}>
                       <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
                       <div className={styles.carteTypeContenu}>
@@ -987,6 +989,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
