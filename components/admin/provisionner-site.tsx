@@ -123,9 +123,18 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
     etatDeploiement?.vercel_configured !== false,
   );
 
-  const modalRef = useRef<HTMLDivElement>(null);
+  const modalRef = useRef<HTMLDialogElement>(null);
   const onProvisionedRef = useRef(onProvisioned);
   const statutPrecedent = useRef<"queued" | "ready" | "error" | null>(null);
+
+  useEffect(() => {
+    const modal = modalRef.current;
+    if (!formulaireOuvert || !modal) return;
+    if (!modal.open) modal.showModal();
+    return () => {
+      if (modal.open) modal.close();
+    };
+  }, [formulaireOuvert]);
 
   // Charger les forfaits à l’ouverture et rendre l’échec réessayable.
   useEffect(() => {
@@ -449,8 +458,15 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   if (!formulaireOuvert || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="modal-titre-provision">
-      <div className={styles.modalBoite} ref={modalRef}>
+    <dialog
+      className={styles.modalOverlay}
+      ref={modalRef}
+      aria-labelledby="modal-titre-provision"
+      onCancel={(event) => {
+        event.preventDefault();
+        reinitialiser();
+      }}>
+      <div className={styles.modalBoite}>
         <div className={styles.modalEntete}>
           <div className={styles.titreGroupe}>
             <h2 id="modal-titre-provision">
@@ -989,7 +1005,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           )}
         </div>
       </div>
-    </div>,
+    </dialog>,
     document.body,
   );
 }
