@@ -12,9 +12,10 @@ const styles = readFileSync(
 );
 
 test("le bouton trois-points conserve le menu ouvert au clic et ferme seulement hors du menu", () => {
-  assert.match(panneau, /addEventListener\("click", handleClickOutside\)/);
-  assert.match(panneau, /menuActionsActif\.current\?\.contains\(cible\)/);
-  assert.match(panneau, /boutonMenuActif\.current\?\.contains\(cible\)/);
+  assert.match(panneau, /addEventListener\("pointerdown", handlePointerDownOutside, true\)/);
+  assert.match(panneau, /closest\("\[data-menu-site\]"\)/);
+  assert.match(panneau, /closest\("\[data-site-actions-menu\]"\)/);
+  assert.match(panneau, /data-site-actions-menu=\{site\.id\}/);
   assert.match(panneau, /addEventListener\("scroll", repositionner, true\)/);
   assert.doesNotMatch(panneau, /addEventListener\("scroll", fermer, true\)/);
   assert.match(panneau, /aria-expanded=\{menuEstOuvert\}/);

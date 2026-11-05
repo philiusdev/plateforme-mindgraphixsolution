@@ -1,7 +1,7 @@
 /* ==========================================================================
    Centre de controle MindGraphixSolution.
    Une interface neutre, dense et lisible : fonds presque noirs, filets fins,
-   un seul accent cyan et une echelle typographique serree. Les jetons sont
+   un seul accent orange doux et une echelle typographique serree. Les jetons sont
    poses une seule fois ici et alimentent toute la console.
    ========================================================================== */
 
@@ -15,7 +15,7 @@
      LES VALEURS SONT CELLES DE LA VITRINE, PAS DES COPIES APPROCHEES.
      `--fond`, `--surface`, `--surface-2`, `--surface-3`, `--ink`, `--ink-doux`,
      `--primary`, `--corail`, `--success`, `--warning`, `--danger` et les
-     filets suivent la meme echelle neutre et le meme accent cyan que la
+     filets suivent la meme echelle neutre et le meme accent orange que la
      vitrine. Une meme marque ne peut pas avoir deux accents.
      ========================================================================== */
 
@@ -50,14 +50,14 @@
   --line: #1d1d22;
   --line-fort: #35353d;
 
-  /* L'accent cyan est commun a la console et aux parcours d'authentification. */
-  --primary: #38bdf8;
-  --primary-vif: #7dd3fc;
-  --primary-profond: #0284c7;
-  --sur-accent: #041117;
+  /* L'accent orange reste doux sur les longues sessions et commun a la console. */
+  --primary: #c2410c;
+  --primary-vif: #9a3412;
+  --primary-profond: #7c2d12;
+  --sur-accent: #ffffff;
 
   /* L'information reste distincte des etats d'alerte. */
-  --corail: #7dd3fc;
+  --corail: #fb923c;
   --info: #8ab4ff;
 
   /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
@@ -81,7 +81,7 @@
   --voile: rgba(3, 3, 4, 0.78);
 
   /* Lueur de page discrete pour donner de la profondeur sans decorer les cartes. */
-  --halo-page: rgba(56, 189, 248, 0.075);
+  --halo-page: rgba(249, 115, 22, 0.055);
 
   /* Forme tactile, coherente avec le site vitrine */
   --rayon: 8px;
@@ -131,11 +131,11 @@
   --muted: #63636b;
   --line: #ebebe5;
   --line-fort: #d3d3cb;
-  --primary: #0369a1;
-  --primary-vif: #075985;
-  --primary-profond: #0c4a6e;
+  --primary: #c2410c;
+  --primary-vif: #9a3412;
+  --primary-profond: #7c2d12;
   --sur-accent: #ffffff;
-  --corail: #0369a1;
+  --corail: #c2410c;
   --info: #1d4ed8;
   --success: #15803d;
   --warning: #6d28d9;
@@ -146,10 +146,10 @@
   --sur-danger: #ffffff;
   --sur-warning: #ffffff;
   --voile: rgba(24, 24, 18, 0.42);
-  --halo-page: rgba(3, 105, 161, 0.05);
+  --halo-page: rgba(194, 65, 12, 0.045);
   --ombre: 0 12px 30px -20px rgba(24, 24, 18, 0.28);
   --ombre-forte: 0 28px 60px -30px rgba(24, 24, 18, 0.28);
-  --lueur: 0 0 0 1px rgba(3, 105, 161, 0.18);
+  --lueur: 0 0 0 1px rgba(194, 65, 12, 0.18);
 }
 
 [data-densite="compact"] {

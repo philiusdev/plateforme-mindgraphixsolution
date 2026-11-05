@@ -287,17 +287,23 @@ export function PanneauSites({
   const fermerFiche = useCallback(() => setSiteFiche(null), []);
 
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
+    if (!menuOuvertId) return;
+    function handlePointerDownOutside(event: PointerEvent) {
       const cible = event.target;
-      if (!(cible instanceof Node)) return;
-      if (menuActionsActif.current?.contains(cible) || boutonMenuActif.current?.contains(cible)) return;
+      if (!(cible instanceof Element)) return;
+      const boutonSite = cible.closest("[data-menu-site]");
+      const menuSite = cible.closest("[data-site-actions-menu]");
+      if (
+        boutonSite?.getAttribute("data-menu-site") === menuOuvertId ||
+        menuSite?.getAttribute("data-site-actions-menu") === menuOuvertId
+      ) return;
       boutonMenuActif.current = null;
       menuActionsActif.current = null;
       setMenuOuvertId(null);
     }
-    document.addEventListener("click", handleClickOutside);
-    return () => document.removeEventListener("click", handleClickOutside);
-  }, []);
+    document.addEventListener("pointerdown", handlePointerDownOutside, true);
+    return () => document.removeEventListener("pointerdown", handlePointerDownOutside, true);
+  }, [menuOuvertId]);
 
   useEffect(() => {
     if (!menuOuvertId || !boutonMenuActif.current) return;
@@ -493,13 +499,9 @@ export function PanneauSites({
     boutonMenuActif.current = evenement.currentTarget;
     const rect = evenement.currentTarget.getBoundingClientRect();
     const largeur = Math.min(244, window.innerWidth - 24);
-    const hauteur = 460;
     const maxLeft = Math.max(12, window.innerWidth - largeur - 12);
     const left = Math.min(Math.max(12, rect.right - largeur), maxLeft);
-    const hauteurVisible = Math.min(hauteur, window.innerHeight - 24);
-    const top = rect.bottom + hauteurVisible > window.innerHeight
-      ? Math.max(12, rect.top - hauteurVisible - 6)
-      : rect.bottom + 6;
+    const top = Math.min(rect.bottom + 6, Math.max(12, window.innerHeight - 472));
     setMenuPosition({ top, left });
     setMenuOuvertId(site.id);
   }
@@ -1021,6 +1023,7 @@ export function PanneauSites({
                               <div
                                 className={styles.menuActionsDropdown}
                                 id={`menu-actions-${site.id}`}
+                                data-site-actions-menu={site.id}
                                 ref={menuActionsActif}
                                 style={{ top: menuPosition.top, left: menuPosition.left, zIndex: 1100 }}
                                 role="menu"

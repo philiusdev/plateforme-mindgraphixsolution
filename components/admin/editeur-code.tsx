@@ -142,7 +142,6 @@ const RESULTATS_RECHERCHE_MAX = 60;
 const suivreHydratation = () => () => {};
 const hydratationCoteClient = () => true;
 const hydratationCoteServeur = () => false;
-
 const NOM_LANGAGE: Record<string, string> = {
   js: "JavaScript",
   jsx: "JavaScript React",

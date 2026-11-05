@@ -33,6 +33,7 @@ test("la lecture du code exige development.view et github.view", () => {
 
 test("l’éditeur est monté au-dessus du tiroir de fiche dans le portail global", () => {
   assert.match(editeur, /import \{ createPortal \} from "react-dom"/);
+  assert.match(editeur, /const portailDisponible = useSyncExternalStore\(/);
   assert.match(editeur, /return createPortal\([\s\S]*document\.body/);
 });
 
