@@ -840,6 +840,22 @@
   color: var(--ink);
 }
 
+.boutonMenuActions {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.boutonMenuActions:hover,
+.boutonMenuActions[aria-expanded="true"] {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--primary);
+}
+
 /* ---------- Menu d'actions ---------- */
 
 .menuActionsDropdown {
