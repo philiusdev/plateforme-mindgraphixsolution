@@ -999,12 +999,13 @@ export function PanneauSites({
                                   type="button"
                                   data-menu-site={site.id}
                                   aria-label={`Actions pour ${site.name}`}
-                                  title="Afficher les actions du site"
+                                  title={`Afficher les actions de ${site.name}`}
                                   aria-haspopup="menu"
                                   aria-expanded={menuEstOuvert}
                                   aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
                                   onClick={(evenement) => basculerMenu(site, evenement)}>
                                   <Icone nom="more" taille={17} />
+                                  <span className={styles.libelleMenuActions}>Options</span>
                                 </button>
                               )}
                             </div>
