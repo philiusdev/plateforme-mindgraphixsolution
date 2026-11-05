@@ -863,8 +863,8 @@
 .boutonMenuActions:hover,
 .boutonMenuActions[aria-expanded="true"] {
   border-color: var(--line-fort);
-  background: var(--surface-3);
-  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--primary-vif);
 }
 
 /* ---------- Menu d'actions ---------- */
