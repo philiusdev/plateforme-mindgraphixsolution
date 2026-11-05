@@ -543,7 +543,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                         display: "inline-block",
                         background: statutAffiche === "ready"
                           ? "#3fb950"
-                          : statutAffiche === "error" ? "#f85149" : "#d29922",
+                          : statutAffiche === "error" ? "#f85149" : "var(--warning)",
                       }}
                     />
                     État du déploiement Vercel
