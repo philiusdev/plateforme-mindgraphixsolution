@@ -463,6 +463,7 @@ export function FicheSite({
     </Drawer>
     {editeurOuvert && site && (
       <EditeurCode
+        key={site.id}
         site={{ id: site.id, name: site.name }}
         canEdit={permissions?.development_edit === true}
         canMerge={permissions?.production_deploy === true}

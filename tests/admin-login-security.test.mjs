@@ -53,19 +53,20 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(secondFacteur, /reponseSucces\(email\)/);
 });
 
-test("le terminal de code et les accents globaux utilisent une palette froide", async () => {
+test("le terminal de code et les accents globaux utilisent une palette orange", async () => {
   const styles = await lire("../components/admin/reauthentification.module.css");
   assert.doesNotMatch(styles, /#ff9a42/i);
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
 
   const global = await lire("../app/globals.css");
-  assert.match(global, /--primary:\s*#38bdf8/i);
-  assert.match(global, /--primary-vif:\s*#7dd3fc/i);
+  assert.match(global, /--primary:\s*#c2410c/i);
+  assert.match(global, /--primary-vif:\s*#9a3412/i);
   assert.match(global, /--warning:\s*#c4b5fd/i);
-  assert.doesNotMatch(global, /#e87924|#ff963f|#c2410c|#ff9a42|255,\s*(?:126,\s*35|153,\s*66|157,\s*82)/i);
+  assert.match(global, /--halo-page:\s*rgba\(194,\s*65,\s*12,/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
-  assert.doesNotMatch(cockpit, /--hud-ambre|#fde047|#854d0e/i);
+  assert.match(cockpit, /--hud-cyan:\s*#fb923c/i);
+  assert.match(cockpit, /--hud-cyan:\s*#c2410c/i);
 });
 
 test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {

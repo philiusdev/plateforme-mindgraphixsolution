@@ -142,6 +142,15 @@ const RESULTATS_RECHERCHE_MAX = 60;
 const suivreHydratation = () => () => {};
 const hydratationCoteClient = () => true;
 const hydratationCoteServeur = () => false;
+
+function brancheDeveloppementValide(siteId: string, branch: string): boolean {
+  return branch.startsWith(`mgs/development/${siteId}/`) &&
+    /^[A-Za-z0-9._/-]+$/.test(branch) &&
+    !branch.includes("..") &&
+    !branch.endsWith("/") &&
+    !branch.includes("//");
+}
+
 const NOM_LANGAGE: Record<string, string> = {
   js: "JavaScript",
   jsx: "JavaScript React",
@@ -482,7 +491,7 @@ export function EditeurCode({
         const defaut = donnees.github.repository?.default_branch ?? null;
         const developpement = (donnees.github.repository?.branches ?? [])
           .map((item) => item.name)
-          .filter((nom) => nom.startsWith(`mgs/development/${site.id}/`));
+          .filter((nom) => brancheDeveloppementValide(site.id, nom));
         setBranche(developpement[0] ?? defaut);
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
@@ -671,7 +680,7 @@ export function EditeurCode({
     const defaut = integrations?.github.repository?.default_branch ?? null;
     const developpement = (integrations?.github.repository?.branches ?? [])
       .map((item) => item.name)
-      .filter((nom) => nom.startsWith(`mgs/development/${site.id}/`));
+      .filter((nom) => brancheDeveloppementValide(site.id, nom));
     return [
       ...(defaut ? [{ nom: defaut, lectureSeule: true }] : []),
       ...developpement.map((nom) => ({ nom, lectureSeule: false })),

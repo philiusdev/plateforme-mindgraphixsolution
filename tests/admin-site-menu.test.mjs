@@ -18,6 +18,9 @@ test("le bouton trois-points conserve le menu ouvert au clic et ferme seulement 
   assert.match(panneau, /data-site-actions-menu=\{site\.id\}/);
   assert.match(panneau, /addEventListener\("scroll", repositionner, true\)/);
   assert.doesNotMatch(panneau, /addEventListener\("scroll", fermer, true\)/);
+  assert.match(panneau, /const hauteurMenu = menuActionsActif\.current\?\.getBoundingClientRect\(\)\.height \?\? 460/);
+  assert.match(panneau, /const topAuDessus = rect\.top - hauteurBorne - 6/);
+  assert.match(panneau, /repositionner\(\);\s*window\.addEventListener\("scroll", repositionner, true\)/);
   assert.match(panneau, /aria-expanded=\{menuEstOuvert\}/);
   assert.match(panneau, /aria-controls=\{menuEstOuvert \? `menu-actions-\$\{site\.id\}` : undefined\}/);
   assert.match(panneau, /id=\{`menu-actions-\$\{site\.id\}`\}/);
