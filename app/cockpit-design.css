@@ -757,6 +757,7 @@ main.dashboard :is(
   [class*="_carteTypeIcone"],
   [class*="_carteTypeNom"],
   [class*="_carteTypeDesc"],
+  [class*="_carteType"],
   [class*="_carteTypeActive"],
   [class*="_succesLienCarte"]
 ) {
@@ -803,6 +804,7 @@ main.dashboard :is(
   [class*="_carteTypeIcone"],
   [class*="_carteTypeNom"],
   [class*="_carteTypeDesc"],
+  [class*="_carteType"],
   [class*="_carteTypeActive"]
 )::after {
   position: absolute;
@@ -851,6 +853,7 @@ main.dashboard :is(
   [class*="_carteTypeIcone"],
   [class*="_carteTypeNom"],
   [class*="_carteTypeDesc"],
+  [class*="_carteType"],
   [class*="_carteTypeActive"]
 ):hover {
   border-color: color-mix(in srgb, var(--hud-cyan) 30%, var(--carte-border));

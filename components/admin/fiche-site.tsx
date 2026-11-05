@@ -221,6 +221,18 @@ export function FicheSite({
               <div><dt>Santé mesurée</dt><dd>{detail.archived_at ? "Sonde suspendue pendant la désactivation" : etatSante(detail.health.reachable)}</dd></div>
               <div><dt>Dernière activité</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
+            {permissions?.development && detail.development?.github_repository && (
+              <section className={styles.panneauActions} aria-labelledby="fiche-acces-developpement">
+                <h4 id="fiche-acces-developpement">Code et développement</h4>
+                <p>Consultez les fichiers du dépôt et travaillez sur une branche de développement, sans modifier directement la production.</p>
+                <button
+                  className={styles.action}
+                  type="button"
+                  onClick={() => setEditeurOuvert(true)}>
+                  Ouvrir l’éditeur de code
+                </button>
+              </section>
+            )}
             <section className={styles.panneauActions} aria-labelledby="fiche-actions-site">
               <h4 id="fiche-actions-site">Archiver ou supprimer</h4>
               <p>

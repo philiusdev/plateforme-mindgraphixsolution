@@ -57,7 +57,7 @@ type Props = {
 const TYPES_INFOS: { id: TypeSite; label: string; desc: string; icon: string }[] = [
   { id: "boutique", label: "Boutique e-commerce", desc: "Catalogue, panier, paiements et commandes", icon: "🛒" },
   { id: "vitrine", label: "Site vitrine", desc: "Présentation de marque, services et contact", icon: "🏢" },
-  { id: "custom", label: "Plateforme web personnalisée", desc: "Espace client, outil métier ou API intégrée", icon: "⚡" },
+  { id: "custom", label: "Plateforme ou API dédiée", desc: "Outil métier, espace client ou backend personnalisable", icon: "⚡" },
   { id: "application", label: "Application mobile native", desc: "Android ou iOS · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
 ];
 
@@ -842,7 +842,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   <div className={styles.groupeTypes}>
                     <h4 className={styles.groupeTypesTitre}>Projet web</h4>
                     <p className={styles.groupeTypesDescription}>
-                      Boutique, vitrine et plateforme web peuvent être reliées à Vercel.
+                      Site, plateforme ou API web : création GitHub et déploiement Vercel selon votre choix.
                     </p>
                     <div className={styles.grilleTypes} role="group" aria-label="Types de projets web">
                       {TYPES_INFOS.filter((item) => item.id !== "application").map((item) => (
