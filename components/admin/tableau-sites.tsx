@@ -287,7 +287,7 @@ export function PanneauSites({
   const fermerFiche = useCallback(() => setSiteFiche(null), []);
 
   useEffect(() => {
-    function handlePointerDownOutside(event: PointerEvent) {
+    function handleClickOutside(event: MouseEvent) {
       const cible = event.target;
       if (!(cible instanceof Node)) return;
       if (menuActionsActif.current?.contains(cible) || boutonMenuActif.current?.contains(cible)) return;
@@ -295,24 +295,30 @@ export function PanneauSites({
       menuActionsActif.current = null;
       setMenuOuvertId(null);
     }
-    document.addEventListener("pointerdown", handlePointerDownOutside);
-    return () => document.removeEventListener("pointerdown", handlePointerDownOutside);
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
   useEffect(() => {
-    if (!menuOuvertId) return;
-    const fermer = (evenement: Event) => {
-      const cible = evenement.target;
-      if (cible instanceof Node && menuActionsActif.current?.contains(cible)) return;
-      boutonMenuActif.current = null;
-      menuActionsActif.current = null;
-      setMenuOuvertId(null);
+    if (!menuOuvertId || !boutonMenuActif.current) return;
+    const repositionner = () => {
+      const bouton = boutonMenuActif.current;
+      if (!bouton) return;
+      const rect = bouton.getBoundingClientRect();
+      const largeur = Math.min(244, window.innerWidth - 24);
+      const hauteurMenu = menuActionsActif.current?.getBoundingClientRect().height ?? 460;
+      const maxLeft = Math.max(12, window.innerWidth - largeur - 12);
+      const left = Math.min(Math.max(12, rect.right - largeur), maxLeft);
+      const top = rect.bottom + hauteurMenu + 6 <= window.innerHeight
+        ? rect.bottom + 6
+        : Math.max(12, rect.top - hauteurMenu - 6);
+      setMenuPosition({ top, left });
     };
-    window.addEventListener("scroll", fermer, true);
-    window.addEventListener("resize", fermer);
+    window.addEventListener("scroll", repositionner, true);
+    window.addEventListener("resize", repositionner);
     return () => {
-      window.removeEventListener("scroll", fermer, true);
-      window.removeEventListener("resize", fermer);
+      window.removeEventListener("scroll", repositionner, true);
+      window.removeEventListener("resize", repositionner);
     };
   }, [menuOuvertId]);
 
