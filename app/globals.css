@@ -50,17 +50,14 @@
   --line: #1d1d22;
   --line-fort: #35353d;
 
-  /* Accent orange de la marque. Le libelle d'un aplat orange est en encre
-     sombre : c'est ce qui maintient le contraste au-dela de 4.5:1, la ou
-     un blanc sur orange restait autour de 3:1. */
-  --primary: #e87924;
-  --primary-vif: #ff963f;
-  --primary-profond: #9a3412;
-  --sur-accent: #190c02;
+  /* L'accent cyan est commun a la console et aux parcours d'authentification. */
+  --primary: #38bdf8;
+  --primary-vif: #7dd3fc;
+  --primary-profond: #0284c7;
+  --sur-accent: #041117;
 
-  /* Accent d'information distinct de l'orange : un etat « information » ne
-     doit pas se confondre avec une alerte de marque. */
-  --corail: #fdba74;
+  /* L'information reste distincte des etats d'alerte. */
+  --corail: #7dd3fc;
   --info: #8ab4ff;
 
   /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
@@ -83,9 +80,8 @@
      sombre, un voile clair eclairerait au lieu d'assombrir. */
   --voile: rgba(3, 3, 4, 0.78);
 
-  /* Lueur de page : une seule tache chaude en haut du contenu, pour donner
-     de la profondeur au fond sans ajouter de decoration aux cartes. */
-  --halo-page: rgba(232, 121, 36, 0.075);
+  /* Lueur de page discrete pour donner de la profondeur sans decorer les cartes. */
+  --halo-page: rgba(56, 189, 248, 0.075);
 
   /* Forme tactile, coherente avec le site vitrine */
   --rayon: 8px;
@@ -117,9 +113,8 @@
   --font-mono: var(--police-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 }
 
-/* Thème clair : le meme systeme, eclaire. Les cartes restent blanches et le
-   fond prend un blanc casse tres legerement chaud, pour que la console ne
-   ressemble pas a une feuille de calcul. */
+/* Theme clair : le meme systeme, eclaire. Les cartes restent blanches et le
+   fond conserve un leger contraste avec la console. */
 [data-theme="light"] {
   color-scheme: light;
   --fond: #f6f6f3;
@@ -136,14 +131,14 @@
   --muted: #63636b;
   --line: #ebebe5;
   --line-fort: #d3d3cb;
-  --primary: #c2410c;
-  --primary-vif: #9a3412;
-  --primary-profond: #7c2d12;
+  --primary: #0369a1;
+  --primary-vif: #075985;
+  --primary-profond: #0c4a6e;
   --sur-accent: #ffffff;
-  --corail: #c2410c;
+  --corail: #0369a1;
   --info: #1d4ed8;
   --success: #15803d;
-  --warning: #b45309;
+  --warning: #854d0e;
   --danger: #dc2626;
   --danger-fonce: #b91c1c;
   --neutral: var(--ink-doux);
@@ -151,10 +146,10 @@
   --sur-danger: #ffffff;
   --sur-warning: #ffffff;
   --voile: rgba(24, 24, 18, 0.42);
-  --halo-page: rgba(194, 65, 12, 0.05);
+  --halo-page: rgba(3, 105, 161, 0.05);
   --ombre: 0 12px 30px -20px rgba(24, 24, 18, 0.28);
   --ombre-forte: 0 28px 60px -30px rgba(24, 24, 18, 0.28);
-  --lueur: 0 0 0 1px rgba(194, 65, 12, 0.18);
+  --lueur: 0 0 0 1px rgba(3, 105, 161, 0.18);
 }
 
 [data-densite="compact"] {
@@ -589,7 +584,7 @@ main.dashboard {
   box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(255,154,66,0.06); }
+.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.06); }
 
 /* ---------- Onglets ---------- */
 
@@ -1226,6 +1221,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   width: 32px;
   height: auto;
   object-fit: contain;
+  filter: hue-rotate(155deg) saturate(0.9);
 }
 
 .ui-chargement-texte {
@@ -1381,7 +1377,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte);
   transition: border-color 150ms ease, box-shadow 150ms ease; box-shadow: var(--carte-ombre);
 }
-.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(255, 154, 66, 0.12); }
+.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(56, 189, 248, 0.12); }
 .ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }

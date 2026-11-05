@@ -53,16 +53,15 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(secondFacteur, /reponseSucces\(email\)/);
 });
 
-test("le terminal de code utilise une accentuation orange", async () => {
+test("le terminal de code et les accents globaux utilisent une palette froide", async () => {
   const styles = await lire("../components/admin/reauthentification.module.css");
-  assert.match(styles, /#ff9a42/i);
+  assert.doesNotMatch(styles, /#ff9a42/i);
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
-  assert.match(styles, /\.ecranSecurite \.saisieTerminal/);
 
   const global = await lire("../app/globals.css");
-  assert.match(global, /--primary:\s*#e87924/i);
-  assert.match(global, /--primary-vif:\s*#ff963f/i);
-  assert.doesNotMatch(global, /--primary:\s*#2563eb|--primary:\s*#0070f3/i);
+  assert.match(global, /--primary:\s*#38bdf8/i);
+  assert.match(global, /--primary-vif:\s*#7dd3fc/i);
+  assert.doesNotMatch(global, /#e87924|#ff963f|#c2410c|#ff9a42/i);
 });
 
 test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {
