@@ -262,7 +262,8 @@ Puis par audits CDP sur un serveur de développement :
 - état `hors-ligne` : cadre rouge et balayage en pause ;
 - `prefers-reduced-motion` : radar, voyants, balayages et transitions coupés ;
 - connexion et 404 : cadre, carte, libellés et absence de débordement ;
-- palette de commandes, menus options et compte : panneaux en verre et focus ;
+- palette de commandes, menus options et compte : panneaux en verre, focus et
+  maintien dans l'écran à 1440 et 390 px ;
 - aucun message d'erreur dans la console du navigateur.
 
 ## 10. Limites connues
