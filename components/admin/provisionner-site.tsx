@@ -55,10 +55,10 @@ type Props = {
 };
 
 const TYPES_INFOS: { id: TypeSite; label: string; desc: string; icon: string }[] = [
-  { id: "boutique", label: "Boutique en ligne", desc: "Catalogue, panier, paiement et commandes", icon: "🛒" },
-  { id: "vitrine", label: "Site vitrine", desc: "Présenter une activité, ses services et ses contacts", icon: "🏢" },
-  { id: "custom", label: "Application web sur mesure", desc: "Outil métier, espace client ou plateforme web", icon: "⚡" },
-  { id: "application", label: "Application mobile", desc: "Application Android ou iOS · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
+  { id: "boutique", label: "Boutique e-commerce", desc: "Catalogue, panier, paiements et commandes", icon: "🛒" },
+  { id: "vitrine", label: "Site vitrine", desc: "Présentation de marque, services et contact", icon: "🏢" },
+  { id: "custom", label: "Plateforme web personnalisée", desc: "Espace client, outil métier ou API intégrée", icon: "⚡" },
+  { id: "application", label: "Application mobile native", desc: "Android ou iOS · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -838,25 +838,57 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     <p>Le modèle de départ dépend du besoin du client.</p>
                   </div>
                 </div>
-                <div className={styles.grilleTypes} role="group" aria-labelledby="type-projet-label">
-                  {TYPES_INFOS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
-                      aria-pressed={siteType === item.id}
-                      aria-label={`${item.label}. ${item.desc}`}
-                      onClick={() => {
-                        setSiteType(item.id);
-                        if (item.id === "application") setDeployerSurVercel(false);
-                      }}>
-                      <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
-                      <div className={styles.carteTypeContenu}>
-                        <span className={styles.carteTypeNom}>{item.label}</span>
-                        <span className={styles.carteTypeDesc}>{item.desc}</span>
-                      </div>
-                    </button>
-                  ))}
+                <div className={styles.choixTypes}>
+                  <div className={styles.groupeTypes}>
+                    <h4 className={styles.groupeTypesTitre}>Projet web</h4>
+                    <p className={styles.groupeTypesDescription}>
+                      Boutique, vitrine et plateforme web peuvent être reliées à Vercel.
+                    </p>
+                    <div className={styles.grilleTypes} role="group" aria-label="Types de projets web">
+                      {TYPES_INFOS.filter((item) => item.id !== "application").map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
+                          aria-pressed={siteType === item.id}
+                          aria-label={`${item.label}. ${item.desc}`}
+                          onClick={() => setSiteType(item.id)}>
+                          <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
+                          <span className={styles.carteTypeContenu}>
+                            <span className={styles.carteTypeNom}>{item.label}</span>
+                            <span className={styles.carteTypeDesc}>{item.desc}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className={styles.groupeTypesMobile}>
+                    <div>
+                      <h4 className={styles.groupeTypesTitre}>Application mobile</h4>
+                      <p className={styles.groupeTypesDescription}>
+                        Un projet Android ou iOS distinct d’un site web ; il ne sera pas déployé sur Vercel.
+                      </p>
+                    </div>
+                    {TYPES_INFOS.filter((item) => item.id === "application").map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
+                        aria-pressed={siteType === item.id}
+                        aria-label={`${item.label}. ${item.desc}`}
+                        onClick={() => {
+                          setSiteType(item.id);
+                          setDeployerSurVercel(false);
+                        }}>
+                        <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
+                        <span className={styles.carteTypeContenu}>
+                          <span className={styles.carteTypeNom}>{item.label}</span>
+                          <span className={styles.carteTypeDesc}>{item.desc}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </section>
 

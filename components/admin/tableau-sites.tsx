@@ -1032,7 +1032,7 @@ export function PanneauSites({
                                 id={`menu-actions-${site.id}`}
                                 data-site-actions-menu={site.id}
                                 ref={menuActionsActif}
-                                style={{ top: menuPosition.top, left: menuPosition.left, zIndex: 1100 }}
+                                style={{ top: menuPosition.top, left: menuPosition.left }}
                                 role="menu"
                                 aria-label={`Actions pour ${site.name}`}
                                 onKeyDown={(event) => {
