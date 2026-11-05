@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { Badge, FileMessages, Tabs, type Ton } from "@/components/ui";
+import { Badge, ChargementConsole, FileMessages, Tabs, type Ton } from "@/components/ui";
 import {
   avecChemin,
   estObjet,
@@ -827,9 +827,11 @@ function HistoriqueVitrine({
         </p>
       ) : null}
       {chargement && !versions ? (
-        <p className="muted" role="status">
-          Chargement de l’historique…
-        </p>
+        <ChargementConsole
+          variante="ligne"
+          titre="Chargement de l’historique"
+          description="Lecture des publications de la vitrine…"
+        />
       ) : null}
       {versions && versions.length === 0 && !chargement ? (
         <p className="muted">Aucune publication enregistrée pour le moment.</p>
@@ -1025,9 +1027,11 @@ function BibliothequeMedias({
           </p>
         ) : null}
         {chargement && !medias ? (
-          <p className="muted" role="status">
-            Chargement des images…
-          </p>
+          <ChargementConsole
+            variante="ligne"
+            titre="Chargement des images"
+            description="Lecture des médias récemment envoyés…"
+          />
         ) : null}
         {medias && medias.length === 0 && !chargement ? (
           <p className="muted">Aucune image envoyée récemment. Utilisez « Envoyer une image » dans un champ.</p>
@@ -1490,7 +1494,7 @@ function EditeurVitrine({
               </button>
             </div>
             <small className="muted">JPEG, PNG, WebP ou AVIF, maximum 5 Mo.</small>
-            {envoi ? <span role="status">Envoi de l’image…</span> : null}
+            {envoi ? <ChargementConsole variante="mini" titre="Envoi de l’image" /> : null}
             {urlImage ? (
               <div className={styles.urlImage}>
                 <label htmlFor="vitrine-image-url">URL de l’image envoyée</label>
@@ -2116,9 +2120,11 @@ export function AdminVitrine() {
       ) : null}
 
       {chargement && !contenu ? (
-        <p className="muted" role="status">
-          Chargement du contenu de la vitrine…
-        </p>
+        <ChargementConsole
+          variante="ligne"
+          titre="Chargement du contenu de la vitrine"
+          description="Lecture des textes, offres et études de cas…"
+        />
       ) : null}
 
       {!chargement && !contenu ? (

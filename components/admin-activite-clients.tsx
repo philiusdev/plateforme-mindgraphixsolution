@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Badge, EtatVide, Pagination, type Ton } from "@/components/ui";
+import { Badge, ChargementConsole, EtatVide, Pagination, type Ton } from "@/components/ui";
 import styles from "./admin-activite-clients.module.css";
 import { exporterListeCsv } from "./admin/export-csv";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
@@ -583,9 +583,15 @@ export function AdminActiviteClients() {
 
       {erreurActuelle ? <p className="notice error" role="alert">{erreurActuelle}</p> : null}
       {charge ? (
-        <p className="muted" role="status">
-          {rechercheEnCours ? "Mise à jour des résultats…" : "Chargement de l’activité…"}
-        </p>
+        <ChargementConsole
+          variante="ligne"
+          titre={rechercheEnCours ? "Mise à jour des résultats" : "Chargement de l’activité"}
+          description={
+            rechercheEnCours
+              ? "Application des filtres sur les commandes et les clients…"
+              : "Lecture des commandes et des clients de la période…"
+          }
+        />
       ) : null}
 
       {resultat && type === "achats" ? (

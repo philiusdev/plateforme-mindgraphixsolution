@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   Badge,
   ChampRecherche,
+  ChargementConsole,
   Confirmation,
   Drawer,
   EtatVide,
@@ -1031,7 +1032,15 @@ function Historique({
     );
   }
 
-  if (!evenements) return <p className="muted" role="status">Chargement de l’historique…</p>;
+  if (!evenements) {
+    return (
+      <ChargementConsole
+        variante="ligne"
+        titre="Chargement de l’historique"
+        description="Lecture des événements enregistrés sur cette demande…"
+      />
+    );
+  }
 
   if (evenements.length === 0) return <p className="muted">Aucun événement enregistré sur cette demande.</p>;
 

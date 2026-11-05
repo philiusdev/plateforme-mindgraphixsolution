@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { urlHttpExterne } from "@/lib/http-url";
 
+import { ChargementConsole, Spinner } from "@/components/ui";
 import { fetchAvecReauthentification } from "./reauthentification";
 import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
@@ -470,7 +471,11 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           )}
           {avertissement && <div className="notice warning" role="status">{avertissement}</div>}
           {plansEnCours && (
-            <p className="muted" role="status">Chargement du catalogue des forfaits…</p>
+            <ChargementConsole
+              variante="ligne"
+              titre="Chargement du catalogue des forfaits"
+              description="Lecture des offres disponibles pour ce site…"
+            />
           )}
           {erreurPlans && (
             <div className="notice warning" role="alert">
@@ -489,7 +494,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           {busy && (
             <div className={styles.progressionConteneur} role="status" aria-live="polite">
               <div className={styles.etapeItem}>
-                <div className={styles.spinnerPetit} />
+                <Spinner taille={18} libelle="Création du site en cours" />
                 <span>
                   {deploiementDemande
                     ? "Création de l’espace, du dépôt GitHub, du projet Vercel et démarrage du déploiement."

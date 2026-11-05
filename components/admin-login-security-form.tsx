@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import styles from "./admin/reauthentification.module.css";
+import { CodeSegmente } from "./admin/code-segmente";
+import { ChargementConsole } from "./ui/chargement-console";
 
 export function AdminLoginSecurityForm({
   onSuccess,
@@ -50,6 +52,20 @@ export function AdminLoginSecurityForm({
     }
   }
 
+  if (occupe) {
+    return (
+      <ChargementConsole
+        variante="compact"
+        titre={setupRequired ? "Enregistrement de votre code" : "Vérification de votre accès"}
+        description={
+          setupRequired
+            ? "Le code personnel est enregistré, puis le centre de contrôle s’ouvre…"
+            : "Le terminal confirme votre identité avant d’ouvrir le centre de contrôle…"
+        }
+      />
+    );
+  }
+
   return (
     <form className="stack auth-security-form" onSubmit={verifier}>
       <p className={styles.instruction}>
@@ -70,28 +86,19 @@ export function AdminLoginSecurityForm({
             {visible ? "Masquer" : "Afficher"}
           </button>
         </div>
-        <label className={styles.ecranCases}>
-          {Array.from({ length: 8 }, (_, index) => (
-            <span key={index} aria-hidden="true">
-              {phrase[index] ? visible ? phrase[index] : "●" : "·"}
-            </span>
-          ))}
-          <input
-            className={styles.saisieTerminal}
-            type={visible ? "text" : "password"}
-            inputMode="text"
-            pattern="[\x21-\x7e]{8}"
-            autoComplete={setupRequired ? "new-password" : "off"}
-            maxLength={8}
-            aria-label="Saisissez votre code dans les huit cases du terminal"
-            aria-describedby="login-security-hint login-security-status"
-            required
-            disabled={verrouille}
-            autoFocus
-            value={phrase}
-            onChange={(event) => setPhrase(event.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
-          />
-        </label>
+        <CodeSegmente
+          valeur={phrase}
+          onChange={(valeur) => {
+            setPhrase(valeur);
+            if (erreur) setErreur(null);
+          }}
+          label="Saisissez votre code personnel dans les huit cases du terminal"
+          aideId="login-security-hint"
+          autoComplete={setupRequired ? "new-password" : "off"}
+          autoFocus
+          desactive={verrouille}
+          masque={!visible}
+        />
         <p className={styles.terminalAide} id="login-security-hint">
           Cliquez dans les cases ci-dessus et tapez votre code
         </p>
@@ -102,20 +109,15 @@ export function AdminLoginSecurityForm({
       </div>
       {erreur && <p className="notice warning" role="alert">{erreur}</p>}
       {setupRequired && (
-        <label className="stack">
-          Confirmez votre code personnel
-          <input
-            type={visible ? "text" : "password"}
-            inputMode="text"
-            pattern="[\x21-\x7e]{8}"
-            autoComplete="new-password"
-            maxLength={8}
-            required
-            disabled={occupe || verrouille}
-            value={confirmation}
-            onChange={(event) => setConfirmation(event.target.value.replace(/[^\x21-\x7e]/g, "").slice(0, 8))}
-          />
-        </label>
+        <CodeSegmente
+          legende="Confirmez votre code personnel"
+          label="Confirmation du code personnel"
+          valeur={confirmation}
+          onChange={setConfirmation}
+          autoComplete="new-password"
+          desactive={occupe || verrouille}
+          masque={!visible}
+        />
       )}
       <p className={styles.noteSecurite}>
         {setupRequired
@@ -127,12 +129,10 @@ export function AdminLoginSecurityForm({
         type="submit"
         disabled={occupe || verrouille || phrase.length !== 8 || (setupRequired && confirmation !== phrase)}>
         <span className={styles.boutonLed} aria-hidden="true" />
-        {occupe
-          ? setupRequired ? "Enregistrement du code…" : "Vérification de l’accès…"
-          : verrouille
-            ? "Accès verrouillé"
-            : setupRequired ? "Créer mon code et ouvrir MGS Center" : "Vérifier le code et ouvrir MGS Center"}
-        {!occupe && !verrouille && <span aria-hidden="true">↗</span>}
+        {verrouille
+          ? "Accès verrouillé"
+          : setupRequired ? "Créer mon code et ouvrir MGS Center" : "Vérifier le code et ouvrir MGS Center"}
+        {!verrouille && <span aria-hidden="true">↗</span>}
       </button>
       {verrouille && <a className="text-button" href="/connexion">Retour à la connexion</a>}
     </form>

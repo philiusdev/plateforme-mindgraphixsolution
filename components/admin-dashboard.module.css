@@ -1683,6 +1683,17 @@
   outline-offset: 2px;
 }
 
+/* Le voile de l'entete cree un bloc conteneur pour ses enfants en
+   `position: fixed` : les menus du compte, des options et des notifications
+   se placeraient alors par rapport a l'entete et non au viewport, donc hors
+   de l'ecran sur mobile. On rend le fond opaque et on retire le filtre. */
+@media (max-width: 760px) {
+  .enteteConsole {
+    background: var(--fond);
+    backdrop-filter: none;
+  }
+}
+
 @media (max-width: 760px) {
   .barreOutils {
     align-items: center;
