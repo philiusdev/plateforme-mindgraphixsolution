@@ -736,8 +736,8 @@
 }
 
 .modalOverlay {
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   overflow: auto;
@@ -746,11 +746,12 @@
 }
 
 .modalBoite {
-  width: min(760px, 100%);
-  height: min(92dvh, 920px);
+  width: min(760px, calc(100vw - 32px));
+  height: min(920px, calc(100dvh - 32px));
   max-height: calc(100dvh - max(32px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
   min-height: 0;
-  flex: 0 1 auto;
+  margin: auto;
+  flex: none;
 }
 
 .modalEntete,
@@ -759,8 +760,11 @@
 }
 
 .modalCorps {
+  flex: 1 1 0%;
   min-height: 0;
-  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 
