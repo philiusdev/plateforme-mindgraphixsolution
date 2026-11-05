@@ -36,13 +36,14 @@
 }
 
 .panneau {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 60;
+  position: fixed;
+  z-index: 100;
   display: grid;
   gap: 14px;
   width: min(272px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 12px;
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
@@ -120,17 +121,4 @@
   font-family: var(--font-mono);
   font-size: 10px;
   line-height: 1.5;
-}
-
-@media (max-width: 760px) {
-  .panneau {
-    position: fixed;
-    top: 127px;
-    right: 12px;
-    left: 12px;
-    width: auto;
-    max-height: calc(100dvh - 220px);
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
 }

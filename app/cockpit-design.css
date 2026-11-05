@@ -2,10 +2,10 @@
    COCKPIT CINEMATIQUE — couche de direction artistique de la console.
 
    Trois references, une seule grammaire :
-   - Interstellar : sobriete instrumentale, cadres fins, ambre de marque,
+   - Interstellar : sobriete instrumentale, cadres fins, accent cyan,
      informations techniques en tres petites capitales, aucune decoration
      qui ne porte une information ;
-   - The 100 / Ark Station : terminaux vert/ambre, lecture d'ingenierie,
+   - The 100 / Ark Station : terminaux vert et jaune de statut, lecture d'ingenierie,
      voyants de liaison et de survie, tableaux compacts ;
    - The Ark : cyan holographique, panneaux translucides, balayages radar.
 
@@ -16,13 +16,12 @@
    ========================================================================== */
 
 :root {
-  /* Cyan de signal : il ne remplace pas l'orange de marque, il porte la
-     telemetrie, les filets et les etats de liaison. L'orange reste l'action. */
+  /* Le cyan porte l'accent, la telemetrie, les filets et les etats de liaison. */
   --hud-cyan: #7dd3fc;
   --hud-cyan-vif: #bae6fd;
   --hud-cyan-profond: #0e7490;
   --hud-vert: #86efac;
-  --hud-ambre: #fbbf24;
+  --hud-ambre: #fde047;
   --hud-rouge: #fda4af;
   /* Le cadre du viseur suit la liaison : cyan quand la console parle au
      serveur, rouge quand le poste est hors ligne. */
@@ -48,7 +47,7 @@
   --hud-cyan-vif: #155e75;
   --hud-cyan-profond: #67e8f9;
   --hud-vert: #15803d;
-  --hud-ambre: #b45309;
+  --hud-ambre: #854d0e;
   --hud-rouge: #be123c;
   --hud-file: color-mix(in srgb, var(--hud-cyan) 16%, var(--line));
   --hud-file-fort: color-mix(in srgb, var(--hud-cyan) 26%, var(--line-fort));
@@ -247,9 +246,7 @@ main.chargement-route::after {
 main.auth-shell,
 main.chargement-route,
 .auth-transition {
-  /* La connexion est un poste de veille, pas une action de marque : elle
-     reprend le cyan HUD de bout en bout. L'orange reste l'accent de la
-     console, jamais celui de l'authentification. */
+  /* L'interface utilise le cyan HUD comme accent dans tous les parcours. */
   --primary: var(--hud-cyan);
   --primary-vif: var(--hud-cyan-vif);
   --primary-profond: var(--hud-cyan-profond);
