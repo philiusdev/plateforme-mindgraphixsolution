@@ -1,7 +1,7 @@
 /* ==========================================================================
    Centre de controle MindGraphixSolution.
    Une interface neutre, dense et lisible : fonds presque noirs, filets fins,
-   un seul accent orange et une echelle typographique serree. Les jetons sont
+   un seul accent cyan et une echelle typographique serree. Les jetons sont
    poses une seule fois ici et alimentent toute la console.
    ========================================================================== */
 
@@ -15,7 +15,7 @@
      LES VALEURS SONT CELLES DE LA VITRINE, PAS DES COPIES APPROCHEES.
      `--fond`, `--surface`, `--surface-2`, `--surface-3`, `--ink`, `--ink-doux`,
      `--primary`, `--corail`, `--success`, `--warning`, `--danger` et les
-     filets suivent la meme echelle neutre et le meme accent orange que la
+     filets suivent la meme echelle neutre et le meme accent cyan que la
      vitrine. Une meme marque ne peut pas avoir deux accents.
      ========================================================================== */
 
@@ -63,7 +63,7 @@
   /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
      pastilles pleines. */
   --success: #4ade80;
-  --warning: #fbbf24;
+  --warning: #c4b5fd;
   --danger: #f87171;
   --danger-fonce: #fca5a5;
   --neutral: var(--ink-doux);
@@ -138,7 +138,7 @@
   --corail: #0369a1;
   --info: #1d4ed8;
   --success: #15803d;
-  --warning: #854d0e;
+  --warning: #6d28d9;
   --danger: #dc2626;
   --danger-fonce: #b91c1c;
   --neutral: var(--ink-doux);
@@ -299,7 +299,7 @@ main.chargement-route {
   padding: 0;
   display: grid;
   place-items: center;
-  background: #070604;
+  background: #05080b;
 }
 
 .auth-transition {
@@ -311,8 +311,8 @@ main.chargement-route {
   overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(255, 126, 35, 0.07), transparent 36%),
-    #070604;
+    radial-gradient(ellipse at 100% 100%, rgba(125, 211, 252, 0.07), transparent 36%),
+    #05080b;
 }
 
 main.auth-shell {
@@ -330,8 +330,8 @@ main.auth-shell {
   box-sizing: border-box;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(255, 126, 35, 0.07), transparent 36%),
-    #070604;
+    radial-gradient(ellipse at 100% 100%, rgba(125, 211, 252, 0.07), transparent 36%),
+    #05080b;
 }
 
 .auth-shell::before {
@@ -339,8 +339,8 @@ main.auth-shell {
   z-index: 0;
   inset: 0;
   background:
-    linear-gradient(rgba(255, 157, 82, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 157, 82, 0.035) 1px, transparent 1px);
+    linear-gradient(rgba(125, 211, 252, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.035) 1px, transparent 1px);
   background-size: 44px 44px;
   content: "";
   mask-image: linear-gradient(to bottom, black, transparent 90%);
@@ -361,7 +361,7 @@ main.auth-shell {
   justify-content: flex-start;
   gap: 12px;
   margin: 0;
-  color: #f5e9dd;
+  color: #e0f2fe;
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.13em;
@@ -372,34 +372,34 @@ main.auth-shell {
 .auth-marque img {
   width: 38px;
   height: auto;
-  filter: drop-shadow(0 0 14px rgba(255, 153, 66, 0.22));
+  filter: drop-shadow(0 0 14px rgba(125, 211, 252, 0.22));
 }
 
 .auth-card {
   position: relative;
   overflow: hidden;
   padding: clamp(30px, 6vw, 44px);
-  border: 1px solid rgba(255, 153, 66, 0.24);
+  border: 1px solid rgba(125, 211, 252, 0.24);
   border-radius: 16px;
   background:
-    linear-gradient(145deg, rgba(255, 153, 66, 0.055), transparent 42%),
-    rgba(13, 11, 9, 0.96);
+    linear-gradient(145deg, rgba(125, 211, 252, 0.055), transparent 42%),
+    rgba(7, 13, 17, 0.96);
   box-shadow:
     0 28px 90px -38px rgba(0, 0, 0, 0.95),
-    0 0 50px -28px rgba(255, 126, 35, 0.45),
+    0 0 50px -28px rgba(56, 189, 248, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.035);
   backdrop-filter: blur(18px);
 }
 .auth-card h1 {
   margin: 0 0 12px;
-  color: #fff7ef;
+  color: #f0f9ff;
   font: 650 clamp(34px, 5vw, 44px) / 1.08 var(--font-sans);
   letter-spacing: -0.045em;
 }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
    propre couleur : sur-titre, notice d'état, mention de bas de carte. */
 .auth-card > p { margin: 0 0 8px; }
-.auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) { color: #b7aaa0; line-height: 1.65; }
+.auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) { color: #b8cbd5; line-height: 1.65; }
 .auth-card .auth-titre { margin-bottom: 6px; color: var(--primary); }
 .auth-bas {
   margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--line);

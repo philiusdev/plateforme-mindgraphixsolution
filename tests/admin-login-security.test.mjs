@@ -61,7 +61,11 @@ test("le terminal de code et les accents globaux utilisent une palette froide", 
   const global = await lire("../app/globals.css");
   assert.match(global, /--primary:\s*#38bdf8/i);
   assert.match(global, /--primary-vif:\s*#7dd3fc/i);
-  assert.doesNotMatch(global, /#e87924|#ff963f|#c2410c|#ff9a42/i);
+  assert.match(global, /--warning:\s*#c4b5fd/i);
+  assert.doesNotMatch(global, /#e87924|#ff963f|#c2410c|#ff9a42|255,\s*(?:126,\s*35|153,\s*66|157,\s*82)/i);
+
+  const cockpit = await lire("../app/cockpit-design.css");
+  assert.doesNotMatch(cockpit, /--hud-ambre|#fde047|#854d0e/i);
 });
 
 test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {
