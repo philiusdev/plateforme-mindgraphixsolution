@@ -737,6 +737,7 @@ main.dashboard :is(
   [class*="_carteType"],
   [class*="_apercuCarte"]
 ):not(
+  [role="dialog"],
   [class*="_panneauEntete"],
   [class*="_panneauTitre"],
   [class*="_panneauActions"],
@@ -782,6 +783,7 @@ main.dashboard :is(
   [class*="_carteType"],
   [class*="_apercuCarte"]
 ):not(
+  [role="dialog"],
   [class*="_panneauEntete"],
   [class*="_panneauTitre"],
   [class*="_panneauActions"],
@@ -829,6 +831,7 @@ main.dashboard :is(
   [class*="_carte"],
   [class*="_kpiCard"]
 ):not(
+  [role="dialog"],
   [class*="_panneauEntete"],
   [class*="_panneauTitre"],
   [class*="_panneauActions"],
