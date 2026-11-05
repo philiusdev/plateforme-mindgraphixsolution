@@ -736,13 +736,34 @@
 }
 
 .modalOverlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
   display: grid;
   place-items: center;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border: 0;
+  color: inherit;
+  background: transparent;
+  backdrop-filter: none;
   overflow: auto;
   overscroll-behavior: contain;
   z-index: 1200;
+}
+
+:global(body) dialog.modalOverlay[open] {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.modalOverlay::backdrop {
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(6px);
 }
 
 .modalBoite {
