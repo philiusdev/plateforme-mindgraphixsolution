@@ -575,7 +575,14 @@ export function EditeurCode({
             return;
           }
         }
-        if (!response.ok) throw new Error(messageErreur(payload, "Ce chemin du dépôt est indisponible."));
+        if (!response.ok) {
+          if (response.status === 404 && chemin === RACINE_DEPLOYEE && !repliRacine) {
+            setRepliRacine(true);
+            setChemin("");
+            return;
+          }
+          throw new Error(messageErreur(payload, "Ce chemin du dépôt est indisponible."));
+        }
         if (controleur.signal.aborted) return;
         const donnees = payload as ContenuDepot;
         setContenu(donnees);
@@ -586,12 +593,6 @@ export function EditeurCode({
         setRechercheFichiers("");
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        if (chemin === RACINE_DEPLOYEE && !repliRacine) {
-          // Un depot sans `templates/next-generic` : on revient a la racine.
-          setRepliRacine(true);
-          setChemin("");
-          return;
-        }
         setErreur(cause instanceof Error ? cause.message : "Ce chemin du dépôt est indisponible.");
       } finally {
         if (!controleur.signal.aborted) setChargement(false);

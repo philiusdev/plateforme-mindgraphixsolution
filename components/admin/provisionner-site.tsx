@@ -104,6 +104,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const [secondesEcoulees, setSecondesEcoulees] = useState(0);
   const [copied, setCopied] = useState(false);
   const plansEnCours = formulaireOuvert && !plansChargees && !erreurPlans;
+  const vercelApplicable = siteType !== "application" && deployerSurVercel;
+  const automatisationDemandee = creerDepotGithub || vercelApplicable;
   const liensDeploiement = deploiement
     ? {
         site: urlHttpExterne(deploiement.website_url),
@@ -362,7 +364,6 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
       return;
     }
 
-    const automatisationDemandee = creerDepotGithub || deployerSurVercel;
     setDeploiementDemande(automatisationDemandee);
     setBusy(true);
     setError(null);
@@ -386,8 +387,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           site_type: siteType,
           admin_email: adminEmail.trim().toLowerCase(),
           create_github: creerDepotGithub,
-          deploy_vercel: deployerSurVercel && siteType !== "application",
-          auto_deploy: deployerSurVercel && siteType !== "application",
+          deploy_vercel: vercelApplicable,
+          auto_deploy: vercelApplicable,
           ...(siteType === "application"
             ? {
                 programming_language: langageApplication,
@@ -544,7 +545,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 <Spinner taille={18} libelle="Création du site en cours" />
                 <span>
                   {deploiementDemande
-                    ? deployerSurVercel
+                    ? vercelApplicable
                       ? "Création de l’espace, du dépôt GitHub et du projet Vercel."
                       : "Création de l’espace et du dépôt GitHub."
                     : "Création de l’espace client, du site et des accès sécurisés."}
@@ -553,7 +554,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               </div>
               <small style={{ color: "var(--muted)", fontSize: 12 }}>
                 {deploiementDemande
-                  ? deployerSurVercel
+                  ? vercelApplicable
                     ? "GitHub et Vercel sont lancés ensemble ; le build Vercel continue en arrière-plan."
                     : "Le dépôt GitHub est créé sans lancer de déploiement Vercel."
                   : "Les identifiants sécurisés sont générés pendant cette opération."}
