@@ -198,7 +198,7 @@ export function AccueilConsole({
       : voirSupport && ((ticketsOuverts ?? 0) > 0 || (demandesOuvertes ?? 0) > 0)
         ? `Les sites répondent. ${nombre(demandesOuvertes)} demande(s) et ${nombre(ticketsOuverts)} ticket(s) restent ouverts.`
         : voirSites
-          ? `Tous les sites mesurés répondent.${sitesInactifs ? ` ${nombre(sitesInactifs)} sans visite récente, mais joignable(s).` : ""}`
+          ? "Tous les sites mesurés répondent."
           : "Aucune alerte mesurée pour le moment.";
 
   const lignesTraitement: LigneTraitement[] = [];
@@ -440,7 +440,6 @@ export function AccueilConsole({
               </h3>
               <p>Les points qui demandent une décision maintenant.</p>
             </div>
-            {heureActualisation ? <span className={styles.metaPanneau}>Relevé à {heureActualisation}</span> : null}
           </header>
 
           {lignesTraitement.length > 0 ? (

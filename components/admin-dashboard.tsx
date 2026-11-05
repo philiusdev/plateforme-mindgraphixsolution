@@ -69,6 +69,7 @@ import { patcherFiltres, useConfirmation } from "./admin/etats";
 import { lienOnglet } from "./admin/liens";
 import { useEnLigne } from "./admin/reseau";
 import { NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
+import { TelemetrieCockpit } from "./admin/telemetrie-cockpit";
 import { PanneauAdmins } from "./admin/registre-admins";
 import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
 import { PanneauCommerce } from "./admin/panneau-commerce";
@@ -1403,23 +1404,17 @@ export function AdminDashboard() {
   const chargement = rafraichit && sectionsOuvertes().length > 0;
 
   return (
-    <main className="dashboard" id="contenu" tabIndex={-1} role="main">
+    <main
+      className="dashboard"
+      id="contenu"
+      tabIndex={-1}
+      role="main"
+      data-liaison={enLigne ? "en-ligne" : "hors-ligne"}>
       <DialogueReauthentification email={dashboard.admin_email} />
       <DialoguePhraseSecurite ownerAccount={dashboard.admin_email.toLowerCase() === "philippefaizsanon@gmail.com"} />
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          height: 3,
-          width: `${progressionDefilement * 100}%`,
-          background: "var(--primary)",
-          zIndex: 60,
-          transition: "width 100ms linear",
-          pointerEvents: "none",
-        }}
-      />
+      <div className="cockpit-progression" aria-hidden="true">
+        <span style={{ width: `${progressionDefilement * 100}%` }} />
+      </div>
       <aside className={styles.navigationConsole} aria-label="Navigation principale du centre de contrôle">
         <div className={styles.marqueConsole}>
           <Image
@@ -1478,6 +1473,12 @@ export function AdminDashboard() {
             </div>
           ) : null}
           <div className={styles.accountActions}>
+            <TelemetrieCockpit
+              enLigne={enLigne}
+              latenceMs={latenceMs}
+              autoActif={autoActif}
+              intervalleAuto={intervalleAuto}
+            />
             <span
               className={styles.statutPlateforme}
               data-etat={enLigne ? (latenceMs && latenceMs > 1000 ? "degrade" : "en-ligne") : "hors-ligne"}
