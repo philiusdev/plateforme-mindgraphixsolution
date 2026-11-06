@@ -221,10 +221,12 @@ export function NavigationOnglets({
 export function PanneauOnglet({
   id,
   occupe,
+  onReessayer,
   children,
 }: {
   id: Tab;
   occupe: boolean;
+  onReessayer?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -237,7 +239,7 @@ export function PanneauOnglet({
       aria-busy={occupe}
       data-onglet-console={id}>
       <div className="panel-contenu">
-        <OngletErrorBoundary>{children}</OngletErrorBoundary>
+        <OngletErrorBoundary onReessayer={onReessayer}>{children}</OngletErrorBoundary>
       </div>
     </section>
   );

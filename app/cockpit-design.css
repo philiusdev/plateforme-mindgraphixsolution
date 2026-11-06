@@ -1593,8 +1593,8 @@ main.dashboard .button-secondary {
 main.dashboard .ui-bouton,
 main.dashboard .ui-bouton-danger,
 main.auth-shell .ui-bouton,
-main.dashboard .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [class*="_carteType"], [class*="_type_"], [class*="_filtreModele_"]),
-main.auth-shell .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [class*="_carteType"], [class*="_type_"], [class*="_filtreModele_"]) {
+main.dashboard .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [class*="_carteType"], [data-ui="choice"]),
+main.auth-shell .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [class*="_carteType"], [data-ui="choice"]) {
   background:
     linear-gradient(180deg, color-mix(in srgb, #fff 10%, transparent), transparent),
     var(--primary);
@@ -1606,8 +1606,8 @@ main.auth-shell .stack button:not(.text-button, .button-secondary, .ui-bouton, .
 main.dashboard .ui-bouton:hover:not(:disabled),
 main.dashboard .ui-bouton-danger:hover:not(:disabled),
 main.auth-shell .ui-bouton:hover:not(:disabled),
-main.dashboard .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [class*="_carteType"], [class*="_type_"], [class*="_filtreModele_"]):hover:not(:disabled),
-main.auth-shell .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [class*="_carteType"], [class*="_type_"], [class*="_filtreModele_"]):hover:not(:disabled) {
+main.dashboard .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [class*="_carteType"], [data-ui="choice"]):hover:not(:disabled),
+main.auth-shell .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [class*="_carteType"], [data-ui="choice"]):hover:not(:disabled) {
   background:
     linear-gradient(180deg, color-mix(in srgb, #fff 14%, transparent), transparent),
     var(--primary-vif);
