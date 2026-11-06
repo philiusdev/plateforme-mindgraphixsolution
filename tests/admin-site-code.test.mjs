@@ -387,6 +387,9 @@ test("la zone de code a une hauteur contrainte pour activer le defilement intern
   assert.match(editeurStyles, /\.zoneEditeur\s*\{[^}]*min-height:\s*0/s);
   assert.match(editeurStyles, /\.codeMirror\s*\{[^}]*height:\s*100%[^}]*min-height:\s*0[^}]*overflow:\s*hidden/s);
   assert.match(editeurStyles, /\.zoneEditeur :global\(\.cm-scroller\)\s*\{[^}]*overflow:\s*auto/s);
+  assert.match(editeurStyles, /\.voile\s*\{[^}]*background:\s*rgba\(5,\s*5,\s*7,\s*0\.94\)/s);
+  assert.match(editeurStyles, /\.boite\[data-theme="dark"\] \.zoneEditeur :global\(\.cm-content\)\s*\{\s*background:\s*#191a1d/s);
+  assert.match(editeurStyles, /\.boite\[data-theme="light"\] \.zoneEditeur :global\(\.cm-content\)\s*\{\s*background:\s*#efeee9/s);
 });
 
 test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {
