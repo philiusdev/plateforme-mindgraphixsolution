@@ -65,7 +65,7 @@ test("les applications mobiles créent un dépôt GitHub sans déploiement Verce
   assert.match(routeProvision, /programming_language: z\.enum/);
   assert.match(routeProvision, /deployerVercel: deploiementVercelDemande/);
   assert.match(interfaceProvision, /disabled=\{siteType === "application" \|\| !creerDepotGithub\}/);
-  assert.match(interfaceProvision, /Le code de démarrage natif n’est pas encore généré/);
+  assert.match(interfaceProvision, /Le modèle Expo est disponible ; les autres langages sont conservés comme préférence/);
   assert.match(interfaceProvision, /Dépôt GitHub privé/);
   assert.match(interfaceProvision, /application mobile native/);
   assert.match(routeDeploy, /description: descriptionDepot\(entrees\)/);
@@ -97,14 +97,17 @@ test("les quatre types autorisés sont décrits sans promettre un modèle métie
   assert.deepEqual(idsCartes, ["vitrine", "boutique", "custom", "application"]);
   assert.deepEqual([...idsCartes].sort(), idsAutorises);
 
-  assert.match(declaration[1], /label: "Site vitrine", categorie: "Présentation", desc: "Marque, services ou portfolio\."/);
-  assert.match(declaration[1], /label: "Boutique en ligne", categorie: "E-commerce", desc: "Catalogue et paiement à configurer\."/);
-  assert.match(declaration[1], /label: "Plateforme sur mesure", categorie: "Sur mesure", desc: "Outil métier, espace client ou API\."/);
-  assert.match(declaration[1], /label: "Application mobile", categorie: "iOS · Android", desc: "Projet natif, hors déploiement Vercel\."/);
+  assert.match(declaration[1], /label: "Site vitrine", categorie: "Présentation", desc: "Marque, services et réalisations\."/);
+  assert.match(declaration[1], /label: "Boutique en ligne", categorie: "Commerce", desc: "Catalogue ; paiement à configurer\."/);
+  assert.match(declaration[1], /label: "Plateforme sur mesure", categorie: "Sur mesure", desc: "Base pour un outil métier\."/);
+  assert.match(declaration[1], /label: "Application mobile", categorie: "Mobile", desc: "Base Expo ; autres langages à initialiser\."/);
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
-  assert.match(interfaceProvision, /les fonctions métier restent à configurer/);
-  assert.match(interfaceProvision, /Types de sites web/);
-  assert.match(interfaceProvision, /Types d’applications mobiles/);
+  assert.match(interfaceProvision, /aria-label="Filtrer les modèles"/);
+  assert.match(interfaceProvision, /label: "Web"/);
+  assert.match(interfaceProvision, /label: "Mobile"/);
+  assert.match(interfaceProvision, /filtreModele === "mobile" \? item\.id === "application" : item\.id !== "application"/);
+  assert.match(stylesProvision, /\.filtresModeles\s*\{/);
+  assert.match(stylesProvision, /\.types\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
   assert.match(stylesProvision, /\.typeActif \.typeCase/);
 });
 
