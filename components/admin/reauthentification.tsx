@@ -269,63 +269,70 @@ export function DialogueReauthentification({ email }: { email: string }) {
   if (!ouvert) return null;
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="reauthentification-titre">
-      <div className={styles.boite}>
-        <h2 id="reauthentification-titre">Confirmer votre identité</h2>
-        <p className={styles.texte}>
-          Cette action critique nécessite une nouvelle confirmation par e-mail. Saisissez le code à 8 chiffres envoyé à{" "}
+    <div className={styles.overlay} data-mode="email" role="dialog" aria-modal="true" aria-labelledby="reauthentification-titre">
+      <form
+        className={`${styles.boite} auth-login-step auth-login-step--email-code`}
+        data-mode="email"
+        onSubmit={(evenement) => {
+          evenement.preventDefault();
+          void verifier(code);
+        }}
+      >
+        <div className="auth-login-email-header">
+          <span className="auth-login-email-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+              <path d="m4.5 7 7.5 6 7.5-6" />
+            </svg>
+          </span>
+          <span className="auth-login-header-copy">
+            <span className="auth-login-code-kicker">ÉTAPE 1 · E-MAIL</span>
+            <h2 id="reauthentification-titre" className="auth-login-step-title">Confirmez votre identité</h2>
+          </span>
+          <span className="auth-login-step-progress" aria-label="Étape 1 sur 2">
+            <i data-active="true" />
+            <i />
+          </span>
+        </div>
+        <p className={`${styles.texte} auth-login-message`}>
+          Cette action critique demande une nouvelle confirmation. Saisissez le code envoyé à{" "}
           <strong>{email || "votre adresse"}</strong>.
         </p>
         {info && !erreur && <p className={styles.info} role="status">{info}</p>}
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
-        <form
-          className={styles.formulaire}
-          onSubmit={(evenement) => {
-            evenement.preventDefault();
-            void verifier(code);
-          }}
-        >
-          <div className={styles.ecranSecurite}>
-            <div className={styles.ecranEntete}>
-              <span className={styles.terminalTitre}>
-                <span className={styles.terminalLed} aria-hidden="true" />
-                MGS · EMAIL VERIFICATION
-              </span>
-              <span className={styles.compteur}>{code.length}<span>/8</span></span>
-            </div>
+        <div className="auth-login-code-form">
+          <div className="auth-login-code-field">
+            <span className="auth-login-code-count" aria-live="polite">
+              {code.length}<span>/8</span>
+            </span>
             <CodeSegmente
               valeur={code}
               onChange={setCode}
               onComplete={(valeur) => void verifier(valeur)}
+              legende="Code reçu par e-mail"
               label="Saisissez le code à huit chiffres reçu par e-mail"
               aideId="reauthentification-code-aide"
               numerique
               masque
               inputRef={champCode}
+              autoComplete="one-time-code"
               desactive={phase === "envoi" || phase === "verification"}
             />
-            <p className={styles.terminalAide} id="reauthentification-code-aide">
-              Le code est vérifié dès que les huit chiffres sont saisis
-            </p>
-            <div className={styles.ecranPied} aria-live="polite">
-              <span className={styles.indicateurSecurite} />
-              <span>{phase === "verification" ? "VÉRIFICATION EN COURS" : "EN ATTENTE DU CODE E-MAIL"}</span>
-            </div>
           </div>
           <div className={styles.actions}>
+            <button className={styles.confirmer} type="submit" disabled={code.length !== 8 || phase === "envoi" || phase === "verification"}>
+              {phase === "envoi" ? "Envoi du code…" : phase === "verification" ? "Vérification…" : "Vérifier le code"}
+            </button>
             <button type="button" className="button-secondary" onClick={() => fermer(false)}>
               Annuler
             </button>
-            <button type="button" className="text-button" onClick={() => void envoyerCode()} disabled={phase === "envoi"}>
+            <button type="button" className="text-button auth-login-restart" onClick={() => void envoyerCode()} disabled={phase === "envoi"}>
               Renvoyer le code
             </button>
-            <button type="submit" disabled={code.length !== 8 || phase === "envoi" || phase === "verification"}>
-              {phase === "verification" ? "Vérification…" : "Confirmer"}
-            </button>
           </div>
-        </form>
-        <p className={styles.note}>Après cette vérification, le terminal vous demandera votre code personnel. La confirmation e-mail reste valable cinq minutes.</p>
-      </div>
+        </div>
+        <p className={styles.note}>Après cette vérification, votre code personnel sera demandé. La confirmation e-mail reste valable cinq minutes.</p>
+      </form>
     </div>
   );
 }
@@ -404,7 +411,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
     <div className={styles.overlay} data-mode={mode} role="dialog" aria-modal="true" aria-labelledby="phrase-securite-titre">
       {mode === "saisir" && <SecurityMatrix inline />}
       <form
-        className={styles.boite}
+        className={`${styles.boite}${mode === "saisir" ? " auth-login-step auth-login-step--security auth-login-dialog" : ""}`}
         data-mode={mode}
         onSubmit={(evenement) => {
           evenement.preventDefault();
@@ -430,15 +437,34 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           }
           fermer(modifier ? { anciennePhrase, nouvellePhrase: phrase } : phrase);
         }}>
-        <h2 id="phrase-securite-titre" className={mode === "saisir" ? styles.visuellementCache : undefined}>
-          {modifier
-            ? "Modifier mon code de sécurité"
-            : mode === "reinitialiser"
-              ? "Réinitialiser mon code"
-              : mode === "creer"
-                ? "Créer mon code personnel"
-                : "Code de sécurité"}
-        </h2>
+        {mode === "saisir" ? (
+          <div className="auth-login-step-header auth-login-step-header--security">
+            <span className="auth-login-email-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <rect x="5" y="10" width="14" height="11" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+              </svg>
+            </span>
+            <span className="auth-login-header-copy">
+              <span className="auth-login-code-kicker">ÉTAPE 2 · AUTHENTIFICATEUR</span>
+              <h2 id="phrase-securite-titre" className="auth-login-step-title">Code confidentiel</h2>
+            </span>
+            <span className="auth-login-step-progress" aria-label="Étape 2 sur 2">
+              <i />
+              <i data-active="true" />
+            </span>
+          </div>
+        ) : (
+          <h2 id="phrase-securite-titre">
+            {modifier
+              ? "Modifier mon code de sécurité"
+              : mode === "reinitialiser"
+                ? "Réinitialiser mon code"
+                : mode === "creer"
+                  ? "Créer mon code personnel"
+                  : "Code de sécurité"}
+          </h2>
+        )}
         {mode !== "saisir" && <p className={styles.texte}>
           {modifier
             ? "Choisissez un nouveau code de 8 caractères : mélangez lettres, chiffres et symboles pour le rendre plus difficile à deviner."
@@ -450,16 +476,11 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
                 : "Ce code personnel de 8 caractères protège les actions sensibles. Le code maître de Philippe est aussi accepté. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
               : "Saisissez votre code personnel de 8 caractères. Le code maître de Philippe est accepté uniquement après confirmation par e-mail pour une action critique."}
         </p>}
-        <div className={`${styles.ecranSecurite} ${mode === "saisir" ? styles.ecranCompact : ""}`}>
-          {mode === "saisir" && (
-            <span className={styles.compteurCompact} aria-live="polite">
-              {phrase.length}<span>/8</span>
-            </span>
-          )}
-          {mode !== "saisir" && <div className={styles.ecranEntete}>
+        <div className={`${styles.ecranSecurite}${mode === "saisir" ? " auth-login-terminal" : ""}`}>
+          <div className={styles.ecranEntete}>
             <span className={styles.terminalTitre}>
               <span className={styles.terminalLed} aria-hidden="true" />
-              MGS · AUTHORIZATION TERMINAL
+              {mode === "saisir" ? "MGS · CODE CONFIDENTIEL" : "MGS · AUTHORIZATION TERMINAL"}
             </span>
             <span className={styles.compteur}>{phrase.length}<span>/8</span></span>
             <button
@@ -469,7 +490,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               onClick={() => setCodeVisible((visible) => !visible)}>
               {codeVisible ? "Masquer" : "Afficher"}
             </button>
-          </div>}
+          </div>
           <CodeSegmente
             variante={mode === "saisir" ? "matrix" : "standard"}
             valeur={phrase}
@@ -485,10 +506,12 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               ? "Cliquez dans les cases et composez votre code, puis confirmez-le"
               : "Cliquez dans les cases ci-dessus et tapez votre code"}
           </p>}
-          {mode !== "saisir" && <div className={styles.ecranPied}>
+          <div className={styles.ecranPied} aria-live="polite">
             <span className={styles.indicateurSecurite} />
-            <span>{phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
-          </div>}
+            <span>{mode === "saisir"
+              ? phrase.length === 8 ? "CODE PRÊT" : "EN ATTENTE"
+              : phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
+          </div>
         </div>
         {modifier && (
           <CodeSegmente
@@ -511,13 +534,19 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           />
         )}
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
-        <div className={`${styles.actions} ${mode === "saisir" ? styles.actionsCompactes : ""}`}>
+        {mode === "saisir" && (
+          <p className={`${styles.noteSecurite} auth-login-note`}>
+            Ce code personnel confirme votre identité pour cette action sensible.
+          </p>
+        )}
+        <div className={styles.actions}>
           <button type="button" className="button-secondary" onClick={() => fermer(null)}>
-            {mode === "saisir" && <span aria-hidden="true">×</span>}
             Annuler
           </button>
-          <button type="submit" disabled={mode === "saisir" && phrase.length !== 8}>
-            {mode === "saisir" && <span aria-hidden="true">›</span>}
+          <button
+            type="submit"
+            className={mode === "saisir" ? "auth-login-submit" : styles.boutonAutoriser}
+            disabled={mode === "saisir" && phrase.length !== 8}>
             {modifier
               ? "Enregistrer"
               : mode === "reinitialiser"
