@@ -465,61 +465,38 @@ export function AdminAgencyPanel({
         titre="Mon agence"
         description="La file de traitement, les devis et factures, la configuration, la couverture des formules et les offres marketing — dans l’ordre où on les traite."
       />
-    <section className="support-grid">
+
       {/* Le travail qui attend passe avant la mise en page : une file de
           traitement en bas d'un onglet de reglages est une file qu'on ne
-          traite pas. */}
+          traite pas. Les sections s'empilent ensuite dans l'ordre de lecture,
+          chacune sur toute la largeur : une colonne etroite au milieu d'un
+          onglet large se lit comme un bloc reste en travers. */}
       <AdminAgencyRequests />
 
-      {/* Les devis, contrats et factures : ce que l'agence a propose et ce
-          qu'elle a encaisse. Vient apres la file des demandes et avant la
-          configuration, parce qu'on ne chiffre pas avant d'avoir lu la
-          demande, et parce qu'un montant affiche sans la prestation qui le
-          justifie n'a pas de sens a l'ecran. Ce panneau lit sa propre API :
-          une panne de lecture doit y rester visible au lieu d'etre absorbee
-          par le retour global du panneau. */}
-      <div className="support-grid pleine-largeur">
-        <AdminAgencyDevis />
-      </div>
+      <AdminAgencyDevis />
 
-      {/* La configuration de l'agence : un seul ecrivain pour l'identite, le
-          bouton flottant et le catalogue des prestations. Ce panneau lit sa
-          propre API et gere donc son propre retour, independamment de
-          `onAction` et de son message global. */}
-      <div className="support-grid pleine-largeur">
-        <AdminAgencyConfig />
-      </div>
+      <AdminAgencyConfig />
 
-      {/* Le croisement entre le catalogue et la facturation : ce que chaque
-          formule promet, et qui la porte. Il se lit apres la configuration,
-          parce qu'il se comprend a partir d'elle — le badge « Abonnement »
-          d'une prestation est l'un de ses deux bouts — et avant les offres,
-          qui n'ont avec lui aucun rapport. Ce panneau ne lit et n'ecrit rien
-          d'autre que sa propre route en lecture. */}
-      <div className="support-grid pleine-largeur">
-        <AdminAgencyAbonnements />
-      </div>
+      <AdminAgencyAbonnements />
 
       {offres ? (
-        // Grille imbriquee : la file et la configuration occupent toute la
-        // largeur en haut, les offres gardent leurs deux colonnes en dessous,
-        // sans changer leur disposition.
-        <div className="support-grid pleine-largeur">
-          <ReglagesAgence
-            offres={offres}
-            busy={busy}
-            onAction={onAction}
-            onMessage={onMessage}
-            confirmer={confirmer}
-          />
-        </div>
+        <ReglagesAgence
+          offres={offres}
+          busy={busy}
+          onAction={onAction}
+          onMessage={onMessage}
+          confirmer={confirmer}
+        />
       ) : (
-        <article className="panel pleine-largeur">
-          <h2>Offres</h2>
-          <p className="notice warning">Les offres ne sont pas lisibles : la migration <code>agency_catalog</code> n’est pas appliquée. Le suivi des demandes et la configuration ci-dessus restent indépendants et continuent de fonctionner.</p>
-        </article>
+        <PanneauConsole
+          titre="Offres"
+          description="Les offres ne sont pas lisibles pour le moment.">
+          <p className="notice warning">
+            La migration <code>agency_catalog</code> n’est pas appliquée. Le suivi des demandes et
+            la configuration ci-dessus restent indépendants et continuent de fonctionner.
+          </p>
+        </PanneauConsole>
       )}
-    </section>
     </div>
   );
 }
