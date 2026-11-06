@@ -11,7 +11,7 @@ import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
 
 type TypeSite = "boutique" | "vitrine" | "application" | "custom";
-type FiltreModele = "tous" | "web" | "mobile";
+type FiltreModele = "tous" | TypeSite;
 type LangageApplication = "flutter" | "react_native_expo" | "kotlin" | "swift" | "other";
 type Plan = {
   id: string;
@@ -60,6 +60,13 @@ const TYPES_INFOS: { id: TypeSite; label: string; categorie: string; desc: strin
   { id: "boutique", label: "Boutique en ligne", categorie: "Commerce", desc: "Catalogue ; paiement à configurer." },
   { id: "custom", label: "Plateforme sur mesure", categorie: "Sur mesure", desc: "Base pour un outil métier." },
   { id: "application", label: "Application mobile", categorie: "Mobile", desc: "Base Expo ; autres langages à initialiser." },
+];
+const FILTRES_MODELES: { id: FiltreModele; label: string }[] = [
+  { id: "tous", label: "Tous" },
+  { id: "vitrine", label: "Présentation" },
+  { id: "boutique", label: "Commerce" },
+  { id: "custom", label: "Sur mesure" },
+  { id: "application", label: "Mobile" },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -744,14 +751,10 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               <section className={styles.section}>
                 <div className={styles.sectionTete}>
                   <h3>Modèle de départ</h3>
-                  <p>Choisissez une base à personnaliser.</p>
+                  <p>Choisissez une base adaptée au projet, puis personnalisez-la.</p>
                 </div>
                 <div className={styles.filtresModeles} role="group" aria-label="Filtrer les modèles">
-                  {([
-                    { id: "tous", label: "Tous" },
-                    { id: "web", label: "Web" },
-                    { id: "mobile", label: "Mobile" },
-                  ] as const).map((filtre) => (
+                  {FILTRES_MODELES.map((filtre) => (
                     <button
                       key={filtre.id}
                       type="button"
@@ -763,10 +766,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   ))}
                 </div>
                 <div className={styles.types} role="group" aria-label="Modèles de projet" data-filtre={filtreModele}>
-                  {TYPES_INFOS.filter((item) =>
-                    filtreModele === "tous" ||
-                    (filtreModele === "mobile" ? item.id === "application" : item.id !== "application"),
-                  ).map((item) => (
+                  {TYPES_INFOS.filter((item) => filtreModele === "tous" || item.id === filtreModele).map((item) => (
                     <button
                       key={item.id}
                       type="button"
