@@ -11,11 +11,22 @@
   display: flex;
   overflow: hidden;
   padding: var(--ui-space-3);
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(4px);
+  background: rgba(5, 5, 7, 0.76);
 }
 
 .boite {
+  color-scheme: dark;
+  --surface: #191a1d;
+  --surface-2: #1e1f23;
+  --surface-3: #26272c;
+  --ink: #e2e2e5;
+  --ink-doux: #c0c0c5;
+  --muted: #a0a0a8;
+  --line: #2d2e33;
+  --line-fort: #3b3c43;
+  --primary: #bd6335;
+  --primary-vif: #d17a4a;
+  --corail: #d98b60;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -27,8 +38,28 @@
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line-fort);
-  border-radius: 14px;
-  box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.75);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px -32px rgba(0, 0, 0, 0.72);
+}
+
+.boite[data-theme="light"] {
+  color-scheme: light;
+  --surface: #efeee9;
+  --surface-2: #e8e7e1;
+  --surface-3: #dfded7;
+  --ink: #303033;
+  --ink-doux: #505056;
+  --muted: #6b6b72;
+  --line: #d7d6cf;
+  --line-fort: #c8c7c0;
+  --primary: #a9512b;
+  --primary-vif: #a9512b;
+  --corail: #a9512b;
+}
+
+.boite :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary-vif) 65%, transparent);
+  outline-offset: 2px;
 }
 
 .entete {
@@ -370,7 +401,7 @@
 .onglet[data-actif="true"] {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: inset 0 2px 0 var(--primary);
+  box-shadow: inset 0 1px 0 var(--primary);
 }
 
 .fermerTous {
@@ -734,6 +765,56 @@
   height: 100%;
   min-height: 0;
   font-size: var(--taille-police-editeur, 13px);
+}
+
+.boite[data-theme="sombre"] .zoneEditeur :global(.cm-editor) {
+  background: #191a1d;
+  color: #d5d5d9;
+}
+
+.boite[data-theme="sombre"] .zoneEditeur :global(.cm-gutters) {
+  border-right: 1px solid #2a2b30;
+  background: #17181b;
+  color: #85858d;
+}
+
+.boite[data-theme="sombre"] .zoneEditeur :global(.cm-activeLine),
+.boite[data-theme="sombre"] .zoneEditeur :global(.cm-activeLineGutter) {
+  background: rgb(255 255 255 / 3%);
+}
+
+.boite[data-theme="sombre"] .zoneEditeur :global(.cm-selectionBackground),
+.boite[data-theme="sombre"] .zoneEditeur :global(.cm-focused .cm-selectionBackground) {
+  background: rgb(189 99 53 / 28%);
+}
+
+.boite[data-theme="sombre"] .zoneEditeur :global(.cm-cursor) {
+  border-left-color: #e0a17b;
+}
+
+.boite[data-theme="clair"] .zoneEditeur :global(.cm-editor) {
+  background: #efeee9;
+  color: #343438;
+}
+
+.boite[data-theme="clair"] .zoneEditeur :global(.cm-gutters) {
+  border-right: 1px solid #d9d8d1;
+  background: #e9e8e2;
+  color: #77777e;
+}
+
+.boite[data-theme="clair"] .zoneEditeur :global(.cm-activeLine),
+.boite[data-theme="clair"] .zoneEditeur :global(.cm-activeLineGutter) {
+  background: rgb(60 50 40 / 5%);
+}
+
+.boite[data-theme="clair"] .zoneEditeur :global(.cm-selectionBackground),
+.boite[data-theme="clair"] .zoneEditeur :global(.cm-focused .cm-selectionBackground) {
+  background: rgb(169 81 43 / 20%);
+}
+
+.boite[data-theme="clair"] .zoneEditeur :global(.cm-cursor) {
+  border-left-color: #9c4c2b;
 }
 
 .zoneEditeur :global(.cm-scroller) {

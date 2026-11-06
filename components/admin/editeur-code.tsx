@@ -352,6 +352,7 @@ export function EditeurCode({
   const [sombre] = useState(() =>
     typeof document === "undefined" ? true : document.documentElement.dataset.theme !== "light",
   );
+  const [themeSombre, setThemeSombre] = useState(sombre);
   const [version, setVersion] = useState(0);
   // Vrai quand le depot n'a pas le dossier deploye et que l'editeur est revenu
   // a sa racine. L'entete l'affiche pour ne pas laisser croire a un dossier
@@ -455,6 +456,15 @@ export function EditeurCode({
       if (focusAvantOuvertureRef.current?.isConnected) focusAvantOuvertureRef.current.focus();
     };
   }, [dialogueNouveauFichier, onClose, paletteOuverte, portailDisponible]);
+
+  useEffect(() => {
+    const racine = document.documentElement;
+    const actualiserTheme = () => setThemeSombre(racine.dataset.theme !== "light");
+    const observateur = new MutationObserver(actualiserTheme);
+    observateur.observe(racine, { attributes: true, attributeFilter: ["data-theme"] });
+    actualiserTheme();
+    return () => observateur.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!paletteOuverte) return;
@@ -1523,7 +1533,7 @@ export function EditeurCode({
 
   return createPortal(
     <div className={styles.voile} role="dialog" aria-modal="true" aria-labelledby="editeur-code-titre">
-      <div className={styles.boite} ref={boite} tabIndex={-1}>
+      <div className={styles.boite} data-theme={themeSombre ? "dark" : "light"} ref={boite} tabIndex={-1}>
         <header className={styles.entete}>
           <div className={styles.titre}>
             <h2 id="editeur-code-titre">Développement · {site.name}</h2>
@@ -1972,7 +1982,7 @@ export function EditeurCode({
                     className={styles.codeMirror}
                     value={fichierOuvert.content}
                     height="100%"
-                    theme={sombre ? oneDark : "light"}
+                    theme={themeSombre ? oneDark : "light"}
                     extensions={extensions}
                     editable={peutModifier && fichierOuvert.secretsMasked === 0}
                     onChange={(value) => setOnglets((actuels) => actuels.map((onglet) =>

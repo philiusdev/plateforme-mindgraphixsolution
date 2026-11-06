@@ -181,7 +181,7 @@ main.dashboard > .panneau--seule > .panel-contenu::before {
 main.auth-shell,
 main.chargement-route,
 .auth-transition {
-  background-color: #05080b;
+  background-color: #0c0a09;
   background-image:
     radial-gradient(ellipse 60% 50% at 78% 4%, color-mix(in srgb, var(--hud-cyan) 10%, transparent), transparent 58%),
     radial-gradient(ellipse 50% 42% at 14% 100%, color-mix(in srgb, var(--hud-cyan) 8%, transparent), transparent 60%),
@@ -336,15 +336,15 @@ main.auth-shell ::selection {
 
 main.auth-shell .auth-marque img {
   animation: hud-flotte 7s ease-in-out infinite;
-  /* Le logo reprend le cyan du poste pour rester dans l'accent froid. */
+  /* Le logo reste dans l'accent orange chaud du poste. */
   filter:
-    hue-rotate(168deg) saturate(1.25) brightness(1.05)
+    saturate(1.15) brightness(1.05)
     drop-shadow(0 0 16px color-mix(in srgb, var(--hud-cyan) 34%, transparent));
 }
 
 [data-theme="light"] main.auth-shell .auth-marque img {
   filter:
-    hue-rotate(168deg) saturate(1.35) brightness(0.82)
+    saturate(1.15) brightness(0.86)
     drop-shadow(0 0 14px color-mix(in srgb, var(--hud-cyan) 26%, transparent));
 }
 
@@ -353,7 +353,7 @@ main.auth-shell .auth-card {
   background:
     linear-gradient(150deg, color-mix(in srgb, var(--hud-cyan) 6%, transparent), transparent 46%),
     repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hud-cyan) 1.6%, transparent) 3px 4px),
-    color-mix(in srgb, var(--carte) 94%, #05080b);
+    color-mix(in srgb, var(--carte) 94%, #0c0a09);
   box-shadow:
     0 30px 90px -40px rgba(0, 0, 0, 0.95),
     0 0 70px -34px var(--hud-lueur-forte),

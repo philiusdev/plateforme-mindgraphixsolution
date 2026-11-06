@@ -15,6 +15,7 @@ import {
   configurationGithubPrete,
   configurationPrete,
   creerProjet,
+  envoyerLienConnexionClient,
   verifierConfigurationGithubProvisionnement,
   verifierConfigurationProvisionnement,
   verifierDisponibiliteNom,
@@ -386,6 +387,41 @@ export async function POST(request: Request) {
     }
   }
 
+  let accesClientErreur: string | null = null;
+  if (existingAccount && userId && input.url && !deploiementVercelDemande) {
+    const { data: compte, error: erreurCompte } = await admin.auth.admin.getUserById(userId);
+    if (erreurCompte || !compte.user) {
+      console.error("[mgs-admin-provision] État du compte responsable illisible.", erreurCompte?.message);
+      accesClientErreur = "Le compte client est relié, mais son lien de connexion n’a pas pu être envoyé.";
+    } else if (!compte.user.email_confirmed_at) {
+      const redirectTo = `https://plateforme-mindgraphixsolution.vercel.app/auth/site-callback?site_id=${encodeURIComponent(provision.site_id)}`;
+      const confirmation = await admin.auth.resend({
+        type: "signup",
+        email: input.admin_email,
+        options: { emailRedirectTo: redirectTo },
+      });
+      invitationSent = !confirmation.error;
+      if (confirmation.error) {
+        console.error("[mgs-admin-provision] Renvoi de l’invitation impossible.", confirmation.error.message);
+        accesClientErreur = "Le compte client est relié, mais l’invitation n’a pas pu être renvoyée.";
+      }
+    } else {
+      const configAuth = configuration();
+      invitationSent = Boolean(
+        configAuth.supabaseUrl &&
+        configAuth.supabaseAnonKey &&
+        await envoyerLienConnexionClient(
+          { supabaseUrl: configAuth.supabaseUrl, supabaseAnonKey: configAuth.supabaseAnonKey },
+          input.admin_email,
+          provision.site_id,
+        ),
+      );
+      if (!invitationSent) {
+        accesClientErreur = "Le compte client est relié, mais son lien de connexion n’a pas pu être envoyé.";
+      }
+    }
+  }
+
   await journaliserAction(admin, authorization.email, {
     action: "site_client_provisionne",
     cible: "sites",
@@ -435,7 +471,7 @@ export async function POST(request: Request) {
             site_key: keyId,
             site_secret: secret,
             admin_email: input.admin_email,
-            inviterResponsable: invitationDifferee,
+            inviterResponsable: invitationDifferee || (existingAccount && deploiementVercelDemande),
             deployerVercel: deploiementVercelDemande,
             programmationLangage: input.site_type === "application"
               ? input.programming_language === "other"
@@ -478,6 +514,10 @@ export async function POST(request: Request) {
         deploiementErreur = `Création GitHub${deploiementVercelDemande ? " / Vercel" : ""} non configurée : ${manquants.join(", ")}.`;
       }
     }
+  }
+
+  if (accesClientErreur) {
+    deploiementErreur = [deploiementErreur, accesClientErreur].filter(Boolean).join(" ");
   }
 
   const deploiementPublic = deploiement

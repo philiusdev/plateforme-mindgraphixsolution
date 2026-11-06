@@ -326,11 +326,11 @@ export function PanneauSites({
       setMenuPosition({ top, left });
     };
     repositionner();
+    window.addEventListener("scroll", repositionner, true);
+    window.addEventListener("resize", repositionner);
     menuActionsActif.current
       ?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')
       ?.focus();
-    window.addEventListener("scroll", repositionner, true);
-    window.addEventListener("resize", repositionner);
     return () => {
       window.removeEventListener("scroll", repositionner, true);
       window.removeEventListener("resize", repositionner);
@@ -1180,10 +1180,7 @@ export function PanneauSites({
                                     className={`${styles.menuItem} ${styles.menuItemDanger}`}
                                     type="button"
                                     role="menuitem"
-                                    disabled={actionEnCours === site.id || (!site.archived_at && Boolean(site.url && !site.deploiement?.vercel_project_id))}
-                                    title={!site.archived_at && site.url && !site.deploiement?.vercel_project_id
-                                      ? "Reliez le projet Vercel avant d’archiver cette adresse publique."
-                                      : undefined}
+                                    disabled={actionEnCours === site.id}
                                     onClick={() => {
                                       setMenuOuvertId(null);
                                       confirmerArchivage(site);

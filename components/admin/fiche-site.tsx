@@ -243,7 +243,6 @@ export function FicheSite({
                 <button
                   className={styles.action}
                   type="button"
-                  disabled={!detail.archived_at && Boolean(detail.url && !detail.development?.vercel_project_id)}
                   onClick={() => {
                     if (!site) return;
                     const action = detail.archived_at ? "restaurer" : "archiver";

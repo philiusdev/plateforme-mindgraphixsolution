@@ -26,7 +26,7 @@ test("le bouton trois-points conserve le menu ouvert au clic et ferme seulement 
   assert.match(panneau, /id=\{`menu-actions-\$\{site\.id\}`\}/);
   assert.match(panneau, /styles\.boutonMenuActions/);
   assert.match(panneau, /<span className=\{styles\.libelleMenuActions\}>Options<\/span>/);
-  assert.match(panneau, /zIndex: 1100/);
+  assert.match(styles, /z-index:\s*1400/);
   assert.match(panneau, /fill="currentColor" stroke="none"/);
 });
 

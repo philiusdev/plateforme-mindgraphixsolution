@@ -45,6 +45,7 @@ export const CHAMP_RECHERCHE_GLOBALE = "recherche-globale";
 export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   home: null,
   sites: "sites",
+  development: null,
   agency: null,
   vitrine: null,
   commerce: "espaces-commerce",
@@ -375,4 +376,3 @@ export function estTouchePleinEcran(touche: {
     !touche.altKey
   );
 }
-

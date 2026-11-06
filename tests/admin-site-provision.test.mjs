@@ -36,7 +36,7 @@ test("le provisionnement déclenche l’automatisation serveur uniquement à la 
   assert.match(routeProvision, /creerProjet/);
   assert.match(routeProvision, /configurationPrete/);
   assert.match(interfaceProvision, /create_github: creerDepotGithub/);
-  assert.match(interfaceProvision, /deploy_vercel: deployerSurVercel/);
+  assert.match(interfaceProvision, /deploy_vercel: vercelApplicable/);
   assert.match(interfaceProvision, /data\.deploiement/);
   assert.match(routeProvision, /adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
   assert.doesNotMatch(interfaceProvision, /fetch\("\/api\/admin\/sites\/deploy"/);
@@ -72,7 +72,7 @@ test("les choix de type gardent leur apparence, et la fenêtre sort des calques 
   assert.match(stylesProvision, /z-index:\s*1200/);
   assert.match(interfaceProvision, /Application Android ou iOS/);
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
-  assert.match(interfaceProvision, /if \(item\.id === "application"\) setDeployerSurVercel\(false\)/);
+  assert.match(interfaceProvision, /setSiteType\(item\.id\);\s*setDeployerSurVercel\(false\)/);
   assert.match(interfaceProvision, /Nouveau client et projet/);
 });
 
@@ -101,8 +101,16 @@ test("l’invitation sans URL attend le déploiement Vercel quand il est demand�
 test("le callback central transmet les liens d’invitation et de confirmation au site", () => {
   assert.match(routeSiteCallback, /value === "magiclink" \|\| value === "invite" \|\| value === "signup"/);
   assert.match(routeSiteCallback, /destination\.searchParams\.set\("token_hash", tokenHash\)/);
-  assert.match(routeSiteCallback, /destination\.searchParams\.set\("next", "\/espace-client"\)/);
-  assert.doesNotMatch(routeSiteCallback, /searchParams\.set\("next", "\/admin"\)/);
+  assert.match(routeSiteCallback, /destination\.searchParams\.set\("next", "\/admin"\)/);
+});
+
+test("un responsable déjà inscrit reçoit un lien de connexion vers le site créé", () => {
+  assert.match(routeDeploy, /auth-email-start/);
+  assert.match(routeDeploy, /envoyerLienConnexionClient\(config, entrees\.admin_email, entrees\.site_id\)/);
+  assert.match(routeDeploy, /Le lien de connexion n’a pas pu être envoyé/);
+  assert.match(routeProvision, /inviterResponsable: invitationDifferee \|\| \(existingAccount && deploiementVercelDemande\)/);
+  assert.match(routeProvision, /existingAccount && userId && input\.url && !deploiementVercelDemande/);
+  assert.match(routeProvision, /admin\.auth\.resend\(\{[\s\S]{0,500}type: "signup"/);
 });
 
 test("l’interface distingue les ressources créées du statut de déploiement confirmé", () => {

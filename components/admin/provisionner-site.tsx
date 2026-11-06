@@ -58,7 +58,7 @@ const TYPES_INFOS: { id: TypeSite; label: string; desc: string; icon: string }[]
   { id: "boutique", label: "Boutique e-commerce", desc: "Catalogue, panier, paiements et commandes", icon: "🛒" },
   { id: "vitrine", label: "Site vitrine", desc: "Présentation de marque, services et contact", icon: "🏢" },
   { id: "custom", label: "Plateforme ou API dédiée", desc: "Outil métier, espace client ou backend personnalisable", icon: "⚡" },
-  { id: "application", label: "Application mobile native", desc: "Android ou iOS · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
+  { id: "application", label: "Application Android ou iOS", desc: "Mobile natif · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
