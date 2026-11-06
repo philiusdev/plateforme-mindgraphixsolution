@@ -30,6 +30,10 @@ const routeSiteCallback = readFileSync(
   new URL("../app/auth/site-callback/route.ts", import.meta.url),
   "utf8",
 );
+const migrationTenantAuth = readFileSync(
+  new URL("../supabase/migrations/202611060001_tenant_metadata_auth.sql", import.meta.url),
+  "utf8",
+);
 
 test("le provisionnement déclenche l’automatisation serveur uniquement à la demande", () => {
   assert.match(routeProvision, /auto_deploy/);
@@ -104,6 +108,16 @@ test("le callback central transmet les liens d’invitation et de confirmation a
   assert.match(routeSiteCallback, /value === "magiclink" \|\| value === "invite" \|\| value === "signup"/);
   assert.match(routeSiteCallback, /destination\.searchParams\.set\("token_hash", tokenHash\)/);
   assert.match(routeSiteCallback, /destination\.searchParams\.set\("next", "\/admin"\)/);
+});
+
+test("les comptes invites sont rattaches au tenant demande, pas au tenant Faso Mode par defaut", () => {
+  assert.match(routeProvision, /const metadonneesCompte = \{ tenant: input\.slug\.replaceAll\("-", "_"\) \}/);
+  assert.match(routeProvision, /inviteUserByEmail\(input\.admin_email, \{[\s\S]{0,250}data: metadonneesCompte/);
+  assert.equal((routeProvision.match(/user_metadata: metadonneesCompte/g) ?? []).length, 2);
+  assert.match(migrationTenantAuth, /new\.raw_user_meta_data->>'tenant'/);
+  assert.match(migrationTenantAuth, /where slug = replace\(v_tenant, '_', '-'\)/);
+  assert.match(migrationTenantAuth, /if v_tenant in \('faso_mode', 'royal_shop'\) then/);
+  assert.match(migrationTenantAuth, /values \(v_tenant_id, new\.id, 'customer'\)/);
 });
 
 test("un responsable déjà inscrit reçoit un lien de connexion vers le site créé", () => {
