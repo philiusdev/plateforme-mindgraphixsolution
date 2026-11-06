@@ -14,23 +14,17 @@
  */
 
 import { Badge, type Ton } from "@/components/ui";
+import { formaterDateAdmin, formaterDateSeuleAdmin } from "@/lib/admin-date-format";
 
 import type { Membre, Mesures, Site } from "./contrat";
 
-const FORMAT_DATE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
-const FORMAT_DATE_SEULE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" });
-
 export function displayDate(value: string | null) {
-  if (!value) return "Jamais";
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? FORMAT_DATE.format(date) : "Date indisponible";
+  return formaterDateAdmin(value);
 }
 
 /** Formate une date sans heure, pour une echeance stockee en type SQL `date`. */
 export function displayDateSeule(value: string | null) {
-  if (!value) return "Non renseignée";
-  const date = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(date.getTime()) ? FORMAT_DATE_SEULE.format(date) : "Date indisponible";
+  return formaterDateSeuleAdmin(value);
 }
 
 /** Donne une alerte de renouvellement selon le jour local de l'administrateur. */
@@ -49,9 +43,7 @@ export function badgeExpirationDomaine(value: string | null) {
 
 /** La meme horloge, pour dater une lecture : « dernier relevé le … ». */
 export function displayHorodatage(value: string | null) {
-  if (!value) return "Jamais";
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? FORMAT_DATE.format(date) : "Date indisponible";
+  return formaterDateAdmin(value);
 }
 
 /** Un nombre lisible, ou la marque de l'illisible — jamais un zero de remplacement. */

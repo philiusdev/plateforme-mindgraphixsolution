@@ -7,6 +7,7 @@ import {
   sitePossedeEspace,
   transitionArchiveSite,
 } from "../lib/site-archive-policy.ts";
+import { formaterDateAdmin, formaterDateSeuleAdmin } from "../lib/admin-date-format.ts";
 import { construireParametres } from "../components/admin/donnees.ts";
 
 const routeArchive = readFileSync(new URL("../app/api/admin/sites/archive/route.ts", import.meta.url), "utf8");
@@ -22,6 +23,7 @@ const migrationSuppressionSite = readFileSync(
 );
 const panneauSites = readFileSync(new URL("../components/admin/tableau-sites.tsx", import.meta.url), "utf8");
 const affichage = readFileSync(new URL("../components/admin/affichage.tsx", import.meta.url), "utf8");
+const boundary = readFileSync(new URL("../components/admin/onglet-error-boundary.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
 
@@ -125,5 +127,12 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
 test("la date horodatée d'archivage utilise le formateur adapté", () => {
   assert.match(panneauSites, /displayDate\(site\.archived_at\)/);
   assert.doesNotMatch(panneauSites, /displayDateSeule\(site\.archived_at\)/);
-  assert.match(affichage, /Number\.isFinite\(date\.getTime\(\)\) \? FORMAT_DATE\.format\(date\) : "Date indisponible"/);
+  assert.match(affichage, /formaterDateAdmin\(value\)/);
+  assert.equal(formaterDateAdmin("not-a-date"), "Date indisponible");
+  assert.equal(formaterDateSeuleAdmin("not-a-date"), "Date indisponible");
+});
+
+test("réessayer Archives relit les sites et expose un diagnostic de rendu", () => {
+  assert.match(dashboard, /<PanneauOnglet id=\{onglet\} occupe=\{rafraichit\} onReessayer=\{\(\) => void lire\(\["sites"\]\)\}>/);
+  assert.match(boundary, /<details>[\s\S]*Détails de l’erreur[\s\S]*this\.state\.erreur\.message\.slice\(0, 240\)/);
 });

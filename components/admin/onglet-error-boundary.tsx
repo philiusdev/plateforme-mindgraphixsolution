@@ -50,6 +50,10 @@ export class OngletErrorBoundary extends Component<Props, State> {
               Le reste du tableau de bord reste utilisable. Vous pouvez réessayer cet onglet
               sans recharger la page.
             </p>
+            <details>
+              <summary>Détails de l’erreur</summary>
+              <code>{this.state.erreur.message.slice(0, 240)}</code>
+            </details>
             <button type="button" className="ui-bouton" onClick={this.reessayer}>
               Réessayer cet onglet
             </button>
