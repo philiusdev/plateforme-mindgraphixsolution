@@ -49,8 +49,8 @@ export function displayHorodatage(value: string | null) {
 }
 
 /** Un nombre lisible, ou la marque de l'illisible — jamais un zero de remplacement. */
-export function nombre(valeur: number | null) {
-  return valeur === null ? "—" : valeur.toLocaleString("fr-FR");
+export function nombre(valeur: number | null | undefined) {
+  return valeur === null || valeur === undefined ? "—" : valeur.toLocaleString("fr-FR");
 }
 
 /** « 12/34 » de sites joignables au dernier test, ou « — » si inconnu. */
