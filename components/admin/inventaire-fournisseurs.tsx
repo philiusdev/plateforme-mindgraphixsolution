@@ -25,6 +25,18 @@ type ProjetVercel = {
   github_repository: string | null;
 };
 
+type DeploiementVercel = {
+  id: string;
+  name: string;
+  url: string | null;
+  inspector_url: string | null;
+  state: string;
+  target: "production" | "preview";
+  created_at: string | null;
+  branch: string | null;
+  commit: string | null;
+};
+
 type EtatInventaire<T, Curseur> = {
   allowed: boolean;
   configured: boolean;
@@ -76,6 +88,82 @@ function datePoussee(value: string | null): string {
   return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
+function HistoriqueDeploiementsVercel({
+  projet,
+  onClose,
+}: {
+  projet: ProjetVercel;
+  onClose: () => void;
+}) {
+  const [deploiements, setDeploiements] = useState<DeploiementVercel[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ project_id: projet.id });
+    void fetch(`/api/admin/development/providers/deployments?${params}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    }).then(async (response) => {
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(messageErreur(payload, "Les déploiements Vercel sont indisponibles."));
+      }
+      if (!payload || typeof payload !== "object" || !("deployments" in payload) || !Array.isArray(payload.deployments)) {
+        throw new Error("La réponse des déploiements Vercel est invalide.");
+      }
+      setDeploiements(payload.deployments as DeploiementVercel[]);
+    }).catch((caught: unknown) => {
+      if (controller.signal.aborted) return;
+      setError(caught instanceof Error ? caught.message : "Les déploiements Vercel sont indisponibles.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [projet.id]);
+
+  return (
+    <div className={styles.historique} aria-label={`Déploiements Vercel de ${projet.name}`}>
+      <div className={styles.historiqueEntete}>
+        <div>
+          <strong>Déploiements · {projet.name}</strong>
+          <p className="muted">Les 20 déploiements les plus récents accessibles.</p>
+        </div>
+        <button type="button" className="ui-bouton-fantome" onClick={onClose}>Fermer</button>
+      </div>
+      {loading && <p className="notice" role="status">Lecture des déploiements…</p>}
+      {error && <p className="notice warning" role="alert">{error}</p>}
+      {!loading && !error && deploiements.length === 0 && (
+        <p className="muted">Aucun déploiement accessible pour ce projet.</p>
+      )}
+      {!loading && !error && deploiements.length > 0 && (
+        <ul className={styles.listeDeploiements}>
+          {deploiements.map((deploiement) => (
+            <li key={deploiement.id}>
+              <div>
+                <strong>{deploiement.name}</strong>
+                <span>{deploiement.target === "production" ? "Production" : "Preview"} · {deploiement.state}</span>
+                {deploiement.branch && <span>Branche : {deploiement.branch}</span>}
+                {deploiement.commit && <code>{deploiement.commit}</code>}
+              </div>
+              <div className={styles.actions}>
+                <time>{datePoussee(deploiement.created_at)}</time>
+                {deploiement.url && (
+                  <a href={deploiement.url} target="_blank" rel="noreferrer">Aperçu</a>
+                )}
+                {deploiement.inspector_url && (
+                  <a href={deploiement.inspector_url} target="_blank" rel="noreferrer">Détails et logs</a>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function InventaireFournisseurs({
   afficherGithub = true,
   afficherVercel = true,
@@ -101,6 +189,7 @@ export function InventaireFournisseurs({
   });
   const [recherche, setRecherche] = useState("");
   const [revision, setRevision] = useState(0);
+  const [projetHistorique, setProjetHistorique] = useState<ProjetVercel | null>(null);
 
   const chargerGithub = useCallback(async (page: number, ajouter: boolean, signal?: AbortSignal) => {
     setGithub((etat) => ({ ...etat, loading: true, error: null }));
@@ -298,6 +387,13 @@ export function InventaireFournisseurs({
                       <div className={styles.actions}>
                         <a href={projet.url} target="_blank" rel="noreferrer">Projet</a>
                         <a href={`${projet.url}/settings`} target="_blank" rel="noreferrer">Paramètres</a>
+                        <button
+                          type="button"
+                          className="ui-bouton-fantome"
+                          aria-label={`Voir les déploiements de ${projet.name}`}
+                          onClick={() => setProjetHistorique(projet)}>
+                          Déploiements
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -314,6 +410,13 @@ export function InventaireFournisseurs({
             onClick={() => void chargerVercel(vercel.next!, true)}>
             {vercel.loading ? "Chargement…" : "Charger plus de projets"}
           </button>
+        )}
+        {projetHistorique && (
+          <HistoriqueDeploiementsVercel
+            key={projetHistorique.id}
+            projet={projetHistorique}
+            onClose={() => setProjetHistorique(null)}
+          />
         )}
       </PanneauConsole>
       )}
