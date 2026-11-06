@@ -103,6 +103,18 @@ test("le terminal de code et les accents globaux utilisent une palette orange ad
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security::before[\s\S]*?background:\s*radial-gradient/);
 });
 
+test("l’écran de connexion utilise le terminal Matrix orange sans changer son formulaire", async () => {
+  const connexion = await lire("../app/connexion/page.tsx");
+  const formulaire = await lire("../components/admin-login-form.tsx");
+  const secondFacteur = await lire("../components/admin-login-security-form.tsx");
+  assert.match(connexion, /className="auth-shell auth-shell--security"/);
+  assert.match(connexion, /<SecurityMatrix\s*\/>/);
+  assert.match(connexion, /<AdminLoginForm\s*\/>/);
+  assert.match(formulaire, /afficherMatrice=\{false\}/);
+  assert.match(secondFacteur, /afficherMatrice\?: boolean/);
+  assert.match(secondFacteur, /afficherMatrice && <SecurityMatrix\s*\/>/);
+});
+
 test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {
   const migration = await lire(
     "../supabase/migrations/202611020005_verification_finale_et_verrouillage_admin.sql",
