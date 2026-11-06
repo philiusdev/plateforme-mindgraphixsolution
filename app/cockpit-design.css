@@ -7,7 +7,8 @@
      qui ne porte une information ;
    - The 100 / Ark Station : statuts verts et ambres, lecture d'ingenierie,
      voyants de liaison et de survie, tableaux compacts ;
-   - The Ark : panneaux translucides, balayages radar et accents orange.
+   - La console : fond noir pur, surfaces neutres et accent orange reserve aux
+     commandes, statuts et details utiles.
 
    La couche ne remplace aucun composant : elle re-habille les classes et les
    jetons deja utilises par la console. Aucune couleur de texte porteur
@@ -31,13 +32,13 @@
   --hud-file-fort: color-mix(in srgb, var(--hud-cyan) 34%, var(--line-fort));
   --hud-grille: color-mix(in srgb, var(--hud-cyan) 4%, transparent);
   --hud-grille-forte: color-mix(in srgb, var(--hud-cyan) 7%, transparent);
-  --hud-lueur: color-mix(in srgb, var(--hud-cyan) 12%, transparent);
-  --hud-lueur-forte: color-mix(in srgb, var(--hud-cyan) 24%, transparent);
+  --hud-lueur: transparent;
+  --hud-lueur-forte: transparent;
   --hud-voile: color-mix(in srgb, #030303 82%, transparent);
   --hud-etoile: color-mix(in srgb, var(--ink) 26%, transparent);
   --hud-etoile-cyan: color-mix(in srgb, var(--hud-cyan) 36%, transparent);
-  --hud-surface: color-mix(in srgb, var(--hud-cyan) 3%, var(--carte));
-  --hud-surface-forte: color-mix(in srgb, var(--hud-cyan) 6%, var(--surface-2));
+  --hud-surface: var(--carte);
+  --hud-surface-forte: var(--surface-2);
   --hud-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --hud-duree: 220ms;
 }
@@ -63,25 +64,13 @@
 }
 
 /* --------------------------------------------------------------------------
-   Le vide : etoiles fixes, grille tactique, deux halos de profondeur.
+   Le fond de la console reste noir pur; les accents appartiennent aux
+   elements d'interface, pas a l'arriere-plan.
    -------------------------------------------------------------------------- */
 
 body {
   background-color: var(--fond);
-  background-image:
-    radial-gradient(ellipse 72% 44% at 78% -14%, var(--hud-lueur), transparent 62%),
-    radial-gradient(ellipse 54% 38% at 6% 2%, var(--halo-page), transparent 64%),
-    radial-gradient(circle 1px at 18px 26px, var(--hud-etoile) 45%, transparent 46%),
-    radial-gradient(circle 1px at 132px 88px, var(--hud-etoile-cyan) 45%, transparent 46%),
-    radial-gradient(circle 1.4px at 214px 168px, var(--hud-etoile) 45%, transparent 46%),
-    radial-gradient(circle 1px at 78px 214px, var(--hud-etoile-cyan) 45%, transparent 46%),
-    linear-gradient(90deg, var(--hud-grille) 1px, transparent 1px),
-    linear-gradient(var(--hud-grille) 1px, transparent 1px);
-  background-size:
-    auto, auto,
-    280px 280px, 340px 340px, 420px 420px, 200px 200px,
-    44px 44px, 44px 44px;
-  background-attachment: fixed;
+  background-image: none;
 }
 
 /* Le cadre interieur : huit traits d'angle, comme un viseur de bord. */
@@ -122,6 +111,7 @@ main.dashboard::after {
   content: "";
   opacity: 0.7;
   pointer-events: none;
+  display: none;
 }
 
 /* Quand la liaison est perdue, le viseur change de couleur et le balayage
@@ -181,15 +171,8 @@ main.dashboard > .panneau--seule > .panel-contenu::before {
 main.auth-shell,
 main.chargement-route,
 .auth-transition {
-  background-color: #0c0a09;
-  background-image:
-    radial-gradient(ellipse 60% 50% at 78% 4%, color-mix(in srgb, var(--hud-cyan) 10%, transparent), transparent 58%),
-    radial-gradient(ellipse 50% 42% at 14% 100%, color-mix(in srgb, var(--hud-cyan) 8%, transparent), transparent 60%),
-    radial-gradient(circle 1px at 18px 26px, var(--hud-etoile) 45%, transparent 46%),
-    radial-gradient(circle 1px at 132px 88px, var(--hud-etoile-cyan) 45%, transparent 46%),
-    linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 4%, transparent) 1px, transparent 1px),
-    linear-gradient(color-mix(in srgb, var(--hud-cyan) 4%, transparent) 1px, transparent 1px);
-  background-size: auto, auto, 260px 260px, 380px 380px, 44px 44px, 44px 44px;
+  background-color: var(--fond);
+  background-image: none;
 }
 
 [data-theme="light"] main.auth-shell,
@@ -203,11 +186,7 @@ main.chargement-route::before {
   position: absolute;
   z-index: 0;
   inset: 0;
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 4%, transparent) 1px, transparent 1px),
-    linear-gradient(color-mix(in srgb, var(--hud-cyan) 4%, transparent) 1px, transparent 1px),
-    radial-gradient(ellipse at 50% 50%, transparent 38%, color-mix(in srgb, #000 46%, transparent) 100%);
-  background-size: 44px 44px, 44px 44px, auto;
+  background: none;
   content: "";
   mask-image: linear-gradient(to bottom, black, transparent 92%);
   pointer-events: none;
@@ -218,12 +197,7 @@ main.chargement-route::after {
   position: absolute;
   z-index: 0;
   inset: 0;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--hud-cyan) 5%, transparent) 52%,
-    transparent
-  );
+  display: none;
   block-size: 26vh;
   animation: hud-balayage-auth 9s linear infinite;
   content: "";
@@ -234,10 +208,7 @@ main.chargement-route::after {
   position: absolute;
   z-index: 0;
   inset: 0;
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(color-mix(in srgb, var(--hud-cyan) 5%, transparent) 1px, transparent 1px);
-  background-size: 44px 44px, 44px 44px;
+  background: none;
   content: "";
   mask-image: radial-gradient(circle at 50% 45%, black, transparent 72%);
   pointer-events: none;
@@ -276,22 +247,20 @@ main.auth-shell:has(.auth-security-form) {
   --warning: #ffb454;
   --sur-warning: #100900;
   background-color: #050505;
-  background-image:
-    radial-gradient(ellipse 52% 38% at 50% 0%, rgba(255, 121, 0, 0.1), transparent 70%),
-    radial-gradient(ellipse 38% 42% at 100% 100%, rgba(255, 157, 0, 0.045), transparent 72%);
+  background-image: none;
 }
 
 main.auth-shell.auth-shell--security::before,
 main.auth-shell:has(.auth-security-form)::before {
   background:
-    radial-gradient(ellipse at 50% 50%, transparent 34%, rgba(0, 0, 0, 0.58) 100%),
-    radial-gradient(ellipse at 50% 0%, rgba(255, 121, 0, 0.025), transparent 60%);
+    radial-gradient(ellipse at 50% 50%, transparent 34%, rgba(0, 0, 0, 0.45) 100%);
   content: "";
   pointer-events: none;
 }
 
 main.auth-shell.auth-shell--security::after,
 main.auth-shell:has(.auth-security-form)::after {
+  display: block;
   inset: 0;
   height: auto;
   background:

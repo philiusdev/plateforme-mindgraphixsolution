@@ -14,6 +14,7 @@ import {
   PanneauConsole,
 } from "./console-ui";
 import { EditeurCode } from "./editeur-code";
+import { InventaireFournisseurs } from "./inventaire-fournisseurs";
 import {
   dateDeploiement,
   dateIso,
@@ -40,6 +41,9 @@ type IntegrationRow = {
   error: string | null;
 };
 
+type CibleLogs = { site: Site; deployment: Deployment };
+type LigneLogs = { type: string; created_at: number | null; text: string | null };
+
 function messageErreur(payload: unknown, fallback: string): string {
   return payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
     ? payload.error
@@ -48,6 +52,69 @@ function messageErreur(payload: unknown, fallback: string): string {
 
 function dernierDeploiement(row: IntegrationRow): Deployment | null {
   return row.integration?.vercel.deployments[0] ?? null;
+}
+
+function dateLog(timestamp: number | null): { iso: string; heure: string } | null {
+  if (timestamp === null) return null;
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return null;
+  return {
+    iso: date.toISOString(),
+    heure: date.toLocaleTimeString("fr-FR"),
+  };
+}
+
+function JournauxDeploiement({ cible, onClose }: { cible: CibleLogs; onClose: () => void }) {
+  const [lignes, setLignes] = useState<LigneLogs[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ site_id: cible.site.id });
+    void fetch(
+      `/api/admin/sites/deployments/${encodeURIComponent(cible.deployment.id)}/logs?${params}`,
+      { cache: "no-store", signal: controller.signal },
+    ).then(async (response) => {
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(messageErreur(payload, "Les journaux Vercel sont indisponibles."));
+      const contenu = payload as { logs?: unknown } | null;
+      if (!Array.isArray(contenu?.logs)) throw new Error("La réponse des journaux Vercel est invalide.");
+      setLignes(contenu.logs as LigneLogs[]);
+    }).catch((caught: unknown) => {
+      if (controller.signal.aborted) return;
+      setError(caught instanceof Error ? caught.message : "Les journaux Vercel sont indisponibles.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [cible.deployment.id, cible.site.id]);
+
+  return (
+    <Drawer
+      open
+      title={`Logs · ${cible.site.name}`}
+      description={`Déploiement ${cible.deployment.id} · ${statutLisible(cible.deployment.status)}`}
+      onClose={onClose}>
+      {loading && <p className="notice" role="status">Chargement des journaux du build…</p>}
+      {error && <p className="notice error" role="alert">{error}</p>}
+      {!loading && !error && lignes.length === 0 && <p className="muted">Aucune ligne de log disponible.</p>}
+      {!loading && !error && lignes.length > 0 && (
+        <ol className={styles.logs}>
+          {lignes.map((ligne, index) => {
+            const date = dateLog(ligne.created_at);
+            return (
+              <li key={`${ligne.created_at ?? "sans-date"}-${index}`}>
+                <span>{ligne.type}</span>
+                {date && <time dateTime={date.iso}>{date.heure}</time>}
+                {ligne.text && <pre>{ligne.text}</pre>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Drawer>
+  );
 }
 
 /** Les métriques d'une page, calculées une seule fois pour l'en-tête. */
@@ -96,6 +163,7 @@ export function PanneauDeveloppement({
   const [derniereActualisation, setDerniereActualisation] = useState<Date | null>(null);
   const [editorSite, setEditorSite] = useState<Site | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [cibleLogs, setCibleLogs] = useState<CibleLogs | null>(null);
   const [chargementAnciens, setChargementAnciens] = useState(false);
   const [erreurAnciens, setErreurAnciens] = useState<string | null>(null);
 
@@ -308,21 +376,21 @@ export function PanneauDeveloppement({
         <KpiConsole
           icone="agence"
           ton="vert"
-          libelle="Dépôts GitHub"
+          libelle="Dépôts liés (page)"
           valeur={nombre(resume.repositories.length)}
           note={`${nombre(resume.pullRequests.length)} pull request(s) ouverte(s) sur cette page`}
         />
         <KpiConsole
           icone="eclair"
           ton={resume.echecs > 0 ? "orange" : "vert"}
-          libelle="Déploiements Vercel"
+          libelle="Déploiements récents (page)"
           valeur={nombre(resume.deployments.length)}
           note={resume.echecs > 0 ? `${nombre(resume.echecs)} échec(s) à examiner` : "aucun échec récent"}
         />
         <KpiConsole
           icone="journal"
           ton="orange"
-          libelle="Données Supabase"
+          libelle="Données Supabase (page)"
           valeur={nombre(resume.supabase.tickets + resume.supabase.demandes)}
           note={`${nombre(resume.supabase.tickets)} ticket(s) · ${nombre(resume.supabase.demandes)} demande(s)`}
         />
@@ -382,6 +450,13 @@ export function PanneauDeveloppement({
 
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <p className="notice" role="status">Chargement des dépôts, déploiements et compteurs…</p>}
+
+      {(afficherGithub || afficherVercel) && (
+        <InventaireFournisseurs
+          afficherGithub={afficherGithub}
+          afficherVercel={afficherVercel}
+        />
+      )}
 
       {!loading && !error && (
         <>
@@ -594,6 +669,7 @@ export function PanneauDeveloppement({
                         <th>Commit</th>
                         <th>Statut</th>
                         <th>Date</th>
+                        <th>Journaux</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -615,6 +691,14 @@ export function PanneauDeveloppement({
                             <Badge ton={tonDeploiement(deployment.status)}>{statutLisible(deployment.status)}</Badge>
                           </td>
                           <td>{dateDeploiement(deployment.created_at)}</td>
+                          <td>
+                            <button
+                              className="ui-bouton-fantome"
+                              type="button"
+                              onClick={() => setCibleLogs({ site, deployment })}>
+                              Lire les logs
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -935,6 +1019,12 @@ export function PanneauDeveloppement({
           canEdit={canEdit}
           canMerge={canMerge}
           onClose={() => setEditorSite(null)}
+        />
+      )}
+      {cibleLogs && (
+        <JournauxDeploiement
+          cible={cibleLogs}
+          onClose={() => setCibleLogs(null)}
         />
       )}
     </section>
