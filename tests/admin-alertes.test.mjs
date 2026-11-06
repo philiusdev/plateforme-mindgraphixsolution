@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { compterAlertes, filtrerAlertes } from "../components/admin/alertes.ts";
+
+const routeNotifications = readFileSync(
+  new URL("../app/api/admin/notifications/route.ts", import.meta.url),
+  "utf8",
+);
 
 const alertes = [
   { key: "t1", category: "support", read_at: null },
@@ -26,4 +32,11 @@ test("alertes : les comptes suivent exactement le filtre affiche", () => {
   assert.equal(compterAlertes(alertes, "development"), 1);
   assert.equal(compterAlertes(alertes, "support", true), 1);
   assert.equal(compterAlertes([], "billing"), 0);
+});
+
+test("alertes : les sites archives ne produisent pas de notification injoignable", () => {
+  assert.match(
+    routeNotifications,
+    /\.from\("sites"\)\s*\.select\("id,name,probed_at"\)\s*\.not\("url", "is", null\)\s*\.not\("probed_at", "is", null\)\s*\.eq\("reachable", false\)\s*\.is\("archived_at", null\)/,
+  );
 });
