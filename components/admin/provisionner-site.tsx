@@ -11,7 +11,7 @@ import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
 
 type TypeSite = "boutique" | "vitrine" | "application" | "custom";
-type FiltreModele = "tous" | TypeSite;
+type FiltreModele = "tous" | "web" | "mobile";
 type LangageApplication = "flutter" | "react_native_expo" | "kotlin" | "swift" | "other";
 type Plan = {
   id: string;
@@ -63,10 +63,8 @@ const TYPES_INFOS: { id: TypeSite; label: string; categorie: string; desc: strin
 ];
 const FILTRES_MODELES: { id: FiltreModele; label: string }[] = [
   { id: "tous", label: "Tous" },
-  { id: "vitrine", label: "Présentation" },
-  { id: "boutique", label: "Commerce" },
-  { id: "custom", label: "Sur mesure" },
-  { id: "application", label: "Mobile" },
+  { id: "web", label: "Web" },
+  { id: "mobile", label: "Mobile" },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -124,7 +122,6 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
     statutAffiche !== "error" &&
     etatDeploiement?.vercel_configured !== false,
   );
-
   const modalRef = useRef<HTMLDialogElement>(null);
   const onProvisionedRef = useRef(onProvisioned);
   const statutPrecedent = useRef<"queued" | "ready" | "error" | null>(null);
@@ -759,18 +756,27 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                       key={filtre.id}
                       type="button"
                       className={`${styles.filtreModele} ${filtreModele === filtre.id ? styles.filtreModeleActif : ""}`}
+                      data-ui="choice"
                       aria-pressed={filtreModele === filtre.id}
-                      onClick={() => setFiltreModele(filtre.id)}>
+                      onClick={() => {
+                        setFiltreModele(filtre.id);
+                        if (filtre.id === "mobile" && siteType !== "application") setSiteType("application");
+                        if (filtre.id === "web" && siteType === "application") setSiteType("vitrine");
+                      }}>
                       {filtre.label}
                     </button>
                   ))}
                 </div>
                 <div className={styles.types} role="group" aria-label="Modèles de projet" data-filtre={filtreModele}>
-                  {TYPES_INFOS.filter((item) => filtreModele === "tous" || item.id === filtreModele).map((item) => (
+                  {TYPES_INFOS.filter((item) =>
+                    filtreModele === "tous" ||
+                    (filtreModele === "mobile" ? item.id === "application" : item.id !== "application"),
+                  ).map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       className={`${styles.type} ${siteType === item.id ? styles.typeActif : ""}`}
+                      data-ui="choice"
                       data-modele={item.id}
                       aria-pressed={siteType === item.id}
                       aria-label={`${item.label}. ${item.desc}`}
