@@ -11,6 +11,7 @@ import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
 
 type TypeSite = "boutique" | "vitrine" | "application" | "custom";
+type FiltreModele = "tous" | "web" | "mobile";
 type LangageApplication = "flutter" | "react_native_expo" | "kotlin" | "swift" | "other";
 type Plan = {
   id: string;
@@ -55,15 +56,10 @@ type Props = {
 };
 
 const TYPES_INFOS: { id: TypeSite; label: string; categorie: string; desc: string }[] = [
-  { id: "vitrine", label: "Site vitrine", categorie: "Présentation", desc: "Marque, services ou portfolio." },
-  { id: "boutique", label: "Boutique en ligne", categorie: "E-commerce", desc: "Catalogue et paiement à configurer." },
-  { id: "custom", label: "Plateforme sur mesure", categorie: "Sur mesure", desc: "Outil métier, espace client ou API." },
-  { id: "application", label: "Application mobile", categorie: "iOS · Android", desc: "Projet natif, hors déploiement Vercel." },
-];
-
-const GROUPES_TYPES: { id: string; label: string; types: TypeSite[] }[] = [
-  { id: "web", label: "Sites web", types: ["vitrine", "boutique", "custom"] },
-  { id: "mobile", label: "Application mobile", types: ["application"] },
+  { id: "vitrine", label: "Site vitrine", categorie: "Présentation", desc: "Marque, services et réalisations." },
+  { id: "boutique", label: "Boutique en ligne", categorie: "Commerce", desc: "Catalogue ; paiement à configurer." },
+  { id: "custom", label: "Plateforme sur mesure", categorie: "Sur mesure", desc: "Base pour un outil métier." },
+  { id: "application", label: "Application mobile", categorie: "Mobile", desc: "Base Expo ; autres langages à initialiser." },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -83,6 +79,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const [slug, setSlug] = useState("");
   const [identifiantClientPersonnalise, setIdentifiantClientPersonnalise] = useState(false);
   const [siteType, setSiteType] = useState<TypeSite>("boutique");
+  const [filtreModele, setFiltreModele] = useState<FiltreModele>("tous");
   const [langageApplication, setLangageApplication] = useState<LangageApplication>("flutter");
   const [autreLangage, setAutreLangage] = useState("");
   const [planId, setPlanId] = useState("");
@@ -746,50 +743,61 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
 
               <section className={styles.section}>
                 <div className={styles.sectionTete}>
-                  <h3>Type de projet</h3>
-                  <p>Choisissez le format de départ.</p>
+                  <h3>Modèle de départ</h3>
+                  <p>Choisissez une base à personnaliser.</p>
                 </div>
-                <div className={styles.groupesTypes}>
-                  {GROUPES_TYPES.map((groupe) => (
-                    <section className={styles.groupeTypes} aria-labelledby={`types-${groupe.id}-titre`} key={groupe.id}>
-                      <h4 className={styles.groupeTypesTitre} id={`types-${groupe.id}-titre`}>{groupe.label}</h4>
-                      <div
-                        className={styles.types}
-                        role="group"
-                        aria-label={groupe.id === "web" ? "Types de sites web" : "Types d’applications mobiles"}>
-                        {TYPES_INFOS.filter((item) => groupe.types.includes(item.id)).map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className={`${styles.type} ${siteType === item.id ? styles.typeActif : ""}`}
-                            aria-pressed={siteType === item.id}
-                            onClick={() => {
-                              setSiteType(item.id);
-                              if (item.id === "application") setDeployerSurVercel(false);
-                            }}>
-                            <span className={styles.typeIcone} aria-hidden="true"><IconeType id={item.id} /></span>
-                            <span className={styles.typeTexte}>
-                              <span className={styles.typeCategorie}>{item.categorie}</span>
-                              <span className={styles.typeNom}>{item.label}</span>
-                              <span className={styles.typeDesc}>{item.desc}</span>
-                            </span>
-                            <span className={styles.typeCase} aria-hidden="true">
-                              {siteType === item.id && (
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                                  <path d="M20 6L9 17l-5-5" />
-                                </svg>
-                              )}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
+                <div className={styles.filtresModeles} role="group" aria-label="Filtrer les modèles">
+                  {([
+                    { id: "tous", label: "Tous" },
+                    { id: "web", label: "Web" },
+                    { id: "mobile", label: "Mobile" },
+                  ] as const).map((filtre) => (
+                    <button
+                      key={filtre.id}
+                      type="button"
+                      className={`${styles.filtreModele} ${filtreModele === filtre.id ? styles.filtreModeleActif : ""}`}
+                      aria-pressed={filtreModele === filtre.id}
+                      onClick={() => setFiltreModele(filtre.id)}>
+                      {filtre.label}
+                    </button>
+                  ))}
+                </div>
+                <div className={styles.types} role="group" aria-label="Modèles de projet" data-filtre={filtreModele}>
+                  {TYPES_INFOS.filter((item) =>
+                    filtreModele === "tous" ||
+                    (filtreModele === "mobile" ? item.id === "application" : item.id !== "application"),
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`${styles.type} ${siteType === item.id ? styles.typeActif : ""}`}
+                      data-modele={item.id}
+                      aria-pressed={siteType === item.id}
+                      aria-label={`${item.label}. ${item.desc}`}
+                      onClick={() => {
+                        setSiteType(item.id);
+                        if (item.id === "application") setDeployerSurVercel(false);
+                      }}>
+                      <span className={styles.typeIcone} aria-hidden="true"><IconeType id={item.id} /></span>
+                      <span className={styles.typeTexte}>
+                        <span className={styles.typeCategorie}>{item.categorie}</span>
+                        <span className={styles.typeNom}>{item.label}</span>
+                        <span className={styles.typeDesc}>{item.desc}</span>
+                      </span>
+                      <span className={styles.typeCase} aria-hidden="true">
+                        {siteType === item.id && (
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                            <path d="M20 6L9 17l-5-5" />
+                          </svg>
+                        )}
+                      </span>
+                    </button>
                   ))}
                 </div>
                 <p className={styles.aide}>
                   {siteType === "application"
-                    ? "Le code natif est à initialiser après la création."
-                    : "Les sites web partagent le même socle ; les fonctions métier restent à configurer."}
+                    ? "Expo est disponible ; les autres langages sont enregistrés pour la suite."
+                    : "Les fonctions commerce et métier restent à configurer."}
                 </p>
               </section>
 
@@ -798,10 +806,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   <div className={styles.sectionTete}>
                     <h3>Application</h3>
                     <p>
-                      Le code de démarrage natif n’est pas encore généré.{" "}
-                      {creerDepotGithub
-                        ? "Le choix de technologie est noté dans le dépôt."
-                        : "Le choix de technologie est conservé dans le dossier client."}
+                      Le modèle Expo est disponible ; les autres langages sont conservés comme préférence.
                     </p>
                   </div>
                   <div className={styles.grille}>
