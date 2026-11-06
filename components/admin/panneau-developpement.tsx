@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, Drawer, Pagination, type Ton } from "@/components/ui";
+import { Badge, Drawer, Pagination } from "@/components/ui";
 
 import type { Site } from "./contrat";
 import { displayDate, nombre } from "./affichage";
@@ -14,6 +14,17 @@ import {
   PanneauConsole,
 } from "./console-ui";
 import { EditeurCode } from "./editeur-code";
+import {
+  dateDeploiement,
+  dateIso,
+  latence,
+  libelleSupabase,
+  statutLisible,
+  tonDeploiement,
+  tonSupabase,
+  type Deployment,
+  type Integrations,
+} from "./integrations";
 import styles from "./panneau-developpement.module.css";
 
 const TAILLE_PAGE = 10;
@@ -22,75 +33,6 @@ const TAILLES_PAGE = [10, 20, 30];
 type PaginationEtat = { page: number; pages: number; total: number };
 type VueDeveloppement = "tout" | "github" | "vercel" | "supabase";
 
-type Deployment = {
-  id: string;
-  url: string;
-  status: string;
-  target: string | null;
-  created_at: number | null;
-  commit: string | null;
-  branch: string | null;
-};
-type EvenementVercel = {
-  event_id: string;
-  event_type: string;
-  deployment_id: string;
-  status: string;
-  target: string | null;
-  created_at: string;
-};
-type BrancheGitHub = { name: string; commit: string | null };
-type CommitGitHub = {
-  sha: string;
-  message: string;
-  url: string;
-  committed_at: string | null;
-};
-type PullRequestGitHub = {
-  number: number;
-  title: string;
-  url: string;
-  draft: boolean;
-  head_branch: string;
-  base_branch: string;
-  head_sha: string | null;
-};
-type SupabaseCounts = {
-  tickets: number | null;
-  requests: number | null;
-  leads: number | null;
-  deployments: number | null;
-  credentials: number | null;
-};
-type SupabaseEtat = {
-  configured: boolean;
-  shared: boolean;
-  project: { url: string; ref: string | null } | null;
-  latency_ms: number | null;
-  error: string | null;
-  counts: SupabaseCounts | null;
-};
-type Integrations = {
-  site: { id: string; name: string };
-  github: {
-    repository: {
-      name: string;
-      url: string;
-      default_branch: string | null;
-      branches: BrancheGitHub[];
-      commits: CommitGitHub[];
-      pull_requests: PullRequestGitHub[];
-    } | null;
-    error: string | null;
-  };
-  vercel: {
-    deployments: Deployment[];
-    error: string | null;
-    history?: EvenementVercel[];
-    history_error?: string | null;
-  };
-  supabase: SupabaseEtat;
-};
 type IntegrationRow = {
   site: Site;
   integration: Integrations | null;
@@ -101,65 +43,6 @@ function messageErreur(payload: unknown, fallback: string): string {
   return payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
     ? payload.error
     : fallback;
-}
-
-function dateDeployment(timestamp: number | null): string {
-  if (!timestamp || !Number.isFinite(timestamp)) return "Date inconnue";
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(timestamp);
-}
-
-function dateIso(valeur: string | null): string {
-  if (!valeur) return "Date inconnue";
-  const date = new Date(valeur);
-  if (!Number.isFinite(date.getTime())) return "Date inconnue";
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
-}
-
-function latence(valeur: number | null): string {
-  if (typeof valeur !== "number" || !Number.isFinite(valeur)) return "—";
-  return `${new Intl.NumberFormat("fr-FR").format(valeur)} ms`;
-}
-
-function statutLisible(status: string): string {
-  const statuts: Record<string, string> = {
-    BUILDING: "En cours",
-    QUEUED: "En attente",
-    INITIALIZING: "Initialisation",
-    READY: "Prêt",
-    ERROR: "Échec",
-    CANCELED: "Annulé",
-  };
-  return statuts[status.toUpperCase()] ?? status;
-}
-
-function tonDeploiement(status: string): Ton {
-  switch (status.toUpperCase()) {
-    case "READY":
-      return "vert";
-    case "ERROR":
-    case "CANCELED":
-      return "rouge";
-    case "BUILDING":
-    case "QUEUED":
-    case "INITIALIZING":
-      return "orange";
-    default:
-      return "neutre";
-  }
-}
-
-function tonSupabase(etat: SupabaseEtat | null | undefined, erreur: string | null): Ton {
-  if (erreur) return "rouge";
-  if (!etat) return "neutre";
-  if (etat.error) return "orange";
-  return etat.configured ? "vert" : "neutre";
-}
-
-function libelleSupabase(etat: SupabaseEtat | null | undefined, erreur: string | null): string {
-  if (erreur) return "Indisponible";
-  if (!etat) return "Inconnu";
-  if (etat.error) return "Partiel";
-  return etat.configured ? "Connecté" : "Non configuré";
 }
 
 function dernierDeploiement(row: IntegrationRow): Deployment | null {
@@ -495,7 +378,7 @@ export function PanneauDeveloppement({
                               <>
                                 <Badge ton={tonDeploiement(dernier.status)}>{statutLisible(dernier.status)}</Badge>
                                 <small>
-                                  {row.integration?.vercel.deployments.length ?? 0} déploiement(s) · {dateDeployment(dernier.created_at)}
+                                  {row.integration?.vercel.deployments.length ?? 0} déploiement(s) · {dateDeploiement(dernier.created_at)}
                                 </small>
                               </>
                             ) : row.site.deploiement?.vercel_project_id && (row.error || row.integration?.vercel.error) ? (
@@ -668,7 +551,7 @@ export function PanneauDeveloppement({
                           <td>
                             <Badge ton={tonDeploiement(deployment.status)}>{statutLisible(deployment.status)}</Badge>
                           </td>
-                          <td>{dateDeployment(deployment.created_at)}</td>
+                          <td>{dateDeploiement(deployment.created_at)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -885,7 +768,7 @@ export function PanneauDeveloppement({
                         </a>
                         <small>
                           <Badge ton={tonDeploiement(deploiement.status)}>{statutLisible(deploiement.status)}</Badge>
-                          {" · "}{dateDeployment(deploiement.created_at)}
+                          {" · "}{dateDeploiement(deploiement.created_at)}
                         </small>
                       </li>
                     ))}

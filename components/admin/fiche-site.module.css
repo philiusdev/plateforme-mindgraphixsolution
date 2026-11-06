@@ -270,6 +270,186 @@
   color: var(--muted);
 }
 
+/* ---------- Developpement : integrations live ---------- */
+
+.enteteDeveloppement {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ui-space-3);
+}
+
+.enteteDeveloppement > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.enteteDeveloppement h3,
+.enteteDeveloppement p {
+  margin: 0;
+}
+
+.integrations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--ui-space-3);
+}
+
+.integration {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: var(--ui-space-3);
+  border: 1px solid var(--carte-border);
+  border-radius: calc(var(--carte-rayon) - 2px);
+  background: var(--surface-2);
+}
+
+.integrationEntete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.integrationEntete h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.integration p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.lienIntegration {
+  overflow: hidden;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lienIntegration:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detailIntegration {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.detailIntegration a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.detailIntegration a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detailIntegration strong {
+  color: var(--ink);
+}
+
+.detailIntegration small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.integrationListe {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.integrationListe li {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--carte-border);
+  border-radius: 7px;
+  background: var(--carte);
+}
+
+.integrationListe a {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.integrationListe a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.integrationListe small {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* Les compteurs Supabase sont un `dl`, comme les informations du panneau :
+   on neutralise la grille en deux colonnes pour laisser respirer cinq
+   indicateurs compacts. */
+.panneau .compteursSite {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.panneau .compteursSite > div {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border: 1px solid var(--carte-border);
+  border-radius: 8px;
+  background: var(--carte);
+}
+
+.panneau .compteursSite dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.panneau .compteursSite dd {
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1.15;
+}
+
 @media (max-width: 480px) {
   .heroSite {
     grid-template-columns: auto minmax(0, 1fr);

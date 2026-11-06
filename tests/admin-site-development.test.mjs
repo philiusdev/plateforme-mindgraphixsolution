@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const fiche = readFileSync(
+  new URL("../components/admin/fiche-site.tsx", import.meta.url),
+  "utf8",
+);
+const integrations = readFileSync(
+  new URL("../components/admin/integrations.ts", import.meta.url),
+  "utf8",
+);
+const styles = readFileSync(
+  new URL("../components/admin/fiche-site.module.css", import.meta.url),
+  "utf8",
+);
+
+test("la fiche site lit les integrations seulement dans la section developpement", () => {
+  assert.match(fiche, /section !== "development"/);
+  assert.match(fiche, /donnees\?\.permissions\.development/);
+  assert.match(fiche, /\/api\/admin\/sites\/integrations\?site_id=/);
+  assert.match(fiche, /setTentativeIntegrations\(\(valeur\) => valeur \+ 1\)/);
+});
+
+test("la fiche site resume GitHub, Vercel et Supabase pour le site ouvert", () => {
+  assert.match(fiche, /<h4>GitHub<\/h4>/);
+  assert.match(fiche, /<h4>Vercel<\/h4>/);
+  assert.match(fiche, /<h4>Supabase<\/h4>/);
+  assert.match(fiche, /depotGitHub\.branches\.length/);
+  assert.match(fiche, /depotGitHub\.pull_requests\.length/);
+  assert.match(fiche, /derniersDeploiements\.map/);
+  assert.match(fiche, /supabase\.counts\?\.tickets/);
+  assert.match(fiche, /supabase\.counts\?\.credentials/);
+  assert.match(fiche, /tableauDeBordSupabase\(supabase\)/);
+});
+
+test("les types et traducteurs d'integration sont partages avec l'onglet developpement", () => {
+  assert.match(integrations, /export type Integrations/);
+  assert.match(integrations, /export function statutLisible/);
+  assert.match(integrations, /export function tonSupabase/);
+  assert.match(integrations, /export function tableauDeBordSupabase/);
+  assert.match(styles, /\.integrations\s*\{/);
+  assert.match(styles, /grid-template-columns: repeat\(auto-fit, minmax\(220px, 1fr\)\)/);
+});
