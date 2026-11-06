@@ -123,6 +123,27 @@ test("l’écran de connexion utilise le terminal Matrix orange sans changer son
   assert.match(callback, /<AdminLoginSecurityForm[\s\S]*?modeConnexion/);
 });
 
+test("les trois étapes de connexion partagent le terminal orange sans cadre décoratif", async () => {
+  const formulaire = await lire("../components/admin-login-form.tsx");
+  const codePersonnel = await lire("../components/admin-login-security-form.tsx");
+  const cockpit = await lire("../app/cockpit-design.css");
+
+  assert.match(formulaire, /auth-login-step--email/);
+  assert.match(formulaire, /auth-login-step--email-code/);
+  assert.match(formulaire, /auth-login-code-count/);
+  assert.match(formulaire, /variante="matrix"/);
+  assert.match(formulaire, /auth-login-restart/);
+  assert.match(codePersonnel, /auth-login-step--security/);
+  assert.match(codePersonnel, /auth-login-terminal/);
+  assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
+  assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}\s+legende="Confirmez votre code personnel"/);
+
+  assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card::before,[\s\S]*?display: none;/);
+  assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,[\s\S]*?background: transparent;[\s\S]*?box-shadow: none;/);
+  assert.match(cockpit, /auth-login-code-field[\s\S]*?grid-column:\s*1\s*\/\s*-1/);
+  assert.match(cockpit, /auth-login-step--security \.auth-login-terminal/);
+});
+
 test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {
   const migration = await lire(
     "../supabase/migrations/202611020005_verification_finale_et_verrouillage_admin.sql",
