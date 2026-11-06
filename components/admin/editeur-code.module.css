@@ -24,9 +24,9 @@
   --muted: #a0a0a8;
   --line: #2d2e33;
   --line-fort: #3b3c43;
-  --primary: #bd6335;
-  --primary-vif: #d17a4a;
-  --corail: #d98b60;
+  --primary: #a85f3e;
+  --primary-vif: #c88d6d;
+  --corail: #c88d6d;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -52,9 +52,9 @@
   --muted: #6b6b72;
   --line: #d7d6cf;
   --line-fort: #c8c7c0;
-  --primary: #a9512b;
-  --primary-vif: #a9512b;
-  --corail: #a9512b;
+  --primary: #87482f;
+  --primary-vif: #713c29;
+  --corail: #a85f3e;
 }
 
 .boite :is(button, input, select, textarea, a):focus-visible {
@@ -809,11 +809,11 @@
 
 .boite[data-theme="dark"] .zoneEditeur :global(.cm-selectionBackground),
 .boite[data-theme="dark"] .zoneEditeur :global(.cm-focused .cm-selectionBackground) {
-  background: rgb(189 99 53 / 28%);
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
 .boite[data-theme="dark"] .zoneEditeur :global(.cm-cursor) {
-  border-left-color: #e0a17b;
+  border-left-color: var(--primary-vif);
 }
 
 .boite[data-theme="light"] .zoneEditeur :global(.cm-editor) {
@@ -834,11 +834,11 @@
 
 .boite[data-theme="light"] .zoneEditeur :global(.cm-selectionBackground),
 .boite[data-theme="light"] .zoneEditeur :global(.cm-focused .cm-selectionBackground) {
-  background: rgb(169 81 43 / 20%);
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 .boite[data-theme="light"] .zoneEditeur :global(.cm-cursor) {
-  border-left-color: #9c4c2b;
+  border-left-color: var(--primary);
 }
 
 .zoneEditeur :global(.cm-scroller) {

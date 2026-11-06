@@ -5,9 +5,9 @@
    - Interstellar : sobriete instrumentale, cadres fins, accent orange,
      informations techniques en tres petites capitales, aucune decoration
      qui ne porte une information ;
-   - The 100 / Ark Station : terminaux verts et violets de statut, lecture d'ingenierie,
+   - The 100 / Ark Station : statuts verts et ambres, lecture d'ingenierie,
      voyants de liaison et de survie, tableaux compacts ;
-   - The Ark : cyan holographique, panneaux translucides, balayages radar.
+   - The Ark : panneaux translucides, balayages radar et accents orange.
 
    La couche ne remplace aucun composant : elle re-habille les classes et les
    jetons deja utilises par la console. Aucune couleur de texte porteur
@@ -21,9 +21,9 @@
   --hud-cyan-vif: #c88d6d;
   --hud-cyan-profond: #75412e;
   --hud-vert: #86efac;
-  --hud-violet: #c4b5fd;
+  --hud-violet: #d9a64e;
   --hud-rouge: #fda4af;
-  /* Le cadre du viseur suit la liaison : cyan quand la console parle au
+  /* Le cadre du viseur suit la liaison : orange quand la console parle au
      serveur, rouge quand le poste est hors ligne. */
   --hud-cadre: var(--hud-cyan);
 
@@ -33,7 +33,7 @@
   --hud-grille-forte: color-mix(in srgb, var(--hud-cyan) 7%, transparent);
   --hud-lueur: color-mix(in srgb, var(--hud-cyan) 12%, transparent);
   --hud-lueur-forte: color-mix(in srgb, var(--hud-cyan) 24%, transparent);
-  --hud-voile: color-mix(in srgb, #020609 82%, transparent);
+  --hud-voile: color-mix(in srgb, #030303 82%, transparent);
   --hud-etoile: color-mix(in srgb, var(--ink) 26%, transparent);
   --hud-etoile-cyan: color-mix(in srgb, var(--hud-cyan) 36%, transparent);
   --hud-surface: color-mix(in srgb, var(--hud-cyan) 3%, var(--carte));
@@ -47,7 +47,7 @@
   --hud-cyan-vif: #713c29;
   --hud-cyan-profond: #d8b09a;
   --hud-vert: #15803d;
-  --hud-violet: #6d28d9;
+  --hud-violet: #8d5d16;
   --hud-rouge: #be123c;
   --hud-file: color-mix(in srgb, var(--hud-cyan) 16%, var(--line));
   --hud-file-fort: color-mix(in srgb, var(--hud-cyan) 26%, var(--line-fort));
@@ -55,7 +55,7 @@
   --hud-grille-forte: color-mix(in srgb, var(--hud-cyan) 8%, transparent);
   --hud-lueur: color-mix(in srgb, var(--hud-cyan) 8%, transparent);
   --hud-lueur-forte: color-mix(in srgb, var(--hud-cyan) 14%, transparent);
-  --hud-voile: color-mix(in srgb, #0b1114 50%, transparent);
+  --hud-voile: color-mix(in srgb, #11100f 50%, transparent);
   --hud-etoile: transparent;
   --hud-etoile-cyan: transparent;
   --hud-surface: color-mix(in srgb, var(--hud-cyan) 2%, var(--carte));
@@ -195,7 +195,7 @@ main.chargement-route,
 [data-theme="light"] main.auth-shell,
 [data-theme="light"] main.chargement-route,
 [data-theme="light"] .auth-transition {
-  background-color: #f3f7f8;
+  background-color: #f3f0eb;
 }
 
 main.auth-shell::before,
@@ -246,11 +246,11 @@ main.chargement-route::after {
 main.auth-shell,
 main.chargement-route,
 .auth-transition {
-  /* L'interface utilise le cyan HUD comme accent dans tous les parcours. */
+  /* L'interface utilise l'accent orange du HUD dans tous les parcours. */
   --primary: var(--hud-cyan);
   --primary-vif: var(--hud-cyan-vif);
   --primary-profond: var(--hud-cyan-profond);
-  --sur-accent: #041117;
+  --sur-accent: #100900;
   --halo-page: transparent;
 }
 
