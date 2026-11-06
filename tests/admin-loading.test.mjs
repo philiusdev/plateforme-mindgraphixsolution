@@ -27,7 +27,8 @@ test("les vues de tableau utilisent le squelette et le premier chargement la mar
   const cockpit = await lire("../app/cockpit-design.css");
   assert.match(cockpit, /@keyframes hud-chargement-anneau/);
   assert.match(cockpit, /@keyframes hud-chargement-signal/);
-  assert.match(cockpit, /\.ui-chargement-orbite--interne\s*\{\s*display:\s*none/s);
+  assert.match(cockpit, /\.ui-chargement-orbite\s*\{\s*display:\s*none/s);
+  assert.match(cockpit, /@keyframes hud-chargement-signal[\s\S]*?translateY/);
 });
 
 test("l’animation de marque apparaît après validation du code et au premier chargement", async () => {

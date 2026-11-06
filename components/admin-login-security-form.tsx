@@ -102,6 +102,24 @@ export function AdminLoginSecurityForm({
           Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
         </p>
       )}
+      {modeConnexion && (
+        <div className="auth-login-step-header auth-login-step-header--security">
+          <span className="auth-login-email-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="5" y="10" width="14" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+            </svg>
+          </span>
+          <span className="auth-login-header-copy">
+            <span className="auth-login-code-kicker">ÉTAPE 2 · AUTHENTIFICATEUR</span>
+            <strong className="auth-login-step-title">Code confidentiel</strong>
+          </span>
+          <span className="auth-login-step-progress" aria-label="Étape 2 sur 2">
+            <i />
+            <i data-active="true" />
+          </span>
+        </div>
+      )}
       <div className={`${styles.ecranSecurite}${modeConnexion ? " auth-login-terminal" : ""}`}>
         <div className={styles.ecranEntete}>
           <span className={styles.terminalTitre}>

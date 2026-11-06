@@ -20,7 +20,7 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(formulaire, /security_phrase_configured\?: boolean/);
   assert.match(formulaire, /<AdminLoginSecurityForm/);
   assert.match(formulaire, /setupRequired=\{codePersonnelAConfigurer\}/);
-  assert.match(formulaire, /auth-login-code-kicker">VÉRIFICATION E-MAIL/);
+  assert.match(formulaire, /auth-login-code-kicker">ÉTAPE 1 · E-MAIL/);
   assert.match(formulaire, /variante="standard"[\s\S]*?legende="Code reçu par e-mail"/);
 
   const interfaceCode = await lire("../components/admin-login-security-form.tsx");
@@ -123,6 +123,7 @@ test("l’écran de connexion utilise le terminal Matrix orange sans changer son
   assert.match(secondFacteur, /afficherMatrice\?: boolean/);
   assert.match(secondFacteur, /afficherMatrice && <SecurityMatrix\s*\/>/);
   assert.match(secondFacteur, /MGS · CODE CONFIDENTIEL/);
+  assert.match(secondFacteur, /ÉTAPE 2 · AUTHENTIFICATEUR/);
   assert.match(secondFacteur, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
   assert.match(secondFacteur, /"Code requis à chaque connexion · 3 erreurs verrouillent l’accès\."/);
   assert.match(secondFacteur, /const statutTerminal = modeConnexion\s+\?\s+phrase\.length === 8 \? "CODE PRÊT" : "EN ATTENTE"/);
@@ -140,12 +141,13 @@ test("les étapes de connexion distinguent le code e-mail du terminal confidenti
   assert.match(formulaire, /auth-login-step--email/);
   assert.match(formulaire, /auth-login-step--email-code/);
   assert.match(formulaire, /auth-login-code-count/);
-  assert.match(formulaire, /auth-login-code-kicker">VÉRIFICATION E-MAIL/);
+  assert.match(formulaire, /auth-login-code-kicker">ÉTAPE 1 · E-MAIL/);
   assert.match(formulaire, /variante="standard"[\s\S]*?legende="Code reçu par e-mail"/);
   assert.doesNotMatch(formulaire, /variante="matrix"/);
   assert.match(formulaire, /auth-login-restart/);
   assert.match(codePersonnel, /auth-login-step--security/);
   assert.match(codePersonnel, /auth-login-terminal/);
+  assert.match(codePersonnel, /ÉTAPE 2 · AUTHENTIFICATEUR/);
   assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
   assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}\s+legende="Confirmez votre code personnel"/);
 
