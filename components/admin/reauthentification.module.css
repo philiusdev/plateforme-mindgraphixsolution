@@ -454,7 +454,7 @@ form.auth-security-form button.boutonAutoriser:disabled {
 .ecranCompact {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0;
+  gap: 10px 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -467,8 +467,8 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .compteurCompact {
+  grid-column: 2;
   justify-self: end;
-  margin-bottom: 10px;
   color: var(--terminal-ambre);
   font: 700 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
@@ -485,6 +485,8 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .actionsCompactes {
+  grid-column: 1 / -1;
+  justify-self: center;
   justify-content: center;
   gap: clamp(14px, 5vw, 28px);
   margin-top: 0;

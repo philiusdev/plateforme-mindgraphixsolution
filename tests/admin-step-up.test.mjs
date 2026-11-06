@@ -81,6 +81,8 @@ test("la demande du code confidentiel reprend le design Matrix compact de la ré
   assert.match(dialogue, /masque=\{mode === "saisir" \|\| !codeVisible\}/);
   assert.match(dialogue, /mode === "saisir" && \(\s*<span className=\{styles\.compteurCompact\} aria-live="polite">/);
   assert.match(styles, /\.compteurCompact/);
+  assert.match(styles, /\.compteurCompact\s*\{[^}]*grid-column:\s*2/s);
+  assert.match(styles, /\.actionsCompactes\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/s);
   assert.match(styles, /\.overlay\[data-mode="saisir"\]::before/);
   assert.match(styles, /\.boite\[data-mode="saisir"\] \.actionsCompactes button/);
   assert.ok(styles.lastIndexOf(".ecranSecurite {") < styles.lastIndexOf(".ecranCompact {"));
