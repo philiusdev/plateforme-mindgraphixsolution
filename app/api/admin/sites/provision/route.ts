@@ -280,11 +280,13 @@ export async function POST(request: Request) {
   let userId: string | null = typeof utilisateurExistant === "string" ? utilisateurExistant : null;
   let existingAccount = userId !== null;
   let invitationSent = false;
+  const metadonneesCompte = { tenant: input.slug.replaceAll("-", "_") };
   const invitationDifferee = !userId && !input.url && deploiementVercelDemande;
   if (!userId && !invitationDifferee) {
     const invitation = input.url
       ? await admin.auth.admin.inviteUserByEmail(input.admin_email, {
           redirectTo: `https://plateforme-mindgraphixsolution.vercel.app/auth/site-callback?site_id=${encodeURIComponent(provision.site_id)}`,
+          data: metadonneesCompte,
         })
       : null;
     if (!invitation || invitation.error) {
@@ -311,6 +313,7 @@ export async function POST(request: Request) {
         const { data: cree, error: erreurCreation } = await admin.auth.admin.createUser({
           email: input.admin_email,
           email_confirm: false,
+          user_metadata: metadonneesCompte,
         });
         if (erreurCreation || !cree.user) {
           console.error("[mgs-admin-provision] Création du compte responsable impossible.", erreurCreation?.message);
@@ -334,6 +337,7 @@ export async function POST(request: Request) {
     const { data: cree, error: erreurCreation } = await admin.auth.admin.createUser({
       email: input.admin_email,
       email_confirm: false,
+      user_metadata: metadonneesCompte,
     });
     if (!erreurCreation && cree.user) {
       userId = cree.user.id;
