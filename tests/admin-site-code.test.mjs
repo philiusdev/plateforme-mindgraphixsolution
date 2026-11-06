@@ -95,6 +95,13 @@ test("une branche refusee ramene l’editeur vers la branche principale", () => 
   assert.match(ficheSite, /<EditeurCode\s+key=\{site\.id\}/);
 });
 
+test("une reponse de branche annulee ne peut pas remplacer le choix courant", () => {
+  assert.match(
+    editeur,
+    /const payload = await lireJson<ContenuDepot \| ReponseErreur>\(response\);\s*if \(controleur\.signal\.aborted\) return;\s*if \(\s*!response\.ok[\s\S]{0,160}"BRANCHE_NON_CONSULTABLE"/,
+  );
+});
+
 test("la recherche rapide reste limitee aux fichiers visibles de la branche autorisee", () => {
   assert.match(routeCode, /mode: z\.enum\(\["directory", "files"\]\)/);
   assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, branch\)[\s\S]{0,500}parsed\.data\.mode === "files"/);

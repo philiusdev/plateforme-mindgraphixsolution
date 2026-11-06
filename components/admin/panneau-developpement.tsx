@@ -19,6 +19,7 @@ import {
   dateIso,
   latence,
   libelleSupabase,
+  lirePageDeploiementsVercel,
   statutLisible,
   tonDeploiement,
   tonSupabase,
@@ -230,9 +231,14 @@ export function PanneauDeveloppement({
         if (!response.ok) {
           throw new Error(`${row.site.name} : ${messageErreur(payload, "historique Vercel indisponible.")}`);
         }
-        const vercel = payload?.vercel as Integrations["vercel"] | undefined;
-        if (!vercel || !Array.isArray(vercel.deployments) || !vercel.pagination) {
-          throw new Error(`${row.site.name} : réponse de pagination Vercel invalide.`);
+        let vercel: Integrations["vercel"];
+        try {
+          vercel = lirePageDeploiementsVercel(payload);
+        } catch (caught) {
+          const message = caught instanceof Error
+            ? caught.message
+            : "réponse de pagination Vercel invalide.";
+          throw new Error(`${row.site.name} : ${message}`);
         }
         return { siteId: row.site.id, vercel };
       }));
