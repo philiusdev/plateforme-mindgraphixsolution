@@ -24,6 +24,10 @@ test("les vues de tableau utilisent le squelette et le premier chargement la mar
   assert.match(styles, /\.ui-squelette\s*\{/);
   assert.match(styles, /\.ui-chargement-orbite\s*\{[^}]*animation:\s*ui-chargement-rotation/s);
   assert.match(styles, /@keyframes ui-chargement-rotation/);
+  const cockpit = await lire("../app/cockpit-design.css");
+  assert.match(cockpit, /@keyframes hud-chargement-anneau/);
+  assert.match(cockpit, /@keyframes hud-chargement-signal/);
+  assert.match(cockpit, /\.ui-chargement-orbite--interne\s*\{\s*display:\s*none/s);
 });
 
 test("l’animation de marque apparaît après validation du code et au premier chargement", async () => {
@@ -37,4 +41,9 @@ test("l’animation de marque apparaît après validation du code et au premier 
   assert.match(chargementRoute, /<ChargementConsole/);
   assert.match(chargementRoute, /chargement-route/);
   assert.match(styles, /\.auth-transition\s*\{[\s\S]*?position:\s*fixed/);
+});
+
+test("les nouvelles animations de chargement respectent les préférences de mouvement réduit", async () => {
+  const cockpit = await lire("../app/cockpit-design.css");
+  assert.match(cockpit, /\.ui-chargement-marque::before,[\s\S]*?\.ui-chargement-marque::after,[\s\S]*?\.ui-chargement-orbite\s*\{\s*animation:\s*none !important/s);
 });

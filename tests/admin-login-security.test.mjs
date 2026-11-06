@@ -20,6 +20,8 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(formulaire, /security_phrase_configured\?: boolean/);
   assert.match(formulaire, /<AdminLoginSecurityForm/);
   assert.match(formulaire, /setupRequired=\{codePersonnelAConfigurer\}/);
+  assert.match(formulaire, /auth-login-code-kicker">VÉRIFICATION E-MAIL/);
+  assert.match(formulaire, /variante="standard"[\s\S]*?legende="Code reçu par e-mail"/);
 
   const interfaceCode = await lire("../components/admin-login-security-form.tsx");
   const codeSegmente = await lire("../components/admin/code-segmente.tsx");
@@ -121,6 +123,7 @@ test("l’écran de connexion utilise le terminal Matrix orange sans changer son
   assert.match(secondFacteur, /afficherMatrice\?: boolean/);
   assert.match(secondFacteur, /afficherMatrice && <SecurityMatrix\s*\/>/);
   assert.match(secondFacteur, /MGS · CODE CONFIDENTIEL/);
+  assert.match(secondFacteur, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
   assert.match(secondFacteur, /"Code requis à chaque connexion · 3 erreurs verrouillent l’accès\."/);
   assert.match(secondFacteur, /const statutTerminal = modeConnexion\s+\?\s+phrase\.length === 8 \? "CODE PRÊT" : "EN ATTENTE"/);
   assert.match(secondFacteur, /!\s*modeConnexion && \(\s*<p className=\{styles\.instruction\}/);
@@ -129,7 +132,7 @@ test("l’écran de connexion utilise le terminal Matrix orange sans changer son
   assert.match(callback, /<AdminLoginSecurityForm[\s\S]*?modeConnexion/);
 });
 
-test("les trois étapes de connexion partagent le terminal orange sans cadre décoratif", async () => {
+test("les étapes de connexion distinguent le code e-mail du terminal confidentiel", async () => {
   const formulaire = await lire("../components/admin-login-form.tsx");
   const codePersonnel = await lire("../components/admin-login-security-form.tsx");
   const cockpit = await lire("../app/cockpit-design.css");
@@ -137,7 +140,9 @@ test("les trois étapes de connexion partagent le terminal orange sans cadre dé
   assert.match(formulaire, /auth-login-step--email/);
   assert.match(formulaire, /auth-login-step--email-code/);
   assert.match(formulaire, /auth-login-code-count/);
-  assert.match(formulaire, /variante="matrix"/);
+  assert.match(formulaire, /auth-login-code-kicker">VÉRIFICATION E-MAIL/);
+  assert.match(formulaire, /variante="standard"[\s\S]*?legende="Code reçu par e-mail"/);
+  assert.doesNotMatch(formulaire, /variante="matrix"/);
   assert.match(formulaire, /auth-login-restart/);
   assert.match(codePersonnel, /auth-login-step--security/);
   assert.match(codePersonnel, /auth-login-terminal/);
@@ -146,6 +151,7 @@ test("les trois étapes de connexion partagent le terminal orange sans cadre dé
 
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card::before,[\s\S]*?display: none;/);
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,[\s\S]*?background: transparent;[\s\S]*?box-shadow: none;/);
+  assert.match(cockpit, /\.auth-login-step--email-code\s*\{[\s\S]*?border-left:/);
   assert.match(cockpit, /auth-login-code-field[\s\S]*?grid-column:\s*1\s*\/\s*-1/);
   assert.match(cockpit, /auth-login-step--security \.auth-login-terminal/);
 });

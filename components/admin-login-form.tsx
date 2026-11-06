@@ -158,6 +158,7 @@ export function AdminLoginForm() {
   if (envoye) {
     return (
       <div className="auth-login-step auth-login-step--email-code">
+        <p className="auth-login-code-kicker">VÉRIFICATION E-MAIL</p>
         <p className="auth-login-message">
           Un lien et un code à 8 chiffres viennent de vous être envoyés par e-mail.
         </p>
@@ -172,7 +173,7 @@ export function AdminLoginForm() {
               {code.length}<span>/8</span>
             </span>
             <CodeSegmente
-              variante="matrix"
+              variante="standard"
               legende="Code reçu par e-mail"
               label="Code à huit chiffres reçu par e-mail"
               valeur={code}

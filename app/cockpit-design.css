@@ -391,6 +391,50 @@ main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:foc
   box-shadow: 0 0 0 1000px #050505 inset;
 }
 
+.auth-login-step--email-code {
+  gap: 12px;
+  padding: clamp(14px, 3vw, 20px);
+  border: 1px solid rgba(255, 157, 0, 0.24);
+  border-left: 2px solid rgba(255, 157, 0, 0.62);
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(255, 157, 0, 0.045), transparent 58%), #080808;
+}
+
+.auth-login-code-kicker {
+  margin: 0;
+  color: #ff9d00;
+  font: 600 10px/1.4 var(--font-mono);
+  letter-spacing: 0.16em;
+  text-align: left;
+}
+
+.auth-login-step--email-code .auth-login-message {
+  color: #c8c0b7;
+  text-align: left;
+}
+
+.auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span {
+  min-height: 48px;
+  border-radius: 5px;
+  border-color: rgba(200, 141, 109, 0.48);
+  background: #0c0b0a;
+  box-shadow: none;
+  clip-path: none;
+}
+
+.auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span[data-etat="remplie"] {
+  border-color: rgba(255, 157, 0, 0.68);
+  background: rgba(255, 157, 0, 0.06);
+  color: #f3c18d;
+  text-shadow: none;
+}
+
+.auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span[data-etat="suivante"] {
+  border-color: #c88d6d;
+  box-shadow: 0 0 0 1px rgba(200, 141, 109, 0.18);
+  filter: none;
+}
+
 main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button) {
   min-height: 42px;
   border: 1px solid rgba(255, 121, 0, 0.72);
@@ -1692,26 +1736,56 @@ body [class*="_compteur"] {
 
 .ui-chargement-marque::before {
   position: absolute;
-  inset: -18px;
+  inset: -8px;
+  border: 1px solid color-mix(in srgb, var(--hud-cyan) 24%, transparent);
   border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0 280deg,
-    color-mix(in srgb, var(--hud-cyan) 24%, transparent) 330deg,
-    transparent 360deg
-  );
+  background: none;
   content: "";
-  animation: hud-radar 4.5s linear infinite;
-  opacity: 0.7;
+  animation: hud-chargement-anneau 2.4s ease-in-out infinite;
+  opacity: 0.55;
+}
+
+.ui-chargement-marque::after {
+  position: absolute;
+  z-index: 2;
+  right: 12%;
+  left: 12%;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--hud-cyan-vif), transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--hud-cyan) 64%, transparent);
+  content: "";
+  pointer-events: none;
+  animation: hud-chargement-signal 1.8s ease-in-out infinite;
 }
 
 .ui-chargement-orbite {
   border-color: color-mix(in srgb, var(--hud-cyan) 30%, transparent);
 }
 
+.ui-chargement-orbite--interne {
+  display: none;
+}
+
+.ui-chargement--compact .ui-chargement-marque {
+  width: 76px;
+  height: 76px;
+}
+
+.ui-chargement--compact .ui-chargement-medaillon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  box-shadow: 0 0 20px -10px var(--hud-cyan);
+}
+
+.ui-chargement--compact .ui-chargement-logo {
+  width: 26px;
+}
+
 .ui-chargement-orbite > span {
   background: var(--hud-cyan-vif);
-  box-shadow: 0 0 14px var(--hud-cyan);
+  box-shadow: 0 0 8px var(--hud-cyan);
 }
 
 .ui-chargement-medaillon {
@@ -1783,6 +1857,16 @@ body [class*="_compteur"] {
   to { transform: rotate(360deg); }
 }
 
+@keyframes hud-chargement-anneau {
+  0%, 100% { opacity: 0.38; transform: scale(0.96); }
+  50% { opacity: 0.78; transform: scale(1.03); }
+}
+
+@keyframes hud-chargement-signal {
+  0%, 100% { opacity: 0.35; transform: scaleX(0.68); }
+  50% { opacity: 0.9; transform: scaleX(1); }
+}
+
 @keyframes hud-pouls {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.82); }
@@ -1837,7 +1921,9 @@ body [class*="_compteur"] {
   main.dashboard [class*="_piedNavigation"] > span:first-child::before,
   .cockpit-telemetrie-liaison i,
   main.dashboard [class*="_navigationConsole"] .tabs button.active::after,
-  .ui-chargement-marque::before {
+  .ui-chargement-marque::before,
+  .ui-chargement-marque::after,
+  .ui-chargement-orbite {
     animation: none !important;
   }
 
