@@ -36,7 +36,7 @@ import type { MediaVitrine } from "@/lib/vitrine-medias";
 import { useFileMessages } from "./admin/etats";
 import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-vitrine.module.css";
-import { EnTeteConsole } from "./admin/console-ui";
+import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
  * Contenu public de la vitrine MGS.
@@ -2098,19 +2098,9 @@ export function AdminVitrine() {
           </>
         }
       />
-      <section className={`${styles.conteneur} panel`} aria-labelledby="vitrine-titre">
-      <header className="panel-heading">
-        <div>
-          <p className="eyebrow">SITE PUBLIC</p>
-          <h2 id="vitrine-titre">Contenu de la vitrine</h2>
-          <p>
-            Le contenu publié est récupéré par le site public sous 30 secondes. Enregistrez
-            lorsque le brouillon vous convient.
-          </p>
-        </div>
-      </header>
+      <PanneauConsole sansEntete>
+        <FileMessages messages={messages} onEffacer={retirer} />
 
-      <FileMessages messages={messages} onEffacer={retirer} />
 
       {source ? <p className={styles.source}>{source}</p> : null}
       {erreur ? (
@@ -2147,7 +2137,7 @@ export function AdminVitrine() {
           maj={maj}
         />
       ) : null}
-      </section>
+      </PanneauConsole>
     </div>
   );
 }

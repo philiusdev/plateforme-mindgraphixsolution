@@ -54,12 +54,15 @@ export function PanneauFacturation({
   const abonnementsActifs = facturation
     ? facturation.abonnements.filter((abonnement) => abonnement.status === "active" || abonnement.status === "trialing").length
     : null;
+  const abonnementsEnRetard = facturation
+    ? facturation.abonnements.filter((abonnement) => ["past_due", "unpaid", "incomplete"].includes(abonnement.status)).length
+    : null;
   const facturesImpayees = facturation?.factures_impayees_pagination?.total ?? null;
 
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="Facturation et abonnements"
+        surtitre="Console · Facturation"
         titre="Facturation"
         compteur={nombre(pagination.total)}
         description="Abonnements et revenus suivent la page d’espaces affichée. Les factures impayées, elles, sont comptées sur toute la base et se consultent page par page."
@@ -77,7 +80,11 @@ export function PanneauFacturation({
           ton="vert"
           libelle="Abonnements actifs"
           valeur={abonnementsActifs === null ? "—" : nombre(abonnementsActifs)}
-          note="sur les espaces affichés"
+          note={
+            abonnementsEnRetard
+              ? `${nombre(abonnementsEnRetard)} en retard sur les espaces affichés`
+              : "sur les espaces affichés"
+          }
         />
         <KpiConsole
           icone="alerte"

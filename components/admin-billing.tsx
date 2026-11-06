@@ -811,18 +811,14 @@ export function AdminBillingPanel({
 
   if (!billing.disponible) {
     return (
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Facturation</h2>
-            <p>La configuration de facturation ne peut pas être lue pour le moment.</p>
-          </div>
-        </div>
+      <PanneauConsole
+        titre="Facturation indisponible"
+        description="La configuration de facturation ne peut pas être lue pour le moment.">
         <p className="notice warning">
           Les tables de facturation ne sont pas lisibles. La migration{" "}
           <code>202609290010_billing.sql</code> doit être appliquée sur la base.
         </p>
-      </article>
+      </PanneauConsole>
     );
   }
 
@@ -838,8 +834,6 @@ export function AdminBillingPanel({
   const nomEspaceAbonnement = espaceAbonnementUnique
     ? espaceAbonnementUnique.tenant?.name ?? nomDe(espaceAbonnementUnique.tenant_id)
     : null;
-  const actifs = abonnements.filter((a) => ACTIF.has(a.status));
-  const enRetard = abonnements.filter((a) => EN_RETARD.has(a.status));
 
   // L'offre choisie est-elle encore au catalogue ? Le selecteur ne propose que
   // les offres actives, mais le choix reste memorise d'un formulaire a l'autre :
@@ -1088,17 +1082,9 @@ export function AdminBillingPanel({
       </div>
 
       {peutGerer ? <div className="panel-grid">
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Souscrire un espace</h2>
-            <p>
-              Recherchez un espace par son nom ou son identifiant. La liste est
-              paginée côté serveur : les grands espaces clients restent faciles à
-              parcourir sans charger tous les résultats d’un coup.
-            </p>
-          </div>
-        </div>
+      <PanneauConsole
+        titre="Souscrire un espace"
+        description="Recherchez un espace par son nom ou son identifiant. La liste est paginée côté serveur : les grands espaces clients restent faciles à parcourir sans charger tous les résultats d’un coup.">
         <form
           className="stack"
           onSubmit={async (event) => {
@@ -1160,19 +1146,11 @@ export function AdminBillingPanel({
           </p>
           <button disabled={busy} type="submit">Créer l’abonnement</button>
         </form>
-      </article>
+      </PanneauConsole>
 
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Émettre une facture</h2>
-            <p>
-              La facture, son numéro et sa ligne de détail sont écrits par la base, en
-              une transaction. Le serveur renvoie le numéro : s’il est affiché ici, la
-              facture existe.
-            </p>
-          </div>
-        </div>
+      <PanneauConsole
+        titre="Émettre une facture"
+        description="La facture, son numéro et sa ligne de détail sont écrits par la base, en une transaction. Le serveur renvoie le numéro : s’il est affiché ici, la facture existe.">
         <form
           className="stack"
           onSubmit={async (event) => {
@@ -1255,7 +1233,7 @@ export function AdminBillingPanel({
 
           <button disabled={busy} type="submit">Émettre la facture</button>
         </form>
-      </article>
+      </PanneauConsole>
       </div> : null}
 
       {factureEmise ? (
@@ -1273,16 +1251,10 @@ export function AdminBillingPanel({
 
       <AdminBillingFormules peutGerer={peutGerer} />
 
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Factures impayées</h2>
-            <p>
-              Registre des dettes, trié par ancienneté d’échéance : c’est la plus
-              ancienne qu’on relance. Le montant ci-dessus est la somme exacte de toute
-              la dette, y compris les factures qui ne sont pas sur cette page.
-            </p>
-          </div>
+      <PanneauConsole
+        titre="Factures impayées"
+        description="Registre des dettes, trié par ancienneté d’échéance : c’est la plus ancienne qu’on relance. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
+        actions={
           <button
             className="ui-bouton-fantome"
             type="button"
@@ -1290,7 +1262,7 @@ export function AdminBillingPanel({
             onClick={exporterPageFactures}>
             Exporter cette page en CSV ({factures.length})
           </button>
-        </div>
+        }>
 
         {panneFactures ? (
           <>
@@ -1443,7 +1415,7 @@ export function AdminBillingPanel({
             )}
           </p>
         </div>
-      </article>
+      </PanneauConsole>
 
       <Confirmation
         ouvert={operation !== null}
