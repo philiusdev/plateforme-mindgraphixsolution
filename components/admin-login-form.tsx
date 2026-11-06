@@ -158,7 +158,22 @@ export function AdminLoginForm() {
   if (envoye) {
     return (
       <div className="auth-login-step auth-login-step--email-code">
-        <p className="auth-login-code-kicker">VÉRIFICATION E-MAIL</p>
+        <div className="auth-login-email-header">
+          <span className="auth-login-email-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+              <path d="m4.5 7 7.5 6 7.5-6" />
+            </svg>
+          </span>
+          <span className="auth-login-header-copy">
+            <span className="auth-login-code-kicker">ÉTAPE 1 · E-MAIL</span>
+            <strong className="auth-login-step-title">Vérifiez votre adresse</strong>
+          </span>
+          <span className="auth-login-step-progress" aria-label="Étape 1 sur 2">
+            <i data-active="true" />
+            <i />
+          </span>
+        </div>
         <p className="auth-login-message">
           Un lien et un code à 8 chiffres viennent de vous être envoyés par e-mail.
         </p>
