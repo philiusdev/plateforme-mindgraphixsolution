@@ -1,8 +1,3 @@
-.conteneur {
-  display: grid;
-  gap: 16px;
-}
-
 .actions,
 .pied {
   display: flex;
