@@ -242,6 +242,42 @@
   padding-top: 4px;
 }
 
+.logs {
+  display: grid;
+  gap: 8px;
+  max-height: min(68vh, 720px);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.logs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--carte-border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.logs li > span,
+.logs time {
+  color: var(--muted);
+  font: 11px / 1.4 var(--font-mono);
+}
+
+.logs pre {
+  grid-column: 1 / -1;
+  overflow: auto;
+  margin: 0;
+  color: var(--ink);
+  font: 11px / 1.55 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Theme clair ---------- */
 
 :global(html[data-theme="light"]) .horodatage {
