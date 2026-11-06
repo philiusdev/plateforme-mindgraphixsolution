@@ -128,6 +128,32 @@ export function statutLisible(status: string): string {
   return statuts[status.toUpperCase()] ?? status;
 }
 
+export function lirePageDeploiementsVercel(payload: unknown): Integrations["vercel"] {
+  if (!payload || typeof payload !== "object" || !("vercel" in payload)) {
+    throw new Error("Réponse de pagination Vercel invalide.");
+  }
+  const candidate = payload.vercel;
+  if (!candidate || typeof candidate !== "object") {
+    throw new Error("Réponse de pagination Vercel invalide.");
+  }
+  const vercel = candidate as {
+    deployments?: unknown;
+    pagination?: unknown;
+    error?: unknown;
+  };
+  if (typeof vercel.error === "string" && vercel.error) {
+    throw new Error(vercel.error);
+  }
+  if (
+    !Array.isArray(vercel.deployments) ||
+    !vercel.pagination ||
+    typeof vercel.pagination !== "object"
+  ) {
+    throw new Error("Réponse de pagination Vercel invalide.");
+  }
+  return candidate as Integrations["vercel"];
+}
+
 export function tonDeploiement(status: string): Ton {
   switch (status.toUpperCase()) {
     case "READY":

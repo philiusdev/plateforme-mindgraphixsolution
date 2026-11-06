@@ -13,7 +13,7 @@ const javascript = ts.transpile(sourceExecutable, {
   target: ts.ScriptTarget.ES2022,
 });
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(javascript).toString("base64")}`;
-const { adresseCompatibleAvecProjet } = await import(moduleUrl);
+const { adresseCompatibleAvecProjet, actualiserAdresseVercelPourNom } = await import(moduleUrl);
 
 test("permet une reprise sans adresse ou sur le domaine Vercel attendu", () => {
   assert.equal(adresseCompatibleAvecProjet(null, "Faso Mode"), true);
@@ -24,5 +24,24 @@ test("refuse une reprise qui écraserait un domaine ou une adresse non sûre", (
   assert.equal(adresseCompatibleAvecProjet("https://boutique.example", "Faso Mode"), false);
   assert.equal(adresseCompatibleAvecProjet("http://faso-mode.vercel.app", "Faso Mode"), false);
   assert.equal(adresseCompatibleAvecProjet("https://faso-mode.vercel.app/catalogue", "Faso Mode"), false);
-  assert.equal(adresseCompatibleAvecProjet("https://user:pass@faso-mode.vercel.app", "Faso Mode"), false);
+  const adresseAvecIdentifiants = new URL("https://faso-mode.vercel.app/");
+  adresseAvecIdentifiants.username = "utilisateur";
+  adresseAvecIdentifiants.password = "secret";
+  assert.equal(adresseCompatibleAvecProjet(adresseAvecIdentifiants.toString(), "Faso Mode"), false);
+});
+
+test("met à jour une ancienne adresse Vercel lors de la reprise d’un nom disponible", () => {
+  assert.equal(
+    actualiserAdresseVercelPourNom(
+      "https://faso-mode.vercel.app/",
+      "Faso Mode",
+      "faso-mode-2",
+    ),
+    "https://faso-mode-2.vercel.app",
+  );
+  assert.equal(
+    actualiserAdresseVercelPourNom("https://client.example", "Faso Mode", "faso-mode-2"),
+    "https://client.example",
+  );
+  assert.equal(actualiserAdresseVercelPourNom("", "Faso Mode", "faso-mode-2"), "");
 });
