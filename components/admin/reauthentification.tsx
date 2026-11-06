@@ -284,25 +284,33 @@ export function DialogueReauthentification({ email }: { email: string }) {
             void verifier(code);
           }}
         >
-          <label className={styles.champ}>
-            <span>Code reçu par e-mail</span>
-            <input
-              ref={champCode}
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{8}"
-              maxLength={8}
-              required
-              value={code}
-              disabled={phase === "envoi"}
-              onChange={(evenement) => {
-                const suivant = evenement.target.value.replace(/\D/g, "").slice(0, 8);
-                setCode(suivant);
-                if (suivant.length === 8) void verifier(suivant);
-              }}
+          <div className={styles.ecranSecurite}>
+            <div className={styles.ecranEntete}>
+              <span className={styles.terminalTitre}>
+                <span className={styles.terminalLed} aria-hidden="true" />
+                MGS · EMAIL VERIFICATION
+              </span>
+              <span className={styles.compteur}>{code.length}<span>/8</span></span>
+            </div>
+            <CodeSegmente
+              valeur={code}
+              onChange={setCode}
+              onComplete={(valeur) => void verifier(valeur)}
+              label="Saisissez le code à huit chiffres reçu par e-mail"
+              aideId="reauthentification-code-aide"
+              numerique
+              masque
+              inputRef={champCode}
+              desactive={phase === "envoi" || phase === "verification"}
             />
-          </label>
+            <p className={styles.terminalAide} id="reauthentification-code-aide">
+              Le code est vérifié dès que les huit chiffres sont saisis
+            </p>
+            <div className={styles.ecranPied} aria-live="polite">
+              <span className={styles.indicateurSecurite} />
+              <span>{phase === "verification" ? "VÉRIFICATION EN COURS" : "EN ATTENTE DU CODE E-MAIL"}</span>
+            </div>
+          </div>
           <div className={styles.actions}>
             <button type="button" className="button-secondary" onClick={() => fermer(false)}>
               Annuler

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import styles from "./admin/reauthentification.module.css";
 import { CodeSegmente } from "./admin/code-segmente";
+import { SecurityMatrix } from "./admin/security-matrix";
 import { ChargementConsole } from "./ui/chargement-console";
 
 export function AdminLoginSecurityForm({
@@ -54,20 +55,24 @@ export function AdminLoginSecurityForm({
 
   if (occupe) {
     return (
-      <ChargementConsole
-        variante="compact"
-        titre={setupRequired ? "Enregistrement de votre code" : "Vérification de votre accès"}
-        description={
-          setupRequired
-            ? "Le code personnel est enregistré, puis le centre de contrôle s’ouvre…"
-            : "Le terminal confirme votre identité avant d’ouvrir le centre de contrôle…"
-        }
-      />
+      <div className="auth-security-form">
+        <SecurityMatrix />
+        <ChargementConsole
+          variante="compact"
+          titre={setupRequired ? "Enregistrement de votre code" : "Vérification de votre accès"}
+          description={
+            setupRequired
+              ? "Le code personnel est enregistré, puis le centre de contrôle s’ouvre…"
+              : "Le terminal confirme votre identité avant d’ouvrir le centre de contrôle…"
+          }
+        />
+      </div>
     );
   }
 
   return (
     <form className="stack auth-security-form" onSubmit={verifier}>
+      <SecurityMatrix />
       <p className={styles.instruction}>
         Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
       </p>
