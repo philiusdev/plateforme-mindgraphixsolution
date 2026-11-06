@@ -55,11 +55,11 @@ type Props = {
   confirmer: (demande: DemandeConfirmation) => void;
 };
 
-const TYPES_INFOS: { id: TypeSite; label: string; desc: string; icon: string }[] = [
-  { id: "boutique", label: "Boutique e-commerce", desc: "Catalogue, panier, paiements et commandes", icon: "🛒" },
-  { id: "vitrine", label: "Site vitrine", desc: "Présentation de marque, services et contact", icon: "🏢" },
-  { id: "custom", label: "Plateforme ou API dédiée", desc: "Outil métier, espace client ou backend personnalisable", icon: "⚡" },
-  { id: "application", label: "Application Android ou iOS", desc: "Mobile natif · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
+const TYPES_INFOS: { id: TypeSite; label: string; categorie: string; desc: string; icon: string }[] = [
+  { id: "vitrine", label: "Site vitrine", categorie: "Web · présentation", desc: "Pour présenter une marque, une activité, des services ou un portfolio.", icon: "🏢" },
+  { id: "boutique", label: "Boutique e-commerce", categorie: "Web · vente", desc: "Pour un projet de vente en ligne ; le catalogue et les paiements restent à configurer.", icon: "🛒" },
+  { id: "custom", label: "Plateforme personnalisée", categorie: "Web · sur mesure", desc: "Pour un outil métier, un espace client ou une API ; les fonctions spécifiques restent à développer.", icon: "⚡" },
+  { id: "application", label: "Application Android ou iOS", categorie: "Application mobile", desc: "Pour un projet mobile distinct du site web ; le langage choisi sera enregistré.", icon: "📱" },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -853,20 +853,20 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 )}
               </section>
 
-              {/* Sélecteur de type de site */}
+              {/* Sélecteur de categorie et type de projet */}
               <section className={styles.sectionFormulaire} aria-labelledby="type-projet-label">
                 <div className={styles.sectionEntete}>
                   <span className={styles.sectionEtape}>03</span>
                   <div>
-                    <h3 id="type-projet-label">Type de projet</h3>
-                    <p>Le modèle de départ dépend du besoin du client.</p>
+                    <h3 id="type-projet-label">Catégorie et type de projet</h3>
+                    <p>Choisissez le format qui correspond au besoin du client.</p>
                   </div>
                 </div>
                 <div className={styles.choixTypes}>
                   <div className={styles.groupeTypes}>
                     <h4 className={styles.groupeTypesTitre}>Projet web</h4>
                     <p className={styles.groupeTypesDescription}>
-                      Site, plateforme ou API web : création GitHub et déploiement Vercel selon votre choix.
+                      Site ou plateforme web : le socle commun peut être créé sur GitHub et déployé sur Vercel.
                     </p>
                     <div className={styles.grilleTypes} role="group" aria-label="Types de projets web">
                       {TYPES_INFOS.filter((item) => item.id !== "application").map((item) => (
@@ -879,6 +879,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                           onClick={() => setSiteType(item.id)}>
                           <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
                           <span className={styles.carteTypeContenu}>
+                            <span className={styles.carteTypeCategorie}>{item.categorie}</span>
                             <span className={styles.carteTypeNom}>{item.label}</span>
                             <span className={styles.carteTypeDesc}>{item.desc}</span>
                           </span>
@@ -907,6 +908,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                         }}>
                         <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
                         <span className={styles.carteTypeContenu}>
+                          <span className={styles.carteTypeCategorie}>{item.categorie}</span>
                           <span className={styles.carteTypeNom}>{item.label}</span>
                           <span className={styles.carteTypeDesc}>{item.desc}</span>
                         </span>
@@ -914,6 +916,9 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     ))}
                   </div>
                 </div>
+                <p className={styles.noteModele}>
+                  Les types web partent du même socle Next.js avec le connecteur client : les fonctions de boutique ou métier ne sont pas préconfigurées. L’application mobile n’est pas déployée sur Vercel.
+                </p>
               </section>
 
               {siteType === "application" && (
