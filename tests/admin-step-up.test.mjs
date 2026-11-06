@@ -44,6 +44,7 @@ test("le code personnel utilise le même terminal à la connexion et pour les ac
   const connexion = await lire("../components/admin-login-security-form.tsx");
   const actions = await lire("../components/admin/reauthentification.tsx");
   const styles = await lire("../components/admin/reauthentification.module.css");
+  const stylesCases = await lire("../components/admin/code-segmente.module.css");
   const codeSegmente = await lire("../components/admin/code-segmente.tsx");
 
   for (const interfaceCode of [connexion, actions]) {
@@ -52,10 +53,19 @@ test("le code personnel utilise le même terminal à la connexion et pour les ac
   }
   assert.match(codeSegmente, /pattern=\{numerique \?/);
   assert.match(codeSegmente, /`\[0-9\]\{\$\{longueur\}\}`/);
+  assert.match(codeSegmente, /Array\.from\(\{ length: longueur \}/);
+  assert.match(codeSegmente, /maxLength=\{longueur\}/);
+  assert.match(codeSegmente, /onChange=\{\(evenement\) => suivant\(evenement\.target\.value\)\}/);
   assert.match(codeSegmente, /x21-\\\\x7e/);
   assert.match(codeSegmente, /<span className=\{styles\.cases\}>\{cases\}<\/span>/);
-  assert.doesNotMatch(codeSegmente, /styles\.curseur/);
-  assert.doesNotMatch(styles, /\.curseur\s*\{|@keyframes curseur-terminal/);
+  assert.match(stylesCases, /\.champ:focus-within \.cases > span\[data-etat="suivante"\]::after/);
+  assert.match(stylesCases, /@keyframes curseur-terminal/);
+  assert.match(stylesCases, /--terminal-orange:\s*#ff7900/);
+  assert.doesNotMatch(stylesCases, /#(?:00[89a-f][0-9a-f]{3}|[0-9a-f]{2}00ff|(?:00f|0af|39f))/i);
+  assert.doesNotMatch(styles, /linear-gradient\(var\(--hud-grille/);
+  assert.match(actions, /onComplete=\{\(valeur\) => void verifier\(valeur\)\}/);
+  assert.match(actions, /numerique\s+masque\s+inputRef=\{champCode\}/);
+  assert.match(stylesCases, /@keyframes code-case-pulse/);
 });
 
 test("chaque administrateur conserve une empreinte personnelle et peut la réinitialiser par e-mail", async () => {

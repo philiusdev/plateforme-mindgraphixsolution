@@ -1,9 +1,9 @@
-/* Saisie segmentee des codes courts.
-   Huit cases lisent comme un clavier de terminal, un seul champ porte la
-   valeur. Le cyan ne sert qu'a l'etat actif et aux bordures ; le texte saisi
-   reste a fort contraste. */
+/* Saisie segmentee des codes courts : un seul champ porte la valeur, les huit
+   cases n'en sont que le rendu visuel. */
 
 .champ {
+  --terminal-orange: #ff7900;
+  --terminal-ambre: #ff9d00;
   position: relative;
   display: grid;
   gap: 7px;
@@ -29,14 +29,15 @@
 }
 
 .cases > span {
+  position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
   min-height: 52px;
-  border: 1px solid color-mix(in srgb, var(--hud-cyan) 30%, var(--line-fort));
-  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--terminal-orange) 46%, var(--line-fort));
+  border-radius: 3px 8px;
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 5%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 5%, transparent), transparent 72%),
     var(--surface-2);
   color: var(--ink);
   font: 700 clamp(16px, 4vw, 21px) / 1 var(--font-mono);
@@ -49,33 +50,55 @@
 }
 
 .cases > span[data-etat="remplie"] {
-  border-color: color-mix(in srgb, var(--hud-cyan) 56%, var(--line-fort));
+  border-color: color-mix(in srgb, var(--terminal-orange) 68%, var(--line-fort));
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 12%, transparent), transparent 74%),
+    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 12%, transparent), transparent 74%),
     var(--surface-2);
-  color: var(--hud-cyan-vif);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--hud-cyan) 55%, transparent);
+  color: var(--terminal-ambre);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--terminal-orange) 55%, transparent);
 }
 
 .cases > span[data-etat="suivante"] {
-  border-color: color-mix(in srgb, var(--hud-cyan) 62%, var(--line-fort));
+  border-color: color-mix(in srgb, var(--terminal-orange) 72%, var(--line-fort));
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--hud-cyan) 26%, transparent),
-    0 0 20px -12px var(--hud-cyan);
+    0 0 0 1px color-mix(in srgb, var(--terminal-orange) 26%, transparent),
+    0 0 20px -12px var(--terminal-orange);
 }
 
 .champ:focus-within .cases > span {
-  border-color: color-mix(in srgb, var(--hud-cyan) 48%, var(--line-fort));
+  border-color: color-mix(in srgb, var(--terminal-orange) 58%, var(--line-fort));
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 8%, transparent), transparent 74%),
+    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 8%, transparent), transparent 74%),
     var(--surface-2);
 }
 
 .champ:focus-within .cases > span[data-etat="suivante"] {
-  border-color: var(--hud-cyan);
+  border-color: var(--terminal-orange);
   box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--hud-cyan) 20%, transparent),
-    0 0 24px -10px var(--hud-cyan);
+    0 0 0 2px color-mix(in srgb, var(--terminal-orange) 20%, transparent),
+    0 0 24px -10px var(--terminal-orange);
+  animation: code-case-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes code-case-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--terminal-orange) 10%, transparent),
+      0 0 13px -10px var(--terminal-orange);
+  }
+}
+
+.champ:focus-within .cases > span[data-etat="suivante"]::after {
+  width: 2px;
+  height: 58%;
+  background: var(--terminal-ambre);
+  box-shadow: 0 0 9px var(--terminal-orange);
+  content: "";
+  animation: curseur-terminal 950ms steps(2, start) infinite;
+}
+
+@keyframes curseur-terminal {
+  to { visibility: hidden; }
 }
 
 .champ[data-desactive="true"] {
@@ -134,12 +157,15 @@
 
   .cases > span {
     min-height: 44px;
-    border-radius: 5px;
+    border-radius: 2px 6px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cases > span {
+  .cases > span,
+  .champ:focus-within .cases > span[data-etat="suivante"],
+  .champ:focus-within .cases > span[data-etat="suivante"]::after {
     transition: none;
+    animation: none;
   }
 }
