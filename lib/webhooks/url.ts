@@ -1,18 +1,15 @@
 /**
  * Validation basique des URL de webhook sortants.
  *
- * Refuse les adresses internes et les protocoles autres que HTTP(S). Ce n'est
- * pas une protection SSRF complete (une resolution DNS peut changer apres le
- * controle), mais elle ferme les cas directs les plus dangereux : localhost,
- * link-local, reseaux prives et adresses de metadata cloud.
- *
- * `verifierDestinationWebhook` ajoute une resolution DNS au moment de l'envoi.
- * Elle ne protege pas contre le rebinding entre la resolution et `fetch`, mais
- * elle bloque les domaines qui pointent directement vers le reseau interne.
+ * Refuse les adresses internes et les protocoles autres que HTTP(S), y compris
+ * localhost, link-local, réseaux privés et adresses de metadata cloud.
+ * `fetchWebhookSecurise` complète cette validation en épinglant le socket à
+ * l'adresse DNS vérifiée et en ne suivant aucune redirection.
  */
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { requeteWebhookIpEpinglee, type AdresseWebhook } from "./request.ts";
 
 const HOTES_INTERDITS = new Set([
   "localhost",
@@ -100,37 +97,78 @@ export function verifierUrlWebhook(url: string): string | null {
   return null;
 }
 
+type ResolutionDestination =
+  | { adresse: AdresseWebhook; erreur: null }
+  | { adresse: null; erreur: string };
+
 /**
- * Verifie l'URL puis resout son hote avant l'envoi.
+ * Valide la destination et retourne une adresse publique à épingler à la
+ * connexion. La même adresse sera utilisée pour éviter une seconde résolution
+ * DNS au moment de l'ouverture du socket.
  *
  * Une URL peut passer le controle litteral tout en pointant vers `127.0.0.1`
- * via un nom de domaine. La resolution est faite juste avant `fetch` ; si
- * l'hote ne se resout pas, l'envoi echoue et le job sera retente.
+ * via un nom de domaine. Si l'hote ne se resout pas ou retourne une adresse
+ * privée, l'envoi échoue.
  */
-export async function verifierDestinationWebhook(url: string): Promise<string | null> {
+async function resoudreDestination(url: string): Promise<ResolutionDestination> {
   const erreur = verifierUrlWebhook(url);
-  if (erreur) return erreur;
+  if (erreur) return { adresse: null, erreur };
 
   const hostname = new URL(url).hostname.replace(/^\[|\]$/g, "");
-  if (isIP(hostname) !== 0) {
-    return estIpv4Privee(hostname) || estIpv6Privee(hostname)
-      ? "L'URL du webhook ne peut pas pointer vers une adresse interne."
-      : null;
+  const familleLitterale = isIP(hostname);
+  if (familleLitterale !== 0) {
+    if (estIpv4Privee(hostname) || estIpv6Privee(hostname)) {
+      return { adresse: null, erreur: "L'URL du webhook ne peut pas pointer vers une adresse interne." };
+    }
+    return {
+      adresse: { address: hostname, family: familleLitterale === 4 ? 4 : 6 },
+      erreur: null,
+    };
   }
 
   const adresses = await lookup(hostname, { all: true, verbatim: true }).catch(
     () => null,
   );
   if (!adresses || adresses.length === 0) {
-    return "Impossible de resoudre le domaine du webhook.";
+    return { adresse: null, erreur: "Impossible de resoudre le domaine du webhook." };
   }
   if (
     adresses.some(({ address }) =>
       isIP(address) === 4 ? estIpv4Privee(address) : estIpv6Privee(address),
     )
   ) {
-    return "L'URL du webhook ne peut pas pointer vers une adresse interne.";
+    return { adresse: null, erreur: "L'URL du webhook ne peut pas pointer vers une adresse interne." };
   }
 
-  return null;
+  const adresse = adresses[0];
+  return {
+    adresse: { address: adresse.address, family: adresse.family === 4 ? 4 : 6 },
+    erreur: null,
+  };
+}
+
+/** Retourne un message d'erreur, ou null si l'URL et sa résolution sont acceptables. */
+export async function verifierDestinationWebhook(url: string): Promise<string | null> {
+  return (await resoudreDestination(url)).erreur;
+}
+
+/**
+ * Effectue une requête webhook sans redirection automatique et en épinglant
+ * le socket sur l'adresse IP qui vient d'être validée.
+ */
+export async function fetchWebhookSecurise(
+  url: string,
+  options: {
+    method: string;
+    headers: Record<string, string>;
+    body?: string;
+    signal?: AbortSignal;
+  },
+): ReturnType<typeof requeteWebhookIpEpinglee> {
+  const resolution = await resoudreDestination(url);
+  if (resolution.erreur || !resolution.adresse) {
+    throw new Error(resolution.erreur ?? "Destination webhook invalide.");
+  }
+
+  return requeteWebhookIpEpinglee(url, resolution.adresse, options);
 }
