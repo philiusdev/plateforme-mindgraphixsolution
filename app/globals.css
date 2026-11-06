@@ -63,7 +63,7 @@
   /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
      pastilles pleines. */
   --success: #4ade80;
-  --warning: #c4b5fd;
+  --warning: #d9a64e;
   --danger: #f87171;
   --danger-fonce: #fca5a5;
   --neutral: var(--ink-doux);
@@ -138,7 +138,7 @@
   --corail: #a85f3e;
   --info: #965d3d;
   --success: #15803d;
-  --warning: #6d28d9;
+  --warning: #8d5d16;
   --danger: #dc2626;
   --danger-fonce: #b91c1c;
   --neutral: var(--ink-doux);
@@ -399,7 +399,7 @@ main.auth-shell {
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
    propre couleur : sur-titre, notice d'état, mention de bas de carte. */
 .auth-card > p { margin: 0 0 8px; }
-.auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) { color: #b8cbd5; line-height: 1.65; }
+.auth-card > p:not(.eyebrow):not(.notice):not(.auth-bas) { color: var(--ink-doux); line-height: 1.65; }
 .auth-card .auth-titre { margin-bottom: 6px; color: var(--primary); }
 .auth-bas {
   margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--line);

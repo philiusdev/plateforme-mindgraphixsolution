@@ -342,7 +342,7 @@
 }
 
 .apercuSeo strong {
-  color: #8ab4f8;
+  color: var(--primary-vif);
   font-size: 16px;
   font-weight: 500;
   line-height: 1.35;

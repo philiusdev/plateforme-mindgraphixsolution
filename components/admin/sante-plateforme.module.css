@@ -15,7 +15,7 @@
   box-shadow: var(--carte-ombre);
   transition: border-color 150ms ease;
 }
-.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(56, 189, 248, 0.12); }
+.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
 
 .entete {
   display: flex;
@@ -118,7 +118,7 @@
   background: var(--carte);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.controle:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(56, 189, 248, 0.12); }
+.controle:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
 
 .pastille {
   width: 8px;
@@ -185,7 +185,7 @@
   background: var(--carte);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.mesures > div:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(56, 189, 248, 0.12); }
+.mesures > div:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
 
 .mesures > button {
   display: grid;
@@ -202,7 +202,7 @@
 .mesures > button:hover,
 .mesures > button[aria-pressed="true"] {
   border-color: var(--line-fort);
-  box-shadow: var(--carte-ombre), 0 0 0 1px rgba(56, 189, 248, 0.12);
+  box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .mesures > button:focus-visible {
   outline: 2px solid var(--primary);
