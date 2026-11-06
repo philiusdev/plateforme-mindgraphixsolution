@@ -3,7 +3,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 140;
+  z-index: 1400;
   isolation: isolate;
   display: flex;
   align-items: center;
@@ -42,8 +42,8 @@
 }
 
 .overlay[data-mode="email"] {
-  background: rgba(0, 0, 0, 0.84);
-  backdrop-filter: blur(12px);
+  background: #050505;
+  backdrop-filter: none;
 }
 
 .boite[data-mode="email"] {
