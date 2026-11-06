@@ -62,13 +62,28 @@ test("le terminal de code et les accents globaux utilisent une palette orange ad
   assert.match(global, /--primary:\s*#a85f3e/i);
   assert.match(global, /--primary-vif:\s*#945236/i);
   assert.match(global, /--primary:\s*#87482f/i);
-  assert.match(global, /--warning:\s*#c4b5fd/i);
+  assert.match(global, /--warning:\s*#d9a64e/i);
   assert.match(global, /--halo-page:\s*rgba\(168,\s*95,\s*62,/i);
   assert.match(global, /--halo-page:\s*rgba\(135,\s*72,\s*47,/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
   assert.match(cockpit, /--hud-cyan:\s*#a85f3e/i);
   assert.match(cockpit, /--hud-cyan:\s*#87482f/i);
+  assert.match(cockpit, /--hud-violet:\s*#d9a64e/i);
+  assert.doesNotMatch(cockpit, /#c4b5fd|#6d28d9/i);
+
+  const vitrine = await lire("../components/admin-vitrine.module.css");
+  assert.doesNotMatch(vitrine, /#8ab4f8/i);
+
+  const stylesBleus = await lire("../components/admin/sante-plateforme.module.css");
+  assert.doesNotMatch(stylesBleus, /56,\s*189,\s*248/i);
+
+  const vues = await lire("../components/admin/vues.module.css");
+  assert.doesNotMatch(vues, /56,\s*189,\s*248/i);
+
+  const editeur = await lire("../components/admin/editeur-code.module.css");
+  assert.match(editeur, /--primary:\s*#a85f3e/i);
+  assert.match(editeur, /--primary:\s*#87482f/i);
   assert.match(cockpit, /--hud-cyan:\s*#ff7900/i);
   assert.match(cockpit, /security-matrix-fall/);
   assert.match(cockpit, /security-circuit-flow/);
