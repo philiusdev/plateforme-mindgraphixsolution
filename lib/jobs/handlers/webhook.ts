@@ -7,7 +7,7 @@
 
 import { SupabaseClient } from "@supabase/supabase-js";
 import { construireEnTetesWebhook, type WebhookDelivery } from "@/lib/webhooks/signing";
-import { verifierDestinationWebhook } from "@/lib/webhooks/url";
+import { fetchWebhookSecurise, verifierDestinationWebhook } from "@/lib/webhooks/url";
 
 /** Payload attendu pour un job webhook.deliver */
 export type WebhookJobPayload = {
@@ -86,7 +86,7 @@ export async function deliverWebhook(
     );
 
     // Effectuer l'appel HTTP
-    const response = await fetch(urlSure, {
+    const response = await fetchWebhookSecurise(urlSure, {
       method: "POST",
       headers: headers,
       body: webhookPayload,

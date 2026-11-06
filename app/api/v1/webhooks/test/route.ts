@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { authenticateSite } from "@/lib/site-auth";
 import { construireEnTetesWebhook, genererWebhookId } from "@/lib/webhooks/signing";
-import { verifierDestinationWebhook } from "@/lib/webhooks/url";
+import { fetchWebhookSecurise, verifierDestinationWebhook } from "@/lib/webhooks/url";
 
 const schemaTest = z.object({
   url: z.string().url("L'URL de destination est invalide."),
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const enTetes = construireEnTetesWebhook(secret, webhookId, payload);
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchWebhookSecurise(url, {
       method: "POST",
       headers: enTetes,
       body: payload,

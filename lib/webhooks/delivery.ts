@@ -4,7 +4,7 @@
 // signature HMAC, et gestion des échecs.
 
 import { construireEnTetesWebhook, genererWebhookId, signerPayload } from "./signing";
-import { verifierDestinationWebhook } from "./url";
+import { fetchWebhookSecurise, verifierDestinationWebhook } from "./url";
 
 /** Résultat d'une tentative de livraison. */
 export type ResultatLivraison = {
@@ -48,7 +48,7 @@ export async function livrerWebhook(
   }
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchWebhookSecurise(url, {
       method: "POST",
       headers: enTetes,
       body: payload,
