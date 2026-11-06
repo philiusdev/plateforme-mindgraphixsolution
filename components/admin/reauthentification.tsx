@@ -465,6 +465,11 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               {codeVisible ? "Masquer" : "Afficher"}
             </button>
           </div>}
+          {mode === "saisir" && (
+            <span className={styles.compteurCompact} aria-live="polite">
+              {phrase.length}<span>/8</span>
+            </span>
+          )}
           <CodeSegmente
             variante={mode === "saisir" ? "matrix" : "standard"}
             valeur={phrase}
