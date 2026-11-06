@@ -591,9 +591,13 @@ export function FicheSite({
                       <ul className={styles.integrationListe}>
                         {derniersDeploiements.map((deploiement) => (
                           <li key={deploiement.id}>
-                            <a href={deploiement.url} target="_blank" rel="noreferrer noopener">
-                              {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
-                            </a>
+                            {deploiement.url ? (
+                              <a href={deploiement.url} target="_blank" rel="noreferrer noopener">
+                                {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
+                              </a>
+                            ) : (
+                              <strong>{deploiement.branch ?? "branche inconnue"} · URL pas encore disponible</strong>
+                            )}
                             <small>
                               <Badge ton={tonDeploiement(deploiement.status)}>{statutLisible(deploiement.status)}</Badge>
                               {" · "}

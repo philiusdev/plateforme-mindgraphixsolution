@@ -107,7 +107,7 @@ type Integrations = {
   vercel: {
     deployments: {
       id: string;
-      url: string;
+      url: string | null;
       status: string;
       branch: string | null;
       created_at?: number | null;
