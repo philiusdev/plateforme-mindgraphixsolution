@@ -29,13 +29,14 @@ type DeploiementVercel = {
   id: string;
   name: string;
   url: string | null;
-  inspector_url: string | null;
   state: string;
   target: "production" | "preview";
   created_at: string | null;
   branch: string | null;
   commit: string | null;
 };
+
+type LigneLogBuild = { type: string; created_at: number | null; text: string | null };
 
 type EtatInventaire<T, Curseur> = {
   allowed: boolean;
@@ -88,6 +89,62 @@ function datePoussee(value: string | null): string {
   return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
+function dateHeureLog(timestamp: number | null): string | null {
+  if (timestamp === null) return null;
+  const date = new Date(timestamp);
+  return Number.isFinite(date.getTime()) ? date.toLocaleTimeString("fr-FR") : null;
+}
+
+function JournauxDeploiementVercel({ projet, deploiement }: {
+  projet: ProjetVercel;
+  deploiement: DeploiementVercel;
+}) {
+  const [lignes, setLignes] = useState<LigneLogBuild[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ project_id: projet.id });
+    void fetch(
+      `/api/admin/development/providers/deployments/${encodeURIComponent(deploiement.id)}/logs?${params}`,
+      { cache: "no-store", signal: controller.signal },
+    ).then(async (response) => {
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(messageErreur(payload, "Les logs Vercel sont indisponibles."));
+      if (!payload || typeof payload !== "object" || !("logs" in payload) || !Array.isArray(payload.logs)) {
+        throw new Error("La réponse des logs Vercel est invalide.");
+      }
+      setLignes(payload.logs as LigneLogBuild[]);
+    }).catch((caught: unknown) => {
+      if (controller.signal.aborted) return;
+      setError(caught instanceof Error ? caught.message : "Les logs Vercel sont indisponibles.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [deploiement.id, projet.id]);
+
+  return (
+    <div className={styles.deploiementLogs} aria-label={`Logs du déploiement ${deploiement.name}`}>
+      {loading && <p className="notice" role="status">Chargement des logs du build…</p>}
+      {error && <p className="notice warning" role="alert">{error}</p>}
+      {!loading && !error && lignes.length === 0 && <p className="muted">Aucune ligne de log disponible.</p>}
+      {!loading && !error && lignes.length > 0 && (
+        <ol>
+          {lignes.map((ligne, index) => (
+            <li key={`${ligne.created_at ?? "sans-date"}-${index}`}>
+              <span>{ligne.type}</span>
+              {dateHeureLog(ligne.created_at) && <time>{dateHeureLog(ligne.created_at)}</time>}
+              {ligne.text && <pre>{ligne.text}</pre>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 function HistoriqueDeploiementsVercel({
   projet,
   onClose,
@@ -98,6 +155,7 @@ function HistoriqueDeploiementsVercel({
   const [deploiements, setDeploiements] = useState<DeploiementVercel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deploiementLogs, setDeploiementLogs] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -146,16 +204,21 @@ function HistoriqueDeploiementsVercel({
                 <span>{deploiement.target === "production" ? "Production" : "Preview"} · {deploiement.state}</span>
                 {deploiement.branch && <span>Branche : {deploiement.branch}</span>}
                 {deploiement.commit && <code>{deploiement.commit}</code>}
+                {deploiement.url && <span>URL de prévisualisation : {deploiement.url.replace(/^https?:\/\//, "")}</span>}
               </div>
               <div className={styles.actions}>
                 <time>{datePoussee(deploiement.created_at)}</time>
-                {deploiement.url && (
-                  <a href={deploiement.url} target="_blank" rel="noreferrer">Aperçu</a>
-                )}
-                {deploiement.inspector_url && (
-                  <a href={deploiement.inspector_url} target="_blank" rel="noreferrer">Détails et logs</a>
-                )}
+                <button
+                  type="button"
+                  className="ui-bouton-fantome"
+                  aria-expanded={deploiementLogs === deploiement.id}
+                  onClick={() => setDeploiementLogs((actuel) => actuel === deploiement.id ? null : deploiement.id)}>
+                  {deploiementLogs === deploiement.id ? "Masquer les logs" : "Voir les logs"}
+                </button>
               </div>
+              {deploiementLogs === deploiement.id && (
+                <JournauxDeploiementVercel projet={projet} deploiement={deploiement} />
+              )}
             </li>
           ))}
         </ul>

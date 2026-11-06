@@ -1732,6 +1732,9 @@ export function AdminDashboard() {
               roleAutorisePermission(role, "github.manage")
             }
             canMerge={roleAutorisePermission(role, "production.deploy")}
+            canManageSites={roleAutorisePermission(role, "sites.manage")}
+            onChangerArchive={changerArchiveSite}
+            confirmer={demander}
           />
         </PanneauOnglet>
       )}
