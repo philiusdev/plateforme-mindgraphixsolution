@@ -919,6 +919,20 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 <p className={styles.noteModele}>
                   Les types web partent du même socle Next.js avec le connecteur client : les fonctions de boutique ou métier ne sont pas préconfigurées. L’application mobile n’est pas déployée sur Vercel.
                 </p>
+                <div
+                  className={styles.apercuPalette}
+                  data-modele={siteType}
+                  aria-label={`Palette du modèle ${TYPES_INFOS.find((item) => item.id === siteType)?.label ?? siteType}`}>
+                  <div className={styles.apercuPaletteVisuel} aria-hidden="true">
+                    <span className={styles.apercuPaletteOrbe} />
+                    <span className={styles.apercuPaletteForme} />
+                  </div>
+                  <div className={styles.apercuPaletteTexte}>
+                    <span className={styles.apercuPaletteLibelle}>Palette du modèle sélectionné</span>
+                    <strong>{TYPES_INFOS.find((item) => item.id === siteType)?.label}</strong>
+                    <span>Un aperçu des couleurs du site généré, à personnaliser ensuite.</span>
+                  </div>
+                </div>
               </section>
 
               {siteType === "application" && (
