@@ -898,7 +898,10 @@ export function AdminDashboard() {
       sections.add("metrics");
       sections.add("sites");
       sections.add("tenants");
-    } else if (liste === "sites" && lues.has("sites")) {
+    } else if (liste === "sites") {
+      // Un filtre peut être changé pendant la première lecture des sites. Le
+      // filtre doit déclencher sa propre lecture, même si `lues` n'a pas encore
+      // reçu la réponse de la requête précédente.
       sections.add("sites");
     } else if (liste === "tenants" && lues.has("tenants")) {
       sections.add("tenants");

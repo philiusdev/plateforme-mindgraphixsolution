@@ -183,10 +183,3 @@ export function libelleSupabase(etat: SupabaseEtat | null | undefined, erreur: s
   if (etat.error) return "Partiel";
   return etat.configured ? "Connecté" : "Non configuré";
 }
-
-/** L'adresse du tableau de bord Supabase, quand la reference du projet est connue. */
-export function tableauDeBordSupabase(etat: SupabaseEtat | null | undefined): string | null {
-  return etat?.project?.ref
-    ? `https://supabase.com/dashboard/project/${etat.project.ref}`
-    : null;
-}

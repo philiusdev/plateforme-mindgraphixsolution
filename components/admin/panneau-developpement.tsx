@@ -506,7 +506,7 @@ export function PanneauDeveloppement({
                           <td>
                             {depot ? (
                               <>
-                                <a href={depot.url} target="_blank" rel="noreferrer">{depot.name}</a>
+                                <strong>{depot.name}</strong>
                                 <small>
                                   {depot.default_branch ?? "branche inconnue"} · {depot.branches.length} branche(s) · {depot.pull_requests.length} PR
                                 </small>
@@ -625,7 +625,7 @@ export function PanneauDeveloppement({
                             </td>
                             <td>
                               {depot ? (
-                                <a href={depot.url} target="_blank" rel="noreferrer">{depot.name}</a>
+                                <strong>{depot.name}</strong>
                               ) : (
                                 <span className="muted">{row.error ?? github?.error ?? row.site.deploiement?.github_repository}</span>
                               )}
@@ -642,7 +642,7 @@ export function PanneauDeveloppement({
                             <td>
                               {commit ? (
                                 <>
-                                  <a href={commit.url} target="_blank" rel="noreferrer">{commit.sha}</a>
+                                  <strong>{commit.sha}</strong>
                                   <small>{commit.message}</small>
                                 </>
                               ) : "—"}
@@ -715,7 +715,7 @@ export function PanneauDeveloppement({
                           </td>
                           <td>
                             {deployment.url
-                              ? <a href={deployment.url} target="_blank" rel="noreferrer">Ouvrir le site déployé</a>
+                              ? <span>{deployment.url.replace(/^https?:\/\//, "")}</span>
                               : <span className="muted">URL pas encore disponible</span>}
                             <small>{deployment.target === "production" ? "Production" : deployment.target ?? "Cible inconnue"}</small>
                           </td>
@@ -787,9 +787,6 @@ export function PanneauDeveloppement({
                       {rows.map((row) => {
                         const supabase = row.integration?.supabase;
                         const compteurs = supabase?.counts;
-                        const tableauDeBord = supabase?.project?.ref
-                          ? `https://supabase.com/dashboard/project/${supabase.project.ref}`
-                          : null;
                         return (
                           <tr key={row.site.id}>
                             <td>
@@ -797,13 +794,7 @@ export function PanneauDeveloppement({
                               <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
                             </td>
                             <td>
-                              {tableauDeBord ? (
-                                <a href={tableauDeBord} target="_blank" rel="noreferrer">
-                                  {supabase?.project?.ref ?? "Projet Supabase"}
-                                </a>
-                              ) : (
-                                <span className="muted">{supabase?.project?.url ?? "—"}</span>
-                              )}
+                              <span>{supabase?.project?.ref ?? supabase?.project?.url ?? "—"}</span>
                               <small>Partagé · latence {latence(supabase?.latency_ms ?? null)}</small>
                             </td>
                             <td>{nombre(compteurs?.tickets)}</td>
@@ -874,9 +865,7 @@ export function PanneauDeveloppement({
               <div className={styles.detailEntete}>
                 <h3 id="detail-github">GitHub</h3>
                 {detailRow.integration?.github.repository && (
-                  <a href={detailRow.integration.github.repository.url} target="_blank" rel="noreferrer">
-                    Ouvrir le dépôt
-                  </a>
+                  <strong>{detailRow.integration.github.repository.name}</strong>
                 )}
               </div>
               {detailRow.error || detailRow.integration?.github.error ? (
@@ -908,9 +897,9 @@ export function PanneauDeveloppement({
                     <ul className={styles.detailListe}>
                       {detailRow.integration.github.repository.pull_requests.map((pull) => (
                         <li key={pull.number}>
-                          <a href={pull.url} target="_blank" rel="noreferrer">
+                          <strong>
                             #{pull.number} · {pull.title}
-                          </a>
+                          </strong>
                           <small>
                             {pull.head_branch} → {pull.base_branch}
                             {pull.draft ? " · brouillon" : ""}
@@ -926,7 +915,7 @@ export function PanneauDeveloppement({
                     <ul className={styles.detailListe}>
                       {detailRow.integration.github.repository.commits.map((commit) => (
                         <li key={commit.sha}>
-                          <a href={commit.url} target="_blank" rel="noreferrer">{commit.sha} · {commit.message}</a>
+                          <strong>{commit.sha} · {commit.message}</strong>
                           <small>{dateIso(commit.committed_at)}</small>
                         </li>
                       ))}
@@ -991,14 +980,6 @@ export function PanneauDeveloppement({
             <section className={styles.detailSection} aria-labelledby="detail-supabase">
               <div className={styles.detailEntete}>
                 <h3 id="detail-supabase">Supabase</h3>
-                {detailRow.integration?.supabase.project?.ref && (
-                  <a
-                    href={`https://supabase.com/dashboard/project/${detailRow.integration.supabase.project.ref}`}
-                    target="_blank"
-                    rel="noreferrer">
-                    Ouvrir le projet
-                  </a>
-                )}
               </div>
               {detailRow.error || detailRow.integration?.supabase.error ? (
                 <p className="notice warning">
@@ -1007,7 +988,7 @@ export function PanneauDeveloppement({
               ) : detailRow.integration?.supabase.configured ? (
                 <>
                   <p className="muted">
-                    Projet partagé {detailRow.integration.supabase.project?.ref ?? ""} · latence{" "}
+                    Projet partagé dans le Centre : {detailRow.integration.supabase.project?.ref ?? "configuré"} · latence{" "}
                     {latence(detailRow.integration.supabase.latency_ms)}
                   </p>
                   <dl className={styles.detailCompteurs}>

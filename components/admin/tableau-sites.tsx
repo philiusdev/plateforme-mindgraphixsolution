@@ -537,10 +537,6 @@ export function PanneauSites({
   const filtresActifs =
     (filtres.saisie ? 1 : 0) + (filtres.etat ? 1 : 0) + (filtres.archive !== "actifs" ? 1 : 0);
 
-  const adresseProjetCree = projetCree ? urlHttpExterne(projetCree.projet.website_url) : null;
-  const urlDepotCree = projetCree ? urlHttpExterne(projetCree.projet.github_repository) : null;
-  const urlVercelCree = projetCree ? urlHttpExterne(projetCree.projet.vercel_project) : null;
-
   function exporterCsv() {
     if (!sites.length) return;
     exporterListeCsv(
@@ -851,7 +847,6 @@ export function PanneauSites({
                     {sites.map((site) => {
                       const urlSite = urlHttpExterne(site.url);
                       const repo = site.deploiement?.github_repository;
-                      const urlDepot = repo ? urlHttpExterne(`https://github.com/${repo}`) : null;
                       const menuEstOuvert = menuOuvertId === site.id;
                       const creationPossible =
                         peutProvisionnerSites &&
@@ -1323,27 +1318,10 @@ export function PanneauSites({
             </div>
             <div className={styles.banniereLiens}>
               <span>
-                Dépôt GitHub :{" "}
-                {urlDepotCree ? (
-                  <a href={urlDepotCree} target="_blank" rel="noreferrer noopener">
-                    {projetCree.projet.github_repository}
-                  </a>
-                ) : (
-                  <code>{projetCree.projet.github_repository}</code>
-                )}
+                Dépôt GitHub : <code>{projetCree.projet.github_repository}</code>
               </span>
-              {adresseProjetCree && (
-                <a href={adresseProjetCree} target="_blank" rel="noreferrer noopener">
-                  Adresse Vercel
-                  <Icone nom="fleche-externe" taille={12} />
-                </a>
-              )}
-              {urlVercelCree && (
-                <a href={urlVercelCree} target="_blank" rel="noreferrer noopener">
-                  Projet Vercel
-                  <Icone nom="fleche-externe" taille={12} />
-                </a>
-              )}
+              <span>Adresse Vercel : <code>{projetCree.projet.website_url}</code></span>
+              <span>Projet Vercel : <code>{projetCree.projet.vercel_project}</code></span>
             </div>
             <div className={styles.banniereActions}>
               <button className={styles.boutonSecondaire} type="button" onClick={() => setProjetCree(null)}>

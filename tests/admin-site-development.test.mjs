@@ -31,14 +31,15 @@ test("la fiche site resume GitHub, Vercel et Supabase pour le site ouvert", () =
   assert.match(fiche, /derniersDeploiements\.map/);
   assert.match(fiche, /supabase\.counts\?\.tickets/);
   assert.match(fiche, /supabase\.counts\?\.credentials/);
-  assert.match(fiche, /tableauDeBordSupabase\(supabase\)/);
+  assert.match(fiche, /supabase\.project\?\.ref/);
+  assert.doesNotMatch(fiche, /href=["']https:\/\/(?:github\.com|vercel\.com|supabase\.com)/i);
 });
 
 test("les types et traducteurs d'integration sont partages avec l'onglet developpement", () => {
   assert.match(integrations, /export type Integrations/);
   assert.match(integrations, /export function statutLisible/);
   assert.match(integrations, /export function tonSupabase/);
-  assert.match(integrations, /export function tableauDeBordSupabase/);
+  assert.match(integrations, /export function libelleSupabase/);
   assert.match(styles, /\.integrations\s*\{/);
   assert.match(styles, /grid-template-columns: repeat\(auto-fit, minmax\(220px, 1fr\)\)/);
 });
