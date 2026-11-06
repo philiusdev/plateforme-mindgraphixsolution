@@ -14,6 +14,10 @@ const interfaceProvision = readFileSync(
   new URL("../components/admin/provisionner-site.tsx", import.meta.url),
   "utf8",
 );
+const contratTypesSite = readFileSync(
+  new URL("../lib/agency-shared-contract.ts", import.meta.url),
+  "utf8",
+);
 const stylesProvision = readFileSync(
   new URL("../components/admin/provisionner-modal.module.css", import.meta.url),
   "utf8",
@@ -80,6 +84,27 @@ test("les choix de type gardent leur apparence, et la fenêtre sort des calques 
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
   assert.match(interfaceProvision, /setSiteType\(item\.id\);\s*setDeployerSurVercel\(false\)/);
   assert.match(interfaceProvision, /Nouveau client et projet/);
+});
+
+test("les quatre types autorisés sont classés et décrits sans promettre un modèle métier prêt à l’emploi", () => {
+  const typesContrat = contratTypesSite.match(/export const TYPES_SITE = \[([^\]]+)\] as const/)?.[1];
+  const declaration = interfaceProvision.match(/const TYPES_INFOS:.*?= \[([\s\S]*?)\n\];/);
+  assert.ok(typesContrat);
+  assert.ok(declaration);
+
+  const idsAutorises = [...typesContrat.matchAll(/"([^"]+)"/g)].map((match) => match[1]).sort();
+  const idsCartes = [...declaration[1].matchAll(/\{ id: "([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(idsCartes, ["vitrine", "boutique", "custom", "application"]);
+  assert.deepEqual([...idsCartes].sort(), idsAutorises);
+
+  assert.match(declaration[1], /categorie: "Web · présentation"/);
+  assert.match(declaration[1], /categorie: "Web · vente"/);
+  assert.match(declaration[1], /categorie: "Web · sur mesure"/);
+  assert.match(declaration[1], /categorie: "Application mobile"/);
+  assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
+  assert.match(interfaceProvision, /fonctions de boutique ou métier ne sont pas préconfigurées/);
+  assert.match(stylesProvision, /\.carteTypeCategorie/);
+  assert.match(stylesProvision, /\.carteTypeActive \.carteTypeCategorie/);
 });
 
 test("les accès requis sont vérifiés avant de créer un client", () => {
