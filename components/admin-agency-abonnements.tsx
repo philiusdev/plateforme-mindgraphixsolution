@@ -6,7 +6,7 @@ import { Badge, EtatVide, FileMessages, Squelette, type Ton } from "@/components
 import { useFileMessages } from "./admin/etats";
 
 import styles from "./admin-agency-abonnements.module.css";
-import { GrilleKpi, KpiConsole } from "./admin/console-ui";
+import { GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
  * Ce que couvrent les formules, et qui les porte.
@@ -337,21 +337,14 @@ export function AdminAgencyAbonnements() {
   }, [couverture]);
 
   return (
-    <article className={styles.panneau}>
-      <div className={styles.entete}>
-        <div>
-          <h2>Ce que couvrent les formules</h2>
-          <p className="muted">
-            Les forfaits se créent et les abonnements se gèrent dans l’onglet Facturation. Cet écran répond à
-            l’autre question, celle qui engage l’agence : quelles prestations du catalogue chaque formule promet,
-            et qui la porte.
-          </p>
-        </div>
+    <PanneauConsole
+      titre="Ce que couvrent les formules"
+      description="Les forfaits se créent et les abonnements se gèrent dans l’onglet Facturation. Cet écran répond à l’autre question, celle qui engage l’agence : quelles prestations du catalogue chaque formule promet, et qui la porte."
+      actions={
         <button type="button" className="button-secondary" disabled={chargement} onClick={relire}>
           {chargement ? "Lecture en cours…" : "Actualiser"}
         </button>
-      </div>
-
+      }>
       <FileMessages messages={messages} onEffacer={retirer} />
 
       {chargement && !couverture ? (
@@ -561,6 +554,6 @@ export function AdminAgencyAbonnements() {
           ) : null}
         </>
       )}
-    </article>
+    </PanneauConsole>
   );
 }

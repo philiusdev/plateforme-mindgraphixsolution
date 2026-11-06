@@ -81,7 +81,10 @@ test("la demande du code confidentiel reprend le design Matrix compact de la ré
   assert.match(dialogue, /masque=\{mode === "saisir" \|\| !codeVisible\}/);
   assert.match(styles, /\.overlay\[data-mode="saisir"\]::before/);
   assert.match(styles, /\.boite\[data-mode="saisir"\] \.actionsCompactes button/);
+  assert.ok(styles.lastIndexOf(".ecranSecurite {") < styles.lastIndexOf(".ecranCompact {"));
+  assert.ok(styles.lastIndexOf(".actions {") < styles.lastIndexOf(".actionsCompactes {"));
   assert.match(stylesCases, /\.champ\[data-variante="matrix"\] \.cases > span/);
+  assert.ok(stylesCases.lastIndexOf(".champ:focus-within .cases > span {") < stylesCases.lastIndexOf(".champ[data-variante=\"matrix\"]:focus-within"));
   assert.match(matrice, /if \(inline\) return <MatrixBackground \/>/);
 });
 

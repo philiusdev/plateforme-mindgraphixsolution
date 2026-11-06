@@ -842,8 +842,12 @@ export function AdminJournal() {
             icone="horloge"
             ton="neutre"
             libelle="Période"
-            valeur={filtres.depuis || filtres.jusqua ? `${filtres.depuis || "début"} → ${filtres.jusqua || "aujourd’hui"}` : "Tout l’historique"}
-            note={pagination.total_exact ? "bornes incluses" : "bornes en UTC"}
+            valeur={filtres.depuis || filtres.jusqua ? "Filtrée" : "Complète"}
+            note={
+              filtres.depuis || filtres.jusqua
+                ? `${filtres.depuis || "début"} → ${filtres.jusqua || "aujourd’hui"}`
+                : "tout l’historique disponible"
+            }
           />
           <KpiConsole icone="espaces" ton="vert" libelle="Page courante" valeur={entrees.length} note={`page ${pagination.page} sur ${pagination.pages}`} />
           <KpiConsole icone="securite" ton="neutre" libelle="Filtres actifs" valeur={filtresActifs ? "Oui" : "Non"} note="la recherche ne vide jamais l’historique" />

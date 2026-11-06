@@ -250,7 +250,7 @@ export function PanneauAdmins({
   return (
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Clients et sites"
+        surtitre="Console · Accès clients"
         titre="Accès clients"
         compteur={nombre(pagination.total)}
         description={
@@ -261,7 +261,7 @@ export function PanneauAdmins({
           </>
         }
       />
-      <GrilleKpi>
+      <GrilleKpi auto>
         <KpiConsole icone="espaces" ton="bleu" libelle="Espaces affichés" valeur={nombre(espaces.length)} note={`sur ${nombre(pagination.total)} au total`} />
         <KpiConsole
           icone="users"
@@ -279,7 +279,6 @@ export function PanneauAdmins({
           valeur={espaceActif ? (espaceActif.status === "active" ? "Actif" : "Clôturé") : "—"}
           note="les nominations ne rouvrent pas un espace suspendu"
         />
-        <KpiConsole icone="check" ton="neutre" libelle="Droit proposé" valeur="2" note="Administrateur ou Client" />
       </GrilleKpi>
       <p className="notice">
         Le lien de connexion est envoyé automatiquement après la nomination. Le client doit
