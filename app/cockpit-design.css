@@ -408,11 +408,18 @@ main.auth-shell .auth-login-step--email input[type="email"] {
   min-height: 48px;
   border: 1px solid rgba(255, 121, 0, 0.56);
   border-radius: 3px 10px;
-  background: rgba(5, 5, 5, 0.84);
+  background: #050505;
   color: #f3e7d8;
   font: 500 15px/1.4 var(--font-mono);
   letter-spacing: 0.015em;
   text-transform: none;
+}
+
+main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill,
+main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:hover,
+main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f3e7d8;
+  box-shadow: 0 0 0 1000px #050505 inset;
 }
 
 main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button) {
@@ -530,36 +537,90 @@ main.auth-shell .auth-login-step--security button.auth-login-submit:hover:not(:d
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
   overflow: hidden;
-  opacity: 0.62;
+  opacity: 0.78;
   pointer-events: none;
+}
+
+.security-circuit-lines {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.security-circuit-base,
+.security-circuit-branch {
+  fill: none;
+  stroke: #ff7900;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+
+.security-circuit-base {
+  opacity: 0.46;
+  filter: drop-shadow(0 0 4px rgba(255, 121, 0, 0.72));
+}
+
+.security-circuit-branch {
+  stroke: #ff9d00;
+  stroke-width: 1;
+  opacity: 0.3;
+}
+
+.security-circuit-pulse {
+  fill: none;
+  stroke: #ffbd70;
+  stroke-width: 2;
+  stroke-dasharray: 3 42;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 6px #ff7900);
+  animation: security-circuit-travel 4.8s linear infinite;
+}
+
+.security-circuit-pulse--reverse {
+  animation-direction: reverse;
+  animation-delay: -2.4s;
+}
+
+@keyframes security-circuit-travel {
+  to { stroke-dashoffset: -225; }
 }
 
 .security-matrix span {
   position: absolute;
+  z-index: 1;
   top: -62vh;
-  color: rgba(255, 157, 0, 0.2);
-  font: 500 10px/2.2 var(--font-mono);
+  color: rgba(255, 157, 0, 0.48);
+  font: 600 10px/2.2 var(--font-mono);
   letter-spacing: 0.28em;
-  text-shadow: 0 0 12px rgba(255, 121, 0, 0.16);
+  text-shadow: 0 0 12px rgba(255, 121, 0, 0.42);
   white-space: pre-wrap;
   writing-mode: vertical-rl;
   text-orientation: upright;
-  animation: security-matrix-fall 18s linear infinite;
+  animation: security-matrix-fall 18s linear infinite, security-matrix-glow 3.6s ease-in-out infinite alternate;
 }
 
-.security-matrix span:nth-child(1) { left: 7%; animation-duration: 22s; }
-.security-matrix span:nth-child(2) { left: 17%; animation-delay: -12s; animation-duration: 19s; }
-.security-matrix span:nth-child(3) { left: 29%; animation-delay: -7s; animation-duration: 23s; }
-.security-matrix span:nth-child(4) { left: 41%; animation-delay: -15s; animation-duration: 20s; }
-.security-matrix span:nth-child(5) { left: 56%; animation-delay: -4s; animation-duration: 24s; }
-.security-matrix span:nth-child(6) { left: 68%; animation-delay: -10s; animation-duration: 18s; }
-.security-matrix span:nth-child(7) { left: 79%; animation-delay: -17s; animation-duration: 21s; }
-.security-matrix span:nth-child(8) { left: 91%; animation-delay: -6s; animation-duration: 25s; }
-.security-matrix span:nth-child(9) { left: 35%; animation-delay: -19s; animation-duration: 26s; opacity: 0.55; }
-.security-matrix span:nth-child(10) { left: 73%; animation-delay: -2s; animation-duration: 27s; opacity: 0.5; }
+.security-matrix span:nth-of-type(1) { left: 7%; animation-delay: 0s, -0.5s; animation-duration: 22s, 3.6s; }
+.security-matrix span:nth-of-type(2) { left: 17%; animation-delay: -12s, -2s; animation-duration: 19s, 4.1s; }
+.security-matrix span:nth-of-type(3) { left: 29%; animation-delay: -7s, -1.2s; animation-duration: 23s, 3.4s; }
+.security-matrix span:nth-of-type(4) { left: 41%; animation-delay: -15s, -3s; animation-duration: 20s, 4.4s; }
+.security-matrix span:nth-of-type(5) { left: 56%; animation-delay: -4s, -0.8s; animation-duration: 24s, 3.8s; }
+.security-matrix span:nth-of-type(6) { left: 68%; animation-delay: -10s, -2.6s; animation-duration: 18s, 4.2s; }
+.security-matrix span:nth-of-type(7) { left: 79%; animation-delay: -17s, -1.6s; animation-duration: 21s, 3.3s; }
+.security-matrix span:nth-of-type(8) { left: 91%; animation-delay: -6s, -3.2s; animation-duration: 25s, 4.6s; }
+.security-matrix span:nth-of-type(9) { left: 35%; animation-delay: -19s, -0.3s; animation-duration: 26s, 3.9s; opacity: 0.55; }
+.security-matrix span:nth-of-type(10) { left: 73%; animation-delay: -2s, -2.2s; animation-duration: 27s, 4.3s; opacity: 0.5; }
 
 @keyframes security-matrix-fall {
   to { transform: translateY(180vh); }
+}
+
+@keyframes security-matrix-glow {
+  from { opacity: 0.48; }
+  to { opacity: 1; }
 }
 
 main.auth-shell .auth-marque {
@@ -1794,6 +1855,7 @@ body [class*="_compteur"] {
   main.dashboard::after,
   main.auth-shell::after,
   .security-matrix span,
+  .security-circuit-pulse,
   main.auth-shell.auth-shell--security .auth-card,
   main.auth-shell:has(.auth-security-form) .auth-card,
   main.chargement-route::after,

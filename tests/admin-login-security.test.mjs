@@ -96,10 +96,15 @@ test("le terminal de code et les accents globaux utilisent une palette orange ad
 
   const matrice = await lire("../components/admin/security-matrix.tsx");
   assert.match(matrice, /aria-hidden="true"/);
+  assert.match(matrice, /<svg className="security-circuit-lines"/);
+  assert.match(matrice, /security-circuit-pulse/);
   assert.match(matrice, /createPortal/);
   assert.match(matrice, /document\.querySelector<HTMLElement>\("main\.auth-shell"\)/);
   assert.match(cockpit, /grid-template-columns:\s*repeat\(10,/);
+  assert.match(cockpit, /@keyframes security-circuit-travel/);
+  assert.match(cockpit, /@keyframes security-matrix-glow/);
   assert.match(cockpit, /prefers-reduced-motion:\s*reduce[\s\S]*?security-matrix span/);
+  assert.match(cockpit, /prefers-reduced-motion:\s*reduce[\s\S]*?security-circuit-pulse/);
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security::before[\s\S]*?background:\s*radial-gradient/);
 });
 
