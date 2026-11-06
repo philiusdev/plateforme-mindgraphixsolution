@@ -17,6 +17,7 @@ import {
   lirePrestations,
   reponseIndisponible,
 } from "@/lib/agency-service-couche";
+import { calculerEtagAgence } from "@/lib/agency-etag";
 import { authenticateSite } from "@/lib/site-auth";
 
 /**
@@ -125,15 +126,7 @@ export async function GET(request: Request) {
 
   // ETag basé sur les données : si le site client envoie le même ETag,
   // on répond 304 Not Modified et on économise une requête sur les 60/min.
-  const etagInput = JSON.stringify({
-    agence: (reponse.agence.identite as any)?.id ?? null,
-    prestations: reponse.prestations.length,
-    offres: reponse.offres.length,
-    abonnement: (reponse.abonnement as any)?.id ?? null,
-    demandes: reponse.demandes.length,
-    maintenant: reponse.demandes.length > 0 ? (reponse.demandes[0] as any).updated_at ?? null : null,
-  });
-  const etag = Buffer.from(etagInput).toString("base64url").slice(0, 16);
+  const etag = calculerEtagAgence(JSON.stringify(reponse));
 
   const ifNoneMatch = request.headers.get("if-none-match");
   if (ifNoneMatch === `"${etag}"`) {
