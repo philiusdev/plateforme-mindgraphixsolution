@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { interrogerSite } from "@/lib/site-readiness-probe";
-import { diagnostiquerSondeSite } from "@/lib/site-health-contract";
+import {
+  diagnostiquerSondeSite,
+  verifierBoutonAgencePourSite,
+} from "@/lib/site-health-contract";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 export const maxDuration = 30;
@@ -56,6 +59,13 @@ async function diagnostiquer(site: Site): Promise<Diagnostic> {
     interrogerSite(site.url, "/api/health"),
   ]);
   const controles: Controle[] = [verifierPage(page?.status ?? null, page?.body ?? "")];
+  const controleBoutonAgence = verifierBoutonAgencePourSite(
+    site.site_type,
+    site.name,
+    site.url,
+    page,
+  );
+  if (controleBoutonAgence) controles.push(controleBoutonAgence);
   const diagnosticSonde = diagnostiquerSondeSite(site.site_type, sante);
   controles.push(...diagnosticSonde.controles);
 
