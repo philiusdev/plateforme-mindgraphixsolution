@@ -392,20 +392,95 @@ main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:foc
 }
 
 .auth-login-step--email-code {
-  gap: 12px;
-  padding: clamp(14px, 3vw, 20px);
-  border: 1px solid rgba(255, 157, 0, 0.24);
-  border-left: 2px solid rgba(255, 157, 0, 0.62);
-  border-radius: 8px;
-  background: linear-gradient(135deg, rgba(255, 157, 0, 0.045), transparent 58%), #080808;
+  gap: 14px;
+  padding: clamp(16px, 3.5vw, 22px);
+  border: 1px solid rgba(200, 141, 109, 0.3);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(200, 141, 109, 0.07), transparent 52%), #080808;
+  box-shadow: 0 18px 48px -36px rgba(200, 141, 109, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.auth-login-email-header,
+.auth-login-step-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.auth-login-email-icon {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(200, 141, 109, 0.4);
+  border-radius: 9px;
+  background: rgba(200, 141, 109, 0.08);
+  color: #d7a07b;
+}
+
+.auth-login-email-icon svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.auth-login-header-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
 }
 
 .auth-login-code-kicker {
   margin: 0;
-  color: #ff9d00;
+  color: #d7a07b;
   font: 600 10px/1.4 var(--font-mono);
   letter-spacing: 0.16em;
   text-align: left;
+}
+
+.auth-login-step-title {
+  color: #f0e7de;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-login-step-progress {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.auth-login-step-progress i {
+  width: 15px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.auth-login-step-progress i[data-active="true"] {
+  background: #d7a07b;
+  box-shadow: 0 0 8px rgba(200, 141, 109, 0.38);
+}
+
+.auth-login-step-header--security .auth-login-email-icon {
+  border-color: rgba(255, 157, 0, 0.42);
+  background: rgba(255, 157, 0, 0.08);
+  color: #ff9d00;
+}
+
+.auth-login-step-header--security .auth-login-code-kicker {
+  color: #ff9d00;
+}
+
+.auth-login-step-header--security .auth-login-step-progress i[data-active="true"] {
+  background: #ff9d00;
+  box-shadow: 0 0 8px rgba(255, 157, 0, 0.42);
 }
 
 .auth-login-step--email-code .auth-login-message {
@@ -413,25 +488,29 @@ main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:foc
   text-align: left;
 }
 
+.auth-login-step--email-code .auth-login-code-count {
+  color: #d7a07b;
+}
+
 .auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span {
   min-height: 48px;
-  border-radius: 5px;
-  border-color: rgba(200, 141, 109, 0.48);
+  border-radius: 7px;
+  border-color: rgba(200, 141, 109, 0.44);
   background: #0c0b0a;
   box-shadow: none;
   clip-path: none;
 }
 
 .auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span[data-etat="remplie"] {
-  border-color: rgba(255, 157, 0, 0.68);
-  background: rgba(255, 157, 0, 0.06);
-  color: #f3c18d;
+  border-color: rgba(215, 160, 123, 0.75);
+  background: rgba(200, 141, 109, 0.1);
+  color: #e4b895;
   text-shadow: none;
 }
 
 .auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span[data-etat="suivante"] {
-  border-color: #c88d6d;
-  box-shadow: 0 0 0 1px rgba(200, 141, 109, 0.18);
+  border-color: #d7a07b;
+  box-shadow: 0 0 0 1px rgba(200, 141, 109, 0.22);
   filter: none;
 }
 
@@ -1736,40 +1815,42 @@ body [class*="_compteur"] {
 
 .ui-chargement-marque::before {
   position: absolute;
-  inset: -8px;
-  border: 1px solid color-mix(in srgb, var(--hud-cyan) 24%, transparent);
+  inset: 4px;
+  border: 1px solid color-mix(in srgb, var(--hud-cyan) 34%, transparent);
   border-radius: 50%;
-  background: none;
+  background:
+    linear-gradient(var(--hud-cyan), var(--hud-cyan)) center top / 18px 1px no-repeat,
+    linear-gradient(var(--hud-cyan), var(--hud-cyan)) center bottom / 18px 1px no-repeat;
   content: "";
-  animation: hud-chargement-anneau 2.4s ease-in-out infinite;
-  opacity: 0.55;
+  animation: hud-chargement-anneau 2s ease-in-out infinite;
+  opacity: 0.6;
 }
 
 .ui-chargement-marque::after {
   position: absolute;
   z-index: 2;
-  right: 12%;
-  left: 12%;
   top: 50%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--hud-cyan-vif), transparent);
+  left: 50%;
+  width: 76%;
+  height: 2px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, var(--hud-cyan-vif) 20%, #ffe0bd 50%, var(--hud-cyan-vif) 80%, transparent);
   box-shadow: 0 0 8px color-mix(in srgb, var(--hud-cyan) 64%, transparent);
+  clip-path: inset(-8px 0);
   content: "";
   pointer-events: none;
-  animation: hud-chargement-signal 1.8s ease-in-out infinite;
+  transform: translate(-50%, -50%);
+  animation: hud-chargement-signal 1.7s ease-in-out infinite;
 }
 
 .ui-chargement-orbite {
-  border-color: color-mix(in srgb, var(--hud-cyan) 30%, transparent);
-}
-
-.ui-chargement-orbite--interne {
   display: none;
 }
 
 .ui-chargement--compact .ui-chargement-marque {
-  width: 76px;
-  height: 76px;
+  --chargement-portee-scan: 25px;
+  width: 82px;
+  height: 82px;
 }
 
 .ui-chargement--compact .ui-chargement-medaillon {
@@ -1858,13 +1939,14 @@ body [class*="_compteur"] {
 }
 
 @keyframes hud-chargement-anneau {
-  0%, 100% { opacity: 0.38; transform: scale(0.96); }
-  50% { opacity: 0.78; transform: scale(1.03); }
+  0%, 100% { opacity: 0.42; transform: scale(0.94); }
+  50% { opacity: 0.88; transform: scale(1.02); }
 }
 
 @keyframes hud-chargement-signal {
-  0%, 100% { opacity: 0.35; transform: scaleX(0.68); }
-  50% { opacity: 0.9; transform: scaleX(1); }
+  0% { opacity: 0.25; transform: translate(-50%, calc(-50% - var(--chargement-portee-scan, 44px))); }
+  50% { opacity: 0.88; }
+  100% { opacity: 0.25; transform: translate(-50%, calc(-50% + var(--chargement-portee-scan, 44px))); }
 }
 
 @keyframes hud-pouls {
