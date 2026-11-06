@@ -1288,6 +1288,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ui-chargement,
   .ui-chargement-orbite,
   .ui-chargement-barre > span {
     animation: none;

@@ -1813,14 +1813,42 @@ body [class*="_compteur"] {
    Chargement : sequence d'initialisation plutot qu'attente anonyme.
    -------------------------------------------------------------------------- */
 
+.ui-chargement {
+  --primary: #ff7900;
+  --primary-vif: #ff9d00;
+  --primary-profond: #c65300;
+  --surface: #050505;
+  --surface-2: #090909;
+  --surface-3: #17110c;
+  --line: #35200f;
+  --line-fort: #59300e;
+  --muted: #a89582;
+  color-scheme: dark;
+}
+
+.ui-chargement--plein {
+  overflow: hidden;
+  background: #050505;
+}
+
+.ui-chargement > .security-matrix {
+  z-index: 0;
+  opacity: 0.48;
+}
+
+.ui-chargement > :not(.security-matrix) {
+  position: relative;
+  z-index: 1;
+}
+
 .ui-chargement-marque::before {
   position: absolute;
-  inset: 4px;
-  border: 1px solid color-mix(in srgb, var(--hud-cyan) 34%, transparent);
-  border-radius: 50%;
+  inset: 8px;
+  border: 1px solid rgba(255, 121, 0, 0.34);
+  border-radius: 13px;
   background:
-    linear-gradient(var(--hud-cyan), var(--hud-cyan)) center top / 18px 1px no-repeat,
-    linear-gradient(var(--hud-cyan), var(--hud-cyan)) center bottom / 18px 1px no-repeat;
+    linear-gradient(#ff9d00, #ff9d00) left top / 17px 1px no-repeat,
+    linear-gradient(#ff9d00, #ff9d00) right bottom / 17px 1px no-repeat;
   content: "";
   animation: hud-chargement-anneau 2s ease-in-out infinite;
   opacity: 0.6;
@@ -1834,8 +1862,8 @@ body [class*="_compteur"] {
   width: 76%;
   height: 2px;
   border-radius: 50%;
-  background: linear-gradient(90deg, transparent, var(--hud-cyan-vif) 20%, #ffe0bd 50%, var(--hud-cyan-vif) 80%, transparent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--hud-cyan) 64%, transparent);
+  background: linear-gradient(90deg, transparent, #ff9d00 20%, #ffe0bd 50%, #ff9d00 80%, transparent);
+  box-shadow: 0 0 8px rgba(255, 121, 0, 0.64);
   clip-path: inset(-8px 0);
   content: "";
   pointer-events: none;
@@ -1857,7 +1885,7 @@ body [class*="_compteur"] {
   width: 44px;
   height: 44px;
   border-radius: 13px;
-  box-shadow: 0 0 20px -10px var(--hud-cyan);
+  box-shadow: 0 0 20px -10px #ff7900;
 }
 
 .ui-chargement--compact .ui-chargement-logo {
@@ -1865,45 +1893,46 @@ body [class*="_compteur"] {
 }
 
 .ui-chargement-orbite > span {
-  background: var(--hud-cyan-vif);
-  box-shadow: 0 0 8px var(--hud-cyan);
+  background: #ff9d00;
+  box-shadow: 0 0 8px #ff7900;
 }
 
 .ui-chargement-medaillon {
-  border-color: var(--hud-file-fort);
-  background:
-    linear-gradient(150deg, color-mix(in srgb, var(--hud-cyan) 9%, var(--surface-2)), var(--surface));
-  box-shadow:
-    0 0 34px -10px var(--hud-cyan),
-    inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: 0 0 34px -12px rgba(255, 121, 0, 0.7);
 }
 
 .ui-chargement-barre {
-  background: color-mix(in srgb, var(--hud-cyan) 14%, var(--surface-3));
+  background: rgba(255, 121, 0, 0.14);
 }
 
 .ui-chargement--ligne {
-  border-color: var(--hud-file);
+  border-color: #35200f;
   background:
-    linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 5%, transparent), transparent 55%),
-    var(--surface);
+    linear-gradient(90deg, rgba(255, 121, 0, 0.05), transparent 55%),
+    #050505;
 }
 
 .ui-chargement--mini .ui-chargement-titre {
-  color: var(--hud-cyan);
+  color: #ff9d00;
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
 }
 
 .ui-chargement-barre > span {
-  background: linear-gradient(90deg, var(--hud-cyan-profond), var(--hud-cyan-vif), var(--hud-cyan));
-  box-shadow: 0 0 14px color-mix(in srgb, var(--hud-cyan) 62%, transparent);
+  background: linear-gradient(90deg, #c65300, #ff9d00, #ff7900);
+  box-shadow: 0 0 14px rgba(255, 121, 0, 0.62);
 }
 
 .ui-chargement-detail {
-  color: var(--hud-cyan);
+  color: #ff9d00;
   font-family: var(--font-mono);
   letter-spacing: 0.2em;
+}
+
+.ui-chargement-titre {
+  font-family: var(--font-mono);
 }
 
 .ui-chargement--plein .ui-chargement-titre {
@@ -2005,7 +2034,8 @@ body [class*="_compteur"] {
   main.dashboard [class*="_navigationConsole"] .tabs button.active::after,
   .ui-chargement-marque::before,
   .ui-chargement-marque::after,
-  .ui-chargement-orbite {
+  .ui-chargement-orbite,
+  .ui-chargement {
     animation: none !important;
   }
 
