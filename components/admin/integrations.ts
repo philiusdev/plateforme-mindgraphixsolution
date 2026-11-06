@@ -15,7 +15,7 @@ import type { Ton } from "@/components/ui";
 
 export type Deployment = {
   id: string;
-  url: string;
+  url: string | null;
   status: string;
   target: string | null;
   created_at: number | null;
@@ -83,6 +83,7 @@ export type Integrations = {
   };
   vercel: {
     deployments: Deployment[];
+    pagination: { next: number | null };
     error: string | null;
     history?: EvenementVercel[];
     history_error?: string | null;
@@ -118,9 +119,11 @@ export function statutLisible(status: string): string {
     BUILDING: "En cours",
     QUEUED: "En attente",
     INITIALIZING: "Initialisation",
+    BLOCKED: "Bloqué",
     READY: "Prêt",
     ERROR: "Échec",
     CANCELED: "Annulé",
+    DELETED: "Supprimé",
   };
   return statuts[status.toUpperCase()] ?? status;
 }
