@@ -61,6 +61,59 @@
   font-size: 12px;
 }
 
+.historique {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+}
+
+.historiqueEntete,
+.listeDeploiements li,
+.listeDeploiements li > div {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.historiqueEntete p {
+  margin: 3px 0 0;
+  font-size: 12px;
+}
+
+.listeDeploiements {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listeDeploiements li {
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--carte);
+}
+
+.listeDeploiements li > div:first-child {
+  display: grid;
+  justify-content: start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.listeDeploiements li > div > span,
+.listeDeploiements time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 @media (max-width: 760px) {
   .inventaire :global(.table-wrap) {
     overflow-x: auto;
@@ -68,5 +121,10 @@
 
   .actions {
     gap: 6px;
+  }
+
+  .listeDeploiements li {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
