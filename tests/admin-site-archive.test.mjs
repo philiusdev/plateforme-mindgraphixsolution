@@ -21,6 +21,7 @@ const migrationSuppressionSite = readFileSync(
   "utf8",
 );
 const panneauSites = readFileSync(new URL("../components/admin/tableau-sites.tsx", import.meta.url), "utf8");
+const affichage = readFileSync(new URL("../components/admin/affichage.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
 
@@ -124,4 +125,5 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
 test("la date horodatée d'archivage utilise le formateur adapté", () => {
   assert.match(panneauSites, /displayDate\(site\.archived_at\)/);
   assert.doesNotMatch(panneauSites, /displayDateSeule\(site\.archived_at\)/);
+  assert.match(affichage, /Number\.isFinite\(date\.getTime\(\)\) \? FORMAT_DATE\.format\(date\) : "Date indisponible"/);
 });

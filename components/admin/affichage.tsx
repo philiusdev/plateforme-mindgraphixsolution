@@ -21,12 +21,16 @@ const FORMAT_DATE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", time
 const FORMAT_DATE_SEULE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" });
 
 export function displayDate(value: string | null) {
-  return value ? FORMAT_DATE.format(new Date(value)) : "Jamais";
+  if (!value) return "Jamais";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? FORMAT_DATE.format(date) : "Date indisponible";
 }
 
 /** Formate une date sans heure, pour une echeance stockee en type SQL `date`. */
 export function displayDateSeule(value: string | null) {
-  return value ? FORMAT_DATE_SEULE.format(new Date(`${value}T00:00:00Z`)) : "Non renseignée";
+  if (!value) return "Non renseignée";
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) ? FORMAT_DATE_SEULE.format(date) : "Date indisponible";
 }
 
 /** Donne une alerte de renouvellement selon le jour local de l'administrateur. */
@@ -45,7 +49,9 @@ export function badgeExpirationDomaine(value: string | null) {
 
 /** La meme horloge, pour dater une lecture : « dernier relevé le … ». */
 export function displayHorodatage(value: string | null) {
-  return value ? FORMAT_DATE.format(new Date(value)) : "Jamais";
+  if (!value) return "Jamais";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? FORMAT_DATE.format(date) : "Date indisponible";
 }
 
 /** Un nombre lisible, ou la marque de l'illisible — jamais un zero de remplacement. */
