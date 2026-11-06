@@ -1,4 +1,7 @@
-import { lireDiagnosticRoyalShop } from "./royal-shop-readiness.ts";
+import {
+  lireDiagnosticRoyalShop,
+  verifierBoutonAgenceRoyalShop,
+} from "./royal-shop-readiness.ts";
 
 export type ControleSondeSite = {
   nom: string;
@@ -13,6 +16,41 @@ export type ResultatSondeSite = {
 };
 
 const TYPES_SITE = new Set(["boutique", "vitrine", "application", "custom"]);
+
+export function verifierBoutonAgencePourSite(
+  siteType: string,
+  siteName: string,
+  siteUrl: string | null,
+  page: { status: number; body: string } | null,
+): ControleSondeSite | null {
+  if (siteType !== "boutique") return null;
+
+  let urlRoyalShop = false;
+  if (siteUrl) {
+    try {
+      urlRoyalShop = new URL(siteUrl).hostname === "friperie-app.vercel.app";
+    } catch {
+      urlRoyalShop = false;
+    }
+  }
+  if (!urlRoyalShop && siteName.trim().toLocaleLowerCase("fr-FR") !== "royal shop") {
+    return null;
+  }
+
+  if (!page) {
+    return {
+      nom: "Bouton Mon agence",
+      ok: false,
+      detail: "Impossible de vérifier le bouton : la page d’accueil ne répond pas.",
+      type: "controle",
+    };
+  }
+
+  return {
+    ...verifierBoutonAgenceRoyalShop(page.status, page.body),
+    type: "controle",
+  };
+}
 
 function controleInformation(detail: string): ControleSondeSite {
   return {
