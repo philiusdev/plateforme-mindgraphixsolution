@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { getAdminClient } from "@/lib/supabase-admin";
 
 const parametres = z.object({
   provider: z.enum(["all", "github", "vercel"]).default("all"),
@@ -154,7 +155,27 @@ function projetVercel(valeur: VercelProject): {
   };
 }
 
-async function lireGitHub(token: string, page: number) {
+async function lireDepotsAssocies(): Promise<Set<string>> {
+  const admin = getAdminClient();
+  const depots = new Set<string>();
+  for (let debut = 0; ; debut += PAGE_SIZE) {
+    const { data, error } = await admin
+      .from("sites")
+      .select("github_repository")
+      .not("github_repository", "is", null)
+      .range(debut, debut + PAGE_SIZE - 1);
+    if (error) throw new Error("Les dépôts liés aux sites ne peuvent pas être chargés.");
+    for (const ligne of data ?? []) {
+      if (typeof ligne.github_repository === "string") {
+        depots.add(ligne.github_repository.toLocaleLowerCase("en"));
+      }
+    }
+    if ((data?.length ?? 0) < PAGE_SIZE) break;
+  }
+  return depots;
+}
+
+async function lireGitHub(token: string, page: number, depotsAssocies: Set<string>) {
   const url = new URL("https://api.github.com/user/repos");
   url.searchParams.set("affiliation", "owner,collaborator,organization_member");
   url.searchParams.set("visibility", "all");
@@ -182,7 +203,7 @@ async function lireGitHub(token: string, page: number) {
     items: contenu.flatMap((item) => {
       if (!item || typeof item !== "object") return [];
       const depot = depotGitHub(item as GitHubRepository);
-      return depot ? [depot] : [];
+      return depot && depotsAssocies.has(depot.full_name.toLocaleLowerCase("en")) ? [depot] : [];
     }),
     next_page: lienSuivantGitHub(response.headers.get("link")),
   };
@@ -263,7 +284,10 @@ export async function GET(request: Request) {
         github.error = "Le jeton GitHub n’est pas configuré côté serveur.";
       } else {
         try {
-          Object.assign(github, await lireGitHub(githubToken, parsed.data.github_page));
+          const depotsAssocies = await lireDepotsAssocies();
+          if (depotsAssocies.size > 0) {
+            Object.assign(github, await lireGitHub(githubToken, parsed.data.github_page, depotsAssocies));
+          }
         } catch (error) {
           console.error("[mgs-development-providers] Inventaire GitHub indisponible.", error);
           github.error = error instanceof Error ? error.message : "GitHub est indisponible.";

@@ -120,3 +120,8 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   assert.match(panneauSites, /Archiver le site/);
   assert.match(panneauSites, /Sites archivés/);
 });
+
+test("la date horodatée d'archivage utilise le formateur adapté", () => {
+  assert.match(panneauSites, /displayDate\(site\.archived_at\)/);
+  assert.doesNotMatch(panneauSites, /displayDateSeule\(site\.archived_at\)/);
+});

@@ -550,7 +550,7 @@ export function InventaireFournisseurs({
       {afficherGithub && (
       <PanneauConsole
         titre="Inventaire GitHub"
-        description="Tous les dépôts accessibles au jeton GitHub configuré, y compris ceux qui ne sont pas encore associés à un site client."
+        description="Uniquement les dépôts GitHub associés aux sites enregistrés dans le Centre de contrôle."
         actions={
           <div className={styles.actions}>
             <span className="muted">{github.items.length} chargé(s)</span>
@@ -560,9 +560,15 @@ export function InventaireFournisseurs({
           </div>
         }>
         {github.error && <p className="notice warning" role="status">{github.error}</p>}
-        {github.loading && <p className="notice" role="status">Lecture des dépôts accessibles…</p>}
+        {github.loading && <p className="notice" role="status">Lecture des dépôts liés aux sites…</p>}
         {!github.loading && !github.error && depotsFiltres.length === 0 && (
-          <p className="muted">{recherche ? "Aucun dépôt chargé ne correspond." : "Aucun dépôt accessible."}</p>
+          <p className="muted">
+            {recherche
+              ? "Aucun dépôt chargé ne correspond."
+              : github.next
+                ? "Aucun dépôt lié dans les dépôts chargés. Chargez la page suivante pour continuer."
+                : "Aucun dépôt lié à un site client."}
+          </p>
         )}
         {depotsFiltres.length > 0 && (
           <div className="table-wrap">
