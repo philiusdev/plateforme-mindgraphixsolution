@@ -51,14 +51,14 @@
   --line-fort: #444449;
 
   /* L'accent orange reste doux sur les longues sessions et commun a la console. */
-  --primary: #c2410c;
-  --primary-vif: #9a3412;
-  --primary-profond: #7c2d12;
+  --primary: #a85f3e;
+  --primary-vif: #945236;
+  --primary-profond: #75412e;
   --sur-accent: #ffffff;
 
   /* L'information reste distincte des etats d'alerte. */
-  --corail: #fb923c;
-  --info: #fdba74;
+  --corail: #c88d6d;
+  --info: #d7a07b;
 
   /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
      pastilles pleines. */
@@ -81,7 +81,7 @@
   --voile: rgba(3, 3, 4, 0.78);
 
   /* Lueur de page discrete pour donner de la profondeur sans decorer les cartes. */
-  --halo-page: rgba(249, 115, 22, 0.055);
+  --halo-page: rgba(168, 95, 62, 0.035);
 
   /* Forme tactile, coherente avec le site vitrine */
   --rayon: 8px;
@@ -131,12 +131,12 @@
   --muted: #6b696d;
   --line: #d9d7d0;
   --line-fort: #c4c1b9;
-  --primary: #c2410c;
-  --primary-vif: #9a3412;
-  --primary-profond: #7c2d12;
+  --primary: #87482f;
+  --primary-vif: #713c29;
+  --primary-profond: #603522;
   --sur-accent: #ffffff;
-  --corail: #c2410c;
-  --info: #b45309;
+  --corail: #a85f3e;
+  --info: #965d3d;
   --success: #15803d;
   --warning: #6d28d9;
   --danger: #dc2626;
@@ -146,10 +146,10 @@
   --sur-danger: #ffffff;
   --sur-warning: #ffffff;
   --voile: rgba(24, 24, 18, 0.42);
-  --halo-page: rgba(194, 65, 12, 0.045);
+  --halo-page: rgba(135, 72, 47, 0.03);
   --ombre: 0 12px 30px -20px rgba(24, 24, 18, 0.28);
   --ombre-forte: 0 28px 60px -30px rgba(24, 24, 18, 0.28);
-  --lueur: 0 0 0 1px rgba(194, 65, 12, 0.18);
+  --lueur: 0 0 0 1px rgba(135, 72, 47, 0.14);
 }
 
 [data-densite="compact"] {
@@ -311,7 +311,7 @@ main.chargement-route {
   overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(251, 146, 60, 0.07), transparent 36%),
+    radial-gradient(ellipse at 100% 100%, rgba(168, 95, 62, 0.05), transparent 36%),
     #0c0a09;
 }
 
@@ -330,7 +330,7 @@ main.auth-shell {
   box-sizing: border-box;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(251, 146, 60, 0.07), transparent 36%),
+    radial-gradient(ellipse at 100% 100%, rgba(168, 95, 62, 0.05), transparent 36%),
     #0c0a09;
 }
 
@@ -339,8 +339,8 @@ main.auth-shell {
   z-index: 0;
   inset: 0;
   background:
-    linear-gradient(rgba(251, 146, 60, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(251, 146, 60, 0.035) 1px, transparent 1px);
+    linear-gradient(rgba(168, 95, 62, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 95, 62, 0.025) 1px, transparent 1px);
   background-size: 44px 44px;
   content: "";
   mask-image: linear-gradient(to bottom, black, transparent 90%);
@@ -361,7 +361,7 @@ main.auth-shell {
   justify-content: flex-start;
   gap: 12px;
   margin: 0;
-  color: #fed7aa;
+  color: #c88d6d;
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.13em;
@@ -372,21 +372,21 @@ main.auth-shell {
 .auth-marque img {
   width: 38px;
   height: auto;
-  filter: drop-shadow(0 0 14px rgba(251, 146, 60, 0.22));
+  filter: drop-shadow(0 0 14px rgba(168, 95, 62, 0.16));
 }
 
 .auth-card {
   position: relative;
   overflow: hidden;
   padding: clamp(30px, 6vw, 44px);
-  border: 1px solid rgba(251, 146, 60, 0.24);
+  border: 1px solid rgba(168, 95, 62, 0.18);
   border-radius: 16px;
   background:
-    linear-gradient(145deg, rgba(251, 146, 60, 0.055), transparent 42%),
+    linear-gradient(145deg, rgba(168, 95, 62, 0.04), transparent 42%),
     rgba(20, 15, 12, 0.96);
   box-shadow:
     0 28px 90px -38px rgba(0, 0, 0, 0.95),
-    0 0 50px -28px rgba(251, 146, 60, 0.24),
+    0 0 50px -28px rgba(168, 95, 62, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.035);
   backdrop-filter: blur(18px);
 }
@@ -584,7 +584,7 @@ main.dashboard {
   box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.06); }
+.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(168, 95, 62, 0.05); }
 
 /* ---------- Onglets ---------- */
 
@@ -1377,7 +1377,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte);
   transition: border-color 150ms ease, box-shadow 150ms ease; box-shadow: var(--carte-ombre);
 }
-.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(251, 146, 60, 0.12); }
+.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(168, 95, 62, 0.08); }
 .ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }

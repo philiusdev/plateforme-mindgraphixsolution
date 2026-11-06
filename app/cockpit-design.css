@@ -17,9 +17,9 @@
 
 :root {
   /* L’orange doux porte l’accent, la télémétrie, les filets et la liaison. */
-  --hud-cyan: #fb923c;
-  --hud-cyan-vif: #fed7aa;
-  --hud-cyan-profond: #c2410c;
+  --hud-cyan: #a85f3e;
+  --hud-cyan-vif: #c88d6d;
+  --hud-cyan-profond: #75412e;
   --hud-vert: #86efac;
   --hud-violet: #c4b5fd;
   --hud-rouge: #fda4af;
@@ -43,9 +43,9 @@
 }
 
 [data-theme="light"] {
-  --hud-cyan: #c2410c;
-  --hud-cyan-vif: #9a3412;
-  --hud-cyan-profond: #fed7aa;
+  --hud-cyan: #87482f;
+  --hud-cyan-vif: #713c29;
+  --hud-cyan-profond: #d8b09a;
   --hud-vert: #15803d;
   --hud-violet: #6d28d9;
   --hud-rouge: #be123c;
