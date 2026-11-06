@@ -38,7 +38,7 @@ test("le panneau developpement affiche un tableau Supabase par site", () => {
   assert.match(panel, /id="donnees-supabase"/);
   assert.match(panel, /Projet partagé par tous les sites/);
   assert.match(panel, /supabase\.counts/);
-  assert.match(panel, /supabase\.project\.ref/);
+  assert.match(panel, /supabase\.project\?\.ref/);
   assert.match(panel, /supabase\?\.latency_ms/);
   assert.match(panel, /<th>Tickets<\/th>/);
   assert.match(panel, /<th>Demandes<\/th>/);

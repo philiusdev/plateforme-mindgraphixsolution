@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import {
+  verifierBoutonAgenceRoyalShop,
   lireDiagnosticRoyalShop,
   verifierPageConnexionRoyalShop,
 } from "@/lib/royal-shop-readiness";
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
   }
 
   const debut = Date.now();
-  const [reponseSante, reponseConnexion] = await Promise.allSettled([
+  const [reponseSante, reponseConnexion, reponseAccueil] = await Promise.allSettled([
     fetch(`${BASE_ROYAL_SHOP}/api/health`, {
       cache: "no-store",
       signal: AbortSignal.timeout(DELAI_SONDE_MS),
@@ -57,6 +58,12 @@ export async function GET(request: Request) {
       cache: "no-store",
       headers: { Accept: "text/html" },
       redirect: "follow",
+      signal: AbortSignal.timeout(DELAI_SONDE_MS),
+    }),
+    fetch(BASE_ROYAL_SHOP, {
+      cache: "no-store",
+      headers: { Accept: "text/html" },
+      redirect: "manual",
       signal: AbortSignal.timeout(DELAI_SONDE_MS),
     }),
   ]);
@@ -101,7 +108,30 @@ export async function GET(request: Request) {
     console.error("[mgs-admin] La page de connexion Royal Shop est en erreur.");
   }
 
-  const controles = [...diagnostic.controles, controleConnexion];
+  let controleBouton;
+  try {
+    controleBouton = reponseAccueil.status === "fulfilled"
+      ? verifierBoutonAgenceRoyalShop(
+          reponseAccueil.value.status,
+          await lireTexteBorne(reponseAccueil.value),
+        )
+      : {
+        nom: "Bouton Mon agence",
+        ok: false,
+        detail: "Impossible de joindre la page d’accueil de Royal Shop.",
+      };
+  } catch {
+    controleBouton = {
+      nom: "Bouton Mon agence",
+      ok: false,
+      detail: "Impossible de lire la page d’accueil de Royal Shop.",
+    };
+  }
+  if (!controleBouton.ok) {
+    console.error("[mgs-admin] Le contrôle du bouton Mon agence a échoué.");
+  }
+
+  const controles = [...diagnostic.controles, controleConnexion, controleBouton];
   const problemes = controles.filter((controle) => !controle.ok);
   const status = diagnostic.status === "indisponible"
     ? "indisponible"

@@ -14,7 +14,6 @@ import { openSearchPanel, search } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { createPortal } from "react-dom";
 
-import { urlHttpExterne } from "@/lib/http-url";
 
 import { ChargementConsole, Spinner } from "@/components/ui";
 import styles from "./editeur-code.module.css";
@@ -792,7 +791,6 @@ export function EditeurCode({
     (pull) => pull.head_branch === branche &&
       pull.base_branch === depotGitHub.default_branch,
   ) ?? null;
-  const apercu = urlHttpExterne(deploiementApercu?.url ?? null);
   const racineArbre = repliRacine ? "" : RACINE_DEPLOYEE;
   const arbreFichiers = useMemo(() => {
     const paths = [...new Set([
@@ -801,11 +799,6 @@ export function EditeurCode({
     ])];
     return filtrerArbre(construireArbre(paths, racineArbre), rechercheFichiers.trim());
   }, [fichiersDepot, onglets, racineArbre, rechercheFichiers]);
-  const depot = useMemo(() => {
-    const nom = integrations?.github.repository?.name;
-    return nom ? urlHttpExterne(`https://github.com/${nom}`) : null;
-  }, [integrations]);
-
   function changerDeChemin(cible: string) {
     if (cible === chemin) return;
     setSucces(null);
@@ -1620,8 +1613,14 @@ export function EditeurCode({
             </p>
           </div>
           <div className={styles.actionsEntete}>
-            {depot && <a href={depot} target="_blank" rel="noreferrer noopener">Dépôt GitHub</a>}
-            {apercu && <a href={apercu} target="_blank" rel="noreferrer noopener">Aperçu Vercel</a>}
+            {integrations?.github.repository && (
+              <span>{integrations.github.repository.name}</span>
+            )}
+            {deploiementApercu?.url && (
+              <span title="URL du dernier déploiement">
+                {deploiementApercu.url.replace(/^https?:\/\//, "")}
+              </span>
+            )}
             <button type="button" className={styles.fermer} onClick={fermerEditeur} aria-label="Fermer l’éditeur">
               ✕
             </button>

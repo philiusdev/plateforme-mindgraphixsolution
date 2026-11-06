@@ -17,7 +17,6 @@ import {
   latence,
   libelleSupabase,
   statutLisible,
-  tableauDeBordSupabase,
   tonDeploiement,
   tonSupabase,
   type Integrations,
@@ -215,7 +214,6 @@ export function FicheSite({
   const derniersDeploiements = integrations?.vercel.deployments?.slice(0, 3) ?? [];
   const dernierDeploiementVercel = derniersDeploiements[0] ?? null;
   const supabase = integrations?.supabase ?? null;
-  const tableauSupabase = tableauDeBordSupabase(supabase);
 
   return (
     <>
@@ -535,13 +533,9 @@ export function FicheSite({
                     </header>
                     {depotGitHub ? (
                       <>
-                        <a
-                          className={styles.lienIntegration}
-                          href={depotGitHub.url}
-                          target="_blank"
-                          rel="noreferrer noopener">
+                        <strong className={styles.lienIntegration}>
                           {depotGitHub.name}
-                        </a>
+                        </strong>
                         <p className={styles.detailIntegration}>
                           Branche par défaut <strong>{depotGitHub.default_branch ?? "inconnue"}</strong> ·{" "}
                           {nombre(depotGitHub.branches.length)} branche(s) ·{" "}
@@ -549,12 +543,9 @@ export function FicheSite({
                         </p>
                         {depotGitHub.commits[0] ? (
                           <p className={styles.detailIntegration}>
-                            <a
-                              href={depotGitHub.commits[0].url}
-                              target="_blank"
-                              rel="noreferrer noopener">
+                            <strong>
                               {depotGitHub.commits[0].sha}
-                            </a>{" "}
+                            </strong>{" "}
                             {depotGitHub.commits[0].message}
                             <small>{dateIso(depotGitHub.commits[0].committed_at)}</small>
                           </p>
@@ -591,13 +582,10 @@ export function FicheSite({
                       <ul className={styles.integrationListe}>
                         {derniersDeploiements.map((deploiement) => (
                           <li key={deploiement.id}>
-                            {deploiement.url ? (
-                              <a href={deploiement.url} target="_blank" rel="noreferrer noopener">
-                                {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
-                              </a>
-                            ) : (
-                              <strong>{deploiement.branch ?? "branche inconnue"} · URL pas encore disponible</strong>
-                            )}
+                            <strong>
+                              {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
+                              {deploiement.url && <> · {deploiement.url.replace(/^https?:\/\//, "")}</>}
+                            </strong>
                             <small>
                               <Badge ton={tonDeploiement(deploiement.status)}>{statutLisible(deploiement.status)}</Badge>
                               {" · "}
@@ -624,14 +612,7 @@ export function FicheSite({
                     {supabase?.configured ? (
                       <>
                         <p className={styles.detailIntegration}>
-                          Projet partagé{" "}
-                          {tableauSupabase ? (
-                            <a href={tableauSupabase} target="_blank" rel="noreferrer noopener">
-                              {supabase.project?.ref ?? "Supabase"}
-                            </a>
-                          ) : (
-                            supabase.project?.url ?? "—"
-                          )}{" "}
+                          Projet partagé dans le Centre : {supabase.project?.ref ?? supabase.project?.url ?? "—"}{" "}
                           · latence {latence(supabase.latency_ms)}
                         </p>
                         <dl className={styles.compteursSite}>

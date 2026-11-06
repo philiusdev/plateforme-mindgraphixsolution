@@ -61,6 +61,108 @@
   font-size: 12px;
 }
 
+.explorateurGitHub {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+}
+
+.explorateurGitHub header p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.explorateurOnglets {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--carte-border);
+}
+
+.explorateurOnglets button {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.explorateurOnglets button:hover,
+.explorateurOnglets .explorateurOngletActif {
+  border-bottom-color: var(--primary);
+  color: var(--ink);
+}
+
+.explorateurOnglets button:focus-visible,
+.explorateurEntree summary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.explorateurListe {
+  display: grid;
+  gap: 7px;
+  max-height: 560px;
+  overflow: auto;
+}
+
+.explorateurEntree {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--carte);
+}
+
+.explorateurEntree summary {
+  display: grid;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.explorateurEntree strong,
+.explorateurEntree span,
+.explorateurEntree code {
+  overflow-wrap: anywhere;
+}
+
+.explorateurEntree span,
+.explorateurCorps p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.explorateurCorps {
+  display: grid;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--carte-border);
+}
+
+.explorateurCorps p {
+  margin: 0;
+}
+
+.explorateurCorps pre {
+  max-height: 360px;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--ink);
+  font: 12px / 1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 .historique {
   display: grid;
   gap: 12px;

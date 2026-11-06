@@ -132,3 +132,22 @@ export function verifierPageConnexionRoyalShop(statusHttp: number, contenu: stri
         : `La page de connexion répond avec HTTP ${statusHttp}.`,
   };
 }
+
+export function verifierBoutonAgenceRoyalShop(statusHttp: number, contenu: string) {
+  if (statusHttp < 200 || statusHttp >= 300) {
+    return {
+      nom: "Bouton Mon agence",
+      ok: false,
+      detail: `La page d’accueil répond avec HTTP ${statusHttp}.`,
+    };
+  }
+
+  const present = /data-agency-floating-button=["']true["']/.test(contenu);
+  return {
+    nom: "Bouton Mon agence",
+    ok: present,
+    detail: present
+      ? "Le bouton Mon agence est présent sur la page d’accueil."
+      : "Le bouton Mon agence est absent de la page d’accueil.",
+  };
+}
