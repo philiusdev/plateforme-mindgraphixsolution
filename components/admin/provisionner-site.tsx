@@ -55,10 +55,10 @@ type Props = {
 };
 
 const TYPES_INFOS: { id: TypeSite; label: string; desc: string; icon: string }[] = [
-  { id: "boutique", label: "Boutique en ligne", desc: "Catalogue, panier, paiement et commandes", icon: "🛒" },
-  { id: "vitrine", label: "Site vitrine", desc: "Présenter une activité, ses services et ses contacts", icon: "🏢" },
-  { id: "custom", label: "Application web sur mesure", desc: "Outil métier, espace client ou plateforme web", icon: "⚡" },
-  { id: "application", label: "Application mobile", desc: "Application Android ou iOS · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
+  { id: "boutique", label: "Boutique e-commerce", desc: "Catalogue, panier, paiements et commandes", icon: "🛒" },
+  { id: "vitrine", label: "Site vitrine", desc: "Présentation de marque, services et contact", icon: "🏢" },
+  { id: "custom", label: "Plateforme ou API dédiée", desc: "Outil métier, espace client ou backend personnalisable", icon: "⚡" },
+  { id: "application", label: "Application Android ou iOS", desc: "Mobile natif · Flutter, Expo, Kotlin ou Swift", icon: "📱" },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -104,6 +104,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const [secondesEcoulees, setSecondesEcoulees] = useState(0);
   const [copied, setCopied] = useState(false);
   const plansEnCours = formulaireOuvert && !plansChargees && !erreurPlans;
+  const vercelApplicable = siteType !== "application" && deployerSurVercel;
+  const automatisationDemandee = creerDepotGithub || vercelApplicable;
   const liensDeploiement = deploiement
     ? {
         site: urlHttpExterne(deploiement.website_url),
@@ -362,7 +364,6 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
       return;
     }
 
-    const automatisationDemandee = creerDepotGithub || deployerSurVercel;
     setDeploiementDemande(automatisationDemandee);
     setBusy(true);
     setError(null);
@@ -386,8 +387,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           site_type: siteType,
           admin_email: adminEmail.trim().toLowerCase(),
           create_github: creerDepotGithub,
-          deploy_vercel: deployerSurVercel && siteType !== "application",
-          auto_deploy: deployerSurVercel && siteType !== "application",
+          deploy_vercel: vercelApplicable,
+          auto_deploy: vercelApplicable,
           ...(siteType === "application"
             ? {
                 programming_language: langageApplication,
@@ -544,7 +545,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                 <Spinner taille={18} libelle="Création du site en cours" />
                 <span>
                   {deploiementDemande
-                    ? deployerSurVercel
+                    ? vercelApplicable
                       ? "Création de l’espace, du dépôt GitHub et du projet Vercel."
                       : "Création de l’espace et du dépôt GitHub."
                     : "Création de l’espace client, du site et des accès sécurisés."}
@@ -553,7 +554,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               </div>
               <small style={{ color: "var(--muted)", fontSize: 12 }}>
                 {deploiementDemande
-                  ? deployerSurVercel
+                  ? vercelApplicable
                     ? "GitHub et Vercel sont lancés ensemble ; le build Vercel continue en arrière-plan."
                     : "Le dépôt GitHub est créé sans lancer de déploiement Vercel."
                   : "Les identifiants sécurisés sont générés pendant cette opération."}
@@ -689,15 +690,15 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
 
               {accesClient && (
                 <div
-                  className={!accesClient.invitation_sent && !accesClient.existing_account ? "notice warning" : undefined}
-                  role={!accesClient.invitation_sent && !accesClient.existing_account ? "alert" : "status"}
-                  style={!accesClient.invitation_sent && !accesClient.existing_account
+                  className={!accesClient.invitation_sent ? "notice warning" : undefined}
+                  role={!accesClient.invitation_sent ? "alert" : "status"}
+                  style={!accesClient.invitation_sent
                     ? undefined
                     : { fontSize: 13, color: "var(--ink-doux)", background: "var(--surface-2)", padding: "10px 14px", borderRadius: 8 }}>
                   {accesClient.invitation_sent
                     ? `Une invitation d’administration a été transmise à ${accesClient.email}.`
                     : accesClient.existing_account
-                      ? `Le compte responsable ${accesClient.email} a été rattaché. Aucune invitation n’a été envoyée.`
+                      ? `Le compte responsable ${accesClient.email} a été rattaché, mais aucun lien de connexion n’a été envoyé. Son accès n’est pas encore confirmé.`
                       : `Le compte responsable ${accesClient.email} a été préparé, mais aucune invitation n’a été confirmée. Le client ne peut pas encore activer son accès.`}
                 </div>
               )}
@@ -826,6 +827,27 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     />
                   </label>
                 </div>
+                {!vercelApplicable && (
+                  <label className={styles.champLabel} htmlFor="adresse-site-client">
+                    Adresse HTTPS du portail client avec authentification
+                    <input
+                      id="adresse-site-client"
+                      type="url"
+                      inputMode="url"
+                      autoComplete="url"
+                      required
+                      pattern="https://.+"
+                      title="Saisissez une adresse publique commençant par https://."
+                      value={siteUrl}
+                      onChange={(event) => setSiteUrl(event.target.value)}
+                      placeholder="https://exemple.com"
+                      aria-describedby="adresse-site-client-aide"
+                    />
+                    <small id="adresse-site-client-aide" className="muted">
+                      Le site doit répondre sur /auth/callback. Pour une application mobile, indiquez le portail web client relié à l’application, pas l’URL brute de son API.
+                    </small>
+                  </label>
+                )}
               </section>
 
               {/* Sélecteur de type de site */}
@@ -837,25 +859,57 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     <p>Le modèle de départ dépend du besoin du client.</p>
                   </div>
                 </div>
-                <div className={styles.grilleTypes} role="group" aria-labelledby="type-projet-label">
-                  {TYPES_INFOS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
-                      aria-pressed={siteType === item.id}
-                      aria-label={`${item.label}. ${item.desc}`}
-                      onClick={() => {
-                        setSiteType(item.id);
-                        if (item.id === "application") setDeployerSurVercel(false);
-                      }}>
-                      <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
-                      <div className={styles.carteTypeContenu}>
-                        <span className={styles.carteTypeNom}>{item.label}</span>
-                        <span className={styles.carteTypeDesc}>{item.desc}</span>
-                      </div>
-                    </button>
-                  ))}
+                <div className={styles.choixTypes}>
+                  <div className={styles.groupeTypes}>
+                    <h4 className={styles.groupeTypesTitre}>Projet web</h4>
+                    <p className={styles.groupeTypesDescription}>
+                      Site, plateforme ou API web : création GitHub et déploiement Vercel selon votre choix.
+                    </p>
+                    <div className={styles.grilleTypes} role="group" aria-label="Types de projets web">
+                      {TYPES_INFOS.filter((item) => item.id !== "application").map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
+                          aria-pressed={siteType === item.id}
+                          aria-label={`${item.label}. ${item.desc}`}
+                          onClick={() => setSiteType(item.id)}>
+                          <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
+                          <span className={styles.carteTypeContenu}>
+                            <span className={styles.carteTypeNom}>{item.label}</span>
+                            <span className={styles.carteTypeDesc}>{item.desc}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className={styles.groupeTypesMobile}>
+                    <div>
+                      <h4 className={styles.groupeTypesTitre}>Application mobile</h4>
+                      <p className={styles.groupeTypesDescription}>
+                        Un projet Android ou iOS distinct d’un site web ; il ne sera pas déployé sur Vercel.
+                      </p>
+                    </div>
+                    {TYPES_INFOS.filter((item) => item.id === "application").map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
+                        aria-pressed={siteType === item.id}
+                        aria-label={`${item.label}. ${item.desc}`}
+                        onClick={() => {
+                          setSiteType(item.id);
+                          setDeployerSurVercel(false);
+                        }}>
+                        <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
+                        <span className={styles.carteTypeContenu}>
+                          <span className={styles.carteTypeNom}>{item.label}</span>
+                          <span className={styles.carteTypeDesc}>{item.desc}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </section>
 
@@ -865,7 +919,11 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     <span className={styles.sectionEtape}>04</span>
                     <div>
                       <h3 id="langage-mobile-titre">Langage de l’application</h3>
-                      <p>Le choix sera noté dans le dépôt. Le code de démarrage natif n’est pas encore généré.</p>
+                      <p>
+                        {creerDepotGithub
+                          ? "Le choix sera noté dans le dépôt. Le code de démarrage natif n’est pas encore généré."
+                          : "Le langage sera noté dans le dossier client. Le code de démarrage natif n’est pas encore généré."}
+                      </p>
                     </div>
                   </div>
                   <label className={styles.champLabel} htmlFor="langage-application">
@@ -894,7 +952,9 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     </label>
                   )}
                   <p className={styles.noteLangage}>
-                    Le dépôt GitHub est créé automatiquement. Flutter, Kotlin, Swift et les autres langages sont enregistrés comme choix de projet ; le modèle de code spécifique reste à initialiser.
+                    {creerDepotGithub
+                      ? "Un dépôt GitHub privé sera créé. Flutter, Kotlin, Swift et les autres langages sont enregistrés comme choix de projet ; le modèle de code spécifique reste à initialiser."
+                      : "Aucun dépôt GitHub ne sera créé. Le langage est conservé dans le dossier client ; Flutter, Kotlin, Swift et les autres modèles de code restent à initialiser."}
                   </p>
                 </section>
               )}

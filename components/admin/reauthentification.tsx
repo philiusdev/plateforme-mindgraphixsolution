@@ -54,6 +54,11 @@ export async function demanderCreationCodeSecurite(): Promise<string | null> {
   return typeof resultat === "string" ? resultat : null;
 }
 
+export async function demanderPhraseSecurite(): Promise<string | null> {
+  const resultat = demandeurPhraseActif ? await demandeurPhraseActif("saisir") : null;
+  return typeof resultat === "string" ? resultat : null;
+}
+
 export async function demanderReinitialisationPhraseSecurite(): Promise<string | null> {
   const resultat = demandeurPhraseActif ? await demandeurPhraseActif("reinitialiser") : null;
   return typeof resultat === "string" ? resultat : null;

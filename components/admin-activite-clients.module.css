@@ -113,9 +113,20 @@
   white-space: normal;
 }
 
+.tableau {
+  max-height: min(62dvh, 640px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 @media (max-width: 640px) {
   .controles {
     width: 100%;
+  }
+
+  .tableau {
+    max-height: 56dvh;
   }
 
   .rechercheBoutique {

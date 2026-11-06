@@ -36,7 +36,7 @@ test("le provisionnement déclenche l’automatisation serveur uniquement à la 
   assert.match(routeProvision, /creerProjet/);
   assert.match(routeProvision, /configurationPrete/);
   assert.match(interfaceProvision, /create_github: creerDepotGithub/);
-  assert.match(interfaceProvision, /deploy_vercel: deployerSurVercel/);
+  assert.match(interfaceProvision, /deploy_vercel: vercelApplicable/);
   assert.match(interfaceProvision, /data\.deploiement/);
   assert.match(routeProvision, /adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
   assert.doesNotMatch(interfaceProvision, /fetch\("\/api\/admin\/sites\/deploy"/);
@@ -58,6 +58,8 @@ test("les applications mobiles créent un dépôt GitHub sans déploiement Verce
   assert.match(routeProvision, /deployerVercel: deploiementVercelDemande/);
   assert.match(interfaceProvision, /disabled=\{siteType === "application" \|\| !creerDepotGithub\}/);
   assert.match(interfaceProvision, /Le code de démarrage natif n’est pas encore généré/);
+  assert.match(interfaceProvision, /Un dépôt GitHub privé sera créé/);
+  assert.match(interfaceProvision, /Aucun dépôt GitHub ne sera créé/);
   assert.match(routeDeploy, /description: descriptionDepot\(entrees\)/);
   assert.match(routeDeploy, /vercel_project: null/);
   assert.match(routeDeploy, /templates\/expo-generic\/mobile\/app\.config\.ts/);
@@ -72,7 +74,7 @@ test("les choix de type gardent leur apparence, et la fenêtre sort des calques 
   assert.match(stylesProvision, /z-index:\s*1200/);
   assert.match(interfaceProvision, /Application Android ou iOS/);
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
-  assert.match(interfaceProvision, /if \(item\.id === "application"\) setDeployerSurVercel\(false\)/);
+  assert.match(interfaceProvision, /setSiteType\(item\.id\);\s*setDeployerSurVercel\(false\)/);
   assert.match(interfaceProvision, /Nouveau client et projet/);
 });
 
@@ -84,7 +86,7 @@ test("les accès requis sont vérifiés avant de créer un client", () => {
   assert.notEqual(creation, -1);
   assert.ok(Math.max(verification, verificationGithub) < creation);
   assert.match(routeDeploy, /Le jeton Vercel ne donne pas accès au compte/);
-  assert.match(routeProvision, /if \(!automatisationDemandee && !input\.url\)/);
+  assert.match(routeProvision, /if \(!deploiementVercelDemande && !input\.url\)/);
   assert.match(routeProvision, /deploiementVercelDemande && !adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
 });
 
@@ -101,8 +103,16 @@ test("l’invitation sans URL attend le déploiement Vercel quand il est demand�
 test("le callback central transmet les liens d’invitation et de confirmation au site", () => {
   assert.match(routeSiteCallback, /value === "magiclink" \|\| value === "invite" \|\| value === "signup"/);
   assert.match(routeSiteCallback, /destination\.searchParams\.set\("token_hash", tokenHash\)/);
-  assert.match(routeSiteCallback, /destination\.searchParams\.set\("next", "\/espace-client"\)/);
-  assert.doesNotMatch(routeSiteCallback, /searchParams\.set\("next", "\/admin"\)/);
+  assert.match(routeSiteCallback, /destination\.searchParams\.set\("next", "\/admin"\)/);
+});
+
+test("un responsable déjà inscrit reçoit un lien de connexion vers le site créé", () => {
+  assert.match(routeDeploy, /auth-email-start/);
+  assert.match(routeDeploy, /envoyerLienConnexionClient\(config, entrees\.admin_email, entrees\.site_id\)/);
+  assert.match(routeDeploy, /Le lien de connexion n’a pas pu être envoyé/);
+  assert.match(routeProvision, /inviterResponsable: invitationDifferee \|\| \(existingAccount && deploiementVercelDemande\)/);
+  assert.match(routeProvision, /existingAccount && userId && input\.url && !deploiementVercelDemande/);
+  assert.match(routeProvision, /admin\.auth\.resend\(\{[\s\S]{0,500}type: "signup"/);
 });
 
 test("l’interface distingue les ressources créées du statut de déploiement confirmé", () => {
@@ -166,7 +176,9 @@ test("l’interface ne présente pas un compte client non invité comme prêt à
   assert.match(interfaceProvision, /accesClient\.invitation_sent/);
   assert.match(interfaceProvision, /accesClient\.existing_account/);
   assert.match(interfaceProvision, /aucune invitation n’a été confirmée[\s\S]{0,100}ne peut pas encore activer son accès/i);
-  assert.match(interfaceProvision, /role=\{!accesClient\.invitation_sent && !accesClient\.existing_account \? "alert" : "status"\}/);
+  assert.match(interfaceProvision, /role=\{!accesClient\.invitation_sent \? "alert" : "status"\}/);
+  assert.match(interfaceProvision, /!vercelApplicable[\s\S]{0,600}required[\s\S]{0,300}pattern="https:\/\/\.\+"/);
+  assert.match(interfaceProvision, /portail web client relié à l’application/i);
 });
 
 test("le nettoyage d’un provisionnement échoué supprime les sites avant l’espace", () => {

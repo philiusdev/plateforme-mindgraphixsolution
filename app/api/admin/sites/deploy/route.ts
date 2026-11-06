@@ -386,6 +386,52 @@ export async function verifierConfigurationGithubProvisionnement(config: Configu
   await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
 }
 
+type ConfigurationAuthPrete = Pick<Configuration, "supabaseUrl" | "supabaseAnonKey"> & {
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+};
+
+export async function envoyerLienConnexionClient(
+  config: ConfigurationAuthPrete,
+  email: string,
+  siteId: string,
+): Promise<boolean> {
+  const controleur = new AbortController();
+  const delai = setTimeout(() => controleur.abort(), 10_000);
+  try {
+    const url = new URL("/functions/v1/auth-email-start", config.supabaseUrl);
+    const reponse = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: config.supabaseAnonKey,
+        Authorization: `Bearer ${config.supabaseAnonKey}`,
+      },
+      body: JSON.stringify({
+        brand: "mgs",
+        siteId,
+        email,
+        emailRedirectTo: `${PLATEFORME_URL}/auth/site-callback?site_id=${encodeURIComponent(siteId)}`,
+      }),
+      signal: controleur.signal,
+      cache: "no-store",
+    });
+    const resultat = await reponse.json().catch(() => null);
+    if (!reponse.ok || resultat?.ok !== true) {
+      console.error("[mgs-project-deploy] Envoi du lien de connexion client refusé.", {
+        status: reponse.status,
+      });
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("[mgs-project-deploy] Envoi du lien de connexion client impossible.", error);
+    return false;
+  } finally {
+    clearTimeout(delai);
+  }
+}
+
 export type DisponibiliteNomProjet =
   | { disponible: true; nom: string; repo: string }
   | { disponible: false; nom: string; repo: string; suggestions: string[]; message: string };
@@ -964,6 +1010,11 @@ export async function creerProjet(
           });
           invitationError = confirmation.error;
           invitationSent = !confirmation.error;
+        } else if (compte.user?.email_confirmed_at) {
+          invitationSent = await envoyerLienConnexionClient(config, entrees.admin_email, entrees.site_id);
+          if (!invitationSent) {
+            invitationError = { message: "Le lien de connexion n’a pas pu être envoyé." };
+          }
         }
       } else {
         const invitation = await admin.auth.admin.inviteUserByEmail(entrees.admin_email, { redirectTo });

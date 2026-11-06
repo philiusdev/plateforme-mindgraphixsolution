@@ -176,9 +176,11 @@ export async function POST(request: Request) {
       }, { status: 503 });
     }
   } else if (action === "archiver" && site.url) {
-    return NextResponse.json({
-      error: "Ce site a une adresse publique mais aucun projet Vercel relié. Reliez son projet avant de le désactiver.",
-    }, { status: 409 });
+    // Un site ancien peut avoir une adresse publique sans projet Vercel relié.
+    // On l'archive tout de même : il quitte les sites actifs et la plateforme
+    // cesse de le servir. La protection de l'hébergement externe, elle, ne peut
+    // pas être confirmée ici, et `public_access_disabled` restera faux.
+    console.warn("[mgs-admin-sites] Archivage sans projet Vercel relié.", site.id);
   }
 
   if (action === "restaurer" && site.archive_vercel_protection_saved) {

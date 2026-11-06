@@ -18,7 +18,13 @@ import { urlHttpExterne } from "@/lib/http-url";
 
 import { ChargementConsole, Spinner } from "@/components/ui";
 import styles from "./editeur-code.module.css";
-import { fetchAvecReauthentification } from "./reauthentification";
+import {
+  demanderCreationCodeSecurite,
+  demanderPhraseSecurite,
+  demanderReauthentification,
+  encoderPhraseSecurite,
+  fetchAvecReauthentification,
+} from "./reauthentification";
 
 /**
  * Editeur de source integre a la fiche d'un site.
@@ -349,7 +355,10 @@ export function EditeurCode({
   const [instructionIA, setInstructionIA] = useState("");
   const [generationIA, setGenerationIA] = useState(false);
   const [propositionIA, setPropositionIA] = useState<PropositionIA | null>(null);
-  const [sombre] = useState(() =>
+  const [accesEcriturePret, setAccesEcriturePret] = useState(!canEdit && !canMerge);
+  const [preparationAccesEcriture, setPreparationAccesEcriture] = useState(canEdit || canMerge);
+  const [erreurAccesEcriture, setErreurAccesEcriture] = useState<string | null>(null);
+  const [themeSombre, setThemeSombre] = useState(() =>
     typeof document === "undefined" ? true : document.documentElement.dataset.theme !== "light",
   );
   const [version, setVersion] = useState(0);
@@ -366,6 +375,62 @@ export function EditeurCode({
   const focusAvantOuvertureRef = useRef<HTMLElement | null>(null);
   const ouverturesFichierRef = useRef(new Map<string, AbortController>());
   const generationBrancheRef = useRef(0);
+  const phraseSecuriteRef = useRef<string | null>(null);
+
+  const preparerAccesEcriture = useCallback(async () => {
+    phraseSecuriteRef.current = null;
+    try {
+      const statutReponse = await fetch("/api/admin/security-phrase", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      setPreparationAccesEcriture(true);
+      setErreurAccesEcriture(null);
+      setAccesEcriturePret(false);
+      const statut = await lireJson<{ personalConfigured?: boolean }>(statutReponse);
+      if (!statutReponse.ok || !("personalConfigured" in statut) || typeof statut.personalConfigured !== "boolean") {
+        throw new Error(messageErreur(statut, "Le statut du code de sécurité ne peut pas être vérifié."));
+      }
+
+      let phrase: string | null;
+      if (statut.personalConfigured) {
+        phrase = await demanderPhraseSecurite();
+      } else {
+        const confirme = await demanderReauthentification();
+        if (!confirme) throw new Error("Confirmez votre identité pour configurer le code de sécurité de l’éditeur.");
+        phrase = await demanderCreationCodeSecurite();
+        if (phrase) {
+          const configuration = await fetch("/api/admin/security-phrase", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phrase }),
+          });
+          if (!configuration.ok) {
+            const resultat = await lireJson<unknown>(configuration);
+            throw new Error(messageErreur(resultat, "Le code de sécurité de l’éditeur n’a pas pu être configuré."));
+          }
+        }
+      }
+      if (!phrase) throw new Error("Le code de sécurité est requis pour utiliser les actions d’écriture de l’éditeur.");
+      phraseSecuriteRef.current = phrase;
+      setAccesEcriturePret(true);
+    } catch (cause) {
+      setErreurAccesEcriture(cause instanceof Error ? cause.message : "L’accès en écriture à l’éditeur n’a pas pu être préparé.");
+    } finally {
+      setPreparationAccesEcriture(false);
+    }
+  }, []);
+
+  const fetchEditeurSecurise = useCallback((entree: string | URL, init?: RequestInit) => {
+    const phrase = phraseSecuriteRef.current;
+    if (!phrase) {
+      return Promise.reject(new Error("Ouvrez l’éditeur et confirmez une fois votre code de sécurité avant d’écrire."));
+    }
+    const headers = new Headers(init?.headers);
+    headers.set("x-admin-security-phrase", encoderPhraseSecurite(phrase));
+    return fetchAvecReauthentification(entree, { ...init, headers });
+  }, []);
 
   function annulerOuverturesFichier() {
     generationBrancheRef.current += 1;
@@ -455,6 +520,24 @@ export function EditeurCode({
       if (focusAvantOuvertureRef.current?.isConnected) focusAvantOuvertureRef.current.focus();
     };
   }, [dialogueNouveauFichier, onClose, paletteOuverte, portailDisponible]);
+
+  useEffect(() => {
+    if (!portailDisponible || (!canEdit && !canMerge)) return;
+    const timer = window.setTimeout(() => void preparerAccesEcriture(), 0);
+    return () => {
+      window.clearTimeout(timer);
+      phraseSecuriteRef.current = null;
+    };
+  }, [canEdit, canMerge, portailDisponible, preparerAccesEcriture]);
+
+  useEffect(() => {
+    const racine = document.documentElement;
+    const actualiserTheme = () => setThemeSombre(racine.dataset.theme !== "light");
+    const observateur = new MutationObserver(actualiserTheme);
+    observateur.observe(racine, { attributes: true, attributeFilter: ["data-theme"] });
+    actualiserTheme();
+    return () => observateur.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!paletteOuverte) return;
@@ -575,7 +658,14 @@ export function EditeurCode({
             return;
           }
         }
-        if (!response.ok) throw new Error(messageErreur(payload, "Ce chemin du dépôt est indisponible."));
+        if (!response.ok) {
+          if (response.status === 404 && chemin === RACINE_DEPLOYEE && !repliRacine) {
+            setRepliRacine(true);
+            setChemin("");
+            return;
+          }
+          throw new Error(messageErreur(payload, "Ce chemin du dépôt est indisponible."));
+        }
         if (controleur.signal.aborted) return;
         const donnees = payload as ContenuDepot;
         setContenu(donnees);
@@ -586,12 +676,6 @@ export function EditeurCode({
         setRechercheFichiers("");
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        if (chemin === RACINE_DEPLOYEE && !repliRacine) {
-          // Un depot sans `templates/next-generic` : on revient a la racine.
-          setRepliRacine(true);
-          setChemin("");
-          return;
-        }
         setErreur(cause instanceof Error ? cause.message : "Ce chemin du dépôt est indisponible.");
       } finally {
         if (!controleur.signal.aborted) setChargement(false);
@@ -701,7 +785,7 @@ export function EditeurCode({
   const surBranchePrincipale = Boolean(
     branche && branche === integrations?.github.repository?.default_branch,
   );
-  const peutModifier = canEdit && Boolean(branche) && !surBranchePrincipale;
+  const peutModifier = canEdit && accesEcriturePret && Boolean(branche) && !surBranchePrincipale;
   const depotGitHub = integrations?.github.repository;
   const pullRequestBranche = depotGitHub?.pull_requests.find(
     (pull) => pull.head_branch === branche &&
@@ -873,14 +957,14 @@ export function EditeurCode({
   }
 
   async function creerBranche() {
-    if (!canEdit || creationBranche) return;
+    if (!canEdit || !accesEcriturePret || creationBranche) return;
     if (modifie && !window.confirm("Créer une branche et fermer les fichiers modifiés sans les enregistrer ?")) return;
     annulerOuverturesFichier();
     setCreationBranche(true);
     setErreur(null);
     setSucces(null);
     try {
-      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -924,7 +1008,7 @@ export function EditeurCode({
     setSucces(null);
     try {
       const contenuEnregistre = fichierOuvert.content;
-      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "PUT",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -987,7 +1071,7 @@ export function EditeurCode({
     setErreur(null);
     setSucces(null);
     try {
-      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1168,7 +1252,7 @@ export function EditeurCode({
   });
 
   async function creerPullRequest() {
-    if (!branche || creationPr || fusionPr || surBranchePrincipale || pullRequestBranche) return;
+    if (!peutModifier || !branche || creationPr || fusionPr || surBranchePrincipale || pullRequestBranche) return;
     const titre = window.prompt(
       "Titre de la pull request",
       `MGS · ${site.name} · ${branche.split("/").pop() ?? "développement"}`,
@@ -1178,7 +1262,7 @@ export function EditeurCode({
     setErreur(null);
     setSucces(null);
     try {
-      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1206,7 +1290,7 @@ export function EditeurCode({
   }
 
   async function fusionnerPullRequest() {
-    if (!branche || !canMerge || !pullRequestBranche || fusionPr || surBranchePrincipale) return;
+    if (!accesEcriturePret || !branche || !canMerge || !pullRequestBranche || fusionPr || surBranchePrincipale) return;
     if (modifie) {
       setErreur("Enregistrez ou fermez vos modifications locales avant de fusionner la pull request.");
       return;
@@ -1235,7 +1319,7 @@ export function EditeurCode({
     setErreur(null);
     setSucces(null);
     try {
-      const response = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1522,7 +1606,7 @@ export function EditeurCode({
 
   return createPortal(
     <div className={styles.voile} role="dialog" aria-modal="true" aria-labelledby="editeur-code-titre">
-      <div className={styles.boite} ref={boite} tabIndex={-1}>
+      <div className={styles.boite} data-theme={themeSombre ? "dark" : "light"} ref={boite} tabIndex={-1}>
         <header className={styles.entete}>
           <div className={styles.titre}>
             <h2 id="editeur-code-titre">Développement · {site.name}</h2>
@@ -1559,8 +1643,11 @@ export function EditeurCode({
             </select>
           </label>
           {canEdit && (
-            <button type="button" onClick={() => void creerBranche()} disabled={creationBranche}>
-              {creationBranche ? "Création…" : "Nouvelle branche"}
+            <button
+              type="button"
+              onClick={() => void creerBranche()}
+              disabled={creationBranche || !accesEcriturePret}>
+              {creationBranche ? "Création…" : preparationAccesEcriture ? "Autorisation…" : "Nouvelle branche"}
             </button>
           )}
           {peutModifier && !pullRequestBranche && (
@@ -1573,7 +1660,7 @@ export function EditeurCode({
               type="button"
               onClick={() => void fusionnerPullRequest()}
               disabled={
-                fusionPr || creationPr || modifie || pullRequestBranche.draft || !pullRequestBranche.head_sha
+                !accesEcriturePret || fusionPr || creationPr || modifie || pullRequestBranche.draft || !pullRequestBranche.head_sha
               }
               title={pullRequestBranche.draft
                 ? "Publiez cette pull request brouillon sur GitHub avant de la fusionner."
@@ -1606,6 +1693,31 @@ export function EditeurCode({
                 : "Aucun aperçu Vercel détecté pour cette branche"}
           </span>
         </div>
+
+        {(canEdit || canMerge) && !accesEcriturePret && (
+          <div className={styles.messages}>
+            {erreurAccesEcriture ? (
+              <p className={styles.erreurPhrase} role="alert">
+                {erreurAccesEcriture}{" "}
+                <button
+                  type="button"
+                  disabled={preparationAccesEcriture}
+                  onClick={() => {
+                    setPreparationAccesEcriture(true);
+                    void preparerAccesEcriture();
+                  }}>
+                  {preparationAccesEcriture ? "Vérification…" : "Réessayer"}
+                </button>
+              </p>
+            ) : (
+              <p className={styles.messagePhrase} role="status">
+                {preparationAccesEcriture
+                  ? "Confirmez votre code une fois pour cette session de l’éditeur. Il ne sera pas redemandé pour chaque action."
+                  : "Les actions d’écriture sont verrouillées jusqu’à la confirmation du code."}
+              </p>
+            )}
+          </div>
+        )}
 
         <p className={styles.guideDeveloppement}>
           <strong>Flux de travail :</strong> la branche principale est en lecture seule. Créez une branche MGS, modifiez puis enregistrez pour pousser un commit sur GitHub. Si Vercel est relié au dépôt, il lance alors un aperçu — pas de compilation locale ni de mise à jour à chaque frappe. Quand il est prêt, ouvrez une pull request pour proposer la mise en production ; la fusion reste manuelle.
@@ -1971,7 +2083,7 @@ export function EditeurCode({
                     className={styles.codeMirror}
                     value={fichierOuvert.content}
                     height="100%"
-                    theme={sombre ? oneDark : "light"}
+                    theme={themeSombre ? oneDark : "light"}
                     extensions={extensions}
                     editable={peutModifier && fichierOuvert.secretsMasked === 0}
                     onChange={(value) => setOnglets((actuels) => actuels.map((onglet) =>

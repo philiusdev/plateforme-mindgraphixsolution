@@ -1,0 +1,163 @@
+/**
+ * Le vocabulaire partage des integrations d'un site.
+ *
+ * ---------------------------------------------------------------------------
+ * POURQUOI CE FICHIER
+ * ---------------------------------------------------------------------------
+ * L'onglet Developpement et la fiche d'un site lisent la meme route
+ * (`/api/admin/sites/integrations`) et doivent nommer les memes etats de la
+ * meme facon. Deux copies de `statutLisible()` auraient fini par dire
+ * « En cours » d'un cote et « BUILDING » de l'autre. Les types et les
+ * traducteurs vivent donc ici, et les deux ecrans les importent.
+ */
+
+import type { Ton } from "@/components/ui";
+
+export type Deployment = {
+  id: string;
+  url: string;
+  status: string;
+  target: string | null;
+  created_at: number | null;
+  commit: string | null;
+  branch: string | null;
+};
+
+export type EvenementVercel = {
+  event_id: string;
+  event_type: string;
+  deployment_id: string;
+  status: string;
+  target: string | null;
+  created_at: string;
+};
+
+export type BrancheGitHub = { name: string; commit: string | null };
+
+export type CommitGitHub = {
+  sha: string;
+  message: string;
+  url: string;
+  committed_at: string | null;
+};
+
+export type PullRequestGitHub = {
+  number: number;
+  title: string;
+  url: string;
+  draft: boolean;
+  head_branch: string;
+  base_branch: string;
+  head_sha: string | null;
+};
+
+export type SupabaseCounts = {
+  tickets: number | null;
+  requests: number | null;
+  leads: number | null;
+  deployments: number | null;
+  credentials: number | null;
+};
+
+export type SupabaseEtat = {
+  configured: boolean;
+  shared: boolean;
+  project: { url: string; ref: string | null } | null;
+  latency_ms: number | null;
+  error: string | null;
+  counts: SupabaseCounts | null;
+};
+
+export type Integrations = {
+  site: { id: string; name: string };
+  github: {
+    repository: {
+      name: string;
+      url: string;
+      default_branch: string | null;
+      branches: BrancheGitHub[];
+      commits: CommitGitHub[];
+      pull_requests: PullRequestGitHub[];
+    } | null;
+    error: string | null;
+  };
+  vercel: {
+    deployments: Deployment[];
+    error: string | null;
+    history?: EvenementVercel[];
+    history_error?: string | null;
+  };
+  supabase: SupabaseEtat;
+};
+
+const FORMAT_DATE_HEURE = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+/** Vercel date ses deploiements en millisecondes, le reste en ISO. */
+export function dateDeploiement(timestamp: number | null): string {
+  if (!timestamp || !Number.isFinite(timestamp)) return "Date inconnue";
+  return FORMAT_DATE_HEURE.format(timestamp);
+}
+
+export function dateIso(valeur: string | null): string {
+  if (!valeur) return "Date inconnue";
+  const date = new Date(valeur);
+  if (!Number.isFinite(date.getTime())) return "Date inconnue";
+  return FORMAT_DATE_HEURE.format(date);
+}
+
+export function latence(valeur: number | null): string {
+  if (typeof valeur !== "number" || !Number.isFinite(valeur)) return "—";
+  return `${new Intl.NumberFormat("fr-FR").format(valeur)} ms`;
+}
+
+export function statutLisible(status: string): string {
+  const statuts: Record<string, string> = {
+    BUILDING: "En cours",
+    QUEUED: "En attente",
+    INITIALIZING: "Initialisation",
+    READY: "Prêt",
+    ERROR: "Échec",
+    CANCELED: "Annulé",
+  };
+  return statuts[status.toUpperCase()] ?? status;
+}
+
+export function tonDeploiement(status: string): Ton {
+  switch (status.toUpperCase()) {
+    case "READY":
+      return "vert";
+    case "ERROR":
+    case "CANCELED":
+      return "rouge";
+    case "BUILDING":
+    case "QUEUED":
+    case "INITIALIZING":
+      return "orange";
+    default:
+      return "neutre";
+  }
+}
+
+export function tonSupabase(etat: SupabaseEtat | null | undefined, erreur: string | null): Ton {
+  if (erreur) return "rouge";
+  if (!etat) return "neutre";
+  if (etat.error) return "orange";
+  return etat.configured ? "vert" : "neutre";
+}
+
+export function libelleSupabase(etat: SupabaseEtat | null | undefined, erreur: string | null): string {
+  if (erreur) return "Indisponible";
+  if (!etat) return "Inconnu";
+  if (etat.error) return "Partiel";
+  return etat.configured ? "Connecté" : "Non configuré";
+}
+
+/** L'adresse du tableau de bord Supabase, quand la reference du projet est connue. */
+export function tableauDeBordSupabase(etat: SupabaseEtat | null | undefined): string | null {
+  return etat?.project?.ref
+    ? `https://supabase.com/dashboard/project/${etat.project.ref}`
+    : null;
+}
