@@ -17,6 +17,8 @@ type CodeSegmenteProps = {
   masque?: boolean;
   /** Libelle visible au-dessus des cases. */
   legende?: string;
+  /** Style de rendu compact pour le terminal de confirmation. */
+  variante?: "standard" | "matrix";
   /**
    * Nom accessible quand il n'y a pas de legende visible. Dans tous les cas,
    * l'ecran lecteur annonce ce libelle, jamais les puces affichees.
@@ -48,6 +50,7 @@ export function CodeSegmente({
   numerique = false,
   masque = false,
   legende,
+  variante = "standard",
   label,
   aideId,
   autoComplete = "one-time-code",
@@ -93,7 +96,7 @@ export function CodeSegmente({
   });
 
   return (
-    <label className={styles.champ} data-desactive={desactive || undefined}>
+    <label className={styles.champ} data-desactive={desactive || undefined} data-variante={variante}>
       {legende ? <span className={styles.legende}>{legende}</span> : null}
       <span className={styles.cases}>{cases}</span>
       <input

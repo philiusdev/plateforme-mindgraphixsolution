@@ -68,6 +68,23 @@ test("le code personnel utilise le même terminal à la connexion et pour les ac
   assert.match(stylesCases, /@keyframes code-case-pulse/);
 });
 
+test("la demande du code confidentiel reprend le design Matrix compact de la référence", async () => {
+  const dialogue = await lire("../components/admin/reauthentification.tsx");
+  const styles = await lire("../components/admin/reauthentification.module.css");
+  const stylesCases = await lire("../components/admin/code-segmente.module.css");
+  const matrice = await lire("../components/admin/security-matrix.tsx");
+
+  assert.match(dialogue, /<SecurityMatrix inline \/>/);
+  assert.match(dialogue, /data-mode=\{mode\}/);
+  assert.match(dialogue, /mode !== "saisir" && <p className=\{styles\.texte\}/);
+  assert.match(dialogue, /variante=\{mode === "saisir" \? "matrix" : "standard"\}/);
+  assert.match(dialogue, /masque=\{mode === "saisir" \|\| !codeVisible\}/);
+  assert.match(styles, /\.overlay\[data-mode="saisir"\]::before/);
+  assert.match(styles, /\.boite\[data-mode="saisir"\] \.actionsCompactes button/);
+  assert.match(stylesCases, /\.champ\[data-variante="matrix"\] \.cases > span/);
+  assert.match(matrice, /if \(inline\) return <MatrixBackground \/>/);
+});
+
 test("chaque administrateur conserve une empreinte personnelle et peut la réinitialiser par e-mail", async () => {
   const route = await lire("../app/api/admin/security-phrase/route.ts");
   assert.match(route, /export async function GET/);
