@@ -1,6 +1,8 @@
 import Image from "next/image";
 import type { ReactElement } from "react";
 
+import { SecurityMatrix } from "@/components/admin/security-matrix";
+
 export type ChargementConsoleProps = {
   titre?: string;
   description?: string;
@@ -27,6 +29,7 @@ export function ChargementConsole({
       role="status"
       aria-live="polite"
       aria-atomic="true">
+      {variante === "plein" ? <SecurityMatrix inline /> : null}
       <div className="ui-chargement-marque" aria-hidden="true">
         <span className="ui-chargement-orbite ui-chargement-orbite--externe">
           <span />
