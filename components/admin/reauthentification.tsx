@@ -451,6 +451,11 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               : "Saisissez votre code personnel de 8 caractères. Le code maître de Philippe est accepté uniquement après confirmation par e-mail pour une action critique."}
         </p>}
         <div className={`${styles.ecranSecurite} ${mode === "saisir" ? styles.ecranCompact : ""}`}>
+          {mode === "saisir" && (
+            <span className={styles.compteurCompact} aria-live="polite">
+              {phrase.length}<span>/8</span>
+            </span>
+          )}
           {mode !== "saisir" && <div className={styles.ecranEntete}>
             <span className={styles.terminalTitre}>
               <span className={styles.terminalLed} aria-hidden="true" />
