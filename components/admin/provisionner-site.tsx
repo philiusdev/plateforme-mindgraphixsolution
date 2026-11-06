@@ -54,11 +54,16 @@ type Props = {
   confirmer: (demande: DemandeConfirmation) => void;
 };
 
-const TYPES_INFOS: { id: TypeSite; label: string; desc: string }[] = [
-  { id: "vitrine", label: "Site vitrine", desc: "Marque, services, portfolio." },
-  { id: "boutique", label: "Boutique en ligne", desc: "Catalogue et paiement à configurer." },
-  { id: "custom", label: "Plateforme sur mesure", desc: "Outil métier, espace client, API." },
-  { id: "application", label: "Application mobile", desc: "Android ou iOS, hors Vercel." },
+const TYPES_INFOS: { id: TypeSite; label: string; categorie: string; desc: string }[] = [
+  { id: "vitrine", label: "Site vitrine", categorie: "Présentation", desc: "Marque, services ou portfolio." },
+  { id: "boutique", label: "Boutique en ligne", categorie: "E-commerce", desc: "Catalogue et paiement à configurer." },
+  { id: "custom", label: "Plateforme sur mesure", categorie: "Sur mesure", desc: "Outil métier, espace client ou API." },
+  { id: "application", label: "Application mobile", categorie: "iOS · Android", desc: "Projet natif, hors déploiement Vercel." },
+];
+
+const GROUPES_TYPES: { id: string; label: string; types: TypeSite[] }[] = [
+  { id: "web", label: "Sites web", types: ["vitrine", "boutique", "custom"] },
+  { id: "mobile", label: "Application mobile", types: ["application"] },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -451,7 +456,6 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
 
   if (!formulaireOuvert || typeof document === "undefined") return null;
 
-  const libelleType = TYPES_INFOS.find((item) => item.id === siteType)?.label ?? "Projet";
   const sousTitreEntete = credential
     ? statutAffiche === "ready"
       ? "Espace client, dépôt et déploiement prêts."
@@ -743,36 +747,49 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               <section className={styles.section}>
                 <div className={styles.sectionTete}>
                   <h3>Type de projet</h3>
-                  <p>Le socle web inclut le connecteur client ; les fonctions métier restent à développer.</p>
+                  <p>Choisissez le format de départ.</p>
                 </div>
-                <div className={styles.types} role="group" aria-label="Type de projet">
-                  {TYPES_INFOS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`${styles.type} ${siteType === item.id ? styles.typeActif : ""}`}
-                      aria-pressed={siteType === item.id}
-                      onClick={() => {
-                        setSiteType(item.id);
-                        if (item.id === "application") setDeployerSurVercel(false);
-                      }}>
-                      <span className={styles.typeIcone} aria-hidden="true"><IconeType id={item.id} /></span>
-                      <span className={styles.typeTexte}>
-                        <span className={styles.typeNom}>{item.label}</span>
-                        <span className={styles.typeDesc}>{item.desc}</span>
-                      </span>
-                      <span className={styles.typeCase} aria-hidden="true">
-                        {siteType === item.id && (
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                            <path d="M20 6L9 17l-5-5" />
-                          </svg>
-                        )}
-                      </span>
-                    </button>
+                <div className={styles.groupesTypes}>
+                  {GROUPES_TYPES.map((groupe) => (
+                    <section className={styles.groupeTypes} aria-labelledby={`types-${groupe.id}-titre`} key={groupe.id}>
+                      <h4 className={styles.groupeTypesTitre} id={`types-${groupe.id}-titre`}>{groupe.label}</h4>
+                      <div
+                        className={styles.types}
+                        role="group"
+                        aria-label={groupe.id === "web" ? "Types de sites web" : "Types d’applications mobiles"}>
+                        {TYPES_INFOS.filter((item) => groupe.types.includes(item.id)).map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`${styles.type} ${siteType === item.id ? styles.typeActif : ""}`}
+                            aria-pressed={siteType === item.id}
+                            onClick={() => {
+                              setSiteType(item.id);
+                              if (item.id === "application") setDeployerSurVercel(false);
+                            }}>
+                            <span className={styles.typeIcone} aria-hidden="true"><IconeType id={item.id} /></span>
+                            <span className={styles.typeTexte}>
+                              <span className={styles.typeCategorie}>{item.categorie}</span>
+                              <span className={styles.typeNom}>{item.label}</span>
+                              <span className={styles.typeDesc}>{item.desc}</span>
+                            </span>
+                            <span className={styles.typeCase} aria-hidden="true">
+                              {siteType === item.id && (
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                                  <path d="M20 6L9 17l-5-5" />
+                                </svg>
+                              )}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
                   ))}
                 </div>
                 <p className={styles.aide}>
-                  {libelleType}. L’application mobile n’est pas déployée sur Vercel.
+                  {siteType === "application"
+                    ? "Le code natif est à initialiser après la création."
+                    : "Les sites web partagent le même socle ; les fonctions métier restent à configurer."}
                 </p>
               </section>
 
