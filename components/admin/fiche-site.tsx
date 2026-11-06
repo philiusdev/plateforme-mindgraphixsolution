@@ -2,15 +2,26 @@
 
 import { useEffect, useState } from "react";
 
-import { Drawer, EtatVide, Squelette } from "@/components/ui";
+import { Badge, Drawer, EtatVide, Squelette } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { displayDate } from "./affichage";
+import { displayDate, nombre } from "./affichage";
 import type { Site, Tab } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { EditeurCode } from "./editeur-code";
+import {
+  dateDeploiement,
+  dateIso,
+  latence,
+  libelleSupabase,
+  statutLisible,
+  tableauDeBordSupabase,
+  tonDeploiement,
+  tonSupabase,
+  type Integrations,
+} from "./integrations";
 import styles from "./fiche-site.module.css";
 
 type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "technical" | "development";
@@ -104,6 +115,10 @@ export function FicheSite({
   const [erreur, setErreur] = useState<string | null>(null);
   const [tentative, setTentative] = useState(0);
   const [editeurOuvert, setEditeurOuvert] = useState(false);
+  const [integrations, setIntegrations] = useState<Integrations | null>(null);
+  const [chargementIntegrations, setChargementIntegrations] = useState(false);
+  const [erreurIntegrations, setErreurIntegrations] = useState<string | null>(null);
+  const [tentativeIntegrations, setTentativeIntegrations] = useState(0);
 
   useEffect(() => {
     if (!site) return;
@@ -135,6 +150,50 @@ export function FicheSite({
     return () => controller.abort();
   }, [site, tentative]);
 
+  /*
+   * Les integrations vivent sur leur propre route et ne sont lues qu'a
+   * l'ouverture de la section Developpement : la fiche s'affiche vite, et
+   * GitHub, Vercel et Supabase ne sont interroges que si l'operateur les
+   * regarde. Le bouton Actualiser relance cette lecture sans recharger la
+   * fiche entiere.
+   */
+  useEffect(() => {
+    if (!site || section !== "development" || !donnees?.permissions.development) return;
+    const siteId = site.id;
+    const controller = new AbortController();
+
+    async function chargerIntegrations() {
+      setChargementIntegrations(true);
+      setErreurIntegrations(null);
+      setIntegrations(null);
+      try {
+        const response = await fetch(
+          `/api/admin/sites/integrations?site_id=${encodeURIComponent(siteId)}`,
+          { credentials: "same-origin", cache: "no-store", signal: controller.signal },
+        );
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(
+            payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+              ? payload.error
+              : "Les intégrations de ce site sont indisponibles.",
+          );
+        }
+        setIntegrations(payload as Integrations);
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setErreurIntegrations(
+          cause instanceof Error ? cause.message : "Les intégrations de ce site sont indisponibles.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setChargementIntegrations(false);
+      }
+    }
+
+    void chargerIntegrations();
+    return () => controller.abort();
+  }, [site, section, donnees?.permissions.development, tentativeIntegrations]);
+
   const detail = donnees?.site;
   const permissions = donnees?.permissions;
   const urlSite = urlHttpExterne(detail?.url);
@@ -152,11 +211,16 @@ export function FicheSite({
       : detail?.health.reachable === true
         ? "En ligne"
         : "Actif";
+  const depotGitHub = integrations?.github.repository ?? null;
+  const derniersDeploiements = integrations?.vercel.deployments?.slice(0, 3) ?? [];
+  const dernierDeploiementVercel = derniersDeploiements[0] ?? null;
+  const supabase = integrations?.supabase ?? null;
+  const tableauSupabase = tableauDeBordSupabase(supabase);
 
   return (
     <>
     <Drawer
-      open={Boolean(site)}
+      open={Boolean(site) && !editeurOuvert}
       title={site ? `Fiche du site · ${site.name}` : "Fiche du site"}
       description={site?.tenant?.name ?? "Espace client"}
       onClose={onClose}>
@@ -221,6 +285,18 @@ export function FicheSite({
               <div><dt>Santé mesurée</dt><dd>{detail.archived_at ? "Sonde suspendue pendant la désactivation" : etatSante(detail.health.reachable)}</dd></div>
               <div><dt>Dernière activité</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
+            {permissions?.development && detail.development?.github_repository && (
+              <section className={styles.panneauActions} aria-labelledby="fiche-acces-developpement">
+                <h4 id="fiche-acces-developpement">Code et développement</h4>
+                <p>Consultez les fichiers du dépôt et travaillez sur une branche de développement, sans modifier directement la production.</p>
+                <button
+                  className={styles.action}
+                  type="button"
+                  onClick={() => setEditeurOuvert(true)}>
+                  Ouvrir l’éditeur de code
+                </button>
+              </section>
+            )}
             <section className={styles.panneauActions} aria-labelledby="fiche-actions-site">
               <h4 id="fiche-actions-site">Archiver ou supprimer</h4>
               <p>
@@ -231,7 +307,6 @@ export function FicheSite({
                 <button
                   className={styles.action}
                   type="button"
-                  disabled={!detail.archived_at && Boolean(detail.url && !detail.development?.vercel_project_id)}
                   onClick={() => {
                     if (!site) return;
                     const action = detail.archived_at ? "restaurer" : "archiver";
@@ -415,16 +490,162 @@ export function FicheSite({
         {!chargement && !erreur && detail && section === "development" && (
           !permissions?.development ? (
             <p className="notice warning">Les intégrations et déploiements ne sont pas accessibles avec votre rôle.</p>
-          ) : detail.development ? (
+          ) : (
             <section className={styles.panneau} aria-labelledby="fiche-developpement">
-              <h3 id="fiche-developpement">Développement</h3>
-              <dl>
-                <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non configuré"}</dd></div>
-                <div><dt>Projet Vercel</dt><dd>{detail.development.vercel_project_id ? "Configuré" : "Non configuré"}</dd></div>
-                <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ?? "Aucun état reçu"}</dd></div>
-                <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
-              </dl>
-              {detail.development.github_repository ? (
+              <div className={styles.enteteDeveloppement}>
+                <div>
+                  <h3 id="fiche-developpement">Développement</h3>
+                  <p className="muted">
+                    Dépôt, déploiements et données du projet partagé, lus à l’ouverture de cette section.
+                  </p>
+                </div>
+                <button
+                  className={styles.action}
+                  type="button"
+                  onClick={() => setTentativeIntegrations((valeur) => valeur + 1)}
+                  disabled={chargementIntegrations}>
+                  {chargementIntegrations ? "Lecture…" : "Actualiser"}
+                </button>
+              </div>
+
+              {detail.development ? (
+                <dl>
+                  <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non configuré"}</dd></div>
+                  <div><dt>Projet Vercel</dt><dd>{detail.development.vercel_project_id ? "Configuré" : "Non configuré"}</dd></div>
+                  <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ?? "Aucun état reçu"}</dd></div>
+                  <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
+                </dl>
+              ) : (
+                <p className="notice warning">Les informations d’intégration sont indisponibles.</p>
+              )}
+
+              {chargementIntegrations && !integrations ? <Squelette lignes={3} /> : null}
+              {erreurIntegrations ? (
+                <p className="notice warning" role="alert">{erreurIntegrations}</p>
+              ) : null}
+
+              {integrations ? (
+                <div className={styles.integrations}>
+                  <article className={styles.integration}>
+                    <header className={styles.integrationEntete}>
+                      <h4>GitHub</h4>
+                      <Badge ton={depotGitHub ? "vert" : integrations.github.error ? "rouge" : "neutre"}>
+                        {depotGitHub ? "Connecté" : integrations.github.error ? "Indisponible" : "Non configuré"}
+                      </Badge>
+                    </header>
+                    {depotGitHub ? (
+                      <>
+                        <a
+                          className={styles.lienIntegration}
+                          href={depotGitHub.url}
+                          target="_blank"
+                          rel="noreferrer noopener">
+                          {depotGitHub.name}
+                        </a>
+                        <p className={styles.detailIntegration}>
+                          Branche par défaut <strong>{depotGitHub.default_branch ?? "inconnue"}</strong> ·{" "}
+                          {nombre(depotGitHub.branches.length)} branche(s) ·{" "}
+                          {nombre(depotGitHub.pull_requests.length)} pull request(s)
+                        </p>
+                        {depotGitHub.commits[0] ? (
+                          <p className={styles.detailIntegration}>
+                            <a
+                              href={depotGitHub.commits[0].url}
+                              target="_blank"
+                              rel="noreferrer noopener">
+                              {depotGitHub.commits[0].sha}
+                            </a>{" "}
+                            {depotGitHub.commits[0].message}
+                            <small>{dateIso(depotGitHub.commits[0].committed_at)}</small>
+                          </p>
+                        ) : (
+                          <p className="muted">Aucun commit récent lisible.</p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="muted">
+                        {integrations.github.error ?? "Aucun dépôt GitHub n’est associé à ce site."}
+                      </p>
+                    )}
+                  </article>
+
+                  <article className={styles.integration}>
+                    <header className={styles.integrationEntete}>
+                      <h4>Vercel</h4>
+                      <Badge
+                        ton={
+                          dernierDeploiementVercel
+                            ? tonDeploiement(dernierDeploiementVercel.status)
+                            : integrations.vercel.error
+                              ? "rouge"
+                              : "neutre"
+                        }>
+                        {dernierDeploiementVercel
+                          ? statutLisible(dernierDeploiementVercel.status)
+                          : integrations.vercel.error
+                            ? "Indisponible"
+                            : "Aucun déploiement"}
+                      </Badge>
+                    </header>
+                    {derniersDeploiements.length ? (
+                      <ul className={styles.integrationListe}>
+                        {derniersDeploiements.map((deploiement) => (
+                          <li key={deploiement.id}>
+                            <a href={deploiement.url} target="_blank" rel="noreferrer noopener">
+                              {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
+                            </a>
+                            <small>
+                              <Badge ton={tonDeploiement(deploiement.status)}>{statutLisible(deploiement.status)}</Badge>
+                              {" · "}
+                              {deploiement.target === "production" ? "Production" : deploiement.target ?? "Cible inconnue"}
+                              {" · "}
+                              {dateDeploiement(deploiement.created_at)}
+                            </small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="muted">
+                        {integrations.vercel.error ?? "Aucun déploiement Vercel récent pour ce site."}
+                      </p>
+                    )}
+                  </article>
+
+                  <article className={styles.integration}>
+                    <header className={styles.integrationEntete}>
+                      <h4>Supabase</h4>
+                      <Badge ton={tonSupabase(supabase, null)}>{libelleSupabase(supabase, null)}</Badge>
+                    </header>
+                    {supabase?.error ? <p className="muted">{supabase.error}</p> : null}
+                    {supabase?.configured ? (
+                      <>
+                        <p className={styles.detailIntegration}>
+                          Projet partagé{" "}
+                          {tableauSupabase ? (
+                            <a href={tableauSupabase} target="_blank" rel="noreferrer noopener">
+                              {supabase.project?.ref ?? "Supabase"}
+                            </a>
+                          ) : (
+                            supabase.project?.url ?? "—"
+                          )}{" "}
+                          · latence {latence(supabase.latency_ms)}
+                        </p>
+                        <dl className={styles.compteursSite}>
+                          <div><dt>Tickets</dt><dd>{nombre(supabase.counts?.tickets)}</dd></div>
+                          <div><dt>Demandes</dt><dd>{nombre(supabase.counts?.requests)}</dd></div>
+                          <div><dt>Prospects</dt><dd>{nombre(supabase.counts?.leads)}</dd></div>
+                          <div><dt>Déploiements</dt><dd>{nombre(supabase.counts?.deployments)}</dd></div>
+                          <div><dt>Clés actives</dt><dd>{nombre(supabase.counts?.credentials)}</dd></div>
+                        </dl>
+                      </>
+                    ) : (
+                      <p className="muted">Le projet Supabase partagé n’est pas configuré.</p>
+                    )}
+                  </article>
+                </div>
+              ) : null}
+
+              {detail.development?.github_repository ? (
                 <>
                   <p className="muted">
                     L’éditeur permet de parcourir le dépôt, modifier un fichier et pousser un commit sur une branche
@@ -444,7 +665,7 @@ export function FicheSite({
                 </p>
               )}
             </section>
-          ) : <p className="notice warning">Les informations d’intégration sont indisponibles.</p>
+          )
         )}
 
         {detail && ONGLETS[section] && (

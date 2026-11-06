@@ -357,6 +357,16 @@ test("la fusion exige le role production, une reauthentification et une PR propr
   assert.match(routeCode, /fusion\.merged !== true/);
 });
 
+test("l’éditeur ne redemande le code personnel qu’une fois par ouverture", () => {
+  assert.match(editeur, /preparerAccesEcriture/);
+  assert.match(editeur, /demanderPhraseSecurite\(\)/);
+  assert.match(editeur, /phraseSecuriteRef\.current = phrase/);
+  assert.match(editeur, /headers\.set\("x-admin-security-phrase", encoderPhraseSecurite\(phrase\)\)/);
+  assert.match(editeur, /phraseSecuriteRef\.current = null/);
+  assert.match(editeur, /Il ne sera pas redemandé pour chaque action/);
+  assert.match(routeCode, /await exigerCodePersonnel\(request, authorization\.email\)/);
+});
+
 test("la demande de code reste visible et utilisable au-dessus de l'editeur", () => {
   assert.match(reauthStyles, /\.overlay\s*\{[^}]*z-index:\s*140/s);
   assert.match(

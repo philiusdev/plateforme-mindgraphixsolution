@@ -596,7 +596,7 @@ export function AdminActiviteClients() {
 
       {resultat && type === "achats" ? (
         resultat.lignes.filter(estAchat).length ? (
-          <div className="table-wrap">
+          <div className={`table-wrap ${styles.tableau}`}>
             <table>
               <caption className="visually-hidden">Achats récents des clients</caption>
               <thead>
@@ -640,7 +640,7 @@ export function AdminActiviteClients() {
 
       {resultat && type === "actions" ? (
         resultat.lignes.filter((ligne): ligne is Activite => !estAchat(ligne)).length ? (
-          <div className="table-wrap">
+          <div className={`table-wrap ${styles.tableau}`}>
             <table>
               <caption className="visually-hidden">Connexions et actions des clients</caption>
               <thead>

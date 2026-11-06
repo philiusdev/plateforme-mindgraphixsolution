@@ -1,6 +1,6 @@
 /* ==========================================================================
    Centre de controle MindGraphixSolution.
-   Une interface neutre, dense et lisible : fonds presque noirs, filets fins,
+   Une interface neutre, dense et lisible : fonds charbon, filets fins,
    un seul accent orange doux et une echelle typographique serree. Les jetons sont
    poses une seule fois ici et alimentent toute la console.
    ========================================================================== */
@@ -24,31 +24,31 @@
      `<select>` ouvert s'affiche en blanc sur blanc. */
   color-scheme: dark;
 
-  /* Fonds neutres, du plus profond au plus eleve. Un charbon legerement
-     bleute, plutot que le noir pur : les cartes se detachent sans qu'un
-     filet ait a hurler, et les longues sessions fatiguent moins l'oeil. */
-  --fond: #060608;
-  --surface: #0b0b0e;
-  --surface-2: #111114;
-  --surface-3: #18181d;
+  /* Fonds neutres, du plus profond au plus eleve. Un charbon doux, plutot que
+     le noir pur : les cartes se detachent sans qu'un filet ait a hurler, et
+     les longues sessions fatiguent moins l'oeil. */
+  --fond: #111112;
+  --surface: #171719;
+  --surface-2: #1d1d20;
+  --surface-3: #252528;
 
   /* ---------- Tokens "carte" ---------- */
   /* Le fond des cartes est un cran au-dessus de la surface : c'est ce
      contraste, pas une bordure epaisse, qui separe le contenu du fond. */
-  --carte: #0e0e11;
-  --carte-border: #2c2c34;
+  --carte: #19191b;
+  --carte-border: #333337;
   --carte-ombre: inset 0 1px 0 rgba(255, 255, 255, 0.035),
                  0 18px 44px -28px rgba(0, 0, 0, 0.9);
   --carte-rayon: 14px;
 
   /* Texte : trois niveaux, verifies sur le charbon. */
-  --ink: #f4f4f5;
-  --ink-doux: #b8b8c0;
-  --muted: #92929c;
+  --ink: #e6e3de;
+  --ink-doux: #c1beb8;
+  --muted: #a19d97;
 
   /* Filets */
-  --line: #1d1d22;
-  --line-fort: #35353d;
+  --line: #303033;
+  --line-fort: #444449;
 
   /* L'accent orange reste doux sur les longues sessions et commun a la console. */
   --primary: #c2410c;
@@ -58,7 +58,7 @@
 
   /* L'information reste distincte des etats d'alerte. */
   --corail: #fb923c;
-  --info: #8ab4ff;
+  --info: #fdba74;
 
   /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
      pastilles pleines. */
@@ -113,30 +113,30 @@
   --font-mono: var(--police-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 }
 
-/* Theme clair : le meme systeme, eclaire. Les cartes restent blanches et le
-   fond conserve un leger contraste avec la console. */
+/* Theme clair : le meme systeme, eclaire par un ivoire doux plutot que du blanc
+   pur, avec assez de contraste pour garder les cartes distinctes. */
 [data-theme="light"] {
   color-scheme: light;
-  --fond: #f6f6f3;
-  --surface: #ffffff;
-  --surface-2: #f7f7f4;
-  --surface-3: #ecece6;
-  --carte: #ffffff;
-  --carte-border: #deded5;
+  --fond: #ebe9e3;
+  --surface: #f1f0eb;
+  --surface-2: #e9e7e1;
+  --surface-3: #dedcd5;
+  --carte: #f1f0eb;
+  --carte-border: #d3d0c8;
   --carte-ombre: 0 1px 2px rgba(24, 24, 18, 0.04),
                  0 16px 36px -26px rgba(24, 24, 18, 0.22);
   --carte-rayon: 14px;
-  --ink: #17171a;
-  --ink-doux: #505058;
-  --muted: #63636b;
-  --line: #ebebe5;
-  --line-fort: #d3d3cb;
+  --ink: #333235;
+  --ink-doux: #565459;
+  --muted: #6b696d;
+  --line: #d9d7d0;
+  --line-fort: #c4c1b9;
   --primary: #c2410c;
   --primary-vif: #9a3412;
   --primary-profond: #7c2d12;
   --sur-accent: #ffffff;
   --corail: #c2410c;
-  --info: #1d4ed8;
+  --info: #b45309;
   --success: #15803d;
   --warning: #6d28d9;
   --danger: #dc2626;
@@ -299,7 +299,7 @@ main.chargement-route {
   padding: 0;
   display: grid;
   place-items: center;
-  background: #05080b;
+  background: #0c0a09;
 }
 
 .auth-transition {
@@ -311,8 +311,8 @@ main.chargement-route {
   overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(125, 211, 252, 0.07), transparent 36%),
-    #05080b;
+    radial-gradient(ellipse at 100% 100%, rgba(251, 146, 60, 0.07), transparent 36%),
+    #0c0a09;
 }
 
 main.auth-shell {
@@ -330,8 +330,8 @@ main.auth-shell {
   box-sizing: border-box;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(125, 211, 252, 0.07), transparent 36%),
-    #05080b;
+    radial-gradient(ellipse at 100% 100%, rgba(251, 146, 60, 0.07), transparent 36%),
+    #0c0a09;
 }
 
 .auth-shell::before {
@@ -339,8 +339,8 @@ main.auth-shell {
   z-index: 0;
   inset: 0;
   background:
-    linear-gradient(rgba(125, 211, 252, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(125, 211, 252, 0.035) 1px, transparent 1px);
+    linear-gradient(rgba(251, 146, 60, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(251, 146, 60, 0.035) 1px, transparent 1px);
   background-size: 44px 44px;
   content: "";
   mask-image: linear-gradient(to bottom, black, transparent 90%);
@@ -361,7 +361,7 @@ main.auth-shell {
   justify-content: flex-start;
   gap: 12px;
   margin: 0;
-  color: #e0f2fe;
+  color: #fed7aa;
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.13em;
@@ -372,27 +372,27 @@ main.auth-shell {
 .auth-marque img {
   width: 38px;
   height: auto;
-  filter: drop-shadow(0 0 14px rgba(125, 211, 252, 0.22));
+  filter: drop-shadow(0 0 14px rgba(251, 146, 60, 0.22));
 }
 
 .auth-card {
   position: relative;
   overflow: hidden;
   padding: clamp(30px, 6vw, 44px);
-  border: 1px solid rgba(125, 211, 252, 0.24);
+  border: 1px solid rgba(251, 146, 60, 0.24);
   border-radius: 16px;
   background:
-    linear-gradient(145deg, rgba(125, 211, 252, 0.055), transparent 42%),
-    rgba(7, 13, 17, 0.96);
+    linear-gradient(145deg, rgba(251, 146, 60, 0.055), transparent 42%),
+    rgba(20, 15, 12, 0.96);
   box-shadow:
     0 28px 90px -38px rgba(0, 0, 0, 0.95),
-    0 0 50px -28px rgba(56, 189, 248, 0.24),
+    0 0 50px -28px rgba(251, 146, 60, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.035);
   backdrop-filter: blur(18px);
 }
 .auth-card h1 {
   margin: 0 0 12px;
-  color: #f0f9ff;
+  color: #fff7ed;
   font: 650 clamp(34px, 5vw, 44px) / 1.08 var(--font-sans);
   letter-spacing: -0.045em;
 }
@@ -584,7 +584,7 @@ main.dashboard {
   box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.06); }
+.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.06); }
 
 /* ---------- Onglets ---------- */
 
@@ -1377,7 +1377,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte);
   transition: border-color 150ms ease, box-shadow 150ms ease; box-shadow: var(--carte-ombre);
 }
-.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(56, 189, 248, 0.12); }
+.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(251, 146, 60, 0.12); }
 .ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }

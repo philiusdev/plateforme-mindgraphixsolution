@@ -1,0 +1,274 @@
+/* ==========================================================================
+   Onglet Developpement — styles propres a l'ecran.
+
+   Les panneaux, indicateurs, tableaux et boutons viennent des primitives
+   partagees (`console-ui`, `globals.css`). Ce fichier ne porte que ce qui est
+   vraiment local : l'horodatage de releve, la barre de recherche, les actions
+   de ligne et la vue de detail. Les accents suivent le theme par les tokens,
+   avec une variante claire la ou l'orange vif deviendrait illisible.
+   ========================================================================== */
+
+.horodatage {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--carte-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--carte) 70%, transparent);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Recherche ---------- */
+
+.recherche {
+  display: grid;
+  flex: 1 1 320px;
+  gap: 5px;
+  min-width: 0;
+  max-width: 460px;
+}
+
+.recherche > label {
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rechercheLigne {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rechercheLigne input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--carte-border);
+  border-radius: 9px;
+  background: var(--carte);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  transition: border-color var(--ui-motion-fast, 150ms) ease, box-shadow var(--ui-motion-fast, 150ms) ease;
+}
+
+.rechercheLigne input::placeholder {
+  color: var(--muted);
+}
+
+.rechercheLigne input:hover {
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--carte-border));
+}
+
+.rechercheLigne input:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.recherche small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+/* ---------- Actions dans une cellule ---------- */
+
+.actionsLigne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.actionsLigne button {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---------- Vue de detail (Drawer) ---------- */
+
+.detail {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.detailSection {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon, 12px);
+  background: color-mix(in srgb, var(--carte) 82%, transparent);
+}
+
+.detailEntete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.detailEntete h3 {
+  margin: 0;
+  color: var(--ink);
+  font: 650 14px / 1.3 var(--font-sans);
+  letter-spacing: -0.01em;
+}
+
+.detailEntete a {
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.detailEntete a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detailSection h4 {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.detailSection p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.detailListe {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detailListe li {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--carte-border) 80%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--carte) 60%, transparent);
+}
+
+.detailListe a {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detailListe a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detailListe strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+}
+
+.detailListe small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.detailCompteurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.detailCompteurs > div {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--carte-border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--carte) 60%, transparent);
+}
+
+.detailCompteurs dt {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.detailCompteurs dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* ---------- Theme clair ---------- */
+
+:global(html[data-theme="light"]) .horodatage {
+  background: color-mix(in srgb, var(--carte) 90%, transparent);
+}
+
+/* ---------- Petits ecrans ---------- */
+
+@media (max-width: 700px) {
+  .recherche {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .rechercheLigne {
+    flex-wrap: wrap;
+  }
+
+  .rechercheLigne input {
+    flex-basis: 100%;
+  }
+
+  .detailSection {
+    padding: 13px;
+  }
+
+  .detailActions > * {
+    flex: 1 1 auto;
+  }
+}

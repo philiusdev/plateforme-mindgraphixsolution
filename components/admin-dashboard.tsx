@@ -75,6 +75,7 @@ import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces
 import { PanneauCommerce } from "./admin/panneau-commerce";
 import { PanneauDemandes } from "./admin/panneau-demandes";
 import { PanneauFacturation } from "./admin/panneau-facturation";
+import { PanneauDeveloppement } from "./admin/panneau-developpement";
 import { ProvisionnerSite } from "./admin/provisionner-site";
 import {
   demanderCreationCodeSecurite,
@@ -1719,6 +1720,18 @@ export function AdminDashboard() {
               )
             }
             confirmer={demander}
+          />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "development" && pret(onglet) && (
+        <PanneauOnglet id={onglet} occupe={false}>
+          <PanneauDeveloppement
+            canEdit={
+              roleAutorisePermission(role, "development.edit") &&
+              roleAutorisePermission(role, "github.manage")
+            }
+            canMerge={roleAutorisePermission(role, "production.deploy")}
           />
         </PanneauOnglet>
       )}

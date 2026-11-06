@@ -1,0 +1,865 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { Badge, Drawer, Pagination } from "@/components/ui";
+
+import type { Site } from "./contrat";
+import { displayDate, nombre } from "./affichage";
+import {
+  BarreFiltres,
+  EnTeteConsole,
+  GrilleKpi,
+  KpiConsole,
+  PanneauConsole,
+} from "./console-ui";
+import { EditeurCode } from "./editeur-code";
+import {
+  dateDeploiement,
+  dateIso,
+  latence,
+  libelleSupabase,
+  statutLisible,
+  tonDeploiement,
+  tonSupabase,
+  type Deployment,
+  type Integrations,
+} from "./integrations";
+import styles from "./panneau-developpement.module.css";
+
+const TAILLE_PAGE = 10;
+const TAILLES_PAGE = [10, 20, 30];
+
+type PaginationEtat = { page: number; pages: number; total: number };
+type VueDeveloppement = "tout" | "github" | "vercel" | "supabase";
+
+type IntegrationRow = {
+  site: Site;
+  integration: Integrations | null;
+  error: string | null;
+};
+
+function messageErreur(payload: unknown, fallback: string): string {
+  return payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+    ? payload.error
+    : fallback;
+}
+
+function dernierDeploiement(row: IntegrationRow): Deployment | null {
+  return row.integration?.vercel.deployments[0] ?? null;
+}
+
+/** Les métriques d'une page, calculées une seule fois pour l'en-tête. */
+function resumeDeveloppement(rows: IntegrationRow[]) {
+  const repositories = rows.filter((row) => row.site.deploiement?.github_repository);
+  const projetsVercel = rows.filter((row) => row.site.deploiement?.vercel_project_id);
+  const deployments = rows.flatMap((row) =>
+    (row.integration?.vercel.deployments ?? []).map((deployment) => ({ site: row.site, deployment })),
+  );
+  const pullRequests = rows.flatMap((row) => row.integration?.github.repository?.pull_requests ?? []);
+  const supabase = rows.reduce(
+    (resume, row) => {
+      const compteurs = row.integration?.supabase.counts;
+      return {
+        tickets: resume.tickets + (compteurs?.tickets ?? 0),
+        demandes: resume.demandes + (compteurs?.requests ?? 0),
+        prospects: resume.prospects + (compteurs?.leads ?? 0),
+        deploiements: resume.deploiements + (compteurs?.deployments ?? 0),
+      };
+    },
+    { tickets: 0, demandes: 0, prospects: 0, deploiements: 0 },
+  );
+  const echecs = deployments.filter(({ deployment }) =>
+    ["ERROR", "CANCELED"].includes(deployment.status.toUpperCase()),
+  ).length;
+  return { repositories, projetsVercel, deployments, pullRequests, supabase, echecs };
+}
+
+export function PanneauDeveloppement({
+  canEdit,
+  canMerge,
+}: {
+  canEdit: boolean;
+  canMerge: boolean;
+}) {
+  const [page, setPage] = useState(1);
+  const [taillePage, setTaillePage] = useState(TAILLE_PAGE);
+  const [revision, setRevision] = useState(0);
+  const [recherche, setRecherche] = useState("");
+  const [rechercheAppliquee, setRechercheAppliquee] = useState("");
+  const [vue, setVue] = useState<VueDeveloppement>("tout");
+  const [rows, setRows] = useState<IntegrationRow[]>([]);
+  const [pagination, setPagination] = useState<PaginationEtat>({ page: 1, pages: 1, total: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [derniereActualisation, setDerniereActualisation] = useState<Date | null>(null);
+  const [editorSite, setEditorSite] = useState<Site | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+
+  const charger = useCallback(async (signal: AbortSignal): Promise<{
+    rows: IntegrationRow[];
+    pagination: PaginationEtat | null;
+    error: string | null;
+  }> => {
+    try {
+      const params = new URLSearchParams({
+        sections: "sites",
+        sites_page: String(page),
+        sites_taille: String(taillePage),
+        sites_archive: "tous",
+      });
+      if (rechercheAppliquee) params.set("sites_q", rechercheAppliquee);
+      const response = await fetch(`/api/admin?${params}`, { cache: "no-store", signal });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(messageErreur(result, "Impossible de charger les sites."));
+
+      const liste = result?.sites;
+      if (!Array.isArray(liste?.lignes) || !liste?.pagination) {
+        throw new Error("La liste des sites reçue est invalide.");
+      }
+
+      const sites = liste.lignes as Site[];
+      const nouvellePagination = {
+        page: Number(liste.pagination.page) || page,
+        pages: Math.max(1, Number(liste.pagination.pages) || 1),
+        total: Number(liste.pagination.total) || 0,
+      };
+
+      // Le panneau charge l'etat des trois integrations pour chaque site de la
+      // page : un site sans depot ni projet Vercel a quand meme des compteurs
+      // Supabase a montrer.
+      const integrations = await Promise.all(sites.map(async (site): Promise<IntegrationRow> => {
+        try {
+          const integrationResponse = await fetch(
+            `/api/admin/sites/integrations?site_id=${encodeURIComponent(site.id)}`,
+            { cache: "no-store", signal },
+          );
+          const payload = await integrationResponse.json().catch(() => null);
+          if (!integrationResponse.ok) {
+            return { site, integration: null, error: messageErreur(payload, "Intégrations indisponibles.") };
+          }
+          return { site, integration: payload as Integrations, error: null };
+        } catch (caught) {
+          if (signal.aborted) throw caught;
+          return {
+            site,
+            integration: null,
+            error: caught instanceof Error ? caught.message : "Intégrations indisponibles.",
+          };
+        }
+      }));
+      return { rows: integrations, pagination: nouvellePagination, error: null };
+    } catch (caught) {
+      return {
+        rows: [],
+        pagination: null,
+        error: caught instanceof Error ? caught.message : "Le tableau de développement est indisponible.",
+      };
+    }
+  }, [page, rechercheAppliquee, taillePage]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      // Ne relance pas un chargement quand le texte retape se reduit a la
+      // recherche deja appliquee : sinon l'indicateur resterait bloque.
+      if (recherche.trim() === rechercheAppliquee) return;
+      setLoading(true);
+      setPage(1);
+      setRechercheAppliquee(recherche.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+    // Seul le texte saisi declenche le debounce ; `rechercheAppliquee` est lu
+    // comme la valeur precedente, pas comme une dependance a relancer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recherche]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void charger(controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      setRows(result.rows);
+      if (result.pagination) setPagination(result.pagination);
+      setError(result.error);
+      setDerniereActualisation(new Date());
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [charger, revision]);
+
+  const resume = useMemo(() => resumeDeveloppement(rows), [rows]);
+  const detailRow = useMemo(
+    () => rows.find((row) => row.site.id === detailId) ?? null,
+    [rows, detailId],
+  );
+  const erreursVercel = rows.filter((row) =>
+    row.site.deploiement?.vercel_project_id && (row.error || row.integration?.vercel.error),
+  );
+  const erreursGitHub = resume.repositories.filter((row) =>
+    row.error || row.integration?.github.error,
+  );
+  const erreursSupabase = rows.filter((row) =>
+    row.error || row.integration?.supabase.error,
+  );
+
+  function actualiser() {
+    setLoading(true);
+    setError(null);
+    setRevision((value) => value + 1);
+  }
+
+  function changerVue(suivante: VueDeveloppement) {
+    setVue(suivante);
+  }
+
+  const afficherGithub = vue === "tout" || vue === "github";
+  const afficherVercel = vue === "tout" || vue === "vercel";
+  const afficherSupabase = vue === "tout" || vue === "supabase";
+
+  return (
+    <section className="console-page">
+      <EnTeteConsole
+        surtitre="Projets connectés"
+        titre="Développement"
+        compteur={pagination.total}
+        description="Le poste de pilotage technique : dépôts GitHub, déploiements Vercel et données Supabase, site par site. Les autres administrateurs y accèdent avec leurs permissions."
+        actions={
+          <>
+            {derniereActualisation && (
+              <span className={styles.horodatage} title="Dernière lecture des intégrations">
+                Relevé à {derniereActualisation.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
+            <button className="ui-bouton-fantome" type="button" onClick={actualiser} disabled={loading}>
+              {loading ? "Actualisation…" : "Actualiser"}
+            </button>
+          </>
+        }
+      />
+
+      <GrilleKpi>
+        <KpiConsole
+          icone="sites"
+          ton="bleu"
+          libelle="Sites suivis"
+          valeur={nombre(pagination.total)}
+          note={`Page ${pagination.page} sur ${pagination.pages}`}
+        />
+        <KpiConsole
+          icone="agence"
+          ton="vert"
+          libelle="Dépôts GitHub"
+          valeur={nombre(resume.repositories.length)}
+          note={`${nombre(resume.pullRequests.length)} pull request(s) ouverte(s) sur cette page`}
+        />
+        <KpiConsole
+          icone="eclair"
+          ton={resume.echecs > 0 ? "orange" : "vert"}
+          libelle="Déploiements Vercel"
+          valeur={nombre(resume.deployments.length)}
+          note={resume.echecs > 0 ? `${nombre(resume.echecs)} échec(s) à examiner` : "aucun échec récent"}
+        />
+        <KpiConsole
+          icone="journal"
+          ton="orange"
+          libelle="Données Supabase"
+          valeur={nombre(resume.supabase.tickets + resume.supabase.demandes)}
+          note={`${nombre(resume.supabase.tickets)} ticket(s) · ${nombre(resume.supabase.demandes)} demande(s)`}
+        />
+      </GrilleKpi>
+
+      <BarreFiltres>
+        <div className={styles.recherche}>
+          <label htmlFor="recherche-developpement">Rechercher un site</label>
+          <div className={styles.rechercheLigne}>
+            <input
+              id="recherche-developpement"
+              type="search"
+              maxLength={128}
+              autoComplete="off"
+              value={recherche}
+              onChange={(event) => {
+                setRecherche(event.target.value);
+                setError(null);
+              }}
+              placeholder="Nom du site ou adresse URL"
+              aria-describedby="aide-recherche-developpement"
+            />
+            {recherche && (
+              <button
+                type="button"
+                className="ui-bouton-fantome"
+                onClick={() => {
+                  setRecherche("");
+                  setError(null);
+                }}>
+                Effacer
+              </button>
+            )}
+          </div>
+          <small id="aide-recherche-developpement">
+            La recherche couvre tous les sites, pas seulement la page affichée.
+          </small>
+        </div>
+        <div className="tabs" role="group" aria-label="Vues du développement">
+          {([
+            ["tout", "Tout"],
+            ["github", "GitHub"],
+            ["vercel", "Vercel"],
+            ["supabase", "Supabase"],
+          ] as const).map(([identifiant, libelle]) => (
+            <button
+              key={identifiant}
+              type="button"
+              className={vue === identifiant ? "active" : ""}
+              aria-pressed={vue === identifiant}
+              onClick={() => changerVue(identifiant)}>
+              {libelle}
+            </button>
+          ))}
+        </div>
+      </BarreFiltres>
+
+      {error && <p className="notice error" role="alert">{error}</p>}
+      {loading && <p className="notice" role="status">Chargement des dépôts, déploiements et compteurs…</p>}
+
+      {!loading && !error && (
+        <>
+          <PanneauConsole
+            titre="Synthèse par site"
+            description="Une ligne par site : l’état GitHub, le dernier déploiement Vercel et les volumes Supabase."
+            actions={<span className="muted">{rows.length} site(s) sur cette page</span>}>
+            {rows.length === 0 ? (
+              <p className="muted">
+                {rechercheAppliquee
+                  ? "Aucun site ne correspond à cette recherche."
+                  : "Aucun site sur cette page."}
+              </p>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Site / client</th>
+                      <th>GitHub</th>
+                      <th>Vercel</th>
+                      <th>Supabase</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => {
+                      const github = row.integration?.github;
+                      const dernier = dernierDeploiement(row);
+                      const supabase = row.integration?.supabase;
+                      const compteurs = supabase?.counts;
+                      const depot = github?.repository;
+                      return (
+                        <tr key={row.site.id}>
+                          <td>
+                            <strong>{row.site.name}</strong>
+                            <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
+                          </td>
+                          <td>
+                            {depot ? (
+                              <>
+                                <a href={depot.url} target="_blank" rel="noreferrer">{depot.name}</a>
+                                <small>
+                                  {depot.default_branch ?? "branche inconnue"} · {depot.branches.length} branche(s) · {depot.pull_requests.length} PR
+                                </small>
+                              </>
+                            ) : row.error || github?.error ? (
+                              <Badge ton="rouge">Indisponible</Badge>
+                            ) : (
+                              <Badge>Non configuré</Badge>
+                            )}
+                          </td>
+                          <td>
+                            {dernier ? (
+                              <>
+                                <Badge ton={tonDeploiement(dernier.status)}>{statutLisible(dernier.status)}</Badge>
+                                <small>
+                                  {row.integration?.vercel.deployments.length ?? 0} déploiement(s) · {dateDeploiement(dernier.created_at)}
+                                </small>
+                              </>
+                            ) : row.site.deploiement?.vercel_project_id && (row.error || row.integration?.vercel.error) ? (
+                              <Badge ton="orange">Indisponible</Badge>
+                            ) : (
+                              <Badge>Non configuré</Badge>
+                            )}
+                          </td>
+                          <td>
+                            <Badge ton={tonSupabase(supabase, row.error)}>
+                              {libelleSupabase(supabase, row.error)}
+                            </Badge>
+                            <small>
+                              {nombre(compteurs?.tickets)} ticket(s) · {nombre(compteurs?.requests)} demande(s)
+                            </small>
+                          </td>
+                          <td>
+                            <div className={styles.actionsLigne}>
+                              <button className="ui-bouton-fantome" type="button" onClick={() => setDetailId(row.site.id)}>
+                                Détails
+                              </button>
+                              {depot && (
+                                <button className="ui-bouton-fantome" type="button" onClick={() => setEditorSite(row.site)}>
+                                  Éditeur
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </PanneauConsole>
+
+          {afficherGithub && (
+            <PanneauConsole
+              id="depots-github"
+              titre="Dépôts GitHub"
+              description="Code source, branches, pull requests et dernier commit."
+              actions={<span className="muted">{resume.repositories.length} dépôt(s) sur cette page</span>}>
+              {resume.repositories.length === 0 ? (
+                <p className="muted">
+                  {rechercheAppliquee
+                    ? "Aucun dépôt GitHub associé aux sites correspondant à cette recherche."
+                    : "Aucun dépôt GitHub associé aux sites de cette page."}
+                </p>
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Site / client</th>
+                        <th>Dépôt</th>
+                        <th>Branche par défaut</th>
+                        <th>Activité</th>
+                        <th>Dernier commit</th>
+                        <th>État</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resume.repositories.map((row) => {
+                        const github = row.integration?.github;
+                        const depot = github?.repository;
+                        const commit = depot?.commits[0] ?? null;
+                        return (
+                          <tr key={row.site.id}>
+                            <td>
+                              <strong>{row.site.name}</strong>
+                              <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
+                            </td>
+                            <td>
+                              {depot ? (
+                                <a href={depot.url} target="_blank" rel="noreferrer">{depot.name}</a>
+                              ) : (
+                                <span className="muted">{row.error ?? github?.error ?? row.site.deploiement?.github_repository}</span>
+                              )}
+                            </td>
+                            <td>{depot?.default_branch ?? "—"}</td>
+                            <td>
+                              {depot ? (
+                                <>
+                                  <strong>{nombre(depot.branches.length)}</strong> branche(s)
+                                  <small>{nombre(depot.pull_requests.length)} PR ouverte(s)</small>
+                                </>
+                              ) : "—"}
+                            </td>
+                            <td>
+                              {commit ? (
+                                <>
+                                  <a href={commit.url} target="_blank" rel="noreferrer">{commit.sha}</a>
+                                  <small>{commit.message}</small>
+                                </>
+                              ) : "—"}
+                            </td>
+                            <td>
+                              <Badge ton={row.error || github?.error ? "rouge" : "vert"}>
+                                {row.error || github?.error ? "Indisponible" : "Connecté"}
+                              </Badge>
+                            </td>
+                            <td>
+                              <div className={styles.actionsLigne}>
+                                <button className="ui-bouton-fantome" type="button" onClick={() => setDetailId(row.site.id)}>
+                                  Détails
+                                </button>
+                                <button className="ui-bouton-fantome" type="button" onClick={() => setEditorSite(row.site)}>
+                                  Ouvrir l’éditeur
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {erreursGitHub.length > 0 && (
+                <p className="notice warning">
+                  Certains dépôts GitHub ne sont pas disponibles :{" "}
+                  {erreursGitHub
+                    .map((row) => `${row.site.name} (${row.error ?? row.integration?.github.error})`)
+                    .join(" · ")}
+                </p>
+              )}
+            </PanneauConsole>
+          )}
+
+          {afficherVercel && (
+            <PanneauConsole
+              id="deploiements-vercel"
+              titre="Déploiements Vercel"
+              description="Derniers déploiements, branche et commit associés, statut de mise en ligne."
+              actions={<span className="muted">{resume.deployments.length} déploiement(s) récent(s)</span>}>
+              {resume.deployments.length === 0 ? (
+                <p className="muted">
+                  {rechercheAppliquee
+                    ? "Aucun déploiement récent disponible pour les sites correspondant à cette recherche."
+                    : "Aucun déploiement récent disponible pour les sites de cette page."}
+                </p>
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Site / client</th>
+                        <th>Déploiement</th>
+                        <th>Branche</th>
+                        <th>Commit</th>
+                        <th>Statut</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resume.deployments.map(({ site, deployment }) => (
+                        <tr key={`${site.id}-${deployment.id}`}>
+                          <td>
+                            <strong>{site.name}</strong>
+                            <small>{site.tenant?.name ?? "Client non renseigné"}</small>
+                          </td>
+                          <td>
+                            <a href={deployment.url} target="_blank" rel="noreferrer">Ouvrir le site déployé</a>
+                            <small>{deployment.target === "production" ? "Production" : deployment.target ?? "Cible inconnue"}</small>
+                          </td>
+                          <td>{deployment.branch ?? "—"}</td>
+                          <td>{deployment.commit ?? "—"}</td>
+                          <td>
+                            <Badge ton={tonDeploiement(deployment.status)}>{statutLisible(deployment.status)}</Badge>
+                          </td>
+                          <td>{dateDeploiement(deployment.created_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {erreursVercel.length > 0 && (
+                <p className="notice warning">
+                  Certains états Vercel ne sont pas disponibles :{" "}
+                  {erreursVercel
+                    .map((row) => `${row.site.name} (${row.error ?? row.integration?.vercel.error})`)
+                    .join(" · ")}
+                </p>
+              )}
+            </PanneauConsole>
+          )}
+
+          {afficherSupabase && (
+            <PanneauConsole
+              id="donnees-supabase"
+              titre="Données Supabase"
+              description="Projet partagé par tous les sites : compteurs rattachés à chaque site et état du projet."
+              actions={<span className="muted">{rows.length} site(s) sur cette page</span>}>
+              {rows.length === 0 ? (
+                <p className="muted">Aucun site à afficher pour cette page.</p>
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Site / client</th>
+                        <th>Projet partagé</th>
+                        <th>Tickets</th>
+                        <th>Demandes</th>
+                        <th>Prospects</th>
+                        <th>Déploiements</th>
+                        <th>Clés API</th>
+                        <th>État</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((row) => {
+                        const supabase = row.integration?.supabase;
+                        const compteurs = supabase?.counts;
+                        const tableauDeBord = supabase?.project?.ref
+                          ? `https://supabase.com/dashboard/project/${supabase.project.ref}`
+                          : null;
+                        return (
+                          <tr key={row.site.id}>
+                            <td>
+                              <strong>{row.site.name}</strong>
+                              <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
+                            </td>
+                            <td>
+                              {tableauDeBord ? (
+                                <a href={tableauDeBord} target="_blank" rel="noreferrer">
+                                  {supabase?.project?.ref ?? "Projet Supabase"}
+                                </a>
+                              ) : (
+                                <span className="muted">{supabase?.project?.url ?? "—"}</span>
+                              )}
+                              <small>Partagé · latence {latence(supabase?.latency_ms ?? null)}</small>
+                            </td>
+                            <td>{nombre(compteurs?.tickets)}</td>
+                            <td>{nombre(compteurs?.requests)}</td>
+                            <td>{nombre(compteurs?.leads)}</td>
+                            <td>{nombre(compteurs?.deployments)}</td>
+                            <td>{nombre(compteurs?.credentials)}</td>
+                            <td>
+                              <Badge ton={tonSupabase(supabase, row.error)}>
+                                {libelleSupabase(supabase, row.error)}
+                              </Badge>
+                              {(row.error || supabase?.error) && (
+                                <small>{row.error ?? supabase?.error}</small>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {erreursSupabase.length > 0 && (
+                <p className="notice warning">
+                  Certains compteurs Supabase sont indisponibles :{" "}
+                  {erreursSupabase
+                    .map((row) => `${row.site.name} (${row.error ?? row.integration?.supabase.error})`)
+                    .join(" · ")}
+                </p>
+              )}
+            </PanneauConsole>
+          )}
+
+          <Pagination
+            page={pagination.page}
+            pages={pagination.pages}
+            total={pagination.total}
+            taille={taillePage}
+            libelle="sites"
+            tailles={TAILLES_PAGE}
+            onPage={(suivante) => {
+              setLoading(true);
+              setError(null);
+              setPage(suivante);
+            }}
+            onTaille={(suivante) => {
+              setLoading(true);
+              setError(null);
+              setTaillePage(suivante);
+              setPage(1);
+            }}
+          />
+        </>
+      )}
+
+      <Drawer
+        open={Boolean(detailRow)}
+        title={detailRow?.site.name ?? "Détails du site"}
+        description={
+          detailRow
+            ? `${detailRow.site.tenant?.name ?? "Client non renseigné"} · vue technique complète`
+            : undefined
+        }
+        onClose={() => setDetailId(null)}>
+        {detailRow && (
+          <div className={styles.detail}>
+            <section className={styles.detailSection} aria-labelledby="detail-github">
+              <div className={styles.detailEntete}>
+                <h3 id="detail-github">GitHub</h3>
+                {detailRow.integration?.github.repository && (
+                  <a href={detailRow.integration.github.repository.url} target="_blank" rel="noreferrer">
+                    Ouvrir le dépôt
+                  </a>
+                )}
+              </div>
+              {detailRow.error || detailRow.integration?.github.error ? (
+                <p className="notice warning">
+                  {detailRow.error ?? detailRow.integration?.github.error}
+                </p>
+              ) : detailRow.integration?.github.repository ? (
+                <>
+                  <p className="muted">
+                    Branche par défaut : <strong>{detailRow.integration.github.repository.default_branch ?? "inconnue"}</strong>
+                  </p>
+                  <h4>Branches ({detailRow.integration.github.repository.branches.length})</h4>
+                  {detailRow.integration.github.repository.branches.length === 0 ? (
+                    <p className="muted">Aucune branche lisible.</p>
+                  ) : (
+                    <ul className={styles.detailListe}>
+                      {detailRow.integration.github.repository.branches.slice(0, 20).map((branche) => (
+                        <li key={branche.name}>
+                          <strong>{branche.name}</strong>
+                          <small>{branche.commit ?? "commit inconnu"}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <h4>Pull requests ouvertes ({detailRow.integration.github.repository.pull_requests.length})</h4>
+                  {detailRow.integration.github.repository.pull_requests.length === 0 ? (
+                    <p className="muted">Aucune pull request ouverte.</p>
+                  ) : (
+                    <ul className={styles.detailListe}>
+                      {detailRow.integration.github.repository.pull_requests.map((pull) => (
+                        <li key={pull.number}>
+                          <a href={pull.url} target="_blank" rel="noreferrer">
+                            #{pull.number} · {pull.title}
+                          </a>
+                          <small>
+                            {pull.head_branch} → {pull.base_branch}
+                            {pull.draft ? " · brouillon" : ""}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <h4>Derniers commits</h4>
+                  {detailRow.integration.github.repository.commits.length === 0 ? (
+                    <p className="muted">Aucun commit lisible.</p>
+                  ) : (
+                    <ul className={styles.detailListe}>
+                      {detailRow.integration.github.repository.commits.map((commit) => (
+                        <li key={commit.sha}>
+                          <a href={commit.url} target="_blank" rel="noreferrer">{commit.sha} · {commit.message}</a>
+                          <small>{dateIso(commit.committed_at)}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <p className="muted">Aucun dépôt GitHub associé à ce site.</p>
+              )}
+            </section>
+
+            <section className={styles.detailSection} aria-labelledby="detail-vercel">
+              <div className={styles.detailEntete}>
+                <h3 id="detail-vercel">Vercel</h3>
+                {detailRow.site.deploiement?.vercel_project_id && (
+                  <a href="https://vercel.com/dashboard" target="_blank" rel="noreferrer">
+                    Tableau de bord Vercel
+                  </a>
+                )}
+              </div>
+              {detailRow.integration?.vercel.error && !detailRow.integration.vercel.deployments.length ? (
+                <p className="notice warning">{detailRow.integration.vercel.error}</p>
+              ) : detailRow.integration?.vercel.deployments.length ? (
+                <>
+                  <ul className={styles.detailListe}>
+                    {detailRow.integration.vercel.deployments.map((deploiement) => (
+                      <li key={deploiement.id}>
+                        <a href={deploiement.url} target="_blank" rel="noreferrer">
+                          {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
+                        </a>
+                        <small>
+                          <Badge ton={tonDeploiement(deploiement.status)}>{statutLisible(deploiement.status)}</Badge>
+                          {" · "}{dateDeploiement(deploiement.created_at)}
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                  {detailRow.integration.vercel.history?.length ? (
+                    <>
+                      <h4>Événements reçus ({detailRow.integration.vercel.history.length})</h4>
+                      <ul className={styles.detailListe}>
+                        {detailRow.integration.vercel.history.map((evenement) => (
+                          <li key={evenement.event_id}>
+                            <strong>{evenement.event_type}</strong>
+                            <small>
+                              {evenement.status} · {evenement.target ?? "cible inconnue"} · {displayDate(evenement.created_at)}
+                            </small>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                <p className="muted">Aucun déploiement Vercel récent.</p>
+              )}
+              {detailRow.integration?.vercel.history_error && (
+                <p className="notice warning">{detailRow.integration.vercel.history_error}</p>
+              )}
+            </section>
+
+            <section className={styles.detailSection} aria-labelledby="detail-supabase">
+              <div className={styles.detailEntete}>
+                <h3 id="detail-supabase">Supabase</h3>
+                {detailRow.integration?.supabase.project?.ref && (
+                  <a
+                    href={`https://supabase.com/dashboard/project/${detailRow.integration.supabase.project.ref}`}
+                    target="_blank"
+                    rel="noreferrer">
+                    Ouvrir le projet
+                  </a>
+                )}
+              </div>
+              {detailRow.error || detailRow.integration?.supabase.error ? (
+                <p className="notice warning">
+                  {detailRow.error ?? detailRow.integration?.supabase.error}
+                </p>
+              ) : detailRow.integration?.supabase.configured ? (
+                <>
+                  <p className="muted">
+                    Projet partagé {detailRow.integration.supabase.project?.ref ?? ""} · latence{" "}
+                    {latence(detailRow.integration.supabase.latency_ms)}
+                  </p>
+                  <dl className={styles.detailCompteurs}>
+                    <div><dt>Tickets</dt><dd>{nombre(detailRow.integration.supabase.counts?.tickets)}</dd></div>
+                    <div><dt>Demandes</dt><dd>{nombre(detailRow.integration.supabase.counts?.requests)}</dd></div>
+                    <div><dt>Prospects</dt><dd>{nombre(detailRow.integration.supabase.counts?.leads)}</dd></div>
+                    <div><dt>Déploiements</dt><dd>{nombre(detailRow.integration.supabase.counts?.deployments)}</dd></div>
+                    <div><dt>Clés API actives</dt><dd>{nombre(detailRow.integration.supabase.counts?.credentials)}</dd></div>
+                  </dl>
+                </>
+              ) : (
+                <p className="muted">Le projet Supabase partagé n’est pas configuré.</p>
+              )}
+            </section>
+
+            <div className={styles.detailActions}>
+              {detailRow.integration?.github.repository && (
+                <button
+                  className="ui-bouton"
+                  type="button"
+                  onClick={() => {
+                    setEditorSite(detailRow.site);
+                    setDetailId(null);
+                  }}>
+                  Ouvrir l’éditeur de code
+                </button>
+              )}
+              <button className="ui-bouton-fantome" type="button" onClick={() => setDetailId(null)}>
+                Fermer
+              </button>
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      {editorSite && (
+        <EditeurCode
+          site={{ id: editorSite.id, name: editorSite.name }}
+          canEdit={canEdit}
+          canMerge={canMerge}
+          onClose={() => setEditorSite(null)}
+        />
+      )}
+    </section>
+  );
+}

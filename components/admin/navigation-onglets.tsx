@@ -33,6 +33,8 @@ function IconeOnglet({ id }: { id: Tab }) {
         return <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>;
       case "sites":
         return <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>;
+      case "development":
+        return <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16" /></>;
       case "commerce":
         return <><path d="M5 8h14l-1 12H6L5 8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>;
       case "admins":
