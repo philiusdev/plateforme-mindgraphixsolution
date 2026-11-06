@@ -637,6 +637,7 @@ export function EditeurCode({
           signal: controleur.signal,
         });
         const payload = await lireJson<ContenuDepot | ReponseErreur>(response);
+        if (controleur.signal.aborted) return;
         if (
           !response.ok &&
           payload &&

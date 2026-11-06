@@ -21,3 +21,32 @@ export function adresseCompatibleAvecProjet(url: string | null, nomSite: string)
     return false;
   }
 }
+
+export function actualiserAdresseVercelPourNom(
+  url: string,
+  ancienNomSite: string,
+  nouveauNomSite: string,
+): string {
+  const ancienProjet = nomProjetSite(ancienNomSite);
+  const nouveauProjet = nomProjetSite(nouveauNomSite);
+  if (!ancienProjet || !nouveauProjet) return url;
+
+  try {
+    const adresse = new URL(url);
+    if (
+      adresse.protocol === "https:" &&
+      !adresse.username &&
+      !adresse.password &&
+      adresse.pathname === "/" &&
+      !adresse.search &&
+      !adresse.hash &&
+      adresse.origin === `https://${ancienProjet}.vercel.app`
+    ) {
+      return `https://${nouveauProjet}.vercel.app`;
+    }
+  } catch {
+    return url;
+  }
+
+  return url;
+}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { createPortal } from "react-dom";
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { urlHttpExterne } from "@/lib/http-url";
+import { actualiserAdresseVercelPourNom } from "@/lib/site-provision-policy";
 
 import { ChargementConsole, Spinner } from "@/components/ui";
 import { fetchAvecReauthentification } from "./reauthentification";
@@ -294,6 +295,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
    * personnalise a la main.
    */
   function reprendreNom(suggestion: string) {
+    const adresseActualisee = actualiserAdresseVercelPourNom(siteUrl, siteName || name, suggestion);
+    if (adresseActualisee !== siteUrl) setSiteUrl(adresseActualisee);
     setSiteName(suggestion);
     if (!identifiantClientPersonnalise) setSlug(slugifierSite(suggestion));
     setError(null);

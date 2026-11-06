@@ -172,6 +172,10 @@ test("un nom deja pris est signale avant toute creation", () => {
   assert.match(interfaceProvision, /reprendreNom/);
 });
 
+test("la reprise d’un nom disponible actualise l’ancienne adresse Vercel", () => {
+  assert.match(interfaceProvision, /actualiserAdresseVercelPourNom\(siteUrl, siteName \|\| name, suggestion\)/);
+});
+
 test("l’interface ne présente pas un compte client non invité comme prêt à se connecter", () => {
   assert.match(interfaceProvision, /accesClient\.invitation_sent/);
   assert.match(interfaceProvision, /accesClient\.existing_account/);
