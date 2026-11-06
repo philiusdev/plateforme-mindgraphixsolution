@@ -14,7 +14,7 @@ import {
   type Ton,
 } from "@/components/ui";
 import styles from "./admin-billing.module.css";
-import { EnTeteConsole, GrilleKpi, KpiConsole } from "./admin/console-ui";
+import { PanneauConsole } from "./admin/console-ui";
 import { AdminBillingFormules } from "./admin-billing-formules";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import { formaterMontant } from "@/lib/agency-shared-contract";
@@ -890,58 +890,9 @@ export function AdminBillingPanel({
     <div className="console-page">
       <FileMessages messages={messages} onEffacer={oublier} />
 
-      <EnTeteConsole
-        surtitre="Facturation"
-        titre="Abonnements et factures"
-        description="Un espace, une offre, une échéance. Les montants viennent de l’API et les compteurs portent sur toute la base, pas seulement sur la page affichée."
-      />
-
-      <GrilleKpi>
-        <KpiConsole
-          icone="facture"
-          ton="vert"
-          libelle="Abonnements actifs"
-          valeur={`${actifs.length} / ${espaces.length}`}
-          note={`sur les espaces affichés · ${abonnements.filter((a) => a.status === "trialing").length} en essai`}
-        />
-        <KpiConsole
-          icone="eclair"
-          ton="bleu"
-          libelle="Revenu mensuel"
-          valeur={montant(billing.revenu_mensuel_cents, devise)}
-          note="sur les espaces affichés, abonnements actifs uniquement"
-        />
-        <KpiConsole
-          icone="horloge"
-          ton="orange"
-          libelle="En retard"
-          valeur={String(enRetard.length)}
-          note="abonnements à relancer, sur les espaces affichés"
-        />
-        <KpiConsole
-          icone="alerte"
-          ton="rouge"
-          libelle="Impayé"
-          valeur={montant(billing.total_impaye_cents, devise)}
-          note={`${billing.factures_impayees_pagination.total.toLocaleString("fr-FR")} facture(s) en attente, sur toute la base`}
-        />
-      </GrilleKpi>
-
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>
-              {rechercheEspace && nomEspaceAbonnement
-                ? `Abonnements · ${nomEspaceAbonnement}`
-                : "Abonnements"}
-            </h2>
-            <p>
-              Recherchez un espace dans le champ au-dessus pour consulter son abonnement.
-              À l’échéance, le renouvellement émet une facture ; aucun prélèvement
-              récurrent n’est lancé automatiquement.
-            </p>
-          </div>
-        </div>
+      <PanneauConsole
+        titre={rechercheEspace && nomEspaceAbonnement ? `Abonnements · ${nomEspaceAbonnement}` : "Abonnements"}
+        description="Recherchez un espace dans le champ au-dessus pour consulter son abonnement. À l’échéance, le renouvellement émet une facture ; aucun prélèvement récurrent n’est lancé automatiquement.">
         {!rechercheEspace ? (
           <EtatVide
             titre="Recherchez un espace pour afficher son abonnement."
@@ -1092,16 +1043,10 @@ export function AdminBillingPanel({
           />
           </SuiviDossiers>
         )}
-      </article>
+      </PanneauConsole>
 
       <div className="panel-grid">
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Encaissement</h2>
-            <p>{billing.situation?.message}</p>
-          </div>
-        </div>
+      <PanneauConsole titre="Encaissement" description={billing.situation?.message}>
         {billing.situation && !billing.situation.configure ? (
           <p className="notice">
             Aucun prestataire de paiement n’est branché. Les factures sont
@@ -1110,19 +1055,11 @@ export function AdminBillingPanel({
             paiement a abouti.
           </p>
         ) : null}
-      </article>
+      </PanneauConsole>
 
-      <article className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Coupure d’accès</h2>
-            <p>
-              Si ce réglage est activé, les routes métier sont suspendues uniquement
-              après l’échéance d’une facture impayée. Une facture encore dans son
-              délai de règlement ne coupe pas l’accès.
-            </p>
-          </div>
-        </div>
+      <PanneauConsole
+        titre="Coupure d’accès"
+        description="Si ce réglage est activé, les routes métier sont suspendues uniquement après l’échéance d’une facture impayée. Une facture encore dans son délai de règlement ne coupe pas l’accès.">
         {peutGerer ? <label className="switch">
           <input
             type="checkbox"
@@ -1147,7 +1084,7 @@ export function AdminBillingPanel({
             Coupure d’accès : {billing.reglage?.require_active_subscription ? "activée" : "désactivée"}.
           </p>
         )}
-      </article>
+      </PanneauConsole>
       </div>
 
       {peutGerer ? <div className="panel-grid">
