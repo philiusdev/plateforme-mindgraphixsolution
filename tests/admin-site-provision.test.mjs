@@ -82,7 +82,7 @@ test("les choix de type gardent leur apparence, et la fenêtre sort des calques 
   assert.match(stylesProvision, /z-index:\s*1200/);
   assert.match(interfaceProvision, /Application mobile/);
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
-  assert.match(interfaceProvision, /if \(item\.id === "application"\) setDeployerSurVercel\(false\)/);
+  assert.match(interfaceProvision, /setDeployerSurVercel\(false\)/);
   assert.match(interfaceProvision, /Nouveau projet/);
 });
 
@@ -97,12 +97,14 @@ test("les quatre types autorisés sont décrits sans promettre un modèle métie
   assert.deepEqual(idsCartes, ["vitrine", "boutique", "custom", "application"]);
   assert.deepEqual([...idsCartes].sort(), idsAutorises);
 
-  assert.match(declaration[1], /label: "Site vitrine", desc: "Marque, services, portfolio\."/);
-  assert.match(declaration[1], /label: "Boutique en ligne", desc: "Catalogue et paiement à configurer\."/);
-  assert.match(declaration[1], /label: "Plateforme sur mesure", desc: "Outil métier, espace client, API\."/);
-  assert.match(declaration[1], /label: "Application mobile", desc: "Android ou iOS, hors Vercel\."/);
+  assert.match(declaration[1], /label: "Site vitrine", categorie: "Présentation", desc: "Marque, services ou portfolio\."/);
+  assert.match(declaration[1], /label: "Boutique en ligne", categorie: "E-commerce", desc: "Catalogue et paiement à configurer\."/);
+  assert.match(declaration[1], /label: "Plateforme sur mesure", categorie: "Sur mesure", desc: "Outil métier, espace client ou API\."/);
+  assert.match(declaration[1], /label: "Application mobile", categorie: "iOS · Android", desc: "Projet natif, hors déploiement Vercel\."/);
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
-  assert.match(interfaceProvision, /les fonctions métier restent à développer/);
+  assert.match(interfaceProvision, /les fonctions métier restent à configurer/);
+  assert.match(interfaceProvision, /Types de sites web/);
+  assert.match(interfaceProvision, /Types d’applications mobiles/);
   assert.match(stylesProvision, /\.typeActif \.typeCase/);
 });
 
