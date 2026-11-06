@@ -40,6 +40,23 @@ test("le navigateur reconnait le code, demande confirmation puis rejoue la reque
   assert.match(client, /token: valeur/);
 });
 
+test("la confirmation e-mail des actions reprend l’écran de code de connexion", async () => {
+  const connexion = await lire("../components/admin-login-form.tsx");
+  const actions = await lire("../components/admin/reauthentification.tsx");
+  const styles = await lire("../components/admin/reauthentification.module.css");
+
+  for (const ecran of [connexion, actions]) {
+    assert.match(ecran, /auth-login-step--email-code/);
+    assert.match(ecran, /auth-login-email-header/);
+    assert.match(ecran, /auth-login-step-progress/);
+    assert.match(ecran, /auth-login-code-count/);
+  }
+  assert.match(actions, /data-mode="email"/);
+  assert.match(actions, /legende="Code reçu par e-mail"/);
+  assert.match(styles, /\.boite\[data-mode="email"\]/);
+  assert.match(styles, /#d7a07b/);
+});
+
 test("le code personnel utilise le même terminal à la connexion et pour les actions sensibles", async () => {
   const connexion = await lire("../components/admin-login-security-form.tsx");
   const actions = await lire("../components/admin/reauthentification.tsx");
@@ -68,25 +85,34 @@ test("le code personnel utilise le même terminal à la connexion et pour les ac
   assert.match(stylesCases, /@keyframes code-case-pulse/);
 });
 
-test("la demande du code confidentiel reprend le design Matrix compact de la référence", async () => {
+test("la demande du code confidentiel reprend l’écran authentificateur de connexion", async () => {
+  const pageConnexion = await lire("../app/connexion/page.tsx");
+  const connexion = await lire("../components/admin-login-security-form.tsx");
   const dialogue = await lire("../components/admin/reauthentification.tsx");
   const styles = await lire("../components/admin/reauthentification.module.css");
+  const stylesConnexion = await lire("../app/cockpit-design.css");
   const stylesCases = await lire("../components/admin/code-segmente.module.css");
   const matrice = await lire("../components/admin/security-matrix.tsx");
 
+  assert.match(pageConnexion, /<SecurityMatrix \/>/);
+  for (const ecran of [connexion, dialogue]) {
+    assert.match(ecran, /auth-login-step-header--security/);
+    assert.match(ecran, /ÉTAPE 2 · AUTHENTIFICATEUR/);
+    assert.match(ecran, /auth-login-step-progress/);
+    assert.match(ecran, /MGS · CODE CONFIDENTIEL/);
+  }
+  assert.match(dialogue, /auth-login-step--security auth-login-dialog/);
   assert.match(dialogue, /<SecurityMatrix inline \/>/);
   assert.match(dialogue, /data-mode=\{mode\}/);
   assert.match(dialogue, /mode !== "saisir" && <p className=\{styles\.texte\}/);
   assert.match(dialogue, /variante=\{mode === "saisir" \? "matrix" : "standard"\}/);
   assert.match(dialogue, /masque=\{mode === "saisir" \|\| !codeVisible\}/);
-  assert.match(dialogue, /mode === "saisir" && \(\s*<span className=\{styles\.compteurCompact\} aria-live="polite">/);
-  assert.match(styles, /\.compteurCompact/);
-  assert.match(styles, /\.compteurCompact\s*\{[^}]*grid-column:\s*2/s);
-  assert.match(styles, /\.actionsCompactes\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/s);
-  assert.match(styles, /\.overlay\[data-mode="saisir"\]::before/);
-  assert.match(styles, /\.boite\[data-mode="saisir"\] \.actionsCompactes button/);
-  assert.ok(styles.lastIndexOf(".ecranSecurite {") < styles.lastIndexOf(".ecranCompact {"));
-  assert.ok(styles.lastIndexOf(".actions {") < styles.lastIndexOf(".actionsCompactes {"));
+  assert.match(dialogue, /className=\{styles\.ecranEntete\}/);
+  assert.match(styles, /\.boite\[data-mode="saisir"\] \.auth-login-terminal/);
+  assert.doesNotMatch(styles, /matrix-circuit-(?:pulse|flow)/);
+  assert.match(stylesConnexion, /\.security-circuit-pulse\s*\{[^}]*animation:\s*security-circuit-travel/s);
+  assert.match(stylesConnexion, /\.security-matrix span\s*\{[^}]*animation:\s*security-matrix-fall/s);
+  assert.match(styles, /\.boite\[data-mode="saisir"\] button\.auth-login-submit/);
   assert.match(stylesCases, /\.champ\[data-variante="matrix"\] \.cases > span/);
   assert.ok(stylesCases.lastIndexOf(".champ:focus-within .cases > span {") < stylesCases.lastIndexOf(".champ[data-variante=\"matrix\"]:focus-within"));
   assert.match(matrice, /if \(inline\) return <MatrixBackground \/>/);
