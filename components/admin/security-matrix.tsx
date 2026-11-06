@@ -20,7 +20,15 @@ const suivreDisponibiliteDuNavigateur = () => () => {};
 const navigateurDisponible = () => typeof document !== "undefined";
 const navigateurIndisponible = () => false;
 
-export function SecurityMatrix() {
+function MatrixBackground() {
+  return (
+    <div className="security-matrix" aria-hidden="true">
+      {FLUX.map((flux, index) => <span key={index}>{flux}</span>)}
+    </div>
+  );
+}
+
+export function SecurityMatrix({ inline = false }: { inline?: boolean } = {}) {
   const navigateurMonte = useSyncExternalStore(
     suivreDisponibiliteDuNavigateur,
     navigateurDisponible,
@@ -28,12 +36,8 @@ export function SecurityMatrix() {
   );
   const cible = navigateurMonte ? document.querySelector<HTMLElement>("main.auth-shell") : null;
 
+  if (inline) return <MatrixBackground />;
   if (!cible) return null;
 
-  return createPortal(
-    <div className="security-matrix" aria-hidden="true">
-      {FLUX.map((flux, index) => <span key={index}>{flux}</span>)}
-    </div>,
-    cible,
-  );
+  return createPortal(<MatrixBackground />, cible);
 }

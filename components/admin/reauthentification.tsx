@@ -10,6 +10,7 @@ import {
 
 import styles from "./reauthentification.module.css";
 import { CodeSegmente } from "./code-segmente";
+import { SecurityMatrix } from "./security-matrix";
 
 /**
  * Code de sécurité ou confirmation renforcée demandés par les routes mutantes.
@@ -400,9 +401,11 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   const phraseNormalisee = phrase.normalize("NFKC").trim();
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="phrase-securite-titre">
+    <div className={styles.overlay} data-mode={mode} role="dialog" aria-modal="true" aria-labelledby="phrase-securite-titre">
+      {mode === "saisir" && <SecurityMatrix inline />}
       <form
         className={styles.boite}
+        data-mode={mode}
         onSubmit={(evenement) => {
           evenement.preventDefault();
           if (mode === "saisir") {
@@ -427,7 +430,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           }
           fermer(modifier ? { anciennePhrase, nouvellePhrase: phrase } : phrase);
         }}>
-        <h2 id="phrase-securite-titre">
+        <h2 id="phrase-securite-titre" className={mode === "saisir" ? styles.visuellementCache : undefined}>
           {modifier
             ? "Modifier mon code de sécurité"
             : mode === "reinitialiser"
@@ -436,7 +439,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
                 ? "Créer mon code personnel"
                 : "Code de sécurité"}
         </h2>
-        <p className={styles.texte}>
+        {mode !== "saisir" && <p className={styles.texte}>
           {modifier
             ? "Choisissez un nouveau code de 8 caractères : mélangez lettres, chiffres et symboles pour le rendre plus difficile à deviner."
             : mode === "reinitialiser"
@@ -446,9 +449,9 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
                 ? "Ce code maître de 8 caractères sera accepté pour les actions sensibles de tous les administrateurs, en plus de leur code personnel. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
                 : "Ce code personnel de 8 caractères protège les actions sensibles. Le code maître de Philippe est aussi accepté. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
               : "Saisissez votre code personnel de 8 caractères. Le code maître de Philippe est accepté uniquement après confirmation par e-mail pour une action critique."}
-        </p>
-        <div className={styles.ecranSecurite}>
-          <div className={styles.ecranEntete}>
+        </p>}
+        <div className={`${styles.ecranSecurite} ${mode === "saisir" ? styles.ecranCompact : ""}`}>
+          {mode !== "saisir" && <div className={styles.ecranEntete}>
             <span className={styles.terminalTitre}>
               <span className={styles.terminalLed} aria-hidden="true" />
               MGS · AUTHORIZATION TERMINAL
@@ -461,25 +464,26 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               onClick={() => setCodeVisible((visible) => !visible)}>
               {codeVisible ? "Masquer" : "Afficher"}
             </button>
-          </div>
+          </div>}
           <CodeSegmente
+            variante={mode === "saisir" ? "matrix" : "standard"}
             valeur={phrase}
             onChange={setPhrase}
             label="Saisissez votre code personnel dans les huit cases du terminal"
             aideId={creer ? "phrase-securite-hint" : "phrase-securite-hint"}
             autoComplete="off"
             inputRef={champPrincipal}
-            masque={!codeVisible}
+            masque={mode === "saisir" || !codeVisible}
           />
-          <p className={styles.terminalAide} id="phrase-securite-hint">
+          {mode !== "saisir" && <p className={styles.terminalAide} id="phrase-securite-hint">
             {creer
               ? "Cliquez dans les cases et composez votre code, puis confirmez-le"
               : "Cliquez dans les cases ci-dessus et tapez votre code"}
-          </p>
-          <div className={styles.ecranPied}>
+          </p>}
+          {mode !== "saisir" && <div className={styles.ecranPied}>
             <span className={styles.indicateurSecurite} />
             <span>{phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
-          </div>
+          </div>}
         </div>
         {modifier && (
           <CodeSegmente
@@ -502,11 +506,13 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           />
         )}
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
-        <div className={styles.actions}>
+        <div className={`${styles.actions} ${mode === "saisir" ? styles.actionsCompactes : ""}`}>
           <button type="button" className="button-secondary" onClick={() => fermer(null)}>
+            {mode === "saisir" && <span aria-hidden="true">×</span>}
             Annuler
           </button>
-          <button type="submit">
+          <button type="submit" disabled={mode === "saisir" && phrase.length !== 8}>
+            {mode === "saisir" && <span aria-hidden="true">›</span>}
             {modifier
               ? "Enregistrer"
               : mode === "reinitialiser"
