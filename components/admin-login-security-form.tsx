@@ -11,10 +11,12 @@ export function AdminLoginSecurityForm({
   onSuccess,
   setupRequired = false,
   afficherMatrice = true,
+  modeConnexion = false,
 }: {
   onSuccess: () => void;
   setupRequired?: boolean;
   afficherMatrice?: boolean;
+  modeConnexion?: boolean;
 }) {
   const [phrase, setPhrase] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -55,6 +57,22 @@ export function AdminLoginSecurityForm({
     }
   }
 
+  const statutTerminal = modeConnexion
+    ? phrase.length === 8 ? "CODE PRÊT" : "EN ATTENTE"
+    : phrase.length === 8
+      ? setupRequired ? "CODE PRÊT · CONFIRMATION REQUISE" : "CLÉ PRÊTE · VÉRIFICATION REQUISE"
+      : "EN ATTENTE DE VOTRE CODE";
+  const noteSecurite = modeConnexion
+    ? setupRequired
+      ? "Choisissez et confirmez un code de 8 caractères."
+      : "Code requis à chaque connexion · 3 erreurs verrouillent l’accès."
+    : setupRequired
+      ? "Choisissez un code personnel de 8 caractères et confirmez-le. Il sera demandé après le code e-mail à chaque connexion."
+      : "Votre code personnel est obligatoire après le code e-mail à chaque connexion. Après 3 erreurs, le compte est verrouillé jusqu’au déblocage par un autre administrateur.";
+  const libelleAction = modeConnexion
+    ? setupRequired ? "Enregistrer et continuer" : "Continuer"
+    : setupRequired ? "Créer mon code et ouvrir MGS Center" : "Vérifier le code et ouvrir MGS Center";
+
   if (occupe) {
     return (
       <div className="auth-security-form">
@@ -63,7 +81,9 @@ export function AdminLoginSecurityForm({
           variante="compact"
           titre={setupRequired ? "Enregistrement de votre code" : "Vérification de votre accès"}
           description={
-            setupRequired
+            modeConnexion
+              ? "Un instant…"
+              : setupRequired
               ? "Le code personnel est enregistré, puis le centre de contrôle s’ouvre…"
               : "Le terminal confirme votre identité avant d’ouvrir le centre de contrôle…"
           }
@@ -75,14 +95,16 @@ export function AdminLoginSecurityForm({
   return (
     <form className="stack auth-security-form" onSubmit={verifier}>
       {afficherMatrice && <SecurityMatrix />}
-      <p className={styles.instruction}>
-        Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
-      </p>
+      {!modeConnexion && (
+        <p className={styles.instruction}>
+          Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
+        </p>
+      )}
       <div className={styles.ecranSecurite}>
         <div className={styles.ecranEntete}>
           <span className={styles.terminalTitre}>
             <span className={styles.terminalLed} aria-hidden="true" />
-            MGS · AUTHORIZATION TERMINAL
+            {modeConnexion ? "MGS · CODE CONFIDENTIEL" : "MGS · AUTHORIZATION TERMINAL"}
           </span>
           <span className={styles.compteur}>{phrase.length}<span>/8</span></span>
           <button
@@ -100,18 +122,20 @@ export function AdminLoginSecurityForm({
             if (erreur) setErreur(null);
           }}
           label="Saisissez votre code personnel dans les huit cases du terminal"
-          aideId="login-security-hint"
+          aideId={modeConnexion ? undefined : "login-security-hint"}
           autoComplete={setupRequired ? "new-password" : "off"}
           autoFocus
           desactive={verrouille}
           masque={!visible}
         />
-        <p className={styles.terminalAide} id="login-security-hint">
-          Cliquez dans les cases ci-dessus et tapez votre code
-        </p>
+        {!modeConnexion && (
+          <p className={styles.terminalAide} id="login-security-hint">
+            Cliquez dans les cases ci-dessus et tapez votre code
+          </p>
+        )}
         <div className={styles.ecranPied} id="login-security-status" aria-live="polite">
           <span className={styles.indicateurSecurite} />
-          <span>{phrase.length === 8 ? setupRequired ? "CODE PRÊT · CONFIRMATION REQUISE" : "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
+          <span>{statutTerminal}</span>
         </div>
       </div>
       {erreur && <p className="notice warning" role="alert">{erreur}</p>}
@@ -126,19 +150,13 @@ export function AdminLoginSecurityForm({
           masque={!visible}
         />
       )}
-      <p className={styles.noteSecurite}>
-        {setupRequired
-          ? "Choisissez un code personnel de 8 caractères et confirmez-le. Il sera demandé après le code e-mail à chaque connexion."
-          : "Votre code personnel est obligatoire après le code e-mail à chaque connexion. Après 3 erreurs, le compte est verrouillé jusqu’au déblocage par un autre administrateur."}
-      </p>
+      <p className={styles.noteSecurite}>{noteSecurite}</p>
       <button
         className={styles.boutonAutoriser}
         type="submit"
         disabled={occupe || verrouille || phrase.length !== 8 || (setupRequired && confirmation !== phrase)}>
         <span className={styles.boutonLed} aria-hidden="true" />
-        {verrouille
-          ? "Accès verrouillé"
-          : setupRequired ? "Créer mon code et ouvrir MGS Center" : "Vérifier le code et ouvrir MGS Center"}
+        {verrouille ? "Accès verrouillé" : libelleAction}
         {!verrouille && <span aria-hidden="true">↗</span>}
       </button>
       {verrouille && <a className="text-button" href="/connexion">Retour à la connexion</a>}
