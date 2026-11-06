@@ -53,6 +53,8 @@ test("la confirmation e-mail des actions reprend l’écran de code de connexion
   }
   assert.match(actions, /data-mode="email"/);
   assert.match(actions, /legende="Code reçu par e-mail"/);
+  assert.match(styles, /\.overlay\s*\{[^}]*z-index:\s*1400/s);
+  assert.match(styles, /\.overlay\[data-mode="email"\]\s*\{[^}]*background:\s*#050505/s);
   assert.match(styles, /\.boite\[data-mode="email"\]/);
   assert.match(styles, /#d7a07b/);
 });
