@@ -24,56 +24,10 @@
  * Aucune couleur n'est redefinie : tout vient de `globals.css`, sinon ce module
  * survivrait au changement de theme. Les classes globales utilisees — `.muted`,
  * `.badges`, `.muted-badge`, `.button-secondary` — viennent de la meme feuille.
+ * L'enveloppe du panneau, elle, vient de `PanneauConsole` : ce module ne porte
+ * que la mise en page interieure, pour que l'onglet garde une seule famille
+ * d'en-tetes et de bordures.
  */
-
-.panneau {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-}
-
-/*
- * L'entete porte le titre, la phrase qui dit ce que l'ecran ne fait pas, et le
- * bouton de relecture. `flex-end` colle le bouton a la ligne de base du texte
- * plutot qu'a son sommet : il se lit comme une action sur le paragraphe qu'il
- * commande, pas comme un bouton de navigation.
- */
-.entete {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px 16px;
-}
-
-.entete h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin: 0 0 6px;
-  font: 700 19px / 1.15 var(--font-sans);
-  letter-spacing: -0.035em;
-}
-
-.entete p {
-  margin: 0;
-  max-width: 78ch;
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-
-/* Les nombres d'abord, parce que ce sont eux qu'on vient lire. `auto-fit` evite
-   une largeur fixe qui deborderait du panneau de l'onglet. */
-.stats {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-}
 
 .formules {
   display: grid;
