@@ -1668,7 +1668,7 @@ export function AdminDashboard() {
       )}
 
       {onglet === "sites" && pret(onglet) && (
-        <PanneauOnglet id={onglet} occupe={rafraichit}>
+        <PanneauOnglet id={onglet} occupe={rafraichit} onReessayer={() => void lire(["sites"])}>
           <PanneauSites
             sites={sites.lignes}
             pagination={sites.pagination}

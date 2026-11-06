@@ -75,8 +75,8 @@ test("les applications mobiles créent un dépôt GitHub sans déploiement Verce
 });
 
 test("les choix de type gardent leur apparence, et la fenêtre sort des calques du tableau de bord", () => {
-  assert.match(stylesCockpit, /button:not\([^)]*\[class\*="_carteType"\][^)]*\[class\*="_type_"\][^)]*\[class\*="_filtreModele_"\]\)/);
-  assert.match(stylesCockpit, /:hover:not\(:disabled\)[^{]*\[class\*="_carteType"\][^}]*\[class\*="_type_"\][^}]*\[class\*="_filtreModele_"\]/);
+  assert.match(stylesCockpit, /button:not\([^)]*\[data-ui="choice"\]\)/);
+  assert.match(interfaceProvision, /data-ui="choice"/);
   assert.match(stylesProvision, /\.typeActif,\s*\.type\.typeActif:hover/);
   assert.match(interfaceProvision, /return createPortal\(/);
   assert.match(stylesProvision, /z-index:\s*1200/);
@@ -104,11 +104,11 @@ test("les quatre types autorisés sont décrits sans promettre un modèle métie
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
   assert.match(interfaceProvision, /aria-label="Filtrer les modèles"/);
   assert.match(interfaceProvision, /const FILTRES_MODELES: \{ id: FiltreModele; label: string \}\[\]/);
-  assert.match(interfaceProvision, /id: "vitrine", label: "Présentation"/);
-  assert.match(interfaceProvision, /id: "boutique", label: "Commerce"/);
-  assert.match(interfaceProvision, /id: "custom", label: "Sur mesure"/);
-  assert.match(interfaceProvision, /id: "application", label: "Mobile"/);
-  assert.match(interfaceProvision, /filtreModele === "tous" \|\| item\.id === filtreModele/);
+  assert.match(interfaceProvision, /id: "web", label: "Web"/);
+  assert.match(interfaceProvision, /id: "mobile", label: "Mobile"/);
+  assert.match(interfaceProvision, /if \(filtre\.id === "mobile" && siteType !== "application"\) setSiteType\("application"\)/);
+  assert.match(interfaceProvision, /if \(filtre\.id === "web" && siteType === "application"\) setSiteType\("vitrine"\)/);
+  assert.match(interfaceProvision, /filtreModele === "mobile" \? item\.id === "application" : item\.id !== "application"/);
   assert.match(interfaceProvision, /FILTRES_MODELES\.map\(\(filtre\)/);
   assert.match(stylesProvision, /\.filtresModeles\s*\{/);
   assert.match(stylesProvision, /\.types\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
