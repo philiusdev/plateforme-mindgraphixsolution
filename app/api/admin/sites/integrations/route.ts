@@ -190,7 +190,71 @@ export async function GET(request: Request) {
     created_at: string;
   }[], history_error: null as string | null };
 
+  // Tous les sites partagent le projet Supabase de la plateforme. La fiche ne
+  // presente donc pas un projet par site, mais l'etat du projet commun et les
+  // compteurs reellement rattaches a ce site.
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || null;
+  const supabaseRef = (() => {
+    if (!supabaseUrl) return null;
+    try {
+      const correspondance = /^([a-z0-9-]+)\.supabase\.co$/i.exec(new URL(supabaseUrl).hostname);
+      return correspondance ? correspondance[1] : null;
+    } catch {
+      return null;
+    }
+  })();
+  const supabase = {
+    configured: Boolean(supabaseUrl && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
+    shared: true,
+    project: supabaseUrl ? { url: supabaseUrl, ref: supabaseRef } : null,
+    latency_ms: null as number | null,
+    error: null as string | null,
+    counts: null as null | {
+      tickets: number | null;
+      requests: number | null;
+      leads: number | null;
+      deployments: number | null;
+      credentials: number | null;
+    },
+  };
+
   const requests: Promise<void>[] = [];
+  requests.push((async () => {
+    if (!supabase.configured) {
+      supabase.error = "Le projet Supabase partagé n’est pas configuré côté serveur.";
+      return;
+    }
+    const debut = Date.now();
+    try {
+      const [tickets, demandes, prospects, deploiements, identifiants] = await Promise.all([
+        admin.from("tickets").select("id", { count: "exact", head: true }).eq("site_id", site.id),
+        admin.from("agency_requests").select("id", { count: "exact", head: true }).eq("site_id", site.id),
+        admin.from("leads").select("id", { count: "exact", head: true }).eq("site_id", site.id),
+        admin.from("vercel_deployment_events").select("event_id", { count: "exact", head: true }).eq("site_id", site.id),
+        admin.from("site_credentials").select("id", { count: "exact", head: true }).eq("site_id", site.id).is("revoked_at", null),
+      ]);
+      const erreurs = [tickets.error, demandes.error, prospects.error, deploiements.error, identifiants.error]
+        .filter(Boolean);
+      if (erreurs.length > 0) {
+        console.error(
+          "[mgs-integrations] Compteurs Supabase partiellement indisponibles.",
+          erreurs.map((erreur) => erreur?.code).join(","),
+        );
+        supabase.error = "Certains compteurs Supabase sont indisponibles.";
+      }
+      supabase.counts = {
+        tickets: tickets.count ?? null,
+        requests: demandes.count ?? null,
+        leads: prospects.count ?? null,
+        deployments: deploiements.count ?? null,
+        credentials: identifiants.count ?? null,
+      };
+      supabase.latency_ms = Date.now() - debut;
+    } catch (error) {
+      console.error("[mgs-integrations] Lecture Supabase impossible.", error);
+      supabase.error = "Supabase ne peut pas fournir l’état de ce site.";
+    }
+  })());
   requests.push((async () => {
     try {
       const { data, error } = await admin
@@ -323,6 +387,10 @@ export async function GET(request: Request) {
 
   await Promise.all(requests);
   const indisponibles = [github.error, vercel.error].filter(Boolean);
+  // Un site sans depot ni projet Vercel reste lisible pour ses compteurs
+  // Supabase : la panne des deux integrations ne doit pas masquer le projet
+  // partage. Le 503 n'est donc rendu que si Supabase est lui aussi absent.
+  const statut = indisponibles.length === 2 && !supabase.configured ? 503 : 200;
   const editionSource = roleAutorisePermission(authorization.role, "development.edit") &&
     roleAutorisePermission(authorization.role, "github.manage");
   const deploiementProduction = roleAutorisePermission(authorization.role, "production.deploy");
@@ -331,6 +399,7 @@ export async function GET(request: Request) {
       site: { id: site.id, name: site.name, url: site.url, deployment_status: site.deployment_status },
       github,
       vercel,
+      supabase,
       limitations: {
         source_editing: editionSource,
         terminal: false,
@@ -343,7 +412,7 @@ export async function GET(request: Request) {
       },
     },
     {
-      status: indisponibles.length === 2 ? 503 : 200,
+      status: statut,
       headers: { "Cache-Control": "no-store, private" },
     },
   );
