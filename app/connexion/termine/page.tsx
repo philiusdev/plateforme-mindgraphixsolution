@@ -131,7 +131,7 @@ export default function Page() {
 
   if (phraseRequise) {
     return (
-      <main className="auth-shell" id="contenu">
+      <main className="auth-shell auth-shell--security" id="contenu">
         <div className="auth-cadre">
           <p className="auth-marque">
             <Image src="/images/logo-mark.png" alt="" width={36} height={39} priority />

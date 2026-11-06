@@ -13,6 +13,15 @@
 }
 
 .boite {
+  --terminal-orange: #ff7900;
+  --terminal-ambre: #ff9d00;
+  --hud-cyan: var(--terminal-orange);
+  --hud-cyan-vif: var(--terminal-ambre);
+  --primary: var(--terminal-orange);
+  --primary-vif: var(--terminal-ambre);
+  --sur-accent: #100900;
+  --warning: #ffb454;
+  --sur-warning: #100900;
   width: 100%;
   max-width: 440px;
   display: flex;
@@ -82,7 +91,7 @@
 }
 
 .champ input:focus-visible {
-  outline: 2px solid var(--hud-cyan);
+  outline: 2px solid var(--terminal-orange);
   outline-offset: 2px;
 }
 
@@ -105,22 +114,66 @@
 }
 
 .ecranSecurite {
+  --terminal-orange: #ff7900;
+  --terminal-ambre: #ff9d00;
   position: relative;
   overflow: hidden;
+  isolation: isolate;
   display: grid;
   gap: 14px;
   padding: 18px;
-  border: 1px solid var(--hud-file-fort);
+  border: 1px solid color-mix(in srgb, var(--terminal-orange) 40%, var(--line-fort));
   border-radius: 12px;
   background:
-    linear-gradient(var(--hud-grille-forte) 1px, transparent 1px),
-    linear-gradient(90deg, var(--hud-grille-forte) 1px, transparent 1px),
-    radial-gradient(ellipse at 50% 0%, var(--hud-lueur-forte), transparent 70%),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--terminal-orange) 12%, transparent), transparent 70%),
     var(--surface);
-  background-size: 20px 20px, 20px 20px, auto, auto;
   box-shadow:
-    inset 0 0 34px var(--hud-lueur),
-    0 0 30px -12px var(--hud-lueur-forte);
+    inset 0 0 34px color-mix(in srgb, var(--terminal-orange) 8%, transparent),
+    0 0 30px -12px color-mix(in srgb, var(--terminal-orange) 28%, transparent);
+}
+
+.ecranSecurite::before,
+.ecranSecurite::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  content: "";
+}
+
+.ecranSecurite > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ecranSecurite::before {
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--terminal-ambre) 82%, transparent) 0 1px, transparent 2px) 13% 22% / 100% 44px,
+    radial-gradient(circle, color-mix(in srgb, var(--terminal-orange) 70%, transparent) 0 1px, transparent 2px) 84% 60% / 100% 58px;
+  opacity: 0.42;
+  animation: terminal-particules 11s linear infinite;
+}
+
+.ecranSecurite::after {
+  inset: 12% 0;
+  background:
+    linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--terminal-orange) 24%, transparent) 42%, transparent 78%) 0 28% / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent 22%, color-mix(in srgb, var(--terminal-ambre) 20%, transparent) 62%, transparent 96%) 0 74% / 100% 1px no-repeat,
+    linear-gradient(180deg, transparent, color-mix(in srgb, var(--terminal-orange) 22%, transparent), transparent) 16% 0 / 1px 68% no-repeat,
+    linear-gradient(180deg, transparent, color-mix(in srgb, var(--terminal-orange) 18%, transparent), transparent) 88% 30% / 1px 70% no-repeat;
+  opacity: 0.45;
+  animation: terminal-circuits 8s ease-in-out infinite alternate;
+}
+
+@keyframes terminal-particules {
+  from { background-position: 13% 22%, 84% 60%; }
+  to { background-position: 13% 68%, 84% 14%; }
+}
+
+@keyframes terminal-circuits {
+  from { opacity: 0.22; transform: translateY(3px); }
+  to { opacity: 0.62; transform: translateY(-3px); }
 }
 
 .ecranEntete,
@@ -128,7 +181,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--hud-cyan);
+  color: var(--terminal-orange);
   font: 600 10px/1.4 var(--font-mono);
   letter-spacing: 0.09em;
 }
@@ -153,12 +206,12 @@
   height: 7px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--hud-cyan);
-  box-shadow: 0 0 10px var(--hud-cyan);
+  background: var(--terminal-orange);
+  box-shadow: 0 0 10px var(--terminal-orange);
 }
 
 .compteur {
-  color: var(--hud-cyan-vif);
+  color: var(--terminal-ambre);
   font: 700 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
@@ -182,8 +235,8 @@
   position: relative;
   min-height: 30px;
   padding-top: 10px;
-  border-top: 1px solid var(--hud-file);
-  color: var(--hud-cyan);
+  border-top: 1px solid color-mix(in srgb, var(--terminal-orange) 24%, var(--line));
+  color: var(--terminal-orange);
   font-size: 9px;
 }
 
@@ -202,22 +255,24 @@
 }
 
 form.auth-security-form button.boutonAutoriser {
+  --terminal-orange: #ff7900;
+  --terminal-ambre: #ff9d00;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   min-height: 48px;
-  border: 1px solid color-mix(in srgb, var(--hud-cyan) 55%, var(--line-fort));
+  border: 1px solid color-mix(in srgb, var(--terminal-orange) 72%, var(--line-fort));
   border-radius: 8px;
   background:
     linear-gradient(180deg, color-mix(in srgb, #ffffff 12%, transparent), transparent 62%),
-    var(--hud-cyan);
-  color: var(--sur-accent);
+    var(--terminal-orange);
+  color: #100900;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.01em;
   box-shadow:
-    0 8px 26px -14px color-mix(in srgb, var(--hud-cyan) 72%, transparent),
+    0 8px 26px -14px color-mix(in srgb, var(--terminal-orange) 72%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 22%, transparent);
   transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
@@ -225,7 +280,7 @@ form.auth-security-form button.boutonAutoriser {
 form.auth-security-form button.boutonAutoriser:hover:not(:disabled) {
   filter: brightness(1.06);
   box-shadow:
-    0 10px 32px -13px color-mix(in srgb, var(--hud-cyan) 82%, transparent),
+    0 10px 32px -13px color-mix(in srgb, var(--terminal-orange) 82%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffffff 28%, transparent);
 }
 
@@ -242,17 +297,17 @@ form.auth-security-form button.boutonAutoriser:disabled {
   height: 7px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--hud-cyan);
-  box-shadow: 0 0 9px var(--hud-cyan);
+  background: var(--terminal-orange);
+  box-shadow: 0 0 9px var(--terminal-orange);
 }
 
 .ecranSecurite button.boutonTerminal {
   min-height: 28px;
   padding: 3px 9px;
-  border: 1px solid color-mix(in srgb, var(--hud-cyan) 38%, var(--line-fort));
+  border: 1px solid color-mix(in srgb, var(--terminal-orange) 52%, var(--line-fort));
   border-radius: 5px;
-  background: color-mix(in srgb, var(--hud-cyan) 7%, var(--surface-2));
-  color: var(--hud-cyan);
+  background: color-mix(in srgb, var(--terminal-orange) 7%, var(--surface-2));
+  color: var(--terminal-ambre);
   font: inherit;
   font-size: 9px;
   letter-spacing: 0.04em;
@@ -260,7 +315,7 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .ecranSecurite button.boutonTerminal:focus-visible {
-  outline: 2px solid var(--hud-cyan);
+  outline: 2px solid var(--terminal-orange);
   outline-offset: 2px;
 }
 
@@ -301,6 +356,13 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .boutonVisibilite:focus-visible {
-  outline: 2px solid var(--hud-cyan);
+  outline: 2px solid #ff7900;
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ecranSecurite::before,
+  .ecranSecurite::after {
+    animation: none;
+  }
 }
