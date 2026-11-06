@@ -15,7 +15,7 @@ const DEPLOIS_MAX = 10;
 const EVENEMENTS_MAX = 100;
 const TAILLE_REPONSE_MAX = 1_048_576;
 
-type Deploiement = { uid?: unknown; url?: unknown };
+type Deploiement = { uid?: unknown; id?: unknown; projectId?: unknown; url?: unknown };
 
 async function lireJsonLimite(response: Response): Promise<unknown | null> {
   const tailleAnnoncee = Number(response.headers.get("content-length"));
@@ -110,15 +110,44 @@ export async function GET(
       return NextResponse.json({ error: "La liste des déploiements Vercel est illisible." }, { status: 503 });
     }
 
-    const deployment = (liste.deployments as Deploiement[]).find((entree) =>
-      entree.uid === parsed.data.deployment_id || entree.url === parsed.data.deployment_id,
-    );
-    if (!deployment || typeof deployment.uid !== "string") {
-      return NextResponse.json({ error: "Ce déploiement récent n’appartient pas au projet du site." }, { status: 404 });
+    let deployment = (liste.deployments as Deploiement[]).find((entree) =>
+      entree.uid === parsed.data.deployment_id,
+    ) ?? null;
+    const verifieParProjet = deployment !== null;
+    if (!deployment) {
+      const detailUrl = new URL(
+        `https://api.vercel.com/v13/deployments/${encodeURIComponent(parsed.data.deployment_id)}`,
+      );
+      if (teamId) detailUrl.searchParams.set("teamId", teamId);
+      const detailResponse = await fetch(detailUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+      });
+      if (detailResponse.status === 404) {
+        await detailResponse.body?.cancel();
+        return NextResponse.json({ error: "Déploiement introuvable pour ce site." }, { status: 404 });
+      }
+      if (!detailResponse.ok) {
+        await detailResponse.body?.cancel();
+        console.error("[mgs-vercel-logs] Vercel refuse la lecture du déploiement.", detailResponse.status);
+        return NextResponse.json({ error: "Le déploiement ne peut pas être vérifié." }, { status: 503 });
+      }
+      deployment = await lireJsonLimite(detailResponse) as Deploiement | null;
+    }
+    const identifiantVercel = typeof deployment?.uid === "string"
+      ? deployment.uid
+      : typeof deployment?.id === "string" ? deployment.id : null;
+    if (
+      !deployment ||
+      identifiantVercel !== parsed.data.deployment_id ||
+      (!verifieParProjet && deployment.projectId !== site.vercel_project_id)
+    ) {
+      return NextResponse.json({ error: "Ce déploiement n’appartient pas au projet du site." }, { status: 404 });
     }
 
     const eventsUrl = new URL(
-      `https://api.vercel.com/v3/deployments/${encodeURIComponent(deployment.uid)}/events`,
+      `https://api.vercel.com/v3/deployments/${encodeURIComponent(identifiantVercel)}/events`,
     );
     eventsUrl.searchParams.set("direction", "backward");
     eventsUrl.searchParams.set("follow", "0");
@@ -144,7 +173,7 @@ export async function GET(
     }
 
     return NextResponse.json(
-      { deployment_id: deployment.uid, logs, limit: 50 },
+      { deployment_id: identifiantVercel, logs, limit: 50 },
       { headers: { "Cache-Control": "no-store, private" } },
     );
   } catch (cause) {

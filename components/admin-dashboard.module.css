@@ -65,9 +65,7 @@
   overflow: hidden;
   padding: 18px 12px 12px;
   border-right: 1px solid var(--line);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--primary) 4%, transparent), transparent 240px),
-    var(--surface);
+  background: var(--surface);
 }
 
 /* Seule cette zone defile : un grand nombre d'onglets ne doit pas emporter la

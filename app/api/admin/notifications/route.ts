@@ -7,6 +7,7 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { formaterMontant } from "@/lib/agency-shared-contract";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { DUREE_VALIDITE_PROBE_MS } from "@/lib/site-availability";
 
 type OngletNotification = "support" | "billing" | "sites" | "registre";
 type CategorieNotification = "support" | "billing" | "development" | "security";
@@ -183,6 +184,8 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
       }
       for (const site of injoignables.data ?? []) {
         if (!site.probed_at) continue;
+        const ageSonde = Date.now() - Date.parse(site.probed_at);
+        const sondePerimee = !Number.isFinite(ageSonde) || ageSonde > DUREE_VALIDITE_PROBE_MS;
         const testLisible = new Intl.DateTimeFormat("fr-FR", {
           dateStyle: "medium",
           timeStyle: "short",
@@ -192,8 +195,10 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
           // tant que le meme site reste injoignable.
           key: `site-unreachable:${site.id}`,
           category: "development",
-          title: "Site injoignable",
-          detail: `${site.name} · dernier test le ${testLisible}`,
+          title: sondePerimee ? "Disponibilité à recontrôler" : "Site injoignable",
+          detail: sondePerimee
+            ? `${site.name} · dernière mesure le ${testLisible} (état ancien)`
+            : `${site.name} · dernier test le ${testLisible}`,
           occurred_at: site.probed_at,
           tab: "sites",
         });

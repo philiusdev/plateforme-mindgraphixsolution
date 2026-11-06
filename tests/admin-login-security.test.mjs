@@ -53,7 +53,7 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(secondFacteur, /reponseSucces\(email\)/);
 });
 
-test("le terminal de code et les accents globaux utilisent une palette orange adoucie", async () => {
+test("le centre garde un fond noir pur et des accents orange adoucis", async () => {
   const styles = await lire("../components/admin/reauthentification.module.css");
   assert.doesNotMatch(styles, /#ff9a42/i);
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
@@ -63,7 +63,8 @@ test("le terminal de code et les accents globaux utilisent une palette orange ad
   assert.match(global, /--primary-vif:\s*#945236/i);
   assert.match(global, /--primary:\s*#87482f/i);
   assert.match(global, /--warning:\s*#d9a64e/i);
-  assert.match(global, /--halo-page:\s*rgba\(168,\s*95,\s*62,/i);
+  assert.match(global, /--fond:\s*#050505/i);
+  assert.match(global, /--halo-page:\s*transparent/i);
   assert.match(global, /--halo-page:\s*rgba\(135,\s*72,\s*47,/i);
 
   const cockpit = await lire("../app/cockpit-design.css");

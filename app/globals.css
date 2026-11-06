@@ -24,19 +24,18 @@
      `<select>` ouvert s'affiche en blanc sur blanc. */
   color-scheme: dark;
 
-  /* Fonds neutres, du plus profond au plus eleve. Un charbon doux, plutot que
-     le noir pur : les cartes se detachent sans qu'un filet ait a hurler, et
-     les longues sessions fatiguent moins l'oeil. */
-  --fond: #111112;
-  --surface: #171719;
-  --surface-2: #1d1d20;
-  --surface-3: #252528;
+  /* Le fond du centre est noir pur; les surfaces restent juste assez relevees
+     pour separer les panneaux sans teinter l'arriere-plan en orange. */
+  --fond: #050505;
+  --surface: #0c0c0c;
+  --surface-2: #111111;
+  --surface-3: #191919;
 
   /* ---------- Tokens "carte" ---------- */
   /* Le fond des cartes est un cran au-dessus de la surface : c'est ce
      contraste, pas une bordure epaisse, qui separe le contenu du fond. */
-  --carte: #19191b;
-  --carte-border: #333337;
+  --carte: #0b0b0b;
+  --carte-border: #292929;
   --carte-ombre: inset 0 1px 0 rgba(255, 255, 255, 0.035),
                  0 18px 44px -28px rgba(0, 0, 0, 0.9);
   --carte-rayon: 14px;
@@ -81,7 +80,7 @@
   --voile: rgba(3, 3, 4, 0.78);
 
   /* Lueur de page discrete pour donner de la profondeur sans decorer les cartes. */
-  --halo-page: rgba(168, 95, 62, 0.035);
+  --halo-page: transparent;
 
   /* Forme tactile, coherente avec le site vitrine */
   --rayon: 8px;
