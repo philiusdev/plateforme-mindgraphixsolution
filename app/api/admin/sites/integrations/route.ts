@@ -5,8 +5,11 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
-const parametres = z.object({ site_id: z.string().uuid() });
-const DEPLOIS_MAX = 10;
+const parametres = z.object({
+  site_id: z.string().uuid(),
+  deployments_until: z.coerce.number().int().positive().safe().optional(),
+});
+const DEPLOIS_MAX = 100;
 const BRANCHES_MAX = 100;
 const PULLS_MAX = 10;
 const PULL_REQUESTS_MAX = 100;
@@ -45,6 +48,11 @@ type VercelDeployment = {
   target?: unknown;
   createdAt?: unknown;
   meta?: { githubCommitSha?: unknown; githubCommitRef?: unknown } | null;
+};
+
+type VercelDeploymentsResult = {
+  deployments?: VercelDeployment[];
+  pagination?: { next?: unknown };
 };
 
 async function githubJson<T>(path: string, token: string): Promise<T> {
@@ -131,6 +139,7 @@ export async function GET(request: Request) {
 
   const parsed = parametres.safeParse({
     site_id: new URL(request.url).searchParams.get("site_id"),
+    deployments_until: new URL(request.url).searchParams.get("deployments_until") ?? undefined,
   });
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de site invalide." }, { status: 400 });
@@ -175,13 +184,13 @@ export async function GET(request: Request) {
   }, repository_configured: Boolean(repository), error: null as string | null };
   const vercel = { configured: Boolean(config.vercelToken), project_id: site.vercel_project_id, deployments: [] as {
     id: string;
-    url: string;
+    url: string | null;
     status: string;
     target: string | null;
     created_at: number | null;
     commit: string | null;
     branch: string | null;
-  }[], error: null as string | null, history: [] as {
+  }[], pagination: { next: null as number | null }, error: null as string | null, history: [] as {
     event_id: string;
     event_type: string;
     deployment_id: string;
@@ -219,7 +228,7 @@ export async function GET(request: Request) {
   };
 
   const requests: Promise<void>[] = [];
-  requests.push((async () => {
+  if (parsed.data.deployments_until === undefined) requests.push((async () => {
     if (!supabase.configured) {
       supabase.error = "Le projet Supabase partagé n’est pas configuré côté serveur.";
       return;
@@ -255,7 +264,7 @@ export async function GET(request: Request) {
       supabase.error = "Supabase ne peut pas fournir l’état de ce site.";
     }
   })());
-  requests.push((async () => {
+  if (parsed.data.deployments_until === undefined) requests.push((async () => {
     try {
       const { data, error } = await admin
         .from("vercel_deployment_events")
@@ -286,7 +295,7 @@ export async function GET(request: Request) {
   } else if (!config.githubToken) {
     github.error = "L’intégration GitHub n’est pas configurée côté serveur.";
   } else {
-    requests.push((async () => {
+    if (parsed.data.deployments_until === undefined) requests.push((async () => {
       try {
         const base = `/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.repo)}`;
         const [repo, branches, pulls, commits] = await Promise.all([
@@ -351,19 +360,20 @@ export async function GET(request: Request) {
   } else {
     requests.push((async () => {
       try {
-        const url = new URL("https://api.vercel.com/v6/deployments");
+        const url = new URL("https://api.vercel.com/v7/deployments");
         url.searchParams.set("projectId", site.vercel_project_id);
         url.searchParams.set("limit", String(DEPLOIS_MAX));
+        if (parsed.data.deployments_until !== undefined) {
+          url.searchParams.set("until", String(parsed.data.deployments_until));
+        }
         if (config.vercelTeamId) url.searchParams.set("teamId", config.vercelTeamId);
-        const resultat = await vercelJson<{ deployments?: VercelDeployment[] }>(url, config.vercelToken!);
+        const resultat = await vercelJson<VercelDeploymentsResult>(url, config.vercelToken!);
         vercel.deployments = Array.isArray(resultat.deployments)
           ? resultat.deployments.flatMap((deployment) => {
-              if (typeof deployment.url !== "string") return [];
-              const deploymentUrl = urlDeploiement(deployment.url);
-              if (!deploymentUrl) return [];
+              if (typeof deployment.uid !== "string") return [];
               return [{
-                id: typeof deployment.uid === "string" ? deployment.uid : deployment.url,
-                url: deploymentUrl,
+                id: deployment.uid,
+                url: typeof deployment.url === "string" ? urlDeploiement(deployment.url) : null,
                 status: typeof deployment.readyState === "string"
                   ? deployment.readyState
                   : typeof deployment.state === "string" ? deployment.state : "UNKNOWN",
@@ -378,6 +388,12 @@ export async function GET(request: Request) {
               }];
             })
           : [];
+        const curseurSuivant = resultat.pagination?.next;
+        vercel.pagination.next = typeof curseurSuivant === "number" &&
+            Number.isSafeInteger(curseurSuivant) && curseurSuivant > 0 &&
+            (parsed.data.deployments_until === undefined || curseurSuivant < parsed.data.deployments_until)
+          ? curseurSuivant
+          : null;
       } catch (error) {
         console.error("[mgs-integrations] Lecture Vercel impossible.", error);
         vercel.error = "Vercel ne peut pas fournir l’état des déploiements.";
@@ -386,6 +402,12 @@ export async function GET(request: Request) {
   }
 
   await Promise.all(requests);
+  if (parsed.data.deployments_until !== undefined) {
+    return NextResponse.json(
+      { vercel },
+      { headers: { "Cache-Control": "no-store, private" } },
+    );
+  }
   const indisponibles = [github.error, vercel.error].filter(Boolean);
   // Un site sans depot ni projet Vercel reste lisible pour ses compteurs
   // Supabase : la panne des deux integrations ne doit pas masquer le projet

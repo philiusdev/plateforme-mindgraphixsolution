@@ -55,7 +55,7 @@ function resumeDeveloppement(rows: IntegrationRow[]) {
   const projetsVercel = rows.filter((row) => row.site.deploiement?.vercel_project_id);
   const deployments = rows.flatMap((row) =>
     (row.integration?.vercel.deployments ?? []).map((deployment) => ({ site: row.site, deployment })),
-  );
+  ).sort((a, b) => (b.deployment.created_at ?? 0) - (a.deployment.created_at ?? 0));
   const pullRequests = rows.flatMap((row) => row.integration?.github.repository?.pull_requests ?? []);
   const supabase = rows.reduce(
     (resume, row) => {
@@ -95,6 +95,8 @@ export function PanneauDeveloppement({
   const [derniereActualisation, setDerniereActualisation] = useState<Date | null>(null);
   const [editorSite, setEditorSite] = useState<Site | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [chargementAnciens, setChargementAnciens] = useState(false);
+  const [erreurAnciens, setErreurAnciens] = useState<string | null>(null);
 
   const charger = useCallback(async (signal: AbortSignal): Promise<{
     rows: IntegrationRow[];
@@ -204,7 +206,60 @@ export function PanneauDeveloppement({
   function actualiser() {
     setLoading(true);
     setError(null);
+    setErreurAnciens(null);
     setRevision((value) => value + 1);
+  }
+
+  async function chargerPlusDeploiements() {
+    const candidats = rows.flatMap((row) => {
+      const jusqua = row.integration?.vercel.pagination.next;
+      return typeof jusqua === "number" ? [{ row, jusqua }] : [];
+    });
+    if (candidats.length === 0) return;
+
+    setChargementAnciens(true);
+    setErreurAnciens(null);
+    try {
+      const pages = await Promise.all(candidats.map(async ({ row, jusqua }) => {
+        const params = new URLSearchParams({
+          site_id: row.site.id,
+          deployments_until: String(jusqua),
+        });
+        const response = await fetch(`/api/admin/sites/integrations?${params}`, { cache: "no-store" });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(`${row.site.name} : ${messageErreur(payload, "historique Vercel indisponible.")}`);
+        }
+        const vercel = payload?.vercel as Integrations["vercel"] | undefined;
+        if (!vercel || !Array.isArray(vercel.deployments) || !vercel.pagination) {
+          throw new Error(`${row.site.name} : réponse de pagination Vercel invalide.`);
+        }
+        return { siteId: row.site.id, vercel };
+      }));
+
+      setRows((current) => current.map((row) => {
+        const pageVercel = pages.find((page) => page.siteId === row.site.id)?.vercel;
+        if (!pageVercel || !row.integration) return row;
+        const idsExistants = new Set(row.integration.vercel.deployments.map((deployment) => deployment.id));
+        return {
+          ...row,
+          integration: {
+            ...row.integration,
+            vercel: {
+              ...pageVercel,
+              deployments: [
+                ...row.integration.vercel.deployments,
+                ...pageVercel.deployments.filter((deployment) => !idsExistants.has(deployment.id)),
+              ],
+            },
+          },
+        };
+      }));
+    } catch (caught) {
+      setErreurAnciens(caught instanceof Error ? caught.message : "Impossible de charger l’historique Vercel.");
+    } finally {
+      setChargementAnciens(false);
+    }
   }
 
   function changerVue(suivante: VueDeveloppement) {
@@ -514,8 +569,8 @@ export function PanneauDeveloppement({
             <PanneauConsole
               id="deploiements-vercel"
               titre="Déploiements Vercel"
-              description="Derniers déploiements, branche et commit associés, statut de mise en ligne."
-              actions={<span className="muted">{resume.deployments.length} déploiement(s) récent(s)</span>}>
+              description="Historique réel des déploiements Vercel, branche et commit associés, statut de mise en ligne."
+              actions={<span className="muted">{resume.deployments.length} déploiement(s) chargé(s)</span>}>
               {resume.deployments.length === 0 ? (
                 <p className="muted">
                   {rechercheAppliquee
@@ -543,7 +598,9 @@ export function PanneauDeveloppement({
                             <small>{site.tenant?.name ?? "Client non renseigné"}</small>
                           </td>
                           <td>
-                            <a href={deployment.url} target="_blank" rel="noreferrer">Ouvrir le site déployé</a>
+                            {deployment.url
+                              ? <a href={deployment.url} target="_blank" rel="noreferrer">Ouvrir le site déployé</a>
+                              : <span className="muted">URL pas encore disponible</span>}
                             <small>{deployment.target === "production" ? "Production" : deployment.target ?? "Cible inconnue"}</small>
                           </td>
                           <td>{deployment.branch ?? "—"}</td>
@@ -558,6 +615,16 @@ export function PanneauDeveloppement({
                   </table>
                 </div>
               )}
+              {rows.some((row) => row.integration?.vercel.pagination.next !== null && row.integration?.vercel.pagination.next !== undefined) && (
+                <button
+                  type="button"
+                  className="button-secondary"
+                  disabled={chargementAnciens}
+                  onClick={() => void chargerPlusDeploiements()}>
+                  {chargementAnciens ? "Chargement de l’historique…" : "Charger plus de déploiements"}
+                </button>
+              )}
+              {erreurAnciens && <p className="notice error" role="alert">{erreurAnciens}</p>}
               {erreursVercel.length > 0 && (
                 <p className="notice warning">
                   Certains états Vercel ne sont pas disponibles :{" "}
@@ -763,9 +830,13 @@ export function PanneauDeveloppement({
                   <ul className={styles.detailListe}>
                     {detailRow.integration.vercel.deployments.map((deploiement) => (
                       <li key={deploiement.id}>
-                        <a href={deploiement.url} target="_blank" rel="noreferrer">
-                          {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
-                        </a>
+                        {deploiement.url ? (
+                          <a href={deploiement.url} target="_blank" rel="noreferrer">
+                            {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
+                          </a>
+                        ) : (
+                          <strong>{deploiement.branch ?? "branche inconnue"} · URL pas encore disponible</strong>
+                        )}
                         <small>
                           <Badge ton={tonDeploiement(deploiement.status)}>{statutLisible(deploiement.status)}</Badge>
                           {" · "}{dateDeploiement(deploiement.created_at)}
