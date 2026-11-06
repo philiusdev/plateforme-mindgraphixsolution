@@ -156,6 +156,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
           .not("url", "is", null)
           .not("probed_at", "is", null)
           .eq("reachable", false)
+          .is("archived_at", null)
           .order("probed_at", { ascending: false })
           .limit(50),
       ]);
