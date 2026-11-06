@@ -10,9 +10,11 @@ import { ChargementConsole } from "./ui/chargement-console";
 export function AdminLoginSecurityForm({
   onSuccess,
   setupRequired = false,
+  afficherMatrice = true,
 }: {
   onSuccess: () => void;
   setupRequired?: boolean;
+  afficherMatrice?: boolean;
 }) {
   const [phrase, setPhrase] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -56,7 +58,7 @@ export function AdminLoginSecurityForm({
   if (occupe) {
     return (
       <div className="auth-security-form">
-        <SecurityMatrix />
+        {afficherMatrice && <SecurityMatrix />}
         <ChargementConsole
           variante="compact"
           titre={setupRequired ? "Enregistrement de votre code" : "Vérification de votre accès"}
@@ -72,7 +74,7 @@ export function AdminLoginSecurityForm({
 
   return (
     <form className="stack auth-security-form" onSubmit={verifier}>
-      <SecurityMatrix />
+      {afficherMatrice && <SecurityMatrix />}
       <p className={styles.instruction}>
         Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
       </p>
