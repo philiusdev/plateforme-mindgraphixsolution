@@ -95,6 +95,8 @@
 
 .listeDeploiements li {
   align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   padding: 10px;
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon);
@@ -114,6 +116,49 @@
   font-size: 12px;
 }
 
+.deploiementLogs {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--carte-border);
+}
+
+.deploiementLogs ol {
+  display: grid;
+  gap: 7px;
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.deploiementLogs li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  justify-content: start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.deploiementLogs li > span,
+.deploiementLogs time {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.deploiementLogs pre {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--ink);
+  font: 11px / 1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 @media (max-width: 760px) {
   .inventaire :global(.table-wrap) {
     overflow-x: auto;
@@ -124,7 +169,12 @@
   }
 
   .listeDeploiements li {
+    grid-template-columns: minmax(0, 1fr);
     align-items: flex-start;
-    flex-direction: column;
+  }
+
+  .deploiementLogs {
+    grid-column: 1;
+    width: 100%;
   }
 }
