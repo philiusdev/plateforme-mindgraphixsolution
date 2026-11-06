@@ -6,6 +6,10 @@ const routeGitHub = readFileSync(
   new URL("../app/api/admin/development/providers/github/repository/route.ts", import.meta.url),
   "utf8",
 );
+const routeInventaire = readFileSync(
+  new URL("../app/api/admin/development/providers/route.ts", import.meta.url),
+  "utf8",
+);
 const inventaire = readFileSync(
   new URL("../components/admin/inventaire-fournisseurs.tsx", import.meta.url),
   "utf8",
@@ -47,6 +51,12 @@ test("GitHub se consulte depuis le Centre et ne redirige plus vers les fournisse
       /href=["']https:\/\/(?:github\.com|vercel\.com|supabase\.com)/i,
     );
   }
+});
+
+test("l'inventaire GitHub ne renvoie que les dépôts associés aux sites", () => {
+  assert.match(routeInventaire, /from\("sites"\)[\s\S]*?select\("github_repository"\)[\s\S]*?not\("github_repository", "is", null\)/);
+  assert.match(routeInventaire, /depotsAssocies\.has\(depot\.full_name\.toLocaleLowerCase\("en"\)\)/);
+  assert.match(inventaire, /Uniquement les dépôts GitHub associés aux sites enregistrés/);
 });
 
 test("un changement de filtre Archives relance la lecture même pendant le premier chargement", () => {
