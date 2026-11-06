@@ -63,6 +63,7 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   security: null,
   registre: null,
   plateforme: null,
+  guide: null,
 };
 
 /* ========================================================================= *

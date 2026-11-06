@@ -14,6 +14,7 @@ import { AdminActiviteClients } from "./admin-activite-clients";
 import { AdminSecurite } from "./admin-securite";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { AdminRegistre } from "./admin-registre";
+import { GuideCentreControle } from "./admin/guide-centre-controle";
 import { AideRaccourcis } from "./admin/aide-raccourcis";
 import { GestionnaireVues } from "./admin/vues";
 import { PaletteCommandes, type Commande } from "./admin/palette-commandes";
@@ -1657,6 +1658,12 @@ export function AdminDashboard() {
             onFiltrerSites={filtrerSitesEtOuvrir}
             onExporterRapport={exporterRapportSante}
           />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "guide" && (
+        <PanneauOnglet id="guide" occupe={false}>
+          <GuideCentreControle destinations={visibles} role={role} onNaviguer={naviguerVersOnglet} />
         </PanneauOnglet>
       )}
 

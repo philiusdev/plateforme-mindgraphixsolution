@@ -31,6 +31,8 @@ function IconeOnglet({ id }: { id: Tab }) {
     switch (id) {
       case "home":
         return <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>;
+      case "guide":
+        return <><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.3 1.4-2.1 1.5-2.1 3.5M12 17.5h.01" /></>;
       case "sites":
         return <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>;
       case "development":

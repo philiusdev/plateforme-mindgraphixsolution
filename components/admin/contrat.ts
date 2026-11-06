@@ -233,7 +233,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 export type Tab =
   | "home" | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
-  | "plateforme" | "development";
+  | "plateforme" | "development" | "guide";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -257,7 +257,8 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "journal", label: "Journal", group: "Activité et journal" },
   { id: "security", label: "Accès API", group: "Paramètres et accès" },
   { id: "registre", label: "Accès plateforme", group: "Paramètres et accès" },
-  ];
+  { id: "guide", label: "Guide", group: "Aide" },
+];
 
 /**
  * Niveau exigé pour voir un onglet.
@@ -322,6 +323,7 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   security: [],
   client_activity: [],
   plateforme: [],
+  guide: [],
 };
 
 /** Etat de la facturation, tant que la section n'a pas ete lue. */
