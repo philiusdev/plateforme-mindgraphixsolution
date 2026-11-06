@@ -7,6 +7,7 @@ test("fragment d'onglet : un identifiant connu ouvre l'onglet", () => {
   assert.equal(ongletDepuisFragment("#sites"), "sites");
   assert.equal(ongletDepuisFragment("#billing"), "billing");
   assert.equal(ongletDepuisFragment("#client_activity"), "client_activity");
+  assert.equal(ongletDepuisFragment("#guide"), "guide");
 });
 
 test("fragment d'onglet : la forme avec barre oblique initiale est acceptee", () => {

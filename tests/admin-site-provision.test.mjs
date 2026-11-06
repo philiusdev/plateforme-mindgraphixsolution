@@ -66,8 +66,8 @@ test("les applications mobiles créent un dépôt GitHub sans déploiement Verce
   assert.match(routeProvision, /deployerVercel: deploiementVercelDemande/);
   assert.match(interfaceProvision, /disabled=\{siteType === "application" \|\| !creerDepotGithub\}/);
   assert.match(interfaceProvision, /Le code de démarrage natif n’est pas encore généré/);
-  assert.match(interfaceProvision, /Un dépôt GitHub privé sera créé/);
-  assert.match(interfaceProvision, /Aucun dépôt GitHub ne sera créé/);
+  assert.match(interfaceProvision, /Dépôt GitHub privé/);
+  assert.match(interfaceProvision, /application mobile native/);
   assert.match(routeDeploy, /description: descriptionDepot\(entrees\)/);
   assert.match(routeDeploy, /vercel_project: null/);
   assert.match(routeDeploy, /templates\/expo-generic\/mobile\/app\.config\.ts/);
@@ -77,16 +77,16 @@ test("les applications mobiles créent un dépôt GitHub sans déploiement Verce
 test("les choix de type gardent leur apparence, et la fenêtre sort des calques du tableau de bord", () => {
   assert.match(stylesCockpit, /button:not\([^)]*\[class\*="_carteType"\]\)/);
   assert.match(stylesCockpit, /:hover:not\(:disabled\)[^{]*\[class\*="_carteType"\]/);
-  assert.match(stylesProvision, /\.carteType\.carteTypeActive:hover/);
+  assert.match(stylesProvision, /\.typeActif,\s*\.type\.typeActif:hover/);
   assert.match(interfaceProvision, /return createPortal\(/);
   assert.match(stylesProvision, /z-index:\s*1200/);
-  assert.match(interfaceProvision, /Application Android ou iOS/);
+  assert.match(interfaceProvision, /Application mobile/);
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
-  assert.match(interfaceProvision, /setSiteType\(item\.id\);\s*setDeployerSurVercel\(false\)/);
-  assert.match(interfaceProvision, /Nouveau client et projet/);
+  assert.match(interfaceProvision, /if \(item\.id === "application"\) setDeployerSurVercel\(false\)/);
+  assert.match(interfaceProvision, /Nouveau projet/);
 });
 
-test("les quatre types autorisés sont classés et décrits sans promettre un modèle métier prêt à l’emploi", () => {
+test("les quatre types autorisés sont décrits sans promettre un modèle métier prêt à l’emploi", () => {
   const typesContrat = contratTypesSite.match(/export const TYPES_SITE = \[([^\]]+)\] as const/)?.[1];
   const declaration = interfaceProvision.match(/const TYPES_INFOS:.*?= \[([\s\S]*?)\n\];/);
   assert.ok(typesContrat);
@@ -97,19 +97,13 @@ test("les quatre types autorisés sont classés et décrits sans promettre un mo
   assert.deepEqual(idsCartes, ["vitrine", "boutique", "custom", "application"]);
   assert.deepEqual([...idsCartes].sort(), idsAutorises);
 
-  assert.match(declaration[1], /categorie: "Web · présentation"/);
-  assert.match(declaration[1], /categorie: "Web · vente"/);
-  assert.match(declaration[1], /categorie: "Web · sur mesure"/);
-  assert.match(declaration[1], /categorie: "Application mobile"/);
+  assert.match(declaration[1], /label: "Site vitrine", desc: "Marque, services, portfolio\."/);
+  assert.match(declaration[1], /label: "Boutique en ligne", desc: "Catalogue et paiement à configurer\."/);
+  assert.match(declaration[1], /label: "Plateforme sur mesure", desc: "Outil métier, espace client, API\."/);
+  assert.match(declaration[1], /label: "Application mobile", desc: "Android ou iOS, hors Vercel\."/);
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
-  assert.match(interfaceProvision, /fonctions de boutique ou métier ne sont pas préconfigurées/);
-  assert.match(stylesProvision, /\.carteTypeCategorie/);
-  assert.match(stylesProvision, /\.carteTypeActive \.carteTypeCategorie/);
-  assert.match(interfaceProvision, /className=\{styles\.apercuPalette\}[\s\S]{0,80}data-modele=\{siteType\}/);
-  assert.match(interfaceProvision, /Palette du modèle sélectionné/);
-  for (const type of ["boutique", "vitrine", "custom", "application"]) {
-    assert.match(stylesProvision, new RegExp(`\\.apercuPalette\\[data-modele="${type}"\\]`));
-  }
+  assert.match(interfaceProvision, /les fonctions métier restent à développer/);
+  assert.match(stylesProvision, /\.typeActif \.typeCase/);
 });
 
 test("les accès requis sont vérifiés avant de créer un client", () => {
@@ -160,11 +154,11 @@ test("un responsable déjà inscrit reçoit un lien de connexion vers le site cr
 });
 
 test("l’interface distingue les ressources créées du statut de déploiement confirmé", () => {
-  assert.match(interfaceProvision, /Créer un dépôt privé sur GitHub/);
-  assert.match(interfaceProvision, /Créer le projet et déployer sur Vercel/);
+  assert.match(interfaceProvision, /Dépôt GitHub privé/);
+  assert.match(interfaceProvision, /Projet et déploiement Vercel/);
   assert.match(interfaceProvision, /auto_deploy/);
-  assert.match(interfaceProvision, /attend la confirmation de Vercel/);
-  assert.match(interfaceProvision, /aucun projet Vercel n’a été créé/i);
+  assert.match(interfaceProvision, /attend la confirmation du webhook Vercel/);
+  assert.match(interfaceProvision, /Aucun dépôt GitHub ni déploiement Vercel n’a été demandé/);
   assert.doesNotMatch(interfaceProvision, /100% automatique|déploiement instantané/i);
 });
 
@@ -223,8 +217,8 @@ test("la reprise d’un nom disponible actualise l’ancienne adresse Vercel", (
 test("l’interface ne présente pas un compte client non invité comme prêt à se connecter", () => {
   assert.match(interfaceProvision, /accesClient\.invitation_sent/);
   assert.match(interfaceProvision, /accesClient\.existing_account/);
-  assert.match(interfaceProvision, /aucune invitation n’a été confirmée[\s\S]{0,100}ne peut pas encore activer son accès/i);
-  assert.match(interfaceProvision, /role=\{!accesClient\.invitation_sent \? "alert" : "status"\}/);
+  assert.match(interfaceProvision, /Aucune invitation n’a été confirmée[\s\S]{0,100}ne peut pas encore activer son accès/i);
+  assert.match(interfaceProvision, /role=\{accesClient\.invitation_sent \? "status" : "alert"\}/);
   assert.match(interfaceProvision, /!vercelApplicable[\s\S]{0,600}required[\s\S]{0,300}pattern="https:\/\/\.\+"/);
   assert.match(interfaceProvision, /portail web client relié à l’application/i);
 });
