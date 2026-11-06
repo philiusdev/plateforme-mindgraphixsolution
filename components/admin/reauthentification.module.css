@@ -84,20 +84,6 @@
   box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.75);
 }
 
-.ecranCompact {
-  gap: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.ecranCompact::before,
-.ecranCompact::after {
-  display: none;
-}
-
 .boite h2 {
   margin: 0;
   font-size: 18px;
@@ -106,84 +92,12 @@
   letter-spacing: -0.02em;
 }
 
-.actionsCompactes {
-  justify-content: center;
-  gap: clamp(14px, 5vw, 28px);
-  margin-top: 0;
-}
-
-.boite[data-mode="saisir"] .actionsCompactes button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-width: 112px;
-  min-height: 34px;
-  padding: 5px 16px;
-  border: 1px solid color-mix(in srgb, #ff7900 76%, #3b1b04);
-  border-radius: 999px;
-  background: color-mix(in srgb, #050505 86%, #ff7900);
-  color: #f3e7d8;
-  font: 500 11px/1.2 var(--font-mono);
-  box-shadow: 0 0 12px -7px #ff7900, inset 0 0 8px color-mix(in srgb, #ff7900 9%, transparent);
-  transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-.boite[data-mode="saisir"] .actionsCompactes button:hover:not(:disabled) {
-  border-color: #ff9d00;
-  color: #ffbd70;
-  box-shadow: 0 0 18px -5px #ff7900, inset 0 0 10px color-mix(in srgb, #ff7900 16%, transparent);
-}
-
-.boite[data-mode="saisir"] .actionsCompactes button:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.boite[data-mode="saisir"] .actionsCompactes button:disabled {
-  opacity: 0.45;
-}
-
-.boite[data-mode="saisir"] .actionsCompactes button > span {
-  color: #ff9d00;
-  font-size: 15px;
-  line-height: 0.8;
-}
-
 .texte,
 .note {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
   color: var(--muted);
-}
-
-.boite[data-mode="saisir"] {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 560px);
-  max-width: 560px;
-  gap: 24px;
-  padding: 24px 18px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  animation: terminal-apparition 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.visuellementCache {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  clip-path: inset(50%);
-}
-
-@keyframes terminal-apparition {
-  from { opacity: 0; transform: translateY(8px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .texte strong {
@@ -456,19 +370,6 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 @media (max-width: 480px) {
-  .boite[data-mode="saisir"] {
-    gap: 20px;
-    padding-inline: 8px;
-  }
-
-  .actionsCompactes {
-    gap: 12px;
-  }
-
-  .boite[data-mode="saisir"] .actionsCompactes button {
-    min-width: 104px;
-  }
-
   .ecranSecurite {
     gap: 12px;
     padding: 14px 12px;
@@ -516,8 +417,116 @@ form.auth-security-form button.boutonAutoriser:disabled {
   }
 
   .overlay[data-mode="saisir"]::before,
-  .overlay[data-mode="saisir"]::after,
-  .boite[data-mode="saisir"] {
+  .overlay[data-mode="saisir"]::after {
     animation: none;
+  }
+}
+
+.boite[data-mode="saisir"] {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 560px);
+  max-width: 560px;
+  gap: 24px;
+  padding: 24px 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: terminal-apparition 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.visuellementCache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@keyframes terminal-apparition {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ecranCompact {
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ecranCompact::before,
+.ecranCompact::after {
+  display: none;
+}
+
+.actionsCompactes {
+  justify-content: center;
+  gap: clamp(14px, 5vw, 28px);
+  margin-top: 0;
+}
+
+.boite[data-mode="saisir"] .actionsCompactes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 112px;
+  min-height: 34px;
+  padding: 5px 16px;
+  border: 1px solid color-mix(in srgb, #ff7900 76%, #3b1b04);
+  border-radius: 999px;
+  background: color-mix(in srgb, #050505 86%, #ff7900);
+  color: #f3e7d8;
+  font: 500 11px/1.2 var(--font-mono);
+  box-shadow: 0 0 12px -7px #ff7900, inset 0 0 8px color-mix(in srgb, #ff7900 9%, transparent);
+  transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.boite[data-mode="saisir"] .actionsCompactes button:hover:not(:disabled) {
+  border-color: #ff9d00;
+  color: #ffbd70;
+  box-shadow: 0 0 18px -5px #ff7900, inset 0 0 10px color-mix(in srgb, #ff7900 16%, transparent);
+}
+
+.boite[data-mode="saisir"] .actionsCompactes button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.boite[data-mode="saisir"] .actionsCompactes button:disabled {
+  opacity: 0.45;
+}
+
+.boite[data-mode="saisir"] .actionsCompactes button > span {
+  color: #ff9d00;
+  font-size: 15px;
+  line-height: 0.8;
+}
+
+@media (max-width: 480px) {
+  .boite[data-mode="saisir"] {
+    gap: 20px;
+    padding-inline: 8px;
+  }
+
+  .actionsCompactes {
+    gap: 12px;
+  }
+
+  .boite[data-mode="saisir"] .actionsCompactes button {
+    min-width: 104px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boite[data-mode="saisir"],
+  .boite[data-mode="saisir"] .actionsCompactes button {
+    animation: none;
+    transition: none;
   }
 }
