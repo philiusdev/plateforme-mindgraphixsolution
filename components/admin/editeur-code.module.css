@@ -11,7 +11,8 @@
   display: flex;
   overflow: hidden;
   padding: var(--ui-space-3);
-  background: rgba(5, 5, 7, 0.76);
+  isolation: isolate;
+  background: rgba(5, 5, 7, 0.94);
 }
 
 .boite {
@@ -796,6 +797,11 @@
   color: #d5d5d9;
 }
 
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-scroller),
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-content) {
+  background: #191a1d;
+}
+
 .boite[data-theme="dark"] .zoneEditeur :global(.cm-gutters) {
   border-right: 1px solid #2a2b30;
   background: #17181b;
@@ -819,6 +825,11 @@
 .boite[data-theme="light"] .zoneEditeur :global(.cm-editor) {
   background: #efeee9;
   color: #343438;
+}
+
+.boite[data-theme="light"] .zoneEditeur :global(.cm-scroller),
+.boite[data-theme="light"] .zoneEditeur :global(.cm-content) {
+  background: #efeee9;
 }
 
 .boite[data-theme="light"] .zoneEditeur :global(.cm-gutters) {
