@@ -65,41 +65,6 @@
     0 0 20px -12px var(--terminal-orange);
 }
 
-.champ[data-variante="matrix"] {
-  width: min(100%, 520px);
-  justify-self: center;
-  --terminal-orange: #ff7900;
-  --terminal-ambre: #ff9d00;
-}
-
-.champ[data-variante="matrix"] .cases {
-  gap: clamp(7px, 2vw, 14px);
-}
-
-.champ[data-variante="matrix"] .cases > span {
-  min-height: clamp(48px, 10vw, 68px);
-  border: 1px solid color-mix(in srgb, var(--terminal-orange) 78%, #401c00);
-  border-radius: 9px 5px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 8%, transparent), transparent 80%),
-    #050505;
-  box-shadow:
-    inset 0 0 10px color-mix(in srgb, var(--terminal-orange) 12%, transparent),
-    0 0 9px -5px var(--terminal-orange);
-  clip-path: polygon(13% 0, 87% 0, 100% 20%, 100% 80%, 87% 100%, 13% 100%, 0 80%, 0 20%);
-  font-size: clamp(15px, 3.8vw, 21px);
-}
-
-.champ[data-variante="matrix"] .cases > span[data-etat="remplie"] {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 15%, transparent), transparent 80%),
-    #050505;
-}
-
-.champ[data-variante="matrix"]:focus-within .cases > span[data-etat="suivante"] {
-  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--terminal-orange) 82%, transparent));
-}
-
 .champ:focus-within .cases > span {
   border-color: color-mix(in srgb, var(--terminal-orange) 58%, var(--line-fort));
   background:
@@ -203,4 +168,50 @@
     transition: none;
     animation: none;
   }
+}
+
+.champ[data-variante="matrix"] {
+  width: min(100%, 520px);
+  justify-self: center;
+  --terminal-orange: #ff7900;
+  --terminal-ambre: #ff9d00;
+}
+
+.champ[data-variante="matrix"] .cases {
+  gap: clamp(7px, 2vw, 14px);
+}
+
+.champ[data-variante="matrix"] .cases > span {
+  min-height: clamp(48px, 10vw, 68px);
+  border: 1px solid color-mix(in srgb, var(--terminal-orange) 78%, #401c00);
+  border-radius: 9px 5px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 8%, transparent), transparent 80%),
+    #050505;
+  box-shadow:
+    inset 0 0 10px color-mix(in srgb, var(--terminal-orange) 12%, transparent),
+    0 0 9px -5px var(--terminal-orange);
+  clip-path: polygon(13% 0, 87% 0, 100% 20%, 100% 80%, 87% 100%, 13% 100%, 0 80%, 0 20%);
+  font-size: clamp(15px, 3.8vw, 21px);
+}
+
+.champ[data-variante="matrix"] .cases > span[data-etat="remplie"] {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 15%, transparent), transparent 80%),
+    #050505;
+}
+
+.champ[data-variante="matrix"]:focus-within .cases > span,
+.champ[data-variante="matrix"]:focus-within .cases > span[data-etat="suivante"] {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 8%, transparent), transparent 80%),
+    #050505;
+}
+
+.champ[data-variante="matrix"]:focus-within .cases > span[data-etat="suivante"] {
+  border-color: var(--terminal-orange);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--terminal-orange) 20%, transparent),
+    0 0 24px -8px var(--terminal-orange);
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--terminal-orange) 82%, transparent));
 }
