@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { RefObject } from "react";
 
 import styles from "./code-segmente.module.css";
@@ -59,6 +59,10 @@ export function CodeSegmente({
   const id = useId();
   const champ = useRef<HTMLInputElement>(null);
   const derniereCompletion = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (valeur.length < longueur) derniereCompletion.current = null;
+  }, [longueur, valeur]);
 
   const filtrer = (brut: string) => {
     const sansEspaces = numerique ? brut.replace(/\D/g, "") : brut.replace(/[^\x21-\x7e]/g, "");

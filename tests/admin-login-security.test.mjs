@@ -69,6 +69,23 @@ test("le terminal de code et les accents globaux utilisent une palette orange ad
   const cockpit = await lire("../app/cockpit-design.css");
   assert.match(cockpit, /--hud-cyan:\s*#a85f3e/i);
   assert.match(cockpit, /--hud-cyan:\s*#87482f/i);
+  assert.match(cockpit, /--hud-cyan:\s*#ff7900/i);
+  assert.match(cockpit, /security-matrix-fall/);
+  assert.match(cockpit, /security-circuit-flow/);
+
+  const cases = await lire("../components/admin/code-segmente.module.css");
+  assert.match(cases, /--terminal-orange:\s*#ff7900/);
+  assert.match(cases, /@keyframes curseur-terminal/);
+  assert.match(cases, /grid-template-columns:\s*repeat\(8,/);
+  assert.doesNotMatch(cases, /#(?:00[89a-f][0-9a-f]{3}|[0-9a-f]{2}00ff|(?:00f|0af|39f))/i);
+
+  const matrice = await lire("../components/admin/security-matrix.tsx");
+  assert.match(matrice, /aria-hidden="true"/);
+  assert.match(matrice, /createPortal/);
+  assert.match(matrice, /document\.querySelector<HTMLElement>\("main\.auth-shell"\)/);
+  assert.match(cockpit, /grid-template-columns:\s*repeat\(10,/);
+  assert.match(cockpit, /prefers-reduced-motion:\s*reduce[\s\S]*?security-matrix span/);
+  assert.match(cockpit, /main\.auth-shell\.auth-shell--security::before[\s\S]*?background:\s*radial-gradient/);
 });
 
 test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {
