@@ -452,12 +452,31 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .ecranCompact {
-  gap: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 0;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+
+.ecranCompact > label[data-variante="matrix"] {
+  grid-column: 1 / -1;
+}
+
+.compteurCompact {
+  grid-column: 2;
+  justify-self: end;
+  color: var(--terminal-ambre);
+  font: 700 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.compteurCompact span {
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .ecranCompact::before,
@@ -466,6 +485,8 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .actionsCompactes {
+  grid-column: 1 / -1;
+  justify-self: center;
   justify-content: center;
   gap: clamp(14px, 5vw, 28px);
   margin-top: 0;
