@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   lireDiagnosticRoyalShop,
   lireReponseDiagnosticRoyalShop,
+  verifierBoutonAgenceRoyalShop,
   verifierPageConnexionRoyalShop,
 } from "../lib/royal-shop-readiness.ts";
 
@@ -52,6 +53,24 @@ test("une page de connexion rendue normalement est considérée opérationnelle"
   const resultat = verifierPageConnexionRoyalShop(200, "<h1>Ravie de vous retrouver</h1>");
 
   assert.equal(resultat.ok, true);
+});
+
+test("le diagnostic détecte le bouton Mon agence sur l’accueil public", () => {
+  const present = verifierBoutonAgenceRoyalShop(
+    200,
+    '<button data-agency-floating-button="true">Nous contacter</button>',
+  );
+  const absent = verifierBoutonAgenceRoyalShop(200, "<main>Accueil</main>");
+  const erreurHttp = verifierBoutonAgenceRoyalShop(
+    503,
+    '<button data-agency-floating-button="true">Nous contacter</button>',
+  );
+
+  assert.equal(present.ok, true);
+  assert.equal(absent.ok, false);
+  assert.match(absent.detail, /absent/);
+  assert.equal(erreurHttp.ok, false);
+  assert.match(erreurHttp.detail, /HTTP 503/);
 });
 
 test("une réponse invalide ne devient jamais un diagnostic opérationnel", () => {

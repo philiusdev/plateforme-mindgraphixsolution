@@ -21,6 +21,7 @@ const migrationSuppressionSite = readFileSync(
   "utf8",
 );
 const panneauSites = readFileSync(new URL("../components/admin/tableau-sites.tsx", import.meta.url), "utf8");
+const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
 
 test("archiver puis restaurer conserve une transition reversible et idempotente", () => {
@@ -111,6 +112,8 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   };
   assert.equal(construireParametres(filtres).get("sites_archive"), "archives");
   assert.equal(construireParametres({ ...filtres, sites: { ...filtres.sites, archive: "actifs" } }).get("sites_archive"), "actifs");
+  assert.match(routeAdmin, /filtres\.archive === "actifs"[\s\S]{0,180}\.is\("archived_at", null\)[\s\S]{0,100}\.not\("archived_at", "is", null\)/);
+  assert.match(dashboard, /else if \(liste === "sites"\) \{\s*\/\/ Un filtre peut être changé pendant la première lecture des sites\.[\s\S]{0,180}sections\.add\("sites"\)/);
   assert.match(panneauSites, /Rechercher un site/);
   assert.match(panneauSites, /onChangerArchive\(site, action\)/);
   assert.match(panneauSites, /Restaurer le site/);

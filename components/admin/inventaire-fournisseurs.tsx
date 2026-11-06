@@ -9,11 +9,60 @@ type DepotGitHub = {
   id: number;
   name: string;
   full_name: string;
-  url: string;
   private: boolean;
   archived: boolean;
   default_branch: string | null;
   pushed_at: string | null;
+};
+
+type DepotDetail = {
+  repository: {
+    full_name: string;
+    description: string | null;
+    default_branch: string | null;
+    visibility: "private" | "public";
+    archived: boolean;
+    pushed_at: string | null;
+  };
+  branches: { items: { name: string; commit: string | null }[]; error: string | null };
+  pull_requests: {
+    items: {
+      number: number;
+      title: string;
+      body: string | null;
+      state: "open" | "closed" | "merged";
+      draft: boolean;
+      updated_at: string | null;
+      author: string | null;
+      head_branch: string | null;
+      base_branch: string | null;
+      head_sha: string | null;
+      comments: number | null;
+      commits: number | null;
+      additions: number | null;
+      deletions: number | null;
+      changed_files: number | null;
+      labels: string[];
+    }[];
+    error: string | null;
+  };
+  issues: {
+    items: {
+      number: number;
+      title: string;
+      body: string | null;
+      state: "open" | "closed";
+      updated_at: string | null;
+      author: string | null;
+      comments: number | null;
+      labels: string[];
+    }[];
+    error: string | null;
+  };
+  commits: {
+    items: { sha: string; message: string | null; author: string | null; committed_at: string | null }[];
+    error: string | null;
+  };
 };
 
 type ProjetVercel = {
@@ -93,6 +142,164 @@ function dateHeureLog(timestamp: number | null): string | null {
   if (timestamp === null) return null;
   const date = new Date(timestamp);
   return Number.isFinite(date.getTime()) ? date.toLocaleTimeString("fr-FR") : null;
+}
+
+function dateHeureIso(value: string | null): string {
+  return value ? datePoussee(value) : "Date inconnue";
+}
+
+function ExplorateurDepotGitHub({ repository, onClose }: {
+  repository: string;
+  onClose: () => void;
+}) {
+  const [detail, setDetail] = useState<DepotDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [vue, setVue] = useState<"pulls" | "issues" | "branches" | "commits">("pulls");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ repository });
+    void fetch(`/api/admin/development/providers/github/repository?${params}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    }).then(async (response) => {
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(messageErreur(payload, "Le dépôt GitHub est indisponible."));
+      if (
+        !payload ||
+        typeof payload !== "object" ||
+        !("repository" in payload) ||
+        !("pull_requests" in payload) ||
+        !("issues" in payload) ||
+        !("branches" in payload) ||
+        !("commits" in payload)
+      ) throw new Error("La réponse du dépôt GitHub est invalide.");
+      setDetail(payload as DepotDetail);
+    }).catch((caught: unknown) => {
+      if (controller.signal.aborted) return;
+      setError(caught instanceof Error ? caught.message : "Le dépôt GitHub est indisponible.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [repository]);
+
+  const onglets = [
+    ["pulls", `Pull requests (${detail?.pull_requests.items.length ?? 0})`],
+    ["issues", `Issues (${detail?.issues.items.length ?? 0})`],
+    ["branches", `Branches (${detail?.branches.items.length ?? 0})`],
+    ["commits", `Commits (${detail?.commits.items.length ?? 0})`],
+  ] as const;
+
+  return (
+    <section className={styles.explorateurGitHub} aria-label={`Dépôt ${repository} dans le Centre de contrôle`}>
+      <header className={styles.historiqueEntete}>
+        <div>
+          <strong>{detail?.repository.full_name ?? repository}</strong>
+          {detail?.repository.description && <p className="muted">{detail.repository.description}</p>}
+          {detail && (
+            <p className="muted">
+              {detail.repository.visibility === "private" ? "Privé" : "Public"}
+              {" · Branche par défaut : "}{detail.repository.default_branch ?? "inconnue"}
+              {detail.repository.archived ? " · Dépôt archivé" : ""}
+              {" · Dernière activité : "}{dateHeureIso(detail.repository.pushed_at)}
+            </p>
+          )}
+        </div>
+        <button type="button" className="ui-bouton-fantome" onClick={onClose}>Fermer</button>
+      </header>
+      {loading && <p className="notice" role="status">Lecture du dépôt GitHub…</p>}
+      {error && <p className="notice warning" role="alert">{error}</p>}
+      {detail && (
+        <>
+          <div className={styles.explorateurOnglets} role="tablist" aria-label="Contenu du dépôt">
+            {onglets.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={vue === id}
+                className={vue === id ? styles.explorateurOngletActif : ""}
+                onClick={() => setVue(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {vue === "pulls" && (
+            <div className={styles.explorateurListe}>
+              {detail.pull_requests.error && <p className="notice warning">{detail.pull_requests.error}</p>}
+              {!detail.pull_requests.error && detail.pull_requests.items.length === 0 && <p className="muted">Aucune pull request.</p>}
+              {detail.pull_requests.items.map((pull) => (
+                <details key={pull.number} className={styles.explorateurEntree}>
+                  <summary>
+                    <strong>#{pull.number} · {pull.title}</strong>
+                    <span>
+                      {pull.state === "merged" ? "Fusionnée" : pull.state === "closed" ? "Fermée" : pull.draft ? "Brouillon" : "Ouverte"}
+                      {" · "}{pull.head_branch ?? "branche inconnue"} → {pull.base_branch ?? "branche inconnue"}
+                    </span>
+                  </summary>
+                  <div className={styles.explorateurCorps}>
+                    <p>{pull.author ? `Par ${pull.author}` : "Auteur inconnu"} · mise à jour {dateHeureIso(pull.updated_at)}</p>
+                    <p>
+                      {pull.commits ?? "—"} commit(s) · {pull.changed_files ?? "—"} fichier(s) ·
+                      {" +"}{pull.additions ?? "—"} / -{pull.deletions ?? "—"} lignes ·
+                      {" "}{pull.comments ?? 0} commentaire(s)
+                    </p>
+                    {pull.head_sha && <code>{pull.head_sha}</code>}
+                    {pull.labels.length > 0 && <p>Labels : {pull.labels.join(", ")}</p>}
+                    <pre>{pull.body || "Aucune description fournie."}</pre>
+                  </div>
+                </details>
+              ))}
+            </div>
+          )}
+          {vue === "issues" && (
+            <div className={styles.explorateurListe}>
+              {detail.issues.error && <p className="notice warning">{detail.issues.error}</p>}
+              {!detail.issues.error && detail.issues.items.length === 0 && <p className="muted">Aucune issue.</p>}
+              {detail.issues.items.map((issue) => (
+                <details key={issue.number} className={styles.explorateurEntree}>
+                  <summary>
+                    <strong>#{issue.number} · {issue.title}</strong>
+                    <span>{issue.state === "open" ? "Ouverte" : "Fermée"} · {issue.author ?? "Auteur inconnu"} · {issue.comments ?? 0} commentaire(s)</span>
+                  </summary>
+                  <div className={styles.explorateurCorps}>
+                    <p>Mise à jour {dateHeureIso(issue.updated_at)}{issue.labels.length ? ` · ${issue.labels.join(", ")}` : ""}</p>
+                    <pre>{issue.body || "Aucune description fournie."}</pre>
+                  </div>
+                </details>
+              ))}
+            </div>
+          )}
+          {vue === "branches" && (
+            <div className={styles.explorateurListe}>
+              {detail.branches.error && <p className="notice warning">{detail.branches.error}</p>}
+              {!detail.branches.error && detail.branches.items.length === 0 && <p className="muted">Aucune branche lisible.</p>}
+              {detail.branches.items.map((branch) => (
+                <div key={branch.name} className={styles.explorateurEntree}>
+                  <strong>{branch.name}</strong>
+                  {branch.commit && <code>{branch.commit}</code>}
+                </div>
+              ))}
+            </div>
+          )}
+          {vue === "commits" && (
+            <div className={styles.explorateurListe}>
+              {detail.commits.error && <p className="notice warning">{detail.commits.error}</p>}
+              {!detail.commits.error && detail.commits.items.length === 0 && <p className="muted">Aucun commit lisible.</p>}
+              {detail.commits.items.map((commit) => (
+                <div key={commit.sha} className={styles.explorateurEntree}>
+                  <strong>{commit.sha.slice(0, 12)} · {commit.message ?? "Message absent"}</strong>
+                  <span>{commit.author ?? "Auteur inconnu"} · {dateHeureIso(commit.committed_at)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
 }
 
 function JournauxDeploiementVercel({ projet, deploiement }: {
@@ -253,6 +460,7 @@ export function InventaireFournisseurs({
   const [recherche, setRecherche] = useState("");
   const [revision, setRevision] = useState(0);
   const [projetHistorique, setProjetHistorique] = useState<ProjetVercel | null>(null);
+  const [depotOuvert, setDepotOuvert] = useState<string | null>(null);
 
   const chargerGithub = useCallback(async (page: number, ajouter: boolean, signal?: AbortSignal) => {
     setGithub((etat) => ({ ...etat, loading: true, error: null }));
@@ -365,7 +573,7 @@ export function InventaireFournisseurs({
                   <th>Accès</th>
                   <th>Branche par défaut</th>
                   <th>Dernière activité</th>
-                  <th>Actions GitHub</th>
+                  <th>Centre de contrôle</th>
                 </tr>
               </thead>
               <tbody>
@@ -380,16 +588,13 @@ export function InventaireFournisseurs({
                     <td>{datePoussee(repo.pushed_at)}</td>
                     <td>
                       <div className={styles.actions}>
-                        <a href={repo.url} target="_blank" rel="noreferrer">Dépôt</a>
-                        <a href={`${repo.url}/branches`} target="_blank" rel="noreferrer">Branches</a>
-                        <a href={`${repo.url}/pulls`} target="_blank" rel="noreferrer">Pull requests</a>
-                        <a href={`${repo.url}/issues`} target="_blank" rel="noreferrer">Issues</a>
-                        <a href={`${repo.url}/settings`} target="_blank" rel="noreferrer">Paramètres</a>
-                        {repo.default_branch && (
-                          <a href={`${repo.url}/tree/${encodeURIComponent(repo.default_branch)}`} target="_blank" rel="noreferrer">
-                            Code
-                          </a>
-                        )}
+                        <button
+                          type="button"
+                          className="ui-bouton-fantome"
+                          aria-expanded={depotOuvert === repo.full_name}
+                          onClick={() => setDepotOuvert((actuel) => actuel === repo.full_name ? null : repo.full_name)}>
+                          Explorer le dépôt
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -397,6 +602,13 @@ export function InventaireFournisseurs({
               </tbody>
             </table>
           </div>
+        )}
+        {depotOuvert && (
+          <ExplorateurDepotGitHub
+            key={depotOuvert}
+            repository={depotOuvert}
+            onClose={() => setDepotOuvert(null)}
+          />
         )}
         {github.next && (
           <button
@@ -413,7 +625,7 @@ export function InventaireFournisseurs({
       {afficherVercel && (
       <PanneauConsole
         titre="Projets Vercel"
-        description="Projets accessibles dans l’équipe configurée, avec un accès direct à leur tableau de bord et à leurs paramètres."
+        description="Projets accessibles dans l’équipe configurée et leurs déploiements consultables dans le Centre de contrôle."
         actions={
           <div className={styles.actions}>
             <span className="muted">{vercel.items.length} chargé(s)</span>
@@ -448,8 +660,6 @@ export function InventaireFournisseurs({
                     <td>{datePoussee(projet.updated_at)}</td>
                     <td>
                       <div className={styles.actions}>
-                        <a href={projet.url} target="_blank" rel="noreferrer">Projet</a>
-                        <a href={`${projet.url}/settings`} target="_blank" rel="noreferrer">Paramètres</a>
                         <button
                           type="button"
                           className="ui-bouton-fantome"
@@ -484,7 +694,7 @@ export function InventaireFournisseurs({
       </PanneauConsole>
       )}
       <p className={styles.note}>
-        Les boutons ouvrent les consoles officielles : toutes les modifications avancées restent soumises aux droits GitHub/Vercel du compte connecté. MGS ne lit ni n’affiche les valeurs des secrets.
+        Dépôts, pull requests, issues, branches, commits et journaux de déploiement se consultent ici. Les jetons et secrets restent côté serveur.
       </p>
     </section>
   );
