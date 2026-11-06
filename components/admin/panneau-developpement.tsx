@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Drawer, Pagination } from "@/components/ui";
 
 import type { Site } from "./contrat";
+import type { DemandeConfirmation } from "./etats";
 import { displayDate, nombre } from "./affichage";
 import {
   BarreFiltres,
@@ -146,9 +147,15 @@ function resumeDeveloppement(rows: IntegrationRow[]) {
 export function PanneauDeveloppement({
   canEdit,
   canMerge,
+  canManageSites,
+  onChangerArchive,
+  confirmer,
 }: {
   canEdit: boolean;
   canMerge: boolean;
+  canManageSites: boolean;
+  onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  confirmer: (demande: DemandeConfirmation) => void;
 }) {
   const [page, setPage] = useState(1);
   const [taillePage, setTaillePage] = useState(TAILLE_PAGE);
@@ -494,6 +501,7 @@ export function PanneauDeveloppement({
                           <td>
                             <strong>{row.site.name}</strong>
                             <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
+                            {row.site.archived_at && <Badge ton="orange">Suspendu</Badge>}
                           </td>
                           <td>
                             {depot ? (
@@ -539,6 +547,32 @@ export function PanneauDeveloppement({
                               {depot && (
                                 <button className="ui-bouton-fantome" type="button" onClick={() => setEditorSite(row.site)}>
                                   Éditeur
+                                </button>
+                              )}
+                              {canManageSites && (
+                                <button
+                                  className="ui-bouton-fantome"
+                                  type="button"
+                                  onClick={() => {
+                                    const suspendre = !row.site.archived_at;
+                                    confirmer({
+                                      titre: suspendre
+                                        ? `Suspendre « ${row.site.name} » ?`
+                                        : `Réactiver « ${row.site.name} » ?`,
+                                      description: suspendre
+                                        ? row.site.deploiement?.vercel_project_id
+                                          ? "Le site deviendra inaccessible sur ses URL Vercel et ses appels à la plateforme seront bloqués. Le dépôt, le projet et les données restent conservés. Une confirmation de sécurité sera demandée."
+                                          : "Le site sera désactivé dans la plateforme. Son hébergement externe peut rester public, car aucun projet Vercel n’est relié. Ses données et ressources restent conservées."
+                                        : "Le site sera réactivé et, si sa protection Vercel avait été enregistrée, sa configuration publique précédente sera rétablie. Ses données restent conservées.",
+                                      libelleConfirmer: suspendre ? "Suspendre le site" : "Réactiver le site",
+                                      action: async () => {
+                                        if (await onChangerArchive(row.site, suspendre ? "archiver" : "restaurer")) {
+                                          actualiser();
+                                        }
+                                      },
+                                    });
+                                  }}>
+                                  {row.site.archived_at ? "Réactiver" : "Suspendre"}
                                 </button>
                               )}
                             </div>
@@ -907,11 +941,6 @@ export function PanneauDeveloppement({
             <section className={styles.detailSection} aria-labelledby="detail-vercel">
               <div className={styles.detailEntete}>
                 <h3 id="detail-vercel">Vercel</h3>
-                {detailRow.site.deploiement?.vercel_project_id && (
-                  <a href="https://vercel.com/dashboard" target="_blank" rel="noreferrer">
-                    Tableau de bord Vercel
-                  </a>
-                )}
               </div>
               {detailRow.integration?.vercel.error && !detailRow.integration.vercel.deployments.length ? (
                 <p className="notice warning">{detailRow.integration.vercel.error}</p>
@@ -920,17 +949,18 @@ export function PanneauDeveloppement({
                   <ul className={styles.detailListe}>
                     {detailRow.integration.vercel.deployments.map((deploiement) => (
                       <li key={deploiement.id}>
-                        {deploiement.url ? (
-                          <a href={deploiement.url} target="_blank" rel="noreferrer">
-                            {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
-                          </a>
-                        ) : (
-                          <strong>{deploiement.branch ?? "branche inconnue"} · URL pas encore disponible</strong>
-                        )}
+                        <strong>{deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}</strong>
                         <small>
                           <Badge ton={tonDeploiement(deploiement.status)}>{statutLisible(deploiement.status)}</Badge>
                           {" · "}{dateDeploiement(deploiement.created_at)}
+                          {deploiement.url && <> · {deploiement.url.replace(/^https?:\/\//, "")}</>}
                         </small>
+                        <button
+                          className="ui-bouton-fantome"
+                          type="button"
+                          onClick={() => setCibleLogs({ site: detailRow.site, deployment: deploiement })}>
+                          Lire les logs
+                        </button>
                       </li>
                     ))}
                   </ul>
