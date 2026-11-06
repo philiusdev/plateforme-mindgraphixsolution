@@ -145,6 +145,7 @@ export function AdminLoginForm() {
       <AdminLoginSecurityForm
         setupRequired={codePersonnelAConfigurer}
         afficherMatrice={false}
+        modeConnexion
         onSuccess={() => {
           setOuvertureCentre(true);
           router.replace("/");

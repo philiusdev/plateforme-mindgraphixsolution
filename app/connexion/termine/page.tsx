@@ -141,6 +141,7 @@ export default function Page() {
             <h1>Vérification finale</h1>
             <AdminLoginSecurityForm
               setupRequired={codePersonnelAConfigurer}
+              modeConnexion
               onSuccess={() => window.location.replace("/")}
             />
           </section>

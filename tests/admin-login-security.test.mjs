@@ -111,8 +111,16 @@ test("l’écran de connexion utilise le terminal Matrix orange sans changer son
   assert.match(connexion, /<SecurityMatrix\s*\/>/);
   assert.match(connexion, /<AdminLoginForm\s*\/>/);
   assert.match(formulaire, /afficherMatrice=\{false\}/);
+  assert.match(formulaire, /modeConnexion/);
   assert.match(secondFacteur, /afficherMatrice\?: boolean/);
   assert.match(secondFacteur, /afficherMatrice && <SecurityMatrix\s*\/>/);
+  assert.match(secondFacteur, /MGS · CODE CONFIDENTIEL/);
+  assert.match(secondFacteur, /"Code requis à chaque connexion · 3 erreurs verrouillent l’accès\."/);
+  assert.match(secondFacteur, /const statutTerminal = modeConnexion\s+\?\s+phrase\.length === 8 \? "CODE PRÊT" : "EN ATTENTE"/);
+  assert.match(secondFacteur, /!\s*modeConnexion && \(\s*<p className=\{styles\.instruction\}/);
+  assert.match(secondFacteur, /modeConnexion && \(\s*<p className=\{styles\.terminalAide\}/);
+  const callback = await lire("../app/connexion/termine/page.tsx");
+  assert.match(callback, /<AdminLoginSecurityForm[\s\S]*?modeConnexion/);
 });
 
 test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {
