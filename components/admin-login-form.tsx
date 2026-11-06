@@ -157,40 +157,49 @@ export function AdminLoginForm() {
 
   if (envoye) {
     return (
-      <div className="stack">
-        <p style={{ margin: 0 }}>
+      <div className="auth-login-step auth-login-step--email-code">
+        <p className="auth-login-message">
           Un lien et un code à 8 chiffres viennent de vous être envoyés par e-mail.
         </p>
         <form
-          className="stack"
+          className="stack auth-login-code-form"
           onSubmit={(evenement) => {
             evenement.preventDefault();
             if (code.length === 8) void verifierCode(code);
           }}>
-          <CodeSegmente
-            legende="Code reçu par e-mail"
-            label="Code à huit chiffres reçu par e-mail"
-            valeur={code}
-            onChange={(suivant) => {
-              setCode(suivant);
-              if (erreur) setErreur(null);
-            }}
-            numerique
-            autoComplete="one-time-code"
-            autoFocus
-            desactive={occupe}
-            onComplete={(complet) => {
-              // Auto-soumission quand la derniere case se remplit : evite un
-              // clic supplementaire sur un ecran de verification.
-              if (!occupe) void verifierCode(complet);
-            }}
-          />
+          <div className="auth-login-code-field">
+            <span className="auth-login-code-count" aria-live="polite">
+              {code.length}<span>/8</span>
+            </span>
+            <CodeSegmente
+              variante="matrix"
+              legende="Code reçu par e-mail"
+              label="Code à huit chiffres reçu par e-mail"
+              valeur={code}
+              onChange={(suivant) => {
+                setCode(suivant);
+                if (erreur) setErreur(null);
+              }}
+              numerique
+              autoComplete="one-time-code"
+              autoFocus
+              desactive={occupe}
+              onComplete={(complet) => {
+                // Auto-soumission quand la derniere case se remplit : evite un
+                // clic supplementaire sur un ecran de verification.
+                if (!occupe) void verifierCode(complet);
+              }}
+            />
+          </div>
           {erreur && <p className="notice warning" role="alert">{erreur}</p>}
           <button type="submit" disabled={occupe || code.length !== 8}>
             Vérifier le code
           </button>
         </form>
-        <button type="button" className="text-button" onClick={() => { setEnvoye(false); setCode(""); setErreur(null); }}>
+        <button
+          type="button"
+          className="text-button auth-login-restart"
+          onClick={() => { setEnvoye(false); setCode(""); setErreur(null); }}>
           Renvoyer un lien ou utiliser une autre adresse
         </button>
       </div>
@@ -198,7 +207,7 @@ export function AdminLoginForm() {
   }
 
   return (
-    <form className="stack" onSubmit={soumettre}>
+    <form className="stack auth-login-step auth-login-step--email" onSubmit={soumettre}>
       {erreurInitiale && <p className="notice" role="alert">{erreurInitiale}</p>}
 
       <label>

@@ -295,14 +295,19 @@ main.auth-shell:has(.auth-security-form)::after {
   inset: 0;
   height: auto;
   background:
-    radial-gradient(circle, rgba(255, 157, 0, 0.62) 0 1px, transparent 2px) 18% 32% / 100% 100% no-repeat,
-    radial-gradient(circle, rgba(255, 121, 0, 0.56) 0 1px, transparent 2px) 79% 71% / 100% 100% no-repeat,
-    linear-gradient(90deg, transparent, rgba(255, 121, 0, 0.24), transparent) 0 27% / 72% 1px no-repeat,
-    linear-gradient(90deg, transparent, rgba(255, 157, 0, 0.2), transparent) 32% 76% / 68% 1px no-repeat,
-    linear-gradient(180deg, transparent, rgba(255, 121, 0, 0.2), transparent) 17% 0 / 1px 63% no-repeat,
-    linear-gradient(180deg, transparent, rgba(255, 157, 0, 0.18), transparent) 84% 31% / 1px 69% no-repeat;
+    radial-gradient(circle, rgba(255, 157, 0, 0.76) 0 1.2px, transparent 2px) 8% 52% / 100% 100% no-repeat,
+    radial-gradient(circle, rgba(255, 121, 0, 0.68) 0 1.2px, transparent 2px) 92% 48% / 100% 100% no-repeat,
+    linear-gradient(90deg, transparent, rgba(255, 121, 0, 0.72), rgba(255, 157, 0, 0.38), transparent) 0 46% / 27% 2px no-repeat,
+    linear-gradient(90deg, transparent, rgba(255, 157, 0, 0.38), rgba(255, 121, 0, 0.72), transparent) 73% 54% / 27% 2px no-repeat,
+    linear-gradient(90deg, transparent, rgba(255, 121, 0, 0.24), transparent) 0 43% / 19% 1px no-repeat,
+    linear-gradient(90deg, transparent, rgba(255, 157, 0, 0.24), transparent) 81% 57% / 19% 1px no-repeat,
+    linear-gradient(180deg, transparent 8%, rgba(255, 121, 0, 0.58) 45%, transparent 82%) 8% 0 / 2px 100% no-repeat,
+    linear-gradient(180deg, transparent 22%, rgba(255, 157, 0, 0.42) 57%, transparent 94%) 18% 0 / 1px 100% no-repeat,
+    linear-gradient(180deg, transparent 2%, rgba(255, 157, 0, 0.42) 43%, transparent 80%) 82% 0 / 1px 100% no-repeat,
+    linear-gradient(180deg, transparent 18%, rgba(255, 121, 0, 0.58) 55%, transparent 92%) 92% 0 / 2px 100% no-repeat,
+    radial-gradient(ellipse 42% 26% at 50% 50%, rgba(255, 121, 0, 0.11), transparent 100%);
   animation: security-circuit-flow 12s ease-in-out infinite alternate;
-  opacity: 0.7;
+  opacity: 0.76;
   pointer-events: none;
 }
 
@@ -329,6 +334,193 @@ main.auth-shell:has(.auth-security-form) .auth-marque {
 main.auth-shell.auth-shell--security .auth-card,
 main.auth-shell:has(.auth-security-form) .auth-card {
   animation: security-panel-enter 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+main.auth-shell.auth-shell--security .auth-cadre,
+main.auth-shell:has(.auth-login-step) .auth-cadre {
+  width: min(100%, 560px);
+  gap: clamp(18px, 4vh, 30px);
+}
+
+main.auth-shell.auth-shell--security .auth-marque,
+main.auth-shell:has(.auth-login-step) .auth-marque {
+  justify-content: center;
+  gap: 10px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+main.auth-shell.auth-shell--security .auth-card,
+main.auth-shell:has(.auth-login-step) .auth-card {
+  overflow: visible;
+  padding: clamp(12px, 3vw, 24px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+main.auth-shell.auth-shell--security .auth-card::before,
+main.auth-shell.auth-shell--security .auth-card::after,
+main.auth-shell:has(.auth-login-step) .auth-card::before,
+main.auth-shell:has(.auth-login-step) .auth-card::after {
+  display: none;
+}
+
+main.auth-shell.auth-shell--security .auth-card h1,
+main.auth-shell:has(.auth-login-step) .auth-card h1 {
+  margin: 0 0 22px;
+  color: #ff9d00;
+  font: 600 clamp(17px, 4vw, 21px)/1.3 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.auth-login-step {
+  position: relative;
+  display: grid;
+  width: min(100%, 520px);
+  gap: 22px;
+  margin-inline: auto;
+}
+
+main.auth-shell .auth-card .auth-login-step {
+  margin-top: 0;
+}
+
+.auth-login-step--email,
+.auth-login-code-form {
+  gap: 18px;
+}
+
+main.auth-shell .auth-login-step--email label {
+  display: grid;
+  gap: 9px;
+  color: #ff9d00;
+  font: 600 11px/1.4 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+main.auth-shell .auth-login-step--email input[type="email"] {
+  min-height: 48px;
+  border: 1px solid rgba(255, 121, 0, 0.56);
+  border-radius: 3px 10px;
+  background: rgba(5, 5, 5, 0.84);
+  color: #f3e7d8;
+  font: 500 15px/1.4 var(--font-mono);
+  letter-spacing: 0.015em;
+  text-transform: none;
+}
+
+main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button) {
+  min-height: 42px;
+  border: 1px solid rgba(255, 121, 0, 0.72);
+  border-radius: 999px;
+  background: rgba(5, 5, 5, 0.8);
+  color: #f3e7d8;
+  font: 600 11px/1.3 var(--font-mono);
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 18px -10px #ff7900, inset 0 0 12px rgba(255, 121, 0, 0.08);
+  transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button):hover:not(:disabled) {
+  border-color: #ff9d00;
+  background: rgba(5, 5, 5, 0.9);
+  color: #ffbd70;
+  box-shadow: 0 0 24px -8px #ff7900, inset 0 0 14px rgba(255, 121, 0, 0.14);
+}
+
+main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button):disabled {
+  opacity: 0.5;
+}
+
+.auth-login-message {
+  margin: 0;
+  color: #e8dfd5;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.auth-login-code-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 0;
+}
+
+.auth-login-code-count {
+  grid-column: 2;
+  color: #ff9d00;
+  font: 700 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-login-code-count span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.auth-login-code-field .auth-login-code-count + label {
+  grid-column: 1 / -1;
+}
+
+main.auth-shell .auth-login-restart {
+  justify-self: center;
+  color: #ff9d00;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+main.auth-shell .auth-login-step--security .auth-login-terminal {
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_terminalTitre"] {
+  color: #ff9d00;
+}
+
+main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_ecranPied"] {
+  min-height: 24px;
+  padding-top: 8px;
+  border-top-color: rgba(255, 121, 0, 0.28);
+}
+
+main.auth-shell .auth-login-step--security .auth-login-note {
+  max-width: 440px;
+  margin-inline: auto;
+  color: rgba(243, 231, 216, 0.7);
+  font-size: 11px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+main.auth-shell .auth-login-step--security button.auth-login-submit {
+  width: min(100%, 220px);
+  min-height: 38px;
+  justify-self: center;
+  border: 1px solid rgba(255, 121, 0, 0.72);
+  border-radius: 999px;
+  background: rgba(5, 5, 5, 0.8);
+  color: #f3e7d8;
+  font: 600 11px/1.3 var(--font-mono);
+  box-shadow: 0 0 18px -10px #ff7900, inset 0 0 12px rgba(255, 121, 0, 0.08);
+}
+
+main.auth-shell .auth-login-step--security button.auth-login-submit:hover:not(:disabled) {
+  border-color: #ff9d00;
+  background: rgba(5, 5, 5, 0.9);
+  color: #ffbd70;
 }
 
 .security-matrix {

@@ -93,14 +93,16 @@ export function AdminLoginSecurityForm({
   }
 
   return (
-    <form className="stack auth-security-form" onSubmit={verifier}>
+    <form
+      className={`stack auth-security-form${modeConnexion ? " auth-login-step auth-login-step--security" : ""}`}
+      onSubmit={verifier}>
       {afficherMatrice && <SecurityMatrix />}
       {!modeConnexion && (
         <p className={styles.instruction}>
           Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
         </p>
       )}
-      <div className={styles.ecranSecurite}>
+      <div className={`${styles.ecranSecurite}${modeConnexion ? " auth-login-terminal" : ""}`}>
         <div className={styles.ecranEntete}>
           <span className={styles.terminalTitre}>
             <span className={styles.terminalLed} aria-hidden="true" />
@@ -116,6 +118,7 @@ export function AdminLoginSecurityForm({
           </button>
         </div>
         <CodeSegmente
+          variante={modeConnexion ? "matrix" : "standard"}
           valeur={phrase}
           onChange={(valeur) => {
             setPhrase(valeur);
@@ -141,6 +144,7 @@ export function AdminLoginSecurityForm({
       {erreur && <p className="notice warning" role="alert">{erreur}</p>}
       {setupRequired && (
         <CodeSegmente
+          variante={modeConnexion ? "matrix" : "standard"}
           legende="Confirmez votre code personnel"
           label="Confirmation du code personnel"
           valeur={confirmation}
@@ -150,9 +154,9 @@ export function AdminLoginSecurityForm({
           masque={!visible}
         />
       )}
-      <p className={styles.noteSecurite}>{noteSecurite}</p>
+      <p className={`${styles.noteSecurite}${modeConnexion ? " auth-login-note" : ""}`}>{noteSecurite}</p>
       <button
-        className={styles.boutonAutoriser}
+        className={`${styles.boutonAutoriser}${modeConnexion ? " auth-login-submit" : ""}`}
         type="submit"
         disabled={occupe || verrouille || phrase.length !== 8 || (setupRequired && confirmation !== phrase)}>
         <span className={styles.boutonLed} aria-hidden="true" />
