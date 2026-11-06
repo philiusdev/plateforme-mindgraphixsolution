@@ -54,11 +54,11 @@ type Props = {
   confirmer: (demande: DemandeConfirmation) => void;
 };
 
-const TYPES_INFOS: { id: TypeSite; label: string; categorie: string; desc: string; icon: string }[] = [
-  { id: "vitrine", label: "Site vitrine", categorie: "Web · présentation", desc: "Pour présenter une marque, une activité, des services ou un portfolio.", icon: "🏢" },
-  { id: "boutique", label: "Boutique e-commerce", categorie: "Web · vente", desc: "Pour un projet de vente en ligne ; le catalogue et les paiements restent à configurer.", icon: "🛒" },
-  { id: "custom", label: "Plateforme personnalisée", categorie: "Web · sur mesure", desc: "Pour un outil métier, un espace client ou une API ; les fonctions spécifiques restent à développer.", icon: "⚡" },
-  { id: "application", label: "Application Android ou iOS", categorie: "Application mobile", desc: "Pour un projet mobile distinct du site web ; le langage choisi sera enregistré.", icon: "📱" },
+const TYPES_INFOS: { id: TypeSite; label: string; desc: string }[] = [
+  { id: "vitrine", label: "Site vitrine", desc: "Marque, services, portfolio." },
+  { id: "boutique", label: "Boutique en ligne", desc: "Catalogue et paiement à configurer." },
+  { id: "custom", label: "Plateforme sur mesure", desc: "Outil métier, espace client, API." },
+  { id: "application", label: "Application mobile", desc: "Android ou iOS, hors Vercel." },
 ];
 
 const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
@@ -451,124 +451,107 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
 
   if (!formulaireOuvert || typeof document === "undefined") return null;
 
+  const libelleType = TYPES_INFOS.find((item) => item.id === siteType)?.label ?? "Projet";
+  const sousTitreEntete = credential
+    ? statutAffiche === "ready"
+      ? "Espace client, dépôt et déploiement prêts."
+      : statutAffiche === "error"
+        ? "Espace client créé ; Vercel signale une erreur."
+        : "Espace client créé ; vérification du déploiement en cours."
+    : "Créez l’espace client et choisissez les ressources à provisionner.";
+
   return createPortal(
     <dialog
-      className={styles.modalOverlay}
+      className={styles.voile}
       ref={modalRef}
       aria-labelledby="modal-titre-provision"
       onCancel={(event) => {
         event.preventDefault();
         reinitialiser();
       }}>
-      <div className={styles.modalBoite}>
-        <div className={styles.modalEntete}>
-          <div className={styles.titreGroupe}>
+      <div className={styles.boite}>
+        <header className={styles.entete}>
+          <div>
             <h2 id="modal-titre-provision">
-              {credential ? "Espace client créé" : "Nouveau client et projet"}
+              {credential ? "Projet créé" : "Nouveau projet"}
             </h2>
-            <p>
-              {credential
-                ? deploiement
-                  ? deploiement.vercel_project
-                    ? statutAffiche === "ready"
-                      ? "Le dépôt et le projet existent ; Vercel confirme que le déploiement est prêt."
-                      : statutAffiche === "error"
-                        ? "Le dépôt existe, mais le dernier statut Vercel signale une erreur."
-                        : verificationEtat
-                          ? "Le dépôt existe. Vérification du déploiement Vercel en cours."
-                          : "Le dépôt et le projet existent ; le premier déploiement attend la confirmation de Vercel."
-                    : "L’espace et le dépôt GitHub sont prêts. Aucun projet Vercel n’a été créé."
-                  : error
-                    ? "L’espace et le site sont créés, mais l’automatisation GitHub/Vercel n’a pas abouti."
-                    : deploiementDemande
-                      ? "L’espace et le site sont créés ; vérifiez l’état des ressources demandées."
-                      : "L’espace et le site sont créés sans dépôt GitHub ni projet Vercel."
-                : "Crée un espace client, puis choisis séparément le dépôt GitHub et le déploiement Vercel."}
-            </p>
+            <p>{sousTitreEntete}</p>
           </div>
-          <button className={styles.boutonFermer} type="button" onClick={reinitialiser} disabled={busy} aria-label="Fermer">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <button className={styles.fermer} type="button" onClick={reinitialiser} disabled={busy} aria-label="Fermer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </button>
-        </div>
+        </header>
 
-        {/* Corps du modal */}
-        <div className={styles.modalCorps}>
+        <div className={styles.corps}>
           {error && <div className="notice warning" role="alert">{error}</div>}
           {suggestionsNom.length > 0 && (
             <div className="notice" role="status">
               Reprendre un nom disponible :{" "}
               {suggestionsNom.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  className="text-button"
-                  onClick={() => reprendreNom(suggestion)}>
+                <button key={suggestion} type="button" className="text-button" onClick={() => reprendreNom(suggestion)}>
                   {suggestion}
                 </button>
               ))}
             </div>
           )}
           {avertissement && <div className="notice warning" role="status">{avertissement}</div>}
+
           {plansEnCours && (
             <ChargementConsole
               variante="ligne"
-              titre="Chargement du catalogue des forfaits"
-              description="Lecture des offres disponibles pour ce site…"
+              titre="Chargement des forfaits"
+              description="Lecture du catalogue…"
             />
           )}
           {erreurPlans && (
             <div className="notice warning" role="alert">
               {erreurPlans}{" "}
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => {
-                  setErreurPlans(null);
-                }}>
+              <button className="text-button" type="button" onClick={() => setErreurPlans(null)}>
                 Réessayer
               </button>
             </div>
           )}
 
           {busy && (
-            <div className={styles.progressionConteneur} role="status" aria-live="polite">
-              <div className={styles.etapeItem}>
-                <Spinner taille={18} libelle="Création du site en cours" />
+            <div className={styles.progression} role="status" aria-live="polite">
+              <div className={styles.progressionLigne}>
+                <Spinner taille={16} libelle="Création du site en cours" />
                 <span>
                   {deploiementDemande
                     ? vercelApplicable
                       ? "Création de l’espace, du dépôt GitHub et du projet Vercel."
                       : "Création de l’espace et du dépôt GitHub."
                     : "Création de l’espace client, du site et des accès sécurisés."}
-                  {secondesEcoulees > 0 ? ` · ${secondesEcoulees} s` : ""}
                 </span>
+                {secondesEcoulees > 0 && <span className={styles.progressionTemps}>{secondesEcoulees} s</span>}
               </div>
-              <small style={{ color: "var(--muted)", fontSize: 12 }}>
+              <p>
                 {deploiementDemande
                   ? vercelApplicable
-                    ? "GitHub et Vercel sont lancés ensemble ; le build Vercel continue en arrière-plan."
+                    ? "Le build Vercel continue en arrière-plan ; son état se met à jour ci-dessous."
                     : "Le dépôt GitHub est créé sans lancer de déploiement Vercel."
                   : "Les identifiants sécurisés sont générés pendant cette opération."}
-              </small>
+              </p>
             </div>
           )}
 
-          {/* Écran de Succès Final */}
           {!busy && credential && (
-            <div className={styles.succesConteneur}>
+            <div className={styles.succes}>
               <div className={styles.succesBanniere}>
-                <div className={styles.succesIcone}>{statutAffiche === "error" ? "!" : "✓"}</div>
+                <span className={`${styles.succesIcone} ${statutAffiche === "error" ? styles.succesIconeErreur : ""}`}>
+                  {statutAffiche === "error" ? "!" : "✓"}
+                </span>
                 <div>
                   <strong>
                     {deploiement?.vercel_project
-                      ? "Dépôt GitHub et projet Vercel créés."
+                      ? "Dépôt GitHub et projet Vercel créés"
                       : deploiement
-                        ? "Dépôt GitHub créé."
-                        : "Espace et site client créés."}
+                        ? "Dépôt GitHub créé"
+                        : "Espace et site client créés"}
                   </strong>
-                  <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--muted)" }}>
+                  <p>
                     {deploiement?.vercel_project
                       ? statutAffiche === "ready"
                         ? `Le déploiement de « ${name} » est confirmé par Vercel.`
@@ -577,7 +560,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                           : `Le déploiement de « ${name} » attend la confirmation du webhook Vercel.`
                       : deploiement
                         ? siteType === "application"
-                          ? `Dépôt créé pour ${langageApplication === "other" ? autreLangage || "un autre langage" : LANGAGES_APPLICATIONS.find((langage) => langage.id === langageApplication)?.label}. Le choix est enregistré dans le dépôt ; le code natif reste à initialiser.`
+                          ? `Dépôt créé pour ${langageApplication === "other" ? autreLangage || "un autre langage" : LANGAGES_APPLICATIONS.find((langage) => langage.id === langageApplication)?.label}. Le code natif reste à initialiser.`
                           : "Le dépôt est prêt. Aucun déploiement Vercel n’a été demandé."
                         : deploiementDemande
                           ? "La création des ressources demandées a échoué ou n’a pas été confirmée ; consultez l’avertissement."
@@ -587,32 +570,22 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
               </div>
 
               {deploiement?.vercel_project && (
-                <div className={styles.succesLienCarte} role="status" aria-live="polite">
-                  <div className={styles.succesLienLabel}>
+                <div className={styles.statutLigne} role="status" aria-live="polite">
+                  <span className={styles.statutNom}>
                     <span
+                      className={`${styles.statutPoint} ${statutAffiche === "ready" ? styles.statutPointPret : statutAffiche === "error" ? styles.statutPointErreur : ""}`}
                       aria-hidden="true"
-                      style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: "50%",
-                        display: "inline-block",
-                        background: statutAffiche === "ready"
-                          ? "#3fb950"
-                          : statutAffiche === "error" ? "#f85149" : "var(--warning)",
-                      }}
                     />
-                    État du déploiement Vercel
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                    <strong style={{ fontSize: 13 }}>
-                      {statutAffiche === "ready"
-                        ? "Prêt"
-                        : statutAffiche === "error" ? "Erreur" : "En cours de déploiement"}
+                    Déploiement Vercel
+                  </span>
+                  <span className={styles.statutActions}>
+                    <strong>
+                      {statutAffiche === "ready" ? "Prêt" : statutAffiche === "error" ? "Erreur" : "En cours"}
                     </strong>
-                    <small className="muted">
+                    <small>
                       {derniereVerification
                         ? `Vérifié à ${derniereVerification.toLocaleTimeString("fr-FR")}`
-                        : "Vérification automatique en attente"}
+                        : "Vérification automatique"}
                     </small>
                     <button
                       className="text-button"
@@ -621,72 +594,57 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                       onClick={() => {
                         if (credential) void verifierEtat(credential.site_id);
                       }}>
-                      {verificationEtat ? "Vérification…" : "Vérifier maintenant"}
+                      {verificationEtat ? "Vérification…" : "Vérifier"}
                     </button>
-                  </div>
+                  </span>
                 </div>
               )}
 
-              {erreurVerification && (
-                <div className="notice warning" role="status">{erreurVerification}</div>
-              )}
+              {erreurVerification && <div className="notice warning" role="status">{erreurVerification}</div>}
 
               {deploiement && (
-                <div className={styles.succesLiensGrid}>
-                  <div className={styles.succesLienCarte}>
-                    <div className={styles.succesLienLabel}>
-                      <span aria-hidden="true">⌘</span> Dépôt GitHub dédié
-                    </div>
-                    <code>{deploiement.github_repository.replace("https://github.com/", "")}</code>
+                <div className={styles.ressources}>
+                  <div className={styles.ressource}>
+                    <span className={styles.ressourceLabel}>Dépôt GitHub</span>
+                    <code className={styles.ressourceValeur}>{deploiement.github_repository.replace("https://github.com/", "")}</code>
                   </div>
-
-                  {deploiement.vercel_project && deploiement.website_url ? (
+                  {deploiement.vercel_project && deploiement.website_url && (
                     <>
-                      <div className={styles.succesLienCarte}>
-                        <div className={styles.succesLienLabel}>
-                          <span aria-hidden="true">▲</span> Adresse du site Vercel
-                        </div>
-                        <code>{deploiement.website_url}</code>
+                      <div className={styles.ressource}>
+                        <span className={styles.ressourceLabel}>Adresse du site</span>
+                        <code className={styles.ressourceValeur}>{deploiement.website_url}</code>
                       </div>
-
                       {etatDeploiement?.deployment_url && etatDeploiement.deployment_url !== deploiement.website_url && (
-                        <div className={styles.succesLienCarte}>
-                          <div className={styles.succesLienLabel}>URL du build Vercel</div>
-                          <code>{etatDeploiement.deployment_url.replace(/^https?:\/\//, "")}</code>
+                        <div className={styles.ressource}>
+                          <span className={styles.ressourceLabel}>URL du build</span>
+                          <code className={styles.ressourceValeur}>{etatDeploiement.deployment_url.replace(/^https?:\/\//, "")}</code>
                         </div>
                       )}
-
-                      <div className={styles.succesLienCarte}>
-                        <div className={styles.succesLienLabel}>
-                          <span aria-hidden="true">▲</span> Projet Vercel
-                        </div>
-                        <code>{deploiement.vercel_project}</code>
+                      <div className={styles.ressource}>
+                        <span className={styles.ressourceLabel}>Projet Vercel</span>
+                        <code className={styles.ressourceValeur}>{deploiement.vercel_project}</code>
                       </div>
                     </>
-                  ) : null}
+                  )}
                 </div>
               )}
 
               {accesClient && (
-                <div
-                  className={!accesClient.invitation_sent ? "notice warning" : undefined}
-                  role={!accesClient.invitation_sent ? "alert" : "status"}
-                  style={!accesClient.invitation_sent
-                    ? undefined
-                    : { fontSize: 13, color: "var(--ink-doux)", background: "var(--surface-2)", padding: "10px 14px", borderRadius: 8 }}>
+                <p className={accesClient.invitation_sent ? styles.note : `${styles.note} ${styles.noteAlerte}`}
+                  role={accesClient.invitation_sent ? "status" : "alert"}>
                   {accesClient.invitation_sent
-                    ? `Une invitation d’administration a été transmise à ${accesClient.email}.`
+                    ? `Invitation d’administration transmise à ${accesClient.email}.`
                     : accesClient.existing_account
-                      ? `Le compte responsable ${accesClient.email} a été rattaché, mais aucun lien de connexion n’a été envoyé. Son accès n’est pas encore confirmé.`
-                      : `Le compte responsable ${accesClient.email} a été préparé, mais aucune invitation n’a été confirmée. Le client ne peut pas encore activer son accès.`}
-                </div>
+                      ? `Le compte ${accesClient.email} est rattaché, mais aucun lien de connexion n’a été envoyé : son accès n’est pas encore activé.`
+                      : `Aucune invitation n’a été confirmée pour ${accesClient.email} : le client ne peut pas encore activer son accès.`}
+                </p>
               )}
 
-              <div className={styles.cleZone}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong style={{ fontSize: 12.5 }}>Clés API du site client (privées)</strong>
+              <div className={styles.cles}>
+                <div className={styles.clesTete}>
+                  <span>Clés API du site client</span>
                   <button className="text-button" type="button" onClick={() => void copierIdentifiants()}>
-                    {copied ? "✓ Copié" : "Copier les identifiants"}
+                    {copied ? "✓ Copié" : "Copier"}
                   </button>
                 </div>
                 <textarea
@@ -694,99 +652,54 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   rows={2}
                   value={`MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`}
                   onFocus={(event) => event.currentTarget.select()}
-                  style={{ fontFamily: "var(--font-mono)", fontSize: 12, resize: "none" }}
+                  className={styles.zoneCles}
                 />
-                <small style={{ color: "var(--muted)", fontSize: 11 }}>
-                  Note : Le secret ne sera plus affiché après fermeture. Copiez-le si vous devez configurer un environnement local.
-                </small>
+                <small>Le secret ne sera plus affiché après fermeture.</small>
               </div>
             </div>
           )}
 
-          {/* Formulaire de saisie */}
           {!busy && !credential && (
-            <form id="form-provisionner-client" className="stack" onSubmit={(e) => void provisionner(e)}>
-              {/* Aperçu en direct */}
-              <div className={styles.apercuLive}>
-                <div className={styles.apercuEntete}>
-                  <div>
-                    <span className={styles.apercuTitre}>Votre espace est prêt à être configuré</span>
-                    <span className={styles.apercuDescription}>
-                      {siteType === "application"
-                        ? "Application mobile : dépôt GitHub uniquement, sans publication sur Vercel."
-                        : "Choisis séparément les ressources à créer pour ce projet."}
-                    </span>
-                  </div>
-                  <span className={styles.apercuBadge}>Aperçu en direct</span>
+            <form id="form-provisionner-client" className={styles.formulaire} onSubmit={(e) => void provisionner(e)}>
+              <section className={styles.section}>
+                <div className={styles.sectionTete}>
+                  <h3>Client</h3>
+                  <p>Le nom et la marque servent à créer l’espace et le site.</p>
                 </div>
-                <div className={styles.apercuRessources}>
-                  {creerDepotGithub && (
-                    <div className={styles.apercuRessource}>
-                      <span className={styles.apercuRessourceIcone} aria-hidden="true">⌘</span>
-                      <span className={styles.apercuRessourceTexte}>
-                        <span>Dépôt GitHub privé</span>
-                        <code>{repoGithubPrevu}</code>
-                      </span>
-                    </div>
-                  )}
-                  {deployerSurVercel && siteType !== "application" && (
-                    <div className={styles.apercuRessource}>
-                      <span className={styles.apercuRessourceIcone} aria-hidden="true">▲</span>
-                      <span className={styles.apercuRessourceTexte}>
-                        <span>Adresse Vercel prévue</span>
-                        <code>{urlVercelPrevue}</code>
-                      </span>
-                    </div>
-                  )}
-                  {!creerDepotGithub && !(deployerSurVercel && siteType !== "application") && (
-                    <p className={styles.apercuDescription}>Aucune ressource externe ne sera créée automatiquement.</p>
-                  )}
-                </div>
-              </div>
-
-              <section className={styles.sectionFormulaire} aria-labelledby="identite-client-titre">
-                <div className={styles.sectionEntete}>
-                  <span className={styles.sectionEtape}>01</span>
-                  <div>
-                    <h3 id="identite-client-titre">Identité du client</h3>
-                    <p>Ces informations servent à créer son espace et son site.</p>
-                  </div>
-                </div>
-                <div className={styles.formulaireGrille}>
-                  <label className={styles.champLabel}>Nom du client ou de l’entreprise
+                <div className={styles.grille}>
+                  <label className={styles.champ}>
+                    Nom du client ou de l’entreprise
                     <input
                       required
                       minLength={2}
                       maxLength={120}
                       value={name}
                       onChange={(e) => modifierNom(e.target.value)}
-                      placeholder="Ex. Faso Mode SARL"
+                      placeholder="Faso Mode SARL"
                     />
                   </label>
-
-                  <label className={styles.champLabel}>Nom public du site ou de la marque
+                  <label className={styles.champ}>
+                    Nom public du site ou de la marque
                     <input
                       required
                       minLength={2}
                       maxLength={120}
                       value={siteName}
                       onChange={(e) => modifierSiteName(e.target.value)}
-                      placeholder="Ex. Faso Mode"
+                      placeholder="Faso Mode"
                     />
                   </label>
                 </div>
               </section>
 
-              <section className={styles.sectionFormulaire} aria-labelledby="acces-client-titre">
-                <div className={styles.sectionEntete}>
-                  <span className={styles.sectionEtape}>02</span>
-                  <div>
-                    <h3 id="acces-client-titre">Identifiant et accès</h3>
-                    <p>L’identifiant technique forme l’adresse du projet et le nom du dépôt.</p>
-                  </div>
+              <section className={styles.section}>
+                <div className={styles.sectionTete}>
+                  <h3>Accès</h3>
+                  <p>L’identifiant forme l’adresse du projet et le nom du dépôt.</p>
                 </div>
-                <div className={styles.formulaireGrille}>
-                  <label className={styles.champLabel}>Identifiant technique
+                <div className={styles.grille}>
+                  <label className={styles.champ}>
+                    Identifiant technique
                     <input
                       required
                       pattern="[a-z0-9]+(-[a-z0-9]+)*"
@@ -795,8 +708,8 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                       placeholder="faso-mode"
                     />
                   </label>
-
-                  <label className={styles.champLabel}>E-mail du responsable client
+                  <label className={styles.champ}>
+                    E-mail du responsable client
                     <input
                       type="email"
                       required
@@ -807,10 +720,9 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                   </label>
                 </div>
                 {!vercelApplicable && (
-                  <label className={styles.champLabel} htmlFor="adresse-site-client">
-                    Adresse HTTPS du portail client avec authentification
+                  <label className={styles.champ}>
+                    Adresse HTTPS du portail client
                     <input
-                      id="adresse-site-client"
                       type="url"
                       inputMode="url"
                       autoComplete="url"
@@ -820,206 +732,160 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                       value={siteUrl}
                       onChange={(event) => setSiteUrl(event.target.value)}
                       placeholder="https://exemple.com"
-                      aria-describedby="adresse-site-client-aide"
                     />
-                    <small id="adresse-site-client-aide" className="muted">
-                      Le site doit répondre sur /auth/callback. Pour une application mobile, indiquez le portail web client relié à l’application, pas l’URL brute de son API.
+                    <small>
+                      Cette adresse doit répondre sur /auth/callback. Pour une application mobile, indiquez le portail web client relié à l’application.
                     </small>
                   </label>
                 )}
               </section>
 
-              {/* Sélecteur de categorie et type de projet */}
-              <section className={styles.sectionFormulaire} aria-labelledby="type-projet-label">
-                <div className={styles.sectionEntete}>
-                  <span className={styles.sectionEtape}>03</span>
-                  <div>
-                    <h3 id="type-projet-label">Catégorie et type de projet</h3>
-                    <p>Choisissez le format qui correspond au besoin du client.</p>
-                  </div>
+              <section className={styles.section}>
+                <div className={styles.sectionTete}>
+                  <h3>Type de projet</h3>
+                  <p>Le socle web inclut le connecteur client ; les fonctions métier restent à développer.</p>
                 </div>
-                <div className={styles.choixTypes}>
-                  <div className={styles.groupeTypes}>
-                    <h4 className={styles.groupeTypesTitre}>Projet web</h4>
-                    <p className={styles.groupeTypesDescription}>
-                      Site ou plateforme web : le socle commun peut être créé sur GitHub et déployé sur Vercel.
-                    </p>
-                    <div className={styles.grilleTypes} role="group" aria-label="Types de projets web">
-                      {TYPES_INFOS.filter((item) => item.id !== "application").map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
-                          aria-pressed={siteType === item.id}
-                          aria-label={`${item.label}. ${item.desc}`}
-                          onClick={() => setSiteType(item.id)}>
-                          <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
-                          <span className={styles.carteTypeContenu}>
-                            <span className={styles.carteTypeCategorie}>{item.categorie}</span>
-                            <span className={styles.carteTypeNom}>{item.label}</span>
-                            <span className={styles.carteTypeDesc}>{item.desc}</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className={styles.groupeTypesMobile}>
-                    <div>
-                      <h4 className={styles.groupeTypesTitre}>Application mobile</h4>
-                      <p className={styles.groupeTypesDescription}>
-                        Un projet Android ou iOS distinct d’un site web ; il ne sera pas déployé sur Vercel.
-                      </p>
-                    </div>
-                    {TYPES_INFOS.filter((item) => item.id === "application").map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`${styles.carteType} ${siteType === item.id ? styles.carteTypeActive : ""}`}
-                        aria-pressed={siteType === item.id}
-                        aria-label={`${item.label}. ${item.desc}`}
-                        onClick={() => {
-                          setSiteType(item.id);
-                          setDeployerSurVercel(false);
-                        }}>
-                        <span className={styles.carteTypeIcone} aria-hidden="true">{item.icon}</span>
-                        <span className={styles.carteTypeContenu}>
-                          <span className={styles.carteTypeCategorie}>{item.categorie}</span>
-                          <span className={styles.carteTypeNom}>{item.label}</span>
-                          <span className={styles.carteTypeDesc}>{item.desc}</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                <div className={styles.types} role="group" aria-label="Type de projet">
+                  {TYPES_INFOS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`${styles.type} ${siteType === item.id ? styles.typeActif : ""}`}
+                      aria-pressed={siteType === item.id}
+                      onClick={() => {
+                        setSiteType(item.id);
+                        if (item.id === "application") setDeployerSurVercel(false);
+                      }}>
+                      <span className={styles.typeIcone} aria-hidden="true"><IconeType id={item.id} /></span>
+                      <span className={styles.typeTexte}>
+                        <span className={styles.typeNom}>{item.label}</span>
+                        <span className={styles.typeDesc}>{item.desc}</span>
+                      </span>
+                      <span className={styles.typeCase} aria-hidden="true">
+                        {siteType === item.id && (
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                            <path d="M20 6L9 17l-5-5" />
+                          </svg>
+                        )}
+                      </span>
+                    </button>
+                  ))}
                 </div>
-                <p className={styles.noteModele}>
-                  Les types web partent du même socle Next.js avec le connecteur client : les fonctions de boutique ou métier ne sont pas préconfigurées. L’application mobile n’est pas déployée sur Vercel.
+                <p className={styles.aide}>
+                  {libelleType}. L’application mobile n’est pas déployée sur Vercel.
                 </p>
-                <div
-                  className={styles.apercuPalette}
-                  data-modele={siteType}
-                  aria-label={`Palette du modèle ${TYPES_INFOS.find((item) => item.id === siteType)?.label ?? siteType}`}>
-                  <div className={styles.apercuPaletteVisuel} aria-hidden="true">
-                    <span className={styles.apercuPaletteOrbe} />
-                    <span className={styles.apercuPaletteForme} />
-                  </div>
-                  <div className={styles.apercuPaletteTexte}>
-                    <span className={styles.apercuPaletteLibelle}>Palette du modèle sélectionné</span>
-                    <strong>{TYPES_INFOS.find((item) => item.id === siteType)?.label}</strong>
-                    <span>Un aperçu des couleurs du site généré, à personnaliser ensuite.</span>
-                  </div>
-                </div>
               </section>
 
               {siteType === "application" && (
-                <section className={styles.sectionFormulaire} aria-labelledby="langage-mobile-titre">
-                  <div className={styles.sectionEntete}>
-                    <span className={styles.sectionEtape}>04</span>
-                    <div>
-                      <h3 id="langage-mobile-titre">Langage de l’application</h3>
-                      <p>
-                        {creerDepotGithub
-                          ? "Le choix sera noté dans le dépôt. Le code de démarrage natif n’est pas encore généré."
-                          : "Le langage sera noté dans le dossier client. Le code de démarrage natif n’est pas encore généré."}
-                      </p>
-                    </div>
+                <section className={styles.section}>
+                  <div className={styles.sectionTete}>
+                    <h3>Application</h3>
+                    <p>
+                      Le code de démarrage natif n’est pas encore généré.{" "}
+                      {creerDepotGithub
+                        ? "Le choix de technologie est noté dans le dépôt."
+                        : "Le choix de technologie est conservé dans le dossier client."}
+                    </p>
                   </div>
-                  <label className={styles.champLabel} htmlFor="langage-application">
-                    Technologie souhaitée
-                    <select
-                      id="langage-application"
-                      value={langageApplication}
-                      onChange={(event) => setLangageApplication(event.target.value as LangageApplication)}>
-                      {LANGAGES_APPLICATIONS.map((langage) => (
-                        <option key={langage.id} value={langage.id}>{langage.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                  {langageApplication === "other" && (
-                    <label className={styles.champLabel} htmlFor="autre-langage">
-                      Précise le langage
-                      <input
-                        id="autre-langage"
-                        required
-                        minLength={2}
-                        maxLength={60}
-                        value={autreLangage}
-                        onChange={(event) => setAutreLangage(event.target.value)}
-                        placeholder="Ex. Dart, C# ou Unity"
-                      />
+                  <div className={styles.grille}>
+                    <label className={styles.champ}>
+                      Technologie
+                      <select
+                        value={langageApplication}
+                        onChange={(event) => setLangageApplication(event.target.value as LangageApplication)}>
+                        {LANGAGES_APPLICATIONS.map((langage) => (
+                          <option key={langage.id} value={langage.id}>{langage.label}</option>
+                        ))}
+                      </select>
                     </label>
-                  )}
-                  <p className={styles.noteLangage}>
-                    {creerDepotGithub
-                      ? "Un dépôt GitHub privé sera créé. Flutter, Kotlin, Swift et les autres langages sont enregistrés comme choix de projet ; le modèle de code spécifique reste à initialiser."
-                      : "Aucun dépôt GitHub ne sera créé. Le langage est conservé dans le dossier client ; Flutter, Kotlin, Swift et les autres modèles de code restent à initialiser."}
-                  </p>
+                    {langageApplication === "other" && (
+                      <label className={styles.champ}>
+                        Langage précisé
+                        <input
+                          required
+                          minLength={2}
+                          maxLength={60}
+                          value={autreLangage}
+                          onChange={(event) => setAutreLangage(event.target.value)}
+                          placeholder="Dart, C# ou Unity"
+                        />
+                      </label>
+                    )}
+                  </div>
                 </section>
               )}
 
-              <section className={styles.sectionFormulaire} aria-labelledby="deploiement-titre">
-                <div className={styles.sectionEntete}>
-                  <span className={styles.sectionEtape}>{siteType === "application" ? "05" : "04"}</span>
-                  <div>
-                    <h3 id="deploiement-titre">Création et déploiement</h3>
-                    <p>Le dépôt GitHub et la publication Vercel sont deux choix distincts.</p>
-                  </div>
+              <section className={styles.section}>
+                <div className={styles.sectionTete}>
+                  <h3>Ressources</h3>
+                  <p>Chaque ressource est créée séparément et reste facultative.</p>
                 </div>
-                <label className={styles.switchAutomatisation} htmlFor="switch-github">
-                  <input
-                    type="checkbox"
-                    id="switch-github"
-                    checked={creerDepotGithub}
-                    onChange={(event) => {
-                      setCreerDepotGithub(event.target.checked);
-                      if (!event.target.checked) setDeployerSurVercel(false);
-                    }}
-                  />
-                  <span className={styles.switchInfo}>
-                    <span className={styles.switchTitre}>Créer un dépôt privé sur GitHub</span>
-                    <span className={styles.switchDesc}>Crée automatiquement le dépôt du projet dans le compte configuré.</span>
-                  </span>
-                  <span className={`${styles.switchEtat} ${creerDepotGithub ? styles.switchEtatActif : ""}`}>
-                    {creerDepotGithub ? "Activé" : "Désactivé"}
-                  </span>
-                </label>
-                <label
-                  className={`${styles.switchAutomatisation} ${siteType === "application" || !creerDepotGithub ? styles.switchDesactive : ""}`}
-                  htmlFor="switch-vercel">
-                  <input
-                    type="checkbox"
-                    id="switch-vercel"
-                    checked={deployerSurVercel && siteType !== "application"}
-                    disabled={siteType === "application" || !creerDepotGithub}
-                    onChange={(event) => setDeployerSurVercel(event.target.checked)}
-                  />
-                  <span className={styles.switchInfo}>
-                    <span className={styles.switchTitre}>Créer le projet et déployer sur Vercel</span>
-                    <span className={styles.switchDesc}>
-                      {siteType === "application"
-                        ? "Non disponible pour une application mobile native : elle ne sera pas déployée sur Vercel."
-                        : creerDepotGithub
-                          ? "Crée un projet Vercel lié au dépôt GitHub et lance le premier déploiement."
-                          : "Active d’abord la création du dépôt GitHub pour pouvoir le relier à Vercel."}
+                <div className={styles.bascules}>
+                  <label className={styles.bascule} htmlFor="switch-github">
+                    <span className={styles.basculeTexte}>
+                      <span className={styles.basculeTitre}>Dépôt GitHub privé</span>
+                      <span className={styles.basculeDesc}>Crée le dépôt du projet dans le compte configuré.</span>
                     </span>
-                  </span>
-                  <span className={`${styles.switchEtat} ${deployerSurVercel && siteType !== "application" ? styles.switchEtatActif : ""}`}>
-                    {siteType === "application" ? "Non applicable" : deployerSurVercel ? "Activé" : "Désactivé"}
-                  </span>
-                </label>
+                    <input
+                      className={styles.interrupteur}
+                      type="checkbox"
+                      id="switch-github"
+                      checked={creerDepotGithub}
+                      onChange={(event) => {
+                        setCreerDepotGithub(event.target.checked);
+                        if (!event.target.checked) setDeployerSurVercel(false);
+                      }}
+                    />
+                  </label>
+                  <label
+                    className={`${styles.bascule} ${siteType === "application" || !creerDepotGithub ? styles.basculeDesactive : ""}`}
+                    htmlFor="switch-vercel">
+                    <span className={styles.basculeTexte}>
+                      <span className={styles.basculeTitre}>Projet et déploiement Vercel</span>
+                      <span className={styles.basculeDesc}>
+                        {siteType === "application"
+                          ? "Indisponible pour une application mobile native."
+                          : creerDepotGithub
+                            ? "Relie le dépôt à Vercel et lance le premier déploiement."
+                            : "Active d’abord la création du dépôt GitHub."}
+                      </span>
+                    </span>
+                    <input
+                      className={styles.interrupteur}
+                      type="checkbox"
+                      id="switch-vercel"
+                      checked={deployerSurVercel && siteType !== "application"}
+                      disabled={siteType === "application" || !creerDepotGithub}
+                      onChange={(event) => setDeployerSurVercel(event.target.checked)}
+                    />
+                  </label>
+                </div>
+                {(creerDepotGithub || vercelApplicable) && (
+                  <div className={styles.apercu}>
+                    {creerDepotGithub && (
+                      <div className={styles.apercuItem}>
+                        <span>Dépôt</span>
+                        <code>{repoGithubPrevu}</code>
+                      </div>
+                    )}
+                    {vercelApplicable && (
+                      <div className={styles.apercuItem}>
+                        <span>Vercel</span>
+                        <code>{urlVercelPrevue}</code>
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
 
-              {/* Forfait optionnel */}
               {plansCompatibles.length > 0 && (
-                <section className={styles.sectionFormulaire} aria-labelledby="forfait-client-titre">
-                  <div className={styles.sectionEntete}>
-                    <span className={styles.sectionEtape}>{siteType === "application" ? "06" : "05"}</span>
-                    <div>
-                      <h3 id="forfait-client-titre">Abonnement</h3>
-                      <p>Facultatif : vous pourrez aussi le configurer plus tard.</p>
-                    </div>
+                <section className={styles.section}>
+                  <div className={styles.sectionTete}>
+                    <h3>Abonnement</h3>
+                    <p>Facultatif : le forfait peut être configuré plus tard.</p>
                   </div>
-                  <label className={styles.champLabel}>Forfait
+                  <label className={styles.champ}>
+                    Forfait
                     <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
                       <option value="">Aucun forfait pour le moment</option>
                       {plansCompatibles.map((plan) => (
@@ -1035,35 +901,69 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           )}
         </div>
 
-        {/* Pied du modal */}
-        <div className={styles.modalPied}>
+        <footer className={styles.pied}>
           {credential ? (
-            <button className={styles.boutonLancer} type="button" onClick={reinitialiser}>
-              Terminer et voir dans le tableau de bord
+            <button className={styles.boutonPrimaire} type="button" onClick={reinitialiser}>
+              Terminer
             </button>
           ) : (
             <>
-              <button className={styles.boutonFermer} type="button" onClick={fermer} disabled={busy}>
+              <span className={styles.piedNote}>Aucun paiement n’est déclenché.</span>
+              <button className={styles.boutonSecondaire} type="button" onClick={fermer} disabled={busy}>
                 Annuler
               </button>
               <button
-                className={styles.boutonLancer}
+                className={styles.boutonPrimaire}
                 type="submit"
                 form="form-provisionner-client"
                 disabled={busy || !name.trim() || !adminEmail.trim()}>
                 {busy
                   ? "Création en cours…"
-                  : deployerSurVercel && siteType !== "application"
-                    ? "Créer le client et déployer sur Vercel"
+                  : vercelApplicable
+                    ? "Créer et déployer"
                     : creerDepotGithub
-                      ? "Créer le client et le dépôt GitHub"
-                      : "Créer l’espace et le site"}
+                      ? "Créer et préparer le dépôt"
+                      : "Créer le projet"}
               </button>
             </>
           )}
-        </div>
+        </footer>
       </div>
     </dialog>,
     document.body,
+  );
+}
+
+/** Icones de type de projet, tracees au meme trait que le reste de la console. */
+function IconeType({ id }: { id: TypeSite }) {
+  if (id === "boutique") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <path d="M6 8h12l-1 12H7L6 8Z" />
+        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+      </svg>
+    );
+  }
+  if (id === "application") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+        <path d="M11 18.5h2" />
+      </svg>
+    );
+  }
+  if (id === "custom") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2.5" />
+        <path d="m7 9 3 3-3 3M13 15h4" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M9 21h6M12 17v4" />
+    </svg>
   );
 }
