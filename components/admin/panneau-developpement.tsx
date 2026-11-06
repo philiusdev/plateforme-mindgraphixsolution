@@ -279,7 +279,7 @@ export function PanneauDeveloppement({
   return (
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Projets connectés"
+        surtitre="Console · Développement"
         titre="Développement"
         compteur={pagination.total}
         description="Le poste de pilotage technique : dépôts GitHub, déploiements Vercel et données Supabase, site par site. Les autres administrateurs y accèdent avec leurs permissions."

@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { EtatVide, Pagination, Squelette } from "@/components/ui";
+import { Badge, EtatVide, Pagination, Squelette } from "@/components/ui";
 
 import styles from "./admin-securite.module.css";
 import { displayDate, nombre } from "./admin/affichage";
@@ -147,6 +147,12 @@ export function AdminSecurite({
     return () => controller.abort();
   }, [charger, relecture, tentative]);
 
+  const variablesManquantes = donnees?.secrets
+    ? donnees.secrets.variables.filter(
+        (variable) => variable.source === "plateforme" && variable.configuree === false,
+      ).length
+    : null;
+
   return (
     <div className="console-page">
       <EnTeteConsole
@@ -194,11 +200,17 @@ export function AdminSecurite({
           note="conservés pour l’historique"
         />
         <KpiConsole
-          icone="horloge"
-          ton="neutre"
-          libelle="Fenêtre affichée"
-          valeur={`${jours} j`}
-          note="modifiable depuis l’en-tête"
+          icone="alerte"
+          ton={variablesManquantes ? "orange" : "vert"}
+          libelle="Configuration incomplète"
+          valeur={variablesManquantes === null ? "—" : nombre(variablesManquantes)}
+          note={
+            variablesManquantes === null
+              ? "inventaire non accessible à votre rôle"
+              : variablesManquantes
+                ? "variable(s) de la plateforme à définir"
+                : "toutes les variables de la plateforme sont définies"
+          }
         />
       </GrilleKpi>
 
@@ -231,7 +243,11 @@ export function AdminSecurite({
                   <tr key={`${identifiant.created_at}-${identifiant.site_name}-${index}`}>
                     <td>{identifiant.tenant_name} · {identifiant.site_name}</td>
                     <td>{displayDate(identifiant.created_at)}</td>
-                    <td>{identifiant.revoked_at ? "Révoqué" : "Actif"}</td>
+                    <td>
+                      <Badge ton={identifiant.revoked_at ? "neutre" : "vert"}>
+                        {identifiant.revoked_at ? "Révoqué" : "Actif"}
+                      </Badge>
+                    </td>
                     <td>{identifiant.revoked_at ? displayDate(identifiant.rotated_at ?? identifiant.revoked_at) : "—"}</td>
                   </tr>
                 ))}
@@ -319,7 +335,11 @@ export function AdminSecurite({
                       <td>{displayDate(ligne.created_at)}</td>
                       <td>{ligne.tenant_name} · {ligne.site_name}</td>
                       <td className={styles.endpoint}>{ligne.endpoint}</td>
-                      <td className={styles.statut}>{ligne.status === 202 ? "Authentifié · admis" : `Code ${ligne.status}`}</td>
+                      <td className={styles.statut}>
+                        <Badge ton={ligne.status === 202 ? "vert" : ligne.status >= 400 ? "rouge" : "neutre"}>
+                          {ligne.status === 202 ? "Authentifié · admis" : `Code ${ligne.status}`}
+                        </Badge>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

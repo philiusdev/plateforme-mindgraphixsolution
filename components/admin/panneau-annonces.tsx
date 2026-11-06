@@ -153,7 +153,7 @@ export function PanneauAnnonces({
     <SuiviDossiers type="announcement" ids={annonces.map((annonce) => annonce.id)}>
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Agence"
+        surtitre="Console · Communication"
         titre="Annonces"
         compteur={annonces.length}
         description="Diffusez une information à tous les sites ou limitez-la à un groupe ciblé. Les annonces ciblées ne sont visibles que par les sites sélectionnés."
@@ -303,7 +303,7 @@ export function PanneauAnnonces({
                     </label>
                   ))}
                   {!sites.length ? <p className="muted">Aucun site ne correspond à cette recherche.</p> : null}
-                  <div className="panel-heading">
+                  <div className="actions">
                     <button
                       className="button-secondary"
                       type="button"
