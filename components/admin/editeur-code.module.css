@@ -206,6 +206,30 @@
   margin: 0;
 }
 
+.messagePhrase,
+.erreurPhrase {
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  color: var(--ink-doux);
+  font-size: 12px;
+}
+
+.erreurPhrase {
+  color: var(--ink);
+}
+
+.erreurPhrase button {
+  margin-left: var(--ui-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--primary-vif);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
 .corps {
   display: grid;
   grid-template-columns: minmax(190px, var(--largeur-explorateur, 280px)) 5px minmax(0, 1fr);
