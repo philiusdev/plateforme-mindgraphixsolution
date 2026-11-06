@@ -876,7 +876,7 @@ export function PanneauSites({
                                       : site.url || site.deploiement?.vercel_project_id
                                         ? "Ancienne archive · public à vérifier · "
                                         : "Désactivé · "}
-                                    {displayDateSeule(site.archived_at)}
+                                    {displayDate(site.archived_at)}
                                   </span>
                                 )}
                               </div>
