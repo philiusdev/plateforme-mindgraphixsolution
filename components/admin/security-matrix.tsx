@@ -23,6 +23,13 @@ const navigateurIndisponible = () => false;
 function MatrixBackground() {
   return (
     <div className="security-matrix" aria-hidden="true">
+      <svg className="security-circuit-lines" viewBox="0 0 1440 900" preserveAspectRatio="none">
+        <path className="security-circuit-base" d="M0 332H205L270 397H535L585 447H855L905 397H1170L1235 332H1440" />
+        <path className="security-circuit-base" d="M0 568H205L270 503H535L585 453H855L905 503H1170L1235 568H1440" />
+        <path className="security-circuit-branch" d="M0 250H154L225 321M1440 650H1286L1215 579M0 650H154L225 579M1440 250H1286L1215 321" />
+        <path className="security-circuit-pulse" d="M0 332H205L270 397H535L585 447H855L905 397H1170L1235 332H1440" />
+        <path className="security-circuit-pulse security-circuit-pulse--reverse" d="M0 568H205L270 503H535L585 453H855L905 503H1170L1235 568H1440" />
+      </svg>
       {FLUX.map((flux, index) => <span key={index}>{flux}</span>)}
     </div>
   );
