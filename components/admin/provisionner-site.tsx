@@ -690,15 +690,15 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
 
               {accesClient && (
                 <div
-                  className={!accesClient.invitation_sent && !accesClient.existing_account ? "notice warning" : undefined}
-                  role={!accesClient.invitation_sent && !accesClient.existing_account ? "alert" : "status"}
-                  style={!accesClient.invitation_sent && !accesClient.existing_account
+                  className={!accesClient.invitation_sent ? "notice warning" : undefined}
+                  role={!accesClient.invitation_sent ? "alert" : "status"}
+                  style={!accesClient.invitation_sent
                     ? undefined
                     : { fontSize: 13, color: "var(--ink-doux)", background: "var(--surface-2)", padding: "10px 14px", borderRadius: 8 }}>
                   {accesClient.invitation_sent
                     ? `Une invitation d’administration a été transmise à ${accesClient.email}.`
                     : accesClient.existing_account
-                      ? `Le compte responsable ${accesClient.email} a été rattaché. Aucune invitation n’a été envoyée.`
+                      ? `Le compte responsable ${accesClient.email} a été rattaché, mais aucun lien de connexion n’a été envoyé. Son accès n’est pas encore confirmé.`
                       : `Le compte responsable ${accesClient.email} a été préparé, mais aucune invitation n’a été confirmée. Le client ne peut pas encore activer son accès.`}
                 </div>
               )}
@@ -827,6 +827,27 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     />
                   </label>
                 </div>
+                {!vercelApplicable && (
+                  <label className={styles.champLabel} htmlFor="adresse-site-client">
+                    Adresse HTTPS du portail client avec authentification
+                    <input
+                      id="adresse-site-client"
+                      type="url"
+                      inputMode="url"
+                      autoComplete="url"
+                      required
+                      pattern="https://.+"
+                      title="Saisissez une adresse publique commençant par https://."
+                      value={siteUrl}
+                      onChange={(event) => setSiteUrl(event.target.value)}
+                      placeholder="https://exemple.com"
+                      aria-describedby="adresse-site-client-aide"
+                    />
+                    <small id="adresse-site-client-aide" className="muted">
+                      Le site doit répondre sur /auth/callback. Pour une application mobile, indiquez le portail web client relié à l’application, pas l’URL brute de son API.
+                    </small>
+                  </label>
+                )}
               </section>
 
               {/* Sélecteur de type de site */}
@@ -898,7 +919,11 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     <span className={styles.sectionEtape}>04</span>
                     <div>
                       <h3 id="langage-mobile-titre">Langage de l’application</h3>
-                      <p>Le choix sera noté dans le dépôt. Le code de démarrage natif n’est pas encore généré.</p>
+                      <p>
+                        {creerDepotGithub
+                          ? "Le choix sera noté dans le dépôt. Le code de démarrage natif n’est pas encore généré."
+                          : "Le langage sera noté dans le dossier client. Le code de démarrage natif n’est pas encore généré."}
+                      </p>
                     </div>
                   </div>
                   <label className={styles.champLabel} htmlFor="langage-application">
@@ -927,7 +952,9 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     </label>
                   )}
                   <p className={styles.noteLangage}>
-                    Le dépôt GitHub est créé automatiquement. Flutter, Kotlin, Swift et les autres langages sont enregistrés comme choix de projet ; le modèle de code spécifique reste à initialiser.
+                    {creerDepotGithub
+                      ? "Un dépôt GitHub privé sera créé. Flutter, Kotlin, Swift et les autres langages sont enregistrés comme choix de projet ; le modèle de code spécifique reste à initialiser."
+                      : "Aucun dépôt GitHub ne sera créé. Le langage est conservé dans le dossier client ; Flutter, Kotlin, Swift et les autres modèles de code restent à initialiser."}
                   </p>
                 </section>
               )}

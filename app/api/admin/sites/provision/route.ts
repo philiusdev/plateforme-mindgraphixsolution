@@ -138,9 +138,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Précisez le langage de l’application." }, { status: 400 });
   }
   const automatisationDemandee = depotGithubDemande || deploiementVercelDemande;
-  if (!automatisationDemandee && !input.url) {
+  if (!deploiementVercelDemande && !input.url) {
     return NextResponse.json(
-      { error: "Indiquez l’adresse HTTPS du site pour envoyer l’invitation, ou activez la création automatique du projet." },
+      { error: "Indiquez l’adresse HTTPS du site pour envoyer l’invitation, ou activez le déploiement Vercel pour la générer automatiquement." },
       { status: 400 },
     );
   }

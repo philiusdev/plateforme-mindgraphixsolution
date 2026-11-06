@@ -349,10 +349,9 @@ export function EditeurCode({
   const [instructionIA, setInstructionIA] = useState("");
   const [generationIA, setGenerationIA] = useState(false);
   const [propositionIA, setPropositionIA] = useState<PropositionIA | null>(null);
-  const [sombre] = useState(() =>
+  const [themeSombre, setThemeSombre] = useState(() =>
     typeof document === "undefined" ? true : document.documentElement.dataset.theme !== "light",
   );
-  const [themeSombre, setThemeSombre] = useState(sombre);
   const [version, setVersion] = useState(0);
   // Vrai quand le depot n'a pas le dossier deploye et que l'editeur est revenu
   // a sa racine. L'entete l'affiche pour ne pas laisser croire a un dossier

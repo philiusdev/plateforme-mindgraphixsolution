@@ -58,6 +58,8 @@ test("les applications mobiles créent un dépôt GitHub sans déploiement Verce
   assert.match(routeProvision, /deployerVercel: deploiementVercelDemande/);
   assert.match(interfaceProvision, /disabled=\{siteType === "application" \|\| !creerDepotGithub\}/);
   assert.match(interfaceProvision, /Le code de démarrage natif n’est pas encore généré/);
+  assert.match(interfaceProvision, /Un dépôt GitHub privé sera créé/);
+  assert.match(interfaceProvision, /Aucun dépôt GitHub ne sera créé/);
   assert.match(routeDeploy, /description: descriptionDepot\(entrees\)/);
   assert.match(routeDeploy, /vercel_project: null/);
   assert.match(routeDeploy, /templates\/expo-generic\/mobile\/app\.config\.ts/);
@@ -84,7 +86,7 @@ test("les accès requis sont vérifiés avant de créer un client", () => {
   assert.notEqual(creation, -1);
   assert.ok(Math.max(verification, verificationGithub) < creation);
   assert.match(routeDeploy, /Le jeton Vercel ne donne pas accès au compte/);
-  assert.match(routeProvision, /if \(!automatisationDemandee && !input\.url\)/);
+  assert.match(routeProvision, /if \(!deploiementVercelDemande && !input\.url\)/);
   assert.match(routeProvision, /deploiementVercelDemande && !adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
 });
 
@@ -174,7 +176,9 @@ test("l’interface ne présente pas un compte client non invité comme prêt à
   assert.match(interfaceProvision, /accesClient\.invitation_sent/);
   assert.match(interfaceProvision, /accesClient\.existing_account/);
   assert.match(interfaceProvision, /aucune invitation n’a été confirmée[\s\S]{0,100}ne peut pas encore activer son accès/i);
-  assert.match(interfaceProvision, /role=\{!accesClient\.invitation_sent && !accesClient\.existing_account \? "alert" : "status"\}/);
+  assert.match(interfaceProvision, /role=\{!accesClient\.invitation_sent \? "alert" : "status"\}/);
+  assert.match(interfaceProvision, /!vercelApplicable[\s\S]{0,600}required[\s\S]{0,300}pattern="https:\/\/\.\+"/);
+  assert.match(interfaceProvision, /portail web client relié à l’application/i);
 });
 
 test("le nettoyage d’un provisionnement échoué supprime les sites avant l’espace", () => {

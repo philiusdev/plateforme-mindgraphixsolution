@@ -767,53 +767,53 @@
   font-size: var(--taille-police-editeur, 13px);
 }
 
-.boite[data-theme="sombre"] .zoneEditeur :global(.cm-editor) {
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-editor) {
   background: #191a1d;
   color: #d5d5d9;
 }
 
-.boite[data-theme="sombre"] .zoneEditeur :global(.cm-gutters) {
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-gutters) {
   border-right: 1px solid #2a2b30;
   background: #17181b;
   color: #85858d;
 }
 
-.boite[data-theme="sombre"] .zoneEditeur :global(.cm-activeLine),
-.boite[data-theme="sombre"] .zoneEditeur :global(.cm-activeLineGutter) {
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-activeLine),
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-activeLineGutter) {
   background: rgb(255 255 255 / 3%);
 }
 
-.boite[data-theme="sombre"] .zoneEditeur :global(.cm-selectionBackground),
-.boite[data-theme="sombre"] .zoneEditeur :global(.cm-focused .cm-selectionBackground) {
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-selectionBackground),
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-focused .cm-selectionBackground) {
   background: rgb(189 99 53 / 28%);
 }
 
-.boite[data-theme="sombre"] .zoneEditeur :global(.cm-cursor) {
+.boite[data-theme="dark"] .zoneEditeur :global(.cm-cursor) {
   border-left-color: #e0a17b;
 }
 
-.boite[data-theme="clair"] .zoneEditeur :global(.cm-editor) {
+.boite[data-theme="light"] .zoneEditeur :global(.cm-editor) {
   background: #efeee9;
   color: #343438;
 }
 
-.boite[data-theme="clair"] .zoneEditeur :global(.cm-gutters) {
+.boite[data-theme="light"] .zoneEditeur :global(.cm-gutters) {
   border-right: 1px solid #d9d8d1;
   background: #e9e8e2;
   color: #77777e;
 }
 
-.boite[data-theme="clair"] .zoneEditeur :global(.cm-activeLine),
-.boite[data-theme="clair"] .zoneEditeur :global(.cm-activeLineGutter) {
+.boite[data-theme="light"] .zoneEditeur :global(.cm-activeLine),
+.boite[data-theme="light"] .zoneEditeur :global(.cm-activeLineGutter) {
   background: rgb(60 50 40 / 5%);
 }
 
-.boite[data-theme="clair"] .zoneEditeur :global(.cm-selectionBackground),
-.boite[data-theme="clair"] .zoneEditeur :global(.cm-focused .cm-selectionBackground) {
+.boite[data-theme="light"] .zoneEditeur :global(.cm-selectionBackground),
+.boite[data-theme="light"] .zoneEditeur :global(.cm-focused .cm-selectionBackground) {
   background: rgb(169 81 43 / 20%);
 }
 
-.boite[data-theme="clair"] .zoneEditeur :global(.cm-cursor) {
+.boite[data-theme="light"] .zoneEditeur :global(.cm-cursor) {
   border-left-color: #9c4c2b;
 }
 
