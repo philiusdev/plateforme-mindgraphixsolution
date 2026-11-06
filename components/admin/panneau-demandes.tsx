@@ -375,10 +375,14 @@ export function PanneauDemandes({
         />
         <KpiConsole
           icone="horloge"
-          ton="neutre"
-          libelle="Vue"
-          valeur={vue === "tout" ? "Tout" : vue === "demandes" ? "Demandes" : "Tickets"}
-          note="filtre d’affichage"
+          ton={openLeads !== null && openTickets !== null && openLeads + openTickets > 0 ? "orange" : "vert"}
+          libelle="File active"
+          valeur={
+            openLeads === null || openTickets === null
+              ? "—"
+              : nombre(openLeads + openTickets)
+          }
+          note="demandes et tickets à traiter"
         />
       </GrilleKpi>
       <BarreFiltres>
