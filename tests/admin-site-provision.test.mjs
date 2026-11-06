@@ -105,6 +105,11 @@ test("les quatre types autorisés sont classés et décrits sans promettre un mo
   assert.match(interfaceProvision, /fonctions de boutique ou métier ne sont pas préconfigurées/);
   assert.match(stylesProvision, /\.carteTypeCategorie/);
   assert.match(stylesProvision, /\.carteTypeActive \.carteTypeCategorie/);
+  assert.match(interfaceProvision, /className=\{styles\.apercuPalette\}[\s\S]{0,80}data-modele=\{siteType\}/);
+  assert.match(interfaceProvision, /Palette du modèle sélectionné/);
+  for (const type of ["boutique", "vitrine", "custom", "application"]) {
+    assert.match(stylesProvision, new RegExp(`\\.apercuPalette\\[data-modele="${type}"\\]`));
+  }
 });
 
 test("les accès requis sont vérifiés avant de créer un client", () => {
