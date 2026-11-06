@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
-import { urlHttpExterne } from "@/lib/http-url";
 import { actualiserAdresseVercelPourNom } from "@/lib/site-provision-policy";
 
 import { ChargementConsole, Spinner } from "@/components/ui";
@@ -107,15 +106,6 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const plansEnCours = formulaireOuvert && !plansChargees && !erreurPlans;
   const vercelApplicable = siteType !== "application" && deployerSurVercel;
   const automatisationDemandee = creerDepotGithub || vercelApplicable;
-  const liensDeploiement = deploiement
-    ? {
-        site: urlHttpExterne(deploiement.website_url),
-        build: urlHttpExterne(etatDeploiement?.deployment_url),
-        github: urlHttpExterne(deploiement.github_repository),
-        vercel: urlHttpExterne(deploiement.vercel_project),
-      }
-    : null;
-
   const statutAffiche = etatDeploiement?.deployment_status ?? deploiement?.deployment_status ?? null;
   const pollingActif = Boolean(
     credential?.site_id &&
@@ -647,11 +637,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     <div className={styles.succesLienLabel}>
                       <span aria-hidden="true">⌘</span> Dépôt GitHub dédié
                     </div>
-                    {liensDeploiement?.github ? (
-                      <a className={styles.succesLienUrl} href={liensDeploiement.github} target="_blank" rel="noreferrer noopener">
-                        {deploiement.github_repository.replace("https://github.com/", "")} ↗
-                      </a>
-                    ) : <code>{deploiement.github_repository}</code>}
+                    <code>{deploiement.github_repository.replace("https://github.com/", "")}</code>
                   </div>
 
                   {deploiement.vercel_project && deploiement.website_url ? (
@@ -660,19 +646,13 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                         <div className={styles.succesLienLabel}>
                           <span aria-hidden="true">▲</span> Adresse du site Vercel
                         </div>
-                        {liensDeploiement?.site ? (
-                          <a className={styles.succesLienUrl} href={liensDeploiement.site} target="_blank" rel="noreferrer noopener">
-                            {deploiement.website_url} ↗
-                          </a>
-                        ) : <code>{deploiement.website_url}</code>}
+                        <code>{deploiement.website_url}</code>
                       </div>
 
-                      {liensDeploiement?.build && etatDeploiement?.deployment_url !== deploiement.website_url && (
+                      {etatDeploiement?.deployment_url && etatDeploiement.deployment_url !== deploiement.website_url && (
                         <div className={styles.succesLienCarte}>
                           <div className={styles.succesLienLabel}>URL du build Vercel</div>
-                          <a className={styles.succesLienUrl} href={liensDeploiement.build} target="_blank" rel="noreferrer noopener">
-                            {etatDeploiement?.deployment_url?.replace(/^https?:\/\//, "")} ↗
-                          </a>
+                          <code>{etatDeploiement.deployment_url.replace(/^https?:\/\//, "")}</code>
                         </div>
                       )}
 
@@ -680,11 +660,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                         <div className={styles.succesLienLabel}>
                           <span aria-hidden="true">▲</span> Projet Vercel
                         </div>
-                        {liensDeploiement?.vercel ? (
-                          <a className={styles.succesLienUrl} href={liensDeploiement.vercel} target="_blank" rel="noreferrer noopener">
-                            Ouvrir le tableau de bord ↗
-                          </a>
-                        ) : <code>{deploiement.vercel_project}</code>}
+                        <code>{deploiement.vercel_project}</code>
                       </div>
                     </>
                   ) : null}
