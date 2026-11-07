@@ -51,6 +51,9 @@ test("la confirmation e-mail des actions reprend l’écran de code de connexion
     assert.match(ecran, /auth-login-step-progress/);
     assert.match(ecran, /auth-login-code-count/);
   }
+  assert.match(actions, /import \{ createPortal \} from "react-dom"/);
+  assert.equal((actions.match(/return createPortal\(/g) ?? []).length, 2);
+  assert.equal((actions.match(/document\.body,/g) ?? []).length, 2);
   assert.match(actions, /data-mode="email"/);
   assert.match(actions, /legende="Code reçu par e-mail"/);
   assert.match(styles, /\.overlay\s*\{[^}]*z-index:\s*1400/s);

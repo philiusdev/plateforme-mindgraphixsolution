@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 
 import {
   CODE_PHRASE_SECURITE_A_CONFIGURER,
@@ -45,6 +46,9 @@ type ResultatPhrase =
   | null;
 type ResolveurPhrase = (valeur: ResultatPhrase) => void;
 let demandeurPhraseActif: ((mode: ModePhrase) => Promise<ResultatPhrase>) | null = null;
+const suivreHydratation = () => () => {};
+const hydratationCoteClient = () => true;
+const hydratationCoteServeur = () => false;
 
 export async function demanderModificationPhraseSecurite(): Promise<ResultatPhrase> {
   return demandeurPhraseActif ? demandeurPhraseActif("modifier") : null;
@@ -145,6 +149,11 @@ type Phase = "envoi" | "saisie" | "verification";
 
 /** Dialogue monte une seule fois dans le centre de controle. */
 export function DialogueReauthentification({ email }: { email: string }) {
+  const portailDisponible = useSyncExternalStore(
+    suivreHydratation,
+    hydratationCoteClient,
+    hydratationCoteServeur,
+  );
   const [ouvert, setOuvert] = useState(false);
   const [phase, setPhase] = useState<Phase>("envoi");
   const [code, setCode] = useState("");
@@ -266,9 +275,9 @@ export function DialogueReauthentification({ email }: { email: string }) {
     }
   }, [email, fermer, phase]);
 
-  if (!ouvert) return null;
+  if (!ouvert || !portailDisponible) return null;
 
-  return (
+  return createPortal(
     <div className={styles.overlay} data-mode="email" role="dialog" aria-modal="true" aria-labelledby="reauthentification-titre">
       <form
         className={`${styles.boite} auth-login-step auth-login-step--email-code`}
@@ -333,12 +342,18 @@ export function DialogueReauthentification({ email }: { email: string }) {
         </div>
         <p className={styles.note}>Après cette vérification, votre code personnel sera demandé. La confirmation e-mail reste valable cinq minutes.</p>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
 /** Phrase personnelle demandée après le code e-mail, ou à la première action protégée. */
 export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?: boolean }) {
+  const portailDisponible = useSyncExternalStore(
+    suivreHydratation,
+    hydratationCoteClient,
+    hydratationCoteServeur,
+  );
   const [mode, setMode] = useState<ModePhrase | null>(null);
   const [phrase, setPhrase] = useState("");
   const [anciennePhrase, setAnciennePhrase] = useState("");
@@ -401,13 +416,13 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
     return () => window.removeEventListener("keydown", surTouche);
   }, [mode, fermer]);
 
-  if (!mode) return null;
+  if (!mode || !portailDisponible) return null;
 
   const modifier = mode === "modifier";
   const creer = mode === "creer" || modifier || mode === "reinitialiser";
   const phraseNormalisee = phrase.normalize("NFKC").trim();
 
-  return (
+  return createPortal(
     <div className={styles.overlay} data-mode={mode} role="dialog" aria-modal="true" aria-labelledby="phrase-securite-titre">
       {mode === "saisir" && <SecurityMatrix inline />}
       <form
@@ -560,6 +575,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           <p className={styles.note}>Utilisez 8 caractères sans espace (lettres, chiffres et symboles). Ne le partagez pas. Après trois codes incorrects, le compte est verrouillé jusqu’à son déblocage par un autre administrateur.</p>
         )}
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
