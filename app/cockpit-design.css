@@ -1732,6 +1732,7 @@ main.dashboard :is(.ui-badge--vert, .ui-badge--rouge, .ui-badge--orange, .ui-bad
 }
 
 main.dashboard .ui-bandeau,
+.ui-toast-region .ui-bandeau,
 main.dashboard .notice {
   border-color: var(--hud-file);
   border-left-width: 2px;
@@ -1742,7 +1743,8 @@ main.dashboard .notice {
 }
 
 main.dashboard .notice.warning,
-main.dashboard .ui-bandeau--orange {
+main.dashboard .ui-bandeau--orange,
+.ui-toast-region .ui-bandeau--orange {
   border-left-color: var(--hud-violet);
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--hud-violet) 8%, transparent), transparent 60%),
@@ -1750,15 +1752,34 @@ main.dashboard .ui-bandeau--orange {
 }
 
 main.dashboard .notice.error,
-main.dashboard .ui-bandeau--rouge {
+main.dashboard .ui-bandeau--rouge,
+.ui-toast-region .ui-bandeau--rouge {
   border-left-color: var(--hud-rouge);
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--hud-rouge) 8%, transparent), transparent 60%),
     var(--surface-2);
 }
 
-.ui-toast-region > * {
+/* Chaque message entre seul : anime sur la pile entiere, seul le premier
+   message d'une serie glissait, les suivants apparaissaient d'un coup. */
+.ui-toast-region .ui-bandeau {
   animation: hud-toast 280ms var(--hud-ease) both;
+}
+
+.ui-toast-region .ui-bandeau--vert {
+  border-left-color: var(--success);
+}
+
+.ui-toast-region .ui-bandeau--bleu {
+  border-left-color: var(--hud-cyan-vif, var(--info));
+}
+
+/* Sous 900 px, la navigation occupe le bas de l'ecran : la pile monte au-dessus
+   au lieu de recouvrir les onglets, comme le bouton de retour en haut. */
+@media (max-width: 900px) {
+  body:has(main.dashboard) .ui-toast-region {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
 }
 
 main.dashboard .ui-vide {
@@ -2100,7 +2121,7 @@ body [class*="_compteur"] {
   .ui-boite,
   .ui-dialog,
   [class*="_panneau"][role="dialog"],
-  .ui-toast-region > * {
+  .ui-toast-region .ui-bandeau {
     animation: none !important;
   }
 
