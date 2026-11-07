@@ -157,6 +157,7 @@ test("les jetons personnels ne sortent jamais du serveur et chaque ecriture est 
   const fichiers = lireSource("../app/api/admin/development/comptes/fichiers/route.ts");
   const local = lireSource("../app/api/admin/development/local/route.ts");
   const lib = lireSource("../lib/comptes-fournisseurs.ts");
+  const interfaceComptes = lireSource("../components/admin/comptes-fournisseurs.tsx");
 
   assert.doesNotMatch(lib, /COLONNES_COMPTE_PUBLIC =[^;]*token_chiffre/);
   assert.match(comptes, /\.select\(COLONNES_COMPTE_PUBLIC\)/);
@@ -171,6 +172,10 @@ test("les jetons personnels ne sortent jamais du serveur et chaque ecriture est 
   assert.match(fichiers, /masquerSecrets\(parsed\.data\.content\)\.masquages > 0/);
   assert.match(local, /requirePlatformPermission\(request, "development\.edit"\)/);
   assert.match(lireSource("../lib/dossiers-locaux.ts"), /if \(process\.env\.VERCEL\) return null;/);
+  assert.match(interfaceComptes, /github\.com\/settings\/personal-access-tokens\/new/);
+  assert.match(interfaceComptes, /vercel\.com\/account\/tokens/);
+  assert.match(interfaceComptes, /rel="noopener noreferrer"/);
+  assert.match(interfaceComptes, /vérifié puis chiffré côté serveur/);
 });
 
 test("un nouveau projet suit les comptes personnels de son administrateur", () => {
