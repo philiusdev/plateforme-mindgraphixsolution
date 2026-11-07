@@ -80,6 +80,46 @@
   line-height: 1.45;
 }
 
+/* Navigation de sections dans l'esprit des onglets de dépôt GitHub. */
+.vues {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 2px 2px 0;
+  border-bottom: 1px solid var(--carte-border);
+  scrollbar-width: thin;
+}
+
+.vues button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vues button:hover {
+  background: color-mix(in srgb, var(--surface-3) 65%, transparent);
+  color: var(--ink);
+}
+
+.vues button.active {
+  border-bottom-color: var(--primary);
+  background: transparent;
+  color: var(--ink);
+}
+
+.vues button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+}
+
 /* ---------- Actions dans une cellule ---------- */
 
 .actionsLigne {
