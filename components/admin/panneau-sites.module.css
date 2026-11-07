@@ -446,10 +446,27 @@
 
 .tableau {
   width: 100%;
-  min-width: 1040px;
+  min-width: 1100px;
   border-collapse: separate;
   border-spacing: 0;
+  table-layout: fixed;
   text-align: left;
+}
+
+/* En disposition fixe, les largeurs de l'en-tete decident de tout le tableau :
+   la colonne d'actions garde sa place au lieu de chevaucher ses voisines, et
+   l'URL, seule colonne sans largeur, prend le reste. L'en-tete est masque en
+   cartes (900 px et moins), ces largeurs n'y valent donc plus. */
+.tableau th:nth-child(1) {
+  width: 230px;
+}
+
+.tableau th:nth-child(2) {
+  width: 175px;
+}
+
+.tableau th:nth-child(4) {
+  width: 150px;
 }
 
 .tableau thead th {
@@ -488,10 +505,9 @@
   border-bottom: 0;
 }
 
-/* La colonne prend la largeur de ses trois boutons, pas une reserve fixe :
-   les 270 px d'origine poussaient la colonne « Version » hors du cadre. */
+/* La largeur de ses trois boutons : « Ouvrir », « Gérer » et le menu. */
 .colActions {
-  width: 1%;
+  width: 225px;
   text-align: right;
   white-space: nowrap;
 }
@@ -525,7 +541,7 @@
 /* ---------- Cellule Site ---------- */
 
 .celluleSite {
-  min-width: 230px;
+  min-width: 210px;
 }
 
 .siteCellule {
@@ -609,14 +625,16 @@
 /* ---------- Cellule Statut / Liaison ---------- */
 
 .celluleStatut {
-  min-width: 156px;
+  min-width: 165px;
 }
 
+/* Le verdict du site (pastille) puis le deploiement (point et texte), l'un sous
+   l'autre : la cellule se lit comme une ligne de liste de deploiements. */
 .statutEntete {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
   margin-bottom: 7px;
 }
 
@@ -650,8 +668,8 @@
 /* ---------- Cellule URL / Domaine ---------- */
 
 .celluleUrl {
-  min-width: 250px;
-  max-width: 330px;
+  min-width: 220px;
+  max-width: 300px;
 }
 
 .urlBloc {
@@ -713,7 +731,7 @@
 /* ---------- Cellule Activité ---------- */
 
 .celluleActivite {
-  min-width: 142px;
+  min-width: 145px;
 }
 
 .activite {
@@ -755,17 +773,6 @@
 
 /* ---------- Cellule Version ---------- */
 
-.celluleVersion {
-  min-width: 118px;
-}
-
-.versionBloc {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-}
-
 .versionCode {
   padding: 2px 6px;
   border: 1px solid var(--line);
@@ -785,28 +792,6 @@
 }
 
 /* ---------- Cellule Actions ---------- */
-
-/* La colonne d'actions reste collee au bord droit : le tableau defile
-   horizontalement des que l'URL est longue, et le menu « Options » sortait
-   alors de l'ecran sans que rien n'indique qu'il fallait defiler pour
-   l'atteindre. Le fond opaque empeche les colonnes de passer en transparence. */
-.colActions,
-.celluleActions {
-  position: sticky;
-  right: 0;
-  z-index: 1;
-  background: var(--carte);
-  box-shadow: -14px 0 14px -14px color-mix(in srgb, var(--fond) 90%, transparent);
-}
-
-.tableau thead th.colActions {
-  z-index: 2;
-  background: color-mix(in srgb, var(--surface-2) 72%, var(--carte));
-}
-
-.tableau tbody tr:hover .celluleActions {
-  background: color-mix(in srgb, var(--surface-2) 58%, var(--carte));
-}
 
 .actionsGroupe {
   display: flex;
@@ -1349,7 +1334,7 @@
   .celluleUrl,
   .celluleStatut,
   .celluleActivite,
-  .celluleVersion {
+  .celluleSite {
     min-width: 0;
     max-width: none;
   }
@@ -1360,16 +1345,8 @@
 
   .colActions {
     width: auto;
+    min-width: 0;
     text-align: left;
-  }
-
-  /* En cartes, il n'y a plus de defilement horizontal a compenser. */
-  .colActions,
-  .celluleActions,
-  .tableau tbody tr:hover .celluleActions {
-    position: static;
-    background: transparent;
-    box-shadow: none;
   }
 }
 
@@ -1407,4 +1384,39 @@
     flex: 1 1 auto;
     justify-content: center;
   }
+}
+
+/* ---------- Etat du deploiement ---------- */
+
+.etatDeploiement {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-doux);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pointDeploiement {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.etatDeploiement[data-ton="vert"] .pointDeploiement {
+  background: var(--success);
+}
+
+.etatDeploiement[data-ton="rouge"] .pointDeploiement {
+  background: var(--danger);
+}
+
+.metaSite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
 }

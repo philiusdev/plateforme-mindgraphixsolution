@@ -97,8 +97,8 @@ export function construireRapportSante(
 ): RapportSantePlateforme {
   const { score, statut } = calculerScoreSante(dashboard);
   const sitesLignes: Site[] = dashboard.sites?.lignes ?? [];
-  const sitesJoignables = sitesLignes.filter((s) => s.joignable === "joignable").length;
-  const sitesInjoignables = sitesLignes.filter((s) => s.joignable === "injoignable").length;
+  const sitesJoignables = sitesLignes.filter((site) => site.joignable === "joignable").length;
+  const sitesInjoignables = sitesLignes.filter((site) => site.joignable === "injoignable").length;
 
   const totalSites = dashboard.metrics?.total_sites ?? sitesLignes.length;
   const tauxDispo =
@@ -129,13 +129,13 @@ export function construireRapportSante(
       joignables: dashboard.metrics?.live_sites ?? sitesJoignables,
       injoignables: dashboard.metrics?.unreachable_sites ?? sitesInjoignables,
       taux_disponibilite: tauxDispo,
-      liste: sitesLignes.map((s) => ({
-        id: s.id,
-        nom: s.name,
-        url: s.url,
-        type: s.site_type,
-        joignable: s.joignable,
-        dernier_appel: s.last_seen_at,
+      liste: sitesLignes.map((site) => ({
+        id: site.id,
+        nom: site.name,
+        url: site.url,
+        type: site.site_type,
+        joignable: site.joignable,
+        dernier_appel: site.last_seen_at,
       })),
     },
     tickets: {

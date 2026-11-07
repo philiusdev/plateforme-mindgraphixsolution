@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { KpiCard, Squelette, EtatVide } from "@/components/ui";
 
+import { compter } from "./affichage";
+
 type Sante = {
   statut: "ok" | "degrade" | "panne";
   timestamp: string;
@@ -196,7 +198,7 @@ export function PlateformeAvancee() {
                 <strong>{w.nom}</strong>
                 <span className={`workflow-statut ${w.actif ? "actif" : "inactif"}`}>{w.actif ? "Actif" : "Inactif"}</span>
                 <span className="workflow-declencheur">{w.declencheur}</span>
-                <span className="workflow-actions">{w.actions} action(s)</span>
+                <span className="workflow-actions">{compter(w.actions, "action", "actions")}</span>
               </li>
             ))}
           </ul>

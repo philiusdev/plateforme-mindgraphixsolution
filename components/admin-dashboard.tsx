@@ -33,7 +33,7 @@ import {
 } from "./admin/actualisation";
 import { emettreSon, ecrireSonActif, lireSonActif } from "./admin/son-alertes";
 import { construireRapportSante, telechargerRapportSante } from "./admin/rapport-sante";
-import { displayHorodatage, LIBELLES_ROLES } from "./admin/affichage";
+import { Horodatage, LIBELLES_ROLES } from "./admin/affichage";
 import {
   CHAMP_RECHERCHE_GLOBALE,
   dialogueModalOuvert,
@@ -1488,7 +1488,7 @@ export function AdminDashboard() {
       role="main"
       data-liaison={enLigne ? "en-ligne" : "hors-ligne"}>
       <DialogueReauthentification email={dashboard.admin_email} />
-      <DialoguePhraseSecurite ownerAccount={dashboard.admin_email.toLowerCase() === "philippefaizsanon@gmail.com"} />
+      <DialoguePhraseSecurite ownerAccount={dashboard.admin_compte_proprietaire} />
       <div className="cockpit-progression" aria-hidden="true">
         <span style={{ width: `${progressionDefilement * 100}%` }} />
       </div>
@@ -1582,6 +1582,7 @@ export function AdminDashboard() {
               onPleinEcran={basculerPleinEcran}
               onSon={basculerSon}
               onImprimer={() => window.print()}
+              onCopierLien={() => void copierLien()}
               onTheme={() => setTheme((valeur) => (valeur === "dark" ? "light" : "dark"))}
               onDensite={() => setDensite((valeur) => (valeur === "confort" ? "compact" : "confort"))}
               onAide={basculerAide}
@@ -1605,7 +1606,7 @@ export function AdminDashboard() {
         <div className={styles.barreOutils}>
           <div className={styles.etatConsole}>
             <p className={styles.etatActualisation} data-etat={enLigne ? (actualisationEnCours ? "lecture" : "en-ligne") : "hors-ligne"}>
-              Dernière lecture : {displayHorodatage(derniereLecture)}
+              Dernière lecture{derniereLecture ? " " : " : "}<Horodatage valeur={derniereLecture} />
               {autoActif && enLigne
                 ? ` · relecture dans ${secondesRestantes} s`
                 : autoActif
@@ -1620,13 +1621,6 @@ export function AdminDashboard() {
             />
           </div>
           <div className={styles.actionsOutils}>
-            <button
-              className="button-secondary"
-              type="button"
-              title="Copier l’adresse de cet onglet"
-              onClick={() => void copierLien()}>
-              Copier le lien
-            </button>
             <button
               className="button-secondary"
               type="button"

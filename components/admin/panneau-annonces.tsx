@@ -20,7 +20,7 @@
 import { Badge, ChargementConsole, EtatVide, Squelette } from "@/components/ui";
 import { useEffect, useState } from "react";
 
-import { displayDate } from "./affichage";
+import { compter, displayDate } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { ETIQUETTE_IMPORTANCE, type Announcement } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
@@ -137,7 +137,7 @@ export function PanneauAnnonces({
     confirmer({
       titre: `Supprimer l’annonce « ${annonce.title} » ?`,
       description: annonce.target_site_ids
-        ? `Elle disparaît des ${annonce.target_site_ids.length} site(s) ciblé(s). Cette action ne peut pas être annulée.`
+        ? `Elle disparaît de ${compter(annonce.target_site_ids.length, "site ciblé", "sites ciblés")}. Cette action ne peut pas être annulée.`
         : "Elle disparaît de tous les sites de la plateforme. Cette action ne peut pas être annulée.",
       libelleConfirmer: "Supprimer",
       ton: "rouge",
@@ -286,7 +286,7 @@ export function PanneauAnnonces({
               {!chargementSites && !erreurSites ? (
                 <>
                   <p className="muted" role="status">
-                    {totalSites} résultat(s) · page {pageSites} sur {pagesSites}
+                    {compter(totalSites, "résultat", "résultats")} · page {pageSites} sur {pagesSites}
                   </p>
                   {sites.map((site) => (
                     <label className="record" key={site.id}>
@@ -375,7 +375,7 @@ export function PanneauAnnonces({
                 {annonce.ends_at ? ` · Fin ${displayDate(annonce.ends_at)}` : ""}
                 {" · "}
                 {annonce.target_site_ids
-                  ? `Ciblée sur ${annonce.target_site_ids.length} site(s)`
+                  ? `Ciblée sur ${compter(annonce.target_site_ids.length, "site", "sites")}`
                   : "Tous les sites"}
               </small>
               <SelecteurSuivi id={annonce.id} libelle={`l’annonce ${annonce.title}`} lectureSeule={!peutGerer} />

@@ -22,7 +22,7 @@ import { EtatVide, Pagination, Squelette } from "@/components/ui";
 import styles from "../admin-dashboard.module.css";
 import { CarteConsole, EnTeteConsole, GrilleCartes, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
-import { nombre } from "./affichage";
+import { compter, nombre } from "./affichage";
 import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type Commerce, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
@@ -98,7 +98,7 @@ export function PanneauCommerce({
         description="Chaque carte porte le nom de son espace et les deux compteurs calculés par le serveur."
         actions={
           <span className="muted" style={{ fontSize: 12 }}>
-            {nombre(pagination.total)} espace(s) au total
+            {compter(pagination.total, "espace", "espaces")} au total
           </span>
         }>
         <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} />
@@ -156,7 +156,7 @@ export function PanneauCommerce({
 
         <div className={styles.enteteFile}>
           <p className="muted">
-            Ces cartes couvrent les {espaces.length} espace(s) affiché(s) sur {nombre(pagination.total)} : la
+            Ces cartes couvrent {compter(espaces.length, "espace affiché", "espaces affichés")} sur {nombre(pagination.total)} : la
             liste des espaces est paginée, la recherche sert à atteindre celui que vous cherchez.
           </p>
         </div>

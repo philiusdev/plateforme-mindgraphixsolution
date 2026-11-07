@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { Badge, BoutonCopie, ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
+import { BoutonCopie, ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -11,7 +11,7 @@ import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 
 import styles from "./panneau-sites.module.css";
-import { badgeExpirationDomaine, displayDate, displayDateSeule, etatSiteBadge } from "./affichage";
+import { badgeExpirationDomaine, displayDate, displayDateSeule, etatSiteBadge, Horodatage } from "./affichage";
 import { exporterListeCsv } from "./export-csv";
 import {
   bornerRecherche,
@@ -219,7 +219,15 @@ function initialesSite(nom: string): string {
   return `${mots[0][0]}${mots[1][0]}`.toUpperCase();
 }
 
-function badgeDeploiement(
+/**
+ * L'etat du dernier deploiement, sur une ligne : point, libelle, anciennete.
+ *
+ * Il etait rendu en seconde pastille sous celle de la disponibilite, suivi de
+ * « Mis a jour 7 nov. 2026, 00:22 » : trois blocs pour une information
+ * secondaire. Le verdict du site garde la pastille ; le deploiement se lit
+ * comme une ligne de liste de deploiements, la date exacte au survol.
+ */
+function etatDeploiement(
   statut: "queued" | "ready" | "error" | null,
   date: string | null,
 ): ReactElement {
@@ -232,8 +240,13 @@ function badgeDeploiement(
         : "État non reçu";
   const ton = statut === "ready" ? "vert" : statut === "error" ? "rouge" : "orange";
   return (
-    <span title={date ? `Dernier état reçu le ${displayDate(date)}` : "En attente du premier événement Vercel"}>
-      <Badge ton={ton}>{libelle}</Badge>
+    <span
+      className={styles.etatDeploiement}
+      data-ton={ton}
+      title={date ? `Dernier état reçu le ${displayDate(date)}` : "En attente du premier événement Vercel"}>
+      <span className={styles.pointDeploiement} aria-hidden="true" />
+      {libelle}
+      {date ? <span className={styles.dateMeta}>· <Horodatage valeur={date} /></span> : null}
     </span>
   );
 }
@@ -837,7 +850,6 @@ export function PanneauSites({
                           </span>
                         </button>
                       </th>
-                      <th scope="col">Version</th>
                       <th scope="col" className={styles.colActions}>
                         <span className="visually-hidden">Actions</span>
                       </th>
@@ -869,6 +881,14 @@ export function PanneauSites({
                                   {site.tenant?.name ?? "Client"}
                                   {site.tenant?.slug ? ` · ${site.tenant.slug}` : ""}
                                 </span>
+                                {/* La version et le type vivent sous le nom, comme les
+                                    metadonnees d'un projet : leur colonne poussait le
+                                    tableau hors du cadre a 1440 px, et la colonne
+                                    d'actions collee au bord la recouvrait. */}
+                                <span className={styles.metaSite}>
+                                  <code className={styles.versionCode}>{site.template_version || "—"}</code>
+                                  <span className={styles.typePill}>{LIBELLES_TYPE_SITE[site.site_type]}</span>
+                                </span>
                                 {site.archived_at && (
                                   <span className={styles.noteArchive}>
                                     {site.public_access_disabled
@@ -887,16 +907,11 @@ export function PanneauSites({
                             <div className={styles.statutEntete}>
                               {etatSiteBadge(site)}
                               {site.deploiement?.vercel_project_id
-                                ? badgeDeploiement(
+                                ? etatDeploiement(
                                     site.deploiement.statut,
                                     site.deploiement.updated_at,
                                   )
                                 : null}
-                              {site.deploiement?.vercel_project_id && site.deploiement.updated_at && (
-                                <span className={styles.dateMeta}>
-                                  Mis à jour {displayDate(site.deploiement.updated_at)}
-                                </span>
-                              )}
                             </div>
                             <div className={styles.liaisonLigne}>
                               <span
@@ -976,17 +991,13 @@ export function PanneauSites({
                                 <span className={styles.activiteTitre}>
                                   {site.actif ? "Activité récente" : "Sans activité"}
                                 </span>
-                                <span className={styles.activiteDate}>{displayDate(site.last_seen_at)}</span>
+                                <span className={styles.activiteDate}>
+                                  {site.last_seen_at ? <Horodatage valeur={site.last_seen_at} /> : "Aucun appel reçu"}
+                                </span>
                               </div>
                             </div>
                           </td>
 
-                          <td data-label="Version" className={styles.celluleVersion}>
-                            <div className={styles.versionBloc}>
-                              <code className={styles.versionCode}>{site.template_version || "—"}</code>
-                              <span className={styles.typePill}>{LIBELLES_TYPE_SITE[site.site_type]}</span>
-                            </div>
-                          </td>
 
                           <td data-label="Actions" className={styles.celluleActions}>
                             <div className={styles.actionsGroupe}>

@@ -1095,6 +1095,7 @@
     width: 100%;
     justify-content: flex-start;
     gap: 4px;
+    flex-wrap: nowrap;
   }
 
   .barreOutils {
@@ -1116,6 +1117,17 @@
 
   .etatActualisation {
     font-size: 10.5px;
+  }
+
+  .groupeAuto {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .groupeAuto > :global(.button-secondary) {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
   }
 
   .contenuConsole {
