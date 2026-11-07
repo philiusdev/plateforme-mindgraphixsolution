@@ -21,7 +21,7 @@ import {
 } from "@/lib/permissions-administration";
 
 import styles from "../admin-dashboard.module.css";
-import { displayDate, nombre } from "./affichage";
+import { compter, displayDate, nombre } from "./affichage";
 import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
 import {
@@ -113,6 +113,7 @@ export function PanneauDemandes({
   onPageTickets,
   confirmer,
   busy = false,
+  vueInitiale = "tout",
 }: {
   role: NiveauAdministration;
   devis?: Lead[];
@@ -142,10 +143,24 @@ export function PanneauDemandes({
   onPageTickets: (page: number, taille?: number) => void;
   confirmer: (demande: DemandeConfirmation) => void;
   busy: boolean;
+  /**
+   * La file a montrer a l'ouverture. « Ouvrir les tickets » depuis la vue
+   * d'ensemble ouvre les tickets, pas les deux files melangees ; un clic dans
+   * la navigation revient a « tout ».
+   */
+  vueInitiale?: "tout" | "demandes" | "tickets";
 }) {
   const texte = recherche.trim().toLocaleLowerCase("fr-FR");
   const peutGererSupport = roleAutorisePermission(role, "support.manage");
-  const [vue, setVue] = useState<"tout" | "demandes" | "tickets">("tout");
+  const [vue, setVue] = useState<"tout" | "demandes" | "tickets">(vueInitiale);
+  // Une commande « Ouvrir les tickets » recue alors que l'onglet est deja
+  // ouvert change la file affichee : l'etat suit la demande, pendant le rendu,
+  // comme le recommande React pour un etat derive d'une propriete.
+  const [vueDemandee, setVueDemandee] = useState(vueInitiale);
+  if (vueDemandee !== vueInitiale) {
+    setVueDemandee(vueInitiale);
+    setVue(vueInitiale);
+  }
   const [rechercheEspaces, setRechercheEspaces] = useState("");
   const [pageEspaces, setPageEspaces] = useState(1);
   const [resultatEspaces, setResultatEspaces] = useState<{
@@ -357,14 +372,14 @@ export function PanneauDemandes({
           ton="bleu"
           libelle="Demandes de devis"
           valeur={nombre(devisPagination.total)}
-          note={openLeads === null ? "file complète" : `${nombre(openLeads)} ouverte(s)`}
+          note={openLeads === null ? "file complète" : compter(openLeads, "ouverte", "ouvertes")}
         />
         <KpiConsole
           icone="alerte"
           ton="orange"
           libelle="Tickets"
           valeur={nombre(ticketsPagination.total)}
-          note={openTickets === null ? "file complète" : `${nombre(openTickets)} ouvert(s)`}
+          note={openTickets === null ? "file complète" : compter(openTickets, "ouvert", "ouverts")}
         />
         <KpiConsole
           icone="check"
@@ -413,7 +428,9 @@ export function PanneauDemandes({
         </div>
       </BarreFiltres>
 
-      <div className="panel-grid">
+      {/* Une seule file affichee prend toute la largeur : la grille a deux
+          colonnes laissait sinon une moitie d'ecran vide a cote d'elle. */}
+      <div className="panel-grid" style={vue === "tout" ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
       {vue !== "tickets" && (
       <CarteFile
         titre="Devis du site vitrine"
@@ -467,7 +484,7 @@ export function PanneauDemandes({
                   <p className="notice error" role="alert">{erreurEspaces}</p>
                 ) : espacesSelection ? (
                   <p className="muted" role="status">
-                    {espacesSelection.pagination.total.toLocaleString("fr-FR")} espace(s) actif(s)
+                    {compter(espacesSelection.pagination.total, "espace actif", "espaces actifs")}
                     {rechercheEspaces ? ` correspondant à « ${rechercheEspaces} »` : " au total"}.
                   </p>
                 ) : (

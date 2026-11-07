@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
 import styles from "./inventaire-fournisseurs.module.css";
 
@@ -242,9 +243,9 @@ function ExplorateurDepotGitHub({ repository, onClose }: {
                   <div className={styles.explorateurCorps}>
                     <p>{pull.author ? `Par ${pull.author}` : "Auteur inconnu"} · mise à jour {dateHeureIso(pull.updated_at)}</p>
                     <p>
-                      {pull.commits ?? "—"} commit(s) · {pull.changed_files ?? "—"} fichier(s) ·
+                      {compter(pull.commits, "commit", "commits")} · {compter(pull.changed_files, "fichier", "fichiers")} ·
                       {" +"}{pull.additions ?? "—"} / -{pull.deletions ?? "—"} lignes ·
-                      {" "}{pull.comments ?? 0} commentaire(s)
+                      {" "}{compter(pull.comments ?? 0, "commentaire", "commentaires")}
                     </p>
                     {pull.head_sha && <code>{pull.head_sha}</code>}
                     {pull.labels.length > 0 && <p>Labels : {pull.labels.join(", ")}</p>}
@@ -262,7 +263,7 @@ function ExplorateurDepotGitHub({ repository, onClose }: {
                 <details key={issue.number} className={styles.explorateurEntree}>
                   <summary>
                     <strong>#{issue.number} · {issue.title}</strong>
-                    <span>{issue.state === "open" ? "Ouverte" : "Fermée"} · {issue.author ?? "Auteur inconnu"} · {issue.comments ?? 0} commentaire(s)</span>
+                    <span>{issue.state === "open" ? "Ouverte" : "Fermée"} · {issue.author ?? "Auteur inconnu"} · {compter(issue.comments ?? 0, "commentaire", "commentaires")}</span>
                   </summary>
                   <div className={styles.explorateurCorps}>
                     <p>Mise à jour {dateHeureIso(issue.updated_at)}{issue.labels.length ? ` · ${issue.labels.join(", ")}` : ""}</p>
@@ -553,7 +554,7 @@ export function InventaireFournisseurs({
         description="Uniquement les dépôts GitHub associés aux sites enregistrés dans le Centre de contrôle."
         actions={
           <div className={styles.actions}>
-            <span className="muted">{github.items.length} chargé(s)</span>
+            <span className="muted">{compter(github.items.length, "chargé", "chargés")}</span>
             <button type="button" className="ui-bouton-fantome" onClick={() => setRevision((value) => value + 1)}>
               Actualiser
             </button>
@@ -634,7 +635,7 @@ export function InventaireFournisseurs({
         description="Projets accessibles dans l’équipe configurée et leurs déploiements consultables dans le Centre de contrôle."
         actions={
           <div className={styles.actions}>
-            <span className="muted">{vercel.items.length} chargé(s)</span>
+            <span className="muted">{compter(vercel.items.length, "chargé", "chargés")}</span>
             <button type="button" className="ui-bouton-fantome" onClick={() => setRevision((value) => value + 1)}>
               Actualiser
             </button>

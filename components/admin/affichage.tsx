@@ -13,8 +13,11 @@
  * facon de nommer un etat.
  */
 
+import { useEffect, useState } from "react";
+
 import { Badge, type Ton } from "@/components/ui";
 import { formaterDateAdmin, formaterDateSeuleAdmin } from "@/lib/admin-date-format";
+import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import type { Membre, Mesures, Site } from "./contrat";
 
@@ -41,6 +44,52 @@ export function badgeExpirationDomaine(value: string | null) {
   return <Badge ton="vert">À jour</Badge>;
 }
 
+const TEMPS_RELATIF = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto", style: "short" });
+
+/**
+ * « il y a 3 min », « hier », « il y a 4 j » — ou la date, au-dela d'une semaine.
+ *
+ * Une colonne d'activite qui affiche « 7 nov. 2026, 00:11 » oblige a comparer
+ * chaque ligne a l'horloge pour savoir si le site vit encore. L'ecart se lit
+ * d'un coup d'oeil ; la date exacte reste dans l'infobulle de `Horodatage`.
+ * `maintenant` est un parametre pour que l'horloge du composant et celle des
+ * tests soient la meme.
+ */
+export function displayRelatif(valeur: string | null, maintenant = Date.now()): string {
+  if (!valeur) return "—";
+  const instant = new Date(valeur).getTime();
+  if (!Number.isFinite(instant)) return "—";
+  const secondes = Math.round((instant - maintenant) / 1000);
+  const ecart = Math.abs(secondes);
+  if (ecart < 45) return "à l’instant";
+  if (ecart < 3600) return TEMPS_RELATIF.format(Math.round(secondes / 60), "minute");
+  if (ecart < 86_400) return TEMPS_RELATIF.format(Math.round(secondes / 3600), "hour");
+  if (ecart < 7 * 86_400) return TEMPS_RELATIF.format(Math.round(secondes / 86_400), "day");
+  return formaterDateAdmin(valeur);
+}
+
+/**
+ * Un instant affiche en temps relatif, date exacte au survol.
+ *
+ * Il se relit toutes les 30 secondes : sans cela, « a l'instant » restait
+ * affiche sur une console laissee ouverte une heure.
+ */
+export function Horodatage({ valeur, prefixe }: { valeur: string | null; prefixe?: string }) {
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  useEffect(() => {
+    if (!valeur) return;
+    const minuteur = window.setInterval(() => setMaintenant(Date.now()), 30_000);
+    return () => window.clearInterval(minuteur);
+  }, [valeur]);
+  if (!valeur) return <>—</>;
+  const relatif = displayRelatif(valeur, maintenant);
+  return (
+    <time dateTime={valeur} title={formaterDateAdmin(valeur)} suppressHydrationWarning>
+      {prefixe ? `${prefixe} ${relatif}` : relatif}
+    </time>
+  );
+}
+
 /** La meme horloge, pour dater une lecture : « dernier relevé le … ». */
 export function displayHorodatage(value: string | null) {
   return formaterDateAdmin(value);
@@ -50,6 +99,29 @@ export function displayHorodatage(value: string | null) {
 export function nombre(valeur: number | null | undefined) {
   return valeur === null || valeur === undefined ? "—" : valeur.toLocaleString("fr-FR");
 }
+
+/**
+ * Un compte accorde : « 1 site injoignable », « 3 sites injoignables ».
+ *
+ * Le francais met au singulier 0 et 1. Les « site(s) injoignable(s) » qu'on
+ * trouvait sur l'accueil obligeaient a relire chaque phrase deux fois pour une
+ * information d'un seul chiffre. Une mesure illisible garde son « — » et la
+ * forme plurielle, la plus neutre.
+ */
+export function compter(valeur: number | null | undefined, singulier: string, pluriel: string) {
+  const forme = valeur === null || valeur === undefined || Math.abs(valeur) >= 2 ? pluriel : singulier;
+  return `${nombre(valeur)} ${forme}`;
+}
+
+/** Le nom d'un role tel qu'un operateur le lit, et non sa cle technique. */
+export const LIBELLES_ROLES: Record<NiveauAdministration, string> = {
+  owner: "Propriétaire",
+  administrator: "Administrateur",
+  support: "Support",
+  developer: "Développeur",
+  accounting: "Comptabilité",
+  read_only: "Lecture seule",
+};
 
 /** « 12/34 » de sites joignables au dernier test, ou « — » si inconnu. */
 export function ratioSitesJoignables(mesures: Mesures) {

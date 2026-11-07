@@ -103,7 +103,7 @@ test("le centre affiche l’état du déploiement Vercel et la date du dernier �
   assert.match(panneauSites, /Construction en cours/);
   assert.match(panneauSites, /Échec du déploiement/);
   assert.match(panneauSites, /Dernier état reçu le \$\{displayDate\(date\)\}/);
-  assert.match(panneauSites, /Mis à jour \{displayDate\(site\.deploiement\.updated_at\)\}/);
+  assert.match(panneauSites, /<Horodatage valeur=\{date\} \/>/);
 });
 
 test("le filtre archive est transmis et le defaut reste actif", () => {

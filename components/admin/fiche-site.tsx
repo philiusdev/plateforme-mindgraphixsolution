@@ -7,7 +7,7 @@ import { urlHttpExterne } from "@/lib/http-url";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { displayDate, nombre } from "./affichage";
+import { compter, displayDate, nombre } from "./affichage";
 import type { Site, Tab } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { EditeurCode } from "./editeur-code";
@@ -538,8 +538,8 @@ export function FicheSite({
                         </strong>
                         <p className={styles.detailIntegration}>
                           Branche par défaut <strong>{depotGitHub.default_branch ?? "inconnue"}</strong> ·{" "}
-                          {nombre(depotGitHub.branches.length)} branche(s) ·{" "}
-                          {nombre(depotGitHub.pull_requests.length)} pull request(s)
+                          {compter(depotGitHub.branches.length, "branche", "branches")} ·{" "}
+                          {compter(depotGitHub.pull_requests.length, "pull request", "pull requests")}
                         </p>
                         {depotGitHub.commits[0] ? (
                           <p className={styles.detailIntegration}>

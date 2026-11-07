@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 
 
 import { ChargementConsole, Spinner } from "@/components/ui";
+import { compter } from "./affichage";
 import styles from "./editeur-code.module.css";
 import {
   demanderCreationCodeSecurite,
@@ -1109,8 +1110,8 @@ export function EditeurCode({
         ? payload.commit_url
         : null;
       setSucces(commitUrl
-        ? `${instantane.length} fichier(s) enregistré(s) sur ${branche}. L’état de l’aperçu Vercel est affiché ci-dessus.`
-        : `${instantane.length} fichier(s) enregistré(s) sur ${branche}.`);
+        ? `${compter(instantane.length, "fichier enregistré", "fichiers enregistrés")} sur ${branche}. L’état de l’aperçu Vercel est affiché ci-dessus.`
+        : `${compter(instantane.length, "fichier enregistré", "fichiers enregistrés")} sur ${branche}.`);
       setHeureDernierCommit(Date.now());
       setSurveillanceApercu(true);
       setVersion((valeur) => valeur + 1);
@@ -1936,7 +1937,7 @@ export function EditeurCode({
                   <span className={styles.etat}>
                     {fichierOuvert.nouveau ? "Nouveau fichier" : fichierModifie ? "Modifié" : "À jour"}
                     {fichierOuvert.secretsMasked > 0
-                      ? ` · ${fichierOuvert.secretsMasked} secret(s) masqué(s) · lecture seule`
+                      ? ` · ${compter(fichierOuvert.secretsMasked, "secret masqué", "secrets masqués")} · lecture seule`
                       : ""}
                   </span>
                 </div>
@@ -2175,7 +2176,7 @@ export function EditeurCode({
             </div>
           )}
           <span className={styles.etatTravail}>
-            {onglets.length} fichier(s) ouvert(s) · {ongletsModifies.length} modification(s) non enregistrée(s)
+            {compter(onglets.length, "fichier ouvert", "fichiers ouverts")} · {compter(ongletsModifies.length, "modification non enregistrée", "modifications non enregistrées")}
             {ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX
               ? ` · enregistrez au maximum ${FICHIERS_ENREGISTREMENT_MAX} fichiers à la fois`
               : ""}
@@ -2185,7 +2186,7 @@ export function EditeurCode({
           </span>
           <span>
             {integrations?.github.repository?.pull_requests.length
-              ? `${integrations.github.repository.pull_requests.length} pull request(s) ouverte(s)`
+              ? compter(integrations.github.repository.pull_requests.length, "pull request ouverte", "pull requests ouvertes")
               : "Aucune pull request ouverte"}
           </span>
         </footer>

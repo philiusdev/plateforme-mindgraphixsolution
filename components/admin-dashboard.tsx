@@ -1,6 +1,6 @@
 "use client";
 
-import { ChargementConsole, Confirmation, Squelette, useToast } from "@/components/ui";
+import { ChargementConsole, Confirmation, EtatVide, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -33,7 +33,7 @@ import {
 } from "./admin/actualisation";
 import { emettreSon, ecrireSonActif, lireSonActif } from "./admin/son-alertes";
 import { construireRapportSante, telechargerRapportSante } from "./admin/rapport-sante";
-import { displayHorodatage } from "./admin/affichage";
+import { Horodatage, LIBELLES_ROLES } from "./admin/affichage";
 import {
   CHAMP_RECHERCHE_GLOBALE,
   dialogueModalOuvert,
@@ -69,7 +69,7 @@ import { bornerPage, demanderSections } from "./admin/donnees";
 import { patcherFiltres, useConfirmation } from "./admin/etats";
 import { lienOnglet } from "./admin/liens";
 import { useEnLigne } from "./admin/reseau";
-import { NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
+import { compteursOnglets, NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
 import { TelemetrieCockpit } from "./admin/telemetrie-cockpit";
 import { PanneauAdmins } from "./admin/registre-admins";
 import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
@@ -95,6 +95,9 @@ import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
 // ces types ici. `AgencySettings` a disparu : l'identite de l'agence n'est plus
 // lue que par `/api/admin/agency/config`, qui en est aussi le seul ecrivain.
 export type { AgencyOffer, AgencyOfferDraft } from "./admin-agency";
+
+/** La file du support montree a l'ouverture de l'onglet. */
+type VueSupport = "tout" | "demandes" | "tickets";
 
 function sectionsOnglet(onglet: Tab, role: Dashboard["admin_role"]): Section[] {
   const sections = [...SECTIONS_PAR_ONGLET[onglet]];
@@ -250,6 +253,18 @@ export function AdminDashboard() {
 
   /** Recherche locale des lignes visibles dans les deux files paginees. */
   const [rechercheDemandes, setRechercheDemandes] = useState("");
+  const [vueSupport, setVueSupport] = useState<VueSupport>("tout");
+
+  /**
+   * L'onglet dont la premiere lecture a echoue.
+   *
+   * Sans lui, un refus du serveur a l'ouverture d'un onglet laissait le
+   * chargement « Ouverture de la section » tourner sans fin : l'effet ne relit
+   * qu'au changement d'onglet ou de sections lues, et un echec ne change ni
+   * l'un ni l'autre. Le message d'erreur, seul indice, disparaissait avec son
+   * toast. L'onglet en echec affiche maintenant la raison et un bouton.
+   */
+  const [echecOnglet, setEchecOnglet] = useState<Tab | null>(null);
 
   /**
    * Sections deja lues, pour ne pas les redemander a chaque aller-retour.
@@ -364,11 +379,12 @@ export function AdminDashboard() {
    * qu'elle voit mais dans lequel elle n'est pas — elle devrait alors tabuler
    * depuis le bandeau pour retrouver sa place.
    */
-  const naviguerVersOnglet = useCallback((cible: Tab) => {
+  const naviguerVersOnglet = useCallback((cible: Tab, vue: VueSupport = "tout") => {
     const fragment = `#${cible}`;
     if (window.location.hash !== fragment) {
       window.history.pushState(null, "", fragment);
     }
+    setVueSupport(vue);
     setTab(cible);
     requestAnimationFrame(() => {
       document.getElementById(`panneau-${cible}`)?.focus();
@@ -438,19 +454,10 @@ export function AdminDashboard() {
     surDefilement();
     return () => window.removeEventListener("scroll", surDefilement);
   }, []);
-  useEffect(() => {
-    function surToucheR(e: KeyboardEvent) {
-      if (e.key.toLowerCase() !== "r") return;
-      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      if (saisieEnCours(e.target)) return;
-      if (dialogueModalOuvert()) return;
-      if (rafraichit) return;
-      e.preventDefault();
-      rafraichirRef.current?.();
-    }
-    window.addEventListener("keydown", surToucheR);
-    return () => window.removeEventListener("keydown", surToucheR);
-  }, [rafraichit]);
+  // « R » est pose plus bas par `useRaccourciActualiser`, avec ses gardes
+  // (repetition de touche, ecriture, confirmation, aide). Un second ecouteur
+  // ici declenchait deux lectures par frappe, et une touche maintenue
+  // enchainait les relectures malgre la garde de repetition du premier.
 
   useEffect(() => {
     function surVisibilite() {
@@ -461,6 +468,24 @@ export function AdminDashboard() {
     document.addEventListener("visibilitychange", surVisibilite);
     return () => document.removeEventListener("visibilitychange", surVisibilite);
   }, [autoActif, enLigne]);
+
+  /**
+   * Le retour de la connexion relit l'onglet ouvert, une fois.
+   *
+   * Le bandeau hors ligne previent que les donnees peuvent etre anciennes ;
+   * sans relecture au retour, elles le restaient jusqu'au prochain clic sur
+   * « Actualiser » quand l'actualisation automatique est eteinte — c'est-a-dire
+   * par defaut. La reference ignore le premier rendu : une console ouverte en
+   * ligne n'a rien a rattraper.
+   */
+  const enLignePrecedent = useRef(enLigne);
+  useEffect(() => {
+    const retour = !enLignePrecedent.current && enLigne;
+    enLignePrecedent.current = enLigne;
+    if (!retour) return;
+    ajouter("bleu", "Connexion rétablie : les données de cet onglet sont relues.");
+    rafraichirRef.current?.();
+  }, [enLigne, ajouter]);
 
   useEffect(() => {
     function surTouche(e: KeyboardEvent) {
@@ -556,6 +581,34 @@ export function AdminDashboard() {
     return () => window.removeEventListener("keydown", surToucheClavier);
   }, [basculerSon, basculerPleinEcran]);
 
+  // La session est un cookie `httpOnly` : seule la route serveur peut l'effacer.
+  // `replace` et non `push` pour que le bouton « precedent » ne ramene pas au
+  // tableau de bord sur une session morte.
+  const deconnexion = useCallback(async () => {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/admin/deconnexion", { method: "POST" });
+      const resultat = await response.json().catch(() => null);
+      if (!response.ok || resultat?.ok !== true) {
+        throw new Error(
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "La déconnexion n’a pas été confirmée. Vérifiez votre connexion puis réessayez.",
+        );
+      }
+      window.location.replace("/connexion");
+    } catch (erreur) {
+      ajouter(
+        "rouge",
+        erreur instanceof Error
+          ? erreur.message
+          : "La déconnexion n’a pas abouti. Vérifiez votre connexion puis réessayez.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, [ajouter]);
+
   const commandesPalette = useMemo<Commande[]>(
     () => [
       ...visibles.map((item) => ({
@@ -638,34 +691,47 @@ export function AdminDashboard() {
         id: "action-bascule-theme",
         label: theme === "dark" ? "Passer en thème clair" : "Passer en thème sombre",
         groupe: "Affichage",
-        executer: () => {
-          const suivant = theme === "dark" ? "light" : "dark";
-          setTheme(suivant);
-          try {
-            window.localStorage.setItem("mgs:theme", suivant);
-          } catch {}
-          document.documentElement.dataset.theme = suivant;
-        },
+        // L'effet du theme ecrit deja le stockage et l'attribut du document.
+        executer: () => setTheme((valeur) => (valeur === "dark" ? "light" : "dark")),
       },
       {
         id: "action-bascule-densite",
         label: densite === "confort" ? "Passer en densité compacte" : "Passer en densité confort",
         groupe: "Affichage",
-        executer: () => {
-          const suivant = densite === "confort" ? "compact" : "confort";
-          setDensite(suivant);
-          try {
-            window.localStorage.setItem("mgs:densite", suivant);
-          } catch {}
-          document.documentElement.dataset.densite = suivant;
-        },
+        executer: () => setDensite((valeur) => (valeur === "confort" ? "compact" : "confort")),
       },
-      {
-        id: "action-filtrer-injoignables",
-        label: "Sites : Afficher les sites injoignables",
-        groupe: "Navigation",
-        executer: () => filtrerSitesEtOuvrirRef.current("injoignable"),
-      },
+      ...(visibles.some((item) => item.id === "sites")
+        ? [
+            {
+              id: "action-filtrer-injoignables",
+              label: "Sites : afficher les sites injoignables",
+              groupe: "Navigation",
+              executer: () => filtrerSitesEtOuvrirRef.current("injoignable"),
+            },
+            {
+              id: "action-filtrer-sans-visite",
+              label: "Sites : afficher les sites sans activité récente",
+              groupe: "Navigation",
+              executer: () => filtrerSitesEtOuvrirRef.current("sans-visite"),
+            },
+          ]
+        : []),
+      ...(visibles.some((item) => item.id === "support")
+        ? [
+            {
+              id: "action-ouvrir-tickets",
+              label: "Support : ouvrir les tickets clients",
+              groupe: "Navigation",
+              executer: () => naviguerVersOnglet("support", "tickets"),
+            },
+            {
+              id: "action-ouvrir-demandes",
+              label: "Support : ouvrir les demandes de devis",
+              groupe: "Navigation",
+              executer: () => naviguerVersOnglet("support", "demandes"),
+            },
+          ]
+        : []),
       {
         id: "action-aide",
         label: "Ouvrir l'aide des raccourcis",
@@ -683,21 +749,9 @@ export function AdminDashboard() {
         id: "action-deconnexion",
         label: "Se déconnecter",
         groupe: "Session",
-        executer: () => {
-          void (async () => {
-            try {
-              const response = await fetch("/api/admin/deconnexion", { method: "POST" });
-              const resultat = await response.json().catch(() => null);
-              if (response.ok && resultat?.ok === true) {
-                window.location.replace("/connexion");
-                return;
-              }
-              ajouter("rouge", typeof resultat?.error === "string" ? resultat.error : "La déconnexion n’a pas été confirmée.");
-            } catch {
-              ajouter("rouge", "La déconnexion n’a pas abouti.");
-            }
-          })();
-        },
+        // La meme porte que le menu du compte : une seconde copie de la
+        // deconnexion avait deja diverge (messages, etat occupe).
+        executer: () => void deconnexion(),
       },
     ],
     [
@@ -708,7 +762,7 @@ export function AdminDashboard() {
       autoActif,
       theme,
       densite,
-      ajouter,
+      deconnexion,
       exporterRapportSante,
       changerIntervalleAuto,
       basculerPleinEcran,
@@ -890,8 +944,21 @@ export function AdminDashboard() {
     const lire_ = lireRef.current;
     if (!lire_) return;
     const sections = sectionsNonLues(onglet, role, lues);
-    if (sections.length) void lire_(sections);
+    if (!sections.length) return;
+    void lire_(sections).then((reussie) => {
+      setEchecOnglet((actuel) => (reussie ? (actuel === onglet ? null : actuel) : onglet));
+    });
   }, [charge, lues, onglet, role]);
+
+  /** Relit les sections manquantes de l'onglet en echec, a la demande. */
+  function reessayerOnglet() {
+    const sections = sectionsNonLues(onglet, role, lues);
+    setEchecOnglet(null);
+    if (!sections.length) return;
+    void lire(sections).then((reussie) => {
+      if (!reussie) setEchecOnglet(onglet);
+    });
+  }
 
   function relireApresFiltre(liste: "sites" | "tenants") {
     const sections = new Set<Section>();
@@ -923,9 +990,15 @@ export function AdminDashboard() {
     void relireApresFiltre("sites");
   }
 
-  /** Ouvre la liste des sites deja filtree sur l'etat d'une mesure. */
+  /**
+   * Ouvre la liste des sites deja filtree sur l'etat d'une mesure.
+   *
+   * La recherche et l'archive sont remises a zero : la mesure compte les sites
+   * actifs de toute la plateforme, et une recherche oubliee ou la vue des
+   * archives donnaient une liste qui ne correspondait plus au chiffre clique.
+   */
   function filtrerSitesEtOuvrir(etat: string) {
-    patcherSites({ etat });
+    patcherSites({ etat, saisie: "", archive: "actifs" });
     naviguerVersOnglet("sites");
   }
   useEffect(() => {
@@ -1225,34 +1298,6 @@ export function AdminDashboard() {
   // les personnes qui ne connaissent pas la touche.
   useRaccourciActualiser(rafraichir, !rafraichit && !busy && !demande && !aideOuverte);
 
-  // La session est un cookie `httpOnly` : seule la route serveur peut l'effacer.
-  // `replace` et non `push` pour que le bouton « precedent » ne ramene pas au
-  // tableau de bord sur une session morte.
-  const deconnexion = useCallback(async () => {
-    setBusy(true);
-    try {
-      const response = await fetch("/api/admin/deconnexion", { method: "POST" });
-      const resultat = await response.json().catch(() => null);
-      if (!response.ok || resultat?.ok !== true) {
-        throw new Error(
-          typeof resultat?.error === "string"
-            ? resultat.error
-            : "La déconnexion n’a pas été confirmée. Vérifiez votre connexion puis réessayez.",
-        );
-      }
-      window.location.replace("/connexion");
-    } catch (erreur) {
-      ajouter(
-        "rouge",
-        erreur instanceof Error
-          ? erreur.message
-          : "La déconnexion n’a pas abouti. Vérifiez votre connexion puis réessayez.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }, [ajouter]);
-
   const modifierPhraseSecurite = useCallback(async () => {
     const changement = await demanderModificationPhraseSecurite();
     if (!changement || typeof changement === "string") return;
@@ -1404,6 +1449,8 @@ export function AdminDashboard() {
    * chargement, deja porte par son panneau.
    */
   const ongletEnAttente = onglet !== "home" && onglet !== "billing" && !pret(onglet);
+  const ongletEnEchec = ongletEnAttente && echecOnglet === onglet && !rafraichit;
+  const compteurs = compteursOnglets(mesures);
 
   // Chaque section peut manquer tant qu'elle n'a pas ete lue — et une reponse
   // partielle peut aussi omettre une section deja demandee. Ces replis locaux
@@ -1441,7 +1488,7 @@ export function AdminDashboard() {
       role="main"
       data-liaison={enLigne ? "en-ligne" : "hors-ligne"}>
       <DialogueReauthentification email={dashboard.admin_email} />
-      <DialoguePhraseSecurite ownerAccount={dashboard.admin_email.toLowerCase() === "philippefaizsanon@gmail.com"} />
+      <DialoguePhraseSecurite ownerAccount={dashboard.admin_compte_proprietaire} />
       <div className="cockpit-progression" aria-hidden="true">
         <span style={{ width: `${progressionDefilement * 100}%` }} />
       </div>
@@ -1462,18 +1509,18 @@ export function AdminDashboard() {
           </div>
         </div>
         <div className={styles.navigationScroll}>
-          <p className={styles.titreNavigation}>Sections</p>
           <NavigationOnglets
             onglet={onglet}
             facturation={etatFacturation}
             role={role}
+            compteurs={compteurs}
             onChange={naviguerVersOnglet}
           />
         </div>
         <div className={styles.piedNavigation} data-etat={enLigne ? "en-ligne" : "hors-ligne"}>
           <span>{enLigne ? "En ligne" : "Hors ligne"}</span>
           <span aria-hidden="true">·</span>
-          <span>{role.replaceAll("_", " ")}</span>
+          <span title={dashboard.admin_email}>{LIBELLES_ROLES[role] ?? role}</span>
         </div>
       </aside>
       <div className={styles.zoneConsole}>
@@ -1503,12 +1550,6 @@ export function AdminDashboard() {
             </div>
           ) : null}
           <div className={styles.accountActions}>
-            <TelemetrieCockpit
-              enLigne={enLigne}
-              latenceMs={latenceMs}
-              autoActif={autoActif}
-              intervalleAuto={intervalleAuto}
-            />
             <span
               className={styles.statutPlateforme}
               data-etat={enLigne ? (latenceMs && latenceMs > 1000 ? "degrade" : "en-ligne") : "hors-ligne"}
@@ -1520,15 +1561,15 @@ export function AdminDashboard() {
                 <ChargementConsole variante="mini" titre="Actualisation" />
               </span>
             )}
+            {/* Une vue enregistree s'ouvre comme un onglet choisi : meme
+                historique, meme focus sur le panneau. Un fragment perime ne
+                deplace rien. */}
             <GestionnaireVues
               ongletCourant={onglet}
               nomOnglet={libelleOnglet}
               onOuvrir={(cibleOnglet, hash) => {
-                if (window.location.hash !== (hash || `#${cibleOnglet}`)) {
-                  window.history.pushState(null, "", hash || `#${cibleOnglet}`);
-                }
                 const cible = ongletDepuisFragment(hash || `#${cibleOnglet}`);
-                if (cible) setTab(cible);
+                if (cible) naviguerVersOnglet(cible);
               }}
             />
             <CentreNotifications onNavigate={naviguerVersOnglet} onNonLuesChange={recevoirNonLues} />
@@ -1541,6 +1582,7 @@ export function AdminDashboard() {
               onPleinEcran={basculerPleinEcran}
               onSon={basculerSon}
               onImprimer={() => window.print()}
+              onCopierLien={() => void copierLien()}
               onTheme={() => setTheme((valeur) => (valeur === "dark" ? "light" : "dark"))}
               onDensite={() => setDensite((valeur) => (valeur === "confort" ? "compact" : "confort"))}
               onAide={basculerAide}
@@ -1556,23 +1598,29 @@ export function AdminDashboard() {
           </div>
         </header>
 
+        {/*
+          La telemetrie vit dans la barre d'etat, a cote de l'heure de lecture :
+          dans le bandeau, elle disputait la place au fil d'Ariane et a la
+          recherche, et repoussait les outils de compte sur une seconde ligne.
+        */}
         <div className={styles.barreOutils}>
-          <p className={styles.etatActualisation}>
-            Dernière lecture : {displayHorodatage(derniereLecture)}
-            {autoActif && enLigne
-              ? ` · relecture dans ${secondesRestantes} s`
-              : autoActif
-                ? " · en pause hors ligne"
-                : ""}
-          </p>
+          <div className={styles.etatConsole}>
+            <p className={styles.etatActualisation} data-etat={enLigne ? (actualisationEnCours ? "lecture" : "en-ligne") : "hors-ligne"}>
+              Dernière lecture{derniereLecture ? " " : " : "}<Horodatage valeur={derniereLecture} />
+              {autoActif && enLigne
+                ? ` · relecture dans ${secondesRestantes} s`
+                : autoActif
+                  ? " · en pause hors ligne"
+                  : ""}
+            </p>
+            <TelemetrieCockpit
+              enLigne={enLigne}
+              latenceMs={latenceMs}
+              autoActif={autoActif}
+              intervalleAuto={intervalleAuto}
+            />
+          </div>
           <div className={styles.actionsOutils}>
-            <button
-              className="button-secondary"
-              type="button"
-              title="Copier l’adresse de cet onglet"
-              onClick={() => void copierLien()}>
-              Copier le lien
-            </button>
             <button
               className="button-secondary"
               type="button"
@@ -1583,23 +1631,32 @@ export function AdminDashboard() {
               aria-busy={actualisationEnCours}>
               {actualisationEnCours ? "Actualisation…" : "Actualiser"}
             </button>
-            <button
-              type="button"
-              className={`button-secondary ${autoActif ? styles.basculeActive : ""}`}
-              aria-pressed={autoActif}
-              title={`Relit les mesures et l'onglet ouvert toutes les ${intervalleAuto} secondes. En pause tant que cet écran n'est pas visible, et pendant une écriture.`}
-              onClick={() => setAutoActif((valeur) => !valeur)}>
-              {autoActif ? `Auto (${secondesRestantes} s)` : `Auto (${intervalleAuto} s)`}
-            </button>
-            <select
-              aria-label="Cadence d'actualisation automatique"
-              value={intervalleAuto}
-              onChange={(e) => changerIntervalleAuto(Number(e.target.value) as IntervalleAuto)}
-              className={styles.cadence}>
-              {INTERVALLES_AUTO_DISPONIBLES.map((cadence) => (
-                <option key={cadence} value={cadence}>{cadence} s</option>
-              ))}
-            </select>
+            {/*
+              La bascule et sa cadence forment un seul controle : « Auto (60 s) »
+              a cote d'un menu « 60 s » disait deux fois la meme chose, et ne
+              disait pas si la relecture etait armee. Le bouton porte l'etat
+              (et le compte a rebours), le menu porte la cadence.
+            */}
+            <div className={styles.groupeAuto} role="group" aria-label="Actualisation automatique" data-actif={autoActif}>
+              <button
+                type="button"
+                className={`button-secondary ${autoActif ? styles.basculeActive : ""}`}
+                aria-pressed={autoActif}
+                title={`Relit les mesures et l'onglet ouvert toutes les ${intervalleAuto} secondes. En pause tant que cet écran n'est pas visible, et pendant une écriture.`}
+                onClick={() => setAutoActif((valeur) => !valeur)}>
+                <span className={styles.temoinAuto} aria-hidden="true" />
+                {autoActif ? (enLigne ? `Auto · ${secondesRestantes} s` : "Auto · en pause") : "Auto"}
+              </button>
+              <select
+                aria-label="Cadence d'actualisation automatique"
+                value={intervalleAuto}
+                onChange={(e) => changerIntervalleAuto(Number(e.target.value) as IntervalleAuto)}
+                className={styles.cadence}>
+                {INTERVALLES_AUTO_DISPONIBLES.map((cadence) => (
+                  <option key={cadence} value={cadence}>{cadence < 60 ? `${cadence} s` : `${cadence / 60} min`}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </div>
@@ -1608,17 +1665,35 @@ export function AdminDashboard() {
       {!enLigne && (
         <p className="notice warning" role="alert">
           Hors ligne : la console ne peut pas relire la plateforme. Les données affichées peuvent être
-          anciennes ; la relecture automatique reprendra à la reconnexion.
+          anciennes ; l’onglet ouvert sera relu dès le retour de la connexion.
         </p>
       )}
 
       {ongletEnAttente && (
-        <PanneauOnglet id={onglet} occupe>
-          <ChargementConsole
-            variante="compact"
-            titre="Ouverture de la section"
-            description="Lecture des données de cet onglet…"
-          />
+        <PanneauOnglet id={onglet} occupe={!ongletEnEchec}>
+          {ongletEnEchec ? (
+            <div role="alert">
+              <EtatVide
+                icone={
+                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z" />
+                    <path d="M12 9.5v4M12 17h.01" />
+                  </svg>
+                }
+                titre="Cette section n’a pas pu être ouverte."
+                description={erreurInitiale ?? "La lecture des données de cet onglet n’a pas abouti."}>
+                <button type="button" className="button-secondary" onClick={reessayerOnglet} disabled={!enLigne}>
+                  {enLigne ? "Réessayer" : "Hors ligne"}
+                </button>
+              </EtatVide>
+            </div>
+          ) : (
+            <ChargementConsole
+              variante="compact"
+              titre="Ouverture de la section"
+              description="Lecture des données de cet onglet…"
+            />
+          )}
         </PanneauOnglet>
       )}
 
@@ -1653,9 +1728,11 @@ export function AdminDashboard() {
             facturation={facturation}
             facturationLue={lues.has("billing")}
             actualisation={rafraichit}
+            derniereLecture={derniereLecture}
             onNaviguer={naviguerVersOnglet}
             onReessayer={rafraichir}
             onFiltrerSites={filtrerSitesEtOuvrir}
+            onOuvrirSupport={(vue) => naviguerVersOnglet("support", vue)}
             onExporterRapport={exporterRapportSante}
           />
         </PanneauOnglet>
@@ -1876,6 +1953,7 @@ export function AdminDashboard() {
             onPageDevis={(page, taille) => pageDemandes("leads", page, taille)}
             onPageTickets={(page, taille) => pageDemandes("tickets", page, taille)}
             confirmer={demander}
+            vueInitiale={vueSupport}
           />
         </PanneauOnglet>
       )}
@@ -2045,17 +2123,9 @@ export function AdminDashboard() {
       {retourHautVisible && (
         <button
           type="button"
-          className="ui-bouton-fantome"
+          className={`ui-bouton-fantome ${styles.retourHaut}`}
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          aria-label="Retour en haut de la page"
-          style={{
-            position: "fixed",
-            bottom: 24,
-            right: 24,
-            zIndex: 40,
-            borderRadius: "999px",
-            boxShadow: "var(--ombre)",
-          }}>
+          aria-label="Retour en haut de la page">
           ↑ Haut
         </button>
       )}
