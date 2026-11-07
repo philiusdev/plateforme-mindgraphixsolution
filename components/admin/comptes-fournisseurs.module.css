@@ -79,6 +79,19 @@
   gap: 8px;
 }
 
+.lienJeton {
+  justify-self: start;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.lienJeton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
 .formulaire label {
   display: grid;
   gap: 4px;

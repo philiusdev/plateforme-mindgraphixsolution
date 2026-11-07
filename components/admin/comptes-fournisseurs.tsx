@@ -346,6 +346,16 @@ function CarteCompte({
       )}
       {peutConnecter && formulaire && (
         <form className={styles.formulaire} onSubmit={(event) => void connecter(event)}>
+          <a
+            className={styles.lienJeton}
+            href={provider === "github"
+              ? "https://github.com/settings/personal-access-tokens/new"
+              : "https://vercel.com/account/tokens"}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Créer un jeton {NOM_FOURNISSEUR[provider]} dans un nouvel onglet
+          </a>
           <label>
             Jeton d’accès personnel {NOM_FOURNISSEUR[provider]}
             <input
@@ -361,9 +371,10 @@ function CarteCompte({
           </label>
           <small className="muted">
             {provider === "github"
-              ? "Jeton « fine-grained » : Metadata (lecture), Contents et Pull requests (lecture/écriture), Administration (écriture) pour créer des dépôts depuis le modèle."
-              : "Jeton créé dans Vercel › Account Settings › Tokens, limité à l’équipe choisie."}
+              ? "Choisissez les dépôts concernés et les droits nécessaires : Metadata (lecture), Contents et Pull requests (lecture/écriture). Administration (écriture) sert à créer un dépôt depuis un modèle."
+              : "Créez un jeton dans Account Settings > Tokens. Laissez l’équipe vide pour un compte personnel ; renseignez team_… pour un compte d’équipe."}
           </small>
+          <small className="muted">Le jeton est vérifié puis chiffré côté serveur ; il n’est jamais renvoyé ni affiché à nouveau.</small>
           {provider === "vercel" && (
             <label>
               Identifiant d’équipe Vercel (facultatif)
