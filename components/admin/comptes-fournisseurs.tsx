@@ -781,6 +781,15 @@ export function ComptesFournisseurs({
     fournisseurs.includes(compte.provider) && !compte.desactive,
   );
   const compteActif = comptesVisibles.find((compte) => compte.id === compteChoisi) ?? comptesVisibles[0] ?? null;
+  const comptesPersonnels = fournisseurs.map((provider) => ({
+    provider,
+    compte: etat?.comptes.find((compte) => compte.mine && compte.provider === provider),
+  }));
+  const resumeConnexions = !etat
+    ? erreur ? "Connexions indisponibles" : "Chargement des connexions…"
+    : comptesPersonnels.map(({ provider, compte }) =>
+      `${NOM_FOURNISSEUR[provider]} : ${compte ? `@${compte.account_login}` : "non connecté"}`,
+    ).join(" · ");
   const projetsLocaux = local?.active ? local.projets : [];
   // Memorise : un nouvel adaptateur a chaque rendu relancerait la lecture du
   // dossier en boucle dans l'editeur.
@@ -792,31 +801,40 @@ export function ComptesFournisseurs({
 
   return (
     <section className={styles.comptes} aria-label="Comptes personnels des administrateurs">
-      <PanneauConsole
-        id="mes-comptes"
-        titre="Mes comptes GitHub et Vercel"
-        description="Chaque administrateur relie ses propres comptes. Les jetons sont vérifiés, chiffrés et gardés côté serveur ; seul un aperçu reste visible."
-        actions={
-          <button type="button" className="ui-bouton-fantome" onClick={() => setRevision((valeur) => valeur + 1)}>
-            Actualiser
-          </button>
-        }>
-        {erreur && <p className="notice warning" role="status">{erreur}</p>}
-        {etat && <ReglageModePublication key={JSON.stringify(etat.mode)} etat={etat} onChange={() => setRevision((valeur) => valeur + 1)} />}
-        {etat && (
-          <div className={styles.cartes}>
-            {fournisseurs.map((provider) => (
-              <CarteCompte
-                key={provider}
-                provider={provider}
-                etat={etat}
-                compte={etat.comptes.find((compte) => compte.mine && compte.provider === provider)}
-                onChange={() => setRevision((valeur) => valeur + 1)}
-              />
-            ))}
-          </div>
-        )}
-      </PanneauConsole>
+      <details className={styles.configurationDetails}>
+        <summary>
+          <span>
+            <strong>Connexions et paramètres</strong>
+            <small>{resumeConnexions}</small>
+          </span>
+          <span className={styles.configurationAction}>Gérer les comptes</span>
+        </summary>
+        <PanneauConsole
+          id="mes-comptes"
+          titre="Mes comptes GitHub et Vercel"
+          description="Chaque administrateur relie ses propres comptes. Les jetons sont vérifiés, chiffrés et gardés côté serveur ; seul un aperçu reste visible."
+          actions={
+            <button type="button" className="ui-bouton-fantome" onClick={() => setRevision((valeur) => valeur + 1)}>
+              Actualiser
+            </button>
+          }>
+          {erreur && <p className="notice warning" role="status">{erreur}</p>}
+          {etat && <ReglageModePublication key={JSON.stringify(etat.mode)} etat={etat} onChange={() => setRevision((valeur) => valeur + 1)} />}
+          {etat && (
+            <div className={styles.cartes}>
+              {fournisseurs.map((provider) => (
+                <CarteCompte
+                  key={provider}
+                  provider={provider}
+                  etat={etat}
+                  compte={etat.comptes.find((compte) => compte.mine && compte.provider === provider)}
+                  onChange={() => setRevision((valeur) => valeur + 1)}
+                />
+              ))}
+            </div>
+          )}
+        </PanneauConsole>
+      </details>
 
       <PanneauConsole
         id="depots-administrateurs"
