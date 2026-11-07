@@ -354,9 +354,9 @@ export function FicheSite({
                       if (!site || !detail.tenant?.slug) return;
                       const slug = detail.tenant.slug;
                       confirmer({
-                        titre: `Supprimer définitivement « ${detail.tenant?.name ?? site.name} » ?`,
+                        titre: `Supprimer définitivement « ${detail.tenant?.name ?? site.name} » et tous ses sites ?`,
                         description:
-                          "Cette suppression efface l’espace client, tous ses sites archivés, leurs dépôts GitHub, projets Vercel et données de plateforme. Les bases propres aux applications clientes ne sont pas effacées automatiquement. Archivez d’abord tous les sites du client.",
+                          "Cette action supprime l’espace client, tous ses sites archivés et leurs données de plateforme. Les dépôts GitHub et projets Vercel sont supprimés sauf s’ils sont partagés avec un autre espace client ; dans ce cas, l’opération est refusée. Les bases propres aux applications clientes ne sont pas effacées automatiquement ; les comptes d’authentification partagés et le journal d’audit sont conservés. Archivez d’abord tous les sites du client.",
                         libelleConfirmer: "Supprimer le client définitivement",
                         ton: "rouge",
                         saisieRequise: {
