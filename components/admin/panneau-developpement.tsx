@@ -14,6 +14,7 @@ import {
   KpiConsole,
   PanneauConsole,
 } from "./console-ui";
+import { ComptesFournisseurs } from "./comptes-fournisseurs";
 import { EditeurCode } from "./editeur-code";
 import { InventaireFournisseurs } from "./inventaire-fournisseurs";
 import {
@@ -457,6 +458,10 @@ export function PanneauDeveloppement({
 
       {error && <p className="notice error" role="alert">{error}</p>}
       {loading && <p className="notice" role="status">Chargement des dépôts, déploiements et compteurs…</p>}
+
+      {(afficherGithub || afficherVercel) && (
+        <ComptesFournisseurs afficherGithub={afficherGithub} afficherVercel={afficherVercel} />
+      )}
 
       {(afficherGithub || afficherVercel) && (
         <InventaireFournisseurs
