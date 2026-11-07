@@ -137,7 +137,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "La connexion Vercel du projet est indisponible." }, { status: 503 });
   }
   if (!connexion?.token) {
-    return NextResponse.json({ error: "Aucune connexion Vercel autorisée n’est associée à ce projet." }, { status: 503 });
+    return NextResponse.json({ error: "Projet Vercel introuvable ou non associé au Centre." }, { status: 404 });
   }
   const token = connexion.token;
 

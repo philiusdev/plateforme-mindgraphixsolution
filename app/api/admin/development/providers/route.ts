@@ -193,6 +193,50 @@ async function lireDepotsAssocies(): Promise<Map<string, {
   return depots;
 }
 
+async function lireProjetsVercelAssocies(
+  connexions: IdentifiantsFournisseur[],
+  plateformeDisponible: boolean,
+): Promise<Map<string, Set<string | null>>> {
+  const admin = getAdminClient();
+  const associations = new Map<string, { connexions: Set<string>; historique: boolean }>();
+  for (let debut = 0; ; debut += PAGE_SIZE) {
+    const { data, error } = await admin
+      .from("sites")
+      .select("vercel_project_id,vercel_connection_id")
+      .not("vercel_project_id", "is", null)
+      .range(debut, debut + PAGE_SIZE - 1);
+    if (error) throw new Error("Les projets Vercel liés aux sites ne peuvent pas être chargés.");
+    for (const ligne of data ?? []) {
+      if (typeof ligne.vercel_project_id !== "string") continue;
+      const association = associations.get(ligne.vercel_project_id) ?? {
+        connexions: new Set<string>(),
+        historique: false,
+      };
+      if (typeof ligne.vercel_connection_id === "string") {
+        association.connexions.add(ligne.vercel_connection_id);
+      } else {
+        association.historique = true;
+      }
+      associations.set(ligne.vercel_project_id, association);
+    }
+    if ((data?.length ?? 0) < PAGE_SIZE) break;
+  }
+
+  const projets = new Map<string, Set<string | null>>();
+  for (const [projetId, association] of associations) {
+    const comptes = new Set<string | null>(association.connexions);
+    if (!association.connexions.size && association.historique) {
+      if (connexions.length === 1 && connexions[0].connectionId) {
+        comptes.add(connexions[0].connectionId);
+      } else if (plateformeDisponible) {
+        comptes.add(null);
+      }
+    }
+    if (comptes.size === 1) projets.set(projetId, comptes);
+  }
+  return projets;
+}
+
 async function lireGitHub(
   token: string,
   page: number,
@@ -391,6 +435,10 @@ export async function GET(request: Request) {
             vercel.error = "Aucun administrateur n’a connecté de compte Vercel.";
             return;
           }
+          const projetsAssocies = await lireProjetsVercelAssocies(
+            connexions,
+            Boolean(jetonPlateforme),
+          );
           let indexConnexion = 0;
           let curseur: string | undefined;
           if (parsed.data.vercel_from?.startsWith("~")) {
@@ -406,10 +454,12 @@ export async function GET(request: Request) {
           }
           const connexion = jetons[indexConnexion];
           const resultat = await lireVercel(connexion.token, connexion.teamId ?? undefined, curseur);
-          vercel.items = resultat.items.map((projet) => ({
-            ...projet,
-            connection_id: connexion.connectionId,
-          }));
+          vercel.items = resultat.items.flatMap((projet) => {
+            const comptesAutorises = projetsAssocies.get(projet.id);
+            return comptesAutorises?.has(connexion.connectionId)
+              ? [{ ...projet, connection_id: connexion.connectionId }]
+              : [];
+          });
           vercel.next = resultat.next
             ? `~${indexConnexion}.${resultat.next}`
             : indexConnexion + 1 < jetons.length ? `~${indexConnexion + 1}` : null;
