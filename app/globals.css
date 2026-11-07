@@ -1302,9 +1302,14 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
      le libelle prend donc `--sur-accent` — l'encre de la marque, pas le blanc.
    - Fond teinte (neutre, orange, bleu) : le fond est un melange sombre du ton
      avec la surface, et c'est le ton lui-meme qui sert de texte, lisible
-     4.5:1 sur le fond comme sur la teinte. */
+     4.5:1 sur le fond comme sur la teinte.
+   Dans la console, `app/cockpit-design.css` passe les deux familles en fond
+   teinte. `width: fit-content` : dans une grille ou une colonne flex, une
+   pastille s'etirait sur toute la largeur de sa cellule et se lisait comme une
+   barre d'alerte ; elle garde la largeur de son libelle. */
 .ui-badge {
   display: inline-flex; align-items: center; gap: 4px;
+  width: fit-content; max-width: 100%;
   padding: 2px 8px; border-radius: var(--puce);
   font-size: 11.5px; font-weight: 500; letter-spacing: 0;
   text-transform: none; white-space: nowrap;

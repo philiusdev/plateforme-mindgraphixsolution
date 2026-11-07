@@ -170,15 +170,6 @@
   transition: opacity var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 
-.titreNavigation {
-  margin: 0 10px 2px;
-  color: var(--muted);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-
 /* Les commandes secondaires de l'entete forment leur propre rangee.
  *
  * Sans cette regle, le groupe restait un bloc anonyme : ses boutons
@@ -188,12 +179,13 @@
  * que la console gardait des marges vides de chaque cote. */
 .accountActions {
   display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
+  margin-left: auto;
 }
 
 .etatAction {
@@ -243,6 +235,7 @@
 
 .filAriane {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -374,7 +367,17 @@
 
 /* La bande de synchronisation : l'heure de lecture a gauche, les gestes de
  * rafraichissement a droite. Elle se lit comme une barre d'etat, pas comme un
- * second en-tete. */
+ * second en-tete. L'heure de lecture et la telemetrie y forment un seul groupe
+ * d'etat. */
+.etatConsole {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
 .etatActualisation {
   display: flex;
   align-items: center;
@@ -954,8 +957,10 @@
     padding-inline: 20px;
   }
 
+  /* `.filSep:first-of-type` ne visait rien (le premier `span` est la marque)
+     et laissait une barre oblique orpheline en tete du fil. */
   .filMarque,
-  .filSep:first-of-type {
+  .filMarque + .filSep {
     display: none;
   }
 
@@ -988,7 +993,6 @@
     padding: 0;
   }
 
-  .titreNavigation,
   .libelleGroupeOnglets,
   .marqueConsole,
   .piedNavigation {
@@ -1798,5 +1802,160 @@
 @media (max-width: 760px) {
   .zoneConsole :global(.panneau[data-onglet-console]) :global(.record) {
     padding: 13px;
+  }
+}
+
+/* ==========================================================================
+ * Navigation : compteurs, libelles et barre mobile
+ * ========================================================================== */
+
+/* Le libelle prend la place libre : le compteur et le temoin de l'onglet
+   actif se rangent au bord droit, sans que deux marges automatiques se
+   partagent l'espace et posent le compteur au milieu du bouton. */
+.libelleOnglet {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Un compteur dit qu'un geste attend dans cet onglet. Le ton suit la
+   grammaire du cockpit : rouge pour une panne, ambre pour une file. Le
+   chiffre reste lisible sans la couleur. */
+.compteurOnglet {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.compteurOnglet[data-ton="rouge"] {
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
+}
+
+@media (max-width: 900px) {
+  /* `width: 100%` venait de la colonne laterale. Dans la barre du bas, chaque
+     groupe a la largeur de son contenu, et un bouton a 100 % d'un groupe
+     dimensionne par son contenu donnait des boutons de 500 px qui
+     chevauchaient le groupe suivant : seule la premiere entree restait
+     lisible. */
+  .navigationConsole :global(.tabs button) {
+    width: auto;
+  }
+
+  .libelleOnglet {
+    flex: 0 1 auto;
+  }
+
+  .compteurOnglet {
+    min-width: 18px;
+    height: 16px;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+}
+
+/* Le temoin du pied de navigation suit la liaison. La regle du cockpit le
+   peint en vert sans condition : hors ligne, un point vert pulsait a cote de
+   « Hors ligne ». */
+:global(main.dashboard) .piedNavigation[data-etat="hors-ligne"] > span:first-child::before {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
+  animation: none;
+}
+
+/* Meme correction pour l'heure de lecture : vert en ligne, accent pendant une
+   lecture, rouge hors ligne. */
+:global(main.dashboard) .etatActualisation[data-etat="lecture"]::before {
+  background: var(--hud-cyan-vif);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hud-cyan-vif) 14%, transparent), 0 0 8px var(--hud-cyan-vif);
+}
+
+:global(main.dashboard) .etatActualisation[data-etat="hors-ligne"]::before {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+/* ==========================================================================
+ * Actualisation automatique : un seul controle
+ * ========================================================================== */
+
+.groupeAuto {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.groupeAuto > :global(.button-secondary) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 112px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.groupeAuto > .cadence {
+  min-height: 32px;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  cursor: pointer;
+}
+
+.temoinAuto {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
+.groupeAuto[data-actif="true"] .temoinAuto {
+  border-color: var(--success);
+  background: var(--success);
+  box-shadow: 0 0 8px var(--success);
+}
+
+/* ==========================================================================
+ * Retour en haut
+ * ========================================================================== */
+
+.retourHaut {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 40;
+  border-radius: 999px;
+  box-shadow: var(--ombre);
+}
+
+@media (max-width: 900px) {
+  /* La barre de navigation occupe le bas de l'ecran : le bouton passe
+     au-dessus au lieu de recouvrir un onglet. */
+  .retourHaut {
+    right: 14px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+
+@media print {
+  .retourHaut {
+    display: none;
   }
 }

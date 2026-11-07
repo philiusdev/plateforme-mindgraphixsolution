@@ -21,7 +21,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { PERMISSION_PAR_ONGLET, TABS, type EtatFacturation, type Tab } from "./contrat";
+import { compter } from "./affichage";
+import { PERMISSION_PAR_ONGLET, TABS, type EtatFacturation, type Mesures, type Tab } from "./contrat";
 import { hintRaccourciOnglet } from "./clavier";
 import { OngletErrorBoundary } from "./onglet-error-boundary";
 import styles from "../admin-dashboard.module.css";
@@ -97,13 +98,54 @@ function IconeOnglet({ id }: { id: Tab }) {
 export function ongletsVisibles(facturation: EtatFacturation, role: NiveauAdministration) {
   const autorises = TABS.filter((item) => {
     const permission = PERMISSION_PAR_ONGLET[item.id];
-    if ((role as any) === "superadmin") return true;
     return !permission || roleAutorisePermission(role, permission);
   });
   if (facturation === "absente") {
     return autorises.filter((item) => item.id !== "billing");
   }
   return autorises;
+}
+
+/** Ce qu'un onglet signale a cote de son nom : un nombre, un ton, une phrase. */
+export type CompteurOnglet = { valeur: number; ton: "rouge" | "orange"; libelle: string };
+
+/**
+ * Les compteurs de la navigation, tires des mesures du bandeau.
+ *
+ * La vue d'ensemble disait deja « 1 site injoignable » et « 3 tickets
+ * ouverts », mais depuis n'importe quel autre onglet rien n'indiquait ou se
+ * trouvait le travail en attente : il fallait revenir a l'accueil pour le
+ * savoir. Les mesures sont deja lues avec chaque relecture et deja filtrees par
+ * role cote serveur (`filtrerMesuresParRole`) : une mesure interdite vaut
+ * `null` et ne produit donc aucun compteur. Aucun appel supplementaire.
+ *
+ * Seuls les etats qui demandent un geste ont un compteur. Un total de sites ou
+ * de clients serait un chiffre de plus a lire sans rien a faire.
+ */
+export function compteursOnglets(mesures: Mesures | null): Partial<Record<Tab, CompteurOnglet>> {
+  if (!mesures) return {};
+  const compteurs: Partial<Record<Tab, CompteurOnglet>> = {};
+  const injoignables = mesures.unreachable_sites ?? 0;
+  if (injoignables > 0) {
+    compteurs.sites = {
+      valeur: injoignables,
+      ton: "rouge",
+      libelle: compter(injoignables, "site injoignable", "sites injoignables"),
+    };
+  }
+  const tickets = mesures.open_tickets ?? 0;
+  const demandes = mesures.open_leads ?? 0;
+  if (tickets + demandes > 0) {
+    compteurs.support = {
+      valeur: tickets + demandes,
+      ton: "orange",
+      libelle: [
+        tickets > 0 ? compter(tickets, "ticket ouvert", "tickets ouverts") : null,
+        demandes > 0 ? compter(demandes, "demande ouverte", "demandes ouvertes") : null,
+      ].filter(Boolean).join(", "),
+    };
+  }
+  return compteurs;
 }
 
 /**
@@ -123,11 +165,13 @@ export function NavigationOnglets({
   onglet,
   facturation,
   role,
+  compteurs = {},
   onChange,
 }: {
   onglet: Tab;
   facturation: EtatFacturation;
   role: NiveauAdministration;
+  compteurs?: Partial<Record<Tab, CompteurOnglet>>;
   onChange: (onglet: Tab) => void;
 }) {
   // Les boutons d'onglet, indexes par identifiant, pour la navigation aux
@@ -173,7 +217,9 @@ export function NavigationOnglets({
       {groupes.map((groupe) => (
         <div key={groupe} className={styles.groupeOnglets} role="group" aria-label={groupe}>
           <span className={styles.libelleGroupeOnglets} aria-hidden="true">{groupe}</span>
-          {visibles.filter((item) => item.group === groupe).map((item) => (
+          {visibles.filter((item) => item.group === groupe).map((item) => {
+            const compteur = compteurs[item.id];
+            return (
             <button
               key={item.id}
               id={`onglet-${item.id}`}
@@ -185,7 +231,8 @@ export function NavigationOnglets({
               className={onglet === item.id ? "active" : ""}
               title={(() => {
                 const hint = hintRaccourciOnglet(positions.get(item.id) ?? Infinity);
-                return hint ? `${item.label} (${hint})` : item.label;
+                const nom = compteur ? `${item.label} · ${compteur.libelle}` : item.label;
+                return hint ? `${nom} (${hint})` : nom;
               })()}
               ref={(bouton) => {
                 if (bouton) boutons.current.set(item.id, bouton);
@@ -194,9 +241,18 @@ export function NavigationOnglets({
               onClick={() => onChange(item.id)}
             >
               <IconeOnglet id={item.id} />
-              <span>{item.label}</span>
+              <span className={styles.libelleOnglet}>{item.label}</span>
+              {compteur ? (
+                <>
+                  <span className={styles.compteurOnglet} data-ton={compteur.ton} aria-hidden="true">
+                    {compteur.valeur > 99 ? "99+" : compteur.valeur}
+                  </span>
+                  <span className="visually-hidden">, {compteur.libelle}</span>
+                </>
+              ) : null}
             </button>
-          ))}
+            );
+          })}
         </div>
       ))}
     </div>
