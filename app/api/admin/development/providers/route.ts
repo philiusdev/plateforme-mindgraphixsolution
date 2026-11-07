@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { jetonCompte, type CompteFournisseurPublic } from "@/lib/comptes-fournisseurs";
+import { verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -288,6 +289,24 @@ export async function GET(request: Request) {
       vercelToken = resultat.token;
       vercelTeamId = resultat.compte.team_id ?? undefined;
     }
+  }
+  if (
+    (parsed.data.provider !== "vercel" && githubAutorise && githubToken) ||
+    (parsed.data.provider !== "github" && vercelAutorise && vercelToken)
+  ) {
+    const limite = await verifierLimiteFournisseur(
+      "provider_inventory",
+      request,
+      authorization.email,
+    );
+    if (limite) return limite;
+  }
+  if (
+    (parsed.data.provider !== "vercel" && githubAutorise && githubToken) ||
+    (parsed.data.provider !== "github" && vercelAutorise && vercelToken)
+  ) {
+    const limite = await verifierLimiteFournisseur("provider_inventory", request, authorization.email);
+    if (limite) return limite;
   }
   const github = {
     allowed: githubAutorise,

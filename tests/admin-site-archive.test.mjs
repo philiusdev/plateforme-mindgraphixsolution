@@ -73,7 +73,7 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(routeSuppression, /supprimerDeploiementVercel/);
   assert.match(routeSuppression, /deploiements = await lireDeploiementsVercel/);
   assert.match(routeSuppression, /for \(const entree of deploiementsExistants\)[\s\S]*?supprimerDeploiementVercel/);
-  assert.match(routeSuppression, /\.in\("github_repository", depotsUniques\)/);
+  assert.match(routeSuppression, /\.in\("github_repository", depotsNomsUniques\)/);
   assert.match(routeSuppression, /\.in\("vercel_project_id", projetsUniques\)/);
   assert.match(routeSuppression, /supprimer_espace_client_definitivement/);
   assert.doesNotMatch(routeSuppression, /\.delete\(/);

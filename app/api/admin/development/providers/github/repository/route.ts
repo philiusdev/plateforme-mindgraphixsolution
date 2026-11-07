@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { jetonCompte } from "@/lib/comptes-fournisseurs";
+import { verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 
@@ -178,6 +179,12 @@ export async function GET(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de dépôt GitHub invalide." }, { status: 400 });
   }
+  const limite = await verifierLimiteFournisseur(
+    "provider_repository",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
 
   // Sans compte : jeton de la plateforme. Avec compte : jeton personnel de
   // son proprietaire, servi uniquement a lui ou s'il l'a partage.

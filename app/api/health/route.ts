@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202611070001_comptes_fournisseurs_admin.sql
+ * Derniere migration du depot : 202611070002_limiter_acces_fournisseurs_admin.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611070001";
+const DERNIERE_MIGRATION_ATTENDUE = "202611070002";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -107,6 +107,11 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611070001";
  * `admin_security_phrases` contient les empreintes des codes personnels
  * exigés par les actions sensibles.
  *   admin_auth_rate_limit_events
+ *
+ * Comptes GitHub/Vercel et garde-fous fournisseur (202611070001/002).
+ * Le compteur limite les appels inventaire, depots, deploiements, journaux,
+ * modifications de comptes et edition collaborative.
+ *   admin_provider_accounts, admin_provider_mode, admin_provider_rate_limit_events
  */
 const TABLE_SANTE = [
   "tenants",
@@ -130,6 +135,9 @@ const TABLE_SANTE = [
   "api_request_log",
   "admin_audit_log",
   "admin_auth_rate_limit_events",
+  "admin_provider_accounts",
+  "admin_provider_mode",
+  "admin_provider_rate_limit_events",
   "admin_security_phrases",
   "admin_security_attempts",
   "admin_security_events",

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { jetonCompte } from "@/lib/comptes-fournisseurs";
+import { verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 
@@ -128,6 +129,12 @@ export async function GET(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de projet Vercel invalide." }, { status: 400 });
   }
+  const limite = await verifierLimiteFournisseur(
+    "provider_deployments",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
 
   // Projet d'un compte personnel : jeton et equipe de ce compte.
   let token = process.env.MGS_VERCEL_TOKEN?.trim();

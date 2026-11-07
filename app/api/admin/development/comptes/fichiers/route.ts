@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
 import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
+import { lireJsonRequeteLimite, verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { jetonCompte } from "@/lib/comptes-fournisseurs";
 import { cheminSensible, cheminValide, masquerSecrets } from "@/lib/github-source-safety";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -35,6 +36,7 @@ const TAILLE_FICHIER_MAX = 512 * 1024;
 const ENTREES_MAX = 500;
 const DEPOT = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const BRANCHE_COLLABORATION = /^mgs\/collaboration\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+const TAILLE_CORPS_MAX = 2 * 1024 * 1024;
 
 const lectureSchema = z.object({
   compte_id: z.string().uuid(),
@@ -132,6 +134,12 @@ export async function GET(request: Request) {
   if (parsed.data.path && cheminSensible(parsed.data.path)) {
     return NextResponse.json({ error: "Ce fichier sensible ne s’ouvre pas depuis le Centre." }, { status: 403, headers: ENTETES });
   }
+  const limite = await verifierLimiteFournisseur(
+    "provider_repository",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
   const compte = await jetonCompte(parsed.data.compte_id, authorization.email, "github");
   if ("erreur" in compte) return NextResponse.json({ error: compte.erreur }, { status: compte.status, headers: ENTETES });
 
@@ -189,7 +197,11 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const authorization = await autoriserEcriture(request);
   if ("response" in authorization) return authorization.response;
-  const parsed = ecritureSchema.safeParse(await request.json().catch(() => null));
+  const corps = await lireJsonRequeteLimite(request, TAILLE_CORPS_MAX);
+  if (corps.tropVolumineux) {
+    return NextResponse.json({ error: "La requête dépasse la taille maximale autorisée." }, { status: 413, headers: ENTETES });
+  }
+  const parsed = ecritureSchema.safeParse(corps.data);
   if (!parsed.success || !cheminValide(parsed.data.path)) {
     return NextResponse.json({ error: "Modification invalide (branche mgs/collaboration/… requise)." }, { status: 400, headers: ENTETES });
   }
@@ -201,6 +213,12 @@ export async function PUT(request: Request) {
   }
   const codeRequis = await exigerCodePersonnel(request, authorization.email);
   if (codeRequis) return codeRequis;
+  const limite = await verifierLimiteFournisseur(
+    "provider_repository_write",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
   const compte = await jetonCompte(parsed.data.compte_id, authorization.email, "github");
   if ("erreur" in compte) return NextResponse.json({ error: compte.erreur }, { status: compte.status, headers: ENTETES });
 
@@ -292,12 +310,22 @@ export async function PUT(request: Request) {
 export async function POST(request: Request) {
   const authorization = await autoriserEcriture(request);
   if ("response" in authorization) return authorization.response;
-  const parsed = pullRequestSchema.safeParse(await request.json().catch(() => null));
+  const corps = await lireJsonRequeteLimite(request, TAILLE_CORPS_MAX);
+  if (corps.tropVolumineux) {
+    return NextResponse.json({ error: "La requête dépasse la taille maximale autorisée." }, { status: 413, headers: ENTETES });
+  }
+  const parsed = pullRequestSchema.safeParse(corps.data);
   if (!parsed.success) {
     return NextResponse.json({ error: "Pull request invalide." }, { status: 400, headers: ENTETES });
   }
   const codeRequis = await exigerCodePersonnel(request, authorization.email);
   if (codeRequis) return codeRequis;
+  const limite = await verifierLimiteFournisseur(
+    "provider_repository_write",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
   const compte = await jetonCompte(parsed.data.compte_id, authorization.email, "github");
   if ("erreur" in compte) return NextResponse.json({ error: compte.erreur }, { status: compte.status, headers: ENTETES });
 
