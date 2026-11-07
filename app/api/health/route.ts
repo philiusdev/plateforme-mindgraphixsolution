@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202611060001_tenant_metadata_auth.sql
+ * Derniere migration du depot : 202611070001_comptes_fournisseurs_admin.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611060001";
+const DERNIERE_MIGRATION_ATTENDUE = "202611070001";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.

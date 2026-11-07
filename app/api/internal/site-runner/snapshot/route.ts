@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { brancheDeveloppementValide } from "@/lib/github-source-safety";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { GitHubSnapshotError, chargerSnapshotGitHub } from "@/services/site-runner/github-snapshot";
 import { verifierDemandeSnapshot } from "@/services/site-runner/github-ticket";
@@ -99,7 +100,8 @@ export async function POST(request: Request) {
   ) {
     return erreurJson("Le depot GitHub associe au site est invalide.", 409);
   }
-  const token = process.env.MGS_GITHUB_TOKEN?.trim();
+  // Le depot peut vivre sur le compte personnel d'un administrateur.
+  const token = (await jetonsSite(ticket.site_id)).githubToken;
   if (!token) return erreurJson("L'integration GitHub serveur est indisponible.", 503);
 
   try {

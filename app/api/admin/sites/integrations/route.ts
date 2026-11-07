@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -157,11 +158,14 @@ export async function GET(request: Request) {
   }
   if (!site) return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
 
+  // Un site cree sur le compte personnel d'un administrateur se lit avec les
+  // jetons de ce compte, jamais avec ceux de la plateforme.
+  const jetons = await jetonsSite(site.id);
   const config = {
-    githubToken: process.env.MGS_GITHUB_TOKEN?.trim(),
+    githubToken: jetons.githubToken,
     githubOwner: process.env.MGS_GITHUB_OWNER?.trim(),
-    vercelToken: process.env.MGS_VERCEL_TOKEN?.trim(),
-    vercelTeamId: process.env.MGS_VERCEL_TEAM_ID?.trim(),
+    vercelToken: jetons.vercelToken,
+    vercelTeamId: jetons.vercelTeamId,
   };
   const repository = typeof site.github_repository === "string"
     ? repoParts(site.github_repository)
@@ -293,7 +297,7 @@ export async function GET(request: Request) {
   if (!repository) {
     github.error = "Aucun dépôt GitHub valide n’est associé à ce site.";
   } else if (!config.githubToken) {
-    github.error = "L’intégration GitHub n’est pas configurée côté serveur.";
+    github.error = jetons.erreur ?? "L’intégration GitHub n’est pas configurée côté serveur.";
   } else {
     if (parsed.data.deployments_until === undefined) requests.push((async () => {
       try {
@@ -356,7 +360,7 @@ export async function GET(request: Request) {
   if (!site.vercel_project_id) {
     vercel.error = "Aucun projet Vercel n’est associé à ce site.";
   } else if (!config.vercelToken) {
-    vercel.error = "L’intégration Vercel n’est pas configurée côté serveur.";
+    vercel.error = jetons.erreur ?? "L’intégration Vercel n’est pas configurée côté serveur.";
   } else {
     requests.push((async () => {
       try {
@@ -431,6 +435,16 @@ export async function GET(request: Request) {
             ? "Les modifications partent sur une branche MGS. Une pull request propre peut être fusionnée par un rôle autorisé après confirmation renforcée."
             : "Les modifications partent sur une branche de développement MGS ; seule une pull request peut proposer la mise en production."
           : "Cette vue est en lecture seule avec votre rôle. Le code s’exécute dans GitHub/Vercel, jamais sur le serveur MGS.",
+      },
+      // Ou vit le site : `null` pour la plateforme, sinon le compte personnel
+      // (login et proprietaire, jamais le jeton).
+      hebergement: {
+        github: jetons.compteGithub
+          ? { login: jetons.compteGithub.account_login, admin_email: jetons.compteGithub.admin_email }
+          : null,
+        vercel: jetons.compteVercel
+          ? { login: jetons.compteVercel.team_slug ?? jetons.compteVercel.account_login, admin_email: jetons.compteVercel.admin_email }
+          : null,
       },
     },
     {

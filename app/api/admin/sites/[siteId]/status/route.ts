@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -131,8 +132,9 @@ export async function GET(
   const site = data as SiteStatut | null;
   if (!site) return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
 
-  const token = process.env.MGS_VERCEL_TOKEN?.trim();
-  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
+  const jetons = await jetonsSite(site.id);
+  const token = jetons.vercelToken;
+  const teamId = jetons.vercelTeamId;
   const etatInitial = etatConnu(site.deployment_status);
   let etat = etatInitial;
   let deploymentId = site.deployment_id;

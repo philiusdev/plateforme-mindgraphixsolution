@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { normaliserEvenementsBuild } from "@/lib/vercel-build-logs";
 
@@ -82,12 +83,13 @@ export async function GET(
     return NextResponse.json({ error: "Aucun projet Vercel n’est associé à ce site." }, { status: 409 });
   }
 
-  const token = process.env.MGS_VERCEL_TOKEN?.trim();
+  const jetons = await jetonsSite(parsed.data.site_id);
+  const token = jetons.vercelToken;
   if (!token) {
-    return NextResponse.json({ error: "L’intégration Vercel n’est pas configurée côté serveur." }, { status: 503 });
+    return NextResponse.json({ error: jetons.erreur ?? "L’intégration Vercel n’est pas configurée côté serveur." }, { status: 503 });
   }
 
-  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
+  const teamId = jetons.vercelTeamId;
   const deploymentsUrl = new URL("https://api.vercel.com/v6/deployments");
   deploymentsUrl.searchParams.set("projectId", site.vercel_project_id);
   deploymentsUrl.searchParams.set("limit", String(DEPLOIS_MAX));
