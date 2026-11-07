@@ -30,6 +30,31 @@ type RessourceSite = {
 
 type IdentifiantsFournisseur = { token: string; teamId: string | null };
 
+class ErreurSuppressionRessource extends Error {
+  constructor(
+    readonly fournisseur: "GitHub" | "Vercel",
+    readonly operation: "dépôt" | "projet" | "déploiement",
+    readonly status?: number,
+  ) {
+    super(`${fournisseur} ${operation}${status ? ` HTTP ${status}` : " indisponible"}`);
+  }
+}
+
+function messageEchecSuppression(error: unknown): string {
+  if (!(error instanceof ErreurSuppressionRessource)) {
+    return "La suppression GitHub ou Vercel a échoué. Le site reste archivé ; vérifiez la connexion puis réessayez.";
+  }
+  if (error.status === 401 || error.status === 403) {
+    return error.fournisseur === "GitHub"
+      ? "GitHub refuse la suppression. Vérifiez que le compte connecté possède le dépôt et que son jeton a le droit Administration : écriture."
+      : "Vercel refuse la suppression. Vérifiez que le compte connecté a accès au projet et à l’équipe associée.";
+  }
+  if (error.status === 429) {
+    return `${error.fournisseur} limite temporairement les suppressions. Attendez quelques minutes puis réessayez.`;
+  }
+  return `La suppression de ${error.operation} sur ${error.fournisseur} a échoué${error.status ? ` (HTTP ${error.status})` : ""}. Le site reste archivé ; vérifiez la connexion puis réessayez.`;
+}
+
 async function lireIdentifiantsFournisseurSite(
   siteId: string,
   fournisseur: "github" | "vercel",
@@ -131,8 +156,8 @@ async function supprimerDepotGitHub(
     },
   );
   await response.body?.cancel();
-  if (response.status !== 204 && response.status !== 404) {
-    throw new Error("GitHub n’a pas confirmé la suppression du dépôt.");
+  if (response.status !== 204 && response.status !== 404 && response.status !== 410) {
+    throw new ErreurSuppressionRessource("GitHub", "dépôt", response.status);
   }
 }
 
@@ -148,8 +173,8 @@ async function supprimerProjetVercel(
     signal: AbortSignal.timeout(DELAI_REQUETE_MS),
   });
   await response.body?.cancel();
-  if (!response.ok && response.status !== 404) {
-    throw new Error("Vercel n’a pas confirmé la suppression du projet.");
+  if (!response.ok && response.status !== 404 && response.status !== 410) {
+    throw new ErreurSuppressionRessource("Vercel", "projet", response.status);
   }
 }
 
@@ -235,8 +260,8 @@ async function supprimerDeploiementVercel(
     signal: AbortSignal.timeout(DELAI_REQUETE_MS),
   });
   await response.body?.cancel();
-  if (!response.ok && response.status !== 404) {
-    throw new Error("Vercel n’a pas confirmé la suppression d’un déploiement.");
+  if (!response.ok && response.status !== 404 && response.status !== 410) {
+    throw new ErreurSuppressionRessource("Vercel", "déploiement", response.status);
   }
 }
 
@@ -397,7 +422,7 @@ export async function POST(request: Request) {
     } catch (error) {
       console.error("[mgs-admin-suppression] Suppression du site incomplète.", error);
       return reponseErreur(
-        "Une ressource GitHub ou Vercel n’a pas pu être supprimée. Le site reste archivé ; corrigez l’accès puis réessayez.",
+        `${messageEchecSuppression(error)} Le site reste archivé.`,
         503,
       );
     }
@@ -626,7 +651,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[mgs-admin-suppression] Suppression externe incomplète.", error);
     return reponseErreur(
-      "La suppression externe est incomplète. Les sites restent archivés ; vérifiez GitHub/Vercel puis relancez la suppression.",
+      `${messageEchecSuppression(error)} Les sites restent archivés.`,
       503,
     );
   }
