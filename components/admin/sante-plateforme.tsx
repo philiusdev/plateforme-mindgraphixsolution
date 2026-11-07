@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ChargementConsole } from "@/components/ui";
 
+import { compter } from "./affichage";
 import styles from "./sante-plateforme.module.css";
 
 import type { StatutSante, Verification } from "@/lib/health-severite";
@@ -341,7 +342,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
 
           {sante.activite && (
             <p className={styles.activite}>
-              Activité : {sante.activite.actives} site(s) actif(s) sur {sante.activite.actives + sante.activite.inactives} joignable(s) (fenêtre {sante.activite.fenetre_minutes} min).
+              Activité : {compter(sante.activite.actives, "site actif", "sites actifs")} sur {compter(sante.activite.actives + sante.activite.inactives, "joignable", "joignables")} (fenêtre {sante.activite.fenetre_minutes} min).
             </p>
           )}
         </>
@@ -355,7 +356,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
           </div>
           {diagnosticsSites && (
             <span className={styles.horodatage}>
-              {diagnosticsSites.total} site(s) · {diagnostics.length
+              {compter(diagnosticsSites.total, "site", "sites")} · {diagnostics.length
                 ? `${diagnosticsSites.offset + 1}–${diagnosticsSites.offset + diagnostics.length} affichés`
                 : "aucun site affiché"}
               {derniereSondeSites && ` · vérifiés à ${derniereSondeSites.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}

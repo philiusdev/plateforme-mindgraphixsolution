@@ -135,7 +135,10 @@ test("chaque administrateur conserve une empreinte personnelle et peut la réini
   assert.doesNotMatch(route, /detail: \{[^}]*phrase_hash/);
 
   const tableauDeBord = await lire("../components/admin-dashboard.tsx");
-  assert.match(tableauDeBord, /<DialoguePhraseSecurite ownerAccount=\{/);
+  assert.match(tableauDeBord, /<DialoguePhraseSecurite ownerAccount=\{dashboard\.admin_compte_proprietaire\}/);
+  assert.doesNotMatch(tableauDeBord, /philippefaizsanon@gmail\.com/);
+  const routeTableauDeBord = await lire("../app/api/admin/route.ts");
+  assert.match(routeTableauDeBord, /admin_compte_proprietaire: authorization\.email === ADMIN_PROPRIETAIRE_EMAIL/);
   assert.match(tableauDeBord, /demanderReauthentification\(\)/);
   assert.match(tableauDeBord, /onReinitialiserPhrase=\{reinitialiserPhraseSecurite\}/);
   assert.match(tableauDeBord, /onConfigurerCode=\{configurerCodeSecurite\}/);

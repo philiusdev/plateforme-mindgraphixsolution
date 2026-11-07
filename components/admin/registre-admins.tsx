@@ -25,7 +25,7 @@ import { Badge, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTab
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "../admin-dashboard.module.css";
-import { displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
+import { compter, displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { TAILLES_PAGE, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
@@ -269,7 +269,7 @@ export function PanneauAdmins({
           libelle={rechercheNormalisee ? "Correspondances" : "Espace sélectionné"}
           valeur={espaceActif ? nombre(paginationMembres?.total ?? 0) : "—"}
           note={espaceActif
-            ? `${espaceActif.name} · ${rechercheNormalisee ? "résultat(s) de recherche" : "membre(s)"}`
+            ? `${espaceActif.name} · ${rechercheNormalisee ? "résultats de recherche" : "membres"}`
             : "aucun espace sélectionné"}
         />
         <KpiConsole
@@ -335,7 +335,7 @@ export function PanneauAdmins({
                 <p className="muted">
                   {espaceActif.slug} ·{" "}
                   {paginationMembres
-                    ? `${nombre(paginationMembres.total)} membre(s)`
+                    ? compter(paginationMembres.total, "membre", "membres")
                     : chargementMembres
                       ? "Comptage des membres…"
                       : "Total des membres indisponible"}
@@ -358,8 +358,8 @@ export function PanneauAdmins({
                       {chargementMembres
                         ? "Recherche en cours…"
                         : rechercheNormalisee
-                          ? `${nombre(paginationMembres?.total ?? 0)} résultat(s)`
-                          : `${nombre(paginationMembres?.total ?? 0)} accès attribué(s)`}
+                          ? compter(paginationMembres?.total ?? 0, "résultat", "résultats")
+                          : compter(paginationMembres?.total ?? 0, "accès attribué", "accès attribués")}
                       {(paginationMembres?.pages ?? 1) > 1
                         ? ` · page ${paginationMembres?.page} sur ${paginationMembres?.pages}`
                         : ""}
@@ -402,8 +402,8 @@ export function PanneauAdmins({
                     {chargementMembres
                       ? "Recherche en cours…"
                       : rechercheNormalisee
-                        ? `${nombre(paginationMembres?.total ?? 0)} correspondance(s) dans tout le registre`
-                        : `${nombre(membresActifs.length)} sur ${nombre(paginationMembres?.total ?? 0)} affiché(s)`}
+                        ? `${compter(paginationMembres?.total ?? 0, "correspondance", "correspondances")} dans tout le registre`
+                        : `${compter(membresActifs.length, "membre affiché", "membres affichés")} sur ${nombre(paginationMembres?.total ?? 0)} au total`}
                   </p>
                 </div>
               </section>

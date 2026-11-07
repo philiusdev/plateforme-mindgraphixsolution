@@ -1680,15 +1680,20 @@ main.dashboard .text-button:hover:not(:disabled) {
    Pastilles, bandeaux, notifications, etats vides.
    -------------------------------------------------------------------------- */
 
+/* Une pastille qualifie une donnee : elle se lit comme un mot, pas comme un
+   signal. En capitales mono, trois pastilles empilees dans une cellule
+   (« EN SERVICE », « DEPLOYE », « A JOUR ») formaient le bloc le plus lourd de
+   la ligne, devant le nom du site. Casse de phrase, police de lecture et coins
+   arrondis : le ton reste porte par la couleur et le filet. */
 main.dashboard .ui-badge,
 main.dashboard .badge {
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 main.dashboard .ui-badge--neutre,

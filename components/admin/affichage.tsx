@@ -13,6 +13,8 @@
  * facon de nommer un etat.
  */
 
+import { useEffect, useState } from "react";
+
 import { Badge, type Ton } from "@/components/ui";
 import { formaterDateAdmin, formaterDateSeuleAdmin } from "@/lib/admin-date-format";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
@@ -40,6 +42,52 @@ export function badgeExpirationDomaine(value: string | null) {
   if (jours === 0) return <Badge ton="orange">Échéance aujourd’hui</Badge>;
   if (jours <= 30) return <Badge ton="orange">À renouveler sous {jours} j</Badge>;
   return <Badge ton="vert">À jour</Badge>;
+}
+
+const TEMPS_RELATIF = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto", style: "short" });
+
+/**
+ * « il y a 3 min », « hier », « il y a 4 j » — ou la date, au-dela d'une semaine.
+ *
+ * Une colonne d'activite qui affiche « 7 nov. 2026, 00:11 » oblige a comparer
+ * chaque ligne a l'horloge pour savoir si le site vit encore. L'ecart se lit
+ * d'un coup d'oeil ; la date exacte reste dans l'infobulle de `Horodatage`.
+ * `maintenant` est un parametre pour que l'horloge du composant et celle des
+ * tests soient la meme.
+ */
+export function displayRelatif(valeur: string | null, maintenant = Date.now()): string {
+  if (!valeur) return "—";
+  const instant = new Date(valeur).getTime();
+  if (!Number.isFinite(instant)) return "—";
+  const secondes = Math.round((instant - maintenant) / 1000);
+  const ecart = Math.abs(secondes);
+  if (ecart < 45) return "à l’instant";
+  if (ecart < 3600) return TEMPS_RELATIF.format(Math.round(secondes / 60), "minute");
+  if (ecart < 86_400) return TEMPS_RELATIF.format(Math.round(secondes / 3600), "hour");
+  if (ecart < 7 * 86_400) return TEMPS_RELATIF.format(Math.round(secondes / 86_400), "day");
+  return formaterDateAdmin(valeur);
+}
+
+/**
+ * Un instant affiche en temps relatif, date exacte au survol.
+ *
+ * Il se relit toutes les 30 secondes : sans cela, « a l'instant » restait
+ * affiche sur une console laissee ouverte une heure.
+ */
+export function Horodatage({ valeur, prefixe }: { valeur: string | null; prefixe?: string }) {
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  useEffect(() => {
+    if (!valeur) return;
+    const minuteur = window.setInterval(() => setMaintenant(Date.now()), 30_000);
+    return () => window.clearInterval(minuteur);
+  }, [valeur]);
+  if (!valeur) return <>—</>;
+  const relatif = displayRelatif(valeur, maintenant);
+  return (
+    <time dateTime={valeur} title={formaterDateAdmin(valeur)} suppressHydrationWarning>
+      {prefixe ? `${prefixe} ${relatif}` : relatif}
+    </time>
+  );
 }
 
 /** La meme horloge, pour dater une lecture : « dernier relevé le … ». */
