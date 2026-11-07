@@ -2177,6 +2177,16 @@ body [class*="_compteur"] {
   header[class*="_hero"]::after {
     display: none;
   }
+
+  /* Le module retire le flou de l'entete sous 760 px (il piegeait les menus
+     en `position: fixed`) et le rend opaque. Le fond translucide pose plus haut
+     l'emportait par specificite : sans flou, le contenu defilait alors lisible
+     sous le fil d'Ariane et la recherche. */
+  main.dashboard [class*="_enteteConsole"] {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 4%, transparent), transparent 70%),
+      var(--fond);
+  }
 }
 
 [data-theme="light"] main.auth-shell.auth-shell--security,

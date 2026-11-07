@@ -1331,6 +1331,32 @@
     display: none;
   }
 
+  /* Trois blocs sur une rangee (libelle, verdict, liaisons) faisaient deborder
+     la carte d'un site en construction hors de l'ecran. Le verdict et les
+     liaisons s'empilent a droite du libelle. */
+  .tableau tbody td.celluleStatut {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: end;
+    column-gap: 16px;
+  }
+
+  .tableau tbody td.celluleStatut::before {
+    grid-row: span 2;
+    justify-self: start;
+  }
+
+  .celluleStatut .statutEntete {
+    align-items: flex-end;
+    max-width: 100%;
+  }
+
+  .celluleStatut .etatDeploiement {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    white-space: normal;
+  }
+
   .celluleUrl,
   .celluleStatut,
   .celluleActivite,
@@ -1365,10 +1391,6 @@
 
   .actionsEntete > button {
     flex: 1 1 auto;
-  }
-
-  .kpiGrid {
-    grid-template-columns: 1fr;
   }
 
   .barreNavigationDroite {

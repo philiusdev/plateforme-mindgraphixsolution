@@ -303,7 +303,14 @@ export function PanneauAdmins({
           {chargement ? (
             <Squelette lignes={6} colonnes={4} />
           ) : (
-            <TableauDonnees colonnes={colonnes} lignes={espaces} cleLigne={(espace) => espace.id} resume="espaces">
+            <TableauDonnees
+              colonnes={colonnes}
+              lignes={espaces}
+              cleLigne={(espace) => espace.id}
+              resume="espaces"
+              // Sur mobile, la colonne « Gestion » sortait du cadre : le seul
+              // geste de la ligne demandait un defilement horizontal.
+              carteMobile={{ titre: (espace) => espace.name, colonnes: ["etat", "gestion"] }}>
               <EtatVide
                 titre={filtres.saisie || filtres.etat ? "Aucun espace ne correspond à cette recherche." : "Aucun espace client."}>
                 {filtres.saisie || filtres.etat ? (

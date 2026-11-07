@@ -198,6 +198,29 @@ export function AdminDashboard() {
   const [retourHautVisible, setRetourHautVisible] = useState(false);
   const [progressionDefilement, setProgressionDefilement] = useState(0);
   const [enteteOmbre, setEnteteOmbre] = useState(false);
+
+  /**
+   * La feuille des sections, sur tablette et mobile.
+   *
+   * La barre basse ne montre que deux ou trois des quinze onglets : un onglet
+   * hors champ n'existait pas pour qui ne pensait pas a faire defiler la barre,
+   * et les groupes de la colonne de bureau y disparaissaient. Le bouton deplie
+   * la meme liste ARIA, groupee comme sur ordinateur, ou le bouton et le voile
+   * sont masques.
+   */
+  const [feuilleSections, setFeuilleSections] = useState(false);
+  const boutonSectionsRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!feuilleSections) return;
+    function surTouche(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setFeuilleSections(false);
+      boutonSectionsRef.current?.focus();
+    }
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [feuilleSections]);
+
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     if (typeof window === "undefined") return "dark";
     try {
@@ -1451,6 +1474,11 @@ export function AdminDashboard() {
   const ongletEnAttente = onglet !== "home" && onglet !== "billing" && !pret(onglet);
   const ongletEnEchec = ongletEnAttente && echecOnglet === onglet && !rafraichit;
   const compteurs = compteursOnglets(mesures);
+  // Le bouton de la feuille reprend la somme des compteurs : une file
+  // d'attente dans un onglet hors champ reste visible depuis la barre basse.
+  const enAttente = Object.values(compteurs);
+  const totalEnAttente = enAttente.reduce((total, compteur) => total + (compteur?.valeur ?? 0), 0);
+  const tonEnAttente = enAttente.some((compteur) => compteur?.ton === "rouge") ? "rouge" : "orange";
 
   // Chaque section peut manquer tant qu'elle n'a pas ete lue — et une reponse
   // partielle peut aussi omettre une section deja demandee. Ces replis locaux
@@ -1492,7 +1520,13 @@ export function AdminDashboard() {
       <div className="cockpit-progression" aria-hidden="true">
         <span style={{ width: `${progressionDefilement * 100}%` }} />
       </div>
-      <aside className={styles.navigationConsole} aria-label="Navigation principale du centre de contrôle">
+      {feuilleSections ? (
+        <div className={styles.voileSections} aria-hidden="true" onClick={() => setFeuilleSections(false)} />
+      ) : null}
+      <aside
+        className={styles.navigationConsole}
+        aria-label="Navigation principale du centre de contrôle"
+        data-sections-ouvertes={feuilleSections ? "true" : undefined}>
         <div className={styles.marqueConsole}>
           <Image
             src="/images/logo-mark.png"
@@ -1508,13 +1542,36 @@ export function AdminDashboard() {
             <span>Centre de contrôle</span>
           </div>
         </div>
-        <div className={styles.navigationScroll}>
+        <button
+          ref={boutonSectionsRef}
+          type="button"
+          className={styles.boutonSections}
+          aria-expanded={feuilleSections}
+          aria-controls="navigation-sections"
+          onClick={() => setFeuilleSections((ouverte) => !ouverte)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+            {feuilleSections ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+          </svg>
+          <span className="visually-hidden">
+            {feuilleSections ? "Fermer la liste des sections" : "Toutes les sections"}
+            {!feuilleSections && totalEnAttente > 0 ? `, ${totalEnAttente} en attente` : ""}
+          </span>
+          {!feuilleSections && totalEnAttente > 0 ? (
+            <span className={styles.compteurOnglet} data-ton={tonEnAttente} aria-hidden="true">
+              {totalEnAttente > 99 ? "99+" : totalEnAttente}
+            </span>
+          ) : null}
+        </button>
+        <div className={styles.navigationScroll} id="navigation-sections">
           <NavigationOnglets
             onglet={onglet}
             facturation={etatFacturation}
             role={role}
             compteurs={compteurs}
-            onChange={naviguerVersOnglet}
+            onChange={(cible) => {
+              setFeuilleSections(false);
+              naviguerVersOnglet(cible);
+            }}
           />
         </div>
         <div className={styles.piedNavigation} data-etat={enLigne ? "en-ligne" : "hors-ligne"}>

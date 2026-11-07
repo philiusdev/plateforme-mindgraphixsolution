@@ -182,7 +182,10 @@ export function NavigationOnglets({
   const boutons = useRef(new Map<Tab, HTMLButtonElement>());
 
   useEffect(() => {
-    boutons.current.get(onglet)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // `center` en ligne : avec `nearest`, l'onglet actif de la barre basse
+    // arrivait colle au bord droit et coupe. Centre puis cale par l'accroche
+    // de la barre, il reste entier.
+    boutons.current.get(onglet)?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [onglet]);
 
   function surTouche(evenement: React.KeyboardEvent<HTMLDivElement>) {
