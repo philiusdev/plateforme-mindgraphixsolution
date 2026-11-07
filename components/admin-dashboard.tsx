@@ -1201,7 +1201,7 @@ export function AdminDashboard() {
     async (site: Site, confirmation: string): Promise<boolean> => {
       const reponse = await ecrire(
         "POST",
-        { site_id: site.id, confirmation },
+        { site_id: site.id, confirmation, portee: "client" },
         SECTIONS_PAR_KIND.tenant,
         "/api/admin/sites/suppression",
       );
@@ -1209,7 +1209,7 @@ export function AdminDashboard() {
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
         reponse.rafraichie
-          ? `L’espace client « ${site.tenant?.name ?? site.name} » et ses sites ont été supprimés. Les comptes d’authentification partagés et le journal d’audit sont conservés.`
+          ? `L’espace client « ${site.tenant?.name ?? site.name} », ses sites archivés et leurs dépôts GitHub, projets et déploiements Vercel ont été supprimés. Les bases clientes, comptes d’authentification partagés et le journal d’audit sont conservés.`
           : "La suppression est terminée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.",
       );
       return true;
@@ -1229,7 +1229,7 @@ export function AdminDashboard() {
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
         reponse.rafraichie
-          ? `Le site « ${site.name} » et ses ressources non partagées ont été supprimés.`
+          ? `Le site « ${site.name} » a été supprimé. Son dépôt GitHub et ses ressources Vercel ont aussi été supprimés s’ils n’étaient pas partagés avec un autre site.`
           : "La suppression est terminée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.",
       );
       return true;
