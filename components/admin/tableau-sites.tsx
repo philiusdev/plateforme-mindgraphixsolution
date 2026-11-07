@@ -456,9 +456,9 @@ export function PanneauSites({
     const slug = site.tenant?.slug;
     if (!slug) return;
     confirmer({
-      titre: `Supprimer définitivement « ${site.tenant?.name ?? site.name} » ?`,
+      titre: `Supprimer définitivement « ${site.tenant?.name ?? site.name} » et tous ses sites ?`,
       description:
-        "Cette action supprime tous les sites archivés, leurs dépôts GitHub, projets Vercel et données gérées par la plateforme. Les bases propres aux applications clientes ne sont pas effacées automatiquement. Les comptes d’authentification partagés et le journal d’audit sont conservés. Archivez d’abord tous les sites du client.",
+        "Cette action supprime l’espace client, tous ses sites archivés et leurs données de plateforme. Les dépôts GitHub et projets Vercel sont supprimés sauf s’ils sont partagés avec un autre espace client ; dans ce cas, l’opération est refusée. Les bases propres aux applications clientes ne sont pas effacées automatiquement ; les comptes d’authentification partagés et le journal d’audit sont conservés. Archivez d’abord tous les sites du client.",
       libelleConfirmer: "Supprimer le client",
       ton: "rouge",
       saisieRequise: {

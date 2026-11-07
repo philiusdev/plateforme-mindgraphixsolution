@@ -16,6 +16,8 @@ const API_GITHUB = "https://api.github.com";
 const API_VERCEL = "https://api.vercel.com";
 const DELAI_REQUETE_MS = 8_000;
 const MAX_SITES_CLIENT = 100;
+const TAILLE_PAGE_DEPLOIEMENTS = 100;
+const MAX_DEPLOIEMENTS_PROJET = 5_000;
 
 type RessourceSite = {
   id: string;
@@ -132,6 +134,87 @@ async function supprimerProjetVercel(projectId: string, token: string): Promise<
   }
 }
 
+async function lireDeploiementsVercel(projectId: string, token: string): Promise<string[]> {
+  const identifiants = new Set<string>();
+  let curseur: number | null = null;
+  const schemaPage = z.object({
+    deployments: z.array(z.object({
+      uid: z.string().min(1),
+      projectId: z.string(),
+      deleted: z.union([z.number(), z.string().regex(/^\d+$/)]).nullable().optional(),
+    })),
+    pagination: z.object({
+      next: z.union([z.number(), z.string().regex(/^\d+$/)]).nullable().optional(),
+    }).optional(),
+  });
+
+  for (let page = 0; page < MAX_DEPLOIEMENTS_PROJET / TAILLE_PAGE_DEPLOIEMENTS; page += 1) {
+    const url = new URL(`${API_VERCEL}/v7/deployments`);
+    url.searchParams.set("projectId", projectId);
+    url.searchParams.set("limit", String(TAILLE_PAGE_DEPLOIEMENTS));
+    if (curseur !== null) url.searchParams.set("until", String(curseur));
+    const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
+    if (teamId) url.searchParams.set("teamId", teamId);
+
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error("Vercel n’a pas permis de lister les déploiements du projet.");
+    }
+
+    const resultat = schemaPage.safeParse(await response.json().catch(() => null));
+    if (!resultat.success) {
+      throw new Error("La liste des déploiements Vercel est illisible.");
+    }
+    for (const deploiement of resultat.data.deployments) {
+      if (deploiement.projectId !== projectId) {
+        throw new Error("Vercel a retourné un déploiement qui ne correspond pas au projet.");
+      }
+      const supprimeLe = typeof deploiement.deleted === "string"
+        ? Number(deploiement.deleted)
+        : deploiement.deleted;
+      if (typeof supprimeLe !== "number" || supprimeLe <= 0) {
+        identifiants.add(deploiement.uid);
+      }
+      if (identifiants.size > MAX_DEPLOIEMENTS_PROJET) {
+        throw new Error("Le projet dépasse la limite de déploiements supprimable en une seule opération.");
+      }
+    }
+
+    const curseurSuivant = resultat.data.pagination?.next;
+    const suivant = typeof curseurSuivant === "string" ? Number(curseurSuivant) : curseurSuivant;
+    if (typeof suivant !== "number" || !Number.isSafeInteger(suivant) || suivant <= 0) {
+      return [...identifiants];
+    }
+    if (curseur !== null && suivant >= curseur) {
+      throw new Error("La pagination des déploiements Vercel n’a pas avancé.");
+    }
+    curseur = suivant;
+  }
+
+  throw new Error("Le projet dépasse la limite de pages de déploiements traitable.");
+}
+
+async function supprimerDeploiementVercel(deploiementId: string, token: string): Promise<void> {
+  const url = new URL(`${API_VERCEL}/v13/deployments/${encodeURIComponent(deploiementId)}`);
+  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
+  if (teamId) url.searchParams.set("teamId", teamId);
+  const response = await fetch(url, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+  });
+  await response.body?.cancel();
+  if (!response.ok && response.status !== 404) {
+    throw new Error("Vercel n’a pas confirmé la suppression d’un déploiement.");
+  }
+}
+
 function reponseErreur(message: string, status: number) {
   return NextResponse.json({ error: message }, {
     status,
@@ -243,10 +326,17 @@ export async function POST(request: Request) {
 
     let depotExiste = false;
     let projetExiste = false;
+    let deploiements: string[] = [];
     try {
       if (depot) depotExiste = await lireDepotGitHub(depot, tokenGitHub!);
       if (cible.vercel_project_id && !projetPartage) {
         projetExiste = await lireProjetVercel(cible.vercel_project_id, tokenVercel!);
+        if (projetExiste) {
+          deploiements = await lireDeploiementsVercel(cible.vercel_project_id, tokenVercel!);
+        }
+      }
+      for (const deploiementId of deploiements) {
+        await supprimerDeploiementVercel(deploiementId, tokenVercel!);
       }
       if (projetExiste) await supprimerProjetVercel(cible.vercel_project_id!, tokenVercel!);
       if (depotExiste && depot) await supprimerDepotGitHub(depot, tokenGitHub!);
@@ -286,6 +376,7 @@ export async function POST(request: Request) {
         projet_vercel_supprime: projetExiste && !projetPartage,
         depot_github_partage_conserve: depotPartage,
         projet_vercel_partage_conserve: projetPartage,
+        deploiements_vercel_supprimes: deploiements.length,
         donnees_authentification_partagees_conservees: true,
       },
     });
@@ -293,6 +384,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       site_supprime: true,
+      deploiements_vercel_supprimes: deploiements.length,
       ressources_partagees: { github: depotPartage, vercel: projetPartage },
     }, { headers: { "cache-control": "no-store, private" } });
   }
@@ -343,11 +435,9 @@ export async function POST(request: Request) {
       409,
     );
   }
-  const projets = sites.flatMap((site) =>
-    site.vercel_project_id
-      ? [{ site_id: site.id, project_id: site.vercel_project_id }]
-      : [],
-  );
+  const projets = [...new Set(sites.flatMap((site) =>
+    site.vercel_project_id ? [site.vercel_project_id] : [],
+  ))].map((project_id) => ({ project_id }));
   const depotsUniques = [...new Set(depots.map(({ depot }) => `${depot.owner}/${depot.repo}`))];
   if (depotsUniques.length > 0) {
     const { data: depotPartage, error: erreurDepotPartage } = await admin
@@ -390,12 +480,20 @@ export async function POST(request: Request) {
 
   const depotsExistants: typeof depots = [];
   const projetsExistants: typeof projets = [];
+  const deploiementsExistants: { project_id: string; deployment_id: string }[] = [];
   try {
     for (const entree of depots) {
       if (await lireDepotGitHub(entree.depot, tokenGitHub!)) depotsExistants.push(entree);
     }
     for (const entree of projets) {
-      if (await lireProjetVercel(entree.project_id, tokenVercel!)) projetsExistants.push(entree);
+      if (await lireProjetVercel(entree.project_id, tokenVercel!)) {
+        projetsExistants.push(entree);
+        const deploiements = await lireDeploiementsVercel(entree.project_id, tokenVercel!);
+        deploiementsExistants.push(...deploiements.map((deployment_id) => ({
+          project_id: entree.project_id,
+          deployment_id,
+        })));
+      }
     }
   } catch (error) {
     console.error("[mgs-admin-suppression] Vérification externe impossible.", error);
@@ -406,6 +504,9 @@ export async function POST(request: Request) {
   }
 
   try {
+    for (const entree of deploiementsExistants) {
+      await supprimerDeploiementVercel(entree.deployment_id, tokenVercel!);
+    }
     for (const entree of projetsExistants) {
       await supprimerProjetVercel(entree.project_id, tokenVercel!);
     }
@@ -445,11 +546,18 @@ export async function POST(request: Request) {
     detail: {
       depots_github_supprimes: depotsExistants.map(({ depot }) => `${depot.owner}/${depot.repo}`),
       projets_vercel_supprimes: projetsExistants.map(({ project_id }) => project_id),
+      deploiements_vercel_supprimes: deploiementsExistants.length,
       identites_auth_conservees: true,
     },
   });
 
-  return NextResponse.json({ ok: true, sites_supprimes: sites.length }, {
+  return NextResponse.json({
+    ok: true,
+    sites_supprimes: sites.length,
+    depots_github_supprimes: depotsExistants.length,
+    projets_vercel_supprimes: projetsExistants.length,
+    deploiements_vercel_supprimes: deploiementsExistants.length,
+  }, {
     headers: { "cache-control": "no-store, private" },
   });
 }
