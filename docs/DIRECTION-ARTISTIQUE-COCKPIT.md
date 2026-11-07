@@ -50,6 +50,14 @@ Le cyan ne remplace pas l'orange : il porte l'état et la mesure. L'orange reste
 la couleur d'action et d'identité. Cette séparation évite qu'un simple filet
 cyan se lise comme un bouton.
 
+Les micro-libellés ont deux registres. Le surtitre qui nomme une page ou un
+panneau porte l'accent dans sa variante vive (`--hud-cyan-vif`), parce que
+l'accent de base n'atteint pas 4,5:1 sur le fond noir à 10,5 px. Les libellés de
+rangement — groupes de navigation, libellés d'indicateurs, en-têtes de tableau,
+libellés de filtre et de champ — restent neutres (`--muted`, `--ink-doux`) :
+répétés partout, ils couvraient l'écran d'orange et retiraient à l'accent sa
+valeur de signal.
+
 Les jetons sont définis deux fois, pour le thème sombre et pour le thème clair
 (`[data-theme="light"]`). En thème clair, le cyan est assombri
 (`#0e7490`) et les décors (étoiles, halos) sont neutralisés ou atténués.
@@ -93,7 +101,10 @@ suivante.
 
 ## 4. Télémétrie réelle
 
-La bande de télémétrie de l'en-tête n'affiche que des valeurs réelles :
+La bande de télémétrie vit dans la barre d'état, à côté de l'heure de dernière
+lecture : dans le bandeau, elle disputait la place au fil d'Ariane et à la
+recherche, et repoussait les outils de compte sur une seconde ligne. Elle
+n'affiche que des valeurs réelles :
 
 | Champ | Source |
 | --- | --- |
@@ -151,12 +162,12 @@ partagent les jetons et les classes de la console.
 | Composant | Traitement |
 | --- | --- |
 | Panneaux et cartes | peau technique commune, liseré supérieur, fond teinté |
-| KPI | chiffre en mono, unité discrète, lueur courte au survol |
-| Tableaux | en-têtes en mono, chiffres alignés, ligne active avec filet cyan |
-| Formulaires | champs instrumentés, focus cyan, labels en petites capitales |
+| KPI | chiffre en mono, libellé neutre sur une ligne, lueur courte au survol |
+| Tableaux | en-têtes neutres en mono, chiffres alignés, ligne active avec filet cyan ; la colonne d'actions des sites reste collée au bord droit quand le tableau défile |
+| Formulaires | champs instrumentés, focus cyan, labels en petites capitales à l'encre douce ; les filtres d'état ont la hauteur du champ de recherche voisin |
 | Contrôles natifs | cases, radios, curseurs et fichiers gardent leur apparence système |
-| Boutons | gestes nets, lueur courte, jamais de texte en couleur faible |
-| Badges et pastilles | couleur + libellé, jamais la couleur seule |
+| Boutons | gestes nets, lueur courte, jamais de texte en couleur faible ; un lien d'action (`.text-button`) reste en texte courant souligné |
+| Badges et pastilles | couleur + libellé, jamais la couleur seule ; fond à peine teinté, ton porté par le texte et le filet, largeur du libellé |
 | Notifications et toasts | glissement court, région live conservée |
 | États vides | message utile, pas un simple blanc |
 | Dialogues et tiroirs | verre de cockpit, voile flouté, liseré supérieur |

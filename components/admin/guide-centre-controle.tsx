@@ -2,20 +2,12 @@
 
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
+import { LIBELLES_ROLES } from "./affichage";
 import { EnTeteConsole, PanneauConsole } from "./console-ui";
 import type { Tab } from "./contrat";
 import styles from "./guide-centre-controle.module.css";
 
 type Destination = { id: Tab; label: string; group: string };
-
-const LIBELLES_ROLES: Record<NiveauAdministration, string> = {
-  owner: "Propriétaire",
-  administrator: "Administrateur",
-  support: "Support",
-  developer: "Développeur",
-  accounting: "Comptabilité",
-  read_only: "Lecture seule",
-};
 
 const ETAPES = [
   {

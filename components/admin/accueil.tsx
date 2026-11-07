@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Badge,
@@ -15,7 +15,7 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import styles from "./accueil.module.css";
 import type { Facturation } from "../admin-billing";
-import { nombre } from "./affichage";
+import { compter, nombre } from "./affichage";
 import { mesuresIncompletes } from "./bandeau-mesures";
 import { SantePlateforme } from "./sante-plateforme";
 import {
@@ -100,9 +100,11 @@ export function AccueilConsole({
   facturation,
   facturationLue,
   actualisation,
+  derniereLecture,
   onNaviguer,
   onReessayer,
   onFiltrerSites,
+  onOuvrirSupport,
   onExporterRapport,
 }: {
   destinations: { id: Tab; label: string; group: string }[];
@@ -111,9 +113,20 @@ export function AccueilConsole({
   facturation: Facturation | null | undefined;
   facturationLue: boolean;
   actualisation: boolean;
+  /**
+   * L'heure de la derniere lecture reussie, tenue par la console.
+   *
+   * L'accueil la deduisait de la fin de SA lecture : remonte apres un passage
+   * par un autre onglet, il n'en voyait aucune — ses sections etaient deja
+   * lues — et affichait « En cours » indefiniment. La console est seule a
+   * savoir quand la plateforme a ete relue.
+   */
+  derniereLecture: string | null;
   onNaviguer: (tab: Tab) => void;
   onReessayer: () => void;
   onFiltrerSites?: (etat: string) => void;
+  /** Ouvre le support directement sur la file nommee. */
+  onOuvrirSupport?: (vue: "demandes" | "tickets") => void;
   onExporterRapport?: () => void;
 }) {
   const voirClients = roleAutorisePermission(role, "clients.view");
@@ -126,15 +139,6 @@ export function AccueilConsole({
   const [entrees, setEntrees] = useState<EntreeJournal[] | null>(null);
   const [erreurJournal, setErreurJournal] = useState(false);
   const [nouvelEssai, setNouvelEssai] = useState(0);
-  const [derniereActualisation, setDerniereActualisation] = useState<Date | null>(null);
-  const chargementPrecedent = useRef(actualisation);
-
-  useEffect(() => {
-    if (chargementPrecedent.current && !actualisation) {
-      setDerniereActualisation(new Date());
-    }
-    chargementPrecedent.current = actualisation;
-  }, [actualisation]);
 
   useEffect(() => {
     if (!voirJournal) return;
@@ -178,11 +182,10 @@ export function AccueilConsole({
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
-  const impayesLibelle = facturationLue
-    ? facturation?.disponible
-      ? nombre(facturesImpayees)
-      : "Non configuré"
-    : "—";
+  // La valeur d'un indicateur est un nombre : « Non configuré » ecrit au corps
+  // du chiffre debordait sur deux lignes et se lisait comme une alerte. L'etat
+  // de la facturation passe dans la note, sous un « — ».
+  const facturationAbsente = facturationLue && !facturation?.disponible;
 
   const mesuresDisponibles = mesures !== null &&
     (!voirSites || sitesInjoignables !== null) &&
@@ -194,9 +197,9 @@ export function AccueilConsole({
   const resumePlateforme = !mesuresDisponibles
     ? "Les mesures de la plateforme ne sont pas encore disponibles."
     : sitesInjoignables !== null && sitesInjoignables > 0
-      ? `${nombre(sitesInjoignables)} site(s) injoignable(s) à examiner.`
+      ? `${compter(sitesInjoignables, "site injoignable", "sites injoignables")} à examiner.`
       : voirSupport && ((ticketsOuverts ?? 0) > 0 || (demandesOuvertes ?? 0) > 0)
-        ? `Les sites répondent. ${nombre(demandesOuvertes)} demande(s) et ${nombre(ticketsOuverts)} ticket(s) restent ouverts.`
+        ? `Les sites répondent. ${compter(demandesOuvertes, "demande", "demandes")} et ${compter(ticketsOuverts, "ticket", "tickets")} restent ouverts.`
         : voirSites
           ? "Tous les sites mesurés répondent."
           : "Aucune alerte mesurée pour le moment.";
@@ -217,9 +220,16 @@ export function AccueilConsole({
       id: "sites-injoignables",
       ton: "rouge",
       icone: "alerte",
-      texte: `${nombre(sitesInjoignables)} site(s) injoignable(s)`,
-      detail: "Une adresse ne répond plus au dernier test.",
-      action: { libelle: "Examiner les sites", onClick: () => onNaviguer("sites") },
+      texte: compter(sitesInjoignables, "site injoignable", "sites injoignables"),
+      detail: sitesInjoignables > 1
+        ? "Ces adresses ne répondent plus au dernier test."
+        : "Une adresse ne répond plus au dernier test.",
+      // La liste s'ouvre deja filtree : l'operateur arrive sur les sites a
+      // examiner, pas sur la premiere page de tous les sites.
+      action: {
+        libelle: "Examiner les sites",
+        onClick: () => (onFiltrerSites ? onFiltrerSites("injoignable") : onNaviguer("sites")),
+      },
     });
   }
   if (voirSites && sitesInactifs !== null && sitesInactifs > 0) {
@@ -227,7 +237,7 @@ export function AccueilConsole({
       id: "sites-sans-visite",
       ton: "orange",
       icone: "horloge",
-      texte: `${nombre(sitesInactifs)} site(s) sans visite récente`,
+      texte: `${compter(sitesInactifs, "site", "sites")} sans visite récente`,
       detail: "Les sites répondent, mais aucun appel récent n’a été enregistré.",
       action: {
         libelle: "Voir ces sites",
@@ -250,9 +260,12 @@ export function AccueilConsole({
       id: "tickets-ouverts",
       ton: "orange",
       icone: "ticket",
-      texte: `${nombre(ticketsOuverts)} ticket(s) ouvert(s)`,
+      texte: compter(ticketsOuverts, "ticket ouvert", "tickets ouverts"),
       detail: "Des demandes attendent une première réponse.",
-      action: { libelle: "Ouvrir les tickets", onClick: () => onNaviguer("support") },
+      action: {
+        libelle: "Ouvrir les tickets",
+        onClick: () => (onOuvrirSupport ? onOuvrirSupport("tickets") : onNaviguer("support")),
+      },
     });
   }
   if (voirSupport && demandesOuvertes !== null && demandesOuvertes > 0) {
@@ -260,9 +273,12 @@ export function AccueilConsole({
       id: "demandes-ouvertes",
       ton: "bleu",
       icone: "agence",
-      texte: `${nombre(demandesOuvertes)} demande(s) commerciale(s)`,
+      texte: compter(demandesOuvertes, "demande commerciale", "demandes commerciales"),
       detail: "Des prospects attendent un suivi.",
-      action: { libelle: "Voir les demandes", onClick: () => onNaviguer("support") },
+      action: {
+        libelle: "Voir les demandes",
+        onClick: () => (onOuvrirSupport ? onOuvrirSupport("demandes") : onNaviguer("support")),
+      },
     });
   }
   if (voirFacturation && !facturationLue) {
@@ -289,16 +305,15 @@ export function AccueilConsole({
       id: "factures-impayees",
       ton: "orange",
       icone: "facture",
-      texte: `${nombre(facturesImpayees)} facture(s) impayée(s)`,
+      texte: compter(facturesImpayees, "facture impayée", "factures impayées"),
       detail: "Un règlement ou une relance est attendu.",
       action: { libelle: "Ouvrir la facturation", onClick: () => onNaviguer("billing") },
     });
   }
 
-  const heureActualisation = derniereActualisation?.toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const heureActualisation = derniereLecture
+    ? new Date(derniereLecture).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+    : null;
 
   return (
     <section className={`${classesConsole.conteneur} ${styles.accueil}`} aria-label="Vue d’ensemble">
@@ -343,7 +358,7 @@ export function AccueilConsole({
           </div>
           <div>
             <dt>File d’attention</dt>
-            <dd>{nombre(lignesTraitement.length)} point(s)</dd>
+            <dd>{compter(lignesTraitement.length, "point", "points")}</dd>
           </div>
           <div>
             <dt>Dernière lecture</dt>
@@ -375,7 +390,7 @@ export function AccueilConsole({
             ton={sitesEnService !== null && sitesEnService > 0 ? "vert" : "neutre"}
             libelle="Sites en service"
             valeur={nombre(sitesEnService)}
-            note={sitesTotal !== null ? `sur ${nombre(sitesTotal)} site(s) suivis` : "au dernier test"}
+            note={sitesTotal !== null ? `sur ${compter(sitesTotal, "site suivi", "sites suivis")}` : "au dernier test"}
           />
         ) : null}
         {voirSites ? (
@@ -419,11 +434,15 @@ export function AccueilConsole({
                   : "vert"
             }
             libelle="Factures impayées"
-            valeur={impayesLibelle}
+            valeur={nombre(facturesImpayees)}
             note={
-              facturesImpayees === null
-                ? "mesure indisponible"
-                : "règlements en attente"
+              facturationAbsente
+                ? "facturation non configurée"
+                : !facturationLue
+                  ? "lecture en cours"
+                  : facturesImpayees === null
+                    ? "mesure indisponible"
+                    : "règlements en attente"
             }
           />
         ) : null}
@@ -585,7 +604,7 @@ export function AccueilConsole({
               </span>
               <span className={styles.texteRaccourci}>
                 <strong>File support</strong>
-                <small>{nombre(ticketsOuverts)} ticket(s) en attente</small>
+                <small>{compter(ticketsOuverts, "ticket en attente", "tickets en attente")}</small>
               </span>
               <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
             </button>
@@ -597,7 +616,11 @@ export function AccueilConsole({
               </span>
               <span className={styles.texteRaccourci}>
                 <strong>Facturation</strong>
-                <small>{impayesLibelle} impayé(s)</small>
+                <small>
+                  {facturationAbsente
+                    ? "Non configurée"
+                    : compter(facturesImpayees, "facture impayée", "factures impayées")}
+                </small>
               </span>
               <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
             </button>

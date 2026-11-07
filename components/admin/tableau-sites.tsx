@@ -951,7 +951,11 @@ export function PanneauSites({
                                 )}
                                 <div className={styles.domaineMeta}>
                                   {badgeExpirationDomaine(site.domain_expires_at)}
-                                  <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
+                                  {/* Sans echeance, la pastille dit deja « Non renseignee » :
+                                      la date vide la repetait a cote. */}
+                                  {site.domain_expires_at ? (
+                                    <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
+                                  ) : null}
                                 </div>
                               </div>
                             ) : (

@@ -456,7 +456,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 10px 16px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--carte-border);
   background: color-mix(in srgb, var(--surface-2) 72%, var(--carte));
   color: var(--muted);
@@ -468,7 +468,7 @@
 }
 
 .tableau tbody td {
-  padding: 14px 16px;
+  padding: 14px 12px;
   border-bottom: 1px solid var(--line);
   color: var(--ink-doux);
   font-size: 12.5px;
@@ -488,9 +488,12 @@
   border-bottom: 0;
 }
 
+/* La colonne prend la largeur de ses trois boutons, pas une reserve fixe :
+   les 270 px d'origine poussaient la colonne « Version » hors du cadre. */
 .colActions {
-  width: 270px;
+  width: 1%;
   text-align: right;
+  white-space: nowrap;
 }
 
 .thTri {
@@ -783,8 +786,26 @@
 
 /* ---------- Cellule Actions ---------- */
 
+/* La colonne d'actions reste collee au bord droit : le tableau defile
+   horizontalement des que l'URL est longue, et le menu « Options » sortait
+   alors de l'ecran sans que rien n'indique qu'il fallait defiler pour
+   l'atteindre. Le fond opaque empeche les colonnes de passer en transparence. */
+.colActions,
 .celluleActions {
-  position: relative;
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--carte);
+  box-shadow: -14px 0 14px -14px color-mix(in srgb, var(--fond) 90%, transparent);
+}
+
+.tableau thead th.colActions {
+  z-index: 2;
+  background: color-mix(in srgb, var(--surface-2) 72%, var(--carte));
+}
+
+.tableau tbody tr:hover .celluleActions {
+  background: color-mix(in srgb, var(--surface-2) 58%, var(--carte));
 }
 
 .actionsGroupe {
@@ -1340,6 +1361,15 @@
   .colActions {
     width: auto;
     text-align: left;
+  }
+
+  /* En cartes, il n'y a plus de defilement horizontal a compenser. */
+  .colActions,
+  .celluleActions,
+  .tableau tbody tr:hover .celluleActions {
+    position: static;
+    background: transparent;
+    box-shadow: none;
   }
 }
 

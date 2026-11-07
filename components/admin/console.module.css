@@ -372,6 +372,26 @@
   text-transform: uppercase;
 }
 
+/* Le filtre d'etat a la hauteur et le filet du champ de recherche voisin :
+   sans cette regle, il gardait la taille du controle natif et se lisait comme
+   un element etranger a la barre. */
+.groupeFiltre select {
+  min-width: 160px;
+  min-height: 38px;
+  padding: 0 32px 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background-color: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.groupeFiltre select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
 /* ---------- Cartes ---------- */
 
 .grilleCartes {
