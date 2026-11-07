@@ -160,10 +160,18 @@
   gap: 12px;
 }
 
+/* Le nombre d'indicateurs depend du role (un a cinq). Une grille `auto-fit`
+   laissait une carte orpheline et un trou sur la derniere rangee des qu'ils
+   ne tenaient plus sur une ligne : en rangee flexible, la derniere rangee se
+   partage la largeur. */
 .kpiGridAuto {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.kpiGridAuto > * {
+  flex: 1 1 180px;
 }
 
 .kpiCard {
@@ -504,8 +512,13 @@
   }
 
   .kpiGridAuto {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .kpiGridAuto > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .kpiCard {

@@ -39,6 +39,7 @@
  * le composant remplit ce qu'il recoit. */
 .barreRecherche {
   display: flex;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -1059,12 +1060,14 @@
   }
 
   .filAriane {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
   }
 
+  /* Sur tablette, la recherche reste sur la ligne du titre : elle y a la
+     place, et la renvoyer seule sur une seconde ligne coutait une rangee
+     entiere au-dessus du contenu. Elle ne passe dessous qu'a 640 px. */
   .topbarRecherche {
-    order: 3;
-    flex: 1 1 100%;
+    flex: 1 1 220px;
     max-width: none;
     margin: 0;
   }
@@ -1079,6 +1082,13 @@
 
   .etatActualisation {
     white-space: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbarRecherche {
+    order: 3;
+    flex: 1 1 100%;
   }
 }
 
@@ -1119,14 +1129,10 @@
     font-size: 10.5px;
   }
 
-  .groupeAuto {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
+  /* La bascule garde sa largeur : etiree sur toute la ligne, elle se lisait
+     comme l'action principale de l'ecran alors qu'elle n'est qu'un reglage. */
   .groupeAuto > :global(.button-secondary) {
-    flex: 1 1 auto;
-    min-width: 0;
+    min-width: 96px;
     justify-content: center;
   }
 
@@ -1879,6 +1885,132 @@
     height: 16px;
     padding: 0 5px;
     font-size: 10px;
+  }
+}
+
+/* ==========================================================================
+ * Feuille des sections : la barre basse se deplie en liste groupee
+ * ========================================================================== */
+
+/* Sur ordinateur la colonne montre deja toutes les sections : le bouton et le
+   voile n'existent qu'avec la barre basse. */
+.boutonSections,
+.voileSections {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .navigationConsole {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .navigationScroll {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .boutonSections {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--line-fort);
+    border-radius: var(--rayon);
+    background: var(--surface-2);
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .boutonSections svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 1.8;
+  }
+
+  .boutonSections:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .boutonSections[aria-expanded="true"] {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .boutonSections .compteurOnglet {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+  }
+
+  .voileSections {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: block;
+    background: color-mix(in srgb, var(--voile) 72%, transparent);
+  }
+
+  /* Ouverte, la barre devient une feuille : la liste au-dessus, le bouton
+     reste en bas a gauche, sous le pouce, a la place ou il a ete touche. */
+  .navigationConsole[data-sections-ouvertes="true"] {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+    max-height: min(80dvh, 680px);
+    padding-top: 14px;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .navigationConsole[data-sections-ouvertes="true"] .boutonSections {
+    align-self: flex-start;
+  }
+
+  .navigationConsole[data-sections-ouvertes="true"] .navigationScroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .navigationConsole[data-sections-ouvertes="true"] :global(.tabs) {
+    flex-direction: column;
+    gap: 12px;
+    overflow-x: visible;
+    scroll-snap-type: none;
+  }
+
+  .navigationConsole[data-sections-ouvertes="true"] .groupeOnglets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .navigationConsole[data-sections-ouvertes="true"] .libelleGroupeOnglets {
+    display: block;
+    grid-column: 1 / -1;
+    padding: 0 4px 2px;
+  }
+
+  .navigationConsole[data-sections-ouvertes="true"] :global(.tabs button) {
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .navigationConsole[data-sections-ouvertes="true"] .libelleOnglet {
+    flex: 1 1 auto;
+    white-space: normal;
   }
 }
 
