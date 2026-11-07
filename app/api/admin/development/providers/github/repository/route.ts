@@ -4,6 +4,11 @@ import { z } from "zod";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { lireIdentifiantsGithubPourDepot } from "@/lib/admin-provider-connections";
+import {
+  consommerLimiteFournisseur,
+  reponseLimiteFournisseur,
+  reponseLimiteFournisseurIndisponible,
+} from "@/lib/admin-provider-rate-limit";
 
 const parametres = z.object({
   repository: z.string().trim().min(3).max(201).regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
@@ -173,6 +178,14 @@ export async function GET(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de dépôt GitHub invalide." }, { status: 400 });
   }
+
+  const limite = await consommerLimiteFournisseur(
+    "provider_repository",
+    request,
+    authorization.email,
+  );
+  if (limite === "limitee") return reponseLimiteFournisseur();
+  if (limite === "indisponible") return reponseLimiteFournisseurIndisponible();
 
   let connexion: Awaited<ReturnType<typeof lireIdentifiantsGithubPourDepot>>;
   try {

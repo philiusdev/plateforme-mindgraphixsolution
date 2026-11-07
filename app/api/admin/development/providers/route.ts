@@ -5,6 +5,11 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import {
+  consommerLimiteFournisseur,
+  reponseLimiteFournisseur,
+  reponseLimiteFournisseurIndisponible,
+} from "@/lib/admin-provider-rate-limit";
+import {
   lireConnexionsFournisseur,
   type IdentifiantsFournisseur,
 } from "@/lib/admin-provider-connections";
@@ -329,6 +334,19 @@ export async function GET(request: Request) {
 
   const githubAutorise = roleAutorisePermission(authorization.role, "github.view");
   const vercelAutorise = roleAutorisePermission(authorization.role, "vercel.view");
+  if (
+    (parsed.data.provider !== "vercel" && githubAutorise) ||
+    (parsed.data.provider !== "github" && vercelAutorise)
+  ) {
+    const limite = await consommerLimiteFournisseur(
+      "provider_inventory",
+      request,
+      authorization.email,
+    );
+    if (limite === "limitee") return reponseLimiteFournisseur();
+    if (limite === "indisponible") return reponseLimiteFournisseurIndisponible();
+  }
+
   const github = {
     allowed: githubAutorise,
     configured: false,

@@ -4,6 +4,11 @@ import { z } from "zod";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { lireIdentifiantsVercelPourProjet } from "@/lib/admin-provider-connections";
+import {
+  consommerLimiteFournisseur,
+  reponseLimiteFournisseur,
+  reponseLimiteFournisseurIndisponible,
+} from "@/lib/admin-provider-rate-limit";
 
 const parametres = z.object({
   project_id: z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/),
@@ -128,6 +133,14 @@ export async function GET(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de projet Vercel invalide." }, { status: 400 });
   }
+
+  const limite = await consommerLimiteFournisseur(
+    "provider_deployments",
+    request,
+    authorization.email,
+  );
+  if (limite === "limitee") return reponseLimiteFournisseur();
+  if (limite === "indisponible") return reponseLimiteFournisseurIndisponible();
 
   let connexion: Awaited<ReturnType<typeof lireIdentifiantsVercelPourProjet>>;
   try {

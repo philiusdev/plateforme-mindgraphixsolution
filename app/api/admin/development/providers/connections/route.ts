@@ -8,9 +8,15 @@ import {
   type ModeFournisseurAdmin,
 } from "@/lib/admin-provider-connections";
 import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
+import { journaliserAction } from "@/lib/admin-journal";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import {
+  consommerLimiteFournisseur,
+  reponseLimiteFournisseur,
+  reponseLimiteFournisseurIndisponible,
+} from "@/lib/admin-provider-rate-limit";
 
 const schemaJeton = z.object({
   provider: z.enum(["github", "vercel"]),
@@ -24,6 +30,7 @@ const schemaSuppression = z.object({
 const schemaMode = z.object({
   mode: z.enum(["individual", "centralized"]),
 }).strict();
+const LIMITE_CORPS_REQUETE = 8_192;
 
 type ConnexionAffichable = {
   id: string;
@@ -33,6 +40,48 @@ type ConnexionAffichable = {
   team_id: string | null;
   created_at: string;
 };
+
+async function lireCorpsLimite(request: Request): Promise<unknown | null> {
+  const annonce = Number(request.headers.get("content-length"));
+  if (Number.isFinite(annonce) && annonce > LIMITE_CORPS_REQUETE) {
+    await request.body?.cancel();
+    return null;
+  }
+
+  const lecteur = request.body?.getReader();
+  if (!lecteur) return null;
+  const decodeur = new TextDecoder("utf-8", { fatal: true });
+  let contenu = "";
+  let taille = 0;
+  try {
+    while (true) {
+      const { done, value } = await lecteur.read();
+      if (done) break;
+      taille += value.byteLength;
+      if (taille > LIMITE_CORPS_REQUETE) {
+        await lecteur.cancel();
+        return null;
+      }
+      contenu += decodeur.decode(value, { stream: true });
+    }
+    contenu += decodeur.decode();
+    return JSON.parse(contenu) as unknown;
+  } catch {
+    await lecteur.cancel().catch(() => undefined);
+    return null;
+  }
+}
+
+async function verifierLimiteMutation(request: Request, email: string): Promise<NextResponse | null> {
+  const limite = await consommerLimiteFournisseur(
+    "provider_connection_mutation",
+    request,
+    email,
+  );
+  if (limite === "limitee") return reponseLimiteFournisseur();
+  if (limite === "indisponible") return reponseLimiteFournisseurIndisponible();
+  return null;
+}
 
 function peutGerer(role: Parameters<typeof roleAutorisePermission>[0], provider: FournisseurAdmin): boolean {
   return roleAutorisePermission(role, provider === "github" ? "github.manage" : "vercel.deploy");
@@ -138,14 +187,25 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Seul le propriétaire peut modifier le mode global des comptes." }, { status: 403 });
   }
 
-  const parsed = schemaMode.safeParse(await request.json().catch(() => null));
+  const parsed = schemaMode.safeParse(await lireCorpsLimite(request));
   if (!parsed.success) {
     return NextResponse.json({ error: "Le mode des comptes fournisseurs est invalide." }, { status: 400 });
   }
   const confirmation = await exigerCodePersonnel(request, authorization.email);
   if (confirmation) return confirmation;
+  const reponseLimite = await verifierLimiteMutation(request, authorization.email);
+  if (reponseLimite) return reponseLimite;
 
   const admin = getAdminClient();
+  const { data: modePrecedent, error: erreurModePrecedent } = await admin
+    .from("admin_provider_settings")
+    .select("mode")
+    .eq("id", "global")
+    .maybeSingle();
+  if (erreurModePrecedent || !modePrecedent) {
+    console.error("[mgs-provider-connections] Mode global avant modification illisible.", erreurModePrecedent?.code);
+    return NextResponse.json({ error: "Le mode global des comptes ne peut pas être vérifié." }, { status: 503 });
+  }
   let emailCentral: string | null = null;
   if (parsed.data.mode === "centralized") {
     const { data: comptes, error } = await admin
@@ -177,6 +237,13 @@ export async function PATCH(request: Request) {
     console.error("[mgs-provider-connections] Enregistrement du mode global impossible.", error.code);
     return NextResponse.json({ error: "Le mode global des comptes n’a pas pu être enregistré." }, { status: 503 });
   }
+  await journaliserAction(admin, authorization.email, {
+    action: "mode_comptes_fournisseurs_modifie",
+    cible: "admin_provider_settings",
+    cible_id: "global",
+    avant: { mode: modePrecedent.mode },
+    apres: { mode: parsed.data.mode },
+  });
   return NextResponse.json(
     { ok: true, mode: parsed.data.mode },
     { headers: { "Cache-Control": "no-store, private" } },
@@ -187,7 +254,7 @@ export async function POST(request: Request) {
   const authorization = await requirePlatformPermission(request, "development.view");
   if ("response" in authorization) return authorization.response;
 
-  const parsed = schemaJeton.safeParse(await request.json().catch(() => null));
+  const parsed = schemaJeton.safeParse(await lireCorpsLimite(request));
   if (!parsed.success) {
     return NextResponse.json({ error: "Les informations du compte fournisseur sont invalides." }, { status: 400 });
   }
@@ -196,6 +263,9 @@ export async function POST(request: Request) {
   }
   const confirmation = await exigerCodePersonnel(request, authorization.email);
   if (confirmation) return confirmation;
+
+  const reponseLimite = await verifierLimiteMutation(request, authorization.email);
+  if (reponseLimite) return reponseLimite;
 
   if (!process.env.MGS_PROVIDER_ENCRYPTION_KEY?.trim()) {
     return NextResponse.json({ error: "Le chiffrement des connexions fournisseurs n’est pas configuré côté serveur." }, { status: 503 });
@@ -285,6 +355,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "La connexion fournisseur n’a pas pu être enregistrée." }, { status: 503 });
   }
 
+  await journaliserAction(admin, authorization.email, {
+    action: existante ? "connexion_fournisseur_actualisee" : "connexion_fournisseur_creee",
+    cible: "admin_provider_connections",
+    cible_id: enregistree.id,
+    avant: existante ? { account_name: existante.account_name } : null,
+    apres: { provider: parsed.data.provider, account_name: compte },
+  });
+
   if (parsed.data.provider === "github") {
     const { data: sites, error: erreurSites } = await admin
       .from("sites")
@@ -325,7 +403,7 @@ export async function DELETE(request: Request) {
   const authorization = await requirePlatformPermission(request, "development.view");
   if ("response" in authorization) return authorization.response;
 
-  const parsed = schemaSuppression.safeParse(await request.json().catch(() => null));
+  const parsed = schemaSuppression.safeParse(await lireCorpsLimite(request));
   if (!parsed.success) {
     return NextResponse.json({ error: "Fournisseur invalide." }, { status: 400 });
   }
@@ -335,10 +413,13 @@ export async function DELETE(request: Request) {
   const confirmation = await exigerCodePersonnel(request, authorization.email);
   if (confirmation) return confirmation;
 
+  const reponseLimite = await verifierLimiteMutation(request, authorization.email);
+  if (reponseLimite) return reponseLimite;
+
   const admin = getAdminClient();
   const { data: connexion, error: erreurLecture } = await admin
     .from("admin_provider_connections")
-    .select("id")
+    .select("id,account_name")
     .eq("admin_email", authorization.email)
     .eq("provider", parsed.data.provider)
     .maybeSingle();
@@ -390,5 +471,12 @@ export async function DELETE(request: Request) {
     console.error("[mgs-provider-connections] Déconnexion impossible.", error.code);
     return NextResponse.json({ error: "La connexion fournisseur n’a pas pu être supprimée." }, { status: 503 });
   }
+  await journaliserAction(admin, authorization.email, {
+    action: "connexion_fournisseur_supprimee",
+    cible: "admin_provider_connections",
+    cible_id: connexion.id,
+    avant: { provider: parsed.data.provider, account_name: connexion.account_name },
+    apres: null,
+  });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
 }

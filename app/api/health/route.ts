@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202611070001_connexions_fournisseurs_admin.sql
+ * Derniere migration du depot : 202611070002_limiter_acces_fournisseurs_admin.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611070001";
+const DERNIERE_MIGRATION_ATTENDUE = "202611070002";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -105,12 +105,12 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611070001";
  * indisponibles et les routes de depot ne peuvent pas choisir leur compte.
  * `admin_provider_settings` contient le mode de provisionnement global.
  * Console d'administration (202611010001). `admin_auth_rate_limit_events` porte
- * le compteur d'essais de connexion. Son absence ne casse pas la connexion —
- * les routes continuent volontairement en cas de panne du compteur — mais elle
- * retire la seule limite qui appartienne a la console plutot qu'au prestataire.
+ * le compteur d'essais de connexion et `admin_provider_rate_limit_events`
+ * limite les appels cote fournisseur. Ces compteurs sont fail-closed : leur
+ * absence bloque les routes protegees.
  * `admin_security_phrases` contient les empreintes des codes personnels
  * exigés par les actions sensibles.
- *   admin_auth_rate_limit_events
+ *   admin_auth_rate_limit_events, admin_provider_rate_limit_events
  */
 const TABLE_SANTE = [
   "tenants",
@@ -134,6 +134,7 @@ const TABLE_SANTE = [
   "api_request_log",
   "admin_audit_log",
   "admin_auth_rate_limit_events",
+  "admin_provider_rate_limit_events",
   "admin_provider_connections",
   "admin_provider_settings",
   "admin_security_phrases",
