@@ -29,8 +29,9 @@ test("les vues de tableau utilisent le squelette et le premier chargement la mar
   assert.match(styles, /\.ui-chargement-orbite\s*\{[^}]*animation:\s*ui-chargement-rotation/s);
   assert.match(styles, /@keyframes ui-chargement-rotation/);
   const cockpit = await lire("../app/cockpit-design.css");
-  assert.match(cockpit, /\.ui-chargement\s*\{[\s\S]*?--primary:\s*#ff7900/);
-  assert.match(cockpit, /\.ui-chargement--plein\s*\{[^}]*background:\s*#050505/s);
+  assert.match(cockpit, /\.ui-chargement--plein\s*\{[^}]*background:\s*var\(--fond\)/s);
+  assert.doesNotMatch(cockpit, /\.ui-chargement\s*\{[^}]*color-scheme:\s*dark/);
+  assert.match(cockpit, /background:\s*linear-gradient\(90deg,\s*var\(--primary-profond\)/);
   assert.match(cockpit, /\.ui-chargement\s*>\s*\.security-matrix/);
   assert.match(cockpit, /@keyframes hud-chargement-anneau/);
   assert.match(cockpit, /@keyframes hud-chargement-signal/);
