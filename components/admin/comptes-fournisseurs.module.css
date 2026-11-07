@@ -1,0 +1,302 @@
+/* Origines des ressources. Les couleurs ne portent jamais seules l'information :
+   chaque ligne a aussi un badge texte (Plateforme MGS, Mon compte, Partagé par…,
+   Dossier local). */
+.comptes {
+  --origine-moi: #3fb27f;
+  --origine-partage: #9b7be0;
+  --origine-local: var(--warning);
+  --origine-unique: #4d8fd6;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.carte {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--carte-border);
+  border-left: 3px solid var(--line-fort);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+}
+
+.carteConnectee {
+  border-left-color: var(--origine-moi);
+}
+
+.carte header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.details {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.details div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.details dt {
+  color: var(--muted);
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.actionsCarte,
+.actionsLigne,
+.badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badges {
+  margin-top: 4px;
+}
+
+.formulaire {
+  display: grid;
+  gap: 8px;
+}
+
+.formulaire label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.formulaire input:not([type="checkbox"]),
+.filtre input,
+.branche input {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.formulaire .caseACocher {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--ink-doux);
+}
+
+.legende li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pastillePlateforme,
+.pastilleMoi,
+.pastillePartage,
+.pastilleLocal {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.pastillePlateforme { background: var(--info); }
+.pastilleMoi { background: var(--origine-moi); }
+.pastillePartage { background: var(--origine-partage); }
+.pastilleLocal { background: var(--origine-local); }
+
+.selecteur {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ongletCompte {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--carte-border);
+  border-left-width: 4px;
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ongletCompte small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.ongletMoi { border-left-color: var(--origine-moi); }
+.ongletPartage { border-left-color: var(--origine-partage); }
+
+.ongletActif {
+  background: var(--surface-3);
+  outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.ressources {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.filtre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.filtre input {
+  flex: 1;
+  max-width: 360px;
+}
+
+.origineMoi { border-left: 3px solid var(--origine-moi); }
+.originePartage { border-left: 3px solid var(--origine-partage); }
+.origineLocal { border-left: 3px solid var(--origine-local); }
+
+.badgeMoi,
+.badgePartage,
+.badgeLocal {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.badgeMoi {
+  background: color-mix(in srgb, var(--origine-moi) 18%, var(--surface));
+  color: color-mix(in srgb, var(--origine-moi) 75%, var(--ink));
+}
+
+.badgePartage {
+  background: color-mix(in srgb, var(--origine-partage) 18%, var(--surface));
+  color: color-mix(in srgb, var(--origine-partage) 75%, var(--ink));
+}
+
+.badgeLocal {
+  background: color-mix(in srgb, var(--origine-local) 18%, var(--surface));
+  color: var(--origine-local);
+}
+
+.branche {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.branche input {
+  min-width: 260px;
+  font: 12px var(--police-mono, ui-monospace, monospace);
+}
+
+/* Compte unique de la plateforme (mode « compte unique »). */
+.pastilleUnique { background: var(--origine-unique); }
+.ongletUnique { border-left-color: var(--origine-unique); }
+.origineUnique { border-left: 3px solid var(--origine-unique); }
+
+.badgeUnique {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--origine-unique) 18%, var(--surface));
+  color: color-mix(in srgb, var(--origine-unique) 75%, var(--ink));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.mode {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--carte-border);
+  border-left: 3px solid var(--origine-moi);
+  border-radius: var(--rayon-lg);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.mode p {
+  margin: 0;
+}
+
+.modeUnique {
+  border-left-color: var(--origine-unique);
+}
+
+.formulaireMode {
+  display: grid;
+  gap: 8px;
+}
+
+.formulaireMode .caseACocher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.choixUniques {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.choixUniques label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.choixUniques select {
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+}

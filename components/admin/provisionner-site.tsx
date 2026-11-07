@@ -92,6 +92,10 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   const [adminEmail, setAdminEmail] = useState("");
   const [creerDepotGithub, setCreerDepotGithub] = useState(true);
   const [deployerSurVercel, setDeployerSurVercel] = useState(true);
+  // Comptes GitHub/Vercel personnels de l'administrateur connecte, lus a
+  // l'ouverture : quand ils existent, le projet peut etre publie chez lui.
+  const [mesComptes, setMesComptes] = useState<{ github: string | null; vercel: string | null; unique: boolean } | null>(null);
+  const [publierSurMesComptes, setPublierSurMesComptes] = useState(true);
   const [erreurPlans, setErreurPlans] = useState<string | null>(null);
   const [plansChargees, setPlansChargees] = useState(false);
 
@@ -174,6 +178,31 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
       controleur.abort();
     };
   }, [erreurPlans, formulaireOuvert, plansChargees]);
+
+  useEffect(() => {
+    if (!formulaireOuvert) return;
+    const controleur = new AbortController();
+    void fetch("/api/admin/development/comptes", { cache: "no-store", signal: controleur.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null) as {
+          mode?: { mode?: string };
+          comptes?: { mine?: boolean; unique?: boolean; desactive?: boolean; provider?: string; account_login?: string; team_slug?: string | null }[];
+        } | null;
+        if (!response.ok || !Array.isArray(data?.comptes)) return;
+        // Mode unique : le serveur publie toujours sur le compte designe.
+        const unique = data.mode?.mode === "unique";
+        const miens = data.comptes.filter((compte) => unique ? compte.unique : compte.mine && !compte.desactive);
+        const github = miens.find((compte) => compte.provider === "github");
+        const vercel = miens.find((compte) => compte.provider === "vercel");
+        setMesComptes({
+          github: github?.account_login ?? null,
+          vercel: vercel ? vercel.team_slug ?? vercel.account_login ?? null : null,
+          unique,
+        });
+      })
+      .catch(() => undefined);
+    return () => controleur.abort();
+  }, [formulaireOuvert]);
 
   useEffect(() => {
     onProvisionedRef.current = onProvisioned;
@@ -265,7 +294,10 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
   );
 
   const nomProjet = nomProjetSite(siteName || name);
-  const repoGithubPrevu = nomProjet || "<nom-projet>";
+  const surMesComptes = Boolean(mesComptes?.github && (mesComptes.unique || publierSurMesComptes));
+  const repoGithubPrevu = surMesComptes
+    ? `${mesComptes?.github}/${nomProjet || "<nom-projet>"}`
+    : nomProjet || "<nom-projet>";
   const urlVercelPrevue = nomProjet ? `https://${nomProjet}.vercel.app` : "https://<nom-projet>.vercel.app";
 
   function modifierNom(value: string) {
@@ -388,6 +420,7 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
           create_github: creerDepotGithub,
           deploy_vercel: vercelApplicable,
           auto_deploy: vercelApplicable,
+          compte_personnel: surMesComptes,
           ...(siteType === "application"
             ? {
                 programming_language: langageApplication,
@@ -888,6 +921,35 @@ export function ProvisionnerSite({ ouvert = false, onFermer, onProvisioned, conf
                     />
                   </label>
                 </div>
+                {mesComptes?.unique && (creerDepotGithub || vercelApplicable) && (
+                  <p className={styles.basculeDesc}>
+                    Compte unique de la plateforme : GitHub {mesComptes.github ? `@${mesComptes.github}` : "de la plateforme"}
+                    {" · "}Vercel {mesComptes.vercel ?? "de la plateforme"}.
+                  </p>
+                )}
+                {!mesComptes?.unique && mesComptes?.github && (creerDepotGithub || vercelApplicable) && (
+                  <label className={styles.bascule} htmlFor="switch-comptes-personnels">
+                    <span className={styles.basculeTexte}>
+                      <span className={styles.basculeTitre}>Publier sur mes comptes</span>
+                      <span className={styles.basculeDesc}>
+                        GitHub @{mesComptes.github}
+                        {" · "}
+                        {mesComptes.vercel
+                          ? `Vercel ${mesComptes.vercel}`
+                          : vercelApplicable
+                            ? "compte Vercel personnel non connecté : le déploiement sera refusé"
+                            : "sans déploiement Vercel"}
+                      </span>
+                    </span>
+                    <input
+                      className={styles.interrupteur}
+                      type="checkbox"
+                      id="switch-comptes-personnels"
+                      checked={publierSurMesComptes}
+                      onChange={(event) => setPublierSurMesComptes(event.target.checked)}
+                    />
+                  </label>
+                )}
                 {(creerDepotGithub || vercelApplicable) && (
                   <div className={styles.apercu}>
                     {creerDepotGithub && (

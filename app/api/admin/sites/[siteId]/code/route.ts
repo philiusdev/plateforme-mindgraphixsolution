@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
 import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
+import { jetonsSite, type JetonsSite } from "@/lib/comptes-fournisseurs";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import {
   brancheDeveloppementValide,
@@ -101,7 +102,15 @@ type GitHubEntry = {
   sha?: unknown;
 };
 
-type RepoLie = { owner: string; repo: string; base: string; vercelProjectId: string | null; siteName: string };
+type RepoLie = {
+  owner: string;
+  repo: string;
+  base: string;
+  vercelProjectId: string | null;
+  siteName: string;
+  /** Jetons du compte qui heberge le site : personnel ou plateforme. */
+  jetons: JetonsSite;
+};
 
 async function lireDepot(siteId: string): Promise<RepoLie | NextResponse> {
   const { data: site, error } = await getAdminClient()
@@ -127,12 +136,15 @@ async function lireDepot(siteId: string): Promise<RepoLie | NextResponse> {
     base: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
     vercelProjectId: typeof site.vercel_project_id === "string" ? site.vercel_project_id : null,
     siteName: site.name,
+    jetons: await jetonsSite(siteId),
   };
 }
 
-function githubToken(): string | NextResponse {
-  const token = process.env.MGS_GITHUB_TOKEN?.trim();
-  return token || NextResponse.json({ error: "L’intégration GitHub n’est pas configurée côté serveur." }, { status: 503 });
+function githubToken(depot: RepoLie): string | NextResponse {
+  return depot.jetons.githubToken || NextResponse.json(
+    { error: depot.jetons.erreur ?? "L’intégration GitHub n’est pas configurée côté serveur." },
+    { status: 503 },
+  );
 }
 
 /**
@@ -148,13 +160,13 @@ async function verifierIsolationPreview(depot: RepoLie): Promise<NextResponse | 
     // inutilisable sur un depot sans projet, sans rien gagner en securite.
     return null;
   }
-  const token = process.env.MGS_VERCEL_TOKEN?.trim();
+  const token = depot.jetons.vercelToken;
   if (!token) {
     return NextResponse.json({ error: "Vérification des variables Vercel impossible; création de branche et commit bloqués par sécurité." }, { status: 503 });
   }
   const endpoint = new URL(`https://api.vercel.com/v9/projects/${encodeURIComponent(depot.vercelProjectId)}/env`);
   endpoint.searchParams.set("limit", "100");
-  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
+  const teamId = depot.jetons.vercelTeamId;
   if (teamId) endpoint.searchParams.set("teamId", teamId);
 
   let response: Response;
@@ -296,7 +308,7 @@ export async function GET(
 
   const depot = await lireDepot(params.data.siteId);
   if (depot instanceof NextResponse) return depot;
-  const token = githubToken();
+  const token = githubToken(depot);
   if (token instanceof NextResponse) return token;
 
   try {
@@ -450,7 +462,7 @@ export async function POST(
 
   const depot = await lireDepot(params.data.siteId);
   if (depot instanceof NextResponse) return depot;
-  const token = githubToken();
+  const token = githubToken(depot);
   if (token instanceof NextResponse) return token;
   const isolation = await verifierIsolationPreview(depot);
   if (isolation) return isolation;
@@ -864,7 +876,7 @@ export async function PUT(
 
   const depot = await lireDepot(params.data.siteId);
   if (depot instanceof NextResponse) return depot;
-  const token = githubToken();
+  const token = githubToken(depot);
   if (token instanceof NextResponse) return token;
   const isolation = await verifierIsolationPreview(depot);
   if (isolation) return isolation;
