@@ -2179,6 +2179,172 @@ body [class*="_compteur"] {
   }
 }
 
+[data-theme="light"] main.auth-shell.auth-shell--security,
+[data-theme="light"] main.auth-shell:has(.auth-security-form) {
+  --hud-cyan: #87482f;
+  --hud-cyan-vif: #713c29;
+  --hud-cyan-profond: #603522;
+  --primary: #87482f;
+  --primary-vif: #713c29;
+  --primary-profond: #603522;
+  --sur-accent: #ffffff;
+  --warning: #8d5d16;
+  --sur-warning: #ffffff;
+  background-color: var(--fond);
+  color: var(--ink);
+}
+
+[data-theme="light"] main.auth-shell.auth-shell--security::before,
+[data-theme="light"] main.auth-shell:has(.auth-security-form)::before {
+  background: radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(135, 72, 47, 0.06) 100%);
+}
+
+[data-theme="light"] main.auth-shell.auth-shell--security::after,
+[data-theme="light"] main.auth-shell:has(.auth-security-form)::after {
+  opacity: 0.2;
+}
+
+[data-theme="light"] main.auth-shell .security-matrix {
+  opacity: 0.16;
+}
+
+[data-theme="light"] main.auth-shell.auth-shell--security .auth-marque,
+[data-theme="light"] main.auth-shell:has(.auth-security-form) .auth-marque,
+[data-theme="light"] main.auth-shell.auth-shell--security .auth-card h1,
+[data-theme="light"] main.auth-shell:has(.auth-security-form) .auth-card h1 {
+  color: #713c29;
+}
+
+[data-theme="light"] main.auth-shell.auth-shell--security .auth-card,
+[data-theme="light"] main.auth-shell:has(.auth-login-step) .auth-card {
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--email label {
+  color: #713c29;
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--email input[type="email"] {
+  border-color: color-mix(in srgb, var(--hud-cyan) 48%, var(--line-fort));
+  background: var(--surface);
+  color: var(--ink);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill,
+[data-theme="light"] main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:hover,
+[data-theme="light"] main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: 0 0 0 1000px var(--surface) inset;
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--email-code {
+  border-color: var(--line-fort);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--hud-cyan) 5%, transparent), transparent 52%),
+    var(--surface);
+  box-shadow: 0 16px 36px -28px rgba(24, 24, 18, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-email-icon {
+  border-color: color-mix(in srgb, var(--hud-cyan) 36%, var(--line));
+  background: color-mix(in srgb, var(--hud-cyan) 7%, var(--surface));
+  color: var(--hud-cyan);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-code-kicker,
+[data-theme="light"] main.auth-shell .auth-login-step-header--security .auth-login-code-kicker,
+[data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_terminalTitre"],
+[data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_compteur"],
+[data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_ecranPied"],
+[data-theme="light"] main.auth-shell .auth-login-step--email-code .auth-login-code-count {
+  color: #713c29;
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step-title {
+  color: var(--ink);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step-progress i {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step-progress i[data-active="true"] {
+  background: var(--hud-cyan);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--hud-cyan) 28%, transparent);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--email-code .auth-login-message {
+  color: var(--ink-doux);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span {
+  border-color: color-mix(in srgb, var(--hud-cyan) 38%, var(--line-fort));
+  background: var(--surface);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span[data-etat="remplie"] {
+  border-color: color-mix(in srgb, var(--hud-cyan) 62%, var(--line-fort));
+  background: color-mix(in srgb, var(--hud-cyan) 8%, var(--surface));
+  color: #713c29;
+  text-shadow: none;
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--email-code .auth-login-code-field [class*="_cases"] > span[data-etat="suivante"] {
+  border-color: var(--hud-cyan);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hud-cyan) 18%, transparent);
+}
+
+[data-theme="light"] main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button),
+[data-theme="light"] main.auth-shell .auth-login-step--security button.auth-login-submit {
+  border-color: color-mix(in srgb, var(--hud-cyan) 54%, var(--line-fort));
+  background: var(--surface);
+  color: #603522;
+  box-shadow: 0 5px 16px -12px rgba(24, 24, 18, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+[data-theme="light"] main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button):hover:not(:disabled),
+[data-theme="light"] main.auth-shell .auth-login-step--security button.auth-login-submit:hover:not(:disabled) {
+  border-color: var(--hud-cyan);
+  background: color-mix(in srgb, var(--hud-cyan) 7%, var(--surface));
+  color: #4f2b1d;
+}
+
+[data-theme="light"] main.auth-shell .auth-login-restart {
+  color: #713c29;
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-note {
+  color: var(--muted);
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--security [data-variante="matrix"] [class*="_cases"] > span,
+[data-theme="light"] main.auth-shell .auth-login-step--security [data-variante="matrix"]:focus-within [class*="_cases"] > span {
+  border-color: color-mix(in srgb, var(--hud-cyan) 48%, var(--line-fort));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 5%, transparent), transparent 80%),
+    var(--surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  clip-path: none;
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--security [data-variante="matrix"] [class*="_cases"] > span[data-etat="remplie"],
+[data-theme="light"] main.auth-shell .auth-login-step--security [data-variante="matrix"]:focus-within [class*="_cases"] > span[data-etat="remplie"] {
+  border-color: var(--hud-cyan);
+  background: color-mix(in srgb, var(--hud-cyan) 9%, var(--surface));
+  color: #603522;
+  text-shadow: none;
+}
+
+[data-theme="light"] main.auth-shell .auth-login-step--security [data-variante="matrix"]:focus-within [class*="_cases"] > span[data-etat="suivante"] {
+  border-color: var(--hud-cyan);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hud-cyan) 18%, transparent);
+  filter: none;
+}
+
 @media print {
   main.dashboard::before,
   main.dashboard::after,
