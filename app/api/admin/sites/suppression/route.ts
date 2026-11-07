@@ -3,12 +3,9 @@ import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
-import {
-  lireIdentifiantsFournisseurSite,
-  type IdentifiantsFournisseur,
-} from "@/lib/admin-provider-connections";
 
 const schema = z.object({
   site_id: z.string().uuid(),
@@ -30,6 +27,22 @@ type RessourceSite = {
   github_repository: string | null;
   vercel_project_id: string | null;
 };
+
+type IdentifiantsFournisseur = { token: string; teamId: string | null };
+
+async function lireIdentifiantsFournisseurSite(
+  siteId: string,
+  fournisseur: "github" | "vercel",
+): Promise<IdentifiantsFournisseur | null> {
+  const acces = await jetonsSite(siteId);
+  if (acces.erreur) throw new Error(acces.erreur);
+  const token = fournisseur === "github" ? acces.githubToken : acces.vercelToken;
+  if (!token) return null;
+  return {
+    token,
+    teamId: fournisseur === "vercel" ? acces.vercelTeamId ?? null : null,
+  };
+}
 
 function urlProjetVercel(projectId: string, teamId: string | null): URL {
   const url = new URL(`${API_VERCEL}/v9/projects/${encodeURIComponent(projectId)}`);

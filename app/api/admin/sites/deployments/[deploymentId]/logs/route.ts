@@ -3,8 +3,8 @@ import { z } from "zod";
 
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
-import { lireIdentifiantsFournisseurSite } from "@/lib/admin-provider-connections";
 import { normaliserEvenementsBuild } from "@/lib/vercel-build-logs";
 
 const parametres = z.object({
@@ -83,19 +83,13 @@ export async function GET(
     return NextResponse.json({ error: "Aucun projet Vercel n’est associé à ce site." }, { status: 409 });
   }
 
-  let connexion: Awaited<ReturnType<typeof lireIdentifiantsFournisseurSite>>;
-  try {
-    connexion = await lireIdentifiantsFournisseurSite(parsed.data.site_id, "vercel");
-  } catch (error) {
-    console.error("[mgs-vercel-logs] Connexion Vercel illisible.", error);
-    return NextResponse.json({ error: "La connexion Vercel du site est indisponible." }, { status: 503 });
-  }
-  if (!connexion?.token) {
-    return NextResponse.json({ error: "L’intégration Vercel n’est pas configurée côté serveur." }, { status: 503 });
+  const jetons = await jetonsSite(parsed.data.site_id);
+  const token = jetons.vercelToken;
+  if (!token) {
+    return NextResponse.json({ error: jetons.erreur ?? "L’intégration Vercel n’est pas configurée côté serveur." }, { status: 503 });
   }
 
-  const token = connexion.token;
-  const teamId = connexion.teamId;
+  const teamId = jetons.vercelTeamId;
   const deploymentsUrl = new URL("https://api.vercel.com/v6/deployments");
   deploymentsUrl.searchParams.set("projectId", site.vercel_project_id);
   deploymentsUrl.searchParams.set("limit", String(DEPLOIS_MAX));

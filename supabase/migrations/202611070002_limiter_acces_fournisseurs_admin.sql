@@ -14,9 +14,10 @@ create table if not exists public.admin_provider_rate_limit_events (
     check (action in (
       'provider_inventory',
       'provider_repository',
+      'provider_repository_write',
       'provider_deployments',
       'provider_logs',
-      'provider_connection_mutation'
+      'provider_account_mutation'
     )),
   constraint admin_provider_rate_limit_admin_hash_check
     check (admin_hash ~ '^[0-9a-f]{64}$'),
@@ -56,9 +57,10 @@ begin
   if p_action is null or p_action not in (
     'provider_inventory',
     'provider_repository',
+    'provider_repository_write',
     'provider_deployments',
     'provider_logs',
-    'provider_connection_mutation'
+    'provider_account_mutation'
   ) then
     raise exception using errcode = 'check_violation', message = 'Action de limitation invalide.';
   end if;
@@ -77,10 +79,13 @@ begin
     when 'provider_repository' then
       v_limite_admin := 60;
       v_limite_ip := 240;
+    when 'provider_repository_write' then
+      v_limite_admin := 30;
+      v_limite_ip := 120;
     when 'provider_logs' then
       v_limite_admin := 60;
       v_limite_ip := 240;
-    when 'provider_connection_mutation' then
+    when 'provider_account_mutation' then
       v_limite_admin := 20;
       v_limite_ip := 100;
   end case;

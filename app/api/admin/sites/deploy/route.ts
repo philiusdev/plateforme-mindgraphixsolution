@@ -10,11 +10,8 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { configurationPersonnelleSite, type ConfigurationPersonnelle } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
-import {
-  lireIdentifiantsFournisseurSite,
-  type IdentifiantsFournisseur,
-} from "@/lib/admin-provider-connections";
 import { renouvelerIdentifiantsSite } from "@/lib/site-credentials";
 
 /**
@@ -84,11 +81,19 @@ const API_GITHUB = "https://api.github.com";
 const API_VERCEL = "https://api.vercel.com";
 const PLATEFORME_URL = "https://plateforme-mindgraphixsolution.vercel.app";
 
-export function configuration() {
-  const githubToken = process.env.MGS_GITHUB_TOKEN?.trim();
-  const githubOwner = process.env.MGS_GITHUB_OWNER?.trim();
+/**
+ * Les acces de creation. Sans argument : comptes de la plateforme. Avec les
+ * comptes personnels d'un administrateur : le depot est publie sur son compte
+ * GitHub et le projet deploye sur son compte (ou equipe) Vercel. Le modele, la
+ * base Supabase et l'adresse de la plateforme restent communs. Un compte
+ * GitHub personnel sans compte Vercel personnel ne retombe pas sur le Vercel
+ * de la plateforme : celui-ci ne verrait pas le depot.
+ */
+export function configuration(personnelle?: ConfigurationPersonnelle | null) {
+  const githubToken = personnelle ? personnelle.github.token : process.env.MGS_GITHUB_TOKEN?.trim();
+  const githubOwner = personnelle ? personnelle.github.compte.account_login : process.env.MGS_GITHUB_OWNER?.trim();
   const templateRepo = process.env.MGS_GITHUB_TEMPLATE_REPO?.trim();
-  const vercelToken = process.env.MGS_VERCEL_TOKEN?.trim();
+  const vercelToken = personnelle ? personnelle.vercel?.token : process.env.MGS_VERCEL_TOKEN?.trim();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -101,11 +106,14 @@ export function configuration() {
   return {
     githubToken,
     githubOwner,
-    templateRepo,
     templateOwner: templateParts?.[0],
     templateName: templateParts?.[1],
     vercelToken,
-    vercelTeamId: process.env.MGS_VERCEL_TEAM_ID?.trim(),
+    vercelTeamId: personnelle
+      ? personnelle.vercel?.compte.team_id ?? undefined
+      : process.env.MGS_VERCEL_TEAM_ID?.trim(),
+    compteGithubId: personnelle?.github.compte.id,
+    compteVercelId: personnelle?.vercel?.compte.id,
     supabaseUrl,
     supabaseAnonKey,
     serviceRoleKey,
@@ -115,44 +123,9 @@ export function configuration() {
 
 type Configuration = ReturnType<typeof configuration>;
 
-export function configurationPourComptes(
-  config: Configuration,
-  github: { token: string; accountName: string | null } | null,
-  vercel: { token: string; teamId: string | null } | null,
-): Configuration {
-  const resultat = {
-    ...config,
-    githubToken: github?.token ?? config.githubToken,
-    githubOwner: github?.accountName ?? config.githubOwner,
-    vercelToken: vercel?.token ?? config.vercelToken,
-    vercelTeamId: vercel?.teamId ?? config.vercelTeamId,
-  };
-  const templateParts = config.templateRepo?.split("/");
-  return {
-    ...resultat,
-    ready: Boolean(
-      resultat.githubToken && resultat.githubOwner && templateParts?.length === 2 &&
-      templateParts.every(Boolean) && resultat.vercelToken &&
-      resultat.supabaseUrl && resultat.supabaseAnonKey && resultat.serviceRoleKey,
-    ),
-  };
-}
-
-async function configurationPourSite(siteId: string): Promise<Configuration> {
-  const [github, vercel] = await Promise.all([
-    lireIdentifiantsFournisseurSite(siteId, "github"),
-    lireIdentifiantsFournisseurSite(siteId, "vercel"),
-  ]);
-  return configurationPourComptes(
-    configuration(),
-    github ? { token: github.token, accountName: github.accountName } : null,
-    vercel ? { token: vercel.token, teamId: vercel.teamId } : null,
-  );
-}
-
 export type ConfigurationGithubPrete = Pick<
   Configuration,
-  "githubToken" | "githubOwner" | "templateOwner" | "templateName"
+  "githubToken" | "githubOwner" | "templateOwner" | "templateName" | "compteGithubId" | "compteVercelId"
 > & {
   githubToken: string;
   githubOwner: string;
@@ -193,6 +166,8 @@ export function configurationGithubPrete(config: Configuration): ConfigurationGi
         githubOwner: config.githubOwner,
         templateOwner: config.templateOwner,
         templateName: config.templateName,
+        compteGithubId: config.compteGithubId,
+        compteVercelId: config.compteVercelId,
       }
     : null;
 }
@@ -209,6 +184,21 @@ export async function verifierAccesVercel(config: ConfigurationPrete): Promise<v
     throw new Error("Le jeton Vercel ne donne pas accès au compte. Aucun client n’a été créé.");
   }
   await response.body?.cancel();
+}
+
+/**
+ * Colonnes qui disent sur quel compte personnel vit le site. Rien pour la
+ * plateforme : les routes du Centre retombent alors sur ses jetons, et la
+ * creation fonctionne meme avant la migration 202611070001.
+ */
+function comptesHebergeurs(
+  config: ConfigurationGithubPrete,
+  avecVercel: boolean,
+): { compte_github_id?: string; compte_vercel_id?: string } {
+  return {
+    ...(config.compteGithubId ? { compte_github_id: config.compteGithubId } : {}),
+    ...(avecVercel && config.compteVercelId ? { compte_vercel_id: config.compteVercelId } : {}),
+  };
 }
 
 async function githubRequest<T>(path: string, token: string, init?: RequestInit): Promise<T> {
@@ -352,13 +342,6 @@ async function ecrireVariablesVercel(
 
 async function verifierModeleConnecteur(owner: string, repo: string, token: string) {
   type EntreeGitHub = { name: string; type: "dir" | "file" };
-  const modele = await githubRequest<{ is_template?: unknown }>(
-    `/repos/${owner}/${repo}`,
-    token,
-  );
-  if (modele?.is_template !== true) {
-    throw new Error("Le dépôt GitHub configuré doit être marqué comme modèle.");
-  }
   const [
     racine,
     routes,
@@ -420,6 +403,24 @@ async function verifierModeleConnecteur(owner: string, repo: string, token: stri
       "Le dépôt modèle ne contient pas les gabarits web, Expo mobile et leurs passerelles. Synchronisez les modèles puis réessayez.",
     );
   }
+}
+
+/**
+ * Le modele doit etre un depot modele pour etre genere. Seul son proprietaire
+ * peut le marquer : un administrateur qui publie sur son compte personnel lit
+ * le modele sans pouvoir le modifier, d'ou la lecture avant toute ecriture.
+ */
+async function marquerModele(config: ConfigurationGithubPrete): Promise<void> {
+  const modele = await githubRequest<{ is_template?: boolean }>(
+    `/repos/${config.templateOwner}/${config.templateName}`,
+    config.githubToken,
+  );
+  if (modele?.is_template === true) return;
+  await githubRequest(
+    `/repos/${config.templateOwner}/${config.templateName}`,
+    config.githubToken,
+    { method: "PATCH", body: JSON.stringify({ is_template: true }) },
+  );
 }
 
 export async function verifierConfigurationProvisionnement(config: ConfigurationPrete): Promise<void> {
@@ -665,6 +666,7 @@ async function creerDepotGithubSeulement(
   let depot = depotExistant;
   if (!depot) {
     await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
+    await marquerModele(config);
     depot = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
       `/repos/${config.templateOwner}/${config.templateName}/generate`,
       config.githubToken,
@@ -688,7 +690,7 @@ async function creerDepotGithubSeulement(
   if (!associations.github_repository) {
     const { data: saved, error } = await admin
       .from("sites")
-      .update({ github_repository: githubRepository })
+      .update({ github_repository: githubRepository, ...comptesHebergeurs(config, false) })
       .eq("id", entrees.site_id)
       .is("github_repository", null)
       .select("id")
@@ -879,6 +881,7 @@ export async function creerProjet(
       };
     } else {
       await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
+      await marquerModele(config);
       const depotGenere = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
         `/repos/${config.templateOwner}/${config.templateName}/generate`,
         config.githubToken,
@@ -910,7 +913,7 @@ export async function creerProjet(
     if (!depotEnregistre) {
       const { data: depotEnregistre, error: erreurDepot } = await admin
         .from("sites")
-        .update({ github_repository: githubRepository })
+        .update({ github_repository: githubRepository, ...comptesHebergeurs(config, false) })
         .eq("id", entrees.site_id)
         .is("github_repository", null)
         .select("id")
@@ -977,7 +980,7 @@ export async function creerProjet(
       if (!project.id) throw new Error("Vercel n’a pas confirmé l’identifiant du projet.");
       const { data: projetEnregistre, error: erreurProjet } = await admin
         .from("sites")
-        .update({ vercel_project_id: project.id })
+        .update({ vercel_project_id: project.id, ...comptesHebergeurs(config, true) })
         .eq("id", entrees.site_id)
         .is("vercel_project_id", null)
         .select("id")
@@ -1133,6 +1136,14 @@ export async function POST(request: Request) {
   }
   const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
+  const config = configurationPrete(configuration());
+  if (!config) {
+    return NextResponse.json(
+      { error: "La création automatique n’est pas configurée. Ajoutez les secrets GitHub et Vercel sur le déploiement de la plateforme." },
+      { status: 503 },
+    );
+  }
+
   const admin = getAdminClient();
   const corps = await request.json().catch(() => null);
 
@@ -1145,7 +1156,25 @@ export async function POST(request: Request) {
     if (!parsedReprise.success) {
       return NextResponse.json({ error: "Site invalide." }, { status: 400 });
     }
-    return reprendre(admin, authorization, parsedReprise.data.site_id);
+    // Un site commence sur le compte personnel d'un administrateur se termine
+    // sur ce meme compte, quel que soit l'administrateur qui reprend.
+    let configReprise: ConfigurationPrete | null = config;
+    try {
+      const personnelle = await configurationPersonnelleSite(parsedReprise.data.site_id);
+      if (personnelle) configReprise = configurationPrete(configuration(personnelle));
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "Les comptes personnels de ce site sont indisponibles." },
+        { status: 409 },
+      );
+    }
+    if (!configReprise) {
+      return NextResponse.json(
+        { error: "Ce site est hébergé sur des comptes personnels incomplets : le compte Vercel de son propriétaire doit être reconnecté." },
+        { status: 409 },
+      );
+    }
+    return reprendre(admin, configReprise, authorization, parsedReprise.data.site_id);
   }
 
   const parsed = payloadSchema.safeParse(corps);
@@ -1154,19 +1183,6 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  let config: ConfigurationPrete | null;
-  try {
-    config = configurationPrete(await configurationPourSite(input.site_id));
-  } catch (error) {
-    console.error("[mgs-project-deploy] Connexions fournisseurs du site illisibles.", error);
-    return NextResponse.json({ error: "Les connexions GitHub et Vercel du site ne peuvent pas être lues." }, { status: 503 });
-  }
-  if (!config) {
-    return NextResponse.json(
-      { error: "La création automatique n’est pas configurée pour les comptes GitHub et Vercel de ce site." },
-      { status: 503 },
-    );
-  }
   const { data: credential, error: credentialError } = await admin
     .from("site_credentials")
     .select("secret_hash,site:sites(site_type,url,github_repository,vercel_project_id,deployment_status,archived_at,tenant:tenants(status))")
@@ -1252,22 +1268,13 @@ export async function POST(request: Request) {
  */
 async function reprendre(
   admin: ReturnType<typeof getAdminClient>,
+  config: ConfigurationPrete,
   authorization: { email: string },
   siteId: string,
 ) {
   const site = await lireSiteLie(admin, siteId);
   if (!site) {
     return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
-  }
-  let config: ConfigurationPrete | null;
-  try {
-    config = configurationPrete(await configurationPourSite(site.id));
-  } catch (error) {
-    console.error("[mgs-project-deploy] Connexions fournisseurs du site illisibles.", error);
-    return NextResponse.json({ error: "Les connexions GitHub et Vercel du site ne peuvent pas être lues." }, { status: 503 });
-  }
-  if (!config) {
-    return NextResponse.json({ error: "La création automatique n’est pas configurée pour les comptes GitHub et Vercel de ce site." }, { status: 503 });
   }
   if (site.github_repository && site.vercel_project_id) {
     return NextResponse.json(

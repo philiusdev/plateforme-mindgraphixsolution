@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
 import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
+import { jetonsSite, type JetonsSite } from "@/lib/comptes-fournisseurs";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import {
   brancheDeveloppementValide,
@@ -14,7 +15,6 @@ import {
 } from "@/lib/github-source-safety";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
-import { lireIdentifiantsFournisseurSite } from "@/lib/admin-provider-connections";
 import {
   creerEntreesArbreCommit,
   FICHIERS_COMMIT_MAX,
@@ -103,12 +103,13 @@ type GitHubEntry = {
 };
 
 type RepoLie = {
-  siteId: string;
   owner: string;
   repo: string;
   base: string;
   vercelProjectId: string | null;
   siteName: string;
+  /** Jetons du compte qui heberge le site : personnel ou plateforme. */
+  jetons: JetonsSite;
 };
 
 async function lireDepot(siteId: string): Promise<RepoLie | NextResponse> {
@@ -130,26 +131,20 @@ async function lireDepot(siteId: string): Promise<RepoLie | NextResponse> {
     return NextResponse.json({ error: "La référence du dépôt associé est invalide." }, { status: 409 });
   }
   return {
-    siteId,
     owner,
     repo,
     base: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
     vercelProjectId: typeof site.vercel_project_id === "string" ? site.vercel_project_id : null,
     siteName: site.name,
+    jetons: await jetonsSite(siteId),
   };
 }
 
-async function githubToken(siteId: string): Promise<string | NextResponse> {
-  try {
-    const connexion = await lireIdentifiantsFournisseurSite(siteId, "github");
-    return connexion?.token ?? NextResponse.json(
-      { error: "L’intégration GitHub n’est pas configurée pour ce site." },
-      { status: 503 },
-    );
-  } catch (error) {
-    console.error("[mgs-code] Connexion GitHub du site illisible.", error);
-    return NextResponse.json({ error: "La connexion GitHub du site est indisponible." }, { status: 503 });
-  }
+function githubToken(depot: RepoLie): string | NextResponse {
+  return depot.jetons.githubToken || NextResponse.json(
+    { error: depot.jetons.erreur ?? "L’intégration GitHub n’est pas configurée côté serveur." },
+    { status: 503 },
+  );
 }
 
 /**
@@ -165,24 +160,19 @@ async function verifierIsolationPreview(depot: RepoLie): Promise<NextResponse | 
     // inutilisable sur un depot sans projet, sans rien gagner en securite.
     return null;
   }
-  let connexion: Awaited<ReturnType<typeof lireIdentifiantsFournisseurSite>>;
-  try {
-    connexion = await lireIdentifiantsFournisseurSite(depot.siteId, "vercel");
-  } catch (error) {
-    console.error("[mgs-code] Connexion Vercel du site illisible.", error);
-    return NextResponse.json({ error: "La connexion Vercel du site est indisponible." }, { status: 503 });
-  }
-  if (!connexion?.token) {
+  const token = depot.jetons.vercelToken;
+  if (!token) {
     return NextResponse.json({ error: "Vérification des variables Vercel impossible; création de branche et commit bloqués par sécurité." }, { status: 503 });
   }
   const endpoint = new URL(`https://api.vercel.com/v9/projects/${encodeURIComponent(depot.vercelProjectId)}/env`);
   endpoint.searchParams.set("limit", "100");
-  if (connexion.teamId) endpoint.searchParams.set("teamId", connexion.teamId);
+  const teamId = depot.jetons.vercelTeamId;
+  if (teamId) endpoint.searchParams.set("teamId", teamId);
 
   let response: Response;
   try {
     response = await fetch(endpoint, {
-      headers: { Authorization: ["Bearer", connexion.token].join(" ") },
+      headers: { Authorization: ["Bearer", token].join(" ") },
       cache: "no-store",
       signal: AbortSignal.timeout(DELAI_REQUETE_MS),
     });
@@ -318,7 +308,7 @@ export async function GET(
 
   const depot = await lireDepot(params.data.siteId);
   if (depot instanceof NextResponse) return depot;
-  const token = await githubToken(depot.siteId);
+  const token = githubToken(depot);
   if (token instanceof NextResponse) return token;
 
   try {
@@ -472,7 +462,7 @@ export async function POST(
 
   const depot = await lireDepot(params.data.siteId);
   if (depot instanceof NextResponse) return depot;
-  const token = await githubToken(depot.siteId);
+  const token = githubToken(depot);
   if (token instanceof NextResponse) return token;
   const isolation = await verifierIsolationPreview(depot);
   if (isolation) return isolation;
@@ -886,7 +876,7 @@ export async function PUT(
 
   const depot = await lireDepot(params.data.siteId);
   if (depot instanceof NextResponse) return depot;
-  const token = await githubToken(depot.siteId);
+  const token = githubToken(depot);
   if (token instanceof NextResponse) return token;
   const isolation = await verifierIsolationPreview(depot);
   if (isolation) return isolation;

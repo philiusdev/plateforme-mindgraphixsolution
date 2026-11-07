@@ -12,8 +12,8 @@ import {
   type ProtectionVercel,
 } from "@/lib/site-public-access";
 import { sitePossedeEspace, transitionArchiveSite } from "@/lib/site-archive-policy";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
-import { lireIdentifiantsFournisseurSite } from "@/lib/admin-provider-connections";
 
 const schema = z.object({
   site_id: z.string().uuid(),
@@ -25,19 +25,18 @@ const DELAI_VERCEL_MS = 8_000;
 
 type ProjetVercel = { id?: unknown; ssoProtection?: unknown };
 
-function urlProjetVercel(projectId: string, teamId: string | null): URL {
+/** Jeton et equipe du compte qui heberge le projet : personnel ou plateforme. */
+type AccesVercel = { token: string; teamId: string | undefined };
+
+function urlProjetVercel(projectId: string, teamId: string | undefined): URL {
   const url = new URL(`${VERCEL_API}/v9/projects/${encodeURIComponent(projectId)}`);
   if (teamId) url.searchParams.set("teamId", teamId);
   return url;
 }
 
-async function lireProjetVercel(
-  projectId: string,
-  token: string,
-  teamId: string | null,
-): Promise<ProtectionVercel | null> {
-  const response = await fetch(urlProjetVercel(projectId, teamId), {
-    headers: { Authorization: `Bearer ${token}` },
+async function lireProjetVercel(projectId: string, acces: AccesVercel): Promise<ProtectionVercel | null> {
+  const response = await fetch(urlProjetVercel(projectId, acces.teamId), {
+    headers: { Authorization: `Bearer ${acces.token}` },
     cache: "no-store",
     signal: AbortSignal.timeout(DELAI_VERCEL_MS),
   });
@@ -56,14 +55,13 @@ async function lireProjetVercel(
 
 async function reglerProtectionVercel(
   projectId: string,
-  token: string,
+  acces: AccesVercel,
   protection: ProtectionVercel | null,
-  teamId: string | null,
 ): Promise<void> {
-  const response = await fetch(urlProjetVercel(projectId, teamId), {
+  const response = await fetch(urlProjetVercel(projectId, acces.teamId), {
     method: "PATCH",
     headers: {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${acces.token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ ssoProtection: protection }),
@@ -76,7 +74,7 @@ async function reglerProtectionVercel(
     throw new Error("Vercel n’a pas accepté le changement de protection.");
   }
 
-  const verifiee = await lireProjetVercel(projectId, token, teamId);
+  const verifiee = await lireProjetVercel(projectId, acces);
   if (!protectionVercelIdentique(verifiee, protection)) {
     console.error("[mgs-admin-sites] Le changement de protection Vercel n’est pas confirmé.", projectId);
     throw new Error("Vercel n’a pas confirmé le changement de protection.");
@@ -85,12 +83,11 @@ async function reglerProtectionVercel(
 
 async function retablirProtectionApresEchec(
   projectId: string,
-  token: string,
+  acces: AccesVercel,
   protection: ProtectionVercel | null,
-  teamId: string | null,
 ): Promise<boolean> {
   try {
-    await reglerProtectionVercel(projectId, token, protection, teamId);
+    await reglerProtectionVercel(projectId, acces, protection);
     return true;
   } catch (error) {
     console.error("[mgs-admin-sites] Rétablissement de la protection Vercel impossible.", error);
@@ -146,15 +143,10 @@ export async function POST(request: Request) {
   }
 
   const projectId = typeof site.vercel_project_id === "string" ? site.vercel_project_id : null;
-  let connexion: Awaited<ReturnType<typeof lireIdentifiantsFournisseurSite>>;
-  try {
-    connexion = await lireIdentifiantsFournisseurSite(site.id, "vercel");
-  } catch (error) {
-    console.error("[mgs-admin-sites] Connexion Vercel illisible.", error);
-    return NextResponse.json({ error: "La connexion Vercel du site est indisponible." }, { status: 503 });
-  }
-  const token = connexion?.token ?? null;
-  const teamId = connexion?.teamId ?? null;
+  const jetons = await jetonsSite(site.id);
+  const token: AccesVercel | undefined = jetons.vercelToken
+    ? { token: jetons.vercelToken, teamId: jetons.vercelTeamId }
+    : undefined;
   const modifieProtectionPublique =
     action === "archiver" ? Boolean(projectId) : Boolean(site.archive_vercel_protection_saved);
   if (modifieProtectionPublique && !roleAutorisePermission(authorization.role, "vercel.deploy")) {
@@ -169,16 +161,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "La protection Vercel n’est pas configurée. Le site n’a pas été désactivé." }, { status: 503 });
     }
     try {
-      protectionAvant = await lireProjetVercel(projectId, token, teamId);
+      protectionAvant = await lireProjetVercel(projectId, token);
       protectionVercelSauvegardee = true;
       if (!protectionVercelIdentique(protectionAvant, PROTECTION_VERCEL_TOUT)) {
         protectionVercelModifiee = true;
-        await reglerProtectionVercel(projectId, token, PROTECTION_VERCEL_TOUT, teamId);
+        await reglerProtectionVercel(projectId, token, PROTECTION_VERCEL_TOUT);
       }
     } catch (error) {
       console.error("[mgs-admin-sites] Désactivation publique Vercel impossible.", error);
       if (protectionVercelSauvegardee && protectionVercelModifiee) {
-        const retablie = await retablirProtectionApresEchec(projectId, token, protectionAvant, teamId);
+        const retablie = await retablirProtectionApresEchec(projectId, token, protectionAvant);
         if (!retablie) {
           return NextResponse.json({
             error: "La désactivation n’a pas été confirmée et l’état de protection Vercel est incertain. Vérifiez le projet avant de réessayer.",
@@ -211,10 +203,10 @@ export async function POST(request: Request) {
     protectionVercelSauvegardee = true;
     try {
       protectionVercelModifiee = true;
-      await reglerProtectionVercel(projectId, token, protectionAvant, teamId);
+      await reglerProtectionVercel(projectId, token, protectionAvant);
     } catch (error) {
       console.error("[mgs-admin-sites] Restauration publique Vercel impossible.", error);
-      const retabli = await retablirProtectionApresEchec(projectId, token, PROTECTION_VERCEL_TOUT, teamId);
+      const retabli = await retablirProtectionApresEchec(projectId, token, PROTECTION_VERCEL_TOUT);
       return NextResponse.json({
         error: retabli
           ? error instanceof Error ? `${error.message} Le site reste désactivé.` : "La restauration publique a échoué. Le site reste désactivé."
@@ -256,7 +248,6 @@ export async function POST(request: Request) {
         projectId,
         token,
         action === "archiver" ? protectionAvant : PROTECTION_VERCEL_TOUT,
-        teamId,
       );
       if (!retablie) {
         return NextResponse.json({

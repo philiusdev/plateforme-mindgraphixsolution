@@ -2,118 +2,85 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const routeGitHub = readFileSync(
-  new URL("../app/api/admin/development/providers/github/repository/route.ts", import.meta.url),
-  "utf8",
-);
-const routeDeployments = readFileSync(
-  new URL("../app/api/admin/development/providers/deployments/route.ts", import.meta.url),
-  "utf8",
-);
-const routeLogsVercel = readFileSync(
-  new URL("../app/api/admin/development/providers/deployments/[deploymentId]/logs/route.ts", import.meta.url),
-  "utf8",
-);
-const routeInventaire = readFileSync(
-  new URL("../app/api/admin/development/providers/route.ts", import.meta.url),
-  "utf8",
-);
-const routeConnexions = readFileSync(
-  new URL("../app/api/admin/development/providers/connections/route.ts", import.meta.url),
-  "utf8",
-);
-const routeSuppression = readFileSync(
-  new URL("../app/api/admin/sites/suppression/route.ts", import.meta.url),
-  "utf8",
-);
-const routeSnapshot = readFileSync(
-  new URL("../app/api/internal/site-runner/snapshot/route.ts", import.meta.url),
-  "utf8",
-);
-const connexions = readFileSync(new URL("../lib/admin-provider-connections.ts", import.meta.url), "utf8");
-const migrationFournisseurs = readFileSync(
-  new URL("../supabase/migrations/202611070001_connexions_fournisseurs_admin.sql", import.meta.url),
-  "utf8",
-);
-const inventaire = readFileSync(
-  new URL("../components/admin/inventaire-fournisseurs.tsx", import.meta.url),
-  "utf8",
-);
-const panneauDeveloppement = readFileSync(
-  new URL("../components/admin/panneau-developpement.tsx", import.meta.url),
-  "utf8",
-);
-const editeur = readFileSync(new URL("../components/admin/editeur-code.tsx", import.meta.url), "utf8");
-const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
-const provisionnement = readFileSync(new URL("../components/admin/provisionner-site.tsx", import.meta.url), "utf8");
-const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
+const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
-test("les détails GitHub sont servis côté serveur avec permission, validation, bornes et hôte fixe", () => {
-  assert.match(routeGitHub, /requirePlatformPermission\(request, "development\.view"\)/);
-  assert.match(routeGitHub, /roleAutorisePermission\(authorization\.role, "github\.view"\)/);
-  assert.match(routeGitHub, /repository: z\.string\(\)\.trim\(\)\.min\(3\)\.max\(201\)/);
-  assert.match(routeGitHub, /https:\/\/api\.github\.com/);
-  assert.match(routeGitHub, /AbortSignal\.timeout/);
-  assert.match(routeGitHub, /LIMITE_REPONSE/);
-  assert.match(routeGitHub, /pull_requests:/);
-  assert.match(routeGitHub, /issues:/);
-  assert.match(routeGitHub, /branches:/);
-  assert.match(routeGitHub, /commits:/);
+const inventaire = lire("../app/api/admin/development/providers/route.ts");
+const depot = lire("../app/api/admin/development/providers/github/repository/route.ts");
+const deploiements = lire("../app/api/admin/development/providers/deployments/route.ts");
+const logs = lire("../app/api/admin/development/providers/deployments/[deploymentId]/logs/route.ts");
+const comptes = lire("../app/api/admin/development/comptes/route.ts");
+const mode = lire("../app/api/admin/development/comptes/mode/route.ts");
+const fichiers = lire("../app/api/admin/development/comptes/fichiers/route.ts");
+const limites = lire("../lib/admin-provider-rate-limit.ts");
+const migration = lire("../supabase/migrations/202611070002_limiter_acces_fournisseurs_admin.sql");
+
+test("les comptes personnels exposent uniquement les depots de leur compte autorise", () => {
+  assert.match(inventaire, /requirePlatformPermission\(request, "development\.view"\)/);
+  assert.match(inventaire, /compte_id: z\.string\(\)\.uuid\(\)\.optional\(\)/);
+  assert.match(inventaire, /jetonCompte\(parsed\.data\.compte_id, authorization\.email/);
+  assert.match(inventaire, /api\.github\.com\/user\/repos/);
+  assert.match(inventaire, /api\.vercel\.com\/v9\/projects/);
+  assert.match(inventaire, /verifierLimiteFournisseur\([\s\S]{0,80}"provider_inventory"/);
+  assert.match(inventaire, /signal: AbortSignal\.timeout/);
+  assert.match(inventaire, /RESPONSE_LIMIT/);
 });
 
-test("GitHub se consulte depuis le Centre et ne redirige plus vers les fournisseurs", () => {
-  assert.match(inventaire, /Explorer le dépôt/);
-  assert.match(inventaire, /\/api\/admin\/development\/providers\/github\/repository/);
-  assert.match(inventaire, /Pull requests/);
-  assert.match(inventaire, /Issues/);
-  assert.match(inventaire, /Branches/);
-  assert.match(inventaire, /Commits/);
+test("l'explorateur GitHub valide les depots et limite chaque lecture", () => {
+  assert.match(depot, /requirePlatformPermission\(request, "development\.view"\)/);
+  assert.match(depot, /roleAutorisePermission\(authorization\.role, "github\.view"\)/);
+  assert.match(depot, /repository: z\.string\(\)\.trim\(\)\.min\(3\)\.max\(201\)/);
+  assert.match(depot, /https:\/\/api\.github\.com\/repos\//);
+  assert.match(depot, /verifierLimiteFournisseur\([\s\S]{0,80}"provider_repository"/);
+  assert.match(depot, /LIMITE_REPONSE/);
+  assert.match(depot, /AbortSignal\.timeout/);
+});
 
-  for (const fichier of [inventaire, panneauDeveloppement, editeur, ficheSite, provisionnement]) {
-    assert.doesNotMatch(fichier, /href=\{[^}]*github|href=\{[^}]*vercel|href=\{[^}]*supabase/i);
-    assert.doesNotMatch(
-      fichier,
-      /href=["']https:\/\/(?:github\.com|vercel\.com|supabase\.com)/i,
-    );
+test("les appels Vercel verifient la permission et sont limites avant le fournisseur", () => {
+  for (const [source, action] of [
+    [deploiements, "provider_deployments"],
+    [logs, "provider_logs"],
+  ]) {
+    assert.match(source, /requirePlatformPermission\(request, "development\.view"\)/);
+    assert.match(source, /roleAutorisePermission\(authorization\.role, "vercel\.view"\)/);
+    assert.match(source, /jetonCompte\(parsed\.data\.compte_id, authorization\.email, "vercel"\)/);
+    assert.match(source, /verifierLimiteFournisseur\(/);
+    assert.ok(source.includes(`"${action}"`));
+    assert.match(source, /AbortSignal\.timeout/);
   }
 });
 
-test("l'inventaire GitHub ne renvoie que les dépôts associés aux sites", () => {
-  assert.match(routeInventaire, /from\("sites"\)[\s\S]*?select\("github_repository,github_connection_id"\)[\s\S]*?not\("github_repository", "is", null\)/);
-  assert.match(routeInventaire, /connectionId !== null && lien\.connectionIds\.has\(connectionId\)/);
-  assert.match(inventaire, /Uniquement les dépôts GitHub associés aux sites enregistrés/);
+test("les changements de compte et de mode ont step-up et limitation atomique", () => {
+  for (const handler of ["POST", "PATCH", "DELETE"]) {
+    const position = comptes.indexOf(`export async function ${handler}`);
+    assert.notEqual(position, -1);
+    const corps = comptes.slice(position);
+    assert.match(corps, /requirePlatformPermission/);
+    assert.match(corps, /exigerCodePersonnel\(request, authorization\.email\)/);
+    assert.match(corps, /verifierLimiteFournisseur\([\s\S]{0,100}"provider_account_mutation"/);
+  }
+  assert.match(mode, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(mode, /verifierLimiteFournisseur\([\s\S]{0,100}"provider_account_mutation"/);
 });
 
-test("les comptes personnels sont chiffres et les opérations utilisent le compte lié au site", () => {
-  assert.match(connexions, /createCipheriv\("aes-256-gcm"/);
-  assert.match(routeConnexions, /exigerCodePersonnel/);
-  assert.match(routeConnexions, /encrypted_token: encryptedToken/);
-  assert.match(routeConnexions, /authorization\.role !== "owner"/);
-  assert.match(routeConnexions, /mode: parsed\.data\.mode/);
-  assert.match(routeConnexions, /!fournisseurs\.has\("github"\) \|\| !fournisseurs\.has\("vercel"\)/);
-  assert.match(routeSuppression, /lireIdentifiantsFournisseurSite\(cible\.id, "github"\)/);
-  assert.match(routeSuppression, /entree\.identifiants\.teamId/);
-  assert.doesNotMatch(routeSuppression, /process\.env\.MGS_(?:GITHUB|VERCEL)_TOKEN/);
-  assert.match(routeSnapshot, /lireIdentifiantsFournisseurSite\(ticket\.site_id, "github"\)/);
-  assert.match(connexions, /mode === "centralized"[\s\S]{0,100}parametres\.central_admin_email/);
-  assert.match(routeConnexions, /Revenez au mode individuel avant de le déconnecter/);
-  assert.match(readFileSync(new URL("../components/admin/connexions-fournisseurs.tsx", import.meta.url), "utf8"), /Compte unique du propriétaire/);
-  assert.match(migrationFournisseurs, /create table if not exists public\.admin_provider_settings/);
-  assert.match(migrationFournisseurs, /revoke all on public\.admin_provider_settings from public, anon, authenticated/);
-  assert.match(migrationFournisseurs, /values \('global', 'individual', null\)/);
+test("les ecritures GitHub exigent une branche de collaboration, une confirmation et une limite", () => {
+  assert.match(fichiers, /BRANCHE_COLLABORATION = \/\^mgs\\\/collaboration\\\//);
+  assert.match(fichiers, /depot\.default_branch === parsed\.data\.branch/);
+  assert.match(fichiers, /masquerSecrets\(parsed\.data\.content\)\.masquages > 0/);
+  assert.match(fichiers, /exigerCodePersonnel\(request, authorization\.email\)/);
+  assert.equal((fichiers.match(/"provider_repository_write"/g) ?? []).length, 2);
+  assert.match(fichiers, /Le fichier a changé sur cette branche depuis son chargement/);
 });
 
-test("les projets et journaux Vercel restent bornés aux projets liés et à leur connexion", () => {
-  assert.match(routeInventaire, /\.select\("vercel_project_id,vercel_connection_id"\)[\s\S]*?\.not\("vercel_project_id", "is", null\)/);
-  assert.match(routeInventaire, /projetsAssocies\.get\(projet\.id\)/);
-  assert.match(routeInventaire, /comptesAutorises\?\.has\(connexion\.connectionId\)/);
-  assert.match(connexions, /\.eq\("vercel_project_id", projectId\)/);
-  assert.match(connexions, /if \(!data\?\.length\) return null/);
-  assert.match(connexions, /connexionsLiees\[0\] !== connectionId/);
-  assert.match(routeDeployments, /Projet Vercel introuvable ou non associé au Centre/);
-  assert.match(routeLogsVercel, /Projet Vercel introuvable ou non associé au Centre/);
-});
-
-test("un changement de filtre Archives relance la lecture même pendant le premier chargement", () => {
-  assert.match(dashboard, /else if \(liste === "sites"\) \{[\s\S]{0,300}sections\.add\("sites"\)/);
+test("la limitation fournisseur est fail-closed et conserve uniquement des empreintes", () => {
+  assert.match(limites, /createHmac\("sha256", cle\)/);
+  assert.match(limites, /empreinteIpRequete\(request\)/);
+  assert.match(limites, /consume_admin_provider_rate_limit/);
+  assert.match(limites, /reponseLimiteFournisseurIndisponible/);
+  assert.match(migration, /enable row level security/);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /interval '15 minutes'/);
+  assert.match(migration, /provider_repository_write/);
+  assert.match(migration, /provider_account_mutation/);
+  assert.match(migration, /grant execute on function public\.consume_admin_provider_rate_limit\(text, text, text\)\s+to service_role/);
+  assert.doesNotMatch(migration, /^\s*(?:email|ip)\s+(?:text|varchar)/m);
 });

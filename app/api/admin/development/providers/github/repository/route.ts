@@ -1,18 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { jetonCompte } from "@/lib/comptes-fournisseurs";
+import { verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
-import { lireIdentifiantsGithubPourDepot } from "@/lib/admin-provider-connections";
-import {
-  consommerLimiteFournisseur,
-  reponseLimiteFournisseur,
-  reponseLimiteFournisseurIndisponible,
-} from "@/lib/admin-provider-rate-limit";
 
 const parametres = z.object({
   repository: z.string().trim().min(3).max(201).regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
-  connection_id: z.string().uuid().optional(),
+  compte_id: z.string().uuid().optional(),
 });
 
 const LIMITE_REPONSE = 1_048_576;
@@ -98,10 +94,14 @@ async function lireJsonLimite(response: Response): Promise<unknown | null> {
   }
 }
 
+/**
+ * GitHub repond 404 a `/repos/<owner>/<repo>/` : la barre finale fait partie
+ * du chemin. La fiche du depot (endpoint vide) n'en porte donc pas, sinon
+ * chaque depot s'affichait « introuvable ou inaccessible ».
+ */
 function urlApiGitHub(owner: string, repo: string, endpoint: string): URL {
-  return new URL(
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${endpoint}`,
-  );
+  const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  return new URL(endpoint ? `${base}/${endpoint}` : base);
 }
 
 async function demanderGitHub(url: URL, token: string): Promise<Response> {
@@ -171,33 +171,32 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Accès aux dépôts GitHub refusé." }, { status: 403 });
   }
 
+  const recherche = new URL(request.url).searchParams;
   const parsed = parametres.safeParse({
-    repository: new URL(request.url).searchParams.get("repository"),
-    connection_id: new URL(request.url).searchParams.get("connection_id") ?? undefined,
+    repository: recherche.get("repository"),
+    compte_id: recherche.get("compte_id") ?? undefined,
   });
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de dépôt GitHub invalide." }, { status: 400 });
   }
-
-  const limite = await consommerLimiteFournisseur(
+  const limite = await verifierLimiteFournisseur(
     "provider_repository",
     request,
     authorization.email,
   );
-  if (limite === "limitee") return reponseLimiteFournisseur();
-  if (limite === "indisponible") return reponseLimiteFournisseurIndisponible();
+  if (limite) return limite;
 
-  let connexion: Awaited<ReturnType<typeof lireIdentifiantsGithubPourDepot>>;
-  try {
-    connexion = await lireIdentifiantsGithubPourDepot(parsed.data.repository, parsed.data.connection_id);
-  } catch (error) {
-    console.error("[mgs-development-github-repository] Connexion GitHub illisible.", error);
-    return NextResponse.json({ error: "La connexion GitHub du dépôt est indisponible." }, { status: 503 });
+  // Sans compte : jeton de la plateforme. Avec compte : jeton personnel de
+  // son proprietaire, servi uniquement a lui ou s'il l'a partage.
+  let token = process.env.MGS_GITHUB_TOKEN?.trim();
+  if (parsed.data.compte_id) {
+    const compte = await jetonCompte(parsed.data.compte_id, authorization.email, "github");
+    if ("erreur" in compte) return NextResponse.json({ error: compte.erreur }, { status: compte.status });
+    token = compte.token;
   }
-  if (!connexion?.token) {
-    return NextResponse.json({ error: "Aucune connexion GitHub autorisée n’est associée à ce dépôt." }, { status: 503 });
+  if (!token) {
+    return NextResponse.json({ error: "Le jeton GitHub n’est pas configuré côté serveur." }, { status: 503 });
   }
-  const token = connexion.token;
   const [owner, repo] = parsed.data.repository.split("/");
 
   try {

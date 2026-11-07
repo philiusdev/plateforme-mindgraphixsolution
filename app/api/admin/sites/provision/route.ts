@@ -6,14 +6,13 @@ import { TYPES_SITE } from "@/lib/agency-shared-contract";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
+import { configurationPublication, type ConfigurationPersonnelle } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { journaliserAction } from "@/lib/admin-journal";
 import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
-import { lireConnexionFournisseurAdmin } from "@/lib/admin-provider-connections";
 import {
   configuration,
-  configurationPourComptes,
   configurationGithubPrete,
   configurationPrete,
   creerProjet,
@@ -48,6 +47,9 @@ const schema = z.object({
   auto_deploy: z.boolean().optional(),
   programming_language: z.enum(["flutter", "react_native_expo", "kotlin", "swift", "other"]).optional(),
   programming_language_other: z.string().trim().min(2).max(60).optional(),
+  // Vrai : depot et projet publies sur les comptes GitHub/Vercel personnels de
+  // l'administrateur connecte, au lieu des comptes de la plateforme.
+  compte_personnel: z.boolean().optional(),
 });
 
 type ProvisionResult = { tenant_id?: string; site_id?: string };
@@ -130,24 +132,6 @@ export async function POST(request: Request) {
   const depotGithubDemande = input.create_github ?? input.auto_deploy !== false;
   const deploiementVercelDemande = input.site_type !== "application" &&
     (input.deploy_vercel ?? input.auto_deploy !== false);
-  const automatisationDemandee = depotGithubDemande || deploiementVercelDemande;
-  const configGlobale = configuration();
-  let connexionGithub: Awaited<ReturnType<typeof lireConnexionFournisseurAdmin>> = null;
-  let connexionVercel: Awaited<ReturnType<typeof lireConnexionFournisseurAdmin>> = null;
-  let configBrute = configGlobale;
-  if (automatisationDemandee) {
-    try {
-      [connexionGithub, connexionVercel] = await Promise.all([
-        depotGithubDemande ? lireConnexionFournisseurAdmin(authorization.email, "github") : null,
-        deploiementVercelDemande ? lireConnexionFournisseurAdmin(authorization.email, "vercel") : null,
-      ]);
-      configBrute = configurationPourComptes(configGlobale, connexionGithub, connexionVercel);
-    } catch (error) {
-      console.error("[mgs-admin-provision] Lecture des comptes fournisseurs impossible.", error);
-      return NextResponse.json({ error: "Les connexions GitHub et Vercel ne peuvent pas être lues." }, { status: 503 });
-    }
-  }
-
   if (deploiementVercelDemande && !depotGithubDemande) {
     return NextResponse.json({ error: "La création du dépôt GitHub est nécessaire pour le relier à Vercel." }, { status: 400 });
   }
@@ -157,6 +141,7 @@ export async function POST(request: Request) {
   if (input.programming_language === "other" && !input.programming_language_other) {
     return NextResponse.json({ error: "Précisez le langage de l’application." }, { status: 400 });
   }
+  const automatisationDemandee = depotGithubDemande || deploiementVercelDemande;
   if (!deploiementVercelDemande && !input.url) {
     return NextResponse.json(
       { error: "Indiquez l’adresse HTTPS du site pour envoyer l’invitation, ou activez le déploiement Vercel pour la générer automatiquement." },
@@ -177,7 +162,45 @@ export async function POST(request: Request) {
     );
   }
 
+  // Mode unique : le compte designe par le proprietaire, quel que soit le choix
+  // de l'administrateur. Mode individuel : ses comptes s'il les demande.
+  let personnelle: ConfigurationPersonnelle | null = null;
+  let modeUnique = false;
   if (automatisationDemandee) {
+    try {
+      const publication = await configurationPublication(authorization.email, input.compte_personnel === true);
+      personnelle = publication.personnelle;
+      modeUnique = publication.mode.mode === "unique";
+    } catch (cause) {
+      return NextResponse.json(
+        { error: cause instanceof Error ? cause.message : "Vos comptes personnels sont illisibles." },
+        { status: 503 },
+      );
+    }
+  }
+  if (automatisationDemandee && input.compte_personnel && !modeUnique) {
+    if (!personnelle) {
+      return NextResponse.json(
+        { error: "Connectez d’abord votre compte GitHub personnel dans Développement › Mes comptes." },
+        { status: 409 },
+      );
+    }
+    if (deploiementVercelDemande && !personnelle.vercel) {
+      return NextResponse.json(
+        { error: "Connectez aussi votre compte Vercel personnel pour déployer ce site sur vos comptes." },
+        { status: 409 },
+      );
+    }
+  }
+  if (modeUnique && personnelle && deploiementVercelDemande && !personnelle.vercel) {
+    return NextResponse.json(
+      { error: "Le compte unique de la plateforme n’a pas de compte Vercel désigné : le déploiement est impossible." },
+      { status: 409 },
+    );
+  }
+
+  if (automatisationDemandee) {
+    const configBrute = configuration(personnelle);
     const config = deploiementVercelDemande
       ? configurationPrete(configBrute)
       : configurationGithubPrete(configBrute);
@@ -255,26 +278,6 @@ export async function POST(request: Request) {
   if (!provision?.tenant_id || !provision.site_id) {
     console.error("[mgs-admin-provision] La base n’a pas confirmé la création.");
     return NextResponse.json({ error: "La création du site n’a pas été confirmée." }, { status: 503 });
-  }
-
-  if (connexionGithub?.connectionId || connexionVercel?.connectionId) {
-    const { error: erreurConnexions } = await admin
-      .from("sites")
-      .update({
-        ...(connexionGithub?.connectionId ? { github_connection_id: connexionGithub.connectionId } : {}),
-        ...(connexionVercel?.connectionId ? { vercel_connection_id: connexionVercel.connectionId } : {}),
-      })
-      .eq("id", provision.site_id);
-    if (erreurConnexions) {
-      console.error("[mgs-admin-provision] Rattachement des fournisseurs impossible.", erreurConnexions.code);
-      const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
-      return NextResponse.json(
-        { error: nettoyageReussi
-          ? "Les comptes fournisseurs n’ont pas pu être liés. Aucun site n’a été conservé."
-          : "Le rattachement des comptes fournisseurs a échoué et le site nécessite une vérification." },
-        { status: 503 },
-      );
-    }
   }
 
   let subscription: { id: string; status: string; invoice_id: string | null } | null = null;
@@ -500,6 +503,7 @@ export async function POST(request: Request) {
     if (deploiementVercelDemande && !adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
       deploiementErreur = "L’adresse publique existante a été conservée. Modifiez-la vers l’adresse Vercel prévue avant de créer le projet.";
     } else {
+      const configBrute = configuration(personnelle);
       const config = deploiementVercelDemande
         ? configurationPrete(configBrute)
         : configurationGithubPrete(configBrute);

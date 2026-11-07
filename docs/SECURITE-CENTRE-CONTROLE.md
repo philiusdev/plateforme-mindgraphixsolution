@@ -78,6 +78,34 @@ serverless.
   refuser tout le monde à cause d'un compteur secondaire serait pire que le
   risque couvert.
 
+### Comptes GitHub et Vercel personnels, édition locale
+
+Deux surfaces ont été ajoutées au Centre : les comptes de publication de chaque
+administrateur, et l'édition directe des dépôts déjà présents sur le poste.
+
+- **Jeton jamais relu par le navigateur.** Il est vérifié chez le fournisseur
+  puis chiffré en AES-256-GCM avec `MGS_COMPTES_FOURNISSEURS_CLE` ; la base ne
+  contient que le chiffré et un aperçu de quatre caractères. Une route ne le
+  sert qu'à son propriétaire, ou aux autres administrateurs quand il a coché le
+  partage — le rôle exigé par l'action reste celui de la route appelante
+  (`lib/comptes-fournisseurs.ts`).
+- **Mode compte unique.** Réservé à `platform_admins.manage`, avec confirmation
+  renforcée : il désactive les comptes personnels de tous les autres et fait
+  publier et déployer sur un seul compte GitHub et un seul compte Vercel. Le
+  compte désigné ne peut pas être déconnecté tant qu'un autre ne l'a pas
+  remplacé, sinon les nouveaux projets retomberaient en silence sur les jetons
+  serveur (`app/api/admin/development/comptes/mode/route.ts`).
+- **Un site garde son hébergeur.** `sites.compte_github_id` et
+  `sites.compte_vercel_id` disent quel compte a créé le dépôt et le projet ; les
+  routes de lecture, de déploiement et de logs utilisent ces jetons, jamais
+  ceux de la plateforme pour un site personnel.
+- **Édition locale fermée par défaut.** Elle exige
+  `MGS_DOSSIERS_LOCAUX_RACINE` et refuse de s'activer sur Vercel. Un projet est
+  un sous-dossier direct de cette racine contenant `.git` ; les liens
+  symboliques sont résolus et doivent rester dans le projet, les fichiers
+  sensibles sont refusés, aucune commande du projet n'est exécutée, et chaque
+  écriture porte l'empreinte du fichier lu (`lib/dossiers-locaux.ts`).
+
 ## 3. Confirmation récente (« step-up »)
 
 Une session valide ne suffit pas pour les actions qui engagent un client, un

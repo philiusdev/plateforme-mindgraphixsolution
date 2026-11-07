@@ -1,18 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { jetonCompte } from "@/lib/comptes-fournisseurs";
+import { verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
-import { lireIdentifiantsVercelPourProjet } from "@/lib/admin-provider-connections";
-import {
-  consommerLimiteFournisseur,
-  reponseLimiteFournisseur,
-  reponseLimiteFournisseurIndisponible,
-} from "@/lib/admin-provider-rate-limit";
 
 const parametres = z.object({
   project_id: z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/),
-  connection_id: z.string().uuid().optional(),
+  compte_id: z.string().uuid().optional(),
 });
 
 const LIMITE_DEPLOIEMENTS = 20;
@@ -128,36 +124,34 @@ export async function GET(request: Request) {
 
   const parsed = parametres.safeParse({
     project_id: new URL(request.url).searchParams.get("project_id"),
-    connection_id: new URL(request.url).searchParams.get("connection_id") ?? undefined,
+    compte_id: new URL(request.url).searchParams.get("compte_id") ?? undefined,
   });
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de projet Vercel invalide." }, { status: 400 });
   }
-
-  const limite = await consommerLimiteFournisseur(
+  const limite = await verifierLimiteFournisseur(
     "provider_deployments",
     request,
     authorization.email,
   );
-  if (limite === "limitee") return reponseLimiteFournisseur();
-  if (limite === "indisponible") return reponseLimiteFournisseurIndisponible();
+  if (limite) return limite;
 
-  let connexion: Awaited<ReturnType<typeof lireIdentifiantsVercelPourProjet>>;
-  try {
-    connexion = await lireIdentifiantsVercelPourProjet(parsed.data.project_id, parsed.data.connection_id);
-  } catch (error) {
-    console.error("[mgs-development-deployments] Connexion Vercel illisible.", error);
-    return NextResponse.json({ error: "La connexion Vercel du projet est indisponible." }, { status: 503 });
+  // Projet d'un compte personnel : jeton et equipe de ce compte.
+  let token = process.env.MGS_VERCEL_TOKEN?.trim();
+  let teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
+  if (parsed.data.compte_id) {
+    const compte = await jetonCompte(parsed.data.compte_id, authorization.email, "vercel");
+    if ("erreur" in compte) return NextResponse.json({ error: compte.erreur }, { status: compte.status });
+    token = compte.token;
+    teamId = compte.compte.team_id ?? undefined;
   }
-  if (!connexion?.token) {
-    return NextResponse.json({ error: "Projet Vercel introuvable ou non associé au Centre." }, { status: 404 });
+  if (!token) {
+    return NextResponse.json({ error: "Le jeton Vercel n’est pas configuré côté serveur." }, { status: 503 });
   }
-  const token = connexion.token;
 
   const url = new URL("https://api.vercel.com/v7/deployments");
   url.searchParams.set("projectId", parsed.data.project_id);
   url.searchParams.set("limit", String(LIMITE_DEPLOIEMENTS));
-  const teamId = connexion.teamId;
   if (teamId) url.searchParams.set("teamId", teamId);
 
   try {

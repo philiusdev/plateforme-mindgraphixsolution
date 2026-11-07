@@ -100,17 +100,18 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611070002";
  * console echoue entierement.
  *   admin_audit_log, membres_cache
  *
- * Comptes GitHub/Vercel individuels (202611070001). Sans
- * `admin_provider_connections`, les jetons chiffres des administrateurs sont
- * indisponibles et les routes de depot ne peuvent pas choisir leur compte.
- * `admin_provider_settings` contient le mode de provisionnement global.
  * Console d'administration (202611010001). `admin_auth_rate_limit_events` porte
- * le compteur d'essais de connexion et `admin_provider_rate_limit_events`
- * limite les appels cote fournisseur. Ces compteurs sont fail-closed : leur
- * absence bloque les routes protegees.
+ * le compteur d'essais de connexion. Son absence ne casse pas la connexion —
+ * les routes continuent volontairement en cas de panne du compteur — mais elle
+ * retire la seule limite qui appartienne a la console plutot qu'au prestataire.
  * `admin_security_phrases` contient les empreintes des codes personnels
  * exigés par les actions sensibles.
- *   admin_auth_rate_limit_events, admin_provider_rate_limit_events
+ *   admin_auth_rate_limit_events
+ *
+ * Comptes GitHub/Vercel et garde-fous fournisseur (202611070001/002).
+ * Le compteur limite les appels inventaire, depots, deploiements, journaux,
+ * modifications de comptes et edition collaborative.
+ *   admin_provider_accounts, admin_provider_mode, admin_provider_rate_limit_events
  */
 const TABLE_SANTE = [
   "tenants",
@@ -134,9 +135,9 @@ const TABLE_SANTE = [
   "api_request_log",
   "admin_audit_log",
   "admin_auth_rate_limit_events",
+  "admin_provider_accounts",
+  "admin_provider_mode",
   "admin_provider_rate_limit_events",
-  "admin_provider_connections",
-  "admin_provider_settings",
   "admin_security_phrases",
   "admin_security_attempts",
   "admin_security_events",

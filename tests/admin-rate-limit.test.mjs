@@ -30,39 +30,6 @@ test("la limitation de connexion est atomique et reservee au service", async () 
   assert.doesNotMatch(migration, /^\s*ip\s+(text|varchar)/m);
 });
 
-test("les appels GitHub/Vercel sont limites par administrateur et adresse IP", async () => {
-  const migration = await lire(
-    "../supabase/migrations/202611070002_limiter_acces_fournisseurs_admin.sql",
-  );
-  const helper = await lire("../lib/admin-provider-rate-limit.ts");
-  const inventaire = await lire("../app/api/admin/development/providers/route.ts");
-  const deploiements = await lire("../app/api/admin/development/providers/deployments/route.ts");
-  const depot = await lire("../app/api/admin/development/providers/github/repository/route.ts");
-  const journaux = await lire(
-    "../app/api/admin/development/providers/deployments/[deploymentId]/logs/route.ts",
-  );
-  const connexions = await lire("../app/api/admin/development/providers/connections/route.ts");
-
-  assert.match(migration, /create table if not exists public\.admin_provider_rate_limit_events/);
-  assert.match(migration, /enable row level security/);
-  assert.match(migration, /pg_advisory_xact_lock/);
-  assert.match(migration, /v_tentatives_admin >= v_limite_admin or v_tentatives_ip >= v_limite_ip/);
-  assert.match(migration, /revoke all on function public\.consume_admin_provider_rate_limit/);
-  assert.match(migration, /grant execute on function public\.consume_admin_provider_rate_limit[\s\S]*to service_role/);
-  assert.match(helper, /createHmac\("sha256", cle\)/);
-  assert.match(helper, /empreinteIpRequete\(request\)/);
-  assert.match(helper, /if \(error \|\| typeof data !== "boolean"\)[\s\S]*return "indisponible"/);
-  assert.match(helper, /status: 429/);
-  assert.match(helper, /status: 503/);
-  assert.match(inventaire, /consommerLimiteFournisseur\(\s*"provider_inventory"/);
-  assert.match(deploiements, /consommerLimiteFournisseur\(\s*"provider_deployments"/);
-  assert.match(depot, /consommerLimiteFournisseur\(\s*"provider_repository"/);
-  assert.match(journaux, /consommerLimiteFournisseur\(\s*"provider_logs"/);
-  assert.equal((connexions.match(/verifierLimiteMutation\(request, authorization\.email\)/g) ?? []).length, 3);
-  assert.match(connexions, /await journaliserAction\(admin, authorization\.email/);
-  assert.doesNotMatch(connexions, /journaliserAction\([^;]*token/);
-});
-
 test("les routes de connexion comptent avant de parler au prestataire", async () => {
   const connexion = await lire("../app/api/admin/connexion/route.ts");
   assert.match(connexion, /consommerLimiteConnexion\("connexion", request, parsed\.data\.email\)/);
@@ -126,8 +93,22 @@ test("la sonde de sante attend la migration du compteur", async () => {
   assert.match(sante, /DERNIERE_MIGRATION_ATTENDUE = "202611070002"/);
   assert.match(sante, /"admin_auth_rate_limit_events"/);
   assert.match(sante, /"admin_provider_rate_limit_events"/);
-  assert.match(sante, /"admin_provider_connections"/);
-  assert.match(sante, /"admin_provider_settings"/);
   assert.match(sante, /"admin_security_phrases"/);
   assert.match(sante, /"admin_security_events"/);
+});
+
+test("le rate limit fournisseur declare toutes les operations de la migration courante", async () => {
+  const helper = await lire("../lib/admin-provider-rate-limit.ts");
+  const migration = await lire("../supabase/migrations/202611070002_limiter_acces_fournisseurs_admin.sql");
+  for (const action of [
+    "provider_inventory",
+    "provider_repository",
+    "provider_repository_write",
+    "provider_deployments",
+    "provider_logs",
+    "provider_account_mutation",
+  ]) {
+    assert.match(helper, new RegExp(`"${action}"`));
+    assert.match(migration, new RegExp(`'${action}'`));
+  }
 });

@@ -12,9 +12,18 @@ import { DUREE_VALIDITE_PROBE_MS } from "@/lib/site-availability";
 type OngletNotification = "support" | "billing" | "sites" | "registre";
 type CategorieNotification = "support" | "billing" | "development" | "security";
 
+/**
+ * Ce que l'alerte demande a l'operateur : agir tout de suite (`critique`),
+ * s'en occuper dans la journee (`attention`) ou simplement le savoir (`info`).
+ * Le serveur la decide parce qu'il est seul a connaitre la regle de chaque
+ * source ; l'ecran n'a qu'a la montrer, sans la deviner a partir du titre.
+ */
+type SeveriteNotification = "critique" | "attention" | "info";
+
 type Notification = {
   key: string;
   category: CategorieNotification;
+  severite: SeveriteNotification;
   title: string;
   detail: string;
   occurred_at: string;
@@ -45,12 +54,27 @@ function migrationAbsente(code: string | undefined): boolean {
   return code === "42P01" || code === "PGRST205";
 }
 
-async function lireAlertes(role: NiveauAdministration, email: string): Promise<Notification[] | null> {
+/** Fenetre dans laquelle un renouvellement de domaine devient une alerte. */
+const FENETRE_RENOUVELLEMENT_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Les alertes de chaque source autorisee, et les sources qui n'ont pas repondu.
+ *
+ * Une source en panne ne vide plus la cloche : une table de factures
+ * illisible faisait repondre 503 a toute la route, et un ticket urgent
+ * disparaissait avec elle. Les sources indisponibles sont nommees pour que
+ * l'ecran dise ce qui manque ; seule une panne de toutes les sources est une
+ * erreur.
+ */
+async function lireAlertes(
+  role: NiveauAdministration,
+  email: string,
+): Promise<{ alertes: Notification[]; indisponibles: string[]; sources: number }> {
   const admin = getAdminClient();
   const maintenant = new Date().toISOString();
   const requetes: Promise<void>[] = [];
   const alertes: Notification[] = [];
-  let erreurSource: { source: string; code?: string } | null = null;
+  const indisponibles: { source: string; code?: string }[] = [];
 
   if (roleAutorisePermission(role, "support.view")) {
     requetes.push((async () => {
@@ -59,10 +83,11 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
         .select("id,subject,created_at,priority,site:sites(name)")
         .in("status", ["ouvert", "en_cours"])
         .in("priority", ["urgent", "high"])
+        .is("archived_at", null)
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) {
-        erreurSource = { source: "tickets", code: error.code };
+        indisponibles.push({ source: "tickets", code: error.code });
         return;
       }
       for (const ticket of data ?? []) {
@@ -70,6 +95,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
         alertes.push({
           key: `ticket:${ticket.id}:${ticket.created_at}`,
           category: "support",
+          severite: ticket.priority === "urgent" ? "critique" : "attention",
           title: ticket.priority === "urgent" ? "Ticket urgent" : "Ticket prioritaire",
           detail: `${ticket.subject} · ${site?.name ?? "Site client"}`,
           occurred_at: ticket.created_at,
@@ -90,7 +116,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
         .order("due_at", { ascending: true })
         .limit(50);
       if (error) {
-        erreurSource = { source: "factures", code: error.code };
+        indisponibles.push({ source: "factures", code: error.code });
         return;
       }
       for (const invoice of data ?? []) {
@@ -99,6 +125,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
         alertes.push({
           key: `invoice:${invoice.id}:${invoice.due_at}`,
           category: "billing",
+          severite: "attention",
           title: "Facture échue",
           detail: `${invoice.number} · ${tenant?.name ?? "Espace client"} · ${formaterMontant(invoice.amount_cents, invoice.currency)}`,
           occurred_at: invoice.due_at,
@@ -114,16 +141,18 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
         .from("sites")
         .select("id,name,deployment_id,deployment_updated_at")
         .eq("deployment_status", "error")
+        .is("archived_at", null)
         .order("deployment_updated_at", { ascending: false, nullsFirst: false })
         .limit(50);
       if (error) {
-        erreurSource = { source: "déploiements", code: error.code };
+        indisponibles.push({ source: "déploiements", code: error.code });
         return;
       }
       for (const site of data ?? []) {
         alertes.push({
           key: `deployment:${site.id}:${site.deployment_id ?? site.deployment_updated_at ?? "error"}`,
           category: "development",
+          severite: "critique",
           title: "Déploiement en échec",
           detail: site.name,
           occurred_at: site.deployment_updated_at ?? maintenant,
@@ -136,12 +165,13 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
   if (roleAutorisePermission(role, "sites.view")) {
     requetes.push((async () => {
       const aujourdHui = new Date().toISOString().slice(0, 10);
-      const limiteProche = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const limiteProche = new Date(Date.now() + FENETRE_RENOUVELLEMENT_MS).toISOString().slice(0, 10);
       const [expirees, prochaines, injoignables] = await Promise.all([
         admin
           .from("sites")
           .select("id,name,domain_expires_at")
           .lt("domain_expires_at", aujourdHui)
+          .is("archived_at", null)
           .order("domain_expires_at", { ascending: false })
           .limit(25),
         admin
@@ -149,6 +179,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
           .select("id,name,domain_expires_at")
           .gte("domain_expires_at", aujourdHui)
           .lte("domain_expires_at", limiteProche)
+          .is("archived_at", null)
           .order("domain_expires_at", { ascending: true })
           .limit(25),
         admin
@@ -163,7 +194,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
       ]);
       if (expirees.error || prochaines.error || injoignables.error) {
         const error = expirees.error ?? prochaines.error ?? injoignables.error;
-        erreurSource = { source: "disponibilité et échéances des sites", code: error?.code };
+        indisponibles.push({ source: "disponibilité et échéances des sites", code: error?.code });
         return;
       }
       const domaines = [...(expirees.data ?? []), ...(prochaines.data ?? [])];
@@ -173,12 +204,18 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
           dateStyle: "medium",
           timeZone: "UTC",
         }).format(new Date(`${site.domain_expires_at}T00:00:00Z`));
+        const expire = site.domain_expires_at < aujourdHui;
+        const echeance = Date.parse(`${site.domain_expires_at}T00:00:00.000Z`);
         alertes.push({
           key: `domain:${site.id}:${site.domain_expires_at}`,
           category: "development",
-          title: site.domain_expires_at < aujourdHui ? "Domaine expiré" : "Renouvellement du domaine à prévoir",
+          severite: expire ? "critique" : "info",
+          title: expire ? "Domaine expiré" : "Renouvellement du domaine à prévoir",
           detail: `${site.name} · échéance le ${dateLisible}`,
-          occurred_at: `${site.domain_expires_at}T12:00:00.000Z`,
+          // Un renouvellement est date du jour ou il est entre dans la fenetre
+          // de 30 jours, pas de son echeance : date dans le futur, il restait
+          // en tete de liste, devant le ticket urgent arrive a l'instant.
+          occurred_at: new Date(expire ? echeance : echeance - FENETRE_RENOUVELLEMENT_MS).toISOString(),
           tab: "sites",
         });
       }
@@ -195,6 +232,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
           // tant que le meme site reste injoignable.
           key: `site-unreachable:${site.id}`,
           category: "development",
+          severite: sondePerimee ? "attention" : "critique",
           title: sondePerimee ? "Disponibilité à recontrôler" : "Site injoignable",
           detail: sondePerimee
             ? `${site.name} · dernière mesure le ${testLisible} (état ancien)`
@@ -215,7 +253,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
         .order("occurred_at", { ascending: false })
         .limit(100);
       if (error) {
-        erreurSource = { source: "sécurité des administrateurs", code: error.code };
+        indisponibles.push({ source: "sécurité des administrateurs", code: error.code });
         return;
       }
       for (const evenement of data ?? []) {
@@ -229,6 +267,7 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
         alertes.push({
           key: `security-lock:${evenement.id}`,
           category: "security",
+          severite: "critique",
           title: "Compte administrateur verrouillé",
           detail: `${evenement.admin_email} · 3 codes incorrects${empreinteIp}${agent ? ` · ${agent}` : ""}`,
           occurred_at: evenement.occurred_at,
@@ -239,12 +278,15 @@ async function lireAlertes(role: NiveauAdministration, email: string): Promise<N
   }
 
   await Promise.all(requetes);
-  if (erreurSource) {
-    console.error("[mgs-notifications] Source d’alertes indisponible.", erreurSource);
-    return null;
+  if (indisponibles.length) {
+    console.error("[mgs-notifications] Source d’alertes indisponible.", indisponibles);
   }
 
-  return alertes.sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
+  return {
+    alertes: alertes.sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)),
+    indisponibles: indisponibles.map((source) => source.source),
+    sources: requetes.length,
+  };
 }
 
 function erreurNonConfiguree() {
@@ -261,8 +303,8 @@ export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "dashboard.view");
   if ("response" in authorization) return authorization.response;
 
-  const alertes = await lireAlertes(authorization.role, authorization.email);
-  if (!alertes) {
+  const { alertes, indisponibles, sources } = await lireAlertes(authorization.role, authorization.email);
+  if (sources > 0 && indisponibles.length === sources) {
     return NextResponse.json({ error: "Les alertes ne peuvent pas être chargées." }, { status: 503 });
   }
 
@@ -320,6 +362,7 @@ export async function GET(request: Request) {
     notifications,
     unread_count: notifications.filter((notification) => !notification.read_at).length,
     preferences,
+    sources_indisponibles: indisponibles,
     generated_at: new Date().toISOString(),
   });
 }
@@ -354,16 +397,17 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true, preferences });
   }
 
-  const alertes = await lireAlertes(authorization.role, authorization.email);
-  if (!alertes) {
-    return NextResponse.json({ error: "Les alertes ne peuvent pas être chargées." }, { status: 503 });
-  }
+  const { alertes, indisponibles } = await lireAlertes(authorization.role, authorization.email);
   const alertesParCle = new Map(alertes.map((alerte) => [alerte.key, alerte]));
   const cles = "all" in payload.data
     ? alertes.map((alerte) => alerte.key)
     : payload.data.keys;
   if (cles.some((cle) => !alertesParCle.has(cle))) {
-    return NextResponse.json({ error: "Une ou plusieurs notifications ne sont plus disponibles." }, { status: 409 });
+    // Une cle absente parce que sa source ne repond pas n'est pas une alerte
+    // disparue : la marquer lue plus tard reste possible.
+    return indisponibles.length
+      ? NextResponse.json({ error: "Une source d’alertes ne répond pas : réessayez dans un instant." }, { status: 503 })
+      : NextResponse.json({ error: "Une ou plusieurs notifications ne sont plus disponibles." }, { status: 409 });
   }
   if (!cles.length) return NextResponse.json({ ok: true, read_at: null });
 

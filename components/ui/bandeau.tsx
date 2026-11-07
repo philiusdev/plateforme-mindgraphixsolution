@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { ReactElement } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactElement } from "react";
 
 import type { Ton } from "./tableau";
 import { Badge } from "./badge";
+import { dureeAffichage } from "./bandeau-delai";
+
+export { dureeAffichage } from "./bandeau-delai";
 
 /**
  * File de messages — information et alerte.
@@ -25,15 +28,6 @@ import { Badge } from "./badge";
  */
 export type MessageBandeau = { id: number; ton: Ton; texte: string };
 
-/** Zero = le message attend une decision humaine et ne disparait pas seul. */
-const DUREE_AUTO_MS: Record<Ton, number> = {
-  neutre: 4000,
-  vert: 4000,
-  bleu: 4000,
-  orange: 6000,
-  rouge: 0,
-};
-
 /** Le ton ne doit jamais se lire par la seule couleur : il est aussi nomme. */
 const LIBELLE_TON: Record<Ton, string> = {
   neutre: "Information",
@@ -50,23 +44,42 @@ const LIBELLE_TON: Record<Ton, string> = {
  * seulement. Dans le composant parent, le minuteur serait recree a chaque rendu
  * du parent — donc a chaque rechargement de la liste — et un message qui
  * apparaitrait a cote d'une liste qui bouge ne disparaitrait jamais.
+ *
+ * Le survol et le focus suspendent le depart : un message qui part pendant
+ * qu'on le lit, ou pendant qu'on vise sa croix, est un message perdu. Le temps
+ * deja ecoule est conserve, la reprise ne recommence pas le compte a zero. La
+ * barre du bas montre ce qui reste et s'arrete avec lui.
  */
 function Bandeau({ message, onEffacer }: { message: MessageBandeau; onEffacer: (id: number) => void }) {
   const refEffacer = useRef(onEffacer);
-  const duree = DUREE_AUTO_MS[message.ton] ?? 0;
+  const duree = dureeAffichage(message);
+  const restant = useRef(duree);
+  const [enPause, setEnPause] = useState(false);
 
   useEffect(() => {
     refEffacer.current = onEffacer;
   });
 
   useEffect(() => {
-    if (duree <= 0) return;
-    const minuteur = setTimeout(() => refEffacer.current(message.id), duree);
-    return () => clearTimeout(minuteur);
-  }, [duree, message.id]);
+    if (duree <= 0 || enPause) return;
+    const debut = Date.now();
+    const minuteur = setTimeout(() => refEffacer.current(message.id), restant.current);
+    return () => {
+      clearTimeout(minuteur);
+      restant.current = Math.max(0, restant.current - (Date.now() - debut));
+    };
+  }, [duree, enPause, message.id]);
 
   return (
-    <div className={`ui-bandeau ui-bandeau--${message.ton}`} role={message.ton === "rouge" ? "alert" : "status"}>
+    <div
+      className={`ui-bandeau ui-bandeau--${message.ton}`}
+      role={message.ton === "rouge" ? "alert" : "status"}
+      onMouseEnter={() => setEnPause(true)}
+      onMouseLeave={() => setEnPause(false)}
+      onFocus={() => setEnPause(true)}
+      onBlur={(evenement) => {
+        if (!evenement.currentTarget.contains(evenement.relatedTarget as Node | null)) setEnPause(false);
+      }}>
       <Badge ton={message.ton}>{LIBELLE_TON[message.ton]}</Badge>
       <span className="ui-bandeau-texte">{message.texte}</span>
       <button
@@ -76,6 +89,14 @@ function Bandeau({ message, onEffacer }: { message: MessageBandeau; onEffacer: (
         aria-label="Fermer ce message">
         <span aria-hidden="true">×</span>
       </button>
+      {duree > 0 ? (
+        <span
+          className="ui-bandeau-delai"
+          aria-hidden="true"
+          data-pause={enPause ? "oui" : undefined}
+          style={{ "--ui-bandeau-duree": `${duree}ms` } as CSSProperties}
+        />
+      ) : null}
     </div>
   );
 }
