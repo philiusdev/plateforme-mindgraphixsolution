@@ -1882,22 +1882,9 @@ body [class*="_compteur"] {
    Chargement : sequence d'initialisation plutot qu'attente anonyme.
    -------------------------------------------------------------------------- */
 
-.ui-chargement {
-  --primary: #ff7900;
-  --primary-vif: #ff9d00;
-  --primary-profond: #c65300;
-  --surface: #050505;
-  --surface-2: #090909;
-  --surface-3: #17110c;
-  --line: #35200f;
-  --line-fort: #59300e;
-  --muted: #a89582;
-  color-scheme: dark;
-}
-
 .ui-chargement--plein {
   overflow: hidden;
-  background: #050505;
+  background: var(--fond);
 }
 
 .ui-chargement > .security-matrix {
@@ -1913,11 +1900,11 @@ body [class*="_compteur"] {
 .ui-chargement-marque::before {
   position: absolute;
   inset: 8px;
-  border: 1px solid rgba(255, 121, 0, 0.34);
+  border: 1px solid color-mix(in srgb, var(--primary) 34%, transparent);
   border-radius: 13px;
   background:
-    linear-gradient(#ff9d00, #ff9d00) left top / 17px 1px no-repeat,
-    linear-gradient(#ff9d00, #ff9d00) right bottom / 17px 1px no-repeat;
+    linear-gradient(var(--primary-vif), var(--primary-vif)) left top / 17px 1px no-repeat,
+    linear-gradient(var(--primary-vif), var(--primary-vif)) right bottom / 17px 1px no-repeat;
   content: "";
   animation: hud-chargement-anneau 2s ease-in-out infinite;
   opacity: 0.6;
@@ -1931,8 +1918,8 @@ body [class*="_compteur"] {
   width: 76%;
   height: 2px;
   border-radius: 50%;
-  background: linear-gradient(90deg, transparent, #ff9d00 20%, #ffe0bd 50%, #ff9d00 80%, transparent);
-  box-shadow: 0 0 8px rgba(255, 121, 0, 0.64);
+  background: linear-gradient(90deg, transparent, var(--primary-vif) 20%, var(--ink) 50%, var(--primary-vif) 80%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--primary) 64%, transparent);
   clip-path: inset(-8px 0);
   content: "";
   pointer-events: none;
@@ -1954,7 +1941,7 @@ body [class*="_compteur"] {
   width: 44px;
   height: 44px;
   border-radius: 13px;
-  box-shadow: 0 0 20px -10px #ff7900;
+  box-shadow: 0 0 20px -10px color-mix(in srgb, var(--primary) 70%, transparent);
 }
 
 .ui-chargement--compact .ui-chargement-logo {
@@ -1962,8 +1949,8 @@ body [class*="_compteur"] {
 }
 
 .ui-chargement-orbite > span {
-  background: #ff9d00;
-  box-shadow: 0 0 8px #ff7900;
+  background: var(--primary-vif);
+  box-shadow: 0 0 8px var(--primary);
 }
 
 .ui-chargement-medaillon {
@@ -1977,25 +1964,25 @@ body [class*="_compteur"] {
 }
 
 .ui-chargement--ligne {
-  border-color: #35200f;
+  border-color: var(--line);
   background:
-    linear-gradient(90deg, rgba(255, 121, 0, 0.05), transparent 55%),
-    #050505;
+    linear-gradient(90deg, color-mix(in srgb, var(--primary) 5%, transparent), transparent 55%),
+    var(--surface);
 }
 
 .ui-chargement--mini .ui-chargement-titre {
-  color: #ff9d00;
+  color: var(--primary-vif);
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
 }
 
 .ui-chargement-barre > span {
-  background: linear-gradient(90deg, #c65300, #ff9d00, #ff7900);
-  box-shadow: 0 0 14px rgba(255, 121, 0, 0.62);
+  background: linear-gradient(90deg, var(--primary-profond), var(--primary-vif), var(--primary));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--primary) 62%, transparent);
 }
 
 .ui-chargement-detail {
-  color: #ff9d00;
+  color: var(--primary-vif);
   font-family: var(--font-mono);
   letter-spacing: 0.2em;
 }
