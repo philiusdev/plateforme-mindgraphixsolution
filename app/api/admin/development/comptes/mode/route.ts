@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { lireJsonRequeteLimite, verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { lireModeComptes } from "@/lib/comptes-fournisseurs";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -20,6 +21,7 @@ import { getAdminClient } from "@/lib/supabase-admin";
  */
 
 const ENTETES = { "Cache-Control": "no-store, private" };
+const TAILLE_CORPS_MAX = 8 * 1024;
 
 const modeSchema = z.object({
   mode: z.enum(["individuel", "unique"]),
@@ -30,7 +32,11 @@ const modeSchema = z.object({
 export async function PUT(request: Request) {
   const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
-  const parsed = modeSchema.safeParse(await request.json().catch(() => null));
+  const corps = await lireJsonRequeteLimite(request, TAILLE_CORPS_MAX);
+  if (corps.tropVolumineux) {
+    return NextResponse.json({ error: "La requête dépasse la taille maximale autorisée." }, { status: 413, headers: ENTETES });
+  }
+  const parsed = modeSchema.safeParse(corps.data);
   if (!parsed.success) {
     return NextResponse.json({ error: "Mode de publication invalide." }, { status: 400, headers: ENTETES });
   }
@@ -45,6 +51,12 @@ export async function PUT(request: Request) {
   }
   const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
+  const limite = await verifierLimiteFournisseur(
+    "provider_account_mutation",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
 
   const admin = getAdminClient();
   const ids = [githubId, vercelId].filter((id): id is string => Boolean(id));

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -27,24 +28,38 @@ type RessourceSite = {
   vercel_project_id: string | null;
 };
 
-function urlProjetVercel(projectId: string): URL {
+type IdentifiantsFournisseur = { token: string; teamId: string | null };
+
+async function lireIdentifiantsFournisseurSite(
+  siteId: string,
+  fournisseur: "github" | "vercel",
+): Promise<IdentifiantsFournisseur | null> {
+  const acces = await jetonsSite(siteId);
+  if (acces.erreur) throw new Error(acces.erreur);
+  const token = fournisseur === "github" ? acces.githubToken : acces.vercelToken;
+  if (!token) return null;
+  return {
+    token,
+    teamId: fournisseur === "vercel" ? acces.vercelTeamId ?? null : null,
+  };
+}
+
+function urlProjetVercel(projectId: string, teamId: string | null): URL {
   const url = new URL(`${API_VERCEL}/v9/projects/${encodeURIComponent(projectId)}`);
-  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
   if (teamId) url.searchParams.set("teamId", teamId);
   return url;
 }
 
-function depotGitHub(value: string, ownerAttendu: string): { owner: string; repo: string } {
+function depotGitHub(value: string): { owner: string; repo: string } {
   const [owner, repo, extra] = value.split("/");
   if (
     extra !== undefined ||
     !owner ||
     !repo ||
-    owner.toLowerCase() !== ownerAttendu.toLowerCase() ||
     !/^[A-Za-z0-9_.-]+$/.test(owner) ||
     !/^[A-Za-z0-9_.-]+$/.test(repo)
   ) {
-    throw new Error("Un dépôt GitHub n’est pas rattaché au compte de l’agence.");
+    throw new Error("Un dépôt GitHub associé au site est invalide.");
   }
   return { owner, repo };
 }
@@ -80,8 +95,8 @@ async function lireDepotGitHub(
   return true;
 }
 
-async function lireProjetVercel(projectId: string, token: string): Promise<boolean> {
-  const response = await fetch(urlProjetVercel(projectId), {
+async function lireProjetVercel(projectId: string, token: string, teamId: string | null): Promise<boolean> {
+  const response = await fetch(urlProjetVercel(projectId, teamId), {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
     signal: AbortSignal.timeout(DELAI_REQUETE_MS),
@@ -121,8 +136,12 @@ async function supprimerDepotGitHub(
   }
 }
 
-async function supprimerProjetVercel(projectId: string, token: string): Promise<void> {
-  const response = await fetch(urlProjetVercel(projectId), {
+async function supprimerProjetVercel(
+  projectId: string,
+  token: string,
+  teamId: string | null,
+): Promise<void> {
+  const response = await fetch(urlProjetVercel(projectId, teamId), {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
@@ -134,7 +153,11 @@ async function supprimerProjetVercel(projectId: string, token: string): Promise<
   }
 }
 
-async function lireDeploiementsVercel(projectId: string, token: string): Promise<string[]> {
+async function lireDeploiementsVercel(
+  projectId: string,
+  token: string,
+  teamId: string | null,
+): Promise<string[]> {
   const identifiants = new Set<string>();
   let curseur: number | null = null;
   const schemaPage = z.object({
@@ -153,7 +176,6 @@ async function lireDeploiementsVercel(projectId: string, token: string): Promise
     url.searchParams.set("projectId", projectId);
     url.searchParams.set("limit", String(TAILLE_PAGE_DEPLOIEMENTS));
     if (curseur !== null) url.searchParams.set("until", String(curseur));
-    const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
     if (teamId) url.searchParams.set("teamId", teamId);
 
     const response = await fetch(url, {
@@ -199,9 +221,12 @@ async function lireDeploiementsVercel(projectId: string, token: string): Promise
   throw new Error("Le projet dépasse la limite de pages de déploiements traitable.");
 }
 
-async function supprimerDeploiementVercel(deploiementId: string, token: string): Promise<void> {
+async function supprimerDeploiementVercel(
+  deploiementId: string,
+  token: string,
+  teamId: string | null,
+): Promise<void> {
   const url = new URL(`${API_VERCEL}/v13/deployments/${encodeURIComponent(deploiementId)}`);
-  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
   if (teamId) url.searchParams.set("teamId", teamId);
   const response = await fetch(url, {
     method: "DELETE",
@@ -299,14 +324,10 @@ export async function POST(request: Request) {
 
     const depotPartage = Boolean(usagesDepot.data?.length);
     const projetPartage = Boolean(usagesVercel.data?.length);
-    const proprietaireGitHub = process.env.MGS_GITHUB_OWNER?.trim();
     let depot: { owner: string; repo: string } | null = null;
     if (cible.github_repository && !depotPartage) {
-      if (!proprietaireGitHub) {
-        return reponseErreur("Le compte propriétaire GitHub n’est pas configuré.", 503);
-      }
       try {
-        depot = depotGitHub(cible.github_repository, proprietaireGitHub);
+        depot = depotGitHub(cible.github_repository);
       } catch (error) {
         return reponseErreur(
           error instanceof Error ? error.message : "Le dépôt GitHub est invalide.",
@@ -315,11 +336,21 @@ export async function POST(request: Request) {
       }
     }
 
-    const tokenGitHub = process.env.MGS_GITHUB_TOKEN?.trim();
-    const tokenVercel = process.env.MGS_VERCEL_TOKEN?.trim();
+    let identifiantsGitHub: IdentifiantsFournisseur | null = null;
+    let identifiantsVercel: IdentifiantsFournisseur | null = null;
+    try {
+      if (depot) identifiantsGitHub = await lireIdentifiantsFournisseurSite(cible.id, "github");
+      if (cible.vercel_project_id && !projetPartage) {
+        identifiantsVercel = await lireIdentifiantsFournisseurSite(cible.id, "vercel");
+      }
+    } catch (error) {
+      console.error("[mgs-admin-suppression] Lecture des connexions fournisseur impossible.", error);
+      return reponseErreur("Les connexions GitHub ou Vercel du site ne peuvent pas être vérifiées.", 503);
+    }
+
     if (
-      (depot && !tokenGitHub) ||
-      (cible.vercel_project_id && !projetPartage && !tokenVercel)
+      (depot && !identifiantsGitHub) ||
+      (cible.vercel_project_id && !projetPartage && !identifiantsVercel)
     ) {
       return reponseErreur("Les accès GitHub ou Vercel nécessaires à la suppression ne sont pas configurés.", 503);
     }
@@ -328,18 +359,41 @@ export async function POST(request: Request) {
     let projetExiste = false;
     let deploiements: string[] = [];
     try {
-      if (depot) depotExiste = await lireDepotGitHub(depot, tokenGitHub!);
+      if (depot && identifiantsGitHub) {
+        depotExiste = await lireDepotGitHub(depot, identifiantsGitHub.token);
+      }
       if (cible.vercel_project_id && !projetPartage) {
-        projetExiste = await lireProjetVercel(cible.vercel_project_id, tokenVercel!);
+        const identifiants = identifiantsVercel!;
+        projetExiste = await lireProjetVercel(
+          cible.vercel_project_id,
+          identifiants.token,
+          identifiants.teamId,
+        );
         if (projetExiste) {
-          deploiements = await lireDeploiementsVercel(cible.vercel_project_id, tokenVercel!);
+          deploiements = await lireDeploiementsVercel(
+            cible.vercel_project_id,
+            identifiants.token,
+            identifiants.teamId,
+          );
         }
       }
       for (const deploiementId of deploiements) {
-        await supprimerDeploiementVercel(deploiementId, tokenVercel!);
+        await supprimerDeploiementVercel(
+          deploiementId,
+          identifiantsVercel!.token,
+          identifiantsVercel!.teamId,
+        );
       }
-      if (projetExiste) await supprimerProjetVercel(cible.vercel_project_id!, tokenVercel!);
-      if (depotExiste && depot) await supprimerDepotGitHub(depot, tokenGitHub!);
+      if (projetExiste) {
+        await supprimerProjetVercel(
+          cible.vercel_project_id!,
+          identifiantsVercel!.token,
+          identifiantsVercel!.teamId,
+        );
+      }
+      if (depotExiste && depot && identifiantsGitHub) {
+        await supprimerDepotGitHub(depot, identifiantsGitHub.token);
+      }
     } catch (error) {
       console.error("[mgs-admin-suppression] Suppression du site incomplète.", error);
       return reponseErreur(
@@ -418,33 +472,72 @@ export async function POST(request: Request) {
     );
   }
 
-  const proprietaireGitHub = process.env.MGS_GITHUB_OWNER?.trim();
-  if (!proprietaireGitHub && sites.some((site) => site.github_repository)) {
-    return reponseErreur("Le compte propriétaire GitHub n’est pas configuré.", 503);
-  }
-  let depots: { site_id: string; depot: { owner: string; repo: string } }[];
+  const depotsUniques = new Map<string, {
+    site_id: string;
+    depot: { owner: string; repo: string };
+  }>();
   try {
-    depots = sites.flatMap((site) =>
-      site.github_repository
-        ? [{ site_id: site.id, depot: depotGitHub(site.github_repository, proprietaireGitHub ?? "") }]
-        : [],
-    );
+    for (const site of sites) {
+      if (!site.github_repository) continue;
+      const depot = depotGitHub(site.github_repository);
+      depotsUniques.set(`${depot.owner}/${depot.repo}`.toLowerCase(), {
+        site_id: site.id,
+        depot,
+      });
+    }
   } catch (error) {
     return reponseErreur(
       error instanceof Error ? error.message : "Un dépôt GitHub est invalide.",
       409,
     );
   }
-  const projets = [...new Set(sites.flatMap((site) =>
-    site.vercel_project_id ? [site.vercel_project_id] : [],
-  ))].map((project_id) => ({ project_id }));
-  const depotsUniques = [...new Set(depots.map(({ depot }) => `${depot.owner}/${depot.repo}`))];
-  if (depotsUniques.length > 0) {
+  const depots: {
+    site_id: string;
+    depot: { owner: string; repo: string };
+    identifiants: IdentifiantsFournisseur;
+  }[] = [];
+  try {
+    for (const entree of depotsUniques.values()) {
+      const identifiants = await lireIdentifiantsFournisseurSite(entree.site_id, "github");
+      if (!identifiants) {
+        return reponseErreur("La connexion GitHub du site n’est pas configurée.", 503);
+      }
+      depots.push({ ...entree, identifiants });
+    }
+  } catch (error) {
+    console.error("[mgs-admin-suppression] Lecture des connexions GitHub impossible.", error);
+    return reponseErreur("Les connexions GitHub des sites ne peuvent pas être vérifiées.", 503);
+  }
+  const projets = new Map<string, {
+    project_id: string;
+    site_id: string;
+    identifiants: IdentifiantsFournisseur;
+  }>();
+  try {
+    for (const site of sites) {
+      if (!site.vercel_project_id || projets.has(site.vercel_project_id)) continue;
+      const identifiants = await lireIdentifiantsFournisseurSite(site.id, "vercel");
+      if (!identifiants) {
+        return reponseErreur("La connexion Vercel du site n’est pas configurée.", 503);
+      }
+      projets.set(site.vercel_project_id, {
+        project_id: site.vercel_project_id,
+        site_id: site.id,
+        identifiants,
+      });
+    }
+  } catch (error) {
+    console.error("[mgs-admin-suppression] Lecture des connexions fournisseur impossible.", error);
+    return reponseErreur("Les connexions GitHub ou Vercel des sites ne peuvent pas être vérifiées.", 503);
+  }
+  const listeProjets = [...projets.values()];
+  const depotsNomsUniques = [...new Set(depots.map(({ depot }) => `${depot.owner}/${depot.repo}`))];
+  if (depotsNomsUniques.length > 0) {
     const { data: depotPartage, error: erreurDepotPartage } = await admin
       .from("sites")
       .select("id")
       .neq("tenant_id", cible.tenant_id)
-      .in("github_repository", depotsUniques)
+      .in("github_repository", depotsNomsUniques)
       .limit(1);
     if (erreurDepotPartage) {
       console.error("[mgs-admin-suppression] Vérification de propriété GitHub impossible.", erreurDepotPartage.code);
@@ -455,7 +548,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const projetsUniques = [...new Set(projets.map(({ project_id }) => project_id))];
+  const projetsUniques = [...projets.keys()];
   if (projetsUniques.length > 0) {
     const { data: projetPartage, error: erreurProjetPartage } = await admin
       .from("sites")
@@ -472,26 +565,35 @@ export async function POST(request: Request) {
     }
   }
 
-  const tokenGitHub = process.env.MGS_GITHUB_TOKEN?.trim();
-  const tokenVercel = process.env.MGS_VERCEL_TOKEN?.trim();
-  if ((depots.length > 0 && !tokenGitHub) || (projets.length > 0 && !tokenVercel)) {
-    return reponseErreur("Les accès GitHub ou Vercel nécessaires à la suppression ne sont pas configurés.", 503);
-  }
-
   const depotsExistants: typeof depots = [];
-  const projetsExistants: typeof projets = [];
-  const deploiementsExistants: { project_id: string; deployment_id: string }[] = [];
+  const projetsExistants: typeof listeProjets = [];
+  const deploiementsExistants: {
+    project_id: string;
+    deployment_id: string;
+    identifiants: IdentifiantsFournisseur;
+  }[] = [];
   try {
     for (const entree of depots) {
-      if (await lireDepotGitHub(entree.depot, tokenGitHub!)) depotsExistants.push(entree);
+      if (await lireDepotGitHub(entree.depot, entree.identifiants.token)) {
+        depotsExistants.push(entree);
+      }
     }
-    for (const entree of projets) {
-      if (await lireProjetVercel(entree.project_id, tokenVercel!)) {
+    for (const entree of listeProjets) {
+      if (await lireProjetVercel(
+        entree.project_id,
+        entree.identifiants.token,
+        entree.identifiants.teamId,
+      )) {
         projetsExistants.push(entree);
-        const deploiements = await lireDeploiementsVercel(entree.project_id, tokenVercel!);
+        const deploiements = await lireDeploiementsVercel(
+          entree.project_id,
+          entree.identifiants.token,
+          entree.identifiants.teamId,
+        );
         deploiementsExistants.push(...deploiements.map((deployment_id) => ({
           project_id: entree.project_id,
           deployment_id,
+          identifiants: entree.identifiants,
         })));
       }
     }
@@ -505,13 +607,21 @@ export async function POST(request: Request) {
 
   try {
     for (const entree of deploiementsExistants) {
-      await supprimerDeploiementVercel(entree.deployment_id, tokenVercel!);
+      await supprimerDeploiementVercel(
+        entree.deployment_id,
+        entree.identifiants.token,
+        entree.identifiants.teamId,
+      );
     }
     for (const entree of projetsExistants) {
-      await supprimerProjetVercel(entree.project_id, tokenVercel!);
+      await supprimerProjetVercel(
+        entree.project_id,
+        entree.identifiants.token,
+        entree.identifiants.teamId,
+      );
     }
     for (const entree of depotsExistants) {
-      await supprimerDepotGitHub(entree.depot, tokenGitHub!);
+      await supprimerDepotGitHub(entree.depot, entree.identifiants.token);
     }
   } catch (error) {
     console.error("[mgs-admin-suppression] Suppression externe incomplète.", error);

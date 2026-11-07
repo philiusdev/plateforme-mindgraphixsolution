@@ -90,8 +90,25 @@ test("la deconnexion efface aussi les donnees locales du poste", async () => {
 
 test("la sonde de sante attend la migration du compteur", async () => {
   const sante = await lire("../app/api/health/route.ts");
-  assert.match(sante, /DERNIERE_MIGRATION_ATTENDUE = "202611070001"/);
+  assert.match(sante, /DERNIERE_MIGRATION_ATTENDUE = "202611070002"/);
   assert.match(sante, /"admin_auth_rate_limit_events"/);
+  assert.match(sante, /"admin_provider_rate_limit_events"/);
   assert.match(sante, /"admin_security_phrases"/);
   assert.match(sante, /"admin_security_events"/);
+});
+
+test("le rate limit fournisseur declare toutes les operations de la migration courante", async () => {
+  const helper = await lire("../lib/admin-provider-rate-limit.ts");
+  const migration = await lire("../supabase/migrations/202611070002_limiter_acces_fournisseurs_admin.sql");
+  for (const action of [
+    "provider_inventory",
+    "provider_repository",
+    "provider_repository_write",
+    "provider_deployments",
+    "provider_logs",
+    "provider_account_mutation",
+  ]) {
+    assert.match(helper, new RegExp(`"${action}"`));
+    assert.match(migration, new RegExp(`'${action}'`));
+  }
 });

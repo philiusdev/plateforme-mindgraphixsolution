@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
 import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
+import { lireJsonRequeteLimite, verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import {
   COLONNES_COMPTE_PUBLIC,
   FOURNISSEURS_COMPTE,
@@ -39,6 +40,7 @@ import { getAdminClient } from "@/lib/supabase-admin";
  */
 
 const ENTETES = { "Cache-Control": "no-store, private" };
+const TAILLE_CORPS_MAX = 8 * 1024;
 
 const connexionSchema = z.object({
   provider: z.enum(FOURNISSEURS_COMPTE),
@@ -65,6 +67,12 @@ function reponseIndisponible(error: { code?: string } | null) {
 export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "development.view");
   if ("response" in authorization) return authorization.response;
+  const limite = await verifierLimiteFournisseur(
+    "provider_inventory",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
 
   try {
     const mode = await lireModeComptes();
@@ -108,7 +116,11 @@ export async function POST(request: Request) {
       { status: 503, headers: ENTETES },
     );
   }
-  const parsed = connexionSchema.safeParse(await request.json().catch(() => null));
+  const corps = await lireJsonRequeteLimite(request, TAILLE_CORPS_MAX);
+  if (corps.tropVolumineux) {
+    return NextResponse.json({ error: "La requête dépasse la taille maximale autorisée." }, { status: 413, headers: ENTETES });
+  }
+  const parsed = connexionSchema.safeParse(corps.data);
   if (!parsed.success) {
     return NextResponse.json({ error: "Jeton ou équipe invalide." }, { status: 400, headers: ENTETES });
   }
@@ -124,6 +136,12 @@ export async function POST(request: Request) {
   }
   const codeRequis = await exigerCodePersonnel(request, authorization.email);
   if (codeRequis) return codeRequis;
+  const limite = await verifierLimiteFournisseur(
+    "provider_account_mutation",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
 
   const { provider, token, shared } = parsed.data;
   const teamId = provider === "vercel" && parsed.data.team_id ? parsed.data.team_id : null;
@@ -168,12 +186,22 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const authorization = await requirePlatformPermission(request, "development.edit");
   if ("response" in authorization) return authorization.response;
-  const parsed = partageSchema.safeParse(await request.json().catch(() => null));
+  const corps = await lireJsonRequeteLimite(request, TAILLE_CORPS_MAX);
+  if (corps.tropVolumineux) {
+    return NextResponse.json({ error: "La requête dépasse la taille maximale autorisée." }, { status: 413, headers: ENTETES });
+  }
+  const parsed = partageSchema.safeParse(corps.data);
   if (!parsed.success) {
     return NextResponse.json({ error: "Réglage de partage invalide." }, { status: 400, headers: ENTETES });
   }
   const codeRequis = await exigerCodePersonnel(request, authorization.email);
   if (codeRequis) return codeRequis;
+  const limite = await verifierLimiteFournisseur(
+    "provider_account_mutation",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
 
   const admin = getAdminClient();
   const { data, error } = await admin
@@ -204,6 +232,12 @@ export async function DELETE(request: Request) {
   }
   const codeRequis = await exigerCodePersonnel(request, authorization.email);
   if (codeRequis) return codeRequis;
+  const limite = await verifierLimiteFournisseur(
+    "provider_account_mutation",
+    request,
+    authorization.email,
+  );
+  if (limite) return limite;
 
   const admin = getAdminClient();
   const { data: cible, error: erreurCible } = await admin

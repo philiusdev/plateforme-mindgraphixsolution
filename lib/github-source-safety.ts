@@ -33,7 +33,7 @@ const EXTENSIONS_INTERDITES = /\.(?:pem|key|p12|pfx|keystore|jks|mobileprovision
  * preview ne doit jamais pouvoir recevoir un secret qui donne acces a toute la
  * plateforme ou a sa base.
  */
-const CLES_PLATEFORME = /^(?:MGS_GITHUB_TOKEN|MGS_VERCEL_TOKEN|CRON_SECRET|RESEND_API_KEY|WAVE_[A-Z0-9_]+|ORANGE_MONEY_[A-Z0-9_]+)$/;
+const CLES_PLATEFORME = /^(?:MGS_GITHUB_TOKEN|MGS_VERCEL_TOKEN|MGS_COMPTES_FOURNISSEURS_CLE|CRON_SECRET|RESEND_API_KEY|WAVE_[A-Z0-9_]+|ORANGE_MONEY_[A-Z0-9_]+)$/;
 const CLES_PRIVILEGEES = /(?:^|_)(?:SUPABASE_(?:SERVICE_ROLE|SERVICE|SECRET|DB)_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_MANAGEMENT_API_TOKEN|DATABASE_URL|DIRECT_URL|POSTGRES(?:_[A-Z0-9]+)*_(?:URL|PASSWORD)|DB_PASSWORD|SERVICE_ROLE_KEY|ADMIN_(?:KEY|TOKEN)|ROOT_(?:KEY|TOKEN))(?:$|_)/;
 
 export function cheminValide(path: string): boolean {
