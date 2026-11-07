@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { dureeAffichage } from "../components/ui/bandeau-delai.ts";
+
+const route = readFileSync(
+  new URL("../app/api/admin/notifications/route.ts", import.meta.url),
+  "utf8",
+);
+
+const panneau = readFileSync(
+  new URL("../components/admin/centre-notifications.tsx", import.meta.url),
+  "utf8",
+);
+
+test("notifications : un message informatif part seul, une alerte rouge reste", () => {
+  assert.equal(dureeAffichage({ ton: "rouge", texte: "Une erreur" }), 0);
+  assert.equal(dureeAffichage({ ton: "neutre", texte: "Lien copié" }), 4000);
+  assert.equal(dureeAffichage({ ton: "orange", texte: "Attention" }), 6000);
+});
+
+test("notifications : un texte long gagne du temps de lecture, sans depasser 12 s", () => {
+  const court = "a".repeat(60);
+  const long = "a".repeat(90);
+  assert.equal(dureeAffichage({ ton: "vert", texte: court }), 4000);
+  assert.equal(dureeAffichage({ ton: "vert", texte: long }), 4000 + 30 * 45);
+  assert.equal(dureeAffichage({ ton: "vert", texte: "a".repeat(600) }), 12_000);
+});
+
+test("notifications : chaque source pose une severite, pas une deduction d'ecran", () => {
+  // Un ticket urgent demande une action immediate, un ticket prioritaire peut
+  // attendre la journee.
+  assert.match(route, /severite: ticket\.priority === "urgent" \? "critique" : "attention"/);
+  // Un deploiement casse est toujours critique ; une facture echue est une
+  // relance, pas une panne.
+  assert.match(route, /severite: "critique",\s*\n\s*title: "Déploiement en échec"/);
+  assert.match(route, /severite: "attention",\s*\n\s*title: "Facture échue"/);
+  // Un domaine expire bloque le site ; un renouvellement a prevoir informe.
+  assert.match(route, /severite: expire \? "critique" : "info"/);
+  // Une mesure ancienne ne prouve plus la panne : elle devient une verification.
+  assert.match(route, /severite: sondePerimee \? "attention" : "critique"/);
+  // Un verrouillage de compte administrateur est une attaque en cours.
+  assert.match(route, /severite: "critique",\s*\n\s*title: "Compte administrateur verrouillé"/);
+});
+
+test("notifications : l'ecran ne devine pas la severite a partir du titre", () => {
+  assert.match(panneau, /function lireSeverite/);
+  assert.match(panneau, /data-severite=\{notification\.severite\}/);
+  assert.doesNotMatch(panneau, /title\.includes|titre\.includes/);
+});
+
+test("notifications : une seule source en panne n'efface pas la cloche", () => {
+  // Le 503 est reserve a la panne de toutes les sources interrogees.
+  assert.match(route, /if \(sources > 0 && indisponibles\.length === sources\) \{[\s\S]{0,160}status: 503/);
+  // Les sources muettes sont nommees pour que l'ecran dise ce qui manque.
+  assert.match(route, /sources_indisponibles: indisponibles/);
+  assert.match(panneau, /sources_indisponibles/);
+});
+
+test("notifications : une cle absente pour cause de panne n'est pas traitee comme disparue", () => {
+  assert.match(
+    route,
+    /return indisponibles\.length\s*\? NextResponse\.json\(\{ error: "Une source d’alertes ne répond pas[\s\S]{0,120}status: 503 \}\)\s*: NextResponse\.json\(\{ error: "Une ou plusieurs notifications ne sont plus disponibles\." \}, \{ status: 409 \}\)/,
+  );
+});
+
+test("notifications : les sites archives ne produisent aucune alerte", () => {
+  const requetesSites = route.match(/\.from\("sites"\)[\s\S]*?\.limit\([^)]*\)/g) ?? [];
+  assert.ok(requetesSites.length >= 4);
+  for (const requete of requetesSites) {
+    assert.match(requete, /\.is\("archived_at", null\)/);
+  }
+});
