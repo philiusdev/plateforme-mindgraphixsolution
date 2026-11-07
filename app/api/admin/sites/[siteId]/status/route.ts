@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { lireIdentifiantsFournisseurSite } from "@/lib/admin-provider-connections";
 
 /**
  * Etat de déploiement d'un site, relu à la demande par le modal de
@@ -131,8 +132,15 @@ export async function GET(
   const site = data as SiteStatut | null;
   if (!site) return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
 
-  const token = process.env.MGS_VERCEL_TOKEN?.trim();
-  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
+  let connexion: Awaited<ReturnType<typeof lireIdentifiantsFournisseurSite>>;
+  try {
+    connexion = await lireIdentifiantsFournisseurSite(site.id, "vercel");
+  } catch (error) {
+    console.error("[mgs-site-status] Connexion Vercel illisible.", error);
+    return NextResponse.json({ error: "La connexion Vercel du site est indisponible." }, { status: 503 });
+  }
+  const token = connexion?.token ?? null;
+  const teamId = connexion?.teamId ?? null;
   const etatInitial = etatConnu(site.deployment_status);
   let etat = etatInitial;
   let deploymentId = site.deployment_id;
@@ -144,7 +152,7 @@ export async function GET(
     try {
       const deploiement = await lireDeploiementVercel(
         token,
-        teamId,
+        teamId ?? undefined,
         site.vercel_project_id,
         site.deployment_id,
       );

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { lireIdentifiantsFournisseurSite } from "@/lib/admin-provider-connections";
 
 const parametres = z.object({
   site_id: z.string().uuid(),
@@ -157,11 +158,25 @@ export async function GET(request: Request) {
   }
   if (!site) return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
 
+  let comptes: {
+    github: Awaited<ReturnType<typeof lireIdentifiantsFournisseurSite>>;
+    vercel: Awaited<ReturnType<typeof lireIdentifiantsFournisseurSite>>;
+  };
+  try {
+    const [github, vercel] = await Promise.all([
+      lireIdentifiantsFournisseurSite(site.id, "github"),
+      lireIdentifiantsFournisseurSite(site.id, "vercel"),
+    ]);
+    comptes = { github, vercel };
+  } catch (error) {
+    console.error("[mgs-integrations] Connexions fournisseurs du site illisibles.", error);
+    return NextResponse.json({ error: "Les connexions GitHub et Vercel du site sont indisponibles." }, { status: 503 });
+  }
   const config = {
-    githubToken: process.env.MGS_GITHUB_TOKEN?.trim(),
-    githubOwner: process.env.MGS_GITHUB_OWNER?.trim(),
-    vercelToken: process.env.MGS_VERCEL_TOKEN?.trim(),
-    vercelTeamId: process.env.MGS_VERCEL_TEAM_ID?.trim(),
+    githubToken: comptes.github?.token,
+    githubOwner: comptes.github?.accountName ?? process.env.MGS_GITHUB_OWNER?.trim(),
+    vercelToken: comptes.vercel?.token,
+    vercelTeamId: comptes.vercel?.teamId ?? null,
   };
   const repository = typeof site.github_repository === "string"
     ? repoParts(site.github_repository)

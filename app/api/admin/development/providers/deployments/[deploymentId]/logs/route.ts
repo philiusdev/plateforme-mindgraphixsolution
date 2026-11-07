@@ -4,10 +4,12 @@ import { z } from "zod";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { normaliserEvenementsBuild } from "@/lib/vercel-build-logs";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { lireIdentifiantsVercelPourProjet } from "@/lib/admin-provider-connections";
 
 const parametres = z.object({
   project_id: z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/),
   deployment_id: z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9_.-]+$/),
+  connection_id: z.string().uuid().optional(),
 });
 
 const LIMITE_REPONSE = 1_048_576;
@@ -75,16 +77,24 @@ export async function GET(
   const parsed = parametres.safeParse({
     project_id: new URL(request.url).searchParams.get("project_id"),
     deployment_id: routeParams.deploymentId,
+    connection_id: new URL(request.url).searchParams.get("connection_id") ?? undefined,
   });
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de projet ou de déploiement invalide." }, { status: 400 });
   }
 
-  const token = process.env.MGS_VERCEL_TOKEN?.trim();
-  if (!token) {
-    return NextResponse.json({ error: "Le jeton Vercel n’est pas configuré côté serveur." }, { status: 503 });
+  let connexion: Awaited<ReturnType<typeof lireIdentifiantsVercelPourProjet>>;
+  try {
+    connexion = await lireIdentifiantsVercelPourProjet(parsed.data.project_id, parsed.data.connection_id);
+  } catch (error) {
+    console.error("[mgs-development-deployment-logs] Connexion Vercel illisible.", error);
+    return NextResponse.json({ error: "La connexion Vercel du projet est indisponible." }, { status: 503 });
   }
-  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim() || undefined;
+  if (!connexion?.token) {
+    return NextResponse.json({ error: "Aucune connexion Vercel autorisée n’est associée à ce projet." }, { status: 503 });
+  }
+  const token = connexion.token;
+  const teamId = connexion.teamId ?? undefined;
 
   try {
     const deploymentUrl = urlVercel(

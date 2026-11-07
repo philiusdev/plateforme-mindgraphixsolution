@@ -3,9 +3,11 @@ import { z } from "zod";
 
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { lireIdentifiantsGithubPourDepot } from "@/lib/admin-provider-connections";
 
 const parametres = z.object({
   repository: z.string().trim().min(3).max(201).regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+  connection_id: z.string().uuid().optional(),
 });
 
 const LIMITE_REPONSE = 1_048_576;
@@ -166,15 +168,23 @@ export async function GET(request: Request) {
 
   const parsed = parametres.safeParse({
     repository: new URL(request.url).searchParams.get("repository"),
+    connection_id: new URL(request.url).searchParams.get("connection_id") ?? undefined,
   });
   if (!parsed.success) {
     return NextResponse.json({ error: "Identifiant de dépôt GitHub invalide." }, { status: 400 });
   }
 
-  const token = process.env.MGS_GITHUB_TOKEN?.trim();
-  if (!token) {
-    return NextResponse.json({ error: "Le jeton GitHub n’est pas configuré côté serveur." }, { status: 503 });
+  let connexion: Awaited<ReturnType<typeof lireIdentifiantsGithubPourDepot>>;
+  try {
+    connexion = await lireIdentifiantsGithubPourDepot(parsed.data.repository, parsed.data.connection_id);
+  } catch (error) {
+    console.error("[mgs-development-github-repository] Connexion GitHub illisible.", error);
+    return NextResponse.json({ error: "La connexion GitHub du dépôt est indisponible." }, { status: 503 });
   }
+  if (!connexion?.token) {
+    return NextResponse.json({ error: "Aucune connexion GitHub autorisée n’est associée à ce dépôt." }, { status: 503 });
+  }
+  const token = connexion.token;
   const [owner, repo] = parsed.data.repository.split("/");
 
   try {

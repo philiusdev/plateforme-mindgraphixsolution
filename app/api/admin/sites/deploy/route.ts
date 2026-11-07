@@ -11,6 +11,10 @@ import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import {
+  lireIdentifiantsFournisseurSite,
+  type IdentifiantsFournisseur,
+} from "@/lib/admin-provider-connections";
 import { renouvelerIdentifiantsSite } from "@/lib/site-credentials";
 
 /**
@@ -97,6 +101,7 @@ export function configuration() {
   return {
     githubToken,
     githubOwner,
+    templateRepo,
     templateOwner: templateParts?.[0],
     templateName: templateParts?.[1],
     vercelToken,
@@ -109,6 +114,41 @@ export function configuration() {
 }
 
 type Configuration = ReturnType<typeof configuration>;
+
+export function configurationPourComptes(
+  config: Configuration,
+  github: { token: string; accountName: string | null } | null,
+  vercel: { token: string; teamId: string | null } | null,
+): Configuration {
+  const resultat = {
+    ...config,
+    githubToken: github?.token ?? config.githubToken,
+    githubOwner: github?.accountName ?? config.githubOwner,
+    vercelToken: vercel?.token ?? config.vercelToken,
+    vercelTeamId: vercel?.teamId ?? config.vercelTeamId,
+  };
+  const templateParts = config.templateRepo?.split("/");
+  return {
+    ...resultat,
+    ready: Boolean(
+      resultat.githubToken && resultat.githubOwner && templateParts?.length === 2 &&
+      templateParts.every(Boolean) && resultat.vercelToken &&
+      resultat.supabaseUrl && resultat.supabaseAnonKey && resultat.serviceRoleKey,
+    ),
+  };
+}
+
+async function configurationPourSite(siteId: string): Promise<Configuration> {
+  const [github, vercel] = await Promise.all([
+    lireIdentifiantsFournisseurSite(siteId, "github"),
+    lireIdentifiantsFournisseurSite(siteId, "vercel"),
+  ]);
+  return configurationPourComptes(
+    configuration(),
+    github ? { token: github.token, accountName: github.accountName } : null,
+    vercel ? { token: vercel.token, teamId: vercel.teamId } : null,
+  );
+}
 
 export type ConfigurationGithubPrete = Pick<
   Configuration,
@@ -312,6 +352,13 @@ async function ecrireVariablesVercel(
 
 async function verifierModeleConnecteur(owner: string, repo: string, token: string) {
   type EntreeGitHub = { name: string; type: "dir" | "file" };
+  const modele = await githubRequest<{ is_template?: unknown }>(
+    `/repos/${owner}/${repo}`,
+    token,
+  );
+  if (modele?.is_template !== true) {
+    throw new Error("Le dépôt GitHub configuré doit être marqué comme modèle.");
+  }
   const [
     racine,
     routes,
@@ -618,11 +665,6 @@ async function creerDepotGithubSeulement(
   let depot = depotExistant;
   if (!depot) {
     await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
-    await githubRequest(
-      `/repos/${config.templateOwner}/${config.templateName}`,
-      config.githubToken,
-      { method: "PATCH", body: JSON.stringify({ is_template: true }) },
-    );
     depot = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
       `/repos/${config.templateOwner}/${config.templateName}/generate`,
       config.githubToken,
@@ -837,11 +879,6 @@ export async function creerProjet(
       };
     } else {
       await verifierModeleConnecteur(config.templateOwner, config.templateName, config.githubToken);
-      await githubRequest(
-        `/repos/${config.templateOwner}/${config.templateName}`,
-        config.githubToken,
-        { method: "PATCH", body: JSON.stringify({ is_template: true }) },
-      );
       const depotGenere = await githubRequest<{ id?: number; full_name?: string; default_branch?: string }>(
         `/repos/${config.templateOwner}/${config.templateName}/generate`,
         config.githubToken,
@@ -1096,14 +1133,6 @@ export async function POST(request: Request) {
   }
   const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
-  const config = configurationPrete(configuration());
-  if (!config) {
-    return NextResponse.json(
-      { error: "La création automatique n’est pas configurée. Ajoutez les secrets GitHub et Vercel sur le déploiement de la plateforme." },
-      { status: 503 },
-    );
-  }
-
   const admin = getAdminClient();
   const corps = await request.json().catch(() => null);
 
@@ -1116,7 +1145,7 @@ export async function POST(request: Request) {
     if (!parsedReprise.success) {
       return NextResponse.json({ error: "Site invalide." }, { status: 400 });
     }
-    return reprendre(admin, config, authorization, parsedReprise.data.site_id);
+    return reprendre(admin, authorization, parsedReprise.data.site_id);
   }
 
   const parsed = payloadSchema.safeParse(corps);
@@ -1125,6 +1154,19 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
+  let config: ConfigurationPrete | null;
+  try {
+    config = configurationPrete(await configurationPourSite(input.site_id));
+  } catch (error) {
+    console.error("[mgs-project-deploy] Connexions fournisseurs du site illisibles.", error);
+    return NextResponse.json({ error: "Les connexions GitHub et Vercel du site ne peuvent pas être lues." }, { status: 503 });
+  }
+  if (!config) {
+    return NextResponse.json(
+      { error: "La création automatique n’est pas configurée pour les comptes GitHub et Vercel de ce site." },
+      { status: 503 },
+    );
+  }
   const { data: credential, error: credentialError } = await admin
     .from("site_credentials")
     .select("secret_hash,site:sites(site_type,url,github_repository,vercel_project_id,deployment_status,archived_at,tenant:tenants(status))")
@@ -1210,13 +1252,22 @@ export async function POST(request: Request) {
  */
 async function reprendre(
   admin: ReturnType<typeof getAdminClient>,
-  config: ConfigurationPrete,
   authorization: { email: string },
   siteId: string,
 ) {
   const site = await lireSiteLie(admin, siteId);
   if (!site) {
     return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
+  }
+  let config: ConfigurationPrete | null;
+  try {
+    config = configurationPrete(await configurationPourSite(site.id));
+  } catch (error) {
+    console.error("[mgs-project-deploy] Connexions fournisseurs du site illisibles.", error);
+    return NextResponse.json({ error: "Les connexions GitHub et Vercel du site ne peuvent pas être lues." }, { status: 503 });
+  }
+  if (!config) {
+    return NextResponse.json({ error: "La création automatique n’est pas configurée pour les comptes GitHub et Vercel de ce site." }, { status: 503 });
   }
   if (site.github_repository && site.vercel_project_id) {
     return NextResponse.json(

@@ -10,6 +10,23 @@ const routeInventaire = readFileSync(
   new URL("../app/api/admin/development/providers/route.ts", import.meta.url),
   "utf8",
 );
+const routeConnexions = readFileSync(
+  new URL("../app/api/admin/development/providers/connections/route.ts", import.meta.url),
+  "utf8",
+);
+const routeSuppression = readFileSync(
+  new URL("../app/api/admin/sites/suppression/route.ts", import.meta.url),
+  "utf8",
+);
+const routeSnapshot = readFileSync(
+  new URL("../app/api/internal/site-runner/snapshot/route.ts", import.meta.url),
+  "utf8",
+);
+const connexions = readFileSync(new URL("../lib/admin-provider-connections.ts", import.meta.url), "utf8");
+const migrationFournisseurs = readFileSync(
+  new URL("../supabase/migrations/202611070001_connexions_fournisseurs_admin.sql", import.meta.url),
+  "utf8",
+);
 const inventaire = readFileSync(
   new URL("../components/admin/inventaire-fournisseurs.tsx", import.meta.url),
   "utf8",
@@ -54,9 +71,28 @@ test("GitHub se consulte depuis le Centre et ne redirige plus vers les fournisse
 });
 
 test("l'inventaire GitHub ne renvoie que les dépôts associés aux sites", () => {
-  assert.match(routeInventaire, /from\("sites"\)[\s\S]*?select\("github_repository"\)[\s\S]*?not\("github_repository", "is", null\)/);
-  assert.match(routeInventaire, /depotsAssocies\.has\(depot\.full_name\.toLocaleLowerCase\("en"\)\)/);
+  assert.match(routeInventaire, /from\("sites"\)[\s\S]*?select\("github_repository,github_connection_id"\)[\s\S]*?not\("github_repository", "is", null\)/);
+  assert.match(routeInventaire, /connectionId !== null && lien\.connectionIds\.has\(connectionId\)/);
   assert.match(inventaire, /Uniquement les dépôts GitHub associés aux sites enregistrés/);
+});
+
+test("les comptes personnels sont chiffres et les opérations utilisent le compte lié au site", () => {
+  assert.match(connexions, /createCipheriv\("aes-256-gcm"/);
+  assert.match(routeConnexions, /exigerCodePersonnel/);
+  assert.match(routeConnexions, /encrypted_token: encryptedToken/);
+  assert.match(routeConnexions, /authorization\.role !== "owner"/);
+  assert.match(routeConnexions, /mode: parsed\.data\.mode/);
+  assert.match(routeConnexions, /!fournisseurs\.has\("github"\) \|\| !fournisseurs\.has\("vercel"\)/);
+  assert.match(routeSuppression, /lireIdentifiantsFournisseurSite\(cible\.id, "github"\)/);
+  assert.match(routeSuppression, /entree\.identifiants\.teamId/);
+  assert.doesNotMatch(routeSuppression, /process\.env\.MGS_(?:GITHUB|VERCEL)_TOKEN/);
+  assert.match(routeSnapshot, /lireIdentifiantsFournisseurSite\(ticket\.site_id, "github"\)/);
+  assert.match(connexions, /mode === "centralized"[\s\S]{0,100}parametres\.central_admin_email/);
+  assert.match(routeConnexions, /Revenez au mode individuel avant de le déconnecter/);
+  assert.match(readFileSync(new URL("../components/admin/connexions-fournisseurs.tsx", import.meta.url), "utf8"), /Compte unique du propriétaire/);
+  assert.match(migrationFournisseurs, /create table if not exists public\.admin_provider_settings/);
+  assert.match(migrationFournisseurs, /revoke all on public\.admin_provider_settings from public, anon, authenticated/);
+  assert.match(migrationFournisseurs, /values \('global', 'individual', null\)/);
 });
 
 test("un changement de filtre Archives relance la lecture même pendant le premier chargement", () => {
