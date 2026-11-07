@@ -68,6 +68,12 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(routeSuppression, /archived_at === null/);
   assert.match(routeSuppression, /sites\.some\(\(site\) => site\.archived_at === null\)/);
   assert.match(routeSuppression, /method: "DELETE"/);
+  assert.match(routeSuppression, /response\.status !== 404 && response\.status !== 410/);
+  assert.match(routeSuppression, /error\.status === 401 \|\| error\.status === 403/);
+  assert.match(routeSuppression, /error\.status === 429/);
+  assert.match(routeSuppression, /Administration : écriture/);
+  assert.match(routeSuppression, /accès au projet et à l’équipe associée/);
+  assert.match(routeSuppression, /messageEchecSuppression\(error\)/);
   assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v7\/deployments`\)/);
   assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v13\/deployments\//);
   assert.match(routeSuppression, /supprimerDeploiementVercel/);

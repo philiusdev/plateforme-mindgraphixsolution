@@ -371,7 +371,7 @@ function CarteCompte({
           </label>
           <small className="muted">
             {provider === "github"
-              ? "Choisissez les dépôts concernés et les droits nécessaires : Metadata (lecture), Contents et Pull requests (lecture/écriture). Administration (écriture) sert à créer un dépôt depuis un modèle."
+              ? "Choisissez les dépôts concernés et les droits nécessaires : Metadata (lecture), Contents et Pull requests (lecture/écriture). Administration (écriture) permet aussi de créer un dépôt depuis un modèle et de supprimer un dépôt."
               : "Créez un jeton dans Account Settings > Tokens. Laissez l’équipe vide pour un compte personnel ; renseignez team_… pour un compte d’équipe."}
           </small>
           <small className="muted">Le jeton est vérifié puis chiffré côté serveur ; il n’est jamais renvoyé ni affiché à nouveau.</small>
