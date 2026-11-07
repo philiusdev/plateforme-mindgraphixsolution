@@ -2,16 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { Badge } from "@/components/ui";
+
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
-import { ConnexionsFournisseurs } from "./connexions-fournisseurs";
 import styles from "./inventaire-fournisseurs.module.css";
 
 type DepotGitHub = {
   id: number;
   name: string;
   full_name: string;
-  connection_id: string | null;
   private: boolean;
   archived: boolean;
   default_branch: string | null;
@@ -68,10 +68,9 @@ type DepotDetail = {
   };
 };
 
-type ProjetVercel = {
+export type ProjetVercel = {
   id: string;
   name: string;
-  connection_id: string | null;
   url: string;
   framework: string | null;
   updated_at: string | null;
@@ -152,9 +151,10 @@ function dateHeureIso(value: string | null): string {
   return value ? datePoussee(value) : "Date inconnue";
 }
 
-function ExplorateurDepotGitHub({ repository, connectionId, onClose }: {
+export function ExplorateurDepotGitHub({ repository, compteId, onClose }: {
   repository: string;
-  connectionId: string | null;
+  /** Compte personnel qui porte le depot ; absent : jeton de la plateforme. */
+  compteId?: string;
   onClose: () => void;
 }) {
   const [detail, setDetail] = useState<DepotDetail | null>(null);
@@ -165,7 +165,7 @@ function ExplorateurDepotGitHub({ repository, connectionId, onClose }: {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ repository });
-    if (connectionId) params.set("connection_id", connectionId);
+    if (compteId) params.set("compte_id", compteId);
     void fetch(`/api/admin/development/providers/github/repository?${params}`, {
       cache: "no-store",
       signal: controller.signal,
@@ -189,7 +189,7 @@ function ExplorateurDepotGitHub({ repository, connectionId, onClose }: {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [connectionId, repository]);
+  }, [compteId, repository]);
 
   const onglets = [
     ["pulls", `Pull requests (${detail?.pull_requests.items.length ?? 0})`],
@@ -308,9 +308,10 @@ function ExplorateurDepotGitHub({ repository, connectionId, onClose }: {
   );
 }
 
-function JournauxDeploiementVercel({ projet, deploiement }: {
+function JournauxDeploiementVercel({ projet, deploiement, compteId }: {
   projet: ProjetVercel;
   deploiement: DeploiementVercel;
+  compteId?: string;
 }) {
   const [lignes, setLignes] = useState<LigneLogBuild[]>([]);
   const [loading, setLoading] = useState(true);
@@ -319,7 +320,7 @@ function JournauxDeploiementVercel({ projet, deploiement }: {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ project_id: projet.id });
-    if (projet.connection_id) params.set("connection_id", projet.connection_id);
+    if (compteId) params.set("compte_id", compteId);
     void fetch(
       `/api/admin/development/providers/deployments/${encodeURIComponent(deploiement.id)}/logs?${params}`,
       { cache: "no-store", signal: controller.signal },
@@ -337,7 +338,7 @@ function JournauxDeploiementVercel({ projet, deploiement }: {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [deploiement.id, projet.connection_id, projet.id]);
+  }, [compteId, deploiement.id, projet.id]);
 
   return (
     <div className={styles.deploiementLogs} aria-label={`Logs du déploiement ${deploiement.name}`}>
@@ -359,11 +360,13 @@ function JournauxDeploiementVercel({ projet, deploiement }: {
   );
 }
 
-function HistoriqueDeploiementsVercel({
+export function HistoriqueDeploiementsVercel({
   projet,
+  compteId,
   onClose,
 }: {
   projet: ProjetVercel;
+  compteId?: string;
   onClose: () => void;
 }) {
   const [deploiements, setDeploiements] = useState<DeploiementVercel[]>([]);
@@ -374,7 +377,7 @@ function HistoriqueDeploiementsVercel({
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ project_id: projet.id });
-    if (projet.connection_id) params.set("connection_id", projet.connection_id);
+    if (compteId) params.set("compte_id", compteId);
     void fetch(`/api/admin/development/providers/deployments?${params}`, {
       cache: "no-store",
       signal: controller.signal,
@@ -394,7 +397,7 @@ function HistoriqueDeploiementsVercel({
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [projet.connection_id, projet.id]);
+  }, [compteId, projet.id]);
 
   return (
     <div className={styles.historique} aria-label={`Déploiements Vercel de ${projet.name}`}>
@@ -432,7 +435,7 @@ function HistoriqueDeploiementsVercel({
                 </button>
               </div>
               {deploiementLogs === deploiement.id && (
-                <JournauxDeploiementVercel projet={projet} deploiement={deploiement} />
+                <JournauxDeploiementVercel projet={projet} deploiement={deploiement} compteId={compteId} />
               )}
             </li>
           ))}
@@ -541,7 +544,6 @@ export function InventaireFournisseurs({
 
   return (
     <section className={styles.inventaire} aria-label="Inventaire complet des fournisseurs">
-      <ConnexionsFournisseurs />
       {(afficherGithub || afficherVercel) && (
         <div className={styles.commandes}>
           <label htmlFor="recherche-depots-fournisseurs">Filtrer les ressources chargées</label>
@@ -594,8 +596,9 @@ export function InventaireFournisseurs({
               <tbody>
                 {depotsFiltres.map((repo) => (
                   <tr key={repo.id}>
-                    <td>
+                    <td className={styles.originePlateforme}>
                       <strong>{repo.full_name}</strong>
+                      <Badge ton="bleu">Plateforme MGS</Badge>
                       {repo.archived && <small>Archive</small>}
                     </td>
                     <td>{repo.private ? "Privé" : "Public"}</td>
@@ -622,7 +625,6 @@ export function InventaireFournisseurs({
           <ExplorateurDepotGitHub
             key={depotOuvert}
             repository={depotOuvert}
-            connectionId={github.items.find((repo) => repo.full_name === depotOuvert)?.connection_id ?? null}
             onClose={() => setDepotOuvert(null)}
           />
         )}
@@ -670,7 +672,10 @@ export function InventaireFournisseurs({
               <tbody>
                 {projetsFiltres.map((projet) => (
                   <tr key={projet.id}>
-                    <td><strong>{projet.name}</strong></td>
+                    <td className={styles.originePlateforme}>
+                      <strong>{projet.name}</strong>
+                      <Badge ton="bleu">Plateforme MGS</Badge>
+                    </td>
                     <td>{projet.framework ?? "Non renseigné"}</td>
                     <td>{projet.github_repository ?? "—"}</td>
                     <td>{datePoussee(projet.updated_at)}</td>

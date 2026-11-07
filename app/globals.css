@@ -1347,6 +1347,31 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 }
 .ui-bandeau-fermer:hover { background: var(--surface-3); color: var(--ink); }
 
+/* Le temps qui reste avant le depart du message, et qui s'arrete au survol
+   comme le minuteur. Il prend la couleur du filet de gauche. */
+.ui-bandeau { position: relative; overflow: hidden; }
+.ui-bandeau-delai {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: currentColor; opacity: 0.35;
+  transform-origin: left center;
+  animation: bandeau-delai var(--ui-bandeau-duree, 4s) linear forwards;
+}
+.ui-bandeau--vert .ui-bandeau-delai { color: var(--success); }
+.ui-bandeau--orange .ui-bandeau-delai { color: var(--warning); }
+.ui-bandeau--bleu .ui-bandeau-delai { color: var(--info); }
+.ui-bandeau-delai[data-pause] { animation-play-state: paused; }
+@keyframes bandeau-delai { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Dans la pile flottante, un message tient sur une ligne : pastille, texte,
+   croix. La regle generale laisse passer la croix a la ligne quand le texte
+   depasse 240 px, ce qui donnait une seconde rangee pour un seul bouton. */
+.ui-toast-region .ui-bandeaux { margin-bottom: 0; }
+.ui-toast-region .ui-bandeau {
+  flex-wrap: nowrap; align-items: center;
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--voile, #000) 55%, transparent);
+}
+.ui-toast-region .ui-bandeau > .ui-bandeau-texte { flex: 1 1 auto; }
+
 /* ---------- Confirmation ---------- */
 
 /* Voile et boite sont rendus dans le flux, sans portail : la boite est en

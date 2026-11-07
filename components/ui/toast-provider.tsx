@@ -14,6 +14,9 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 let compteur = 0;
 
+/** Au-dela, la pile cache la page qu'elle commente : les plus anciens partent. */
+const TOASTS_MAX = 4;
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<MessageBandeau[]>([]);
 
@@ -21,9 +24,26 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setMessages((prev) => prev.filter((m) => m.id !== id));
   }, []);
 
+  /**
+   * Un message deja affiche n'est pas empile une seconde fois : il repart du
+   * debut, en bas de la pile. Cinq « Connexion rétablie » de suite apres un
+   * reseau instable ne disaient rien de plus que le premier.
+   *
+   * Quand la pile deborde, les messages qui partiraient seuls sont retires
+   * avant les alertes rouges, qui attendent qu'on les lise. Le message qui
+   * vient d'arriver n'est jamais celui qu'on retire.
+   */
   const toast = useCallback((texte: string, ton: Ton = "neutre") => {
+    if (!texte) return;
     const id = ++compteur;
-    setMessages((prev) => [...prev, { id, ton, texte }]);
+    setMessages((prev) => {
+      const liste = [...prev.filter((m) => m.ton !== ton || m.texte !== texte), { id, ton, texte }];
+      while (liste.length > TOASTS_MAX) {
+        const ancien = liste.slice(0, -1).findIndex((m) => m.ton !== "rouge");
+        liste.splice(ancien === -1 ? 0 : ancien, 1);
+      }
+      return liste;
+    });
   }, []);
 
   return (

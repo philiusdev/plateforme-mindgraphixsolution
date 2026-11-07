@@ -16,7 +16,8 @@
   color: var(--ink-doux);
 }
 
-.bouton:hover {
+.bouton:hover,
+.bouton[aria-expanded="true"] {
   background: var(--surface-2);
   color: var(--ink);
 }
@@ -31,13 +32,33 @@
   stroke-width: 1.7;
 }
 
+/* La cloche bouge une fois a l'arrivee d'une alerte : le son peut etre coupe,
+   le mouvement dit la meme chose a qui regarde l'ecran. */
+.sonne {
+  transform-origin: 50% 12%;
+  animation: sonnerie 700ms ease-in-out 1;
+}
+
+@keyframes sonnerie {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(8deg); }
+  60% { transform: rotate(-5deg); }
+  75% { transform: rotate(2deg); }
+}
+
 .bouton:focus-visible,
 .ligne:focus-visible,
-.lienAction:focus-visible {
+.lienAction:focus-visible,
+.boutonIcone:focus-visible,
+.boutonLu:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
+/* Le compteur est rouge seulement quand une alerte critique attend : un
+   compteur toujours rouge finit par ne plus rien dire. */
 .compteur {
   position: absolute;
   top: 3px;
@@ -48,11 +69,15 @@
   place-items: center;
   padding-inline: 4px;
   border-radius: 999px;
-  background: var(--danger);
+  background: var(--warning);
   color: var(--sur-danger);
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
+}
+
+.bouton[data-critique] .compteur {
+  background: var(--danger);
 }
 
 /* Le panneau est ancre sous la cloche : c'est un menu, pas un ecran. */
@@ -62,16 +87,17 @@
   right: 0;
   z-index: 60;
   display: grid;
+  align-content: start;
   gap: var(--ui-space-2);
-  width: min(360px, calc(100vw - 32px));
-  max-height: min(70vh, 440px);
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(72vh, 520px);
   overflow: auto;
-  padding: var(--ui-space-3);
+  overscroll-behavior: contain;
+  padding: 0 var(--ui-space-3) var(--ui-space-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
-  transition: border-color 150ms ease;
 }
 
 /* Le focus est pose par le code a l'ouverture : l'anneau autour du panneau
@@ -80,22 +106,30 @@
   outline: none;
 }
 
+/* L'entete reste en haut quand la liste defile : « Tout marquer comme lu »
+   ne doit pas obliger a remonter. */
 .entetePanneau {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--ui-space-2);
-}
-
-.actionsEntete {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px 10px;
+  margin-inline: calc(-1 * var(--ui-space-3));
+  padding: var(--ui-space-3) var(--ui-space-3) var(--ui-space-2);
+  border-bottom: 1px solid var(--line);
+  background: var(--carte);
 }
 
 .entetePanneau strong {
   font-size: 13px;
+}
+
+.actionsEntete {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .lienAction {
@@ -116,9 +150,42 @@
   text-underline-offset: 3px;
 }
 
-.lienAction:disabled {
+.lienAction:disabled,
+.boutonLu:disabled {
   cursor: wait;
   opacity: 0.5;
+}
+
+.boutonIcone {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--muted);
+}
+
+.boutonIcone:hover,
+.boutonIcone[data-actif] {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.boutonIcone svg,
+.boutonLu svg,
+.icone svg,
+.vide svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .preferences {
@@ -163,6 +230,14 @@
   outline-offset: 2px;
 }
 
+.notePreferences,
+.bureau p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .actionsPreferences {
   display: flex;
   justify-content: flex-end;
@@ -175,77 +250,22 @@
   font-size: 11px;
 }
 
-.liste {
+.bureau {
   display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.liste li {
-  display: grid;
-  gap: 4px;
-  padding: var(--ui-space-2) 0;
+  gap: 2px;
+  padding-top: var(--ui-space-2);
   border-top: 1px solid var(--line);
 }
 
-.liste li:first-child {
-  border-top: 0;
-}
-
-.liste li .lienAction {
-  min-height: 24px;
-  font-size: 11px;
-}
-
-.ligne {
-  display: grid;
-  gap: 2px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.ligne:hover .titre {
-  color: var(--primary-vif);
-}
-
-.titre {
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.detail {
+.avertissement {
+  margin: 0;
+  padding: 7px 10px;
+  border-left: 2px solid var(--warning);
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
   color: var(--ink-doux);
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.ligne small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-/* Un point suffit a dire « non lue » : pas de cadre d'alerte par ligne. */
-.nonLue .titre::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--primary);
-  vertical-align: middle;
-}
-
-.lue {
-  opacity: 0.7;
 }
 
 /* Filtre local de la liste : un select et une case, pas une barre d'onglets.
@@ -253,22 +273,14 @@
 .filtres {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px 12px;
-  padding: var(--ui-space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
 }
 
 .filtre {
-  display: grid;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.filtre select {
+  min-width: 0;
+  max-width: 100%;
   min-height: 28px;
   padding: 2px 6px;
   border: 1px solid var(--line-fort);
@@ -276,10 +288,10 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-weight: 400;
+  font-size: 12px;
 }
 
-.filtre select:focus-visible,
+.filtre:focus-visible,
 .basculeNonLues input:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -300,6 +312,191 @@
   accent-color: var(--primary);
 }
 
+.listes {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+
+.titreGroupe {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.titreGroupe span {
+  color: var(--ink-doux);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.liste {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Une ligne : la categorie en icone, le titre et son anciennete, le detail,
+   puis la coche pour la marquer lue. Le filet de gauche porte la severite. */
+.alerte {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 9px 8px 9px 10px;
+  border-radius: var(--rayon);
+}
+
+.alerte::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--info);
+}
+
+.alerte[data-severite="critique"]::before {
+  background: var(--danger);
+}
+
+.alerte[data-severite="attention"]::before {
+  background: var(--warning);
+}
+
+.alerte:hover {
+  background: var(--surface-2);
+}
+
+.alerte[data-lue]::before {
+  background: var(--line-fort);
+}
+
+.alerte[data-lue] :is(.titre, .detail, .icone) {
+  opacity: 0.68;
+}
+
+.icone {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--info);
+}
+
+.alerte[data-severite="critique"] .icone {
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  color: var(--danger);
+}
+
+.alerte[data-severite="attention"] .icone {
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  color: var(--warning);
+}
+
+.ligne {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* Toute la ligne ouvre l'onglet concerne : la zone cliquable couvre l'icone
+   et les marges, la coche restant au-dessus. */
+.ligne::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--rayon);
+}
+
+.ligneHaut {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ligne:hover .titre {
+  color: var(--primary-vif);
+}
+
+.titre {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.quand {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.detail {
+  color: var(--ink-doux);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.boutonLu {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--carte);
+  color: var(--muted);
+}
+
+.boutonLu:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--success) 50%, transparent);
+  color: var(--success);
+}
+
+.vide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: var(--ui-space-3) 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.vide svg {
+  color: var(--success);
+}
+
 /* Sous 760 px, l'entete passe en colonne et la cloche n'est plus contre le
    bord droit : un panneau ancre a sa droite depasserait a gauche. On le pose
    alors sur la largeur utile, sous la rangee d'actions. */
@@ -311,7 +508,5 @@
     left: 12px;
     width: auto;
     max-height: calc(100dvh - 220px);
-    overflow: auto;
-    overscroll-behavior: contain;
   }
 }

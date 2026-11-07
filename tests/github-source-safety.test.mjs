@@ -52,7 +52,7 @@ test("les previews refusent les identifiants de la plateforme, pas ceux du site"
     { key: "MGS_GITHUB_TOKEN", type: "encrypted", target: ["production", "preview"] },
   ]), "unsafe");
   assert.equal(verifierVariablesPreview([
-    { key: "MGS_PROVIDER_ENCRYPTION_KEY", type: "encrypted", target: ["preview"] },
+    { key: "MGS_COMPTES_FOURNISSEURS_CLE", type: "encrypted", target: ["preview"] },
   ]), "unsafe");
   assert.equal(verifierVariablesPreview([
     { key: "CRON_SECRET", type: "encrypted", target: ["development"] },

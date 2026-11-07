@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
-import { lireIdentifiantsFournisseurSite } from "@/lib/admin-provider-connections";
 
 /**
  * Etat de déploiement d'un site, relu à la demande par le modal de
@@ -132,15 +132,9 @@ export async function GET(
   const site = data as SiteStatut | null;
   if (!site) return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
 
-  let connexion: Awaited<ReturnType<typeof lireIdentifiantsFournisseurSite>>;
-  try {
-    connexion = await lireIdentifiantsFournisseurSite(site.id, "vercel");
-  } catch (error) {
-    console.error("[mgs-site-status] Connexion Vercel illisible.", error);
-    return NextResponse.json({ error: "La connexion Vercel du site est indisponible." }, { status: 503 });
-  }
-  const token = connexion?.token ?? null;
-  const teamId = connexion?.teamId ?? null;
+  const jetons = await jetonsSite(site.id);
+  const token = jetons.vercelToken;
+  const teamId = jetons.vercelTeamId;
   const etatInitial = etatConnu(site.deployment_status);
   let etat = etatInitial;
   let deploymentId = site.deployment_id;
@@ -152,7 +146,7 @@ export async function GET(
     try {
       const deploiement = await lireDeploiementVercel(
         token,
-        teamId ?? undefined,
+        teamId,
         site.vercel_project_id,
         site.deployment_id,
       );

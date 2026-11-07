@@ -322,3 +322,13 @@
     width: 100%;
   }
 }
+
+/* Origine d'une ressource : la plateforme MGS se distingue des comptes
+   personnels (voir comptes-fournisseurs.module.css) par un filet bleu. */
+.originePlateforme {
+  border-left: 3px solid var(--info);
+}
+
+.originePlateforme :global(.ui-badge) {
+  margin-left: 8px;
+}
