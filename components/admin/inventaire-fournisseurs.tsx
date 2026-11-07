@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
+import { ConnexionsFournisseurs } from "./connexions-fournisseurs";
 import styles from "./inventaire-fournisseurs.module.css";
 
 type DepotGitHub = {
   id: number;
   name: string;
   full_name: string;
+  connection_id: string | null;
   private: boolean;
   archived: boolean;
   default_branch: string | null;
@@ -69,6 +71,7 @@ type DepotDetail = {
 type ProjetVercel = {
   id: string;
   name: string;
+  connection_id: string | null;
   url: string;
   framework: string | null;
   updated_at: string | null;
@@ -149,8 +152,9 @@ function dateHeureIso(value: string | null): string {
   return value ? datePoussee(value) : "Date inconnue";
 }
 
-function ExplorateurDepotGitHub({ repository, onClose }: {
+function ExplorateurDepotGitHub({ repository, connectionId, onClose }: {
   repository: string;
+  connectionId: string | null;
   onClose: () => void;
 }) {
   const [detail, setDetail] = useState<DepotDetail | null>(null);
@@ -161,6 +165,7 @@ function ExplorateurDepotGitHub({ repository, onClose }: {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ repository });
+    if (connectionId) params.set("connection_id", connectionId);
     void fetch(`/api/admin/development/providers/github/repository?${params}`, {
       cache: "no-store",
       signal: controller.signal,
@@ -184,7 +189,7 @@ function ExplorateurDepotGitHub({ repository, onClose }: {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [repository]);
+  }, [connectionId, repository]);
 
   const onglets = [
     ["pulls", `Pull requests (${detail?.pull_requests.items.length ?? 0})`],
@@ -314,6 +319,7 @@ function JournauxDeploiementVercel({ projet, deploiement }: {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ project_id: projet.id });
+    if (projet.connection_id) params.set("connection_id", projet.connection_id);
     void fetch(
       `/api/admin/development/providers/deployments/${encodeURIComponent(deploiement.id)}/logs?${params}`,
       { cache: "no-store", signal: controller.signal },
@@ -331,7 +337,7 @@ function JournauxDeploiementVercel({ projet, deploiement }: {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [deploiement.id, projet.id]);
+  }, [deploiement.id, projet.connection_id, projet.id]);
 
   return (
     <div className={styles.deploiementLogs} aria-label={`Logs du déploiement ${deploiement.name}`}>
@@ -368,6 +374,7 @@ function HistoriqueDeploiementsVercel({
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ project_id: projet.id });
+    if (projet.connection_id) params.set("connection_id", projet.connection_id);
     void fetch(`/api/admin/development/providers/deployments?${params}`, {
       cache: "no-store",
       signal: controller.signal,
@@ -387,7 +394,7 @@ function HistoriqueDeploiementsVercel({
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [projet.id]);
+  }, [projet.connection_id, projet.id]);
 
   return (
     <div className={styles.historique} aria-label={`Déploiements Vercel de ${projet.name}`}>
@@ -534,6 +541,7 @@ export function InventaireFournisseurs({
 
   return (
     <section className={styles.inventaire} aria-label="Inventaire complet des fournisseurs">
+      <ConnexionsFournisseurs />
       {(afficherGithub || afficherVercel) && (
         <div className={styles.commandes}>
           <label htmlFor="recherche-depots-fournisseurs">Filtrer les ressources chargées</label>
@@ -614,6 +622,7 @@ export function InventaireFournisseurs({
           <ExplorateurDepotGitHub
             key={depotOuvert}
             repository={depotOuvert}
+            connectionId={github.items.find((repo) => repo.full_name === depotOuvert)?.connection_id ?? null}
             onClose={() => setDepotOuvert(null)}
           />
         )}

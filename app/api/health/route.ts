@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202611060001_tenant_metadata_auth.sql
+ * Derniere migration du depot : 202611070001_connexions_fournisseurs_admin.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611060001";
+const DERNIERE_MIGRATION_ATTENDUE = "202611070001";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -100,6 +100,10 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611060001";
  * console echoue entierement.
  *   admin_audit_log, membres_cache
  *
+ * Comptes GitHub/Vercel individuels (202611070001). Sans
+ * `admin_provider_connections`, les jetons chiffres des administrateurs sont
+ * indisponibles et les routes de depot ne peuvent pas choisir leur compte.
+ * `admin_provider_settings` contient le mode de provisionnement global.
  * Console d'administration (202611010001). `admin_auth_rate_limit_events` porte
  * le compteur d'essais de connexion. Son absence ne casse pas la connexion —
  * les routes continuent volontairement en cas de panne du compteur — mais elle
@@ -130,6 +134,8 @@ const TABLE_SANTE = [
   "api_request_log",
   "admin_audit_log",
   "admin_auth_rate_limit_events",
+  "admin_provider_connections",
+  "admin_provider_settings",
   "admin_security_phrases",
   "admin_security_attempts",
   "admin_security_events",

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { brancheDeveloppementValide } from "@/lib/github-source-safety";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { lireIdentifiantsFournisseurSite } from "@/lib/admin-provider-connections";
 import { GitHubSnapshotError, chargerSnapshotGitHub } from "@/services/site-runner/github-snapshot";
 import { verifierDemandeSnapshot } from "@/services/site-runner/github-ticket";
 
@@ -99,15 +100,21 @@ export async function POST(request: Request) {
   ) {
     return erreurJson("Le depot GitHub associe au site est invalide.", 409);
   }
-  const token = process.env.MGS_GITHUB_TOKEN?.trim();
-  if (!token) return erreurJson("L'integration GitHub serveur est indisponible.", 503);
+  let connexion;
+  try {
+    connexion = await lireIdentifiantsFournisseurSite(ticket.site_id, "github");
+  } catch (error) {
+    console.error("[mgs-site-runner] Connexion GitHub du site illisible.", error);
+    return erreurJson("La connexion GitHub du site est indisponible.", 503);
+  }
+  if (!connexion) return erreurJson("La connexion GitHub du site est indisponible.", 503);
 
   try {
     const files = await chargerSnapshotGitHub({
       owner: repositoryParts[0],
       repository: repositoryParts[1],
       branch: ticket.branch,
-      token,
+      token: connexion.token,
       signal: AbortSignal.timeout(40_000),
     });
     return NextResponse.json({

@@ -90,8 +90,10 @@ test("la deconnexion efface aussi les donnees locales du poste", async () => {
 
 test("la sonde de sante attend la migration du compteur", async () => {
   const sante = await lire("../app/api/health/route.ts");
-  assert.match(sante, /DERNIERE_MIGRATION_ATTENDUE = "202611060001"/);
+  assert.match(sante, /DERNIERE_MIGRATION_ATTENDUE = "202611070001"/);
   assert.match(sante, /"admin_auth_rate_limit_events"/);
+  assert.match(sante, /"admin_provider_connections"/);
+  assert.match(sante, /"admin_provider_settings"/);
   assert.match(sante, /"admin_security_phrases"/);
   assert.match(sante, /"admin_security_events"/);
 });

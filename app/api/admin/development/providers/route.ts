@@ -4,6 +4,10 @@ import { z } from "zod";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import {
+  lireConnexionsFournisseur,
+  type IdentifiantsFournisseur,
+} from "@/lib/admin-provider-connections";
 
 const parametres = z.object({
   provider: z.enum(["all", "github", "vercel"]).default("all"),
@@ -88,6 +92,7 @@ function depotGitHub(valeur: GitHubRepository): {
   id: number;
   name: string;
   full_name: string;
+  connection_id: string | null;
   url: string;
   private: boolean;
   archived: boolean;
@@ -108,6 +113,7 @@ function depotGitHub(valeur: GitHubRepository): {
     id: valeur.id,
     name: valeur.name.slice(0, 100),
     full_name: valeur.full_name,
+    connection_id: null,
     url: `https://github.com/${valeur.full_name}`,
     private: valeur.private === true,
     archived: valeur.archived === true,
@@ -119,6 +125,7 @@ function depotGitHub(valeur: GitHubRepository): {
 function projetVercel(valeur: VercelProject): {
   id: string;
   name: string;
+  connection_id: string | null;
   url: string;
   framework: string | null;
   updated_at: string | null;
@@ -148,6 +155,7 @@ function projetVercel(valeur: VercelProject): {
   return {
     id: valeur.id,
     name: valeur.name.slice(0, 100),
+    connection_id: null,
     url: `https://vercel.com/dashboard/projects/${encodeURIComponent(valeur.id)}`,
     framework: typeof valeur.framework === "string" ? valeur.framework.slice(0, 80) : null,
     updated_at: updatedAt,
@@ -155,19 +163,29 @@ function projetVercel(valeur: VercelProject): {
   };
 }
 
-async function lireDepotsAssocies(): Promise<Set<string>> {
+async function lireDepotsAssocies(): Promise<Map<string, {
+  connectionIds: Set<string>;
+  sansConnexion: boolean;
+}>> {
   const admin = getAdminClient();
-  const depots = new Set<string>();
+  const depots = new Map<string, { connectionIds: Set<string>; sansConnexion: boolean }>();
   for (let debut = 0; ; debut += PAGE_SIZE) {
     const { data, error } = await admin
       .from("sites")
-      .select("github_repository")
+      .select("github_repository,github_connection_id")
       .not("github_repository", "is", null)
       .range(debut, debut + PAGE_SIZE - 1);
     if (error) throw new Error("Les dépôts liés aux sites ne peuvent pas être chargés.");
     for (const ligne of data ?? []) {
       if (typeof ligne.github_repository === "string") {
-        depots.add(ligne.github_repository.toLocaleLowerCase("en"));
+        const cle = ligne.github_repository.toLocaleLowerCase("en");
+        const lien = depots.get(cle) ?? { connectionIds: new Set<string>(), sansConnexion: false };
+        if (typeof ligne.github_connection_id === "string") {
+          lien.connectionIds.add(ligne.github_connection_id);
+        } else {
+          lien.sansConnexion = true;
+        }
+        depots.set(cle, lien);
       }
     }
     if ((data?.length ?? 0) < PAGE_SIZE) break;
@@ -175,7 +193,12 @@ async function lireDepotsAssocies(): Promise<Set<string>> {
   return depots;
 }
 
-async function lireGitHub(token: string, page: number, depotsAssocies: Set<string>) {
+async function lireGitHub(
+  token: string,
+  page: number,
+  depotsAssocies: Map<string, { connectionIds: Set<string>; sansConnexion: boolean }>,
+  connectionId: string | null,
+) {
   const url = new URL("https://api.github.com/user/repos");
   url.searchParams.set("affiliation", "owner,collaborator,organization_member");
   url.searchParams.set("visibility", "all");
@@ -203,7 +226,11 @@ async function lireGitHub(token: string, page: number, depotsAssocies: Set<strin
     items: contenu.flatMap((item) => {
       if (!item || typeof item !== "object") return [];
       const depot = depotGitHub(item as GitHubRepository);
-      return depot && depotsAssocies.has(depot.full_name.toLocaleLowerCase("en")) ? [depot] : [];
+      const lien = depot && depotsAssocies.get(depot.full_name.toLocaleLowerCase("en"));
+      return depot && lien && (
+        lien.sansConnexion ||
+        (connectionId !== null && lien.connectionIds.has(connectionId))
+      ) ? [depot] : [];
     }),
     next_page: lienSuivantGitHub(response.headers.get("link")),
   };
@@ -258,18 +285,16 @@ export async function GET(request: Request) {
 
   const githubAutorise = roleAutorisePermission(authorization.role, "github.view");
   const vercelAutorise = roleAutorisePermission(authorization.role, "vercel.view");
-  const githubToken = githubAutorise ? process.env.MGS_GITHUB_TOKEN?.trim() : undefined;
-  const vercelToken = vercelAutorise ? process.env.MGS_VERCEL_TOKEN?.trim() : undefined;
   const github = {
     allowed: githubAutorise,
-    configured: Boolean(githubToken),
+    configured: false,
     items: [] as Awaited<ReturnType<typeof lireGitHub>>["items"],
     next_page: null as number | null,
     error: null as string | null,
   };
   const vercel = {
     allowed: vercelAutorise,
-    configured: Boolean(vercelToken),
+    configured: false,
     items: [] as Awaited<ReturnType<typeof lireVercel>>["items"],
     next: null as string | null,
     error: null as string | null,
@@ -280,13 +305,62 @@ export async function GET(request: Request) {
       if (parsed.data.provider === "vercel") return;
       if (!githubAutorise) {
         github.error = "Votre rôle ne permet pas de consulter les dépôts GitHub.";
-      } else if (!githubToken) {
-        github.error = "Le jeton GitHub n’est pas configuré côté serveur.";
       } else {
         try {
           const depotsAssocies = await lireDepotsAssocies();
+          const connexions = await lireConnexionsFournisseur("github");
+          const jetons: IdentifiantsFournisseur[] = connexions;
+          const jetonPlateforme = process.env.MGS_GITHUB_TOKEN?.trim();
+          if (jetonPlateforme) {
+            jetons.push({
+              connectionId: null,
+              provider: "github",
+              accountName: process.env.MGS_GITHUB_OWNER?.trim() || null,
+              token: jetonPlateforme,
+              teamId: null,
+            });
+          }
+          github.configured = jetons.length > 0;
+          if (jetons.length === 0) {
+            github.error = "Aucun administrateur n’a connecté de compte GitHub.";
+            return;
+          }
           if (depotsAssocies.size > 0) {
-            Object.assign(github, await lireGitHub(githubToken, parsed.data.github_page, depotsAssocies));
+            const resultats = await Promise.allSettled(
+              jetons.map(async (connexion) => ({
+                connexion,
+                resultat: await lireGitHub(
+                  connexion.token,
+                  parsed.data.github_page,
+                  depotsAssocies,
+                  connexion.connectionId,
+                ),
+              })),
+            );
+              const valides = resultats.flatMap((resultat) =>
+                resultat.status === "fulfilled" ? [resultat.value] : [],
+              );
+            if (valides.length === 0) {
+              const erreur = resultats.find((resultat) => resultat.status === "rejected");
+              throw erreur?.status === "rejected" && erreur.reason instanceof Error
+                ? erreur.reason
+                : new Error("Les dépôts GitHub sont indisponibles.");
+            }
+            const uniques = new Map<number, (typeof valides)[number]["resultat"]["items"][number] & {
+              connection_id: string | null;
+            }>();
+            for (const { connexion, resultat } of valides) {
+              for (const depot of resultat.items) {
+                uniques.set(depot.id, { ...depot, connection_id: connexion.connectionId });
+              }
+            }
+            github.items = [...uniques.values()];
+            github.next_page = valides.some(({ resultat }) => resultat.next_page !== null)
+              ? parsed.data.github_page + 1
+              : null;
+            if (valides.length < jetons.length) {
+              github.error = "Certains comptes GitHub partagés sont indisponibles.";
+            }
           }
         } catch (error) {
           console.error("[mgs-development-providers] Inventaire GitHub indisponible.", error);
@@ -298,18 +372,47 @@ export async function GET(request: Request) {
       if (parsed.data.provider === "github") return;
       if (!vercelAutorise) {
         vercel.error = "Votre rôle ne permet pas de consulter les projets Vercel.";
-      } else if (!vercelToken) {
-        vercel.error = "Le jeton Vercel n’est pas configuré côté serveur.";
       } else {
         try {
-          Object.assign(
-            vercel,
-            await lireVercel(
-              vercelToken,
-              process.env.MGS_VERCEL_TEAM_ID?.trim() || undefined,
-              parsed.data.vercel_from,
-            ),
-          );
+          const connexions = await lireConnexionsFournisseur("vercel");
+          const jetons: IdentifiantsFournisseur[] = connexions;
+          const jetonPlateforme = process.env.MGS_VERCEL_TOKEN?.trim();
+          if (jetonPlateforme) {
+            jetons.push({
+              connectionId: null,
+              provider: "vercel",
+              accountName: null,
+              token: jetonPlateforme,
+              teamId: process.env.MGS_VERCEL_TEAM_ID?.trim() || null,
+            });
+          }
+          vercel.configured = jetons.length > 0;
+          if (jetons.length === 0) {
+            vercel.error = "Aucun administrateur n’a connecté de compte Vercel.";
+            return;
+          }
+          let indexConnexion = 0;
+          let curseur: string | undefined;
+          if (parsed.data.vercel_from?.startsWith("~")) {
+            const separateur = parsed.data.vercel_from.indexOf(".");
+            const indexLu = Number(parsed.data.vercel_from.slice(1, separateur < 0 ? undefined : separateur));
+            if (!Number.isSafeInteger(indexLu) || indexLu < 0 || indexLu >= jetons.length) {
+              throw new Error("Le curseur de compte Vercel est invalide.");
+            }
+            indexConnexion = indexLu;
+            curseur = separateur >= 0 ? parsed.data.vercel_from.slice(separateur + 1) || undefined : undefined;
+          } else {
+            curseur = parsed.data.vercel_from;
+          }
+          const connexion = jetons[indexConnexion];
+          const resultat = await lireVercel(connexion.token, connexion.teamId ?? undefined, curseur);
+          vercel.items = resultat.items.map((projet) => ({
+            ...projet,
+            connection_id: connexion.connectionId,
+          }));
+          vercel.next = resultat.next
+            ? `~${indexConnexion}.${resultat.next}`
+            : indexConnexion + 1 < jetons.length ? `~${indexConnexion + 1}` : null;
         } catch (error) {
           console.error("[mgs-development-providers] Inventaire Vercel indisponible.", error);
           vercel.error = error instanceof Error ? error.message : "Vercel est indisponible.";
