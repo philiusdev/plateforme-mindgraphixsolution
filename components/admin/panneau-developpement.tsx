@@ -6,7 +6,7 @@ import { Badge, Drawer, Pagination } from "@/components/ui";
 
 import type { Site } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
-import { displayDate, nombre } from "./affichage";
+import { compter, displayDate, nombre } from "./affichage";
 import {
   BarreFiltres,
   EnTeteConsole,
@@ -385,21 +385,21 @@ export function PanneauDeveloppement({
           ton="vert"
           libelle="Dépôts liés (page)"
           valeur={nombre(resume.repositories.length)}
-          note={`${nombre(resume.pullRequests.length)} pull request(s) ouverte(s) sur cette page`}
+          note={`${compter(resume.pullRequests.length, "pull request ouverte", "pull requests ouvertes")} sur cette page`}
         />
         <KpiConsole
           icone="eclair"
           ton={resume.echecs > 0 ? "orange" : "vert"}
           libelle="Déploiements récents (page)"
           valeur={nombre(resume.deployments.length)}
-          note={resume.echecs > 0 ? `${nombre(resume.echecs)} échec(s) à examiner` : "aucun échec récent"}
+          note={resume.echecs > 0 ? `${compter(resume.echecs, "échec", "échecs")} à examiner` : "aucun échec récent"}
         />
         <KpiConsole
           icone="journal"
           ton="orange"
           libelle="Données Supabase (page)"
           valeur={nombre(resume.supabase.tickets + resume.supabase.demandes)}
-          note={`${nombre(resume.supabase.tickets)} ticket(s) · ${nombre(resume.supabase.demandes)} demande(s)`}
+          note={`${compter(resume.supabase.tickets, "ticket", "tickets")} · ${compter(resume.supabase.demandes, "demande", "demandes")}`}
         />
       </GrilleKpi>
 
@@ -470,7 +470,7 @@ export function PanneauDeveloppement({
           <PanneauConsole
             titre="Synthèse par site"
             description="Une ligne par site : l’état GitHub, le dernier déploiement Vercel et les volumes Supabase."
-            actions={<span className="muted">{rows.length} site(s) sur cette page</span>}>
+            actions={<span className="muted">{compter(rows.length, "site", "sites")} sur cette page</span>}>
             {rows.length === 0 ? (
               <p className="muted">
                 {rechercheAppliquee
@@ -508,7 +508,7 @@ export function PanneauDeveloppement({
                               <>
                                 <strong>{depot.name}</strong>
                                 <small>
-                                  {depot.default_branch ?? "branche inconnue"} · {depot.branches.length} branche(s) · {depot.pull_requests.length} PR
+                                  {depot.default_branch ?? "branche inconnue"} · {compter(depot.branches.length, "branche", "branches")} · {compter(depot.pull_requests.length, "pull request", "pull requests")}
                                 </small>
                               </>
                             ) : row.error || github?.error ? (
@@ -522,7 +522,7 @@ export function PanneauDeveloppement({
                               <>
                                 <Badge ton={tonDeploiement(dernier.status)}>{statutLisible(dernier.status)}</Badge>
                                 <small>
-                                  {row.integration?.vercel.deployments.length ?? 0} déploiement(s) · {dateDeploiement(dernier.created_at)}
+                                  {compter(row.integration?.vercel.deployments.length ?? 0, "déploiement", "déploiements")} · {dateDeploiement(dernier.created_at)}
                                 </small>
                               </>
                             ) : row.site.deploiement?.vercel_project_id && (row.error || row.integration?.vercel.error) ? (
@@ -536,7 +536,7 @@ export function PanneauDeveloppement({
                               {libelleSupabase(supabase, row.error)}
                             </Badge>
                             <small>
-                              {nombre(compteurs?.tickets)} ticket(s) · {nombre(compteurs?.requests)} demande(s)
+                              {compter(compteurs?.tickets, "ticket", "tickets")} · {compter(compteurs?.requests, "demande", "demandes")}
                             </small>
                           </td>
                           <td>
@@ -591,7 +591,7 @@ export function PanneauDeveloppement({
               id="depots-github"
               titre="Dépôts GitHub"
               description="Code source, branches, pull requests et dernier commit."
-              actions={<span className="muted">{resume.repositories.length} dépôt(s) sur cette page</span>}>
+              actions={<span className="muted">{compter(resume.repositories.length, "dépôt", "dépôts")} sur cette page</span>}>
               {resume.repositories.length === 0 ? (
                 <p className="muted">
                   {rechercheAppliquee
@@ -634,8 +634,8 @@ export function PanneauDeveloppement({
                             <td>
                               {depot ? (
                                 <>
-                                  <strong>{nombre(depot.branches.length)}</strong> branche(s)
-                                  <small>{nombre(depot.pull_requests.length)} PR ouverte(s)</small>
+                                  <strong>{compter(depot.branches.length, "branche", "branches")}</strong>
+                                  <small>{compter(depot.pull_requests.length, "PR ouverte", "PR ouvertes")}</small>
                                 </>
                               ) : "—"}
                             </td>
@@ -685,7 +685,7 @@ export function PanneauDeveloppement({
               id="deploiements-vercel"
               titre="Déploiements Vercel"
               description="Historique réel des déploiements Vercel, branche et commit associés, statut de mise en ligne."
-              actions={<span className="muted">{resume.deployments.length} déploiement(s) chargé(s)</span>}>
+              actions={<span className="muted">{compter(resume.deployments.length, "déploiement chargé", "déploiements chargés")}</span>}>
               {resume.deployments.length === 0 ? (
                 <p className="muted">
                   {rechercheAppliquee
@@ -765,7 +765,7 @@ export function PanneauDeveloppement({
               id="donnees-supabase"
               titre="Données Supabase"
               description="Projet partagé par tous les sites : compteurs rattachés à chaque site et état du projet."
-              actions={<span className="muted">{rows.length} site(s) sur cette page</span>}>
+              actions={<span className="muted">{compter(rows.length, "site", "sites")} sur cette page</span>}>
               {rows.length === 0 ? (
                 <p className="muted">Aucun site à afficher pour cette page.</p>
               ) : (

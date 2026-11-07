@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Badge, EtatVide, FileMessages, Squelette, type Ton } from "@/components/ui";
+import { compter } from "./admin/affichage";
 import { useFileMessages } from "./admin/etats";
 
 import styles from "./admin-agency-abonnements.module.css";
@@ -365,7 +366,7 @@ export function AdminAgencyAbonnements() {
               ton="bleu"
               libelle="Formules"
               valeur={compte(totaux.formules, couverture.tronque.formules)}
-              note={`${totaux.actives} active(s)`}
+              note={compter(totaux.actives, "formule active", "formules actives")}
             />
             <KpiConsole
               icone="espaces"
@@ -427,7 +428,7 @@ export function AdminAgencyAbonnements() {
 
                     <div className={styles.bloc}>
                       <h4>
-                        Prestation(s) couverte(s){" "}
+                        Prestations couvertes{" "}
                         <span className={styles.compte}>
                           {compte(formule.services_total, couverture.tronque.prestations)}
                         </span>
@@ -453,8 +454,11 @@ export function AdminAgencyAbonnements() {
                           </ul>
                           {servicesReste > 0 ? (
                             <p className="muted">
-                              {servicesReste} autre(s) prestation(s) couverte(s) par cette formule ne sont pas
-                              listées ici ; le catalogue complet est dans l’onglet Catalogue.
+                              {compter(
+                                servicesReste,
+                                "autre prestation couverte par cette formule n’est pas listée ici",
+                                "autres prestations couvertes par cette formule ne sont pas listées ici",
+                              )} ; le catalogue complet est dans l’onglet Catalogue.
                             </p>
                           ) : null}
                         </>
@@ -494,7 +498,7 @@ export function AdminAgencyAbonnements() {
                                     <span className="muted-badge">
                                       {dossier.jours_restants === 0
                                         ? "Dernier jour"
-                                        : `${dossier.jours_restants} jour(s) restant(s)`}
+                                        : compter(dossier.jours_restants, "jour restant", "jours restants")}
                                     </span>
                                   ) : null}
                                 </span>
@@ -503,8 +507,11 @@ export function AdminAgencyAbonnements() {
                           </ul>
                           {reste > 0 ? (
                             <p className="muted">
-                              {reste} autre(s) dossier(s) sur cette formule ne sont pas listés ici ; la liste
-                              complète des abonnements est dans l’onglet Facturation.
+                              {compter(
+                                reste,
+                                "autre dossier sur cette formule n’est pas listé ici",
+                                "autres dossiers sur cette formule ne sont pas listés ici",
+                              )} ; la liste complète des abonnements est dans l’onglet Facturation.
                             </p>
                           ) : null}
                         </>

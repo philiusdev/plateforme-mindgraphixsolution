@@ -15,7 +15,9 @@ test("les vues de tableau utilisent le squelette et le premier chargement la mar
 
   assert.match(squelette, /aria-busy="true"/);
   assert.match(squelette, /role="status"/);
-  assert.match(dashboard, /import \{ ChargementConsole, Confirmation, Squelette, useToast \} from "@\/components\/ui"/);
+  // Le squelette vit dans les panneaux (sites, accueil) ; la console importe
+  // l'etat vide pour l'onglet dont la premiere lecture a echoue.
+  assert.match(dashboard, /import \{ ChargementConsole, Confirmation, EtatVide, useToast \} from "@\/components\/ui"/);
   assert.match(sites, /<Squelette lignes=\{6\} colonnes=\{6\} \/>/);
   assert.match(accueil, /<Squelette lignes=\{4\} colonnes=\{3\} \/>/);
   assert.match(dashboard, /<ChargementConsole/);

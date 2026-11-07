@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
 import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient, ConfigurationSupabaseManquante } from "@/lib/supabase-admin";
@@ -1371,9 +1372,15 @@ export async function GET(request: Request) {
     // des administrateurs a un compte « lecture », qui n'y entrera pas — un onglet
     // qui ne mene nulle part est pire que son absence. La garde a deja resolu le
     // niveau pour autoriser la requete : le renvoyer ne coute aucune lecture.
+    //
+    // Le compte proprietaire (celui du code maitre) n'est pas le role
+    // « owner » : plusieurs comptes peuvent porter ce role. Il se decide ici,
+    // avec la meme constante que les routes du code de securite, pour que
+    // l'ecran n'ait pas a garder sa propre copie de l'adresse.
     const corps: Record<string, unknown> = {
       admin_email: authorization.email,
       admin_role: authorization.role,
+      admin_compte_proprietaire: authorization.email === ADMIN_PROPRIETAIRE_EMAIL,
     };
     if (veutTenants) {
       corps.tenants = tenantsPage ?? enveloppeVide<LigneTenant>(tenants.data.page, tenants.data.taille);

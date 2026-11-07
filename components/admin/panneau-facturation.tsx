@@ -20,7 +20,7 @@
 import { Pagination, Squelette } from "@/components/ui";
 import { AdminBillingPanel, montant, type Facturation } from "../admin-billing";
 
-import { nombre } from "./affichage";
+import { compter, nombre } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
@@ -126,7 +126,7 @@ export function PanneauFacturation({
         */}
         {facturation ? (
           <p className="notice">
-            Abonnements et revenu mensuel : {espaces.length} espace(s) affiché(s) sur{" "}
+            Abonnements et revenu mensuel : {compter(espaces.length, "espace affiché", "espaces affichés")} sur{" "}
             {nombre(pagination.total)}. Les factures impayées ne sont pas tronquées : elles sont au
             nombre de <strong>{nombre(facturation.factures_impayees_pagination?.total ?? 0)}</strong>, et se
             consultent page par page dans l’écran de facturation.

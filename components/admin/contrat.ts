@@ -163,6 +163,8 @@ export type CommerceLues = { lignes: Commerce[]; pagination: Page };
 export type Dashboard = {
   admin_email: string;
   admin_role: NiveauAdministration;
+  /** Vrai pour le seul compte dont le code de securite sert de code maitre. */
+  admin_compte_proprietaire: boolean;
   tenants: EspacesLus;
   sites: SitesLues;
   leads: LeadsLus;

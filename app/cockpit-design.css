@@ -839,20 +839,32 @@ main.auth-shell .auth-card::after {
    Ecriture technique : les micro-libelles, jamais le texte de lecture.
    -------------------------------------------------------------------------- */
 
+/* Deux registres, et non un seul orange partout.
+   - Le surtitre qui nomme la page ou le panneau porte l'accent, dans sa
+     variante vive : l'orange de base n'atteint pas 4,5:1 sur le fond noir a
+     cette taille.
+   - Les libelles de rangement (groupes de navigation, champs de filtre,
+     indicateurs) restent neutres : repetes sur tout l'ecran, ils couvraient
+     la page d'orange et retiraient a l'accent sa valeur de signal. */
 main.dashboard .eyebrow,
 main.dashboard [class*="_surtitre"],
 main.dashboard [class*="_heroSurtitre"],
 main.dashboard [class*="_panneauTitre"] > span,
 main.dashboard [class*="_surtitrePanneau"],
 main.dashboard [class*="_groupeLabel"],
-main.dashboard [class*="_titreNavigation"],
 main.dashboard [class*="_libelleGroupeOnglets"] {
-  color: var(--hud-cyan);
+  color: var(--hud-cyan-vif);
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+main.dashboard [class*="_groupeLabel"],
+main.dashboard [class*="_libelleGroupeOnglets"] {
+  color: var(--muted);
+  letter-spacing: 0.12em;
 }
 
 main.dashboard [class*="_panneauTitre"] h3::before,
@@ -1365,7 +1377,7 @@ header[class*="_hero"] [class*="_heroMesures"] {
 }
 
 header[class*="_hero"] [class*="_heroMesures"] dt {
-  color: var(--hud-cyan);
+  color: var(--muted);
   font-family: var(--font-mono);
   letter-spacing: 0.13em;
 }
@@ -1390,11 +1402,15 @@ main.dashboard [class*="_kpiCard"] [class*="_kpiIcone"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
 }
 
+/* Le libelle d'un indicateur est un rangement, pas un signal : il reste
+   neutre, et son interlettrage est mesure pour qu'un libelle de deux mots
+   (« Sites injoignables ») tienne sur une ligne dans une carte etroite. */
 main.dashboard [class*="_kpiCard"] [class*="_kpiEntete"] {
-  color: var(--hud-cyan);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 10.5px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.07em;
+  text-wrap: balance;
 }
 
 main.dashboard [class*="_kpiCard"] [class*="_kpiValeur"] {
@@ -1430,7 +1446,9 @@ main.dashboard thead th {
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 6%, transparent), transparent 72%),
     var(--surface-2);
-  color: var(--hud-cyan);
+  /* Neutre, comme les autres libelles de rangement : l'orange reste au tri
+     actif et aux commandes. */
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.12em;
@@ -1502,12 +1520,20 @@ main.dashboard .stack label:not(.switch),
 main.dashboard [class*="_champ"] > label,
 main.dashboard [class*="_champLabel"],
 main.auth-shell .stack label:not(.switch) {
-  color: var(--hud-cyan);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+
+/* Dans la console, un libelle de champ se relit a chaque saisie : il passe en
+   encre douce, lisible a 4,5:1, et laisse l'orange au focus du champ. L'ecran
+   de connexion garde son terminal orange. */
+main.dashboard .stack label:not(.switch),
+main.dashboard [class*="_champ"] > label,
+main.dashboard [class*="_champLabel"] {
+  color: var(--ink-doux);
 }
 
 main.dashboard .stack label small,
@@ -1522,6 +1548,7 @@ main.dashboard .stack > small {
 /* La connexion est lue une fois, dans un moment ou l'attention est ailleurs :
    ses libelles gardent une taille de lecture, pas celle d'une micro-legende. */
 main.auth-shell .stack label:not(.switch) {
+  color: var(--hud-cyan);
   font-size: 12px;
   letter-spacing: 0.08em;
 }
@@ -1629,30 +1656,44 @@ main.dashboard .ui-bouton-fantome:hover:not(:disabled) {
   box-shadow: 0 0 20px -14px var(--hud-cyan);
 }
 
+/* Un lien d'action se lit comme un lien : texte courant, souligne d'un filet
+   qui se renforce au survol, jamais en petites capitales mono, qui le
+   confondaient avec un surtitre (« REESSAYER » sous un bandeau ne ressemblait
+   a rien de cliquable). */
+main.dashboard .text-button:not(.danger) {
+  color: var(--hud-cyan-vif);
+}
+
 main.dashboard .text-button {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
 }
 
 main.dashboard .text-button:hover:not(:disabled) {
-  color: var(--hud-cyan-vif);
+  text-decoration-color: currentColor;
 }
 
 /* --------------------------------------------------------------------------
    Pastilles, bandeaux, notifications, etats vides.
    -------------------------------------------------------------------------- */
 
+/* Une pastille qualifie une donnee : elle se lit comme un mot, pas comme un
+   signal. En capitales mono, trois pastilles empilees dans une cellule
+   (« EN SERVICE », « DEPLOYE », « A JOUR ») formaient le bloc le plus lourd de
+   la ligne, devant le nom du site. Casse de phrase, police de lecture et coins
+   arrondis : le ton reste porte par la couleur et le filet. */
 main.dashboard .ui-badge,
 main.dashboard .badge {
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 main.dashboard .ui-badge--neutre,
@@ -1660,6 +1701,34 @@ main.dashboard .muted-badge {
   border-color: var(--hud-file);
   background: color-mix(in srgb, var(--hud-cyan) 5%, var(--surface-2));
   color: var(--ink-doux);
+}
+
+/* Les tons portent la couleur dans le texte et le filet, sur un fond a peine
+   teinte. Les aplats pleins vert et rouge criaient plus fort que la donnee
+   qu'ils qualifient : dans un tableau de vingt lignes, ils devenaient la
+   seule chose lisible. Le texte reste au ton franc, lisible a 4,5:1. */
+main.dashboard .ui-badge--vert,
+main.dashboard .badge.good {
+  --ton-pastille: var(--hud-vert);
+}
+
+main.dashboard .ui-badge--rouge,
+main.dashboard .badge.danger {
+  --ton-pastille: var(--hud-rouge);
+}
+
+main.dashboard .ui-badge--orange {
+  --ton-pastille: var(--hud-violet);
+}
+
+main.dashboard .ui-badge--bleu {
+  --ton-pastille: var(--hud-cyan-vif);
+}
+
+main.dashboard :is(.ui-badge--vert, .ui-badge--rouge, .ui-badge--orange, .ui-badge--bleu, .badge.good, .badge.danger) {
+  border-color: color-mix(in srgb, var(--ton-pastille) 38%, transparent);
+  background: color-mix(in srgb, var(--ton-pastille) 11%, var(--surface));
+  color: var(--ton-pastille);
 }
 
 main.dashboard .ui-bandeau,

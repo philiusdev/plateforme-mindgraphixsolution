@@ -19,6 +19,8 @@ type MenuOptionsProps = {
   onPleinEcran: () => void;
   onSon: () => void;
   onImprimer: () => void;
+  /** Copie l'adresse de la section ouverte : le seul acces au geste sur mobile. */
+  onCopierLien: () => void;
   onTheme: () => void;
   onDensite: () => void;
   onAide: () => void;
@@ -33,6 +35,7 @@ export function MenuOptions({
   onPleinEcran,
   onSon,
   onImprimer,
+  onCopierLien,
   onTheme,
   onDensite,
   onAide,
@@ -149,6 +152,9 @@ export function MenuOptions({
                 <button type="button" className={styles.action} onClick={() => agir(onSon)}>
                   <span>Son des alertes</span>
                   <span className={styles.valeur}>{sonActif ? "Activé" : "Coupé"}</span>
+                </button>
+                <button type="button" className={styles.action} onClick={() => agir(onCopierLien)}>
+                  <span>Copier le lien de cette section</span>
                 </button>
                 <button type="button" className={styles.action} onClick={() => agir(onImprimer)}>
                   <span>Imprimer</span>

@@ -34,3 +34,9 @@ test("le menu trois-points tient dans la largeur de l’écran", () => {
   assert.match(panneau, /const largeur = Math\.min\(244, window\.innerWidth - 24\)/);
   assert.match(styles, /width:\s*min\(244px,\s*calc\(100vw - 24px\)\)/);
 });
+
+test("les largeurs du tableau gardent les actions hors de la colonne Site", () => {
+  assert.match(styles, /\.tableau\s*\{[^}]*min-width:\s*1100px;[^}]*table-layout:\s*fixed;/);
+  assert.match(styles, /\.colActions\s*\{\s*width:\s*225px;/);
+  assert.doesNotMatch(styles, /\.celluleActions\s*\{[^}]*position:\s*sticky/s);
+});
