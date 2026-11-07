@@ -437,7 +437,7 @@ export function PanneauDeveloppement({
             La recherche couvre tous les sites, pas seulement la page affichée.
           </small>
         </div>
-        <div className="tabs" role="group" aria-label="Vues du développement">
+        <div className={`${styles.vues} tabs`} role="group" aria-label="Sections du développement">
           {([
             ["tout", "Tout"],
             ["github", "GitHub"],
