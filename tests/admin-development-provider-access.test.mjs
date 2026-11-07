@@ -6,6 +6,14 @@ const routeGitHub = readFileSync(
   new URL("../app/api/admin/development/providers/github/repository/route.ts", import.meta.url),
   "utf8",
 );
+const routeDeployments = readFileSync(
+  new URL("../app/api/admin/development/providers/deployments/route.ts", import.meta.url),
+  "utf8",
+);
+const routeLogsVercel = readFileSync(
+  new URL("../app/api/admin/development/providers/deployments/[deploymentId]/logs/route.ts", import.meta.url),
+  "utf8",
+);
 const routeInventaire = readFileSync(
   new URL("../app/api/admin/development/providers/route.ts", import.meta.url),
   "utf8",
@@ -93,6 +101,17 @@ test("les comptes personnels sont chiffres et les opérations utilisent le compt
   assert.match(migrationFournisseurs, /create table if not exists public\.admin_provider_settings/);
   assert.match(migrationFournisseurs, /revoke all on public\.admin_provider_settings from public, anon, authenticated/);
   assert.match(migrationFournisseurs, /values \('global', 'individual', null\)/);
+});
+
+test("les projets et journaux Vercel restent bornés aux projets liés et à leur connexion", () => {
+  assert.match(routeInventaire, /\.select\("vercel_project_id,vercel_connection_id"\)[\s\S]*?\.not\("vercel_project_id", "is", null\)/);
+  assert.match(routeInventaire, /projetsAssocies\.get\(projet\.id\)/);
+  assert.match(routeInventaire, /comptesAutorises\?\.has\(connexion\.connectionId\)/);
+  assert.match(connexions, /\.eq\("vercel_project_id", projectId\)/);
+  assert.match(connexions, /if \(!data\?\.length\) return null/);
+  assert.match(connexions, /connexionsLiees\[0\] !== connectionId/);
+  assert.match(routeDeployments, /Projet Vercel introuvable ou non associé au Centre/);
+  assert.match(routeLogsVercel, /Projet Vercel introuvable ou non associé au Centre/);
 });
 
 test("un changement de filtre Archives relance la lecture même pendant le premier chargement", () => {

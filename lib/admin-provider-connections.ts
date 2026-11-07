@@ -235,27 +235,29 @@ export async function lireIdentifiantsVercelPourProjet(
 ): Promise<IdentifiantsFournisseur | null> {
   const { data, error } = await getAdminClient()
     .from("sites")
-    .select("id")
+    .select("id,vercel_connection_id")
     .eq("vercel_project_id", projectId)
-    .limit(1);
+    .limit(101);
   if (error) throw new Error("Le rattachement Vercel du projet ne peut pas être vérifié.");
-  if (connectionId) {
-    const connexion = await lireConnexionFournisseurParId(connectionId, "vercel");
-    if (!connexion) throw new Error("La connexion Vercel ne correspond à aucun compte actif.");
-    return connexion;
+  if (!data?.length) return null;
+  if (data.length > 100) {
+    throw new Error("Le projet Vercel est rattaché à un nombre anormal de sites.");
   }
-  if (data?.[0]?.id) return lireIdentifiantsFournisseurSite(data[0].id, "vercel");
 
-  const connexions = await lireConnexionsFournisseur("vercel");
-  if (connexions.length === 1) return connexions[0];
-  const token = process.env.MGS_VERCEL_TOKEN?.trim();
-  return token
-    ? {
-        connectionId: null,
-        provider: "vercel",
-        accountName: null,
-        token,
-        teamId: process.env.MGS_VERCEL_TEAM_ID?.trim() || null,
-      }
-    : null;
+  const lignes = data as { id: string; vercel_connection_id: string | null }[];
+  const connexionsLiees = [...new Set(
+    lignes.flatMap((ligne) => ligne.vercel_connection_id ? [ligne.vercel_connection_id] : []),
+  )];
+  if (connexionsLiees.length > 1) {
+    throw new Error("Le projet Vercel est rattaché à plusieurs comptes incompatibles.");
+  }
+  if (connectionId && connexionsLiees[0] && connexionsLiees[0] !== connectionId) return null;
+  if (connexionsLiees[0]) {
+    return lireConnexionFournisseurParId(connexionsLiees[0], "vercel");
+  }
+
+  const siteSansConnexion = lignes.find((ligne) => ligne.vercel_connection_id === null);
+  if (!siteSansConnexion) return null;
+  const identifiants = await lireIdentifiantsFournisseurSite(siteSansConnexion.id, "vercel");
+  return connectionId && identifiants?.connectionId !== connectionId ? null : identifiants;
 }
