@@ -6,6 +6,7 @@ import { TYPES_SITE } from "@/lib/agency-shared-contract";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
+import { configurationPublication, type ConfigurationPersonnelle } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { journaliserAction } from "@/lib/admin-journal";
 import { nomProjetSite } from "@/lib/site-naming";
@@ -46,6 +47,9 @@ const schema = z.object({
   auto_deploy: z.boolean().optional(),
   programming_language: z.enum(["flutter", "react_native_expo", "kotlin", "swift", "other"]).optional(),
   programming_language_other: z.string().trim().min(2).max(60).optional(),
+  // Vrai : depot et projet publies sur les comptes GitHub/Vercel personnels de
+  // l'administrateur connecte, au lieu des comptes de la plateforme.
+  compte_personnel: z.boolean().optional(),
 });
 
 type ProvisionResult = { tenant_id?: string; site_id?: string };
@@ -158,8 +162,45 @@ export async function POST(request: Request) {
     );
   }
 
+  // Mode unique : le compte designe par le proprietaire, quel que soit le choix
+  // de l'administrateur. Mode individuel : ses comptes s'il les demande.
+  let personnelle: ConfigurationPersonnelle | null = null;
+  let modeUnique = false;
   if (automatisationDemandee) {
-    const configBrute = configuration();
+    try {
+      const publication = await configurationPublication(authorization.email, input.compte_personnel === true);
+      personnelle = publication.personnelle;
+      modeUnique = publication.mode.mode === "unique";
+    } catch (cause) {
+      return NextResponse.json(
+        { error: cause instanceof Error ? cause.message : "Vos comptes personnels sont illisibles." },
+        { status: 503 },
+      );
+    }
+  }
+  if (automatisationDemandee && input.compte_personnel && !modeUnique) {
+    if (!personnelle) {
+      return NextResponse.json(
+        { error: "Connectez d’abord votre compte GitHub personnel dans Développement › Mes comptes." },
+        { status: 409 },
+      );
+    }
+    if (deploiementVercelDemande && !personnelle.vercel) {
+      return NextResponse.json(
+        { error: "Connectez aussi votre compte Vercel personnel pour déployer ce site sur vos comptes." },
+        { status: 409 },
+      );
+    }
+  }
+  if (modeUnique && personnelle && deploiementVercelDemande && !personnelle.vercel) {
+    return NextResponse.json(
+      { error: "Le compte unique de la plateforme n’a pas de compte Vercel désigné : le déploiement est impossible." },
+      { status: 409 },
+    );
+  }
+
+  if (automatisationDemandee) {
+    const configBrute = configuration(personnelle);
     const config = deploiementVercelDemande
       ? configurationPrete(configBrute)
       : configurationGithubPrete(configBrute);
@@ -462,7 +503,7 @@ export async function POST(request: Request) {
     if (deploiementVercelDemande && !adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
       deploiementErreur = "L’adresse publique existante a été conservée. Modifiez-la vers l’adresse Vercel prévue avant de créer le projet.";
     } else {
-      const configBrute = configuration();
+      const configBrute = configuration(personnelle);
       const config = deploiementVercelDemande
         ? configurationPrete(configBrute)
         : configurationGithubPrete(configBrute);

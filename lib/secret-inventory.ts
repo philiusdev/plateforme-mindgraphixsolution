@@ -54,6 +54,8 @@ const VARIABLES: {
   { nom: "MGS_VERCEL_TOKEN", service: "Vercel", nature: "secret" },
   { nom: "MGS_VERCEL_TEAM_ID", service: "Vercel", nature: "configuration" },
   { nom: "MGS_VERCEL_WEBHOOK_SECRET", service: "Vercel", nature: "secret" },
+  { nom: "MGS_COMPTES_FOURNISSEURS_CLE", service: "Comptes GitHub/Vercel des administrateurs", nature: "secret" },
+  { nom: "MGS_DOSSIERS_LOCAUX_RACINE", service: "Édition locale", nature: "configuration" },
   { nom: "MGS_SITE_RUNNER_REPOSITORY", service: "GitHub Actions", nature: "configuration" },
   { nom: "MGS_SITE_RUNNER_BRANCH", service: "GitHub Actions", nature: "configuration" },
   { nom: "MGS_SITE_RUNNER_HMAC_SECRET", service: "GitHub Actions", nature: "secret" },

@@ -1,0 +1,904 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+import { Badge } from "@/components/ui";
+
+import { compter } from "./affichage";
+import { PanneauConsole } from "./console-ui";
+import { EditeurSource, type AdaptateurSource, type EntreeSource } from "./edition-sources";
+import { ExplorateurDepotGitHub, HistoriqueDeploiementsVercel, type ProjetVercel } from "./inventaire-fournisseurs";
+import { fetchAvecReauthentification } from "./reauthentification";
+import styles from "./comptes-fournisseurs.module.css";
+
+/**
+ * Comptes GitHub et Vercel personnels, leurs depots et les projets locaux.
+ *
+ * Trois origines coexistent dans le Centre et ne doivent jamais se confondre :
+ * la plateforme MGS (filet bleu, voir l'inventaire), le compte de
+ * l'administrateur connecte (vert), les comptes que d'autres administrateurs
+ * partagent (violet) ; un dossier local disponible sur ce poste est signale en
+ * orange. Les jetons ne transitent que du formulaire vers le serveur : aucune
+ * reponse ne les renvoie.
+ */
+
+type Fournisseur = "github" | "vercel";
+
+type Compte = {
+  id: string;
+  admin_email: string;
+  provider: Fournisseur;
+  account_login: string;
+  account_name: string | null;
+  team_id: string | null;
+  team_slug: string | null;
+  token_apercu: string;
+  shared: boolean;
+  connected_at: string;
+  mine: boolean;
+  unique: boolean;
+  desactive: boolean;
+  sites_lies: number | null;
+};
+
+type ModeComptes = {
+  mode: "individuel" | "unique";
+  compte_github_id: string | null;
+  compte_vercel_id: string | null;
+  updated_by: string | null;
+  updated_at: string | null;
+};
+
+type EtatComptes = {
+  email: string;
+  chiffrement_disponible: boolean;
+  peut_connecter: boolean;
+  peut_modifier_depots: boolean;
+  peut_gerer_mode: boolean;
+  mode: ModeComptes;
+  comptes: Compte[];
+};
+
+type DepotCompte = {
+  id: number;
+  full_name: string;
+  private: boolean;
+  archived: boolean;
+  default_branch: string | null;
+  pushed_at: string | null;
+  site_associe: boolean;
+};
+
+type ProjetLocal = {
+  id: string;
+  chemin: string;
+  branche: string | null;
+  depot_github: string | null;
+  fichiers_modifies: number | null;
+};
+
+type EtatLocal =
+  | { active: true; racine: string; peut_modifier: boolean; projets: ProjetLocal[] }
+  | { active: false; message: string };
+
+const NOM_FOURNISSEUR: Record<Fournisseur, string> = { github: "GitHub", vercel: "Vercel" };
+
+function messageErreur(payload: unknown, fallback: string): string {
+  return payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+    ? payload.error
+    : fallback;
+}
+
+async function lire<T>(url: string, fallback: string): Promise<T> {
+  const response = await fetch(url, { cache: "no-store" });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(messageErreur(payload, fallback));
+  return payload as T;
+}
+
+async function ecrire<T>(url: string, method: string, corps: unknown, fallback: string): Promise<T> {
+  const response = await fetchAvecReauthentification(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: corps === undefined ? undefined : JSON.stringify(corps),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(messageErreur(payload, fallback));
+  return payload as T;
+}
+
+function dateCourte(valeur: string | null): string {
+  if (!valeur) return "—";
+  const date = new Date(valeur);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(date)
+    : "—";
+}
+
+function libelleOrigine(compte: Compte): string {
+  if (compte.unique) return `Compte unique de la plateforme (${compte.admin_email})`;
+  return compte.mine ? "Mon compte" : `Partagé par ${compte.admin_email}`;
+}
+
+function BadgeOrigine({ compte }: { compte: Compte }) {
+  return (
+    <span className={compte.unique ? styles.badgeUnique : compte.mine ? styles.badgeMoi : styles.badgePartage}>
+      {libelleOrigine(compte)}
+    </span>
+  );
+}
+
+/**
+ * Reglage du proprietaire : comptes individuels, ou un compte GitHub et un
+ * compte Vercel uniques pour toutes les publications et tous les deploiements.
+ */
+function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChange: () => void }) {
+  const [mode, setMode] = useState(etat.mode.mode);
+  const [github, setGithub] = useState(etat.mode.compte_github_id ?? "");
+  const [vercel, setVercel] = useState(etat.mode.compte_vercel_id ?? "");
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const comptes = (provider: Fournisseur) => etat.comptes.filter((compte) => compte.provider === provider);
+  const nomCompte = (id: string | null, provider: Fournisseur) => {
+    const compte = etat.comptes.find((ligne) => ligne.id === id);
+    return compte
+      ? `@${compte.team_slug ?? compte.account_login} (${compte.admin_email})`
+      : provider === "github" ? "jeton GitHub de la plateforme" : "jeton Vercel de la plateforme";
+  };
+
+  async function enregistrer(event: FormEvent) {
+    event.preventDefault();
+    const avertissement = mode === "unique"
+      ? "Activer le compte unique désactive les comptes GitHub et Vercel personnels de tous les autres administrateurs. Continuer ?"
+      : "Revenir aux comptes individuels réactive les comptes personnels de chaque administrateur. Continuer ?";
+    if (!window.confirm(avertissement)) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      await ecrire("/api/admin/development/comptes/mode", "PUT", {
+        mode,
+        compte_github_id: mode === "unique" && github ? github : null,
+        compte_vercel_id: mode === "unique" && vercel ? vercel : null,
+      }, "Le mode de publication n’a pas pu être enregistré.");
+      onChange();
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Le mode de publication n’a pas pu être enregistré.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  return (
+    <div className={`${styles.mode} ${etat.mode.mode === "unique" ? styles.modeUnique : ""}`}>
+      <p>
+        <strong>{etat.mode.mode === "unique" ? "Compte unique activé." : "Comptes individuels."}</strong>{" "}
+        {etat.mode.mode === "unique"
+          ? `Toutes les publications passent par GitHub ${nomCompte(etat.mode.compte_github_id, "github")} et Vercel ${nomCompte(etat.mode.compte_vercel_id, "vercel")}. Les comptes personnels des administrateurs sont désactivés ; les sites déjà hébergés chez eux restent gérables.`
+          : "Chaque administrateur publie et déploie sur ses propres comptes connectés, ou sur ceux de la plateforme."}
+      </p>
+      {etat.peut_gerer_mode && (
+        <form className={styles.formulaireMode} onSubmit={(event) => void enregistrer(event)}>
+          <label className={styles.caseACocher}>
+            <input type="radio" name="mode-publication" checked={mode === "individuel"} onChange={() => setMode("individuel")} />
+            Comptes individuels de chaque administrateur
+          </label>
+          <label className={styles.caseACocher}>
+            <input type="radio" name="mode-publication" checked={mode === "unique"} onChange={() => setMode("unique")} />
+            Un compte GitHub et Vercel unique pour tous les déploiements et publications
+          </label>
+          {mode === "unique" && (
+            <div className={styles.choixUniques}>
+              <label>
+                Compte GitHub unique
+                <select value={github} onChange={(event) => setGithub(event.target.value)}>
+                  <option value="">Jeton de la plateforme (MGS_GITHUB_TOKEN)</option>
+                  {comptes("github").map((compte) => (
+                    <option key={compte.id} value={compte.id}>@{compte.account_login} · {compte.admin_email}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Compte Vercel unique
+                <select value={vercel} onChange={(event) => setVercel(event.target.value)}>
+                  <option value="">Jeton de la plateforme (MGS_VERCEL_TOKEN)</option>
+                  {comptes("vercel").map((compte) => (
+                    <option key={compte.id} value={compte.id}>{compte.team_slug ?? `@${compte.account_login}`} · {compte.admin_email}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {erreur && <p className="notice error" role="alert">{erreur}</p>}
+          <button type="submit" className="ui-bouton" disabled={occupe}>
+            {occupe ? "Enregistrement…" : "Enregistrer le mode"}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function CarteCompte({
+  provider,
+  compte,
+  etat,
+  onChange,
+}: {
+  provider: Fournisseur;
+  compte: Compte | undefined;
+  etat: EtatComptes;
+  onChange: () => void;
+}) {
+  const [token, setToken] = useState("");
+  const [teamId, setTeamId] = useState("");
+  const [partage, setPartage] = useState(true);
+  const [formulaire, setFormulaire] = useState(false);
+  const [occupe, setOccupe] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  async function connecter(event: FormEvent) {
+    event.preventDefault();
+    setOccupe(true);
+    setErreur(null);
+    try {
+      await ecrire("/api/admin/development/comptes", "POST", {
+        provider,
+        token: token.trim(),
+        ...(provider === "vercel" && teamId.trim() ? { team_id: teamId.trim() } : {}),
+        shared: partage,
+      }, "La connexion du compte a échoué.");
+      setToken("");
+      setFormulaire(false);
+      onChange();
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "La connexion du compte a échoué.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  async function basculerPartage() {
+    if (!compte) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      await ecrire("/api/admin/development/comptes", "PATCH", { provider, shared: !compte.shared }, "Le partage n’a pas pu être modifié.");
+      onChange();
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Le partage n’a pas pu être modifié.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  async function deconnecter() {
+    if (!compte) return;
+    const avertissement = compte.sites_lies
+      ? ` ${compter(compte.sites_lies, "site est hébergé", "sites sont hébergés")} sur ce compte : le Centre ne pourra plus les lire ni les modifier tant qu’il n’est pas reconnecté.`
+      : "";
+    if (!window.confirm(`Déconnecter votre compte ${NOM_FOURNISSEUR[provider]} ?${avertissement}`)) return;
+    setOccupe(true);
+    setErreur(null);
+    try {
+      await ecrire(`/api/admin/development/comptes?provider=${provider}`, "DELETE", undefined, "La déconnexion a échoué.");
+      onChange();
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "La déconnexion a échoué.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  const bloqueParModeUnique = etat.mode.mode === "unique" && !etat.peut_gerer_mode;
+  const peutConnecter = etat.peut_connecter && etat.chiffrement_disponible && !bloqueParModeUnique;
+
+  return (
+    <article className={`${styles.carte} ${compte ? styles.carteConnectee : ""}`}>
+      <header>
+        <strong>{NOM_FOURNISSEUR[provider]}</strong>
+        {compte?.unique
+          ? <Badge ton="bleu">Compte unique</Badge>
+          : compte?.desactive
+            ? <Badge ton="orange">Désactivé (compte unique)</Badge>
+            : compte ? <Badge ton="vert">Connecté</Badge> : <Badge>Non connecté</Badge>}
+      </header>
+      {compte ? (
+        <dl className={styles.details}>
+          <div><dt>Compte</dt><dd>@{compte.account_login}{compte.account_name ? ` · ${compte.account_name}` : ""}</dd></div>
+          {provider === "vercel" && (
+            <div><dt>Équipe</dt><dd>{compte.team_slug ?? "Compte personnel (sans équipe)"}</dd></div>
+          )}
+          <div><dt>Jeton</dt><dd><code>{compte.token_apercu}</code> · chiffré côté serveur</dd></div>
+          <div><dt>Connecté le</dt><dd>{dateCourte(compte.connected_at)}</dd></div>
+          <div><dt>Partage</dt><dd>{compte.shared ? "Visible et modifiable par les administrateurs autorisés" : "Privé"}</dd></div>
+          {compte.sites_lies ? <div><dt>Sites hébergés</dt><dd>{compte.sites_lies}</dd></div> : null}
+        </dl>
+      ) : (
+        <p className="muted">
+          {provider === "github"
+            ? "Reliez votre compte pour afficher vos dépôts et publier vos nouveaux projets chez vous."
+            : "Reliez votre compte pour afficher vos projets et y déployer vos nouveaux sites."}
+        </p>
+      )}
+      {erreur && <p className="notice error" role="alert">{erreur}</p>}
+      {bloqueParModeUnique && (
+        <p className="muted">Le propriétaire a activé le compte unique : les comptes personnels ne se connectent plus.</p>
+      )}
+      {etat.peut_connecter && !etat.chiffrement_disponible && (
+        <p className="notice warning">MGS_COMPTES_FOURNISSEURS_CLE manque côté serveur : la connexion est désactivée.</p>
+      )}
+      {peutConnecter && (
+        <div className={styles.actionsCarte}>
+          {compte && (
+            <>
+              <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => void basculerPartage()}>
+                {compte.shared ? "Ne plus partager" : "Partager avec les administrateurs"}
+              </button>
+              <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => void deconnecter()}>
+                Déconnecter
+              </button>
+            </>
+          )}
+          <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => setFormulaire((valeur) => !valeur)}>
+            {formulaire ? "Annuler" : compte ? "Remplacer le jeton" : `Connecter ${NOM_FOURNISSEUR[provider]}`}
+          </button>
+        </div>
+      )}
+      {peutConnecter && formulaire && (
+        <form className={styles.formulaire} onSubmit={(event) => void connecter(event)}>
+          <label>
+            Jeton d’accès personnel {NOM_FOURNISSEUR[provider]}
+            <input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              required
+              minLength={20}
+              maxLength={400}
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+            />
+          </label>
+          <small className="muted">
+            {provider === "github"
+              ? "Jeton « fine-grained » : Metadata (lecture), Contents et Pull requests (lecture/écriture), Administration (écriture) pour créer des dépôts depuis le modèle."
+              : "Jeton créé dans Vercel › Account Settings › Tokens, limité à l’équipe choisie."}
+          </small>
+          {provider === "vercel" && (
+            <label>
+              Identifiant d’équipe Vercel (facultatif)
+              <input value={teamId} maxLength={100} placeholder="team_…" onChange={(event) => setTeamId(event.target.value)} />
+            </label>
+          )}
+          <label className={styles.caseACocher}>
+            <input type="checkbox" checked={partage} onChange={(event) => setPartage(event.target.checked)} />
+            Partager avec les administrateurs autorisés (consultation et modification via le Centre)
+          </label>
+          <button type="submit" className="ui-bouton" disabled={occupe || token.trim().length < 20}>
+            {occupe ? "Vérification…" : "Vérifier et connecter"}
+          </button>
+        </form>
+      )}
+    </article>
+  );
+}
+
+function adaptateurLocal(projet: string, peutModifier: boolean): AdaptateurSource {
+  const base = `/api/admin/development/local?projet=${encodeURIComponent(projet)}`;
+  return {
+    async lister(chemin) {
+      const resultat = await lire<{ entrees: { nom: string; chemin: string; type: "dossier" | "fichier" }[] }>(
+        `${base}&chemin=${encodeURIComponent(chemin)}`,
+        "Dossier local illisible.",
+      );
+      return resultat.entrees;
+    },
+    async lire(chemin) {
+      const resultat = await lire<{ contenu: string; version: string }>(
+        `${base}&fichier=${encodeURIComponent(chemin)}`,
+        "Fichier local illisible.",
+      );
+      return { contenu: resultat.contenu, version: resultat.version };
+    },
+    ecrire: peutModifier
+      ? async (chemin, contenu, version) => {
+          const resultat = await ecrire<{ version: string }>(
+            "/api/admin/development/local",
+            "PUT",
+            { projet, chemin, contenu, version },
+            "Enregistrement local impossible.",
+          );
+          return { version: resultat.version, info: "Enregistré dans le dossier local. Rien n’a été commité ni poussé." };
+        }
+      : undefined,
+  };
+}
+
+function adaptateurDepot(
+  compte: Compte,
+  depot: string,
+  branche: string,
+  peutModifier: boolean,
+): AdaptateurSource {
+  const base = `/api/admin/development/comptes/fichiers?compte_id=${encodeURIComponent(compte.id)}&repository=${encodeURIComponent(depot)}`;
+  // Lecture depuis la branche de collaboration si elle existe deja, sinon
+  // depuis la branche par defaut : la branche sera creee a la premiere ecriture.
+  async function lireRef<T extends { branch?: string | null }>(chemin: string): Promise<T> {
+    try {
+      return await lire<T>(`${base}&path=${encodeURIComponent(chemin)}&ref=${encodeURIComponent(branche)}`, "introuvable");
+    } catch {
+      return lire<T>(`${base}&path=${encodeURIComponent(chemin)}`, "Lecture du dépôt impossible.");
+    }
+  }
+  return {
+    async lister(chemin): Promise<EntreeSource[]> {
+      const resultat = await lireRef<{ branch?: string | null; entries: { name: string; path: string; type: "dir" | "file" }[] }>(chemin);
+      return (resultat.entries ?? []).map((entree) => ({
+        nom: entree.name,
+        chemin: entree.path,
+        type: entree.type === "dir" ? "dossier" : "fichier",
+      }));
+    },
+    async lire(chemin) {
+      const resultat = await lireRef<{ branch?: string | null; content: string; sha: string | null; secrets_masked: number }>(chemin);
+      return {
+        contenu: resultat.content,
+        version: resultat.sha,
+        lectureSeule: resultat.secrets_masked > 0,
+        avertissement: [
+          resultat.branch ? `Lu sur la branche ${resultat.branch}.` : null,
+          resultat.secrets_masked > 0 ? "Des valeurs ressemblant à des secrets sont masquées : ce fichier reste en lecture seule." : null,
+        ].filter(Boolean).join(" ") || null,
+      };
+    },
+    ecrire: peutModifier
+      ? async (chemin, contenu, version, message) => {
+          const resultat = await ecrire<{ sha: string | null; branch: string }>(
+            "/api/admin/development/comptes/fichiers",
+            "PUT",
+            { compte_id: compte.id, repository: depot, branch: branche, path: chemin, content: contenu, sha: version, message },
+            "Le commit n’a pas pu être créé.",
+          );
+          return { version: resultat.sha, info: `Commité sur ${resultat.branch}. La branche par défaut n’a pas été modifiée.` };
+        }
+      : undefined,
+  };
+}
+
+function brancheParDefaut(email: string): string {
+  const auteur = email.split("@")[0].replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40) || "admin";
+  const jour = new Date().toISOString().slice(0, 10);
+  return `mgs/collaboration/${auteur}-${jour}`;
+}
+
+function EditeurDepotCompte({
+  compte,
+  depot,
+  email,
+  peutModifier,
+  onClose,
+}: {
+  compte: Compte;
+  depot: string;
+  email: string;
+  peutModifier: boolean;
+  onClose: () => void;
+}) {
+  const [branche, setBranche] = useState(() => brancheParDefaut(email));
+  const [brancheValidee, setBrancheValidee] = useState(branche);
+  const [pr, setPr] = useState<string | null>(null);
+  const adaptateur = useMemo(
+    () => adaptateurDepot(compte, depot, brancheValidee, peutModifier),
+    [brancheValidee, compte, depot, peutModifier],
+  );
+
+  async function proposer() {
+    setPr(null);
+    try {
+      const resultat = await ecrire<{ number: number | null }>(
+        "/api/admin/development/comptes/fichiers",
+        "POST",
+        { compte_id: compte.id, repository: depot, branch: brancheValidee, title: `Modifications depuis le Centre (${brancheValidee})` },
+        "La pull request n’a pas pu être créée.",
+      );
+      setPr(`Pull request #${resultat.number ?? "?"} ouverte : ${compte.mine ? "vous la fusionnerez" : `${compte.admin_email} la fusionnera`} dans GitHub après relecture.`);
+    } catch (cause) {
+      setPr(cause instanceof Error ? cause.message : "La pull request n’a pas pu être créée.");
+    }
+  }
+
+  return (
+    <>
+      <EditeurSource
+        key={brancheValidee}
+        titre={depot}
+        sousTitre={`${libelleOrigine(compte)} · ${peutModifier ? `écriture sur ${brancheValidee}, jamais sur la branche par défaut` : "lecture seule"}`}
+        adaptateur={adaptateur}
+        demanderMessage
+        onClose={onClose}
+        actions={peutModifier ? (
+          <form className={styles.branche} onSubmit={(event) => { event.preventDefault(); setBrancheValidee(branche.trim()); }}>
+            <input
+              aria-label="Branche de collaboration"
+              value={branche}
+              maxLength={200}
+              pattern="mgs/collaboration/[A-Za-z0-9._\-/]+"
+              onChange={(event) => setBranche(event.target.value)}
+            />
+            <button type="submit" className="ui-bouton-fantome" disabled={branche.trim() === brancheValidee}>Changer</button>
+            <button type="button" className="ui-bouton-fantome" onClick={() => void proposer()}>Proposer une pull request</button>
+          </form>
+        ) : null}
+      />
+      {pr && <p className="notice" role="status">{pr}</p>}
+    </>
+  );
+}
+
+function RessourcesCompte({
+  compte,
+  etat,
+  projetsLocaux,
+  onEditerLocal,
+}: {
+  compte: Compte;
+  etat: EtatComptes;
+  projetsLocaux: ProjetLocal[];
+  onEditerLocal: (projet: string) => void;
+}) {
+  const [depots, setDepots] = useState<DepotCompte[]>([]);
+  const [projets, setProjets] = useState<ProjetVercel[]>([]);
+  const [suite, setSuite] = useState<number | string | null>(null);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [explore, setExplore] = useState<string | null>(null);
+  const [edite, setEdite] = useState<string | null>(null);
+  const [historique, setHistorique] = useState<ProjetVercel | null>(null);
+  const [filtre, setFiltre] = useState("");
+
+  const charger = useCallback(async (curseur: number | string | null) => {
+    setChargement(true);
+    setErreur(null);
+    try {
+      const params = new URLSearchParams({ provider: compte.provider, compte_id: compte.id });
+      if (curseur !== null) params.set(compte.provider === "github" ? "github_page" : "vercel_from", String(curseur));
+      const resultat = await lire<{
+        github: { items: DepotCompte[]; next_page: number | null; error: string | null };
+        vercel: { items: ProjetVercel[]; next: string | null; error: string | null };
+      }>(`/api/admin/development/providers?${params}`, "Les ressources de ce compte sont indisponibles.");
+      if (compte.provider === "github") {
+        setDepots((actuels) => curseur === null ? resultat.github.items : [...actuels, ...resultat.github.items]);
+        setSuite(resultat.github.next_page);
+        setErreur(resultat.github.error);
+      } else {
+        setProjets((actuels) => curseur === null ? resultat.vercel.items : [...actuels, ...resultat.vercel.items]);
+        setSuite(resultat.vercel.next);
+        setErreur(resultat.vercel.error);
+      }
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Les ressources de ce compte sont indisponibles.");
+    } finally {
+      setChargement(false);
+    }
+  }, [compte.id, compte.provider]);
+
+  useEffect(() => {
+    // Changement de compte : premiere page, chargee depuis le serveur.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void charger(null);
+  }, [charger]);
+
+  const locaux = useMemo(
+    () => new Map(projetsLocaux.flatMap((projet) => projet.depot_github ? [[projet.depot_github.toLowerCase(), projet.id] as const] : [])),
+    [projetsLocaux],
+  );
+  const terme = filtre.trim().toLowerCase();
+  const peutModifier = etat.peut_modifier_depots;
+  const classeOrigine = compte.unique ? styles.origineUnique : compte.mine ? styles.origineMoi : styles.originePartage;
+
+  return (
+    <div className={styles.ressources}>
+      <div className={styles.filtre}>
+        <input
+          type="search"
+          aria-label="Filtrer les ressources de ce compte"
+          placeholder={compte.provider === "github" ? "Filtrer les dépôts…" : "Filtrer les projets…"}
+          value={filtre}
+          maxLength={128}
+          onChange={(event) => setFiltre(event.target.value)}
+        />
+        <span className="muted">
+          {compte.provider === "github" ? compter(depots.length, "dépôt chargé", "dépôts chargés") : compter(projets.length, "projet chargé", "projets chargés")}
+        </span>
+      </div>
+      {erreur && <p className="notice warning" role="status">{erreur}</p>}
+      {chargement && <p className="notice" role="status">Lecture du compte {NOM_FOURNISSEUR[compte.provider]}…</p>}
+      {compte.provider === "github" && depots.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Dépôt</th><th>Accès</th><th>Branche</th><th>Dernière activité</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              {depots.filter((depot) => depot.full_name.toLowerCase().includes(terme)).map((depot) => {
+                const local = locaux.get(depot.full_name.toLowerCase());
+                return (
+                  <tr key={depot.id}>
+                    <td className={classeOrigine}>
+                      <strong>{depot.full_name}</strong>
+                      <span className={styles.badges}>
+                        <BadgeOrigine compte={compte} />
+                        {depot.site_associe && <Badge ton="bleu">Site MGS</Badge>}
+                        {local && <span className={styles.badgeLocal}>Dossier local</span>}
+                        {depot.archived && <Badge ton="orange">Archivé</Badge>}
+                      </span>
+                    </td>
+                    <td>{depot.private ? "Privé" : "Public"}</td>
+                    <td>{depot.default_branch ?? "—"}</td>
+                    <td>{dateCourte(depot.pushed_at)}</td>
+                    <td>
+                      <div className={styles.actionsLigne}>
+                        <button type="button" className="ui-bouton-fantome" onClick={() => { setEdite(null); setExplore(depot.full_name); }}>
+                          Explorer
+                        </button>
+                        {!depot.archived && (
+                          <button type="button" className="ui-bouton-fantome" onClick={() => { setExplore(null); setEdite(depot.full_name); }}>
+                            {peutModifier ? "Modifier" : "Lire le code"}
+                          </button>
+                        )}
+                        {local && (
+                          <button type="button" className="ui-bouton-fantome" onClick={() => onEditerLocal(local)}>
+                            Éditer en local
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {compte.provider === "vercel" && projets.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Projet</th><th>Framework</th><th>Dépôt lié</th><th>Mise à jour</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              {projets.filter((projet) => `${projet.name} ${projet.github_repository ?? ""}`.toLowerCase().includes(terme)).map((projet) => (
+                <tr key={projet.id}>
+                  <td className={classeOrigine}>
+                    <strong>{projet.name}</strong>
+                    <span className={styles.badges}><BadgeOrigine compte={compte} /></span>
+                  </td>
+                  <td>{projet.framework ?? "—"}</td>
+                  <td>{projet.github_repository ?? "—"}</td>
+                  <td>{dateCourte(projet.updated_at)}</td>
+                  <td>
+                    <button type="button" className="ui-bouton-fantome" onClick={() => setHistorique(projet)}>
+                      Déploiements
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!chargement && !erreur && depots.length === 0 && projets.length === 0 && (
+        <p className="muted">Aucune ressource accessible avec ce compte.</p>
+      )}
+      {suite !== null && (
+        <button type="button" className="button-secondary" disabled={chargement} onClick={() => void charger(suite)}>
+          {chargement ? "Chargement…" : "Charger la suite"}
+        </button>
+      )}
+      {explore && (
+        <ExplorateurDepotGitHub key={explore} repository={explore} compteId={compte.id} onClose={() => setExplore(null)} />
+      )}
+      {edite && (
+        <EditeurDepotCompte
+          key={edite}
+          compte={compte}
+          depot={edite}
+          email={etat.email}
+          peutModifier={peutModifier}
+          onClose={() => setEdite(null)}
+        />
+      )}
+      {historique && (
+        <HistoriqueDeploiementsVercel
+          key={historique.id}
+          projet={historique}
+          compteId={compte.id}
+          onClose={() => setHistorique(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function ComptesFournisseurs({
+  afficherGithub = true,
+  afficherVercel = true,
+}: {
+  afficherGithub?: boolean;
+  afficherVercel?: boolean;
+}) {
+  const [etat, setEtat] = useState<EtatComptes | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [compteChoisi, setCompteChoisi] = useState<string | null>(null);
+  const [local, setLocal] = useState<EtatLocal | null>(null);
+  const [projetLocal, setProjetLocal] = useState<string | null>(null);
+
+  useEffect(() => {
+    let actif = true;
+    void lire<EtatComptes>("/api/admin/development/comptes", "Les comptes personnels sont indisponibles.")
+      .then((resultat) => {
+        if (!actif) return;
+        setEtat(resultat);
+        setErreur(null);
+      })
+      .catch((cause: unknown) => {
+        if (actif) setErreur(cause instanceof Error ? cause.message : "Les comptes personnels sont indisponibles.");
+      });
+    void fetch("/api/admin/development/local", { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null) as
+          | { active?: boolean; racine?: string; peut_modifier?: boolean; projets?: ProjetLocal[]; error?: string }
+          | null;
+        if (!actif) return;
+        setLocal(response.ok && payload?.active && Array.isArray(payload.projets)
+          ? { active: true, racine: payload.racine ?? "", peut_modifier: payload.peut_modifier === true, projets: payload.projets }
+          : { active: false, message: messageErreur(payload, "L’édition locale est indisponible.") });
+      })
+      .catch(() => {
+        if (actif) setLocal({ active: false, message: "L’édition locale est indisponible." });
+      });
+    return () => {
+      actif = false;
+    };
+  }, [revision]);
+
+  const fournisseurs = (["github", "vercel"] as const).filter((provider) =>
+    provider === "github" ? afficherGithub : afficherVercel,
+  );
+  const comptesVisibles = (etat?.comptes ?? []).filter((compte) =>
+    fournisseurs.includes(compte.provider) && !compte.desactive,
+  );
+  const compteActif = comptesVisibles.find((compte) => compte.id === compteChoisi) ?? comptesVisibles[0] ?? null;
+  const projetsLocaux = local?.active ? local.projets : [];
+  // Memorise : un nouvel adaptateur a chaque rendu relancerait la lecture du
+  // dossier en boucle dans l'editeur.
+  const peutModifierLocal = local?.active ? local.peut_modifier : false;
+  const adaptateurLocalActif = useMemo(
+    () => projetLocal ? adaptateurLocal(projetLocal, peutModifierLocal) : null,
+    [peutModifierLocal, projetLocal],
+  );
+
+  return (
+    <section className={styles.comptes} aria-label="Comptes personnels des administrateurs">
+      <PanneauConsole
+        id="mes-comptes"
+        titre="Mes comptes GitHub et Vercel"
+        description="Chaque administrateur relie ses propres comptes. Les jetons sont vérifiés, chiffrés et gardés côté serveur ; seul un aperçu reste visible."
+        actions={
+          <button type="button" className="ui-bouton-fantome" onClick={() => setRevision((valeur) => valeur + 1)}>
+            Actualiser
+          </button>
+        }>
+        {erreur && <p className="notice warning" role="status">{erreur}</p>}
+        {etat && <ReglageModePublication key={JSON.stringify(etat.mode)} etat={etat} onChange={() => setRevision((valeur) => valeur + 1)} />}
+        {etat && (
+          <div className={styles.cartes}>
+            {fournisseurs.map((provider) => (
+              <CarteCompte
+                key={provider}
+                provider={provider}
+                etat={etat}
+                compte={etat.comptes.find((compte) => compte.mine && compte.provider === provider)}
+                onChange={() => setRevision((valeur) => valeur + 1)}
+              />
+            ))}
+          </div>
+        )}
+      </PanneauConsole>
+
+      <PanneauConsole
+        id="depots-administrateurs"
+        titre="Dépôts et projets des administrateurs"
+        description="Vos ressources personnelles et celles que d’autres administrateurs partagent. Les modifications partent sur une branche de collaboration, jamais sur la branche par défaut.">
+        <ul className={styles.legende} aria-label="Légende des origines">
+          <li><span className={styles.pastillePlateforme} aria-hidden="true" />Plateforme MGS</li>
+          <li><span className={styles.pastilleMoi} aria-hidden="true" />Mon compte</li>
+          <li><span className={styles.pastilleUnique} aria-hidden="true" />Compte unique de la plateforme</li>
+          <li><span className={styles.pastillePartage} aria-hidden="true" />Partagé par un administrateur</li>
+          <li><span className={styles.pastilleLocal} aria-hidden="true" />Dossier local sur ce poste</li>
+        </ul>
+        {etat && comptesVisibles.length === 0 && (
+          <p className="muted">Aucun compte personnel connecté ou partagé pour le moment.</p>
+        )}
+        {comptesVisibles.length > 0 && (
+          <div className={styles.selecteur} role="tablist" aria-label="Comptes">
+            {comptesVisibles.map((compte) => (
+              <button
+                key={compte.id}
+                type="button"
+                role="tab"
+                aria-selected={compteActif?.id === compte.id}
+                className={`${styles.ongletCompte} ${compte.unique ? styles.ongletUnique : compte.mine ? styles.ongletMoi : styles.ongletPartage} ${compteActif?.id === compte.id ? styles.ongletActif : ""}`}
+                onClick={() => setCompteChoisi(compte.id)}>
+                {NOM_FOURNISSEUR[compte.provider]} · @{compte.team_slug ?? compte.account_login}
+                <small>{libelleOrigine(compte)}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        {etat && compteActif && (
+          <RessourcesCompte
+            key={compteActif.id}
+            compte={compteActif}
+            etat={etat}
+            projetsLocaux={projetsLocaux}
+            onEditerLocal={(projet) => {
+              setProjetLocal(projet);
+              document.getElementById("projets-locaux")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        )}
+      </PanneauConsole>
+
+      {afficherGithub && (
+        <PanneauConsole
+          id="projets-locaux"
+          titre="Projets locaux"
+          description="Édition directe dans les dossiers existants du poste qui exécute le Centre, sans nouveau clonage. Rien n’est commité ni poussé automatiquement.">
+          {!local && <p className="notice" role="status">Recherche des dossiers locaux…</p>}
+          {local && !local.active && <p className="muted">{local.message}</p>}
+          {local?.active && (
+            <>
+              <p className="muted">Racine : <code>{local.racine}</code></p>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Projet</th><th>Branche</th><th>Dépôt d’origine</th><th>Fichiers modifiés</th><th>Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    {local.projets.map((projet) => (
+                      <tr key={projet.id}>
+                        <td className={styles.origineLocal}>
+                          <strong>{projet.id}</strong>
+                          <small><code>{projet.chemin}</code></small>
+                        </td>
+                        <td>{projet.branche ?? "—"}</td>
+                        <td>{projet.depot_github ?? "—"}</td>
+                        <td>{projet.fichiers_modifies ?? "—"}</td>
+                        <td>
+                          <button type="button" className="ui-bouton-fantome" onClick={() => setProjetLocal(projet.id)}>
+                            {local.peut_modifier ? "Éditer" : "Lire"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {projetLocal && adaptateurLocalActif && (
+                <EditeurSource
+                  key={projetLocal}
+                  titre={`Dossier local · ${projetLocal}`}
+                  sousTitre={local.projets.find((projet) => projet.id === projetLocal)?.chemin}
+                  adaptateur={adaptateurLocalActif}
+                  onClose={() => setProjetLocal(null)}
+                />
+              )}
+            </>
+          )}
+        </PanneauConsole>
+      )}
+    </section>
+  );
+}

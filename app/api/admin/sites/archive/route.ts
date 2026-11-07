@@ -12,6 +12,7 @@ import {
   type ProtectionVercel,
 } from "@/lib/site-public-access";
 import { sitePossedeEspace, transitionArchiveSite } from "@/lib/site-archive-policy";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 const schema = z.object({
@@ -24,16 +25,18 @@ const DELAI_VERCEL_MS = 8_000;
 
 type ProjetVercel = { id?: unknown; ssoProtection?: unknown };
 
-function urlProjetVercel(projectId: string): URL {
+/** Jeton et equipe du compte qui heberge le projet : personnel ou plateforme. */
+type AccesVercel = { token: string; teamId: string | undefined };
+
+function urlProjetVercel(projectId: string, teamId: string | undefined): URL {
   const url = new URL(`${VERCEL_API}/v9/projects/${encodeURIComponent(projectId)}`);
-  const teamId = process.env.MGS_VERCEL_TEAM_ID?.trim();
   if (teamId) url.searchParams.set("teamId", teamId);
   return url;
 }
 
-async function lireProjetVercel(projectId: string, token: string): Promise<ProtectionVercel | null> {
-  const response = await fetch(urlProjetVercel(projectId), {
-    headers: { Authorization: `Bearer ${token}` },
+async function lireProjetVercel(projectId: string, acces: AccesVercel): Promise<ProtectionVercel | null> {
+  const response = await fetch(urlProjetVercel(projectId, acces.teamId), {
+    headers: { Authorization: `Bearer ${acces.token}` },
     cache: "no-store",
     signal: AbortSignal.timeout(DELAI_VERCEL_MS),
   });
@@ -52,13 +55,13 @@ async function lireProjetVercel(projectId: string, token: string): Promise<Prote
 
 async function reglerProtectionVercel(
   projectId: string,
-  token: string,
+  acces: AccesVercel,
   protection: ProtectionVercel | null,
 ): Promise<void> {
-  const response = await fetch(urlProjetVercel(projectId), {
+  const response = await fetch(urlProjetVercel(projectId, acces.teamId), {
     method: "PATCH",
     headers: {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${acces.token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ ssoProtection: protection }),
@@ -71,7 +74,7 @@ async function reglerProtectionVercel(
     throw new Error("Vercel n’a pas accepté le changement de protection.");
   }
 
-  const verifiee = await lireProjetVercel(projectId, token);
+  const verifiee = await lireProjetVercel(projectId, acces);
   if (!protectionVercelIdentique(verifiee, protection)) {
     console.error("[mgs-admin-sites] Le changement de protection Vercel n’est pas confirmé.", projectId);
     throw new Error("Vercel n’a pas confirmé le changement de protection.");
@@ -80,11 +83,11 @@ async function reglerProtectionVercel(
 
 async function retablirProtectionApresEchec(
   projectId: string,
-  token: string,
+  acces: AccesVercel,
   protection: ProtectionVercel | null,
 ): Promise<boolean> {
   try {
-    await reglerProtectionVercel(projectId, token, protection);
+    await reglerProtectionVercel(projectId, acces, protection);
     return true;
   } catch (error) {
     console.error("[mgs-admin-sites] Rétablissement de la protection Vercel impossible.", error);
@@ -140,7 +143,10 @@ export async function POST(request: Request) {
   }
 
   const projectId = typeof site.vercel_project_id === "string" ? site.vercel_project_id : null;
-  const token = process.env.MGS_VERCEL_TOKEN?.trim();
+  const jetons = await jetonsSite(site.id);
+  const token: AccesVercel | undefined = jetons.vercelToken
+    ? { token: jetons.vercelToken, teamId: jetons.vercelTeamId }
+    : undefined;
   const modifieProtectionPublique =
     action === "archiver" ? Boolean(projectId) : Boolean(site.archive_vercel_protection_saved);
   if (modifieProtectionPublique && !roleAutorisePermission(authorization.role, "vercel.deploy")) {
