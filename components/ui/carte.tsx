@@ -4,14 +4,14 @@ import type { ReactElement, ReactNode } from "react";
 
 export function Carte({ titre, children, action }: { titre?: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <section style={{ border: "1px solid var(--line)", borderRadius: "var(--rayon)", padding: 12, background: "var(--surface)" }}>
+    <section className="ui-carte">
       {titre ? (
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 14 }}>{titre}</h3>
+        <header className="ui-carte-entete">
+          <h3 className="ui-carte-titre">{titre}</h3>
           {action}
         </header>
       ) : null}
-      {children}
+      <div className="ui-carte-contenu">{children}</div>
     </section>
   );
 }

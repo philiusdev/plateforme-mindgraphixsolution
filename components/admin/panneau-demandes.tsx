@@ -8,7 +8,7 @@
  * reste un filtre local de la page affichee et son libelle le precise.
  */
 
-import { ChampRecherche, ChargementConsole, EtatVide, Pagination, Squelette } from "@/components/ui";
+import { Bouton, ChampRecherche, ChargementConsole, EtatVide, Pagination, Squelette } from "@/components/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
@@ -67,6 +67,10 @@ function ResumeFile({
 
 type PageEspacesSelection = { lignes: ClientTenant[]; pagination: Page };
 
+export type SelectionDemandesRecherche =
+  | { famille: "devis"; ligne: Lead }
+  | { famille: "tickets"; ligne: Ticket };
+
 /** Une carte de file : un panneau console, son en-tete, et ses lignes. */
 function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: ReactNode; children: ReactNode }) {
   return (
@@ -114,6 +118,8 @@ export function PanneauDemandes({
   confirmer,
   busy = false,
   vueInitiale = "tout",
+  selectionRecherche = null,
+  onEffacerSelectionRecherche,
 }: {
   role: NiveauAdministration;
   devis?: Lead[];
@@ -149,6 +155,8 @@ export function PanneauDemandes({
    * la navigation revient a « tout ».
    */
   vueInitiale?: "tout" | "demandes" | "tickets";
+  selectionRecherche?: SelectionDemandesRecherche | null;
+  onEffacerSelectionRecherche?: () => void;
 }) {
   const texte = recherche.trim().toLocaleLowerCase("fr-FR");
   const peutGererSupport = roleAutorisePermission(role, "support.manage");
@@ -172,15 +180,30 @@ export function PanneauDemandes({
   const [prioriteTicketFiltre, setPrioriteTicketFiltre] = useState("");
   const [siteTicket, setSiteTicket] = useState("");
   const [responsableTicket, setResponsableTicket] = useState("");
-  const devisAffiches = texte ? devis.filter((ligne) => ligneReporte(ligne, texte)) : devis;
-  const ticketsAffiches = tickets.filter((ticket) =>
+  const devisSelectionne = selectionRecherche?.famille === "devis"
+    ? devis.find((ligne) => ligne.id === selectionRecherche.ligne.id) ?? selectionRecherche.ligne
+    : null;
+  const ticketSelectionne = selectionRecherche?.famille === "tickets"
+    ? tickets.find((ligne) => ligne.id === selectionRecherche.ligne.id) ?? selectionRecherche.ligne
+    : null;
+  const devisAffiches = [
+    ...(devisSelectionne ? [devisSelectionne] : []),
+    ...devis.filter((ligne) =>
+      ligne.id !== devisSelectionne?.id && (!texte || ligneReporte(ligne, texte)),
+    ),
+  ];
+  const ticketsAffiches = [
+    ...(ticketSelectionne ? [ticketSelectionne] : []),
+    ...tickets.filter((ticket) =>
+      ticket.id !== ticketSelectionne?.id &&
     (!texte || ticketReporte(ticket, texte)) &&
     (!statutTicket || ticket.status === statutTicket) &&
     (!prioriteTicketFiltre || ticket.priority === prioriteTicketFiltre) &&
     (!siteTicket || ticket.site_name === siteTicket) &&
     (!responsableTicket ||
       (responsableTicket === "__non_attribue__" ? !ticket.assigned_to : ticket.assigned_to === responsableTicket)),
-  );
+    ),
+  ];
   const filtresTicketsActifs = Boolean(
     texte || statutTicket || prioriteTicketFiltre || siteTicket || responsableTicket || archiveTickets !== "actifs",
   );
@@ -366,6 +389,15 @@ export function PanneauDemandes({
         compteur={devisPagination.total + ticketsPagination.total}
         description="Gérez les devis et les tickets depuis un même espace. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche filtre la page affichée."
       />
+      {selectionRecherche ? (
+        <p className="notice success" role="status">
+          Résultat ouvert depuis la recherche globale :{" "}
+          <strong>{selectionRecherche.famille === "devis" ? selectionRecherche.ligne.name : selectionRecherche.ligne.subject}</strong>.
+          {onEffacerSelectionRecherche ? (
+            <>{" "}<button className="text-button" type="button" onClick={onEffacerSelectionRecherche}>Fermer ce résultat</button></>
+          ) : null}
+        </p>
+      ) : null}
       <GrilleKpi>
         <KpiConsole
           icone="ticket"
@@ -511,6 +543,9 @@ export function PanneauDemandes({
           <div className="record" key={devis.id}>
             <div className="record-title">
               <strong>{devis.name}</strong>
+              {selectionRecherche?.famille === "devis" && selectionRecherche.ligne.id === devis.id
+                ? <span className="badge">Résultat sélectionné</span>
+                : null}
               <span className="badge">{ETIQUETTE_STATUT_DEVIS[devis.status] ?? devis.status}</span>
               {devis.archived_at && <span className="badge">Archivée</span>}
             </div>
@@ -563,49 +598,46 @@ export function PanneauDemandes({
                     <option key={espace.id} value={espace.id}>{espace.name}</option>
                   ))}
                 </select>
-                <button
-                  className="text-button"
-                  type="button"
-                  disabled={busy || !espacesParDemande[devis.id]?.id}
+                <Bouton
+                  variante="text"
+                  desactive={busy}
                   onClick={() => {
                     const tenantId = espacesParDemande[devis.id]?.id;
                     if (tenantId) void onConvertir(devis, tenantId);
                   }}>
                   Transférer à l’agence
-                </button>
+                </Bouton>
                 <small>Transfère la demande à l’agence sans inventer de devis ni de signature.</small>
               </>
             )}
             <SelecteurSuivi id={devis.id} libelle={`la demande de ${devis.name}`} />
             {devis.status !== "converti" ? (
-              <button
-                className="text-button"
-                type="button"
-                disabled={busy}
+              <Bouton
+                variante="text"
+                desactive={busy}
                 onClick={() => onStatutDevis(devis, devis.status)}>
                 Enregistrer un suivi
-              </button>
+              </Bouton>
             ) : null}
             {devis.status === "converti" && (
               <small>Cette demande est exclue de la purge automatique des demandes non converties.</small>
             )}
             {peutGererSupport && (
               <div className={styles.actionsEdition}>
-                <button
-                  className="text-button"
-                  type="button"
-                  disabled={busy}
+                <Bouton
+                  variante="text"
+                  desactive={busy}
                   onClick={() => void onArchiverDevis(devis, !devis.archived_at)}>
                   {devis.archived_at ? "Restaurer la demande" : "Archiver la demande"}
-                </button>
+                </Bouton>
                 {roleAutoriseSuppressionDevis(role, devis) && (
-                  <button
-                    className="text-button danger"
-                    type="button"
-                    disabled={busy}
+                  <Bouton
+                    variante="text"
+                    danger
+                    desactive={busy}
                     onClick={() => demanderSuppressionDevis(devis)}>
                     Supprimer la demande
-                  </button>
+                  </Bouton>
                 )}
               </div>
             )}
@@ -629,9 +661,11 @@ export function PanneauDemandes({
                   : undefined
             }>
             {devis.length ? (
-              <button className="text-button" type="button" onClick={() => onRecherche("")}>
+              <Bouton
+                variante="text"
+                onClick={() => onRecherche("")}>
                 Effacer la recherche
-              </button>
+              </Bouton>
             ) : archiveDevis !== "actifs" ? (
               <button className="text-button" type="button" onClick={() => onArchiveDevis("actifs")}>
                 Voir les demandes actives
@@ -729,14 +763,19 @@ export function PanneauDemandes({
         {" "}{tickets.length} de cette page. Les filtres ne recherchent pas dans les autres pages.
         </p>
         {filtresTicketsActifs && (
-        <button className="text-button" type="button" onClick={effacerFiltresTickets}>
+        <Bouton
+          variante="text"
+          onClick={effacerFiltresTickets}>
           Effacer les filtres et la recherche
-        </button>
+        </Bouton>
         )}
         {ticketsAffiches.map((ticket) => (
           <div className="record" key={ticket.id}>
             <div className="record-title">
               <strong>{ticket.subject}</strong>
+              {selectionRecherche?.famille === "tickets" && selectionRecherche.ligne.id === ticket.id
+                ? <span className="badge">Résultat sélectionné</span>
+                : null}
               <span className="badge">{ETIQUETTE_STATUT_TICKET[ticket.status] ?? ticket.status}</span>
               <span className={`badge ${ticket.priority === "urgent" ? "danger" : ""}`}>
                 {ETIQUETTE_PRIORITE_TICKET[ticket.priority]}
@@ -799,10 +838,9 @@ export function PanneauDemandes({
                         },
                       }))} />
                   </label>
-                  <button
-                    className="text-button"
-                    type="button"
-                    disabled={
+                  <Bouton
+                    variante="text"
+                    desactive={
                       busy ||
                       ((ticketsModifies[ticket.id]?.priority ?? ticket.priority) === ticket.priority &&
                         (ticketsModifies[ticket.id]?.assignedTo ?? ticket.assigned_to ?? "") === (ticket.assigned_to ?? ""))
@@ -821,7 +859,7 @@ export function PanneauDemandes({
                       });
                     }}>
                     Enregistrer l’affectation
-                  </button>
+                  </Bouton>
                 </>
               ) : (
                 <p className="muted">
@@ -832,21 +870,20 @@ export function PanneauDemandes({
             <SelecteurSuivi id={ticket.id} libelle={`le ticket ${ticket.subject}`} lectureSeule={!peutGererSupport} />
             {peutGererSupport && (
               <div className={styles.actionsEdition}>
-                <button
-                  className="text-button"
-                  type="button"
-                  disabled={busy}
+                <Bouton
+                  variante="text"
+                  desactive={busy}
                   onClick={() => void onArchiverTicket(ticket, !ticket.archived_at)}>
                   {ticket.archived_at ? "Restaurer le ticket" : "Archiver le ticket"}
-                </button>
+                </Bouton>
                 {roleAutoriseSuppressionTicket(role, ticket) && (
-                  <button
-                    className="text-button danger"
-                    type="button"
-                    disabled={busy}
+                  <Bouton
+                    variante="text"
+                    danger
+                    desactive={busy}
                     onClick={() => demanderSuppressionTicket(ticket)}>
                     Supprimer le ticket
-                  </button>
+                  </Bouton>
                 )}
               </div>
             )}

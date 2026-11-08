@@ -17,6 +17,7 @@ import {
   Pagination,
   Squelette,
   TableauDonnees,
+  Bouton,
   type ColonneTableau,
   type Ton,
 } from "@/components/ui";
@@ -256,14 +257,14 @@ export function AdminAgencyDevis() {
       titre: "",
       aligne: "droite",
       rendu: (l) => (
-        <button
+        <Bouton
           type="button"
-          className="text-button"
+          variante="text"
           aria-haspopup="dialog"
           aria-label={`Voir le détail du devis ${l.number}`}
           onClick={() => setOuvert(l.id)}>
           Voir
-        </button>
+        </Bouton>
       ),
     },
   ];
@@ -274,9 +275,9 @@ export function AdminAgencyDevis() {
       titre="Devis, contrats et factures"
       description="Suivi commercial de l’agence : chaque devis chiffré devient un contrat, puis une facture."
       actions={
-        <button className="button-secondary" type="button" onClick={reessayer} disabled={chargement}>
+        <Bouton variante="secondary" type="button" onClick={reessayer} disabled={chargement}>
           {chargement ? "Actualisation…" : "Actualiser"}
-        </button>
+        </Bouton>
       }
     >
       <FileMessages messages={messages} onEffacer={retirer} />
@@ -286,7 +287,7 @@ export function AdminAgencyDevis() {
         ) : (
           <div className="stack">
             <p className="muted">La liste des devis est inconnue : la dernière lecture a échoué.</p>
-            <button type="button" onClick={reessayer}>Réessayer</button>
+            <Bouton type="button" onClick={reessayer}>Réessayer</Bouton>
           </div>
         )
       ) : devis.length === 0 ? (
@@ -441,11 +442,11 @@ function DevisDetail({
           {messages.length > 0 ? (
             <>
               <FileMessages messages={messages} onEffacer={retirer} />
-              <button type="button" onClick={() => void relire().catch((raison: unknown) =>
+              <Bouton type="button" onClick={() => void relire().catch((raison: unknown) =>
                 ajouter("rouge", raison instanceof Error ? raison.message : "Ce devis est momentanément indisponible."),
               )}>
                 Réessayer
-              </button>
+              </Bouton>
             </>
           ) : (
             <Squelette lignes={4} />
@@ -542,33 +543,33 @@ function DevisDetail({
           <p className="notice warning" role="alert">
             Les données de ce devis ne sont peut-être plus à jour. Aucune autre action n’est autorisée avant actualisation.
             {" "}
-            <button type="button" disabled={occupe !== null} onClick={() => void actualiserDetail()}>
+            <Bouton type="button" disabled={occupe !== null} onClick={() => void actualiserDetail()}>
               {occupe === "actualisation" ? "Actualisation…" : "Actualiser le devis"}
-            </button>
+            </Bouton>
           </p>
         ) : null}
 
         <div className={styles.actions}>
           {devis.status === "brouillon" ? (
-            <button
+            <Bouton
               type="button"
               disabled={lignes.length === 0 || occupe !== null || lecturePerimee}
               onClick={() => setConfirmer("envoyer")}
             >
               Envoyer au client
-            </button>
+            </Bouton>
           ) : null}
 
           {devis.status === "envoye" ? (
             <>
-              <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")} className="text-button">
+              <Bouton type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")} variante="text">
                 {confirmer === "encaisser" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
-              </button>
+              </Bouton>
             </>
           ) : null}
 
           {devis.status === "accepte" && contrat && !factureEmise ? (
-            <button
+            <Bouton
               type="button"
               disabled={occupe !== null || lecturePerimee}
               onClick={async () => {
@@ -576,13 +577,13 @@ function DevisDetail({
               }}
             >
               {occupe === "facture" ? "Émission…" : "Émettre la facture"}
-            </button>
+            </Bouton>
           ) : null}
 
           {factureEmise && factureEmise.status === "emise" ? (
-            <button type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")}>
+            <Bouton type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")}>
               {occupe === "encaisser" ? "Enregistrement…" : "Enregistrer l’encaissement"}
-            </button>
+            </Bouton>
           ) : null}
 
         </div>
@@ -628,12 +629,12 @@ function DevisDetail({
             )}
             {fauteDecision ? <p className="muted">{fauteDecision}</p> : null}
             <div className={styles.actions}>
-              <button type="button" disabled={occupe !== null} onClick={() => void enregistrerDecision()}>
+              <Bouton type="button" disabled={occupe !== null} onClick={() => void enregistrerDecision()}>
                 Enregistrer la décision
-              </button>
-              <button type="button" className="text-button" onClick={() => setConfirmer(null)}>
+              </Bouton>
+              <Bouton type="button" variante="text" onClick={() => setConfirmer(null)}>
                 Annuler
-              </button>
+              </Bouton>
             </div>
           </div>
         ) : null}

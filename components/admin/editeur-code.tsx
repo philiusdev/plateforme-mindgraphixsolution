@@ -116,21 +116,43 @@ type Integrations = {
   };
 };
 
-type ReponseErreur = { error?: string; code?: string; default_branch?: string };
+type ReponseErreur = {
+  error?: string;
+  code?: string;
+  default_branch?: string;
+  summary?: string;
+  edits?: unknown;
+  provider?: string;
+  model?: string;
+  fichiers_lus?: unknown;
+  avertissements?: unknown;
+};
 type FournisseurIA = {
   id: "anthropic" | "google";
   label: string;
   model: string;
   configured: boolean;
 };
-type PropositionIA = {
+type EditIA = {
   path: string;
-  branch: string;
-  original: string;
+  original: string | null;
   content: string;
+  exists: boolean;
+};
+type PropositionIA = {
+  branch: string;
   provider: string;
   model: string;
+  summary: string;
+  edits: EditIA[];
+  fichiersLus: string[];
+  avertissements: string[];
 };
+type MessageIA = {
+  role: "user" | "assistant";
+  content: string;
+};
+type OngletPanneau = "assistant" | "github" | "vercel";
 
 /**
  * Racine du projet Vercel d'un site client.
@@ -355,6 +377,10 @@ export function EditeurCode({
   const [instructionIA, setInstructionIA] = useState("");
   const [generationIA, setGenerationIA] = useState(false);
   const [propositionIA, setPropositionIA] = useState<PropositionIA | null>(null);
+  const [messagesIA, setMessagesIA] = useState<MessageIA[]>([]);
+  const [ongletPanneau, setOngletPanneau] = useState<OngletPanneau>("assistant");
+  const [porteeIA, setPorteeIA] = useState<"selection" | "repository">("selection");
+  const [largeurPanneau, setLargeurPanneau] = useState(390);
   const [accesEcriturePret, setAccesEcriturePret] = useState(!canEdit && !canMerge);
   const [preparationAccesEcriture, setPreparationAccesEcriture] = useState(canEdit || canMerge);
   const [erreurAccesEcriture, setErreurAccesEcriture] = useState<string | null>(null);
@@ -783,6 +809,13 @@ export function EditeurCode({
       : recent;
   }, [branche, heureDernierCommit, integrations]);
 
+  const deploiementsPanneau = useMemo(
+    () => [...(integrations?.vercel.deployments ?? [])]
+      .sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0))
+      .slice(0, 12),
+    [integrations],
+  );
+
   const surBranchePrincipale = Boolean(
     branche && branche === integrations?.github.repository?.default_branch,
   );
@@ -1187,6 +1220,32 @@ export function EditeurCode({
     }
   }
 
+  function redimensionnerPanneau(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !corpsRef.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function deplacerSeparateurPanneau(event: React.PointerEvent<HTMLDivElement>) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId) || !corpsRef.current) return;
+    const rectangle = corpsRef.current.getBoundingClientRect();
+    setLargeurPanneau(Math.max(320, Math.min(620, rectangle.right - event.clientX)));
+  }
+
+  function ajusterPanneau(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const direction = event.key === "ArrowLeft" ? 1 : -1;
+      setLargeurPanneau((largeur) => Math.max(320, Math.min(620, largeur + direction * (event.shiftKey ? 48 : 16))));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setLargeurPanneau(320);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setLargeurPanneau(620);
+    }
+  }
+
   function ajusterTaillePolice(direction: -1 | 0 | 1) {
     setTaillePolice((taille) => direction === 0
       ? 13
@@ -1228,6 +1287,10 @@ export function EditeurCode({
       } else if (touche === "p" && !event.shiftKey) {
         event.preventDefault();
         ouvrirPalette();
+      } else if (touche === "i" && !event.shiftKey) {
+        event.preventDefault();
+        setOngletPanneau("assistant");
+        setAssistantOuvert((ouvert) => !ouvert);
       } else if (touche === "g" && !event.shiftKey && fichierOuvert) {
         event.preventDefault();
         allerALigne();
@@ -1349,6 +1412,16 @@ export function EditeurCode({
       setErreur(cause instanceof Error ? cause.message : "La pull request n’a pas pu être fusionnée.");
     } finally {
       setFusionPr(false);
+    }
+  }
+
+  async function actualiserIntegrations() {
+    try {
+      const donnees = await chargerIntegrations();
+      setIntegrations(donnees);
+      setSucces("État GitHub et Vercel actualisé.");
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Les intégrations du site sont indisponibles.");
     }
   }
 
@@ -1513,24 +1586,33 @@ export function EditeurCode({
 
   async function demanderPropositionIA() {
     const fournisseurSelectionne = fournisseursIA.find((fournisseur) => fournisseur.id === fournisseurIA);
+    const fichiersContexte = onglets
+      .filter((onglet) => onglet.secretsMasked === 0)
+      .slice(0, 8)
+      .map((onglet) => ({ path: onglet.path, content: onglet.content }));
     if (
-      !fichierOuvert ||
       !branche ||
       !peutModifier ||
-      fichierOuvert.secretsMasked > 0 ||
       !instructionIA.trim() ||
       !fournisseurSelectionne ||
       (!fournisseurSelectionne.configured && !clesIA[fournisseurSelectionne.id]?.trim()) ||
       generationIA
     ) return;
+    if (porteeIA === "selection" && fichiersContexte.length === 0) {
+      setErreur("Ouvrez au moins un fichier ou activez « Lire tout le dépôt ».");
+      return;
+    }
+    const instruction = instructionIA.trim();
+    const historique = messagesIA.slice(-12);
+    const brancheDemandee = branche;
     setGenerationIA(true);
     setPropositionIA(null);
     setErreur(null);
     setSucces(null);
-    const fichier = fichierOuvert;
-    const brancheDemandee = branche;
+    setMessagesIA((actuels) => [...actuels, { role: "user", content: instruction }]);
+    setInstructionIA("");
     try {
-      const response = await fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/ai`, {
+      const response = await fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/assistant`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1540,37 +1622,66 @@ export function EditeurCode({
             ? { apiKey: clesIA[fournisseurSelectionne.id]?.trim() }
             : {}),
           branch: brancheDemandee,
-          path: fichier.path,
-          instruction: instructionIA.trim(),
-          content: fichier.content,
+          instruction,
+          history: historique,
+          files: fichiersContexte,
+          scope: porteeIA,
         }),
       });
       const payload = await lireJson<{
-        content?: string;
+        summary?: string;
+        edits?: unknown;
         provider?: string;
         model?: string;
+        fichiers_lus?: unknown;
+        avertissements?: unknown;
       }>(response);
       if (!response.ok) {
         throw new Error(messageErreur(payload, "L’assistant IA n’a pas pu proposer de modification."));
       }
       if (
-        !("content" in payload) ||
-        typeof payload.content !== "string" ||
+        !payload ||
+        typeof payload.summary !== "string" ||
+        !Array.isArray(payload.edits) ||
         typeof payload.provider !== "string" ||
         typeof payload.model !== "string"
       ) {
         throw new Error("La réponse de l’assistant IA est incomplète.");
       }
-      setPropositionIA({
-        path: fichier.path,
+      const edits = payload.edits.flatMap((brut): EditIA[] => {
+        if (!brut || typeof brut !== "object") return [];
+        const entree = brut as Record<string, unknown>;
+        if (
+          typeof entree.path !== "string" ||
+          typeof entree.content !== "string" ||
+          (entree.original !== null && typeof entree.original !== "string")
+        ) return [];
+        return [{
+          path: entree.path,
+          content: entree.content,
+          original: typeof entree.original === "string" ? entree.original : null,
+          exists: entree.exists === true,
+        }];
+      });
+      const proposition: PropositionIA = {
         branch: brancheDemandee,
-        original: fichier.content,
-        content: payload.content,
         provider: payload.provider,
         model: payload.model,
-      });
+        summary: payload.summary,
+        edits,
+        fichiersLus: Array.isArray(payload.fichiers_lus)
+          ? payload.fichiers_lus.filter((item): item is string => typeof item === "string")
+          : [],
+        avertissements: Array.isArray(payload.avertissements)
+          ? payload.avertissements.filter((item): item is string => typeof item === "string")
+          : [],
+      };
+      setPropositionIA(proposition);
+      setMessagesIA((actuels) => [...actuels, { role: "assistant", content: proposition.summary }]);
     } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "L’assistant IA n’a pas pu proposer de modification.");
+      const message = cause instanceof Error ? cause.message : "L’assistant IA n’a pas pu proposer de modification.";
+      setErreur(message);
+      setMessagesIA((actuels) => [...actuels, { role: "assistant", content: `Erreur : ${message}` }]);
     } finally {
       setGenerationIA(false);
     }
@@ -1578,21 +1689,92 @@ export function EditeurCode({
 
   const propositionPerimee = Boolean(
     propositionIA &&
-    (propositionIA.path !== fichierOuvert?.path ||
-      propositionIA.branch !== branche ||
-      propositionIA.original !== fichierOuvert?.content),
+    (propositionIA.branch !== branche ||
+      propositionIA.edits.some((edit) => {
+        const onglet = onglets.find((item) => item.path === edit.path);
+        if (!onglet) return false;
+        if (onglet.content !== onglet.originalContent) return true;
+        if (edit.original === null) return onglet.originalContent !== "" || !onglet.nouveau;
+        return onglet.originalContent !== edit.original;
+      })),
   );
 
-  function appliquerPropositionIA() {
-    if (!propositionIA || propositionPerimee || !fichierOuvert || !peutModifier) return;
-    setOnglets((actuels) => actuels.map((onglet) =>
-      onglet.path === propositionIA.path
-        ? { ...onglet, content: propositionIA.content }
-        : onglet,
-    ));
+  async function ouvrirOngletPourEdit(edit: EditIA, brancheCible: string): Promise<OngletFichier | null> {
+    const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
+    url.searchParams.set("branch", brancheCible);
+    url.searchParams.set("path", edit.path);
+    const response = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+    if (response.ok) {
+      const payload = await lireJson<ContenuDepot>(response);
+      if (payload && "kind" in payload && payload.kind === "file") {
+        return {
+          path: edit.path,
+          content: edit.content,
+          originalContent: payload.content,
+          sha: payload.sha,
+          nouveau: false,
+          secretsMasked: payload.secrets_masked,
+        };
+      }
+      return null;
+    }
+    if (response.status === 404 && !edit.exists) {
+      return {
+        path: edit.path,
+        content: edit.content,
+        originalContent: "",
+        sha: null,
+        nouveau: true,
+        secretsMasked: 0,
+      };
+    }
+    return null;
+  }
+
+  async function appliquerEditsIA(edits: EditIA[]) {
+    if (!peutModifier || !edits.length) return;
+    const prepares: OngletFichier[] = [];
+    const echecs: string[] = [];
+    for (const edit of edits) {
+      const existant = onglets.find((onglet) => onglet.path === edit.path);
+      if (existant) {
+        prepares.push({ ...existant, content: edit.content });
+        continue;
+      }
+      const nouvel = await ouvrirOngletPourEdit(edit, branche ?? "");
+      if (nouvel) prepares.push(nouvel);
+      else echecs.push(edit.path);
+    }
+    if (!prepares.length) {
+      setErreur("Aucune modification n’a pu être appliquée.");
+      return;
+    }
+    if (new Set([...onglets.map((onglet) => onglet.path), ...prepares.map((onglet) => onglet.path)]).size > ONGLET_MAX) {
+      setErreur(`Fermez des onglets : l’application dépasserait la limite de ${ONGLET_MAX} fichiers ouverts.`);
+      return;
+    }
+    setOnglets((actuels) => {
+      const index = new Map(actuels.map((onglet) => [onglet.path, onglet]));
+      for (const onglet of prepares) index.set(onglet.path, onglet);
+      return [...index.values()];
+    });
+    setOngletActif(prepares[0].path);
+    setSucces(
+      `${compter(prepares.length, "fichier appliqué", "fichiers appliqués")} au brouillon. Elle n’est pas encore enregistrée sur GitHub.`,
+    );
+    if (echecs.length) {
+      setErreur(`Fichiers non appliqués : ${echecs.join(", ")}.`);
+    }
+  }
+
+  async function appliquerPropositionIA() {
+    if (!propositionIA || propositionPerimee || !peutModifier) return;
+    await appliquerEditsIA(propositionIA.edits);
     setPropositionIA(null);
-    setAssistantOuvert(false);
-    setSucces("La proposition a été appliquée au brouillon. Elle n’est pas encore enregistrée sur GitHub.");
+    setMessagesIA((actuels) => [...actuels, {
+      role: "assistant",
+      content: "Modifications appliquées au brouillon. Enregistrez-les, puis ouvrez une pull request pour les proposer en production.",
+    }]);
   }
 
   const filAriane = chemin ? chemin.split("/") : [];
@@ -1734,7 +1916,11 @@ export function EditeurCode({
         <div
           className={styles.corps}
           ref={corpsRef}
-          style={{ "--largeur-explorateur": `${largeurExplorateur}px` } as React.CSSProperties}>
+          data-panneau={assistantOuvert ? "true" : undefined}
+          style={{
+            "--largeur-explorateur": `${largeurExplorateur}px`,
+            "--largeur-panneau": `${largeurPanneau}px`,
+          } as React.CSSProperties}>
           <aside className={styles.explorateur} aria-label="Fichiers du dépôt">
             <label className={styles.rechercheFichiers}>
               <span>Explorateur</span>
@@ -1944,141 +2130,6 @@ export function EditeurCode({
                 <div
                   className={styles.zoneEditeur}
                   style={{ "--taille-police-editeur": `${taillePolice}px` } as React.CSSProperties}>
-                  {assistantOuvert ? (
-                    <section className={styles.assistantIA} aria-label="Assistant IA pour le fichier ouvert">
-                      <div className={styles.assistantEntete}>
-                        <div>
-                          <strong>Assistant IA</strong>
-                          <p>
-                            Seul le fichier ouvert et votre instruction seront envoyés au fournisseur choisi.
-                            La proposition reste en aperçu jusqu’à votre confirmation.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          className={styles.fermer}
-                          onClick={() => setAssistantOuvert(false)}
-                          aria-label="Fermer l’assistant IA">
-                          ×
-                        </button>
-                      </div>
-                      {fournisseursIA.length > 0 ? (
-                        <>
-                          <label className={styles.assistantChamp}>
-                            <span>Fournisseur</span>
-                            <select
-                              value={fournisseurIA}
-                              onChange={(event) => {
-                                setFournisseurIA(event.target.value);
-                                setPropositionIA(null);
-                              }}>
-                              {fournisseursIA.map((fournisseur) => (
-                                <option key={fournisseur.id} value={fournisseur.id}>
-                                  {fournisseur.label} · {fournisseur.model}
-                                  {fournisseur.configured ? " (configuré)" : " (clé requise)"}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          {fournisseurActifIA && !fournisseurActifIA.configured ? (
-                            <label className={styles.assistantChamp}>
-                              <span>Clé API {fournisseurActifIA.label}</span>
-                              <input
-                                type="password"
-                                autoComplete="off"
-                                spellCheck={false}
-                                value={clesIA[fournisseurActifIA.id] ?? ""}
-                                onChange={(event) => setClesIA((actuelles) => ({
-                                  ...actuelles,
-                                  [fournisseurActifIA.id]: event.target.value,
-                                }))}
-                                maxLength={500}
-                                placeholder="Collez votre clé API ici"
-                              />
-                            </label>
-                          ) : null}
-                          <label className={styles.assistantChamp}>
-                            <span>Que voulez-vous modifier dans {nomCourt(fichierOuvert.path)} ?</span>
-                            <textarea
-                              value={instructionIA}
-                              onChange={(event) => setInstructionIA(event.target.value)}
-                              maxLength={2_000}
-                              rows={3}
-                              placeholder="Ex. : ajoute une validation accessible et affiche un message clair en cas d’erreur."
-                            />
-                          </label>
-                          <div className={styles.assistantActions}>
-                            <span>
-                              La clé saisie reste en mémoire jusqu’à la fermeture de l’éditeur; elle n’est ni
-                              enregistrée ni journalisée.                               Le fichier et l’instruction sont envoyés à {fournisseurActifIA?.label ?? "ce fournisseur"},
-                              selon ses conditions et tarifs. Les fichiers contenant des secrets sont refusés.
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => void demanderPropositionIA()}
-                              disabled={
-                                !peutModifier ||
-                                !instructionIA.trim() ||
-                                !fournisseurActifIA ||
-                                (!fournisseurActifIA.configured && !clesIA[fournisseurActifIA.id]?.trim()) ||
-                                generationIA ||
-                                fichierOuvert.secretsMasked > 0
-                              }>
-                              {generationIA ? (
-                                <>
-                                  <Spinner taille={12} libelle="Génération en cours" />
-                                  Génération…
-                                </>
-                              ) : (
-                                "Générer une proposition"
-                              )}
-                            </button>
-                          </div>
-                        </>
-                      ) : (
-                        <p className={styles.assistantIndisponible} role="status">
-                          {erreurConfigurationIA ??
-                            "Aucun fournisseur IA n’est configuré. Ajoutez MGS_ANTHROPIC_API_KEY ou MGS_GEMINI_API_KEY côté serveur, puis rechargez l’éditeur."}
-                        </p>
-                      )}
-                      {propositionIA ? (
-                        <div className={styles.apercuIA}>
-                          <div className={styles.apercuEntete}>
-                            <div>
-                              <strong>Proposition · {propositionIA.provider}</strong>
-                              <span>{propositionIA.model} · {propositionIA.path}</span>
-                            </div>
-                            <div className={styles.assistantActionsCourtes}>
-                              <button type="button" className={styles.boutonRecherche} onClick={() => setPropositionIA(null)}>
-                                Ignorer
-                              </button>
-                              <button
-                                type="button"
-                                onClick={appliquerPropositionIA}
-                                disabled={!peutModifier || propositionPerimee}>
-                                Appliquer au brouillon
-                              </button>
-                            </div>
-                          </div>
-                          {propositionPerimee ? (
-                            <p className={styles.assistantIndisponible} role="alert">
-                              Le fichier ou la branche a changé depuis cette proposition. Générez-en une nouvelle avant de l’appliquer.
-                            </p>
-                          ) : null}
-                          <div className={styles.comparaisonIA}>
-                            <section>
-                              <h3>Avant</h3>
-                              <pre>{propositionIA.original}</pre>
-                            </section>
-                            <section>
-                              <h3>Après · aperçu non appliqué</h3>
-                              <pre>{propositionIA.content}</pre>
-                            </section>
-                          </div>
-                        </div>
-                      ) : null}
-                    </section>
-                  ) : null}
                   <CodeMirror
                     key={fichierOuvert.path}
                     className={styles.codeMirror}
@@ -2164,6 +2215,372 @@ export function EditeurCode({
               </div>
             )}
           </section>
+
+          {assistantOuvert && (
+            <>
+              <div
+                className={styles.separateurPanneau}
+                role="separator"
+                aria-label="Redimensionner le panneau latéral"
+                aria-orientation="vertical"
+                aria-valuemin={320}
+                aria-valuemax={620}
+                aria-valuenow={largeurPanneau}
+                tabIndex={0}
+                onPointerDown={redimensionnerPanneau}
+                onPointerMove={deplacerSeparateurPanneau}
+                onKeyDown={ajusterPanneau}
+              />
+              <aside className={styles.panneauLateral} aria-label="Panneau latéral de l’éditeur">
+                <div className={styles.panneauOnglets} role="tablist" aria-label="Sections du panneau latéral">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ongletPanneau === "assistant"}
+                    data-actif={ongletPanneau === "assistant" ? "true" : undefined}
+                    onClick={() => setOngletPanneau("assistant")}>
+                    Assistant
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ongletPanneau === "github"}
+                    data-actif={ongletPanneau === "github" ? "true" : undefined}
+                    onClick={() => setOngletPanneau("github")}>
+                    Pull requests
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={ongletPanneau === "vercel"}
+                    data-actif={ongletPanneau === "vercel" ? "true" : undefined}
+                    onClick={() => setOngletPanneau("vercel")}>
+                    Déploiements
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.fermerPanneau}
+                    onClick={() => setAssistantOuvert(false)}
+                    aria-label="Masquer le panneau latéral">
+                    ×
+                  </button>
+                </div>
+
+                <div className={styles.panneauContenu}>
+                  {ongletPanneau === "assistant" && (
+                    <section className={styles.panneauSection} aria-label="Assistant IA">
+                      <div className={styles.assistantEntete}>
+                        <div>
+                          <strong>Assistant IA</strong>
+                          <p>
+                            Par défaut, le fichier ouvert et votre instruction seront envoyés au fournisseur choisi.
+                            Activez « Lire tout le dépôt » pour que l’assistant explore les fichiers avec ses outils de lecture.
+                            La proposition reste en aperçu jusqu’à votre confirmation.
+                          </p>
+                        </div>
+                      </div>
+                      {fournisseursIA.length > 0 ? (
+                        <>
+                          <label className={styles.assistantChamp}>
+                            <span>Fournisseur</span>
+                            <select
+                              value={fournisseurIA}
+                              onChange={(event) => {
+                                setFournisseurIA(event.target.value);
+                                setPropositionIA(null);
+                              }}>
+                              {fournisseursIA.map((fournisseur) => (
+                                <option key={fournisseur.id} value={fournisseur.id}>
+                                  {fournisseur.label} · {fournisseur.model}
+                                  {fournisseur.configured ? " (configuré)" : " (clé requise)"}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {fournisseurActifIA && !fournisseurActifIA.configured ? (
+                            <label className={styles.assistantChamp}>
+                              <span>Clé API {fournisseurActifIA.label}</span>
+                              <input
+                                type="password"
+                                autoComplete="off"
+                                spellCheck={false}
+                                value={clesIA[fournisseurActifIA.id] ?? ""}
+                                onChange={(event) => setClesIA((actuelles) => ({
+                                  ...actuelles,
+                                  [fournisseurActifIA.id]: event.target.value,
+                                }))}
+                                maxLength={500}
+                                placeholder="Collez votre clé API ici"
+                              />
+                            </label>
+                          ) : null}
+                          <div className={styles.contexteIA}>
+                            <span>{compter(onglets.length, "fichier joint", "fichiers joints")}</span>
+                            <label className={styles.caseDepot}>
+                              <input
+                                type="checkbox"
+                                checked={porteeIA === "repository"}
+                                onChange={(event) => setPorteeIA(event.target.checked ? "repository" : "selection")}
+                              />
+                              Lire tout le dépôt
+                            </label>
+                          </div>
+                          {onglets.length > 0 && (
+                            <ul className={styles.pucesContexte} aria-label="Fichiers joints à la demande">
+                              {onglets.slice(0, 8).map((onglet) => (
+                                <li key={onglet.path} title={onglet.path}>
+                                  {nomCourt(onglet.path)}
+                                  {onglet.secretsMasked > 0 ? " · secret masqué" : ""}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <div className={styles.filIA} role="log" aria-live="polite">
+                            {messagesIA.length === 0 && (
+                              <p className={styles.vide}>
+                                Demandez une explication, une correction ou une fonctionnalité. L’assistant lit le code
+                                réel du dépôt avant de proposer des modifications.
+                              </p>
+                            )}
+                            {messagesIA.map((message, index) => (
+                              <article
+                                key={`${message.role}-${index}`}
+                                className={message.role === "user" ? styles.messageUtilisateur : styles.messageAssistant}>
+                                <span>{message.role === "user" ? "Vous" : "Assistant"}</span>
+                                <p>{message.content}</p>
+                              </article>
+                            ))}
+                          </div>
+                          {propositionIA ? (
+                            <div className={styles.propositionIA}>
+                              <div className={styles.apercuEntete}>
+                                <div>
+                                  <strong>Proposition · {propositionIA.provider}</strong>
+                                  <span>
+                                    {propositionIA.model} ·{" "}
+                                    {compter(propositionIA.edits.length, "fichier", "fichiers")} ·{" "}
+                                    {compter(propositionIA.fichiersLus.length, "fichier lu", "fichiers lus")}
+                                  </span>
+                                </div>
+                                <div className={styles.assistantActionsCourtes}>
+                                  <button
+                                    type="button"
+                                    className={styles.boutonRecherche}
+                                    onClick={() => setPropositionIA(null)}>
+                                    Ignorer
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void appliquerPropositionIA()}
+                                    disabled={!peutModifier || propositionPerimee || propositionIA.edits.length === 0}>
+                                    Appliquer au brouillon
+                                  </button>
+                                </div>
+                              </div>
+                              {propositionPerimee ? (
+                                <p className={styles.assistantIndisponible} role="alert">
+                                  Le fichier, la branche ou vos modifications ont changé depuis cette proposition.
+                                  Générez-en une nouvelle avant de l’appliquer.
+                                </p>
+                              ) : null}
+                              {propositionIA.avertissements.length > 0 && (
+                                <ul className={styles.avertissementsIA}>
+                                  {propositionIA.avertissements.map((avertissement, index) => (
+                                    <li key={index}>{avertissement}</li>
+                                  ))}
+                                </ul>
+                              )}
+                              <div className={styles.editsIA}>
+                                {propositionIA.edits.map((edit) => (
+                                  <details key={edit.path} className={styles.editIA} open={propositionIA.edits.length === 1}>
+                                    <summary>
+                                      <code>{edit.path}</code>
+                                      <span>{edit.exists ? "modifié" : "nouveau fichier"}</span>
+                                    </summary>
+                                    <div className={styles.actionEditIA}>
+                                      <button
+                                        type="button"
+                                        className={styles.boutonRecherche}
+                                        onClick={() => void appliquerEditsIA([edit])}
+                                        disabled={!peutModifier || propositionPerimee}>
+                                        Appliquer ce fichier
+                                      </button>
+                                    </div>
+                                    <div className={styles.comparaisonIA}>
+                                      <section>
+                                        <h3>Avant</h3>
+                                        <pre>{edit.original ?? "(nouveau fichier)"}</pre>
+                                      </section>
+                                      <section>
+                                        <h3>Après · aperçu non appliqué</h3>
+                                        <pre>{edit.content}</pre>
+                                      </section>
+                                    </div>
+                                  </details>
+                                ))}
+                                {propositionIA.edits.length === 0 && (
+                                  <p className={styles.vide}>
+                                    Aucune modification proposée. La réponse complète est dans la conversation ci-dessus.
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          ) : null}
+                          <label className={styles.assistantChamp}>
+                            <span>Votre demande</span>
+                            <textarea
+                              value={instructionIA}
+                              onChange={(event) => setInstructionIA(event.target.value)}
+                              maxLength={8_000}
+                              rows={4}
+                              onKeyDown={(event) => {
+                                if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                                  event.preventDefault();
+                                  void demanderPropositionIA();
+                                }
+                              }}
+                              placeholder="Ex. : corrige le formulaire de contact et ajoute un message d’erreur accessible."
+                            />
+                          </label>
+                          <div className={styles.assistantActions}>
+                            <span>
+                              La clé saisie reste en mémoire jusqu’à la fermeture de l’éditeur; elle n’est ni
+                              enregistrée ni journalisée. Les fichiers, l’historique et l’instruction sont envoyés à{" "}
+                              {fournisseurActifIA?.label ?? "ce fournisseur"}, selon ses conditions et tarifs.
+                              Les fichiers contenant des secrets sont refusés. <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> pour envoyer.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void demanderPropositionIA()}
+                              disabled={
+                                !peutModifier ||
+                                !instructionIA.trim() ||
+                                !fournisseurActifIA ||
+                                (!fournisseurActifIA.configured && !clesIA[fournisseurActifIA.id]?.trim()) ||
+                                generationIA ||
+                                (porteeIA === "selection" && onglets.filter((onglet) => onglet.secretsMasked === 0).length === 0)
+                              }>
+                              {generationIA ? (
+                                <>
+                                  <Spinner taille={12} libelle="Analyse du dépôt en cours" />
+                                  Analyse…
+                                </>
+                              ) : (
+                                "Générer une proposition"
+                              )}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <p className={styles.assistantIndisponible} role="status">
+                          {erreurConfigurationIA ??
+                            "Aucun fournisseur IA n’est configuré. Ajoutez MGS_ANTHROPIC_API_KEY ou MGS_GEMINI_API_KEY côté serveur, puis rechargez l’éditeur."}
+                        </p>
+                      )}
+                    </section>
+                  )}
+
+                  {ongletPanneau === "github" && (
+                    <section className={styles.panneauSection} aria-label="Pull requests GitHub">
+                      <div className={styles.panneauEntete}>
+                        <div>
+                          <strong>Pull requests</strong>
+                          <p>
+                            {depotGitHub
+                              ? `${depotGitHub.name} · ${compter(depotGitHub.pull_requests.length, "PR ouverte", "PR ouvertes")}`
+                              : "Dépôt GitHub indisponible."}
+                          </p>
+                        </div>
+                        <button type="button" className={styles.boutonRecherche} onClick={() => void actualiserIntegrations()}>
+                          Actualiser
+                        </button>
+                      </div>
+                      {depotGitHub?.pull_requests.length ? (
+                        <ul className={styles.listeCartes}>
+                          {depotGitHub.pull_requests.map((pull) => (
+                            <li key={pull.number} className={styles.cartePr}>
+                              <div className={styles.carteTexte}>
+                                <a href={pull.url} target="_blank" rel="noreferrer">
+                                  #{pull.number} · {pull.title}
+                                </a>
+                                <span>
+                                  {pull.head_branch} → {pull.base_branch}
+                                  {pull.draft ? " · brouillon" : ""}
+                                </span>
+                              </div>
+                              <div className={styles.actionsCarte}>
+                                <a href={pull.url} target="_blank" rel="noreferrer">Ouvrir sur GitHub</a>
+                                {canMerge && !surBranchePrincipale && pullRequestBranche?.number === pull.number && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void fusionnerPullRequest()}
+                                    disabled={!accesEcriturePret || fusionPr || creationPr || modifie || pull.draft || !pull.head_sha}
+                                    title="Fusionner cette pull request après confirmation renforcée">
+                                    {fusionPr ? "Fusion…" : "Fusionner"}
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={styles.vide}>Aucune pull request ouverte sur ce dépôt.</p>
+                      )}
+                      <div className={styles.actionsCarte}>
+                        {peutModifier && !pullRequestBranche && !surBranchePrincipale && (
+                          <button type="button" onClick={() => void creerPullRequest()} disabled={creationPr || fusionPr}>
+                            {creationPr ? "Ouverture…" : "Créer une pull request"}
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                  {ongletPanneau === "vercel" && (
+                    <section className={styles.panneauSection} aria-label="Déploiements Vercel">
+                      <div className={styles.panneauEntete}>
+                        <div>
+                          <strong>Déploiements Vercel</strong>
+                          <p>
+                            {integrations?.vercel.error
+                              ? integrations.vercel.error
+                              : `${compter(deploiementsPanneau.length, "déploiement", "déploiements")} récents`}
+                          </p>
+                        </div>
+                        <button type="button" className={styles.boutonRecherche} onClick={() => void actualiserIntegrations()}>
+                          Actualiser
+                        </button>
+                      </div>
+                      {deploiementsPanneau.length ? (
+                        <ul className={styles.listeCartes}>
+                          {deploiementsPanneau.map((deploiement) => (
+                            <li key={deploiement.id} className={styles.carteDeploiement}>
+                              <div className={styles.carteTexte}>
+                                <strong>{libelleStatutDeploiement(deploiement.status)}</strong>
+                                <span>
+                                  {deploiement.branch ?? "branche inconnue"}
+                                  {deploiement.created_at
+                                    ? ` · ${new Date(deploiement.created_at).toLocaleString("fr-FR")}`
+                                    : ""}
+                                </span>
+                              </div>
+                              <div className={styles.actionsCarte}>
+                                {deploiement.url && (
+                                  <a href={deploiement.url} target="_blank" rel="noreferrer">Ouvrir</a>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={styles.vide}>Aucun déploiement Vercel récent.</p>
+                      )}
+                    </section>
+                  )}
+                </div>
+              </aside>
+            </>
+          )}
         </div>
 
         <footer className={styles.pied}>

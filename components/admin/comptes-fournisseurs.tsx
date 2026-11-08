@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
-import { Badge } from "@/components/ui";
+import { Badge, Bouton } from "@/components/ui";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
@@ -702,9 +702,9 @@ function RessourcesCompte({
         <p className="muted">Aucune ressource accessible avec ce compte.</p>
       )}
       {suite !== null && (
-        <button type="button" className="button-secondary" disabled={chargement} onClick={() => void charger(suite)}>
+        <Bouton variante="secondary" desactive={chargement} onClick={() => void charger(suite)}>
           {chargement ? "Chargement…" : "Charger la suite"}
-        </button>
+        </Bouton>
       )}
       {explore && (
         <ExplorateurDepotGitHub key={explore} repository={explore} compteId={compte.id} onClose={() => setExplore(null)} />
@@ -744,6 +744,7 @@ export function ComptesFournisseurs({
   const [compteChoisi, setCompteChoisi] = useState<string | null>(null);
   const [local, setLocal] = useState<EtatLocal | null>(null);
   const [projetLocal, setProjetLocal] = useState<string | null>(null);
+  const [emplacementEditeurLocal, setEmplacementEditeurLocal] = useState<"comptes" | "projets-locaux">("projets-locaux");
 
   useEffect(() => {
     let actif = true;
@@ -874,8 +875,17 @@ export function ComptesFournisseurs({
             projetsLocaux={projetsLocaux}
             onEditerLocal={(projet) => {
               setProjetLocal(projet);
-              document.getElementById("projets-locaux")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              setEmplacementEditeurLocal("comptes");
             }}
+          />
+        )}
+        {emplacementEditeurLocal === "comptes" && projetLocal && adaptateurLocalActif && (
+          <EditeurSource
+            key={projetLocal}
+            titre={`Dossier local · ${projetLocal}`}
+            sousTitre={projetsLocaux.find((projet) => projet.id === projetLocal)?.chemin}
+            adaptateur={adaptateurLocalActif}
+            onClose={() => setProjetLocal(null)}
           />
         )}
       </PanneauConsole>
@@ -906,7 +916,10 @@ export function ComptesFournisseurs({
                         <td>{projet.depot_github ?? "—"}</td>
                         <td>{projet.fichiers_modifies ?? "—"}</td>
                         <td>
-                          <button type="button" className="ui-bouton-fantome" onClick={() => setProjetLocal(projet.id)}>
+                          <button type="button" className="ui-bouton-fantome" onClick={() => {
+                            setProjetLocal(projet.id);
+                            setEmplacementEditeurLocal("projets-locaux");
+                          }}>
                             {local.peut_modifier ? "Éditer" : "Lire"}
                           </button>
                         </td>
@@ -915,7 +928,7 @@ export function ComptesFournisseurs({
                   </tbody>
                 </table>
               </div>
-              {projetLocal && adaptateurLocalActif && (
+              {emplacementEditeurLocal === "projets-locaux" && projetLocal && adaptateurLocalActif && (
                 <EditeurSource
                   key={projetLocal}
                   titre={`Dossier local · ${projetLocal}`}

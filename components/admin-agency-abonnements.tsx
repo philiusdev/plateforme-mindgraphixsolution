@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, EtatVide, FileMessages, Squelette, type Ton } from "@/components/ui";
+import { Badge, Bouton, EtatVide, FileMessages, Squelette, type Ton } from "@/components/ui";
 import { compter } from "./admin/affichage";
 import { useFileMessages } from "./admin/etats";
 
@@ -342,9 +342,9 @@ export function AdminAgencyAbonnements() {
       titre="Ce que couvrent les formules"
       description="Les forfaits se créent et les abonnements se gèrent dans l’onglet Facturation. Cet écran répond à l’autre question, celle qui engage l’agence : quelles prestations du catalogue chaque formule promet, et qui la porte."
       actions={
-        <button type="button" className="button-secondary" disabled={chargement} onClick={relire}>
+        <Bouton type="button" variante="secondary" disabled={chargement} onClick={relire}>
           {chargement ? "Lecture en cours…" : "Actualiser"}
-        </button>
+        </Bouton>
       }>
       <FileMessages messages={messages} onEffacer={retirer} />
 
@@ -354,9 +354,9 @@ export function AdminAgencyAbonnements() {
         <EtatVide
           titre="La couverture des formules n’est pas lisible"
           description="Cet écran ne montre que ce que la base a renvoyé, donc il reste vide plutôt que d’afficher une liste incomplète. La file de traitement des demandes et la configuration ci-dessus sont indépendantes et continuent de fonctionner.">
-          <button type="button" onClick={relire}>
+          <Bouton type="button" onClick={relire}>
             Réessayer
-          </button>
+          </Bouton>
         </EtatVide>
       ) : !couverture || !totaux ? null : (
         <>
