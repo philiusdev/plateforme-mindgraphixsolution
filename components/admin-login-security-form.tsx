@@ -5,7 +5,7 @@ import { useState } from "react";
 import styles from "./admin/reauthentification.module.css";
 import { CodeSegmente } from "./admin/code-segmente";
 import { SecurityMatrix } from "./admin/security-matrix";
-import { ChargementConsole } from "./ui/chargement-console";
+import { Bouton, ChargementConsole } from "@/components/ui";
 
 export function AdminLoginSecurityForm({
   onSuccess,
@@ -181,7 +181,7 @@ export function AdminLoginSecurityForm({
         {verrouille ? "Accès verrouillé" : libelleAction}
         {!verrouille && <span aria-hidden="true">↗</span>}
       </button>
-      {verrouille && <a className="text-button" href="/connexion">Retour à la connexion</a>}
+      {verrouille && <Bouton variante="text" href="/connexion">Retour à la connexion</Bouton>}
     </form>
   );
 }

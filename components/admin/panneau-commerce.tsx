@@ -17,7 +17,7 @@
  * sous chaque bloc.
  */
 
-import { EtatVide, Pagination, Squelette } from "@/components/ui";
+import { Bouton, EtatVide, Pagination, Squelette } from "@/components/ui";
 
 import styles from "../admin-dashboard.module.css";
 import { CarteConsole, EnTeteConsole, GrilleCartes, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
@@ -147,9 +147,9 @@ export function PanneauCommerce({
                 : undefined
             }>
             {filtres.saisie || filtres.etat ? (
-              <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
+              <Bouton variante="text" onClick={() => onFiltres({ saisie: "", etat: "" })}>
                 Effacer la recherche et le filtre
-              </button>
+              </Bouton>
             ) : null}
           </EtatVide>
         ) : null}

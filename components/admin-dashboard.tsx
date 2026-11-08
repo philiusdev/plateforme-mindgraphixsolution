@@ -1,5 +1,6 @@
 "use client";
 
+import { Bouton } from "@/components/ui";
 import { ChargementConsole, Confirmation, EtatVide, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
@@ -74,7 +75,7 @@ import { TelemetrieCockpit } from "./admin/telemetrie-cockpit";
 import { PanneauAdmins } from "./admin/registre-admins";
 import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
 import { PanneauCommerce } from "./admin/panneau-commerce";
-import { PanneauDemandes } from "./admin/panneau-demandes";
+import { PanneauDemandes, type SelectionDemandesRecherche } from "./admin/panneau-demandes";
 import { PanneauFacturation } from "./admin/panneau-facturation";
 import { PanneauDeveloppement } from "./admin/panneau-developpement";
 import { ProvisionnerSite } from "./admin/provisionner-site";
@@ -265,6 +266,10 @@ export function AdminDashboard() {
    */
   const [filtresSites, setFiltresSites] = useState(FILTRES_SITES_DEFAUT);
   const [filtresEspaces, setFiltresEspaces] = useState(FILTRES_ESPACES_DEFAUT);
+  const [siteRechercheId, setSiteRechercheId] = useState<string | null>(null);
+  const [espaceRechercheId, setEspaceRechercheId] = useState<string | null>(null);
+  const [selectionDemandeRecherche, setSelectionDemandeRecherche] = useState<SelectionDemandesRecherche | null>(null);
+  const controleurRecherche = useRef<AbortController | null>(null);
   const [archiveDevis, setArchiveDevis] = useState<FiltreArchive>(FILTRES_DEMANDES_DEFAUT.leads.archive);
   const [archiveTickets, setArchiveTickets] = useState<FiltreArchive>(FILTRES_DEMANDES_DEFAUT.tickets.archive);
   const filtresActuels = useRef({
@@ -410,12 +415,72 @@ export function AdminDashboard() {
     setVueSupport(vue);
     setTab(cible);
     requestAnimationFrame(() => {
-      document.getElementById(`panneau-${cible}`)?.focus();
+      // Comportement "Vercel / GitHub" : un clic dans la navigation en haut
+      // garde le contenu en haut de l'écran. On remonte la page avant de
+      // donner le focus au panneau, sans que ce focus ne fasse défiler
+      // (preventScroll), sinon la page saute jusqu'au panneau cible.
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document
+        .getElementById(`panneau-${cible}`)
+        ?.focus({ preventScroll: true });
     });
   }, []);
-  const ouvrirDepuisRecherche = useCallback((resultat: ResultatRecherche) => {
+  function ouvrirDepuisRecherche(resultat: ResultatRecherche) {
+    controleurRecherche.current?.abort();
+    controleurRecherche.current = null;
+    setSelectionDemandeRecherche(null);
+    setSiteRechercheId(null);
+    setEspaceRechercheId(null);
+    if (resultat.famille === "sites") {
+      setSiteRechercheId(resultat.id);
+      patcherSites({ saisie: resultat.titre, etat: "", archive: "tous", page: 1 });
+    }
+    if (resultat.famille === "espaces") {
+      setEspaceRechercheId(resultat.id);
+      patcherEspaces({ saisie: resultat.detail || resultat.titre, etat: "", page: 1 });
+    }
+    if (resultat.famille === "devis" || resultat.famille === "tickets") {
+      const controleur = new AbortController();
+      controleurRecherche.current = controleur;
+      setRechercheDemandes("");
+      setVueSupport(resultat.famille === "tickets" ? "tickets" : "demandes");
+      filtrerArchive(resultat.famille === "devis" ? "leads" : "tickets", "tous");
+      naviguerVersOnglet(resultat.onglet, resultat.famille === "tickets" ? "tickets" : "demandes");
+      void demanderSections(
+        filtresActuels.current,
+        [resultat.famille === "devis" ? "leads" : "tickets"],
+        controleur.signal,
+        { famille: resultat.famille, id: resultat.id },
+      ).then((reponse) => {
+        if (controleur.signal.aborted) return;
+        if (!reponse.ok) {
+          if (reponse.sessionExpiree) {
+            setExpiree(true);
+            setDashboard(null);
+            return;
+          }
+          throw new Error(reponse.message);
+        }
+        if (resultat.famille === "devis") {
+          const ligne = reponse.corps.leads?.lignes.find((item) => item.id === resultat.id);
+          if (!ligne) throw new Error("Cette demande n’est plus disponible.");
+          setSelectionDemandeRecherche({ famille: "devis", ligne });
+        } else {
+          const ligne = reponse.corps.tickets?.lignes.find((item) => item.id === resultat.id);
+          if (!ligne) throw new Error("Ce ticket n’est plus disponible.");
+          setSelectionDemandeRecherche({ famille: "tickets", ligne });
+        }
+      }).catch((erreur: unknown) => {
+        if (!controleur.signal.aborted) {
+          ajouter("rouge", erreur instanceof Error ? erreur.message : "Le résultat sélectionné n’a pas pu être ouvert.");
+        }
+      });
+      return;
+    }
     naviguerVersOnglet(resultat.onglet);
-  }, [naviguerVersOnglet]);
+  }
+
+  useEffect(() => () => controleurRecherche.current?.abort(), []);
 
   useRaccourciRecherche(onglet, peutRechercherGlobalement);
   // « Alt + 1 » a « Alt + 9 » sautent a l'onglet correspondant de la liste
@@ -814,7 +879,13 @@ export function AdminDashboard() {
   useEffect(() => {
     function appliquerFragment() {
       const cible = ongletDepuisFragment(window.location.hash);
-      if (cible) setTab((actuel) => (actuel === cible ? actuel : cible));
+      if (cible) {
+        setTab((actuel) => (actuel === cible ? actuel : cible));
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: "instant" });
+          document.getElementById(`panneau-${cible}`)?.focus({ preventScroll: true });
+        });
+      }
     }
     window.addEventListener("hashchange", appliquerFragment);
     return () => window.removeEventListener("hashchange", appliquerFragment);
@@ -1678,16 +1749,14 @@ export function AdminDashboard() {
             />
           </div>
           <div className={styles.actionsOutils}>
-            <button
-              className="button-secondary"
-              type="button"
+            <Bouton
+              variante="secondary"
               title="Relire les mesures et cet onglet (R)"
               aria-keyshortcuts="r"
               onClick={rafraichir}
-              disabled={actualisationEnCours}
-              aria-busy={actualisationEnCours}>
+              desactive={actualisationEnCours}>
               {actualisationEnCours ? "Actualisation…" : "Actualiser"}
-            </button>
+            </Bouton>
             {/*
               La bascule et sa cadence forment un seul controle : « Auto (60 s) »
               a cote d'un menu « 60 s » disait deux fois la meme chose, et ne
@@ -1695,15 +1764,15 @@ export function AdminDashboard() {
               (et le compte a rebours), le menu porte la cadence.
             */}
             <div className={styles.groupeAuto} role="group" aria-label="Actualisation automatique" data-actif={autoActif}>
-              <button
-                type="button"
-                className={`button-secondary ${autoActif ? styles.basculeActive : ""}`}
+              <Bouton
+                variante="secondary"
+                className={autoActif ? styles.basculeActive : ""}
                 aria-pressed={autoActif}
                 title={`Relit les mesures et l'onglet ouvert toutes les ${intervalleAuto} secondes. En pause tant que cet écran n'est pas visible, et pendant une écriture.`}
                 onClick={() => setAutoActif((valeur) => !valeur)}>
                 <span className={styles.temoinAuto} aria-hidden="true" />
                 {autoActif ? (enLigne ? `Auto · ${secondesRestantes} s` : "Auto · en pause") : "Auto"}
-              </button>
+              </Bouton>
               <select
                 aria-label="Cadence d'actualisation automatique"
                 value={intervalleAuto}
@@ -1739,9 +1808,9 @@ export function AdminDashboard() {
                 }
                 titre="Cette section n’a pas pu être ouverte."
                 description={erreurInitiale ?? "La lecture des données de cet onglet n’a pas abouti."}>
-                <button type="button" className="button-secondary" onClick={reessayerOnglet} disabled={!enLigne}>
+                <Bouton variante="secondary" onClick={reessayerOnglet} desactive={!enLigne}>
                   {enLigne ? "Réessayer" : "Hors ligne"}
-                </button>
+                </Bouton>
               </EtatVide>
             </div>
           ) : (
@@ -1770,9 +1839,9 @@ export function AdminDashboard() {
       {espaces.erreur ? (
         <p className="notice warning" role="alert">
           {espaces.erreur}{" "}
-          <button className="text-button" type="button" disabled={rafraichit} onClick={rafraichir}>
+          <Bouton variante="text" desactive={rafraichit} onClick={rafraichir}>
             Réessayer
-          </button>
+          </Bouton>
         </p>
       ) : null}
 
@@ -1805,6 +1874,10 @@ export function AdminDashboard() {
         <PanneauOnglet id={onglet} occupe={rafraichit} onReessayer={() => void lire(["sites"])}>
           <PanneauSites
             sites={sites.lignes}
+            siteRechercheId={siteRechercheId}
+            onSiteRechercheOuvert={() => setSiteRechercheId(null)}
+            espaceRechercheId={espaceRechercheId}
+            onEspaceRechercheOuvert={() => setEspaceRechercheId(null)}
             pagination={sites.pagination}
             filtres={filtresSites}
             onFiltres={patcherSites}
@@ -1926,6 +1999,8 @@ export function AdminDashboard() {
             chargement={chargement}
             recherche={rechercheDemandes}
             onRecherche={setRechercheDemandes}
+            selectionRecherche={selectionDemandeRecherche}
+            onEffacerSelectionRecherche={() => setSelectionDemandeRecherche(null)}
             busy={busy}
             onStatutDevis={(devis, statut) =>
               ecrireSimple(

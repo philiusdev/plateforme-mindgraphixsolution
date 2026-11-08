@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { ChargementConsole } from "@/components/ui/chargement-console";
+import { Bouton, ChargementConsole } from "@/components/ui";
 
 import { AdminLoginSecurityForm } from "./admin-login-security-form";
 import { CodeSegmente } from "./admin/code-segmente";
@@ -212,12 +212,12 @@ export function AdminLoginForm() {
             Vérifier le code
           </button>
         </form>
-        <button
-          type="button"
-          className="text-button auth-login-restart"
+        <Bouton
+          variante="text"
+          className="auth-login-restart"
           onClick={() => { setEnvoye(false); setCode(""); setErreur(null); }}>
           Renvoyer un lien ou utiliser une autre adresse
-        </button>
+        </Bouton>
       </div>
     );
   }

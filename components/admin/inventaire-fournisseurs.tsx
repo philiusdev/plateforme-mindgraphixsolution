@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge } from "@/components/ui";
+import { Badge, Bouton, Drawer } from "@/components/ui";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
@@ -151,11 +151,12 @@ function dateHeureIso(value: string | null): string {
   return value ? datePoussee(value) : "Date inconnue";
 }
 
-export function ExplorateurDepotGitHub({ repository, compteId, onClose }: {
+export function ExplorateurDepotGitHub({ repository, compteId, onClose, afficherEntete = true }: {
   repository: string;
   /** Compte personnel qui porte le depot ; absent : jeton de la plateforme. */
   compteId?: string;
   onClose: () => void;
+  afficherEntete?: boolean;
 }) {
   const [detail, setDetail] = useState<DepotDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -200,21 +201,23 @@ export function ExplorateurDepotGitHub({ repository, compteId, onClose }: {
 
   return (
     <section className={styles.explorateurGitHub} aria-label={`Dépôt ${repository} dans le Centre de contrôle`}>
-      <header className={styles.historiqueEntete}>
-        <div>
-          <strong>{detail?.repository.full_name ?? repository}</strong>
-          {detail?.repository.description && <p className="muted">{detail.repository.description}</p>}
-          {detail && (
-            <p className="muted">
-              {detail.repository.visibility === "private" ? "Privé" : "Public"}
-              {" · Branche par défaut : "}{detail.repository.default_branch ?? "inconnue"}
-              {detail.repository.archived ? " · Dépôt archivé" : ""}
-              {" · Dernière activité : "}{dateHeureIso(detail.repository.pushed_at)}
-            </p>
-          )}
-        </div>
-        <button type="button" className="ui-bouton-fantome" onClick={onClose}>Fermer</button>
-      </header>
+      {afficherEntete && (
+        <header className={styles.historiqueEntete}>
+          <div>
+            <strong>{detail?.repository.full_name ?? repository}</strong>
+            {detail?.repository.description && <p className="muted">{detail.repository.description}</p>}
+            {detail && (
+              <p className="muted">
+                {detail.repository.visibility === "private" ? "Privé" : "Public"}
+                {" · Branche par défaut : "}{detail.repository.default_branch ?? "inconnue"}
+                {detail.repository.archived ? " · Dépôt archivé" : ""}
+                {" · Dernière activité : "}{dateHeureIso(detail.repository.pushed_at)}
+              </p>
+            )}
+          </div>
+          <button type="button" className="ui-bouton-fantome" onClick={onClose}>Fermer</button>
+        </header>
+      )}
       {loading && <p className="notice" role="status">Lecture du dépôt GitHub…</p>}
       {error && <p className="notice warning" role="alert">{error}</p>}
       {detail && (
@@ -364,10 +367,12 @@ export function HistoriqueDeploiementsVercel({
   projet,
   compteId,
   onClose,
+  afficherEntete = true,
 }: {
   projet: ProjetVercel;
   compteId?: string;
   onClose: () => void;
+  afficherEntete?: boolean;
 }) {
   const [deploiements, setDeploiements] = useState<DeploiementVercel[]>([]);
   const [loading, setLoading] = useState(true);
@@ -401,13 +406,15 @@ export function HistoriqueDeploiementsVercel({
 
   return (
     <div className={styles.historique} aria-label={`Déploiements Vercel de ${projet.name}`}>
-      <div className={styles.historiqueEntete}>
-        <div>
-          <strong>Déploiements · {projet.name}</strong>
-          <p className="muted">Les 20 déploiements les plus récents accessibles.</p>
+      {afficherEntete && (
+        <div className={styles.historiqueEntete}>
+          <div>
+            <strong>Déploiements · {projet.name}</strong>
+            <p className="muted">Les 20 déploiements les plus récents accessibles.</p>
+          </div>
+          <button type="button" className="ui-bouton-fantome" onClick={onClose}>Fermer</button>
         </div>
-        <button type="button" className="ui-bouton-fantome" onClick={onClose}>Fermer</button>
-      </div>
+      )}
       {loading && <p className="notice" role="status">Lecture des déploiements…</p>}
       {error && <p className="notice warning" role="alert">{error}</p>}
       {!loading && !error && deploiements.length === 0 && (
@@ -429,13 +436,19 @@ export function HistoriqueDeploiementsVercel({
                 <button
                   type="button"
                   className="ui-bouton-fantome"
-                  aria-expanded={deploiementLogs === deploiement.id}
-                  onClick={() => setDeploiementLogs((actuel) => actuel === deploiement.id ? null : deploiement.id)}>
-                  {deploiementLogs === deploiement.id ? "Masquer les logs" : "Voir les logs"}
+                  aria-haspopup="dialog"
+                  onClick={() => setDeploiementLogs(deploiement.id)}>
+                  Voir les logs
                 </button>
               </div>
               {deploiementLogs === deploiement.id && (
-                <JournauxDeploiementVercel projet={projet} deploiement={deploiement} compteId={compteId} />
+                <Drawer
+                  open
+                  title={`Logs · ${projet.name}`}
+                  description={`Déploiement ${deploiement.id} · ${deploiement.state}`}
+                  onClose={() => setDeploiementLogs(null)}>
+                  <JournauxDeploiementVercel projet={projet} deploiement={deploiement} compteId={compteId} />
+                </Drawer>
               )}
             </li>
           ))}
@@ -622,20 +635,26 @@ export function InventaireFournisseurs({
           </div>
         )}
         {depotOuvert && (
+          <Drawer
+            open
+            title={`Dépôt GitHub · ${depotOuvert}`}
+            description="Pull requests, issues, branches et commits."
+            onClose={() => setDepotOuvert(null)}>
           <ExplorateurDepotGitHub
             key={depotOuvert}
             repository={depotOuvert}
             onClose={() => setDepotOuvert(null)}
+            afficherEntete={false}
           />
+          </Drawer>
         )}
         {github.next && (
-          <button
-            type="button"
-            className="button-secondary"
-            disabled={github.loading}
+          <Bouton
+            variante="secondary"
+            desactive={github.loading}
             onClick={() => void chargerGithub(github.next!, true)}>
             {github.loading ? "Chargement…" : "Charger plus de dépôts"}
-          </button>
+          </Bouton>
         )}
       </PanneauConsole>
       )}
@@ -697,20 +716,26 @@ export function InventaireFournisseurs({
           </div>
         )}
         {vercel.next && (
-          <button
-            type="button"
-            className="button-secondary"
-            disabled={vercel.loading}
+          <Bouton
+            variante="secondary"
+            desactive={vercel.loading}
             onClick={() => void chargerVercel(vercel.next!, true)}>
             {vercel.loading ? "Chargement…" : "Charger plus de projets"}
-          </button>
+          </Bouton>
         )}
         {projetHistorique && (
+          <Drawer
+            open
+            title={`Déploiements · ${projetHistorique.name}`}
+            description="Historique et journaux des déploiements de ce projet."
+            onClose={() => setProjetHistorique(null)}>
           <HistoriqueDeploiementsVercel
             key={projetHistorique.id}
             projet={projetHistorique}
             onClose={() => setProjetHistorique(null)}
+            afficherEntete={false}
           />
+          </Drawer>
         )}
       </PanneauConsole>
       )}

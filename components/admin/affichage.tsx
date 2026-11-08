@@ -169,7 +169,7 @@ export function etatSiteBadge(site: Site) {
 export function etatEspaceBadge(statut: string) {
   return statut === "active"
     ? <Badge ton="vert">Actif</Badge>
-    : <Badge ton="orange">Clôturé · archivé</Badge>;
+    : <Badge ton="orange">Suspendu</Badge>;
 }
 
 /**

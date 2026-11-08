@@ -36,6 +36,8 @@ export { ToastProvider, useToast } from "./toast-provider";
 export { Drawer } from "./drawer";
 export { BoutonCopie } from "./bouton-copie";
 export { BoutonCopie as CopyButton } from "./bouton-copie";
+export { Bouton } from "./bouton";
+export type { ButtonHTMLAttributes } from "react";
 export { ImageLazy } from "./image-lazy";
 export { Champ } from "./champ";
 export { Champ as Field } from "./champ";

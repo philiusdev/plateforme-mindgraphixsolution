@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, Drawer, Pagination } from "@/components/ui";
+import { Badge, Bouton, Drawer, Pagination } from "@/components/ui";
 
 import type { Site } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
@@ -43,7 +43,7 @@ type IntegrationRow = {
   error: string | null;
 };
 
-type CibleLogs = { site: Site; deployment: Deployment };
+export type CibleLogs = { site: Site; deployment: Deployment };
 type LigneLogs = { type: string; created_at: number | null; text: string | null };
 
 function messageErreur(payload: unknown, fallback: string): string {
@@ -66,7 +66,7 @@ function dateLog(timestamp: number | null): { iso: string; heure: string } | nul
   };
 }
 
-function JournauxDeploiement({ cible, onClose }: { cible: CibleLogs; onClose: () => void }) {
+export function JournauxDeploiement({ cible, onClose }: { cible: CibleLogs; onClose: () => void }) {
   const [lignes, setLignes] = useState<LigneLogs[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -734,6 +734,7 @@ export function PanneauDeveloppement({
                             <button
                               className="ui-bouton-fantome"
                               type="button"
+                              aria-haspopup="dialog"
                               onClick={() => setCibleLogs({ site, deployment })}>
                               Lire les logs
                             </button>
@@ -745,13 +746,12 @@ export function PanneauDeveloppement({
                 </div>
               )}
               {rows.some((row) => row.integration?.vercel.pagination.next !== null && row.integration?.vercel.pagination.next !== undefined) && (
-                <button
-                  type="button"
-                  className="button-secondary"
-                  disabled={chargementAnciens}
+                <Bouton
+                  variante="secondary"
+                  desactive={chargementAnciens}
                   onClick={() => void chargerPlusDeploiements()}>
                   {chargementAnciens ? "Chargement de l’historique…" : "Charger plus de déploiements"}
-                </button>
+                </Bouton>
               )}
               {erreurAnciens && <p className="notice error" role="alert">{erreurAnciens}</p>}
               {erreursVercel.length > 0 && (
@@ -952,6 +952,7 @@ export function PanneauDeveloppement({
                         <button
                           className="ui-bouton-fantome"
                           type="button"
+                          aria-haspopup="dialog"
                           onClick={() => setCibleLogs({ site: detailRow.site, deployment: deploiement })}>
                           Lire les logs
                         </button>

@@ -2,6 +2,7 @@
 
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
+import { Bouton } from "@/components/ui";
 import { LIBELLES_ROLES } from "./affichage";
 import { EnTeteConsole, PanneauConsole } from "./console-ui";
 import type { Tab } from "./contrat";
@@ -312,14 +313,13 @@ export function GuideCentreControle({
       >
         <div className={styles.acces}>
           {sectionsDisponibles.map((destination) => (
-            <button
-              className="button-secondary"
-              type="button"
+            <Bouton
+              variante="secondary"
               key={destination.id}
               onClick={() => onNaviguer(destination.id)}
             >
               Ouvrir {destination.label}
-            </button>
+            </Bouton>
           ))}
         </div>
       </PanneauConsole>
@@ -342,13 +342,12 @@ export function GuideCentreControle({
               {rubrique.vigilance ? <p className={styles.vigilance}>{rubrique.vigilance}</p> : null}
               {estDisponible(rubrique.onglet) ? (
                 <p className={styles.acces}>
-                  <button
-                    className="button-secondary"
-                    type="button"
+                  <Bouton
+                    variante="secondary"
                     onClick={() => onNaviguer(rubrique.onglet)}
                   >
                     Ouvrir {rubrique.titre}
-                  </button>
+                  </Bouton>
                 </p>
               ) : null}
             </PanneauConsole>
