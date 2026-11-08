@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
-import { Badge, Bouton } from "@/components/ui";
+import { Badge, Bouton, Drawer } from "@/components/ui";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
@@ -498,6 +498,7 @@ function EditeurDepotCompte({
   const [branche, setBranche] = useState(() => brancheParDefaut(email));
   const [brancheValidee, setBrancheValidee] = useState(branche);
   const [pr, setPr] = useState<string | null>(null);
+  const [cloneInfo, setCloneInfo] = useState<string | null>(null);
   const adaptateur = useMemo(
     () => adaptateurDepot(compte, depot, brancheValidee, peutModifier),
     [brancheValidee, compte, depot, peutModifier],
@@ -527,19 +528,41 @@ function EditeurDepotCompte({
         adaptateur={adaptateur}
         demanderMessage
         onClose={onClose}
-        actions={peutModifier ? (
-          <form className={styles.branche} onSubmit={(event) => { event.preventDefault(); setBrancheValidee(branche.trim()); }}>
-            <input
-              aria-label="Branche de collaboration"
-              value={branche}
-              maxLength={200}
-              pattern="mgs/collaboration/[A-Za-z0-9._\-/]+"
-              onChange={(event) => setBranche(event.target.value)}
-            />
-            <button type="submit" className="ui-bouton-fantome" disabled={branche.trim() === brancheValidee}>Changer</button>
-            <button type="button" className="ui-bouton-fantome" onClick={() => void proposer()}>Proposer une pull request</button>
-          </form>
-        ) : null}
+        actions={
+          <>
+            <a href={`https://github.com/${depot}`} target="_blank" rel="noopener noreferrer">Ouvrir sur GitHub</a>
+            <button
+              type="button"
+              className="ui-bouton-fantome"
+              onClick={() => {
+                const commande = `gh repo clone ${depot}`;
+                if (!navigator.clipboard?.writeText) {
+                  setCloneInfo(`Copiez cette commande dans votre terminal local : ${commande}`);
+                  return;
+                }
+                void navigator.clipboard.writeText(commande).then(
+                  () => setCloneInfo("Commande copiée. Exécutez-la dans un terminal local connecté à GitHub CLI."),
+                  () => setCloneInfo(`Copiez cette commande dans votre terminal local : ${commande}`),
+                );
+              }}>
+              Cloner en local
+            </button>
+            {peutModifier ? (
+              <form className={styles.branche} onSubmit={(event) => { event.preventDefault(); setBrancheValidee(branche.trim()); }}>
+                <input
+                  aria-label="Branche de collaboration"
+                  value={branche}
+                  maxLength={200}
+                  pattern="mgs/collaboration/[A-Za-z0-9._\-/]+"
+                  onChange={(event) => setBranche(event.target.value)}
+                />
+                <button type="submit" className="ui-bouton-fantome" disabled={branche.trim() === brancheValidee}>Changer</button>
+                <button type="button" className="ui-bouton-fantome" onClick={() => void proposer()}>Proposer une pull request</button>
+              </form>
+            ) : null}
+            {cloneInfo ? <span className="muted" role="status">{cloneInfo}</span> : null}
+          </>
+        }
       />
       {pr && <p className="notice" role="status">{pr}</p>}
     </>
@@ -649,14 +672,12 @@ function RessourcesCompte({
                     <td>{dateCourte(depot.pushed_at)}</td>
                     <td>
                       <div className={styles.actionsLigne}>
-                        <button type="button" className="ui-bouton-fantome" onClick={() => { setEdite(null); setExplore(depot.full_name); }}>
-                          Explorer
+                        <button type="button" className="ui-bouton-fantome" onClick={() => { setExplore(null); setEdite(depot.full_name); }}>
+                          Explorer le code
                         </button>
-                        {!depot.archived && (
-                          <button type="button" className="ui-bouton-fantome" onClick={() => { setExplore(null); setEdite(depot.full_name); }}>
-                            {peutModifier ? "Modifier" : "Lire le code"}
-                          </button>
-                        )}
+                        <button type="button" className="ui-bouton-fantome" onClick={() => { setEdite(null); setExplore(depot.full_name); }}>
+                          Pull requests et activité
+                        </button>
                         {local && (
                           <button type="button" className="ui-bouton-fantome" onClick={() => onEditerLocal(local)}>
                             Éditer en local
@@ -707,17 +728,31 @@ function RessourcesCompte({
         </Bouton>
       )}
       {explore && (
-        <ExplorateurDepotGitHub key={explore} repository={explore} compteId={compte.id} onClose={() => setExplore(null)} />
+        <Drawer
+          open
+          title={`Dépôt GitHub · ${explore}`}
+          description="Pull requests, issues, branches et commits."
+          onClose={() => setExplore(null)}
+          size="wide">
+          <ExplorateurDepotGitHub key={explore} repository={explore} compteId={compte.id} onClose={() => setExplore(null)} afficherEntete={false} />
+        </Drawer>
       )}
       {edite && (
-        <EditeurDepotCompte
-          key={edite}
-          compte={compte}
-          depot={edite}
-          email={etat.email}
-          peutModifier={peutModifier}
+        <Drawer
+          open
+          title={`Code source · ${edite}`}
+          description="Explorateur des fichiers du dépôt GitHub. Les modifications restent sur une branche de collaboration."
           onClose={() => setEdite(null)}
-        />
+          size="full">
+          <EditeurDepotCompte
+            key={edite}
+            compte={compte}
+            depot={edite}
+            email={etat.email}
+            peutModifier={peutModifier && !depots.find((depot) => depot.full_name === edite)?.archived}
+            onClose={() => setEdite(null)}
+          />
+        </Drawer>
       )}
       {historique && (
         <HistoriqueDeploiementsVercel

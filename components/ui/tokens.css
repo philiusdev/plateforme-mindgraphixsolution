@@ -92,6 +92,14 @@
   box-shadow: var(--ombre-forte);
 }
 
+.ui-drawer[data-size="wide"] {
+  width: min(100%, 64rem);
+}
+
+.ui-drawer[data-size="full"] {
+  width: 100%;
+}
+
 .ui-drawer-header {
   position: sticky;
   top: 0;
