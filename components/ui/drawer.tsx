@@ -11,12 +11,14 @@ export function Drawer({
   description,
   onClose,
   children,
+  size = "default",
 }: {
   open: boolean;
   title: string;
   description?: string;
   onClose: () => void;
   children: ReactNode;
+  size?: "default" | "wide" | "full";
 }): ReactElement | null {
   const id = useId();
   const panel = useRef<HTMLElement>(null);
@@ -90,6 +92,7 @@ export function Drawer({
       <section
         ref={panel}
         className="ui-drawer"
+        data-size={size}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
