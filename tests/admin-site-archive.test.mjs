@@ -26,6 +26,7 @@ const affichage = readFileSync(new URL("../components/admin/affichage.tsx", impo
 const boundary = readFileSync(new URL("../components/admin/onglet-error-boundary.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
+const cockpitDesign = readFileSync(new URL("../app/cockpit-design.css", import.meta.url), "utf8");
 
 test("archiver puis restaurer conserve une transition reversible et idempotente", () => {
   const archive = transitionArchiveSite("archiver", null, "2026-10-30T12:00:00.000Z");
@@ -51,9 +52,10 @@ test("l'ecriture exige un site rattache au tenant joint et la permission sites.m
   assert.equal(sitePossedeEspace("tenant-a", "tenant-b"), false);
   assert.equal(sitePossedeEspace(null, "tenant-a"), false);
   assert.match(routeArchive, /requirePlatformPermission\(request, "sites\.manage"\)/);
-  assert.match(routeArchive, /tenant:tenants!inner\(id\)/);
+  assert.match(routeArchive, /tenant:tenants!inner\(id,status\)/);
   assert.match(routeArchive, /\.eq\("tenant_id", tenantId\)/);
   assert.match(routeArchive, /journaliserAction/);
+  assert.match(routeArchive, /action === "archiver" && site\.url && !projectId[\s\S]{0,250}status: 409/);
   assert.doesNotMatch(routeArchive, /\.delete\(/);
 });
 
@@ -135,9 +137,17 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   assert.match(dashboard, /else if \(liste === "sites"\) \{\s*\/\/ Un filtre peut être changé pendant la première lecture des sites\.[\s\S]{0,180}sections\.add\("sites"\)/);
   assert.match(panneauSites, /Rechercher un site/);
   assert.match(panneauSites, /onChangerArchive\(site, action\)/);
-  assert.match(panneauSites, /Restaurer le site/);
+  assert.match(panneauSites, /Réactiver le site/);
+  assert.match(panneauSites, /site\.archived_at && peutModifierSites/);
+  assert.match(panneauSites, /Protection Vercel enregistrée · URL à vérifier/);
   assert.match(panneauSites, /Archiver le site/);
   assert.match(panneauSites, /Sites archivés/);
+});
+
+test("les confirmations restent neutres et respectent le mouvement reduit", () => {
+  assert.match(cockpitDesign, /\.ui-voile \.ui-boite\s*\{[^}]*background: var\(--surface\)/);
+  assert.match(cockpitDesign, /\.ui-voile \.ui-boite::before\s*\{[^}]*content: none/);
+  assert.match(cockpitDesign, /prefers-reduced-motion: reduce\)\s*\{\s*\.ui-voile \.ui-boite\s*\{\s*animation: none/);
 });
 
 test("la date horodatée d'archivage utilise le formateur adapté", () => {

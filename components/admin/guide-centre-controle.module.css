@@ -68,7 +68,7 @@
 }
 
 .acces button {
-  min-height: 36px;
+  min-height: var(--ui-target);
 }
 
 .grilleParcours {

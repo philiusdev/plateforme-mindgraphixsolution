@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { libelleSupabase, tonSupabase } from "../components/admin/integrations.ts";
 
 const fiche = readFileSync(
   new URL("../components/admin/fiche-site.tsx", import.meta.url),
@@ -42,4 +43,27 @@ test("les types et traducteurs d'integration sont partages avec l'onglet develop
   assert.match(integrations, /export function libelleSupabase/);
   assert.match(styles, /\.integrations\s*\{/);
   assert.match(styles, /grid-template-columns: repeat\(auto-fit, minmax\(220px, 1fr\)\)/);
+});
+
+test("une integration Supabase absente est distincte d'une integration partielle", () => {
+  const nonConfigure = {
+    configured: false,
+    shared: false,
+    project: null,
+    latency_ms: null,
+    error: "Le projet Supabase partagé n’est pas configuré côté serveur.",
+    counts: null,
+  };
+  const partielle = { ...nonConfigure, configured: true };
+
+  assert.equal(libelleSupabase(nonConfigure, null), "Non configuré");
+  assert.equal(tonSupabase(nonConfigure, null), "neutre");
+  assert.equal(libelleSupabase(partielle, null), "Partiel");
+  assert.equal(tonSupabase(partielle, null), "orange");
+});
+
+test("la fiche site explique une adresse sans domaine et conserve le spinner d’actualisation", () => {
+  assert.match(fiche, /L’adresse publique ne permet pas d’identifier un domaine/);
+  assert.match(fiche, /Spinner taille=\{14\} libelle="Lecture des intégrations"/);
+  assert.match(fiche, /supabase\?\.error && supabase\.configured/);
 });

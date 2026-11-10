@@ -19,6 +19,7 @@ test("fragment d'onglet : un fragment absent ou inconnu ne choisit rien", () => 
   assert.equal(ongletDepuisFragment(""), null);
   assert.equal(ongletDepuisFragment("#"), null);
   assert.equal(ongletDepuisFragment("#n-importe-quoi"), null);
+  assert.equal(ongletDepuisFragment("#plateforme"), null);
   assert.equal(ongletDepuisFragment("#sites?page=2"), null);
 });
 

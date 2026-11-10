@@ -173,8 +173,15 @@ export function PlateformeAvancee() {
           <EtatVide titre="Aucun job en attente." />
         ) : (
           <table className="table-jobs">
+            <caption className="visually-hidden">Jobs en attente de la plateforme</caption>
             <thead>
-              <tr><th>ID</th><th>Type</th><th>Statut</th><th>Tentatives</th><th>Créé le</th></tr>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Type</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Tentatives</th>
+                <th scope="col">Créé le</th>
+              </tr>
             </thead>
             <tbody>
               {jobs.slice(0, 20).map((j) => (

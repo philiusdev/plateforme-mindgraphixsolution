@@ -1443,7 +1443,13 @@ export function AdminAgencyRequests() {
       titre="Demandes de prestation"
       description="File de traitement de l’agence, filtrée et paginée côté serveur."
       actions={
-        <Bouton variante="secondary" type="button" disabled={lectureInvalide} onClick={() => setRelance((actuel) => actuel + 1)}>
+        <Bouton
+          variante="secondary"
+          type="button"
+          chargement={lectureEnCours}
+          disabled={lectureInvalide}
+          onClick={() => setRelance((actuel) => actuel + 1)}
+        >
           {lectureEnCours ? "Lecture en cours…" : "Actualiser"}
         </Bouton>
       }

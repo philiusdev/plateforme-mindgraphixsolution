@@ -4,22 +4,66 @@
   --ui-space-3: 12px;
   --ui-space-4: 16px;
   --ui-space-5: 24px;
+  --ui-space-6: 32px;
+  --ui-space-7: 48px;
   --ui-radius: var(--rayon);
   --ui-radius-large: var(--rayon-lg);
   --ui-target: var(--cible-tactile);
   --ui-text-small: 12px;
-  --ui-text-heading: 18px;
-  --ui-text-kpi: 32px;
-  --ui-text-page-heading: clamp(1.4rem, 3vw, 2rem);
+  --ui-text-label: 13px;
+  --ui-text-body: 14px;
+  --ui-text-emphasis: 16px;
+  --ui-text-heading: 16px;
+  --ui-text-section-heading: 20px;
+  --ui-text-kpi: 24px;
+  --ui-text-page-heading: 24px;
   --ui-card-min-width: 15rem;
   --ui-card-min-height: 10rem;
+  --ui-menu-width: 20rem;
   --ui-drawer-width: 36rem;
   /* Voile : assombrit le contenu derriere le tiroir. En theme sombre, un
      voile clair eclairerait au lieu d'assombrir ; on part donc du noir. */
   --ui-overlay: var(--voile);
   --ui-focus-glow: color-mix(in srgb, var(--primary) 35%, transparent);
+  --ui-focus-ring: var(--focus);
   --ui-warning-surface: color-mix(in srgb, var(--warning) 10%, var(--surface));
   --ui-motion-fast: 160ms;
+}
+
+.ui-breadcrumb {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-label);
+}
+
+.ui-breadcrumb ol {
+  display: flex;
+  min-width: 0;
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.ui-breadcrumb li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ui-space-2);
+  white-space: nowrap;
+}
+
+.ui-breadcrumb li:last-child {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.ui-breadcrumb [aria-current="page"] {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 550;
+  text-overflow: ellipsis;
 }
 
 .ui-tabs-list {
@@ -69,7 +113,7 @@
 
 .ui-tabs-panel:focus-visible,
 .ui-drawer:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ui-focus-ring);
   outline-offset: 2px;
 }
 

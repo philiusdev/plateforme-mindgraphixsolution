@@ -128,9 +128,10 @@ test("les chargements de l’editeur ont un indicateur accessible et respectent 
   assert.match(editeur, /<ChargementConsole variante="mini" titre="Chargement" \/>/);
   assert.match(editeur, /<ChargementConsole\s+variante="ligne"/);
   assert.match(chargementConsole, /role="status"\s+aria-live="polite"/);
-  assert.match(stylesGlobaux, /\.ui-chargement-orbite\s*\{[^}]*animation:\s*ui-chargement-rotation/s);
-  assert.match(stylesGlobaux, /@keyframes ui-chargement-rotation\s*\{/);
-  assert.match(stylesGlobaux, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ui-chargement-orbite,[\s\S]*?animation:\s*none/s);
+  assert.match(chargementConsole, /className="ui-spinner ui-spinner--console" aria-hidden="true"/);
+  assert.match(stylesGlobaux, /\.ui-spinner\s*\{[^}]*animation:\s*ui-spinner-rotation/s);
+  assert.match(stylesGlobaux, /@keyframes ui-spinner-rotation\s*\{/);
+  assert.match(stylesGlobaux, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ui-spinner,[\s\S]*?animation:\s*none/s);
 });
 
 test("l'editeur permet de rechercher et remplacer dans un fichier", () => {
@@ -419,7 +420,8 @@ test("un chargement de fichier annule ne peut pas contaminer la branche suivante
 });
 
 test("l’editeur conserve plusieurs brouillons et les enregistre en commit atomique", () => {
-  assert.match(editeur, /role="tablist" aria-label="Fichiers ouverts"/);
+  assert.match(editeur, /role="group" aria-label="Fichiers ouverts"/);
+  assert.match(editeur, /aria-pressed={onglet\.path === ongletActif}/);
   assert.match(editeur, /Ctrl<\/kbd>\+<kbd>Maj<\/kbd>\+<kbd>S/);
   assert.match(editeur, /action: "commit_files"/);
   assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 5/);

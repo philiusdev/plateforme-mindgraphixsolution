@@ -11,17 +11,9 @@ import {
 
 import styles from "./reauthentification.module.css";
 import { CodeSegmente } from "./code-segmente";
-import { SecurityMatrix } from "./security-matrix";
 
 /**
- * Code de sécurité ou confirmation renforcée demandés par les routes mutantes.
- *
- * ---------------------------------------------------------------------------
- * LE PROBLEME QUE CE DIALOGUE RESOUT
- * ---------------------------------------------------------------------------
- * Les opérations courantes demandent le code personnel. Le serveur demande
- * aussi un nouveau code e-mail pour les opérations critiques, puis le rejeu
- * réclame le code personnel. Le code e-mail reste valable cinq minutes.
+ * Code personnel des actions courantes et TOTP des actions sensibles.
  *
  * ---------------------------------------------------------------------------
  * POURQUOI UN DEMANDEUR DE MODULE, ET NON UN CONTEXTE REACT
@@ -49,6 +41,70 @@ let demandeurPhraseActif: ((mode: ModePhrase) => Promise<ResultatPhrase>) | null
 const suivreHydratation = () => () => {};
 const hydratationCoteClient = () => true;
 const hydratationCoteServeur = () => false;
+let origineFocusDialogue: HTMLElement | null = null;
+
+const SELECTEUR_FOCUS = [
+  "a[href]",
+  "button:not(:disabled)",
+  "input:not(:disabled)",
+  "select:not(:disabled)",
+  "textarea:not(:disabled)",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+function elementsFocusables(dialogue: HTMLElement): HTMLElement[] {
+  return Array.from(dialogue.querySelectorAll<HTMLElement>(SELECTEUR_FOCUS)).filter(
+    (element) => element.tabIndex >= 0
+      && !element.closest('[aria-hidden="true"]')
+      && element.getClientRects().length > 0,
+  );
+}
+
+function capturerFocusDeclencheur() {
+  if (typeof document === "undefined") return;
+  const actif = document.activeElement;
+  if (
+    !(actif instanceof HTMLElement)
+    || actif === document.body
+    || actif.closest("[data-admin-step-up-dialog]")
+  ) {
+    return;
+  }
+  origineFocusDialogue = actif;
+}
+
+function restituerFocusDeclencheur() {
+  if (typeof window === "undefined") return;
+  window.requestAnimationFrame(() => {
+    if (document.querySelector("[data-admin-step-up-dialog]")) return;
+    const origine = origineFocusDialogue;
+    origineFocusDialogue = null;
+    if (origine?.isConnected) origine.focus();
+  });
+}
+
+function piegerTabulation(dialogue: HTMLElement, evenement: KeyboardEvent) {
+  if (evenement.key !== "Tab") return;
+  const elements = elementsFocusables(dialogue);
+  if (elements.length === 0) {
+    evenement.preventDefault();
+    dialogue.focus();
+    return;
+  }
+  const premier = elements[0];
+  const dernier = elements[elements.length - 1];
+  const actif = document.activeElement;
+  if (!dialogue.contains(actif)) {
+    evenement.preventDefault();
+    (evenement.shiftKey ? dernier : premier).focus();
+  } else if (evenement.shiftKey && actif === premier) {
+    evenement.preventDefault();
+    dernier.focus();
+  } else if (!evenement.shiftKey && actif === dernier) {
+    evenement.preventDefault();
+    premier.focus();
+  }
+}
 
 export async function demanderModificationPhraseSecurite(): Promise<ResultatPhrase> {
   return demandeurPhraseActif ? demandeurPhraseActif("modifier") : null;
@@ -145,80 +201,46 @@ export async function fetchAvecReauthentification(
   return reponse ?? fetch(entree, { ...init, headers });
 }
 
-type Phase = "envoi" | "saisie" | "verification";
+type Phase = "saisie" | "verification";
 
 /** Dialogue monte une seule fois dans le centre de controle. */
-export function DialogueReauthentification({ email }: { email: string }) {
+export function DialogueReauthentification() {
   const portailDisponible = useSyncExternalStore(
     suivreHydratation,
     hydratationCoteClient,
     hydratationCoteServeur,
   );
   const [ouvert, setOuvert] = useState(false);
-  const [phase, setPhase] = useState<Phase>("envoi");
+  const [phase, setPhase] = useState<Phase>("saisie");
   const [code, setCode] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
   const resolveur = useRef<Resolveur | null>(null);
+  const dialogueRef = useRef<HTMLDivElement>(null);
   const champCode = useRef<HTMLInputElement>(null);
 
   const fermer = useCallback((confirme: boolean) => {
     setOuvert(false);
     setCode("");
     setErreur(null);
-    setInfo(null);
+    restituerFocusDeclencheur();
     const resoudre = resolveur.current;
     resolveur.current = null;
     resoudre?.(confirme);
   }, []);
-
-  const envoyerCode = useCallback(async () => {
-    if (!email) {
-      setErreur("Votre adresse de session est indisponible. Reconnectez-vous.");
-      setPhase("saisie");
-      return;
-    }
-    setPhase("envoi");
-    setErreur(null);
-    setInfo(null);
-    try {
-      const reponse = await fetch("/api/admin/connexion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
-      if (!reponse.ok) {
-        setErreur(
-          corps && typeof corps.error === "string"
-            ? corps.error
-            : "Le code de confirmation n’a pas pu être envoyé.",
-        );
-        setPhase("saisie");
-        return;
-      }
-      setPhase("saisie");
-      setInfo(`Un code à 8 chiffres vient d’être envoyé à ${email}.`);
-    } catch {
-      setErreur("Envoi impossible. Vérifiez votre connexion puis réessayez.");
-      setPhase("saisie");
-    }
-  }, [email]);
 
   const demander = useCallback(() => {
     // Une demande qui remplace une autre ne doit pas laisser la premiere
     // suspendue : elle est traitee comme une annulation.
     resolveur.current?.(false);
     return new Promise<boolean>((resoudre) => {
+      capturerFocusDeclencheur();
       resolveur.current = resoudre;
       setOuvert(true);
       setCode("");
       setErreur(null);
-      setInfo(null);
-      setPhase("envoi");
-      void envoyerCode();
+      setPhase("saisie");
     });
-  }, [envoyerCode]);
+  }, []);
 
   useEffect(() => {
     demandeurActif = demander;
@@ -238,6 +260,17 @@ export function DialogueReauthentification({ email }: { email: string }) {
 
   useEffect(() => {
     if (!ouvert) return;
+    const dialogue = dialogueRef.current;
+    if (!dialogue) return;
+    const elements = elementsFocusables(dialogue);
+    (champCode.current ?? elements[0] ?? dialogue).focus();
+    const surTabulation = (evenement: KeyboardEvent) => piegerTabulation(dialogue, evenement);
+    document.addEventListener("keydown", surTabulation);
+    return () => document.removeEventListener("keydown", surTabulation);
+  }, [ouvert]);
+
+  useEffect(() => {
+    if (!ouvert) return;
     const surTouche = (evenement: KeyboardEvent) => {
       if (evenement.key !== "Escape") return;
       evenement.preventDefault();
@@ -248,14 +281,14 @@ export function DialogueReauthentification({ email }: { email: string }) {
   }, [ouvert, fermer]);
 
   const verifier = useCallback(async (valeur: string) => {
-    if (valeur.length !== 8 || phase === "verification") return;
+    if (valeur.length !== 6 || phase === "verification") return;
     setPhase("verification");
     setErreur(null);
     try {
-      const reponse = await fetch("/api/admin/session", {
+      const reponse = await fetch("/api/admin/authenticator", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, token: valeur, step_up: true }),
+        body: JSON.stringify({ action: "verify", code: valeur }),
       });
       const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
       if (!reponse.ok) {
@@ -273,74 +306,74 @@ export function DialogueReauthentification({ email }: { email: string }) {
       setErreur("Vérification impossible. Vérifiez votre connexion puis réessayez.");
       setPhase("saisie");
     }
-  }, [email, fermer, phase]);
+  }, [fermer, phase]);
 
   if (!ouvert || !portailDisponible) return null;
 
   return createPortal(
-    <div className={styles.overlay} data-mode="email" role="dialog" aria-modal="true" aria-labelledby="reauthentification-titre">
+    <div
+      ref={dialogueRef}
+      className={styles.overlay}
+      data-admin-step-up-dialog
+      data-mode="saisir"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reauthentification-titre"
+      tabIndex={-1}>
       <form
-        className={`${styles.boite} auth-login-step auth-login-step--email-code`}
-        data-mode="email"
+        className={`${styles.boite} auth-login-step auth-login-step--security auth-login-dialog`}
+        data-mode="saisir"
         onSubmit={(evenement) => {
           evenement.preventDefault();
           void verifier(code);
         }}
       >
-        <div className="auth-login-email-header">
+        <div className="auth-login-step-header auth-login-step-header--security">
           <span className="auth-login-email-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
-              <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
-              <path d="m4.5 7 7.5 6 7.5-6" />
+              <rect x="5" y="10" width="14" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
             </svg>
           </span>
           <span className="auth-login-header-copy">
-            <span className="auth-login-code-kicker">ÉTAPE 1 · E-MAIL</span>
-            <h2 id="reauthentification-titre" className="auth-login-step-title">Confirmez votre identité</h2>
-          </span>
-          <span className="auth-login-step-progress" aria-label="Étape 1 sur 2">
-            <i data-active="true" />
-            <i />
+            <span className="auth-login-code-kicker">CODE TOTP · ACTION SENSIBLE</span>
+            <h2 id="reauthentification-titre" className="auth-login-step-title">Confirmez l’action</h2>
           </span>
         </div>
         <p className={`${styles.texte} auth-login-message`}>
-          Cette action critique demande une nouvelle confirmation. Saisissez le code envoyé à{" "}
-          <strong>{email || "votre adresse"}</strong>.
+          Saisissez le code à six chiffres affiché par votre application d’authentification.
         </p>
-        {info && !erreur && <p className={styles.info} role="status">{info}</p>}
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         <div className="auth-login-code-form">
           <div className="auth-login-code-field">
             <span className="auth-login-code-count" aria-live="polite">
-              {code.length}<span>/8</span>
+              {code.length}<span>/6</span>
             </span>
             <CodeSegmente
+              longueur={6}
               valeur={code}
               onChange={setCode}
               onComplete={(valeur) => void verifier(valeur)}
-              legende="Code reçu par e-mail"
-              label="Saisissez le code à huit chiffres reçu par e-mail"
+              legende="Code de l’application"
+              label="Saisissez le code à six chiffres de votre application d’authentification"
               aideId="reauthentification-code-aide"
               numerique
               masque
               inputRef={champCode}
               autoComplete="one-time-code"
-              desactive={phase === "envoi" || phase === "verification"}
+              desactive={phase === "verification"}
             />
           </div>
           <div className={styles.actions}>
-            <button className={styles.confirmer} type="submit" disabled={code.length !== 8 || phase === "envoi" || phase === "verification"}>
-              {phase === "envoi" ? "Envoi du code…" : phase === "verification" ? "Vérification…" : "Vérifier le code"}
+            <button className="button-primary auth-login-submit" type="submit" disabled={code.length !== 6 || phase === "verification"}>
+              {phase === "verification" ? "Vérification…" : "Confirmer l’action"}
             </button>
             <button type="button" className="button-secondary" onClick={() => fermer(false)}>
               Annuler
             </button>
-            <button type="button" className="text-button auth-login-restart" onClick={() => void envoyerCode()} disabled={phase === "envoi"}>
-              Renvoyer le code
-            </button>
           </div>
         </div>
-        <p className={styles.note}>Après cette vérification, votre code personnel sera demandé. La confirmation e-mail reste valable cinq minutes.</p>
+        <p className={styles.note}>Le code change environ toutes les 30 secondes et reste valable cinq minutes pour cette confirmation.</p>
       </form>
     </div>,
     document.body,
@@ -361,6 +394,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   const [codeVisible, setCodeVisible] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const resolveur = useRef<ResolveurPhrase | null>(null);
+  const dialogueRef = useRef<HTMLDivElement>(null);
   const champPrincipal = useRef<HTMLInputElement>(null);
 
   const fermer = useCallback((resultat: ResultatPhrase) => {
@@ -370,6 +404,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
     setConfirmation("");
     setCodeVisible(false);
     setErreur(null);
+    restituerFocusDeclencheur();
     const resoudre = resolveur.current;
     resolveur.current = null;
     resoudre?.(resultat);
@@ -378,6 +413,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   const demander = useCallback((nouveauMode: ModePhrase) => {
     resolveur.current?.(null);
     return new Promise<ResultatPhrase>((resoudre) => {
+      capturerFocusDeclencheur();
       resolveur.current = resoudre;
       setPhrase("");
       setAnciennePhrase("");
@@ -406,6 +442,17 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
 
   useEffect(() => {
     if (!mode) return;
+    const dialogue = dialogueRef.current;
+    if (!dialogue) return;
+    const elements = elementsFocusables(dialogue);
+    (champPrincipal.current ?? elements[0] ?? dialogue).focus();
+    const surTabulation = (evenement: KeyboardEvent) => piegerTabulation(dialogue, evenement);
+    document.addEventListener("keydown", surTabulation);
+    return () => document.removeEventListener("keydown", surTabulation);
+  }, [mode]);
+
+  useEffect(() => {
+    if (!mode) return;
     const surTouche = (evenement: KeyboardEvent) => {
       if (evenement.key === "Escape") {
         evenement.preventDefault();
@@ -423,8 +470,15 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   const phraseNormalisee = phrase.normalize("NFKC").trim();
 
   return createPortal(
-    <div className={styles.overlay} data-mode={mode} role="dialog" aria-modal="true" aria-labelledby="phrase-securite-titre">
-      {mode === "saisir" && <SecurityMatrix inline />}
+    <div
+      ref={dialogueRef}
+      className={styles.overlay}
+      data-admin-step-up-dialog
+      data-mode={mode}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="phrase-securite-titre"
+      tabIndex={-1}>
       <form
         className={`${styles.boite}${mode === "saisir" ? " auth-login-step auth-login-step--security auth-login-dialog" : ""}`}
         data-mode={mode}
@@ -432,7 +486,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           evenement.preventDefault();
           if (mode === "saisir") {
             if (!/^[\x21-\x7e]{8}$/.test(phrase)) {
-              setErreur("Saisissez les 8 caractères de votre code personnel. Le code maître est réservé aux actions critiques confirmées par e-mail.");
+              setErreur("Saisissez les 8 caractères de votre code personnel.");
               return;
             }
             fermer(phrase);
@@ -461,8 +515,8 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               </svg>
             </span>
             <span className="auth-login-header-copy">
-              <span className="auth-login-code-kicker">ÉTAPE 2 · AUTHENTIFICATEUR</span>
-              <h2 id="phrase-securite-titre" className="auth-login-step-title">Code confidentiel</h2>
+              <span className="auth-login-code-kicker">ÉTAPE 2 · CODE PERSONNEL</span>
+              <h2 id="phrase-securite-titre" className="auth-login-step-title">Code personnel</h2>
             </span>
             <span className="auth-login-step-progress" aria-label="Étape 2 sur 2">
               <i />
@@ -487,9 +541,9 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               ? "Après vérification d’un nouveau code reçu par e-mail, choisissez un nouveau code personnel de 8 caractères."
               : mode === "creer"
               ? ownerAccount
-                ? "Ce code maître de 8 caractères sera accepté pour les actions sensibles de tous les administrateurs, en plus de leur code personnel. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
-                : "Ce code personnel de 8 caractères protège les actions sensibles. Le code maître de Philippe est aussi accepté. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
-              : "Saisissez votre code personnel de 8 caractères. Le code maître de Philippe est accepté uniquement après confirmation par e-mail pour une action critique."}
+                ? "Ce code personnel de 8 caractères protège les actions courantes de votre compte. Les actions critiques utilisent votre application TOTP. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
+                : "Ce code personnel de 8 caractères protège les actions courantes. Les actions critiques utilisent votre application TOTP. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
+              : "Saisissez votre code personnel de 8 caractères pour confirmer les actions courantes."}
         </p>}
         <div className={`${styles.ecranSecurite}${mode === "saisir" ? " auth-login-terminal" : ""}`}>
           <div className={styles.ecranEntete}>
@@ -551,7 +605,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         {mode === "saisir" && (
           <p className={`${styles.noteSecurite} auth-login-note`}>
-            Ce code personnel confirme votre identité pour cette action sensible.
+            Ce code personnel protège les actions courantes. Les actions sensibles demandent le code TOTP.
           </p>
         )}
         <div className={styles.actions}>

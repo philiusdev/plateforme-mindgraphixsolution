@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 
   // ETag global basé sur la dernière modification de toutes les tables concernées.
   const [agence, prestations, offres, abonnement, demandes] = await Promise.all([
-    entites.includes("agence") ? lireAgenceDepuis(supabase, auth.tenantId, depuis) : { etag: null, donnees: null },
+    entites.includes("agence") ? lireAgenceDepuis(supabase) : { etag: null, donnees: null },
     entites.includes("prestations") ? lirePrestationsDepuis(supabase, auth.tenantId, depuis) : { etag: null, donnees: null },
     entites.includes("offres") ? lireOffresDepuis(supabase, auth.tenantId, depuis) : { etag: null, donnees: null },
     entites.includes("abonnement") ? lireAbonnementDepuis(supabase, auth.tenantId, depuis) : { etag: null, donnees: null },
@@ -72,11 +72,11 @@ export async function GET(request: Request) {
  * Lectures incrémentales                                                   *
  * ------------------------------------------------------------------------ */
 
-async function lireAgenceDepuis(supabase: any, tenantId: string, depuis: Date | null) {
+async function lireAgenceDepuis(supabase: any) {
   const { data, error } = await supabase
-    .from("agence_settings")
+    .from("agency_settings")
     .select("*")
-    .eq("tenant_id", tenantId)
+    .eq("id", true)
     .maybeSingle();
   if (error) return { etag: null, donnees: null };
   return { etag: data?.updated_at ?? null, donnees: data ?? null };

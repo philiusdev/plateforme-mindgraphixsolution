@@ -1,8 +1,6 @@
 /* ==========================================================================
-   Vue d'ensemble — le poste de pilotage de la console.
-   Un hero qui donne l'etat de la plateforme, une rangee d'indicateurs, puis
-   deux colonnes de travail : les priorites et le journal. Les acces rapides
-   restent en pleine largeur, suivis du diagnostic de sante.
+   Vue d'ensemble — titre et action, indicateurs, priorites et acces rapides,
+   avec le journal dans la colonne voisine.
    ========================================================================== */
 
 .accueil {
@@ -12,34 +10,12 @@
 /* ---------- Hero d'etat ---------- */
 
 .hero {
-  position: relative;
   display: grid;
-  gap: 18px;
-  overflow: hidden;
-  padding: 22px 24px 0;
-  border: 1px solid var(--carte-border);
+  gap: 12px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
   border-radius: var(--carte-rayon);
-  background:
-    radial-gradient(680px 240px at 8% -45%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 72%),
-    linear-gradient(180deg, color-mix(in srgb, var(--carte) 96%, var(--primary) 4%), var(--carte));
-  box-shadow: var(--carte-ombre);
-}
-
-.hero::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: linear-gradient(90deg, var(--primary), transparent 64%);
-  content: "";
-  opacity: 0.9;
-}
-
-.hero[data-etat="attention"]::before {
-  background: linear-gradient(90deg, var(--warning), var(--primary) 42%, transparent 72%);
-}
-
-.hero[data-etat="inconnu"]::before {
-  background: linear-gradient(90deg, var(--line-fort), transparent 64%);
+  background: var(--carte);
 }
 
 .heroContenu {
@@ -56,43 +32,13 @@
   min-width: 0;
 }
 
-.heroSurtitre {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.heroSignal {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 14%, transparent);
-}
-
-.heroSignal[data-etat="attention"] {
-  background: var(--warning);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 16%, transparent);
-}
-
-.heroSignal[data-etat="inconnu"] {
-  background: var(--muted);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 14%, transparent);
-}
-
 .heroTitre h2 {
   margin: 0;
   color: var(--ink);
-  font-size: clamp(30px, 3.1vw, 40px);
-  font-weight: 650;
-  line-height: 1.02;
-  letter-spacing: -0.045em;
+  font-size: clamp(26px, 2.4vw, 32px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
 }
 
 .heroTitre p {
@@ -110,52 +56,27 @@
 }
 
 .heroActions > button {
-  min-width: 146px;
-}
-
-.heroMesures {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 8px 24px;
-  margin: 2px -24px 0;
-  padding: 14px 24px;
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-2) 42%, transparent);
-}
-
-.heroMesures > div {
-  display: grid;
-  flex: 1 1 150px;
-  gap: 3px;
   min-width: 0;
-  padding-block: 2px;
-}
-
-.heroMesures dt {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.heroMesures dd {
-  margin: 0;
-  color: var(--ink);
-  font-size: 13.5px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 /* ---------- Colonnes de travail ---------- */
 
 .grillePrincipale {
   display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
-  gap: 18px;
+  gap: 16px;
+  min-width: 0;
+}
+
+.grillePrincipale[data-journal="masque"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.colonnePrincipale {
+  display: grid;
+  align-content: start;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -166,10 +87,10 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--carte-rayon);
   background: var(--carte);
-  box-shadow: var(--carte-ombre);
+  box-shadow: none;
 }
 
 .entetePanneau {
@@ -179,7 +100,7 @@
   gap: 14px;
   padding: 18px 20px 16px;
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 44%, transparent), transparent);
+  background: transparent;
 }
 
 .titrePanneau {
@@ -190,10 +111,8 @@
 
 .surtitrePanneau {
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .titrePanneau h3 {
@@ -248,7 +167,6 @@
   gap: 12px;
   padding: 14px 20px;
   border-bottom: 1px solid var(--line);
-  transition: background var(--ui-motion-fast, 150ms) ease;
 }
 
 .priorite:last-child {
@@ -256,16 +174,16 @@
 }
 
 .priorite:hover {
-  background: color-mix(in srgb, var(--surface-2) 52%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 6%, transparent), color-mix(in srgb, var(--surface-2) 52%, transparent));
 }
 
 .priorite[data-ton="rouge"] {
-  background: color-mix(in srgb, var(--danger) 4%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 8%, transparent), transparent 40%);
   box-shadow: inset 2px 0 var(--danger);
 }
 
 .priorite[data-ton="orange"] {
-  background: color-mix(in srgb, var(--warning) 4%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--warning) 8%, transparent), transparent 40%);
   box-shadow: inset 2px 0 var(--warning);
 }
 
@@ -404,8 +322,6 @@
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color var(--ui-motion-fast, 150ms) ease, background var(--ui-motion-fast, 150ms) ease,
-    color var(--ui-motion-fast, 150ms) ease;
 }
 
 .boutonLigne:hover:not(:disabled) {
@@ -429,9 +345,9 @@
 
 .grilleRaccourcis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 10px;
-  padding: 16px 20px 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+  padding: 12px 16px 16px;
 }
 
 .raccourci {
@@ -443,18 +359,15 @@
   padding: 12px 13px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--surface-2) 42%, var(--carte));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 72%, var(--carte)), var(--surface-2));
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--ui-motion-fast, 150ms) ease, background var(--ui-motion-fast, 150ms) ease,
-    transform var(--ui-motion-fast, 150ms) ease;
 }
 
 .raccourci:hover {
   border-color: color-mix(in srgb, var(--primary) 34%, var(--line));
-  background: color-mix(in srgb, var(--primary) 7%, var(--surface-2));
-  transform: translateX(2px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 9%, var(--surface-2)), var(--surface-2));
 }
 
 .iconeRaccourci {
@@ -467,7 +380,6 @@
   border-radius: 10px;
   background: var(--surface);
   color: var(--ink-doux);
-  transition: color var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease;
 }
 
 .raccourci:hover .iconeRaccourci {
@@ -503,12 +415,10 @@
   color: var(--muted);
   font-size: 15px;
   line-height: 1;
-  transition: color var(--ui-motion-fast, 150ms) ease, transform var(--ui-motion-fast, 150ms) ease;
 }
 
 .raccourci:hover .chevronRaccourci {
   color: var(--primary);
-  transform: translateX(2px);
 }
 
 /* ---------- Responsive ---------- */
@@ -528,13 +438,6 @@
     padding: 18px 16px;
   }
 
-  /* Les trois releves du hero repetent ce que la rangee d'indicateurs et la
-     barre de synchronisation disent deja. Sur un ecran etroit, ils poussaient
-     les KPI hors du premier ecran : on les reserve au format large. */
-  .heroMesures {
-    display: none;
-  }
-
   .entetePanneau,
   .corpsPanneau {
     padding-inline: 16px;
@@ -548,9 +451,6 @@
     padding-inline: 16px;
   }
 
-  .grilleRaccourcis {
-    padding: 14px 16px 16px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -597,9 +497,5 @@
   .priorite > .boutonLigne {
     grid-column: 2;
     justify-self: start;
-  }
-
-  .grilleRaccourcis {
-    grid-template-columns: 1fr;
   }
 }

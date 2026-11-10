@@ -4,18 +4,15 @@ import { useState } from "react";
 
 import styles from "./admin/reauthentification.module.css";
 import { CodeSegmente } from "./admin/code-segmente";
-import { SecurityMatrix } from "./admin/security-matrix";
 import { Bouton, ChargementConsole } from "@/components/ui";
 
 export function AdminLoginSecurityForm({
   onSuccess,
   setupRequired = false,
-  afficherMatrice = true,
   modeConnexion = false,
 }: {
   onSuccess: () => void;
   setupRequired?: boolean;
-  afficherMatrice?: boolean;
   modeConnexion?: boolean;
 }) {
   const [phrase, setPhrase] = useState("");
@@ -76,7 +73,6 @@ export function AdminLoginSecurityForm({
   if (occupe) {
     return (
       <div className="auth-security-form">
-        {afficherMatrice && <SecurityMatrix />}
         <ChargementConsole
           variante="compact"
           titre={setupRequired ? "Enregistrement de votre code" : "Vérification de votre accès"}
@@ -96,7 +92,6 @@ export function AdminLoginSecurityForm({
     <form
       className={`stack auth-security-form${modeConnexion ? " auth-login-step auth-login-step--security" : ""}`}
       onSubmit={verifier}>
-      {afficherMatrice && <SecurityMatrix />}
       {!modeConnexion && (
         <p className={styles.instruction}>
           Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
@@ -111,8 +106,8 @@ export function AdminLoginSecurityForm({
             </svg>
           </span>
           <span className="auth-login-header-copy">
-            <span className="auth-login-code-kicker">ÉTAPE 2 · AUTHENTIFICATEUR</span>
-            <strong className="auth-login-step-title">Code confidentiel</strong>
+            <span className="auth-login-code-kicker">ÉTAPE 2 · CODE PERSONNEL</span>
+            <strong className="auth-login-step-title">Code personnel</strong>
           </span>
           <span className="auth-login-step-progress" aria-label="Étape 2 sur 2">
             <i />

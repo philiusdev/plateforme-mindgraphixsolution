@@ -19,6 +19,20 @@ test("le centre de contrôle utilise le diagnostic universel, filtre et actualis
   assert.doesNotMatch(dashboard, /royal-shop\/readiness|Royal Shop/);
 });
 
+test("un échec de sonde reste visible avec les données précédentes et propose une reprise", async () => {
+  const dashboard = await readFile(
+    new URL("../components/admin/sante-plateforme.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(dashboard, /\{erreur && \(/);
+  assert.doesNotMatch(dashboard, /\{erreur && !sante/);
+  assert.match(dashboard, /La dernière mesure réussie reste affichée\./);
+  assert.match(dashboard, /Réessayer la sonde/);
+  assert.match(dashboard, /Les résultats précédents restent affichés\./);
+  assert.match(dashboard, /Réessayer les diagnostics/);
+});
+
 test("la route de santé accepte un recontrôle unitaire avec un identifiant borné", async () => {
   const route = await readFile(
     new URL("../app/api/admin/sites/readiness/route.ts", import.meta.url),

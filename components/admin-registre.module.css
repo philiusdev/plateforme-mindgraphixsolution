@@ -56,7 +56,7 @@
 .champFiltre input,
 .champFiltre select {
   width: 100%;
-  min-height: 38px;
+  min-height: var(--ui-target);
   padding: 7px 10px;
   border: 1px solid var(--line-fort);
   border-radius: var(--rayon);
@@ -96,7 +96,7 @@
   color: var(--danger);
 }
 
-.fermerAlerte {
+.actionAlerte {
   align-self: center;
   padding: 5px 10px;
   border: 1px solid var(--line-fort);
@@ -109,7 +109,7 @@
   transition: border-color var(--transition) var(--ease);
 }
 
-.fermerAlerte:hover {
+.actionAlerte:hover {
   border-color: var(--danger);
 }
 
@@ -172,6 +172,7 @@
 .champ input,
 .champ select {
   width: 100%;
+  min-height: var(--ui-target);
   min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--line-fort);
@@ -324,7 +325,7 @@
     grid-template-columns: 1fr;
   }
 
-  .fermerAlerte {
+  .actionAlerte {
     justify-self: start;
   }
 

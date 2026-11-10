@@ -1986,7 +1986,7 @@ export function EditeurCode({
           />
 
           <section className={styles.editeur} aria-label="Éditeur de fichier">
-            <div className={styles.onglets} role="tablist" aria-label="Fichiers ouverts">
+            <div className={styles.onglets} role="group" aria-label="Fichiers ouverts">
               {onglets.map((onglet) => {
                 const sale = onglet.nouveau || onglet.content !== onglet.originalContent;
                 return (
@@ -1996,8 +1996,7 @@ export function EditeurCode({
                     key={onglet.path}>
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={onglet.path === ongletActif}
+                      aria-pressed={onglet.path === ongletActif}
                       onClick={() => setOngletActif(onglet.path)}
                       title={onglet.path}>
                       {sale && <span className={styles.indicateurModifie} aria-label="Modifications non enregistrées">●</span>}
@@ -2232,27 +2231,24 @@ export function EditeurCode({
                 onKeyDown={ajusterPanneau}
               />
               <aside className={styles.panneauLateral} aria-label="Panneau latéral de l’éditeur">
-                <div className={styles.panneauOnglets} role="tablist" aria-label="Sections du panneau latéral">
+                <div className={styles.panneauOnglets} role="group" aria-label="Sections du panneau latéral">
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={ongletPanneau === "assistant"}
+                    aria-pressed={ongletPanneau === "assistant"}
                     data-actif={ongletPanneau === "assistant" ? "true" : undefined}
                     onClick={() => setOngletPanneau("assistant")}>
                     Assistant
                   </button>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={ongletPanneau === "github"}
+                    aria-pressed={ongletPanneau === "github"}
                     data-actif={ongletPanneau === "github" ? "true" : undefined}
                     onClick={() => setOngletPanneau("github")}>
                     Pull requests
                   </button>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={ongletPanneau === "vercel"}
+                    aria-pressed={ongletPanneau === "vercel"}
                     data-actif={ongletPanneau === "vercel" ? "true" : undefined}
                     onClick={() => setOngletPanneau("vercel")}>
                     Déploiements

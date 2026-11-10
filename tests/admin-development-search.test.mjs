@@ -27,11 +27,19 @@ test("la recherche du développement filtre côté serveur et couvre toutes les 
   assert.match(panel, /type="search"/);
 });
 
-test("les réglages de connexion sont repliés et les sections ont des onglets de style dépôt", () => {
-  assert.match(comptes, /<details className=\{styles\.configurationDetails\}>/);
-  assert.match(comptes, /<strong>Connexions et paramètres<\/strong>/);
-  assert.match(comptes, /Gérer les comptes/);
-  assert.match(comptesStyles, /\.configurationDetails\[open\]/);
+test("une erreur de chargement conserve les données précédentes du même filtre et permet de réessayer", () => {
+  assert.match(panel, /if \(result\.pagination\) \{\s*setRows\(result\.rows\);/);
+  assert.match(panel, /setCleDernieresDonnees\(`\$\{page\}:\$\{taillePage\}:\$\{rechercheAppliquee\}`\)/);
+  assert.match(panel, /rows\.length > 0 && cleDernieresDonnees === cleRequete/);
+  assert.match(panel, /Les dernières données chargées pour ces filtres restent affichées\./);
+  assert.match(panel, /onClick=\{actualiser\} disabled=\{loading\}>\s*Réessayer/);
+});
+
+test("les réglages de connexion restent lisibles et les sections suivent le style dépôt", () => {
+  assert.match(comptes, /<dl className=\{styles\.details\}>/);
+  assert.match(comptes, /Reliez vos propres comptes GitHub et Vercel/);
+  assert.match(comptes, /Connecter \$\{NOM_FOURNISSEUR\[provider\]\}/);
+  assert.match(comptesStyles, /\.details/);
   assert.match(panel, /className=\{`\$\{styles\.vues\} tabs`\}/);
   assert.match(panel, /aria-label="Sections du développement"/);
   assert.match(panelStyles, /\.vues button\.active/);

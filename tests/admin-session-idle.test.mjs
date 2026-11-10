@@ -110,7 +110,8 @@ test("la connexion pose l'echeance et la deconnexion l'efface", async () => {
   assert.match(session, /if \(demandeStepUp\)[\s\S]*?step_up_confirmed: true/);
   assert.match(session, /reponse\.cookies\.set\(NOM_COOKIE_ACTIVITE, "", \{ \.\.\.optionsCookieActivite\(\), maxAge: 0 \}\)/);
   const dialogue = await lire("../components/admin/reauthentification.tsx");
-  assert.match(dialogue, /step_up: true/);
+  assert.match(dialogue, /\/api\/admin\/authenticator/);
+  assert.doesNotMatch(dialogue, /step_up:\s*true|Code reçu par e-mail/);
   const secondFacteur = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
   assert.match(secondFacteur, /export async function POST/);
   assert.match(secondFacteur, /credential_version === 2/);

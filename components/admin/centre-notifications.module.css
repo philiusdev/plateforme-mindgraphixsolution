@@ -36,16 +36,13 @@
    le mouvement dit la meme chose a qui regarde l'ecran. */
 .sonne {
   transform-origin: 50% 12%;
-  animation: sonnerie 700ms ease-in-out 1;
+  animation: sonnerie var(--transition) ease-in-out 1;
 }
 
 @keyframes sonnerie {
   0%, 100% { transform: rotate(0); }
-  15% { transform: rotate(14deg); }
-  30% { transform: rotate(-12deg); }
-  45% { transform: rotate(8deg); }
-  60% { transform: rotate(-5deg); }
-  75% { transform: rotate(2deg); }
+  40% { transform: rotate(8deg); }
+  75% { transform: rotate(-4deg); }
 }
 
 .bouton:focus-visible,
@@ -120,7 +117,7 @@
   margin-inline: calc(-1 * var(--ui-space-3));
   padding: var(--ui-space-3) var(--ui-space-3) var(--ui-space-2);
   border-bottom: 1px solid var(--line);
-  background: var(--carte);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 78%, var(--carte)), var(--carte));
 }
 
 .entetePanneau strong {
@@ -213,22 +210,53 @@
 .optionPreference {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
   color: var(--ink);
   font-size: 12px;
   line-height: 1.4;
   cursor: pointer;
+  transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease);
+}
+
+.optionPreference:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 5%, var(--surface-3)), var(--surface-3));
+  border-color: color-mix(in srgb, var(--primary) 18%, var(--line-fort));
+}
+
+.optionPreference:has(input:checked) {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line-fort));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), var(--surface-2));
 }
 
 .optionPreference input {
   flex: 0 0 auto;
-  margin: 1px 0 0;
+  margin: 2px 0 0;
   accent-color: var(--primary);
 }
 
 .optionPreference input:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+.optionTexte {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionTexte span {
+  font-weight: 500;
+}
+
+.optionTexte small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .notePreferences,
@@ -303,9 +331,19 @@
   align-items: center;
   gap: 6px;
   min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   color: var(--ink-doux);
   font-size: 12px;
   cursor: pointer;
+  transition: all var(--transition) var(--ease);
+}
+
+.basculeNonLues:has(input:checked) {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line-fort));
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-2));
+  color: var(--ink);
 }
 
 .basculeNonLues input {

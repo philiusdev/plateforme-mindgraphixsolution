@@ -17,13 +17,15 @@
  * confirmation de l'ecran, et il disparait au profit de la primitive.
  */
 
-import { Badge, Bouton, ChargementConsole, EtatVide, Squelette } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, Drawer, EtatVide, Squelette } from "@/components/ui";
 import { useEffect, useState } from "react";
 
 import { compter, displayDate } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { ETIQUETTE_IMPORTANCE, type Announcement } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { comportementDefilement } from "./motion";
+import { statutAnnonce } from "./annonces-etat";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 type SiteCible = { id: string; name: string; url: string | null; tenant_name: string | null };
@@ -49,6 +51,9 @@ export function PanneauAnnonces({
   annonces = [],
   chargement = false,
   busy = false,
+  relecture = false,
+  erreurLecture = null,
+  onReessayer,
   peutGerer = false,
   onPublier,
   onSupprimer,
@@ -57,6 +62,9 @@ export function PanneauAnnonces({
   annonces?: Announcement[];
   chargement?: boolean;
   busy?: boolean;
+  relecture?: boolean;
+  erreurLecture?: string | null;
+  onReessayer?: () => void;
   peutGerer?: boolean;
   /** Rend `true` quand l'annonce a ete publiee : le formulaire ne se vide qu'alors. */
   onPublier: (brouillon: BrouillonAnnonce) => Promise<boolean>;
@@ -66,6 +74,7 @@ export function PanneauAnnonces({
   const [titre, setTitre] = useState("");
   const [corps, setCorps] = useState("");
   const [importance, setImportance] = useState<Announcement["severity"]>("info");
+  const [apercuOuvert, setApercuOuvert] = useState(false);
   const [portee, setPortee] = useState<"all" | "selection">("all");
   const [rechercheSites, setRechercheSites] = useState("");
   const [rechercheAppliquee, setRechercheAppliquee] = useState("");
@@ -77,6 +86,16 @@ export function PanneauAnnonces({
   const [erreurSites, setErreurSites] = useState<string | null>(null);
   const [reessaiSites, setReessaiSites] = useState(0);
   const [cibles, setCibles] = useState<Map<string, SiteCible>>(new Map());
+  const [maintenant, setMaintenant] = useState<number | null>(null);
+
+  useEffect(() => {
+    const initialisation = window.setTimeout(() => setMaintenant(Date.now()), 0);
+    const horloge = window.setInterval(() => setMaintenant(Date.now()), 60_000);
+    return () => {
+      window.clearTimeout(initialisation);
+      window.clearInterval(horloge);
+    };
+  }, []);
 
   useEffect(() => {
     if (portee !== "selection") return;
@@ -139,15 +158,39 @@ export function PanneauAnnonces({
       description: annonce.target_site_ids
         ? `Elle disparaît de ${compter(annonce.target_site_ids.length, "site ciblé", "sites ciblés")}. Cette action ne peut pas être annulée.`
         : "Elle disparaît de tous les sites de la plateforme. Cette action ne peut pas être annulée.",
-      libelleConfirmer: "Supprimer",
+      libelleConfirmer: `Supprimer l’annonce « ${annonce.title} »`,
       ton: "rouge",
       action: () => onSupprimer(annonce),
     });
   }
 
   const annoncesCiblees = annonces.filter((annonce) => annonce.target_site_ids).length;
-  const annoncesUrgentes = annonces.filter((annonce) => annonce.severity === "critical").length;
-  const annoncesActives = annonces.filter((annonce) => !annonce.ends_at || new Date(annonce.ends_at) > new Date()).length;
+  const annoncesAvecEtat = maintenant === null
+    ? null
+    : annonces.map((annonce) => ({ annonce, etat: statutAnnonce(annonce, maintenant) }));
+  const annoncesUrgentes = annoncesAvecEtat?.filter(
+    ({ annonce, etat }) => etat.enCours && annonce.severity === "critical",
+  ).length ?? null;
+  const annoncesActives = annoncesAvecEtat?.filter(({ etat }) => etat.enCours).length ?? null;
+  const libellePublication = portee === "all"
+    ? "Publier sur tous les sites"
+    : `Publier aux ${cibles.size} sites sélectionnés`;
+
+  async function publierBrouillon() {
+    const publiee = await onPublier({
+      titre,
+      corps,
+      importance,
+      target_site_ids: portee === "all" ? null : [...cibles.keys()],
+    });
+    if (!publiee) return;
+    setTitre("");
+    setCorps("");
+    setImportance("info");
+    setPortee("all");
+    setCibles(new Map());
+    setApercuOuvert(false);
+  }
 
   return (
     <SuiviDossiers type="announcement" ids={annonces.map((annonce) => annonce.id)}>
@@ -158,11 +201,34 @@ export function PanneauAnnonces({
         compteur={annonces.length}
         description="Diffusez une information à tous les sites ou limitez-la à un groupe ciblé. Les annonces ciblées ne sont visibles que par les sites sélectionnés."
       />
+      {erreurLecture ? (
+        <div className="notice warning" role="alert">
+          <p>
+            {erreurLecture} Les annonces affichées correspondent à la dernière lecture réussie.
+          </p>
+          {onReessayer ? (
+            <Bouton
+              variante="secondary"
+              type="button"
+              chargement={relecture}
+              desactive={busy}
+              onClick={onReessayer}>
+              {relecture ? "Lecture en cours…" : "Réessayer la lecture"}
+            </Bouton>
+          ) : null}
+        </div>
+      ) : null}
       <GrilleKpi>
-        <KpiConsole icone="annonce" ton="bleu" libelle="Annonces publiées" valeur={annonces.length} note="historique chargé" />
-        <KpiConsole icone="check" ton="vert" libelle="En cours" valeur={annoncesActives} note="sans date de fin ou non expirées" />
+        <KpiConsole icone="annonce" ton="bleu" libelle="Annonces récentes" valeur={annonces.length} note="jusqu’aux 20 dernières dates de début" />
+        <KpiConsole icone="check" ton="vert" libelle="En cours" valeur={annoncesActives ?? "—"} note={annoncesActives === null ? "calcul de la période" : "période de publication respectée"} />
         <KpiConsole icone="espaces" ton="orange" libelle="Ciblées" valeur={annoncesCiblees} note="limitées à des sites précis" />
-        <KpiConsole icone="alerte" ton={annoncesUrgentes ? "rouge" : "neutre"} libelle="Urgentes" valeur={annoncesUrgentes} note="importance critique" />
+        <KpiConsole
+          icone="alerte"
+          ton={annoncesUrgentes === null ? "neutre" : annoncesUrgentes ? "rouge" : "neutre"}
+          libelle="Urgentes"
+          valeur={annoncesUrgentes ?? "—"}
+          note={annoncesUrgentes === null ? "calcul de la période" : "importance critique, en cours"}
+        />
       </GrilleKpi>
       <div className="panel-grid">
       {peutGerer ? <PanneauConsole
@@ -172,22 +238,8 @@ export function PanneauAnnonces({
           className="stack"
           onSubmit={(evenement) => {
             evenement.preventDefault();
-            if (portee === "selection" && cibles.size === 0) return;
-            void onPublier({
-              titre,
-              corps,
-              importance,
-              target_site_ids: portee === "all" ? null : [...cibles.keys()],
-            }).then((publiee) => {
-              // Le formulaire ne se vide qu'une fois l'ecriture acceptee : le vider
-              // avant reviendrait a perdre un texte retape apres une erreur.
-              if (!publiee) return;
-              setTitre("");
-              setCorps("");
-              setImportance("info");
-              setPortee("all");
-              setCibles(new Map());
-            });
+            if (busy || (portee === "selection" && cibles.size === 0)) return;
+            setApercuOuvert(true);
           }}>
           <label htmlFor="annonce-titre">Titre</label>
           <input
@@ -346,21 +398,28 @@ export function PanneauAnnonces({
             </div>
           ) : null}
           <button className="ui-bouton" disabled={busy || (portee === "selection" && cibles.size === 0)} type="submit">
-            {portee === "all" ? "Publier sur tous les sites" : `Publier aux ${cibles.size} sites sélectionnés`}
+            Vérifier avant publication
           </button>
         </form>
       </PanneauConsole> : null}
 
       <PanneauConsole
-        titre="Annonces publiées"
-        description="Historique des annonces actives et récentes avec leur périmètre de diffusion.">
+        titre="Historique des annonces"
+        description="Les annonces récentes et à venir, avec leur période et leur périmètre de diffusion.">
         {chargement ? (
           <Squelette lignes={4} />
         ) : (
-          annonces.map((annonce) => (
+          annonces.map((annonce) => {
+            const etat = maintenant === null ? null : statutAnnonce(annonce, maintenant);
+            return (
             <div className="record" key={annonce.id}>
               <div className="record-title">
                 <strong>{annonce.title}</strong>
+                {etat ? (
+                  <Badge ton={etat.ton}>{etat.libelle}</Badge>
+                ) : (
+                  <Badge ton="neutre">État en cours de vérification</Badge>
+                )}
                 <Badge ton={annonce.severity === "critical" ? "rouge" : annonce.severity === "warning" ? "orange" : "neutre"}>
                   {ETIQUETTE_IMPORTANCE[annonce.severity]}
                 </Badge>
@@ -380,18 +439,20 @@ export function PanneauAnnonces({
                   variante="text"
                   danger
                   desactive={busy}
+                  aria-label={`Supprimer l’annonce ${annonce.title}`}
                   onClick={() => demanderSuppression(annonce)}>
                   Supprimer
                 </Bouton>
               ) : null}
             </div>
-          ))
+            );
+          })
         )}
 
         {!chargement && !annonces.length ? (
           <EtatVide
-            titre="Aucune annonce publiée."
-            description="Les sites destinataires voient les annonces pendant leur période de publication.">
+            titre="Aucune annonce enregistrée."
+            description="Les annonces récentes et à venir apparaîtront ici.">
             {peutGerer ? (
               <Bouton
                 variante="secondary"
@@ -399,7 +460,7 @@ export function PanneauAnnonces({
                   const champ = document.getElementById("annonce-titre");
                   if (!(champ instanceof HTMLElement)) return;
                   champ.focus({ preventScroll: true });
-                  champ.scrollIntoView({ behavior: "smooth", block: "center" });
+                  champ.scrollIntoView({ behavior: comportementDefilement(), block: "center" });
                 }}>
                 Écrire la première annonce
               </Bouton>
@@ -408,6 +469,53 @@ export function PanneauAnnonces({
         ) : null}
       </PanneauConsole>
       </div>
+      <Drawer
+        open={apercuOuvert}
+        title="Vérifier l’annonce"
+        description="Relisez le contenu et les destinataires. Rien n’est publié avant votre confirmation."
+        onClose={() => {
+          if (!busy) setApercuOuvert(false);
+        }}>
+        <div className="stack">
+          <p className="notice">
+            Aperçu du brouillon · Non publié
+          </p>
+          <article className="record">
+            <div className="record-title">
+              <strong>{titre}</strong>
+              <Badge ton={importance === "critical" ? "rouge" : importance === "warning" ? "orange" : "neutre"}>
+                {ETIQUETTE_IMPORTANCE[importance]}
+              </Badge>
+            </div>
+            <p>{corps}</p>
+          </article>
+          <div className="record">
+            <strong>Destinataires</strong>
+            {portee === "all" ? (
+              <span>Tous les sites de la plateforme</span>
+            ) : (
+              <>
+                <span>{compter(cibles.size, "site sélectionné", "sites sélectionnés")}</span>
+                {Array.from(cibles.values()).map((site) => (
+                  <small key={site.id}>{site.name}{site.tenant_name ? ` · ${site.tenant_name}` : ""}</small>
+                ))}
+              </>
+            )}
+          </div>
+          <div className="actions">
+            <Bouton variante="secondary" desactive={busy} onClick={() => setApercuOuvert(false)}>
+              Modifier le brouillon
+            </Bouton>
+            <button
+              className="ui-bouton"
+              type="button"
+              disabled={busy}
+              onClick={() => void publierBrouillon()}>
+              {busy ? "Publication en cours…" : libellePublication}
+            </button>
+          </div>
+        </div>
+      </Drawer>
     </section>
     </SuiviDossiers>
   );

@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202611070002_limiter_acces_fournisseurs_admin.sql
+ * Derniere migration du depot : 202611090003_proteger_liens_publics_suspendus.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611070002";
+const DERNIERE_MIGRATION_ATTENDUE = "202611090003";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -141,6 +141,7 @@ const TABLE_SANTE = [
   "admin_security_phrases",
   "admin_security_attempts",
   "admin_security_events",
+  "admin_authenticators",
   "admin_dossier_suivi",
   "admin_notification_state",
   "admin_notification_preferences",

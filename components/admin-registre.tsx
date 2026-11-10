@@ -262,6 +262,7 @@ export function AdminRegistre() {
   const recharger = useCallback(async () => {
     const mien = ++sequence.valeur;
     setChargement(true);
+    setAlerte(null);
     try {
       const reponse = await fetch(URL_REGISTRE, { cache: "no-store" });
       const corps = await reponse.json().catch(() => null);
@@ -674,10 +675,16 @@ export function AdminRegistre() {
 
       {alerte ? (
         <p className={styles.alerte} role="alert">
-          <strong>Action requise.</strong> {alerte}
-          <button type="button" className={styles.fermerAlerte} onClick={() => setAlerte(null)}>
-            J’ai compris
-          </button>
+          <strong>{registre ? "Action requise." : "Registre indisponible."}</strong> {alerte}
+          {!registre && !chargement ? (
+            <button type="button" className={styles.actionAlerte} onClick={() => void recharger()}>
+              Réessayer
+            </button>
+          ) : (
+            <button type="button" className={styles.actionAlerte} onClick={() => setAlerte(null)}>
+              J’ai compris
+            </button>
+          )}
         </p>
       ) : null}
 
