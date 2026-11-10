@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ChargementConsole, Drawer } from "@/components/ui";
-import { CodeSegmente } from "./code-segmente";
-import { fetchAvecReauthentification } from "./reauthentification";
 
 import { ParametresComptesPersonnels } from "./comptes-fournisseurs";
 import styles from "./menu-compte.module.css";
@@ -28,7 +26,6 @@ export function MenuCompte({
   onDeconnexion,
   onConfigurerCode,
   onModifierPhrase,
-  onReinitialiserPhrase,
   peutVoirConnexions,
   afficherGithub,
   afficherVercel,
@@ -38,7 +35,6 @@ export function MenuCompte({
   onDeconnexion: () => void | Promise<void>;
   onConfigurerCode: () => void | Promise<void>;
   onModifierPhrase: () => void | Promise<void>;
-  onReinitialiserPhrase: () => void | Promise<void>;
   peutVoirConnexions: boolean;
   afficherGithub: boolean;
   afficherVercel: boolean;
@@ -51,10 +47,6 @@ export function MenuCompte({
   >("chargement");
   const [erreurCode, setErreurCode] = useState<string | null>(null);
   const [tentativeCode, setTentativeCode] = useState(0);
-  const [etatTotp, setEtatTotp] = useState<"chargement" | "active" | "a_configurer" | "erreur">("chargement");
-  const [erreurTotp, setErreurTotp] = useState<string | null>(null);
-  const [totpOuvert, setTotpOuvert] = useState(false);
-  const [tentativeTotp, setTentativeTotp] = useState(0);
   const zone = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
   const panneau = useRef<HTMLDivElement>(null);
@@ -89,36 +81,6 @@ export function MenuCompte({
   useEffect(() => {
     if (!ouvert) return;
     const controleur = new AbortController();
-    void fetch("/api/admin/authenticator", {
-      cache: "no-store",
-      signal: controleur.signal,
-    })
-      .then(async (reponse) => {
-        const resultat = await reponse.json().catch(() => null) as {
-          configured?: unknown;
-          error?: unknown;
-        } | null;
-        if (!reponse.ok || typeof resultat?.configured !== "boolean") {
-          throw new Error(typeof resultat?.error === "string"
-            ? resultat.error
-            : "Le statut de l’authentificateur est indisponible.");
-        }
-        setEtatTotp(resultat.configured ? "active" : "a_configurer");
-        setErreurTotp(null);
-      })
-      .catch((cause: unknown) => {
-        if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setErreurTotp(cause instanceof Error
-          ? cause.message
-          : "Le statut de l’authentificateur est indisponible.");
-        setEtatTotp("erreur");
-      });
-    return () => controleur.abort();
-  }, [ouvert, tentativeTotp]);
-
-  useEffect(() => {
-    if (!ouvert) return;
-    const controleur = new AbortController();
     void (async () => {
       setEtatCode("chargement");
       setErreurCode(null);
@@ -144,7 +106,7 @@ export function MenuCompte({
       }
     })();
     return () => controleur.abort();
-  }, [ouvert]);
+  }, [ouvert, tentativeCode]);
 
   return (
     <div className={styles.zone} ref={zone}>
@@ -191,42 +153,14 @@ export function MenuCompte({
 
           <div className={styles.groupe} role="group" aria-label="Sécurité du compte">
             <span className={styles.groupeLibelle}>Sécurité</span>
-            <p className={styles.etatCode} aria-live="polite">
-              {etatTotp === "chargement"
-                ? "Vérification de l’application d’authentification…"
-                : etatTotp === "active"
-                  ? "Application d’authentification active pour les actions critiques"
-                  : etatTotp === "a_configurer"
-                    ? "Application d’authentification à configurer"
-                    : erreurTotp}
-            </p>
-            {etatTotp === "erreur" ? (
-              <button
-                className={styles.actionCompte}
-                type="button"
-                onClick={() => setTentativeTotp((valeur) => valeur + 1)}>
-                Réessayer
-              </button>
-            ) : etatTotp === "active" ? null : (
-              <button
-                className={styles.actionCompte}
-                type="button"
-                disabled={occupe || etatTotp === "chargement"}
-                onClick={() => {
-                  setOuvert(false);
-                  setTotpOuvert(true);
-                }}>
-                Configurer mon application
-              </button>
-            )}
             {etatCode === "chargement" ? (
               <ChargementConsole variante="mini" titre="Vérification du code de sécurité" />
             ) : (
               <p className={styles.etatCode} aria-live="polite">
                 {etatCode === "personnel"
-                  ? "Votre code personnel est configuré"
+                  ? "Votre code personnel confirme les actions sensibles"
                   : etatCode === "a_configurer"
-                    ? "Code personnel à configurer pour les actions courantes"
+                    ? "Code personnel à configurer pour les actions sensibles"
                     : erreurCode}
               </p>
             )}
@@ -261,16 +195,9 @@ export function MenuCompte({
                   }}>
                   Modifier mon code de sécurité
                 </button>
-                <button
-                  className={styles.actionCompte}
-                  type="button"
-                  disabled={occupe}
-                  onClick={() => {
-                    setOuvert(false);
-                    void onReinitialiserPhrase();
-                  }}>
-                  Code oublié ? Réinitialiser
-                </button>
+                <p className={styles.etatCode}>
+                  Code oublié ? Demandez à un autre administrateur de le remplacer dans le registre.
+                </p>
               </>
             )}
           </div>
@@ -298,145 +225,6 @@ export function MenuCompte({
         size="wide">
         <ParametresComptesPersonnels afficherGithub={afficherGithub} afficherVercel={afficherVercel} />
       </Drawer>
-      <Drawer
-        open={totpOuvert}
-        title="Application d’authentification"
-        description="Configurez un code TOTP pour confirmer les actions critiques sans code envoyé par e-mail."
-        onClose={() => setTotpOuvert(false)}
-        size="default">
-        <ConfigurationAuthentificateur
-          onComplete={() => {
-            setEtatTotp("active");
-            setTotpOuvert(false);
-          }}
-        />
-      </Drawer>
     </div>
-  );
-}
-
-function ConfigurationAuthentificateur({ onComplete }: { onComplete: () => void }) {
-  const [secret, setSecret] = useState<string | null>(null);
-  const [uri, setUri] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [etat, setEtat] = useState<"initial" | "chargement" | "verification" | "pret">("initial");
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [copie, setCopie] = useState(false);
-  const champCode = useRef<HTMLInputElement>(null);
-
-  async function preparer() {
-    setEtat("chargement");
-    setErreur(null);
-    try {
-      const reponse = await fetchAvecReauthentification("/api/admin/authenticator", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "enroll" }),
-      });
-      const resultat = await reponse.json().catch(() => null) as {
-        secret?: unknown;
-        uri?: unknown;
-        error?: unknown;
-      } | null;
-      if (!reponse.ok || typeof resultat?.secret !== "string" || typeof resultat.uri !== "string") {
-        throw new Error(typeof resultat?.error === "string"
-          ? resultat.error
-          : "La configuration de l’application n’a pas pu démarrer.");
-      }
-      setSecret(resultat.secret);
-      setUri(resultat.uri);
-      setEtat("pret");
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "La configuration de l’application a échoué.");
-      setEtat("initial");
-    }
-  }
-
-  async function verifier(evenement: FormEvent<HTMLFormElement>) {
-    evenement.preventDefault();
-    if (code.length !== 6 || etat === "verification") return;
-    setEtat("verification");
-    setErreur(null);
-    try {
-      const reponse = await fetch("/api/admin/authenticator", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "verify", code }),
-      });
-      const resultat = await reponse.json().catch(() => null) as { error?: unknown } | null;
-      if (!reponse.ok) {
-        throw new Error(typeof resultat?.error === "string"
-          ? resultat.error
-          : "Le code n’a pas pu être vérifié.");
-      }
-      onComplete();
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "Le code n’a pas pu être vérifié.");
-      setCode("");
-      setEtat("pret");
-      champCode.current?.focus();
-    }
-  }
-
-  if (etat === "initial" || etat === "chargement") {
-    return (
-      <div className={styles.configurationTotp}>
-        <p>Les actions critiques seront confirmées par un code temporaire à six chiffres. La configuration initiale demande votre code de sécurité personnel.</p>
-        {erreur ? <p className="notice warning" role="alert">{erreur}</p> : null}
-        <button className="ui-bouton" type="button" disabled={etat === "chargement"} onClick={() => void preparer()}>
-          {etat === "chargement" ? "Préparation…" : "Générer une clé TOTP"}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <form className={styles.configurationTotp} onSubmit={(evenement) => void verifier(evenement)}>
-      {etat === "pret" || etat === "verification" ? (
-        <>
-          <p>Ajoutez cette clé à votre application (Google Authenticator, Aegis, 1Password ou équivalent), en mode TOTP avec six chiffres.</p>
-          {uri ? <a href={uri}>Ouvrir dans une application compatible</a> : null}
-          <div className={styles.cleTotp}>
-            <code>{secret}</code>
-            <button
-              className="ui-bouton-fantome"
-              type="button"
-              onClick={async () => {
-                if (!secret) return;
-                try {
-                  await navigator.clipboard.writeText(secret);
-                  setCopie(true);
-                } catch {
-                  setErreur("Copie impossible. Sélectionnez la clé et copiez-la manuellement.");
-                }
-              }}>
-              {copie ? "Clé copiée" : "Copier la clé"}
-            </button>
-          </div>
-          <p>Conservez la clé dans votre application privée. Elle ne sera plus affichée après la fermeture de ce panneau.</p>
-          <label className={styles.champTotp}>
-            Code de vérification
-            <CodeSegmente
-              longueur={6}
-              numerique
-              valeur={code}
-              onChange={setCode}
-              label="Saisissez le code à six chiffres de votre application"
-              legende="Code TOTP"
-              masque
-              inputRef={champCode}
-              autoComplete="one-time-code"
-              desactive={etat === "verification"}
-            />
-          </label>
-          {erreur ? <p className="notice warning" role="alert">{erreur}</p> : null}
-          <button className="ui-bouton" type="submit" disabled={code.length !== 6 || etat === "verification"}>
-            {etat === "verification" ? "Vérification…" : "Activer l’authentificateur"}
-          </button>
-        </>
-      ) : (
-        <p role="status">L’application d’authentification est activée.</p>
-      )}
-    </form>
   );
 }

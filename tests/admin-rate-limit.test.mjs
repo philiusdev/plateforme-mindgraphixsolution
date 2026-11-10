@@ -95,7 +95,7 @@ test("la sonde de sante attend la derniere migration livree", async () => {
   assert.match(sante, /"admin_provider_rate_limit_events"/);
   assert.match(sante, /"admin_security_phrases"/);
   assert.match(sante, /"admin_security_events"/);
-  assert.match(sante, /"admin_authenticators"/);
+  assert.doesNotMatch(sante, /"admin_authenticators"/);
 });
 
 test("le rate limit fournisseur declare toutes les operations de la migration courante", async () => {

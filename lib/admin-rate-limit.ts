@@ -13,7 +13,7 @@ import { configurationServiceDisponible, getAdminClient } from "./supabase-admin
  * Supabase Auth applique deja ses propres limites. Elles protegent le service,
  * pas la console : leur valeur appartient au prestataire, elle peut etre
  * relevee pour un autre client du meme projet, et elle ne couvre pas un chemin
- * d'appel ajoute plus tard. Un code a huit chiffres reste par ailleurs une
+ * d'appel ajoute plus tard. Un code personnel de huit caractères reste une
  * preuve courte : sans compteur d'essais, la seule barriere est le nombre de
  * combinaisons, pas le nombre de tentatives.
  *

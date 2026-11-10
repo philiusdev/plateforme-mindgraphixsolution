@@ -277,8 +277,7 @@ async function fermerSessionVerrouillee(): Promise<void> {
     for (const cookie of magasin.getAll()) {
       if (
         cookie.name.startsWith("sb-") ||
-        cookie.name === NOM_COOKIE_ACTIVITE ||
-        cookie.name === "mgs-admin-step-up"
+        cookie.name === NOM_COOKIE_ACTIVITE
       ) {
         magasin.delete(cookie.name);
       }

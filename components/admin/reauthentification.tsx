@@ -6,14 +6,13 @@ import { createPortal } from "react-dom";
 import {
   CODE_PHRASE_SECURITE_A_CONFIGURER,
   CODE_PHRASE_SECURITE_REQUISE,
-  CODE_REAUTHENTIFICATION_REQUISE,
 } from "@/lib/admin-step-up-partage";
 
 import styles from "./reauthentification.module.css";
 import { CodeSegmente } from "./code-segmente";
 
 /**
- * Code personnel des actions courantes et TOTP des actions sensibles.
+ * Code personnel pour confirmer les actions sensibles.
  *
  * ---------------------------------------------------------------------------
  * POURQUOI UN DEMANDEUR DE MODULE, ET NON UN CONTEXTE REACT
@@ -28,10 +27,7 @@ import { CodeSegmente } from "./code-segmente";
  * Aucun jeton de session n'est lu ni stocké par le navigateur.
  */
 
-type Resolveur = (confirme: boolean) => void;
-
-let demandeurActif: (() => Promise<boolean>) | null = null;
-type ModePhrase = "saisir" | "creer" | "modifier" | "reinitialiser";
+type ModePhrase = "saisir" | "creer" | "modifier";
 type ResultatPhrase =
   | string
   | { anciennePhrase: string; nouvellePhrase: string }
@@ -120,11 +116,6 @@ export async function demanderPhraseSecurite(): Promise<string | null> {
   return typeof resultat === "string" ? resultat : null;
 }
 
-export async function demanderReinitialisationPhraseSecurite(): Promise<string | null> {
-  const resultat = demandeurPhraseActif ? await demandeurPhraseActif("reinitialiser") : null;
-  return typeof resultat === "string" ? resultat : null;
-}
-
 export function encoderPhraseSecurite(phrase: string): string {
   const octets = new TextEncoder().encode(phrase);
   const binaire = String.fromCharCode(...octets);
@@ -134,16 +125,6 @@ export function encoderPhraseSecurite(phrase: string): string {
 async function lireCodeReponse(reponse: Response): Promise<string | null> {
   const corps = await reponse.clone().json().catch(() => null) as { code?: unknown } | null;
   return typeof corps?.code === "string" ? corps.code : null;
-}
-
-/**
- * Ouvre la demande de code et resout `true` quand la confirmation a reussi.
- *
- * Rend `false` si aucun dialogue n'est monte ou si l'administrateur annule. La
- * requete d'origine n'est alors pas rejouee : un refus reste un refus.
- */
-export async function demanderReauthentification(): Promise<boolean> {
-  return demandeurActif ? demandeurActif() : false;
 }
 
 /**
@@ -172,11 +153,6 @@ export async function fetchAvecReauthentification(
     if (reponse.status !== 428) return reponse;
 
     const code = await lireCodeReponse(reponse);
-    if (code === CODE_REAUTHENTIFICATION_REQUISE) {
-      if (!(await demanderReauthentification())) return reponse;
-      continue;
-    }
-
     if (code === CODE_PHRASE_SECURITE_REQUISE || code === CODE_PHRASE_SECURITE_A_CONFIGURER) {
       const mode: ModePhrase = code === CODE_PHRASE_SECURITE_A_CONFIGURER ? "creer" : "saisir";
       const phrase = await (demandeurPhraseActif ? demandeurPhraseActif(mode) : Promise.resolve(null));
@@ -199,185 +175,6 @@ export async function fetchAvecReauthentification(
   }
 
   return reponse ?? fetch(entree, { ...init, headers });
-}
-
-type Phase = "saisie" | "verification";
-
-/** Dialogue monte une seule fois dans le centre de controle. */
-export function DialogueReauthentification() {
-  const portailDisponible = useSyncExternalStore(
-    suivreHydratation,
-    hydratationCoteClient,
-    hydratationCoteServeur,
-  );
-  const [ouvert, setOuvert] = useState(false);
-  const [phase, setPhase] = useState<Phase>("saisie");
-  const [code, setCode] = useState("");
-  const [erreur, setErreur] = useState<string | null>(null);
-  const resolveur = useRef<Resolveur | null>(null);
-  const dialogueRef = useRef<HTMLDivElement>(null);
-  const champCode = useRef<HTMLInputElement>(null);
-
-  const fermer = useCallback((confirme: boolean) => {
-    setOuvert(false);
-    setCode("");
-    setErreur(null);
-    restituerFocusDeclencheur();
-    const resoudre = resolveur.current;
-    resolveur.current = null;
-    resoudre?.(confirme);
-  }, []);
-
-  const demander = useCallback(() => {
-    // Une demande qui remplace une autre ne doit pas laisser la premiere
-    // suspendue : elle est traitee comme une annulation.
-    resolveur.current?.(false);
-    return new Promise<boolean>((resoudre) => {
-      capturerFocusDeclencheur();
-      resolveur.current = resoudre;
-      setOuvert(true);
-      setCode("");
-      setErreur(null);
-      setPhase("saisie");
-    });
-  }, []);
-
-  useEffect(() => {
-    demandeurActif = demander;
-    return () => {
-      if (demandeurActif === demander) demandeurActif = null;
-    };
-  }, [demander]);
-
-  useEffect(() => () => {
-    resolveur.current?.(false);
-    resolveur.current = null;
-  }, []);
-
-  useEffect(() => {
-    if (ouvert && phase === "saisie") champCode.current?.focus();
-  }, [ouvert, phase]);
-
-  useEffect(() => {
-    if (!ouvert) return;
-    const dialogue = dialogueRef.current;
-    if (!dialogue) return;
-    const elements = elementsFocusables(dialogue);
-    (champCode.current ?? elements[0] ?? dialogue).focus();
-    const surTabulation = (evenement: KeyboardEvent) => piegerTabulation(dialogue, evenement);
-    document.addEventListener("keydown", surTabulation);
-    return () => document.removeEventListener("keydown", surTabulation);
-  }, [ouvert]);
-
-  useEffect(() => {
-    if (!ouvert) return;
-    const surTouche = (evenement: KeyboardEvent) => {
-      if (evenement.key !== "Escape") return;
-      evenement.preventDefault();
-      fermer(false);
-    };
-    window.addEventListener("keydown", surTouche);
-    return () => window.removeEventListener("keydown", surTouche);
-  }, [ouvert, fermer]);
-
-  const verifier = useCallback(async (valeur: string) => {
-    if (valeur.length !== 6 || phase === "verification") return;
-    setPhase("verification");
-    setErreur(null);
-    try {
-      const reponse = await fetch("/api/admin/authenticator", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "verify", code: valeur }),
-      });
-      const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
-      if (!reponse.ok) {
-        setErreur(
-          corps && typeof corps.error === "string"
-            ? corps.error
-            : "Le code n’a pas pu être vérifié.",
-        );
-        setPhase("saisie");
-        setCode("");
-        return;
-      }
-      fermer(true);
-    } catch {
-      setErreur("Vérification impossible. Vérifiez votre connexion puis réessayez.");
-      setPhase("saisie");
-    }
-  }, [fermer, phase]);
-
-  if (!ouvert || !portailDisponible) return null;
-
-  return createPortal(
-    <div
-      ref={dialogueRef}
-      className={styles.overlay}
-      data-admin-step-up-dialog
-      data-mode="saisir"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="reauthentification-titre"
-      tabIndex={-1}>
-      <form
-        className={`${styles.boite} auth-login-step auth-login-step--security auth-login-dialog`}
-        data-mode="saisir"
-        onSubmit={(evenement) => {
-          evenement.preventDefault();
-          void verifier(code);
-        }}
-      >
-        <div className="auth-login-step-header auth-login-step-header--security">
-          <span className="auth-login-email-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <rect x="5" y="10" width="14" height="11" rx="2" />
-              <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
-            </svg>
-          </span>
-          <span className="auth-login-header-copy">
-            <span className="auth-login-code-kicker">CODE TOTP · ACTION SENSIBLE</span>
-            <h2 id="reauthentification-titre" className="auth-login-step-title">Confirmez l’action</h2>
-          </span>
-        </div>
-        <p className={`${styles.texte} auth-login-message`}>
-          Saisissez le code à six chiffres affiché par votre application d’authentification.
-        </p>
-        {erreur && <p className="notice warning" role="alert">{erreur}</p>}
-        <div className="auth-login-code-form">
-          <div className="auth-login-code-field">
-            <span className="auth-login-code-count" aria-live="polite">
-              {code.length}<span>/6</span>
-            </span>
-            <CodeSegmente
-              longueur={6}
-              valeur={code}
-              onChange={setCode}
-              onComplete={(valeur) => void verifier(valeur)}
-              legende="Code de l’application"
-              label="Saisissez le code à six chiffres de votre application d’authentification"
-              aideId="reauthentification-code-aide"
-              numerique
-              masque
-              inputRef={champCode}
-              autoComplete="one-time-code"
-              desactive={phase === "verification"}
-            />
-          </div>
-          <div className={styles.actions}>
-            <button className="button-primary auth-login-submit" type="submit" disabled={code.length !== 6 || phase === "verification"}>
-              {phase === "verification" ? "Vérification…" : "Confirmer l’action"}
-            </button>
-            <button type="button" className="button-secondary" onClick={() => fermer(false)}>
-              Annuler
-            </button>
-          </div>
-        </div>
-        <p className={styles.note}>Le code change environ toutes les 30 secondes et reste valable cinq minutes pour cette confirmation.</p>
-      </form>
-    </div>,
-    document.body,
-  );
 }
 
 /** Phrase personnelle demandée après le code e-mail, ou à la première action protégée. */
@@ -466,7 +263,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   if (!mode || !portailDisponible) return null;
 
   const modifier = mode === "modifier";
-  const creer = mode === "creer" || modifier || mode === "reinitialiser";
+  const creer = mode === "creer" || modifier;
   const phraseNormalisee = phrase.normalize("NFKC").trim();
 
   return createPortal(
@@ -527,9 +324,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           <h2 id="phrase-securite-titre">
             {modifier
               ? "Modifier mon code de sécurité"
-              : mode === "reinitialiser"
-                ? "Réinitialiser mon code"
-                : mode === "creer"
+              : mode === "creer"
                   ? "Créer mon code personnel"
                   : "Code de sécurité"}
           </h2>
@@ -537,12 +332,10 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
         {mode !== "saisir" && <p className={styles.texte}>
           {modifier
             ? "Choisissez un nouveau code de 8 caractères : mélangez lettres, chiffres et symboles pour le rendre plus difficile à deviner."
-            : mode === "reinitialiser"
-              ? "Après vérification d’un nouveau code reçu par e-mail, choisissez un nouveau code personnel de 8 caractères."
-              : mode === "creer"
+            : mode === "creer"
               ? ownerAccount
-                ? "Ce code personnel de 8 caractères protège les actions courantes de votre compte. Les actions critiques utilisent votre application TOTP. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
-                : "Ce code personnel de 8 caractères protège les actions courantes. Les actions critiques utilisent votre application TOTP. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
+                ? "Ce code personnel de 8 caractères protège les actions sensibles de votre compte. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
+                : "Ce code personnel de 8 caractères protège les actions sensibles. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
               : "Saisissez votre code personnel de 8 caractères pour confirmer les actions courantes."}
         </p>}
         <div className={`${styles.ecranSecurite}${mode === "saisir" ? " auth-login-terminal" : ""}`}>
@@ -605,7 +398,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         {mode === "saisir" && (
           <p className={`${styles.noteSecurite} auth-login-note`}>
-            Ce code personnel protège les actions courantes. Les actions sensibles demandent le code TOTP.
+            Ce code personnel confirme les actions sensibles de l’administration.
           </p>
         )}
         <div className={styles.actions}>
@@ -618,15 +411,18 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             disabled={mode === "saisir" && phrase.length !== 8}>
             {modifier
               ? "Enregistrer"
-              : mode === "reinitialiser"
-                ? "Réinitialiser"
-                : mode === "creer"
-                  ? "Enregistrer mon code"
-                  : "Continuer"}
+              : mode === "creer"
+                ? "Enregistrer mon code"
+                : "Continuer"}
           </button>
         </div>
         {!modifier && creer && (
-          <p className={styles.note}>Utilisez 8 caractères sans espace (lettres, chiffres et symboles). Ne le partagez pas. Après trois codes incorrects, le compte est verrouillé jusqu’à son déblocage par un autre administrateur.</p>
+          <p className={styles.note}>
+            Utilisez 8 caractères sans espace (lettres, chiffres et symboles). Ne le partagez pas.
+            {ownerAccount
+              ? " Les tentatives sont limitées automatiquement."
+              : " Après trois codes incorrects, le compte est verrouillé jusqu’à son déblocage par un autre administrateur."}
+          </p>
         )}
       </form>
     </div>,
