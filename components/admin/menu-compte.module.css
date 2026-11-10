@@ -113,52 +113,6 @@
   overflow-wrap: anywhere;
 }
 
-.configurationTotp {
-  display: grid;
-  gap: 16px;
-  color: var(--ink-doux);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.configurationTotp p {
-  margin: 0;
-}
-
-.cleTotp {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--carte-rayon);
-  background: var(--surface-2);
-}
-
-.cleTotp code {
-  overflow-wrap: anywhere;
-  color: var(--ink);
-  font: 600 13px/1.5 var(--font-mono);
-  letter-spacing: 0.06em;
-}
-
-.champTotp {
-  display: grid;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.configurationTotp a {
-  width: fit-content;
-  color: var(--primary-texte);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .session {
   display: grid;
   gap: 8px;

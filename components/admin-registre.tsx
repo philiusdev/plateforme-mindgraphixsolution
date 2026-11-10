@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import {
   Badge,
   Confirmation,
+  Drawer,
   EtatVide,
   FileMessages,
   Squelette,
@@ -19,6 +20,7 @@ import { ROLES_REGISTRE_DISPONIBLES } from "@/lib/roles-administration";
 
 import { exporterListeCsv } from "./admin/export-csv";
 import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { CodeSegmente } from "./admin/code-segmente";
 import styles from "./admin-registre.module.css";
 import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
@@ -245,7 +247,9 @@ export function AdminRegistre() {
   const [aChangerRole, setAChangerRole] = useState<{ administrateur: Administrateur; niveau: Niveau } | null>(null);
   const [changementRoleEnCours, setChangementRoleEnCours] = useState(false);
   const [aDebloquer, setADebloquer] = useState<Administrateur | null>(null);
-  const [deblocageEnCours, setDeblocageEnCours] = useState(false);
+  const [codeRemplacement, setCodeRemplacement] = useState("");
+  const [confirmationCodeRemplacement, setConfirmationCodeRemplacement] = useState("");
+  const [reinitialisationEnCours, setReinitialisationEnCours] = useState(false);
   const [rechercheRegistre, setRechercheRegistre] = useState("");
   const [roleFiltre, setRoleFiltre] = useState("");
 
@@ -409,32 +413,59 @@ export function AdminRegistre() {
     }
   }, [aChangerRole, changementRoleEnCours, recharger]);
 
-  const debloquer = useCallback(async () => {
-    if (!aDebloquer || deblocageEnCours) return;
-    setDeblocageEnCours(true);
+  const fermerReinitialisation = useCallback(() => {
+    if (reinitialisationEnCours) return;
+    setADebloquer(null);
+    setCodeRemplacement("");
+    setConfirmationCodeRemplacement("");
+  }, [reinitialisationEnCours]);
+
+  const reinitialiserCode = useCallback(async (evenement: FormEvent<HTMLFormElement>) => {
+    evenement.preventDefault();
+    if (!aDebloquer || reinitialisationEnCours) return;
+    if (!/^[\x21-\x7e]{8}$/.test(codeRemplacement) || codeRemplacement !== confirmationCodeRemplacement) {
+      setAlerte("Le nouveau code doit contenir 8 caractères sans espace et être confirmé à l’identique.");
+      return;
+    }
+    setReinitialisationEnCours(true);
     setAlerte(null);
     try {
-      const response = await fetchAvecReauthentification("/api/admin/security-phrase/unlock", {
+      const response = await fetchAvecReauthentification("/api/admin/security-phrase/reset", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: aDebloquer.email }),
+        body: JSON.stringify({ email: aDebloquer.email, phrase: codeRemplacement }),
       });
-      const body = await response.json().catch(() => null) as { error?: unknown } | null;
+      const body = await response.json().catch(() => null) as {
+        error?: unknown;
+        ok?: unknown;
+        unlocked?: unknown;
+      } | null;
       if (!response.ok) {
         throw new Error(typeof body?.error === "string" ? body.error : "Le compte n’a pas pu être débloqué.");
       }
+      if (body?.ok !== true || typeof body.unlocked !== "boolean") {
+        throw new Error("Le serveur n’a pas confirmé le remplacement du code.");
+      }
       setMessages((current) => [
-        { id: Date.now(), ton: "vert", texte: `L’accès de ${aDebloquer.email} est rétabli.` },
+        {
+          id: Date.now(),
+          ton: "vert",
+          texte: body.unlocked
+            ? `Le code de ${aDebloquer.email} a été remplacé et son compte déverrouillé.`
+            : `Le code de ${aDebloquer.email} a été remplacé.`,
+        },
         ...current,
       ]);
       setADebloquer(null);
+      setCodeRemplacement("");
+      setConfirmationCodeRemplacement("");
       await recharger();
     } catch (error) {
       setAlerte(raisonDe(error));
     } finally {
-      setDeblocageEnCours(false);
+      setReinitialisationEnCours(false);
     }
-  }, [aDebloquer, deblocageEnCours, recharger]);
+  }, [aDebloquer, codeRemplacement, confirmationCodeRemplacement, recharger, reinitialisationEnCours]);
 
   const effacerMessage = useCallback((id: number) => {
     setMessages((courants) => courants.filter((message) => message.id !== id));
@@ -595,13 +626,18 @@ export function AdminRegistre() {
         );
         return (
           <span className={styles.action}>
-            {verrouille && administrateur.email !== registre?.moi && (
+            {administrateur.email !== registre?.moi && (
               <button
                 type="button"
                 className={`ui-bouton-fantome ${styles.bouton}`}
-                disabled={deblocageEnCours}
-                onClick={() => setADebloquer(administrateur)}>
-                Débloquer
+                disabled={reinitialisationEnCours}
+                onClick={() => {
+                  setCodeRemplacement("");
+                  setConfirmationCodeRemplacement("");
+                  setAlerte(null);
+                  setADebloquer(administrateur);
+                }}>
+                {verrouille ? "Réinitialiser et débloquer" : "Réinitialiser le code"}
               </button>
             )}
             {bloque ? (
@@ -868,20 +904,51 @@ export function AdminRegistre() {
         onConfirmer={changerRole}
         onAnnuler={() => setAChangerRole(null)}
       />
-      <Confirmation
-        ouvert={aDebloquer !== null}
-        titre={aDebloquer ? `Débloquer ${aDebloquer.email} ?` : "Débloquer ce compte ?"}
-        description={
-          aDebloquer
-            ? "Un autre administrateur a demandé ce déblocage. Le compte pourra se reconnecter avec son code e-mail puis son code de sécurité."
-            : undefined
-        }
-        libelleConfirmer="Débloquer le compte"
-        ton="orange"
-        enCours={deblocageEnCours}
-        onConfirmer={debloquer}
-        onAnnuler={() => setADebloquer(null)}
-      />
+      <Drawer
+        open={aDebloquer !== null}
+        title={aDebloquer ? `Réinitialiser le code de ${aDebloquer.email}` : "Réinitialiser le code"}
+        description="Choisissez un code provisoire et transmettez-le au titulaire par un canal privé. Le titulaire pourra ensuite le modifier depuis son compte."
+        onClose={fermerReinitialisation}
+        closeDisabled={reinitialisationEnCours}>
+        <form className={styles.ajout} onSubmit={(evenement) => void reinitialiserCode(evenement)}>
+          <div className={styles.champ}>
+            <CodeSegmente
+              legende="Nouveau code personnel (8 caractères)"
+              valeur={codeRemplacement}
+              onChange={setCodeRemplacement}
+              label={`Nouveau code personnel pour ${aDebloquer?.email ?? "le compte cible"}`}
+              autoComplete="new-password"
+              masque
+            />
+          </div>
+          <div className={styles.champ}>
+            <CodeSegmente
+              legende="Confirmer le nouveau code"
+              valeur={confirmationCodeRemplacement}
+              onChange={setConfirmationCodeRemplacement}
+              label={`Confirmation du nouveau code pour ${aDebloquer?.email ?? "le compte cible"}`}
+              autoComplete="new-password"
+              masque
+            />
+          </div>
+          <p className={styles.precision}>Le code est haché côté serveur; il n’est pas écrit dans le journal d’audit. Votre propre code sera demandé avant l’enregistrement.</p>
+          <div className={styles.action}>
+            <button type="button" className="ui-bouton-fantome" onClick={fermerReinitialisation} disabled={reinitialisationEnCours}>
+              Annuler
+            </button>
+            <button
+              type="submit"
+              className="ui-bouton"
+              disabled={
+                reinitialisationEnCours ||
+                !/^[\x21-\x7e]{8}$/.test(codeRemplacement) ||
+                codeRemplacement !== confirmationCodeRemplacement
+              }>
+              {reinitialisationEnCours ? "Enregistrement…" : "Remplacer le code"}
+            </button>
+          </div>
+        </form>
+      </Drawer>
     </section>
   );
 }

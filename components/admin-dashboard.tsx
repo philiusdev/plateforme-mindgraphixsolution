@@ -81,10 +81,7 @@ import { ProvisionnerSite } from "./admin/provisionner-site";
 import {
   demanderCreationCodeSecurite,
   demanderModificationPhraseSecurite,
-  demanderReinitialisationPhraseSecurite,
-  demanderReauthentification,
   DialoguePhraseSecurite,
-  DialogueReauthentification,
   encoderPhraseSecurite,
   fetchAvecReauthentification,
 } from "./admin/reauthentification";
@@ -1416,7 +1413,6 @@ export function AdminDashboard() {
   }, [ajouter]);
 
   const configurerCodeSecurite = useCallback(async () => {
-    if (!(await demanderReauthentification())) return;
     const code = await demanderCreationCodeSecurite();
     if (!code) return;
     try {
@@ -1429,29 +1425,9 @@ export function AdminDashboard() {
       if (!response.ok) {
         throw new Error(typeof resultat?.error === "string" ? resultat.error : "Le code n’a pas pu être enregistré.");
       }
-      ajouter("vert", "Votre code de sécurité personnel à 8 chiffres est configuré.");
+      ajouter("vert", "Votre code de sécurité personnel à 8 caractères est configuré.");
     } catch (error) {
       ajouter("rouge", error instanceof Error ? error.message : "Le code n’a pas pu être enregistré.");
-    }
-  }, [ajouter]);
-
-  const reinitialiserPhraseSecurite = useCallback(async () => {
-    if (!(await demanderReauthentification())) return;
-    const phrase = await demanderReinitialisationPhraseSecurite();
-    if (!phrase) return;
-    try {
-      const response = await fetch("/api/admin/security-phrase", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phrase }),
-      });
-      const resultat = await response.json().catch(() => null) as { error?: unknown } | null;
-      if (!response.ok) {
-        throw new Error(typeof resultat?.error === "string" ? resultat.error : "La phrase n’a pas pu être réinitialisée.");
-      }
-      ajouter("vert", "Votre code de sécurité a été réinitialisé.");
-    } catch (error) {
-      ajouter("rouge", error instanceof Error ? error.message : "La phrase n’a pas pu être réinitialisée.");
     }
   }, [ajouter]);
 
@@ -1603,7 +1579,6 @@ export function AdminDashboard() {
       role="main"
       data-liaison={enLigne ? "en-ligne" : "hors-ligne"}
       data-navigation-repliee={navigationRepliee ? "true" : undefined}>
-      <DialogueReauthentification />
       <DialoguePhraseSecurite ownerAccount={dashboard.admin_compte_proprietaire} />
       <div className="cockpit-progression" aria-hidden="true">
         <span style={{ width: `${progressionDefilement * 100}%` }} />
@@ -1738,7 +1713,6 @@ export function AdminDashboard() {
               onDeconnexion={deconnexion}
               onConfigurerCode={configurerCodeSecurite}
               onModifierPhrase={modifierPhraseSecurite}
-              onReinitialiserPhrase={reinitialiserPhraseSecurite}
               peutVoirConnexions={
                 roleAutorisePermission(role, "development.view") &&
                 (roleAutorisePermission(role, "github.view") || roleAutorisePermission(role, "vercel.view"))

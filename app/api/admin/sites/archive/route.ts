@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   const authorization = await requirePlatformPermission(request, "sites.manage");
   if ("response" in authorization) return authorization.response;
   // Archiver bloque les API et peut modifier la protection Vercel :
-  // authentifier l'administrateur avec son facteur TOTP recent.
+  // confirmer l'administrateur avec son code personnel.
   const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
 

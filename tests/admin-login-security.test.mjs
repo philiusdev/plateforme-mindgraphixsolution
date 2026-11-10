@@ -11,8 +11,7 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   const session = await lire("../app/api/admin/session/route.ts");
   assert.match(session, /security_phrase_required: true/);
   assert.match(session, /security_phrase_configured: codePersonnelConfigure/);
-  assert.match(session, /if \(demandeStepUp\)[\s\S]*?step_up_confirmed: true/);
-  assert.match(session, /sessionActuelle\.user\?\.email\?\.trim\(\)\.toLowerCase\(\) !== email/);
+  assert.doesNotMatch(session, /demandeStepUp|step_up_confirmed|cookieReauthentification/);
   assert.match(session, /credential_version/);
 
   const formulaire = await lire("../components/admin-login-form.tsx");
@@ -213,19 +212,24 @@ test("le propriétaire n'est pas verrouillé au troisième échec et garde une l
   assert.match(reauth, /if \(proprietaire\) await reinitialiserLimiteConnexion\("verification", adresse\)/);
 });
 
-test("un autre administrateur autorisé peut débloquer un compte verrouillé", async () => {
+test("un autre administrateur autorisé peut remplacer le code et débloquer le compte", async () => {
   const routeDeblocage = await lire("../app/api/admin/security-phrase/unlock/route.ts");
   assert.match(routeDeblocage, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
   assert.match(routeDeblocage, /exigerReauthentification\(request, autorisation\.email\)/);
   assert.match(routeDeblocage, /deverrouiller_compte_admin/);
   assert.match(routeDeblocage, /action: "compte_administrateur_deverrouille"/);
+  const routeReset = await lire("../app/api/admin/security-phrase/reset/route.ts");
+  assert.match(routeReset, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
+  assert.match(routeReset, /exigerCodePersonnel\(request, autorisation\.email\)/);
+  assert.match(routeReset, /deverrouiller_compte_admin/);
+  assert.match(routeReset, /phrase_securite_reinitialisee_par_administrateur/);
 
   const journal = await lire("../components/admin-journal.tsx");
   assert.match(journal, /compte_administrateur_verrouille: "Compte administrateur verrouillé"/);
   assert.match(journal, /compte_administrateur_deverrouille: "Compte administrateur déverrouillé"/);
 });
 
-test("les autres administrateurs reçoivent une alerte et peuvent débloquer le compte", async () => {
+test("les autres administrateurs reçoivent une alerte et peuvent restaurer le compte", async () => {
   const notifications = await lire("../app/api/admin/notifications/route.ts");
   assert.match(notifications, /admin_security_events/);
   assert.match(notifications, /category: "security"/);
@@ -235,8 +239,8 @@ test("les autres administrateurs reçoivent une alerte et peuvent débloquer le 
   const interfaceNotifications = await lire("../components/admin/centre-notifications.tsx");
   assert.match(interfaceNotifications, /"security"/);
   const registre = await lire("../components/admin-registre.tsx");
-  assert.match(registre, /\/api\/admin\/security-phrase\/unlock/);
-  assert.match(registre, /Débloquer/);
+  assert.match(registre, /\/api\/admin\/security-phrase\/reset/);
+  assert.match(registre, /Réinitialiser et débloquer/);
   assert.match(registre, /failed_attempts/);
 });
 

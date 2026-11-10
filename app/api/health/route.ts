@@ -141,7 +141,6 @@ const TABLE_SANTE = [
   "admin_security_phrases",
   "admin_security_attempts",
   "admin_security_events",
-  "admin_authenticators",
   "admin_dossier_suivi",
   "admin_notification_state",
   "admin_notification_preferences",

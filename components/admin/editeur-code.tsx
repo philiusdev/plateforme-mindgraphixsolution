@@ -21,7 +21,6 @@ import styles from "./editeur-code.module.css";
 import {
   demanderCreationCodeSecurite,
   demanderPhraseSecurite,
-  demanderReauthentification,
   encoderPhraseSecurite,
   fetchAvecReauthentification,
 } from "./reauthentification";
@@ -422,8 +421,6 @@ export function EditeurCode({
       if (statut.personalConfigured) {
         phrase = await demanderPhraseSecurite();
       } else {
-        const confirme = await demanderReauthentification();
-        if (!confirme) throw new Error("Confirmez votre identité pour configurer le code de sécurité de l’éditeur.");
         phrase = await demanderCreationCodeSecurite();
         if (phrase) {
           const configuration = await fetch("/api/admin/security-phrase", {
