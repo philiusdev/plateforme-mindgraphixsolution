@@ -49,15 +49,25 @@ export function MenuOptions({
   const lirePosition = useCallback((): PositionPanneau => {
     const rectangle = bouton.current?.getBoundingClientRect();
     if (!rectangle) return { haut: 56, droite: 12 };
+    const panneauRectangle = panneau.current?.getBoundingClientRect();
+    const marge = 12;
+    const hauteurPanneau = panneauRectangle?.height ?? Math.min(320, window.innerHeight - marge * 2);
+    const largeurPanneau = panneauRectangle?.width ?? Math.min(272, window.innerWidth - marge * 2);
 
     return {
-      haut: Math.min(rectangle.bottom + 8, Math.max(12, window.innerHeight - 320)),
-      droite: Math.max(12, window.innerWidth - rectangle.right),
+      haut: Math.min(rectangle.bottom + 8, Math.max(marge, window.innerHeight - hauteurPanneau - marge)),
+      droite: Math.min(
+        Math.max(marge, window.innerWidth - rectangle.right),
+        Math.max(marge, window.innerWidth - largeurPanneau - marge),
+      ),
     };
   }, []);
 
   useEffect(() => {
     if (!ouvert) return;
+    const premiereAction = panneau.current?.querySelector<HTMLButtonElement>("button");
+    (premiereAction ?? panneau.current)?.focus();
+
     function surClic(evenement: MouseEvent) {
       const cible = evenement.target;
       if (
@@ -77,6 +87,7 @@ export function MenuOptions({
     function repositionner() {
       setPosition(lirePosition());
     }
+    repositionner();
     document.addEventListener("mousedown", surClic);
     document.addEventListener("keydown", surTouche);
     window.addEventListener("resize", repositionner);
@@ -91,6 +102,7 @@ export function MenuOptions({
 
   function agir(action: () => void) {
     setOuvert(false);
+    bouton.current?.focus();
     action();
   }
 
@@ -102,6 +114,7 @@ export function MenuOptions({
         type="button"
         aria-label="Options de la console"
         aria-haspopup="dialog"
+        aria-controls="options-console"
         aria-expanded={ouvert}
         onClick={() => {
           if (!ouvert) setPosition(lirePosition());
@@ -116,10 +129,12 @@ export function MenuOptions({
         ? createPortal(
             <section
               ref={panneau}
+              id="options-console"
               className={styles.panneau}
               style={{ top: position?.haut ?? 56, right: position?.droite ?? 12 }}
               role="dialog"
-              aria-label="Options de la console">
+              aria-label="Options de la console"
+              tabIndex={-1}>
               <header className={styles.entete}>
                 <strong>Options</strong>
                 <span>Console</span>
@@ -127,41 +142,100 @@ export function MenuOptions({
 
               <div className={styles.groupe} role="group" aria-label="Affichage">
                 <p className={styles.libelle}>Affichage</p>
-                <button type="button" className={styles.action} onClick={() => agir(onTheme)}>
-                  <span>Thème</span>
-                  <span className={styles.valeur}>{theme === "dark" ? "Sombre" : "Clair"}</span>
+                <button
+                  type="button"
+                  className={styles.action}
+                  aria-pressed={theme === "dark"}
+                  title="Basculer le thème de la console"
+                  onClick={() => agir(onTheme)}
+                >
+                  <span className={styles.libelleAction}>
+                    <span>Thème</span>
+                    <small>Appareil</small>
+                  </span>
+                  <span className={`${styles.valeur} ${theme === "dark" ? styles.actif : ""}`}>
+                    {theme === "dark" ? "Sombre" : "Clair"}
+                  </span>
                 </button>
-                <button type="button" className={styles.action} onClick={() => agir(onDensite)}>
-                  <span>Densité</span>
-                  <span className={styles.valeur}>
+                <button
+                  type="button"
+                  className={styles.action}
+                  aria-pressed={densite === "compact"}
+                  title="Basculer la densité de l’interface"
+                  onClick={() => agir(onDensite)}
+                >
+                  <span className={styles.libelleAction}>
+                    <span>Densité</span>
+                    <small>Appareil</small>
+                  </span>
+                  <span className={`${styles.valeur} ${densite === "compact" ? styles.actif : ""}`}>
                     {densite === "confort" ? "Confort" : "Compacte"}
                   </span>
                 </button>
-                <button type="button" className={styles.action} onClick={() => agir(onPleinEcran)}>
-                  <span>Plein écran</span>
-                  <kbd>F</kbd>
+                <button
+                  type="button"
+                  className={styles.action}
+                  aria-pressed={pleinEcran}
+                  title="Basculer le mode plein écran"
+                  onClick={() => agir(onPleinEcran)}
+                >
+                  <span className={styles.libelleAction}>
+                    <span>Plein écran</span>
+                    <small>Appareil</small>
+                  </span>
+                  <span className={`${styles.valeur} ${pleinEcran ? styles.actif : ""}`}>
+                    {pleinEcran ? "Actif" : "Inactif"}
+                  </span>
                 </button>
               </div>
 
               <div className={styles.groupe} role="group" aria-label="Console">
                 <p className={styles.libelle}>Console</p>
                 <button type="button" className={styles.action} onClick={() => agir(onPalette)}>
-                  <span>Palette de commandes</span>
+                  <span className={styles.libelleAction}>
+                    <span>Palette de commandes</span>
+                    <small>Navigation</small>
+                  </span>
                   <kbd>⌘⇧K</kbd>
                 </button>
-                <button type="button" className={styles.action} onClick={() => agir(onSon)}>
-                  <span>Son des alertes</span>
-                  <span className={styles.valeur}>{sonActif ? "Activé" : "Coupé"}</span>
+                <button
+                  type="button"
+                  className={styles.action}
+                  aria-pressed={sonActif}
+                  title="Basculer le son des alertes"
+                  onClick={() => agir(onSon)}
+                >
+                  <span className={styles.libelleAction}>
+                    <span>Son des alertes</span>
+                    <small>Appareil</small>
+                  </span>
+                  <span className={`${styles.valeur} ${sonActif ? styles.actif : ""}`}>
+                    {sonActif ? "Activé" : "Coupé"}
+                  </span>
                 </button>
-                <button type="button" className={styles.action} onClick={() => agir(onCopierLien)}>
-                  <span>Copier le lien de cette section</span>
+                <button
+                  type="button"
+                  className={styles.action}
+                  aria-label="Copier le lien de cette section"
+                  onClick={() => agir(onCopierLien)}
+                >
+                  <span className={styles.libelleAction}>
+                    <span>Copier le lien</span>
+                    <small>Section</small>
+                  </span>
                 </button>
                 <button type="button" className={styles.action} onClick={() => agir(onImprimer)}>
-                  <span>Imprimer</span>
+                  <span className={styles.libelleAction}>
+                    <span>Imprimer</span>
+                    <small>Document</small>
+                  </span>
                   <kbd>⌘P</kbd>
                 </button>
                 <button type="button" className={styles.action} onClick={() => agir(onAide)}>
-                  <span>Raccourcis clavier</span>
+                  <span className={styles.libelleAction}>
+                    <span>Raccourcis clavier</span>
+                    <small>Aide</small>
+                  </span>
                   <kbd>?</kbd>
                 </button>
               </div>

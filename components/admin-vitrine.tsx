@@ -25,6 +25,7 @@ import {
   type TextesVitrine,
   type TitreHeroVitrine,
 } from "@/lib/vitrine-content";
+import { urlHttpExterne } from "@/lib/http-url";
 import {
   diagnostiquerContenuVitrine,
   type DiagnosticVitrine,
@@ -34,6 +35,7 @@ import type { VersionVitrine } from "@/lib/vitrine-historique";
 import type { MediaVitrine } from "@/lib/vitrine-medias";
 
 import { useFileMessages } from "./admin/etats";
+import type { DemandeConfirmation } from "./admin/etats";
 import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-vitrine.module.css";
 import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
@@ -69,11 +71,10 @@ import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
  */
 
 const URL_VITRINE = "/api/admin/agency/vitrine";
+const URL_CONFIG_AGENCE = "/api/admin/agency/config?espaces_taille=1";
 const URL_MEDIA = "/api/admin/agency/vitrine/media";
 const URL_MEDIAS = "/api/admin/agency/vitrine/medias";
 const URL_HISTORIQUE = "/api/admin/agency/vitrine/historique";
-const URL_PUBLIQUE = "https://site-vitrine-mindgraphixsolution.vercel.app/";
-
 type ReponseContenu = {
   content?: unknown;
   updated_at?: unknown;
@@ -781,13 +782,11 @@ function HistoriqueVitrine({
             ? resultat.error
             : "L’historique de la vitrine n’a pas pu être chargé.",
         );
-        setVersions([]);
         return;
       }
       setVersions(resultat.versions as VersionVitrine[]);
     } catch {
       setErreur("L’historique de la vitrine n’a pas pu être joint.");
-      setVersions([]);
     } finally {
       setChargement(false);
     }
@@ -817,13 +816,13 @@ function HistoriqueVitrine({
         le site sont conservées.
       </p>
       <div className="actions">
-        <Bouton variante="text" type="button" onClick={() => void charger()} disabled={chargement}>
-          {chargement ? "Lecture…" : "Actualiser l’historique"}
+        <Bouton variante="text" type="button" onClick={() => void charger()} chargement={chargement}>
+          {chargement ? "Lecture…" : erreur && !versions ? "Réessayer l’historique" : "Actualiser l’historique"}
         </Bouton>
       </div>
       {erreur ? (
         <p className="notice warning" role="alert">
-          {erreur}
+          {erreur} {versions !== null ? "La liste affichée provient de la dernière lecture réussie." : ""}
         </p>
       ) : null}
       {chargement && !versions ? (
@@ -1906,6 +1905,7 @@ function EditeurVitrine({
           </Bouton>
           <Bouton
             type="button"
+            chargement={enregistrement}
             disabled={enregistrement || !modifie || rapport.compteurs.erreurs > 0}
             onClick={onEnregistrer}
           >
@@ -1925,20 +1925,39 @@ function EditeurVitrine({
   );
 }
 
-export function AdminVitrine() {
+export function AdminVitrine({
+  confirmer,
+}: {
+  confirmer: (demande: DemandeConfirmation) => void;
+}) {
   const [contenu, setContenu] = useState<ContenuVitrine | null>(null);
   const [initial, setInitial] = useState("");
   const [chargement, setChargement] = useState(true);
+  const [lectureBloquee, setLectureBloquee] = useState(true);
   const [enregistrement, setEnregistrement] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [source, setSource] = useState<string | null>(null);
+  const [urlPublique, setUrlPublique] = useState<string | null>(null);
+  const [chargementLien, setChargementLien] = useState(true);
+  const [erreurLien, setErreurLien] = useState<string | null>(null);
+  const [relectureLien, setRelectureLien] = useState(0);
   const { messages, ajouter, retirer } = useFileMessages();
 
-  const charger = useCallback(async () => {
+  const reessayerLien = useCallback(() => {
+    setChargementLien(true);
+    setErreurLien(null);
+    setRelectureLien((valeur) => valeur + 1);
+  }, []);
+
+  const charger = useCallback(async (actualiser = false) => {
     setChargement(true);
+    setLectureBloquee(true);
     setErreur(null);
     try {
-      const response = await fetch(URL_VITRINE, { cache: "no-store" });
+      const response = await fetch(
+        actualiser ? `${URL_VITRINE}?actualiser=1` : URL_VITRINE,
+        { cache: "no-store" },
+      );
       const resultat = (await response.json().catch(() => null)) as ReponseContenu | null;
       if (!response.ok || !estObjet(resultat?.content)) {
         setErreur(
@@ -1946,12 +1965,12 @@ export function AdminVitrine() {
             ? resultat.error
             : "Le contenu actuel de la vitrine n’a pas pu être chargé.",
         );
-        setContenu(null);
         return;
       }
       const normalise = normaliserContenuVitrine(resultat.content);
       setContenu(normalise);
       setInitial(JSON.stringify(normalise));
+      setLectureBloquee(false);
       setSource(
         resultat.source === "enregistre"
           ? resultat.defaults === true
@@ -1961,7 +1980,6 @@ export function AdminVitrine() {
       );
     } catch {
       setErreur("La vitrine n’a pas pu être jointe. Vérifiez la connexion puis réessayez.");
-      setContenu(null);
     } finally {
       setChargement(false);
     }
@@ -1971,6 +1989,64 @@ export function AdminVitrine() {
     const initialisation = window.setTimeout(() => void charger(), 0);
     return () => window.clearTimeout(initialisation);
   }, [charger]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void (async () => {
+      try {
+        const response = await fetch(URL_CONFIG_AGENCE, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const resultat = await response.json().catch(() => null);
+        const configuration =
+          estObjet(resultat) && estObjet(resultat.configuration)
+            ? resultat.configuration
+            : null;
+        if (!response.ok || !configuration || configuration.id !== true) {
+          const message = estObjet(resultat) && typeof resultat.error === "string"
+            ? resultat.error
+            : "Le lien du site web de Mon agence n’a pas pu être vérifié.";
+          throw new Error(message);
+        }
+
+        const siteWeb = typeof configuration.website === "string"
+          ? configuration.website.trim()
+          : "";
+        if (!siteWeb) {
+          setUrlPublique(null);
+          setErreurLien("Aucun site web n’est configuré dans Mon agence.");
+          return;
+        }
+
+        const lienSecurise = urlHttpExterne(siteWeb);
+        if (!lienSecurise) {
+          setUrlPublique(null);
+          setErreurLien("Le site web configuré dans Mon agence n’est pas une URL HTTP(S) valide.");
+          return;
+        }
+        setUrlPublique(lienSecurise);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setUrlPublique(null);
+        setErreurLien(
+          error instanceof Error
+            ? error.message
+            : "Le lien du site web de Mon agence n’a pas pu être chargé.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setChargementLien(false);
+      }
+    })();
+
+    return () => controller.abort();
+  }, [relectureLien]);
+
+  useEffect(() => {
+    window.addEventListener("focus", reessayerLien);
+    return () => window.removeEventListener("focus", reessayerLien);
+  }, [reessayerLien]);
 
   const modifie = contenu !== null && JSON.stringify(contenu) !== initial;
 
@@ -1987,15 +2063,17 @@ export function AdminVitrine() {
   }, [modifie]);
 
   function recharger() {
-    if (
-      modifie &&
-      !window.confirm(
-        "Des modifications ne sont pas publiées. Les abandonner et recharger le contenu publié ?",
-      )
-    ) {
+    if (!modifie) {
+      void charger(true);
       return;
     }
-    void charger();
+
+    confirmer({
+      titre: "Abandonner le brouillon non publié ?",
+      description: "Les modifications locales seront perdues. Le contenu publié sera relu depuis le serveur.",
+      libelleConfirmer: "Abandonner et recharger",
+      action: () => charger(true),
+    });
   }
 
   function maj(chemin: readonly (string | number)[], valeur: unknown) {
@@ -2085,27 +2163,58 @@ export function AdminVitrine() {
         description="Modifiez les textes, coordonnées, services, tarifs, projets, équipe, questions, navigation et pied de page. Les pages légales restent inchangées ; les formules facturées viennent de l’onglet Facturation."
         actions={
           <>
-            <Bouton variante="secondary" href={URL_PUBLIQUE} target="_blank" rel="noopener noreferrer">
-              Ouvrir le site
-            </Bouton>
-            <Bouton
-              className="ui-bouton-fantome"
-              type="button"
-              onClick={recharger}
-              disabled={chargement || enregistrement}>
-              {chargement ? "Lecture…" : "Recharger"}
-            </Bouton>
+            {urlPublique ? (
+              <Bouton variante="secondary" href={urlPublique} target="_blank" rel="noopener noreferrer">
+                Ouvrir le site
+              </Bouton>
+            ) : (
+              <>
+                <Bouton variante="secondary" type="button" disabled chargement={chargementLien}>
+                  {chargementLien ? "Lecture du lien…" : "Lien vitrine indisponible"}
+                </Bouton>
+                {!chargementLien && erreurLien ? (
+                  <Bouton
+                    variante="ghost"
+                    type="button"
+                    onClick={reessayerLien}>
+                    Réessayer le lien
+                  </Bouton>
+                ) : null}
+              </>
+            )}
+            {contenu ? (
+              <Bouton
+                variante="ghost"
+                type="button"
+                onClick={recharger}
+                chargement={chargement}
+                disabled={enregistrement}>
+                {chargement ? "Lecture…" : "Recharger"}
+              </Bouton>
+            ) : null}
           </>
         }
       />
       <PanneauConsole sansEntete>
         <FileMessages messages={messages} onEffacer={retirer} />
 
+      {erreurLien ? (
+        <p className="notice warning" role="status">
+          {erreurLien} Le bouton utilise la même valeur que le crédit des sites clients ; modifiez-la dans Mon agence.
+        </p>
+      ) : null}
 
       {source ? <p className={styles.source}>{source}</p> : null}
       {erreur ? (
-        <p className="notice error" role="alert">
+        <p
+          id="vitrine-erreur-lecture"
+          className={lectureBloquee ? "notice warning" : "notice error"}
+          role="alert"
+        >
           {erreur}
+          {contenu && lectureBloquee
+            ? " Les dernières valeurs chargées restent visibles en lecture seule. Réessayez la lecture avant de les modifier ou de les publier."
+            : ""}
         </p>
       ) : null}
 
@@ -2118,24 +2227,49 @@ export function AdminVitrine() {
       ) : null}
 
       {!chargement && !contenu ? (
-        <div className="actions">
-          <Bouton type="button" onClick={recharger}>
-            Réessayer
-          </Bouton>
-        </div>
+        <section className={styles.etatIndisponible} role="alert" aria-labelledby="titre-vitrine-indisponible">
+          <div className={styles.etatIndisponibleIcone} aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 8v5m0 3h.01M10.3 3.9 1.9 18.4A1.8 1.8 0 0 0 3.5 21h17a1.8 1.8 0 0 0 1.6-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+            </svg>
+          </div>
+          <div className={styles.etatIndisponibleContenu}>
+            <Badge ton="orange">Source indisponible</Badge>
+            <h2 id="titre-vitrine-indisponible">Le contenu de la vitrine n’a pas pu être chargé</h2>
+            <p>{erreur ?? "Les valeurs actuelles du site ne sont pas disponibles pour le moment."}</p>
+            <p className={styles.etatIndisponibleAide}>
+              L’éditeur reste fermé tant que la lecture échoue, afin d’éviter de remplacer le contenu public par un brouillon vide.
+            </p>
+            <p className={styles.etatIndisponibleAide}>
+              Les valeurs initiales viennent de la source configurée au déploiement (`MGS_AGENCY_SHOWCASE_URL`), distincte du lien « Site web » de Mon agence.
+            </p>
+          </div>
+          <div className={styles.etatIndisponibleActions}>
+            <Bouton type="button" onClick={recharger} disabled={chargement}>
+              Réessayer
+            </Bouton>
+          </div>
+        </section>
       ) : null}
 
       {contenu ? (
-        <EditeurVitrine
-          contenu={contenu}
-          modifie={modifie}
-          enregistrement={enregistrement}
-          onEnregistrer={() => void enregistrer()}
-          onRetablir={retablir}
-          onRestaurerVersion={restaurerVersion}
-          onMessage={ajouter}
-          maj={maj}
-        />
+        <fieldset
+          className={styles.editeurVerrouille}
+          disabled={lectureBloquee || chargement || enregistrement}
+          aria-describedby={lectureBloquee && erreur ? "vitrine-erreur-lecture" : undefined}
+          aria-label="Éditeur du contenu de la vitrine"
+        >
+          <EditeurVitrine
+            contenu={contenu}
+            modifie={modifie}
+            enregistrement={enregistrement}
+            onEnregistrer={() => void enregistrer()}
+            onRetablir={retablir}
+            onRestaurerVersion={restaurerVersion}
+            onMessage={ajouter}
+            maj={maj}
+          />
+        </fieldset>
       ) : null}
       </PanneauConsole>
     </div>

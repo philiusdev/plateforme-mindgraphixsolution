@@ -123,40 +123,6 @@
   text-transform: uppercase;
 }
 
-.piedNavigation {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: auto;
-  padding: 12px 10px 2px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
-  text-transform: capitalize;
-}
-
-.piedNavigation > span:first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-doux);
-}
-
-.piedNavigation > span:first-child::before {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 16%, transparent);
-  content: "";
-}
-
-.piedNavigation[data-etat="hors-ligne"] > span:first-child::before {
-  background: var(--danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
-}
-
 .iconeOnglet {
   display: block;
   width: 16px;
@@ -180,11 +146,13 @@
  * que la console gardait des marges vides de chaque cote. */
 .accountActions {
   display: flex;
+  grid-column: 3;
   flex: 0 0 auto;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
+  justify-self: end;
   min-width: 0;
   margin-left: auto;
 }
@@ -225,7 +193,8 @@
 }
 
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
   gap: 18px;
   height: 60px;
@@ -234,51 +203,21 @@
   padding: 0 28px;
 }
 
-.filAriane {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 8px;
+.topbarFilAriane {
   min-width: 0;
-  white-space: nowrap;
-}
-
-.filMarque {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.filSep {
-  color: var(--line-fort);
-  font-size: 12px;
-}
-
-.filGroupe {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12.5px;
-  text-overflow: ellipsis;
-}
-
-.filCourant {
-  overflow: hidden;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .topbarRecherche {
   display: flex;
-  flex: 1 1 240px;
+  grid-column: 2;
+  justify-self: center;
+  flex: none;
   justify-content: center;
   min-width: 0;
+  width: min(100%, 440px);
   max-width: 440px;
-  margin-inline: auto;
+  margin: 0;
 }
 
 /* La zone de contenu garde ses propres marges : le bandeau et le pied
@@ -318,6 +257,7 @@
 }
 
 .navigationConsole :global(.tabs button) {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -325,7 +265,7 @@
   width: 100%;
   min-height: 34px;
   padding: 7px 10px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--rayon);
   color: var(--muted);
   font-size: 12.5px;
@@ -333,12 +273,19 @@
   line-height: 1.2;
   text-align: left;
   background: transparent;
-  transition: background var(--transition) var(--ease), color var(--transition) var(--ease);
+  transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
 
 .navigationConsole :global(.tabs button:hover) {
-  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--primary) 18%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 6%, var(--surface-2)), var(--surface-2));
   color: var(--ink);
+}
+
+.navigationConsole :global(.tabs button:focus-visible),
+.boutonSections:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .navigationConsole :global(.tabs button:hover) .iconeOnglet {
@@ -346,9 +293,10 @@
 }
 
 .navigationConsole :global(.tabs button.active) {
+  border-color: transparent;
   color: var(--ink);
   font-weight: 600;
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  background: var(--surface-2);
   box-shadow: inset 2px 0 0 var(--primary);
 }
 
@@ -366,45 +314,11 @@
   text-transform: uppercase;
 }
 
-/* La bande de synchronisation : l'heure de lecture a gauche, les gestes de
- * rafraichissement a droite. Elle se lit comme une barre d'etat, pas comme un
- * second en-tete. L'heure de lecture et la telemetrie y forment un seul groupe
- * d'etat. */
-.etatConsole {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  min-width: 0;
-}
-
-.etatActualisation {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.etatActualisation::before {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 14%, transparent);
-  content: "";
-}
-
 .barreOutils {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px 18px;
   min-height: 42px;
   padding: 6px 28px 8px;
@@ -542,19 +456,24 @@
   align-items: center;
   gap: 4px;
   padding: 4px 6px;
+  border: 1px solid transparent;
   border-radius: var(--rayon);
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   list-style: none;
-  transition: color var(--transition) var(--ease), background var(--transition) var(--ease);
+  transition: color var(--transition) var(--ease), background var(--transition) var(--ease), border-color var(--transition) var(--ease);
 }
 
 .plusActions > summary::-webkit-details-marker { display: none; }
 .plusActions > summary::after { content: "▾"; font-size: 10px; }
 .plusActions[open] > summary::after { content: "▴"; }
-.plusActions > summary:hover { background: var(--surface-2); color: var(--ink); }
+.plusActions > summary:hover {
+  border-color: color-mix(in srgb, var(--primary) 18%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 6%, var(--surface-2)), var(--surface-2));
+  color: var(--ink);
+}
 .plusActions > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* Le menu se deplie dans la cellule, en flux normal : `.table-wrap` a un
@@ -567,7 +486,8 @@
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface-2);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 90%, var(--carte)), var(--surface-2));
+  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.3);
   white-space: normal;
 }
 
@@ -593,18 +513,27 @@
   display: grid;
   gap: 8px;
   margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 72%, var(--carte)), transparent);
 }
 
 .enteteFile > p {
   margin: 0;
+  color: var(--muted);
+}
+
+.enteteFile strong {
+  color: var(--ink);
 }
 
 .ticketAssignment {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   align-items: end;
-  gap: 10px;
-  margin: 12px 0;
+  gap: 12px;
+  margin: 14px 0 12px;
 }
 
 .filtresBoite {
@@ -646,9 +575,9 @@
   width: 100%;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid var(--line-fort);
+  border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--line-fort));
   border-radius: var(--rayon);
-  background: var(--surface-2);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
   color: var(--ink);
 }
 
@@ -958,13 +887,6 @@
     padding-inline: 20px;
   }
 
-  /* `.filSep:first-of-type` ne visait rien (le premier `span` est la marque)
-     et laissait une barre oblique orpheline en tete du fil. */
-  .filMarque,
-  .filMarque + .filSep {
-    display: none;
-  }
-
   .topbarRecherche {
     max-width: 360px;
   }
@@ -995,8 +917,7 @@
   }
 
   .libelleGroupeOnglets,
-  .marqueConsole,
-  .piedNavigation {
+  .marqueConsole {
     display: none;
   }
 
@@ -1038,7 +959,7 @@
 
   .navigationConsole :global(.tabs button.active) {
     box-shadow: none;
-    background: color-mix(in srgb, var(--primary) 16%, transparent);
+    background: color-mix(in srgb, var(--primary) 7%, var(--surface-2));
   }
 
   .zoneConsole {
@@ -1046,21 +967,12 @@
     padding-bottom: calc(80px + env(safe-area-inset-bottom));
   }
 
-  .filMarque,
-  .filSep,
-  .filGroupe {
-    display: none;
-  }
-
   .topbar {
+    display: flex;
     flex-wrap: wrap;
     gap: 8px 12px;
     min-height: 0;
     padding: 8px 12px;
-  }
-
-  .filAriane {
-    flex: 0 1 auto;
   }
 
   /* Sur tablette, la recherche reste sur la ligne du titre : elle y a la
@@ -1068,6 +980,7 @@
      entiere au-dessus du contenu. Elle ne passe dessous qu'a 640 px. */
   .topbarRecherche {
     flex: 1 1 220px;
+    width: auto;
     max-width: none;
     margin: 0;
   }
@@ -1080,9 +993,6 @@
     padding: 14px 14px 24px;
   }
 
-  .etatActualisation {
-    white-space: normal;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1095,10 +1005,6 @@
 @media (max-width: 560px) {
   .accountActions {
     gap: 0;
-  }
-
-  .statutPlateforme {
-    display: none;
   }
 
   .actionsOutils {
@@ -1123,10 +1029,6 @@
     min-height: 30px;
     padding: 0 22px 0 8px;
     font-size: 11.5px;
-  }
-
-  .etatActualisation {
-    font-size: 10.5px;
   }
 
   /* La bascule garde sa largeur : etiree sur toute la ligne, elle se lisait
@@ -1755,38 +1657,6 @@
   line-height: 1.4;
 }
 
-/* Pastille d'etat plateforme dans l'entete. */
-.statutPlateforme {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  margin-right: 4px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
-.statutPlateforme::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
-}
-
-.statutPlateforme[data-etat="hors-ligne"]::before {
-  background: var(--danger);
-}
-
-.statutPlateforme[data-etat="degrade"]::before {
-  background: var(--warning);
-}
-
 /* Une seule surface de travail. Le panneau racine d'un onglet n'est qu'un
    conteneur ARIA : ce sont ses cartes qui portent l'elevation. Seuls les
    enregistrements gagnent une carte, parce qu'ils se lisent un par un. */
@@ -1899,6 +1769,80 @@
   display: none;
 }
 
+.boutonReductionNavigation {
+  display: none;
+}
+
+@media (min-width: 901px) {
+  .boutonReductionNavigation {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-end;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--rayon);
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .boutonReductionNavigation:hover {
+    border-color: var(--line-fort);
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+
+  .boutonReductionNavigation svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+
+  .navigationConsole[data-repliee="true"] {
+    align-items: center;
+    padding-inline: 8px;
+  }
+
+  .navigationConsole[data-repliee="true"] .marqueConsole {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .navigationConsole[data-repliee="true"] .marqueConsole > div,
+  .navigationConsole[data-repliee="true"] .libelleGroupeOnglets {
+    display: none;
+  }
+
+  .navigationConsole[data-repliee="true"] .navigationScroll {
+    width: 100%;
+  }
+
+  .navigationConsole[data-repliee="true"] :global(.tabs button) {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .navigationConsole[data-repliee="true"] :global(.tabs button.active) {
+    box-shadow: none;
+    background: color-mix(in srgb, var(--primary) 7%, var(--surface-2));
+  }
+
+  .navigationConsole[data-repliee="true"] .libelleOnglet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 900px) {
   .navigationConsole {
     display: flex;
@@ -1926,6 +1870,12 @@
     background: var(--surface-2);
     color: var(--ink);
     cursor: pointer;
+    transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease), transform var(--transition) var(--ease);
+  }
+
+  .boutonSections:hover {
+    border-color: var(--line);
+    background: var(--surface-3);
   }
 
   .boutonSections svg {
@@ -2012,27 +1962,6 @@
     flex: 1 1 auto;
     white-space: normal;
   }
-}
-
-/* Le temoin du pied de navigation suit la liaison. La regle du cockpit le
-   peint en vert sans condition : hors ligne, un point vert pulsait a cote de
-   « Hors ligne ». */
-:global(main.dashboard) .piedNavigation[data-etat="hors-ligne"] > span:first-child::before {
-  background: var(--danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
-  animation: none;
-}
-
-/* Meme correction pour l'heure de lecture : vert en ligne, accent pendant une
-   lecture, rouge hors ligne. */
-:global(main.dashboard) .etatActualisation[data-etat="lecture"]::before {
-  background: var(--hud-cyan-vif);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hud-cyan-vif) 14%, transparent), 0 0 8px var(--hud-cyan-vif);
-}
-
-:global(main.dashboard) .etatActualisation[data-etat="hors-ligne"]::before {
-  background: var(--danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
 /* ==========================================================================

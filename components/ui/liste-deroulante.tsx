@@ -6,12 +6,18 @@ export function ListeDeroulante<T extends string>({ valeur, onChange, options, l
   valeur: T;
   onChange: (v: T) => void;
   options: { valeur: T; libelle: string }[];
-  libelle?: string;
-}) {
+  libelle: string;
+}): ReactElement {
   return (
-    <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-      {libelle ? <span style={{ fontSize: 12, color: "var(--muted)" }}>{libelle}</span> : null}
-      <select value={valeur} onChange={(e) => onChange(e.target.value as T)} style={{ padding: "6px 8px", borderRadius: "var(--rayon)", border: "1px solid var(--line-fort)", background: "var(--surface)" }}>
+    <label className="ui-select-field">
+      <span className="ui-select-libelle">{libelle}</span>
+      <select
+        className="ui-select"
+        value={valeur}
+        onChange={(event) => {
+          const option = options.find((choix) => choix.valeur === event.target.value);
+          if (option) onChange(option.valeur);
+        }}>
         {options.map((o) => (
           <option key={o.valeur} value={o.valeur}>{o.libelle}</option>
         ))}

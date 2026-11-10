@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Badge, Drawer, EtatVide, Squelette } from "@/components/ui";
+import { Badge, Drawer, EtatVide, Squelette, Spinner } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
@@ -115,7 +115,10 @@ export function FicheSite({
   const [erreur, setErreur] = useState<string | null>(null);
   const [tentative, setTentative] = useState(0);
   const [editeurOuvert, setEditeurOuvert] = useState(false);
-  const [integrations, setIntegrations] = useState<Integrations | null>(null);
+  const [donneesIntegrations, setDonneesIntegrations] = useState<{
+    siteId: string;
+    valeur: Integrations;
+  } | null>(null);
   const [cibleLogs, setCibleLogs] = useState<CibleLogs | null>(null);
   const [chargementIntegrations, setChargementIntegrations] = useState(false);
   const [erreurIntegrations, setErreurIntegrations] = useState<string | null>(null);
@@ -166,7 +169,6 @@ export function FicheSite({
     async function chargerIntegrations() {
       setChargementIntegrations(true);
       setErreurIntegrations(null);
-      setIntegrations(null);
       try {
         const response = await fetch(
           `/api/admin/sites/integrations?site_id=${encodeURIComponent(siteId)}`,
@@ -180,7 +182,7 @@ export function FicheSite({
               : "Les intégrations de ce site sont indisponibles.",
           );
         }
-        setIntegrations(payload as Integrations);
+        setDonneesIntegrations({ siteId, valeur: payload as Integrations });
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
         setErreurIntegrations(
@@ -197,10 +199,12 @@ export function FicheSite({
 
   const detail = donnees?.site;
   const permissions = donnees?.permissions;
+  const integrationsDuSite =
+    donneesIntegrations && donneesIntegrations.siteId === site?.id ? donneesIntegrations.valeur : null;
   const urlSite = urlHttpExterne(detail?.url);
   const statutSite = detail?.archived_at
     ? detail.public_access_disabled
-      ? "Désactivé · accès public et appels plateforme bloqués"
+      ? "Protection Vercel enregistrée · URL publique à vérifier"
       : detail.url || detail.development?.vercel_project_id
         ? "Ancienne archive · accès public à vérifier"
         : "Désactivé · aucun déploiement public relié"
@@ -212,10 +216,10 @@ export function FicheSite({
       : detail?.health.reachable === true
         ? "En ligne"
         : "Actif";
-  const depotGitHub = integrations?.github.repository ?? null;
-  const derniersDeploiements = integrations?.vercel.deployments?.slice(0, 3) ?? [];
+  const depotGitHub = integrationsDuSite?.github.repository ?? null;
+  const derniersDeploiements = integrationsDuSite?.vercel.deployments?.slice(0, 3) ?? [];
   const dernierDeploiementVercel = derniersDeploiements[0] ?? null;
-  const supabase = integrations?.supabase ?? null;
+  const supabase = integrationsDuSite?.supabase ?? null;
 
   return (
     <>
@@ -279,10 +283,12 @@ export function FicheSite({
               <div><dt>Version du modèle</dt><dd>{detail.template_version || "Non renseignée"}</dd></div>
               <div><dt>Adresse publique</dt><dd>
                 {detail.archived_at
-                  ? detail.url ?? "Non renseignée"
+                  ? detail.url
+                    ? <>{urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">Vérifier l’URL publique</a> : detail.url} · {detail.public_access_disabled ? "protection Vercel enregistrée, accès à vérifier" : "accès public à vérifier"}</>
+                    : "Non renseignée"
                   : urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a> : detail.url ?? "Non renseignée"}
               </dd></div>
-              <div><dt>Santé mesurée</dt><dd>{detail.archived_at ? "Sonde suspendue pendant la désactivation" : etatSante(detail.health.reachable)}</dd></div>
+              <div><dt>Santé mesurée</dt><dd>{detail.archived_at ? "Sonde non actualisée pendant l’archivage" : etatSante(detail.health.reachable)}</dd></div>
               <div><dt>Dernière activité</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
             {permissions?.development && detail.development?.github_repository && (
@@ -300,7 +306,7 @@ export function FicheSite({
             <section className={styles.panneauActions} aria-labelledby="fiche-actions-site">
               <h4 id="fiche-actions-site">Archiver ou supprimer</h4>
               <p>
-                L’archivage suspend le site sans effacer ses données, son dépôt GitHub ni son projet Vercel.
+                L’archivage bloque les appels à la plateforme et applique la protection Vercel du projet lorsqu’il est relié. Vérifiez l’URL publique après l’opération ; l’archivage ne supprime pas les données, le dépôt GitHub ni le projet Vercel.
                 La suppression définitive d’un site archivé est réservée au propriétaire.
               </p>
               <div className={styles.actionsSite}>
@@ -311,17 +317,23 @@ export function FicheSite({
                     if (!site) return;
                     const action = detail.archived_at ? "restaurer" : "archiver";
                     confirmer({
-                      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Restaurer « ${site.name} » ?`,
+                      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Réactiver « ${site.name} » ?`,
                       description: action === "archiver"
-                        ? "Le site sera retiré des sites actifs et l’accès public sera suspendu. Son dépôt, son projet et ses données resteront conservés."
-                        : "Le site sortira des archives et son accès sera rétabli. Ses ressources et son historique sont conservés.",
-                      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Restaurer le site",
+                        ? site.url && !detail.development?.vercel_project_id
+                          ? "Aucun projet Vercel n’est relié à cette adresse publique. La demande sera refusée pour éviter de présenter le site comme suspendu alors qu’il peut rester accessible."
+                          : detail.development?.vercel_project_id
+                            ? "Les appels aux API de la plateforme seront refusés et la protection Vercel sera appliquée au projet relié. Vérifiez ensuite l’URL publique dans une fenêtre privée."
+                            : "Les appels aux API de la plateforme seront refusés. Aucun projet ou domaine public n’est relié ; les données et le dépôt restent conservés."
+                        : detail.public_access_disabled
+                          ? "Le site sortira des archives et la protection Vercel précédente sera rétablie. Vérifiez ensuite l’URL publique."
+                          : "Le site sortira des archives et les appels à la plateforme seront rétablis. Vérifiez la configuration publique du domaine.",
+                      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Réactiver le site",
                       action: async () => {
                         if (await onChangerArchive(site, action)) onClose();
                       },
                     });
                   }}>
-                  {detail.archived_at ? "Restaurer le site" : "Archiver le site"}
+                  {detail.archived_at ? "Réactiver le site" : "Archiver le site"}
                 </button>
                 {role === "owner" && detail.archived_at && (
                   <button
@@ -389,7 +401,7 @@ export function FicheSite({
             <h3 id="fiche-sante">Santé et disponibilité</h3>
             <p>{detail.archived_at ? statutSite : etatSante(detail.health.reachable)}</p>
             <dl>
-              <div><dt>Dernier contrôle de disponibilité</dt><dd>{detail.archived_at ? "Suspendu pendant la désactivation" : displayDate(detail.health.probed_at)}</dd></div>
+              <div><dt>Dernier contrôle de disponibilité</dt><dd>{detail.archived_at ? "Non actualisé pendant l’archivage" : displayDate(detail.health.probed_at)}</dd></div>
               <div><dt>Dernière activité du site</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
             <p className="muted">L’historique des sondes n’est pas conservé dans la fiche actuelle.</p>
@@ -399,7 +411,12 @@ export function FicheSite({
         {!chargement && !erreur && detail && section === "domain" && (
           <section className={styles.panneau} aria-labelledby="fiche-domaine">
             <h3 id="fiche-domaine">Domaine</h3>
-            <p>{detail.domain ?? "Aucun domaine configuré"}</p>
+            <p>
+              {detail.domain ??
+                (detail.url
+                  ? "L’adresse publique ne permet pas d’identifier un domaine."
+                  : "Aucun domaine configuré")}
+            </p>
             <p className="muted">
               {detail.expiration_tracked
                 ? "Une date d’expiration de domaine est suivie."
@@ -502,8 +519,10 @@ export function FicheSite({
                 <button
                   className={styles.action}
                   type="button"
+                  aria-busy={chargementIntegrations || undefined}
                   onClick={() => setTentativeIntegrations((valeur) => valeur + 1)}
                   disabled={chargementIntegrations}>
+                  {chargementIntegrations ? <Spinner taille={14} libelle="Lecture des intégrations" /> : null}
                   {chargementIntegrations ? "Lecture…" : "Actualiser"}
                 </button>
               </div>
@@ -519,18 +538,28 @@ export function FicheSite({
                 <p className="notice warning">Les informations d’intégration sont indisponibles.</p>
               )}
 
-              {chargementIntegrations && !integrations ? <Squelette lignes={3} /> : null}
+              {chargementIntegrations && !integrationsDuSite ? <Squelette lignes={3} /> : null}
               {erreurIntegrations ? (
-                <p className="notice warning" role="alert">{erreurIntegrations}</p>
+                <div className="notice warning" role="alert">
+                  <p>{erreurIntegrations}</p>
+                  {integrationsDuSite ? <p>Les dernières données chargées pour ce site restent affichées.</p> : null}
+                  <button
+                    className="ui-bouton-fantome"
+                    type="button"
+                    disabled={chargementIntegrations}
+                    onClick={() => setTentativeIntegrations((valeur) => valeur + 1)}>
+                    Réessayer les intégrations
+                  </button>
+                </div>
               ) : null}
 
-              {integrations ? (
+              {integrationsDuSite ? (
                 <div className={styles.integrations}>
                   <article className={styles.integration}>
                     <header className={styles.integrationEntete}>
                       <h4>GitHub</h4>
-                      <Badge ton={depotGitHub ? "vert" : integrations.github.error ? "rouge" : "neutre"}>
-                        {depotGitHub ? "Connecté" : integrations.github.error ? "Indisponible" : "Non configuré"}
+                      <Badge ton={depotGitHub ? "vert" : integrationsDuSite.github.error ? "rouge" : "neutre"}>
+                        {depotGitHub ? "Connecté" : integrationsDuSite.github.error ? "Indisponible" : "Non configuré"}
                       </Badge>
                     </header>
                     {depotGitHub ? (
@@ -557,7 +586,7 @@ export function FicheSite({
                       </>
                     ) : (
                       <p className="muted">
-                        {integrations.github.error ?? "Aucun dépôt GitHub n’est associé à ce site."}
+                        {integrationsDuSite.github.error ?? "Aucun dépôt GitHub n’est associé à ce site."}
                       </p>
                     )}
                   </article>
@@ -569,13 +598,13 @@ export function FicheSite({
                         ton={
                           dernierDeploiementVercel
                             ? tonDeploiement(dernierDeploiementVercel.status)
-                            : integrations.vercel.error
+                            : integrationsDuSite.vercel.error
                               ? "rouge"
                               : "neutre"
                         }>
                         {dernierDeploiementVercel
                           ? statutLisible(dernierDeploiementVercel.status)
-                          : integrations.vercel.error
+                          : integrationsDuSite.vercel.error
                             ? "Indisponible"
                             : "Aucun déploiement"}
                       </Badge>
@@ -618,7 +647,7 @@ export function FicheSite({
                       </>
                     ) : (
                       <p className="muted">
-                        {integrations.vercel.error ?? "Aucun déploiement Vercel récent pour ce site."}
+                        {integrationsDuSite.vercel.error ?? "Aucun déploiement Vercel récent pour ce site."}
                       </p>
                     )}
                   </article>
@@ -628,7 +657,7 @@ export function FicheSite({
                       <h4>Supabase</h4>
                       <Badge ton={tonSupabase(supabase, null)}>{libelleSupabase(supabase, null)}</Badge>
                     </header>
-                    {supabase?.error ? <p className="muted">{supabase.error}</p> : null}
+                    {supabase?.error && supabase.configured ? <p className="muted">{supabase.error}</p> : null}
                     {supabase?.configured ? (
                       <>
                         <p className={styles.detailIntegration}>
@@ -644,7 +673,9 @@ export function FicheSite({
                         </dl>
                       </>
                     ) : (
-                      <p className="muted">Le projet Supabase partagé n’est pas configuré.</p>
+                      <p className="muted">
+                        {supabase?.error ?? "Le projet Supabase partagé n’est pas configuré."}
+                      </p>
                     )}
                   </article>
                 </div>

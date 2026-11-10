@@ -16,13 +16,13 @@ test("le refus de confirmation est un contrat partage et non recopie", async () 
   assert.match(route, /MESSAGE_REAUTHENTIFICATION_REQUISE/);
   assert.match(route, /"cache-control": "no-store, private"/);
   assert.equal(CODE_REAUTHENTIFICATION_REQUISE, "AUTH_RECENTE_REQUISE");
-  assert.match(MESSAGE_REAUTHENTIFICATION_REQUISE, /chiffres reçu par e-mail/);
+  assert.match(MESSAGE_REAUTHENTIFICATION_REQUISE, /six chiffres.*application d’authentification/);
   assert.match(route, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
   assert.match(route, /CODE_PHRASE_SECURITE_REQUISE/);
   assert.match(route, /noter_echec_code_securite_admin/);
   assert.match(route, /ADMIN_PROPRIETAIRE_EMAIL/);
-  assert.match(route, /codeMaitreValide/);
-  assert.match(route, /confirmationEmailRequise\s*\?\s*codesValides\.find/);
+  assert.match(route, /export async function exigerReauthentification/);
+  assert.match(route, /reauthentificationRecente\(request, email\)/);
   assert.match(route, /compte_administrateur_verrouille/);
 });
 
@@ -35,44 +35,39 @@ test("le navigateur reconnait le code, demande confirmation puis rejoue la reque
   assert.match(client, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
   assert.match(client, /\/api\/admin\/security-phrase/);
   assert.match(client, /encoderPhraseSecurite/);
-  assert.match(client, /\/api\/admin\/session/);
-  assert.match(client, /step_up: true/);
-  assert.match(client, /token: valeur/);
+  assert.match(client, /\/api\/admin\/authenticator/);
+  assert.match(client, /action: "verify"/);
+  assert.match(client, /code: valeur/);
 });
 
-test("la confirmation e-mail des actions reprend l’écran de code de connexion", async () => {
+test("les actions critiques utilisent le code TOTP sans envoyer d’e-mail", async () => {
   const connexion = await lire("../components/admin-login-form.tsx");
   const actions = await lire("../components/admin/reauthentification.tsx");
   const styles = await lire("../components/admin/reauthentification.module.css");
 
-  for (const ecran of [connexion, actions]) {
-    assert.match(ecran, /auth-login-step--email-code/);
-    assert.match(ecran, /auth-login-email-header/);
-    assert.match(ecran, /auth-login-step-progress/);
-    assert.match(ecran, /auth-login-code-count/);
-  }
+  assert.match(connexion, /auth-login-step--email-code/);
+  assert.match(actions, /CODE TOTP · ACTION SENSIBLE/);
+  assert.match(actions, /longueur=\{6\}/);
+  assert.doesNotMatch(actions, /\/api\/admin\/connexion|step_up:\s*true|Code reçu par e-mail/);
   assert.match(actions, /import \{ createPortal \} from "react-dom"/);
   assert.equal((actions.match(/return createPortal\(/g) ?? []).length, 2);
   assert.equal((actions.match(/document\.body,/g) ?? []).length, 2);
-  assert.match(actions, /data-mode="email"/);
-  assert.match(actions, /legende="Code reçu par e-mail"/);
+  assert.match(actions, /\/api\/admin\/authenticator/);
   assert.match(styles, /\.overlay\s*\{[^}]*z-index:\s*1400/s);
-  assert.match(styles, /\.overlay\[data-mode="email"\]\s*\{[^}]*background:\s*#050505/s);
-  assert.match(styles, /\.boite\[data-mode="email"\]/);
-  assert.match(styles, /#d7a07b/);
 });
 
-test("le code personnel utilise le même terminal à la connexion et pour les actions sensibles", async () => {
+test("le code personnel reste distinct du TOTP demandé pour les actions critiques", async () => {
   const connexion = await lire("../components/admin-login-security-form.tsx");
   const actions = await lire("../components/admin/reauthentification.tsx");
   const styles = await lire("../components/admin/reauthentification.module.css");
   const stylesCases = await lire("../components/admin/code-segmente.module.css");
   const codeSegmente = await lire("../components/admin/code-segmente.tsx");
 
-  for (const interfaceCode of [connexion, actions]) {
-    assert.match(interfaceCode, /<CodeSegmente/);
-    assert.match(interfaceCode, /label="Saisissez votre code personnel dans les huit cases du terminal"/);
-  }
+  assert.match(connexion, /<CodeSegmente/);
+  assert.match(connexion, /label="Saisissez votre code personnel dans les huit cases du terminal"/);
+  assert.match(actions, /<CodeSegmente/);
+  assert.match(actions, /label="Saisissez le code à six chiffres de votre application d’authentification"/);
+  assert.match(actions, /longueur=\{6\}/);
   assert.match(codeSegmente, /pattern=\{numerique \?/);
   assert.match(codeSegmente, /`\[0-9\]\{\$\{longueur\}\}`/);
   assert.match(codeSegmente, /Array\.from\(\{ length: longueur \}/);
@@ -87,40 +82,31 @@ test("le code personnel utilise le même terminal à la connexion et pour les ac
   assert.doesNotMatch(styles, /linear-gradient\(var\(--hud-grille/);
   assert.match(actions, /onComplete=\{\(valeur\) => void verifier\(valeur\)\}/);
   assert.match(actions, /numerique\s+masque\s+inputRef=\{champCode\}/);
+  assert.match(actions, /champPrincipal\.current \?\? elements\[0\] \?\? dialogue/);
+  assert.match(actions, /Ce code personnel protège les actions courantes\.[\s\S]*code TOTP/);
   assert.match(stylesCases, /@keyframes code-case-pulse/);
 });
 
-test("la demande du code confidentiel reprend l’écran authentificateur de connexion", async () => {
+test("le dialogue TOTP reste sobre et sans matrice animée", async () => {
   const pageConnexion = await lire("../app/connexion/page.tsx");
   const connexion = await lire("../components/admin-login-security-form.tsx");
   const dialogue = await lire("../components/admin/reauthentification.tsx");
   const styles = await lire("../components/admin/reauthentification.module.css");
   const stylesConnexion = await lire("../app/cockpit-design.css");
   const stylesCases = await lire("../components/admin/code-segmente.module.css");
-  const matrice = await lire("../components/admin/security-matrix.tsx");
 
-  assert.match(pageConnexion, /<SecurityMatrix \/>/);
-  for (const ecran of [connexion, dialogue]) {
-    assert.match(ecran, /auth-login-step-header--security/);
-    assert.match(ecran, /ÉTAPE 2 · AUTHENTIFICATEUR/);
-    assert.match(ecran, /auth-login-step-progress/);
-    assert.match(ecran, /MGS · CODE CONFIDENTIEL/);
-  }
+  assert.doesNotMatch(pageConnexion, /SecurityMatrix/);
+  assert.match(connexion, /auth-login-step-header--security/);
+  assert.match(dialogue, /CODE TOTP · ACTION SENSIBLE/);
   assert.match(dialogue, /auth-login-step--security auth-login-dialog/);
-  assert.match(dialogue, /<SecurityMatrix inline \/>/);
-  assert.match(dialogue, /data-mode=\{mode\}/);
-  assert.match(dialogue, /mode !== "saisir" && <p className=\{styles\.texte\}/);
-  assert.match(dialogue, /variante=\{mode === "saisir" \? "matrix" : "standard"\}/);
-  assert.match(dialogue, /masque=\{mode === "saisir" \|\| !codeVisible\}/);
-  assert.match(dialogue, /className=\{styles\.ecranEntete\}/);
-  assert.match(styles, /\.boite\[data-mode="saisir"\] \.auth-login-terminal/);
+  assert.doesNotMatch(dialogue, /SecurityMatrix|security-matrix/);
+  assert.doesNotMatch(dialogue, /SecurityMatrix|security-matrix/);
   assert.doesNotMatch(styles, /matrix-circuit-(?:pulse|flow)/);
-  assert.match(stylesConnexion, /\.security-circuit-pulse\s*\{[^}]*animation:\s*security-circuit-travel/s);
-  assert.match(stylesConnexion, /\.security-matrix span\s*\{[^}]*animation:\s*security-matrix-fall/s);
-  assert.match(styles, /\.boite\[data-mode="saisir"\] button\.auth-login-submit/);
+  assert.match(styles, /\.overlay\s*\{[^}]*background:\s*var\(--fond\);[^}]*backdrop-filter:\s*none;/s);
+  assert.match(stylesConnexion, /main\.auth-shell\.auth-shell--security::after,[\s\S]*?display:\s*none;/);
+  assert.doesNotMatch(stylesConnexion, /security-circuit-flow/);
   assert.match(stylesCases, /\.champ\[data-variante="matrix"\] \.cases > span/);
   assert.ok(stylesCases.lastIndexOf(".champ:focus-within .cases > span {") < stylesCases.lastIndexOf(".champ[data-variante=\"matrix\"]:focus-within"));
-  assert.match(matrice, /if \(inline\) return <MatrixBackground \/>/);
 });
 
 test("chaque administrateur conserve une empreinte personnelle et peut la réinitialiser par e-mail", async () => {
@@ -159,16 +145,16 @@ test("chaque administrateur conserve une empreinte personnelle et peut la réini
   assert.match(migrationMaitre, /new\.role is distinct from 'owner'/);
 });
 
-test("le code du propriétaire Philippe est le code maître des administrateurs", async () => {
+test("les comptes conservent leur code personnel et les actions critiques exigent un TOTP", async () => {
   const code = await lire("../lib/admin-security-phrase.ts");
   assert.match(code, /ADMIN_PROPRIETAIRE_EMAIL = "philippefaizsanon@gmail\.com"/);
   const route = await lire("../app/api/admin/security-phrase/route.ts");
   assert.match(route, /masterAvailable: codeMaitreDisponible/);
   const menu = await lire("../components/admin/menu-compte.tsx");
-  assert.match(menu, /code maître de Philippe est valable pour les actions sensibles/);
-  assert.match(menu, /Votre code personnel et le code maître de Philippe sont acceptés/);
+  assert.match(menu, /Application d’authentification active pour les actions critiques/);
+  assert.match(menu, /Code personnel à configurer pour les actions courantes/);
   const dialogue = await lire("../components/admin/reauthentification.tsx");
-  assert.match(dialogue, /code maître de Philippe/);
+  assert.match(dialogue, /CODE TOTP · ACTION SENSIBLE/);
 });
 
 test("le propriétaire fondateur ne peut être retiré ni rétrogradé", async () => {
@@ -181,7 +167,7 @@ test("le propriétaire fondateur ne peut être retiré ni rétrogradé", async (
   assert.match(migration, /before update or delete on public\.platform_admins/);
 });
 
-test("les mutations critiques demandent le code personnel et un code e-mail recent", async () => {
+test("les mutations critiques passent toutes par la garde TOTP recente", async () => {
   const attendus = new Map([
     ["../app/api/admin/registre/route.ts", 3],
     ["../app/api/admin/sites/credential/route.ts", 1],
@@ -202,7 +188,7 @@ test("les mutations critiques demandent le code personnel et un code e-mail rece
   const code = await lire("../app/api/admin/sites/[siteId]/code/route.ts");
   assert.equal((code.match(/await exigerCodePersonnel\(request, authorization\.email\)/g) ?? []).length, 2);
   const archivage = await lire("../app/api/admin/sites/archive/route.ts");
-  assert.match(archivage, /await exigerCodePersonnel\(request, authorization\.email\)/);
+  assert.match(archivage, /await exigerReauthentification\(request, authorization\.email\)/);
 });
 
 test("les mutations agence, messages et vitrine exigent aussi le code de sécurité", async () => {
@@ -330,6 +316,6 @@ test("les ecrans qui declenchent ces mutations utilisent le rejeu", async () => 
 
   const tableauDeBord = await lire("../components/admin-dashboard.tsx");
   assert.match(tableauDeBord, /fetchAvecReauthentification\(chemin/);
-  assert.match(tableauDeBord, /<DialogueReauthentification email=\{dashboard\.admin_email\} \/>/);
+  assert.match(tableauDeBord, /<DialogueReauthentification \/>/);
   assert.match(tableauDeBord, /onModifierPhrase=\{modifierPhraseSecurite\}/);
 });

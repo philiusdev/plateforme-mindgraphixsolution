@@ -40,9 +40,9 @@ test("le panneau developpement affiche un tableau Supabase par site", () => {
   assert.match(panel, /supabase\.counts/);
   assert.match(panel, /supabase\.project\?\.ref/);
   assert.match(panel, /supabase\?\.latency_ms/);
-  assert.match(panel, /<th>Tickets<\/th>/);
-  assert.match(panel, /<th>Demandes<\/th>/);
-  assert.match(panel, /<th>Clés API<\/th>/);
+  assert.match(panel, /<th scope="col">Tickets<\/th>/);
+  assert.match(panel, /<th scope="col">Demandes<\/th>/);
+  assert.match(panel, /<th scope="col">Clés API<\/th>/);
 });
 
 test("le panneau resume les integrations dans des cartes et reste responsive", () => {

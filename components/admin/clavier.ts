@@ -110,10 +110,10 @@ export function useRaccourcisOnglets<Onglet extends string>(
 ) {
   useEffect(() => {
     function surTouche(evenement: KeyboardEvent) {
-      if (!evenement.altKey || evenement.ctrlKey || evenement.metaKey) return;
+      if (!evenement.altKey || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey) return;
       // AltGr produit Ctrl+Alt sur Windows, deja exclu ci-dessus : le reste du
       // clavier tape ses caracteres normalement dans un champ.
-      if (saisieEnCours(evenement.target)) return;
+      if (saisieEnCours(evenement.target) || dialogueModalOuvert()) return;
       const position = positionRaccourciOnglet(evenement.code);
       if (position === null) return;
       const cible = visibles[position];
@@ -172,7 +172,7 @@ export function useRaccourciAide(onAide: () => void) {
 
 /** Vrai quand une boite modale capture deja le clavier. */
 export function dialogueModalOuvert(): boolean {
-  return Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+  return Boolean(document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]'));
 }
 
 /* ========================================================================= *
@@ -271,13 +271,16 @@ export function saisieEnCours(cible: EventTarget | null): boolean {
 export function useRaccourciRecherche(tab: Tab, rechercheGlobaleAutorisee = true) {
   useEffect(() => {
     function surTouche(evenement: KeyboardEvent) {
+      if (dialogueModalOuvert()) return;
       const champOnglet = CHAMPS_RECHERCHE[tab];
       const raccourciGlobal = evenement.key.toLowerCase() === "k" &&
         (evenement.ctrlKey || evenement.metaKey) &&
-        !evenement.altKey;
+        !evenement.altKey &&
+        !evenement.shiftKey;
 
       if (raccourciGlobal && !rechercheGlobaleAutorisee) return;
       if (!champOnglet && !rechercheGlobaleAutorisee) return;
+      if (evenement.key !== "Escape" && saisieEnCours(evenement.target)) return;
       const cle = raccourciGlobal
         ? CHAMP_RECHERCHE_GLOBALE
         : champOnglet ?? CHAMP_RECHERCHE_GLOBALE;
@@ -304,7 +307,6 @@ export function useRaccourciRecherche(tab: Tab, rechercheGlobaleAutorisee = true
 
       if (evenement.key !== "/") return;
       if (evenement.ctrlKey || evenement.metaKey || evenement.altKey) return;
-      if (saisieEnCours(evenement.target)) return;
       // Un raccourci appele par une touche qu'un lecteur d'ecran simule doit
       // rester sans effet ici : c'est le champ qui recoit le focus, lui.
       evenement.preventDefault();
@@ -356,6 +358,7 @@ export function estToucheSon(touche: {
     touche.key.toLowerCase() === "m" &&
     !touche.ctrlKey &&
     !touche.metaKey &&
+    !touche.shiftKey &&
     !touche.altKey
   );
 }
@@ -374,6 +377,7 @@ export function estTouchePleinEcran(touche: {
     touche.key.toLowerCase() === "f" &&
     !touche.ctrlKey &&
     !touche.metaKey &&
+    !touche.shiftKey &&
     !touche.altKey
   );
 }

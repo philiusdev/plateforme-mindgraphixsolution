@@ -55,7 +55,7 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(secondFacteur, /reponseSucces\(email\)/);
 });
 
-test("le centre garde un fond noir pur et des accents orange adoucis", async () => {
+test("la console garde un accent orange et des jetons neutres accessibles", async () => {
   const styles = await lire("../components/admin/reauthentification.module.css");
   assert.doesNotMatch(styles, /#ff9a42/i);
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
@@ -63,11 +63,13 @@ test("le centre garde un fond noir pur et des accents orange adoucis", async () 
   const global = await lire("../app/globals.css");
   assert.match(global, /--primary:\s*#a85f3e/i);
   assert.match(global, /--primary-vif:\s*#945236/i);
+  assert.match(global, /--primary-texte:\s*#e3a181/i);
   assert.match(global, /--primary:\s*#87482f/i);
   assert.match(global, /--warning:\s*#d9a64e/i);
-  assert.match(global, /--fond:\s*#050505/i);
+  assert.match(global, /--fond:\s*#0b0c0e/i);
+  assert.match(global, /--surface:\s*#111315/i);
+  assert.match(global, /--carte-rayon:\s*8px/i);
   assert.match(global, /--halo-page:\s*transparent/i);
-  assert.match(global, /--halo-page:\s*rgba\(135,\s*72,\s*47,/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
   assert.match(cockpit, /--hud-cyan:\s*#a85f3e/i);
@@ -89,7 +91,6 @@ test("le centre garde un fond noir pur et des accents orange adoucis", async () 
   assert.match(editeur, /--primary:\s*#87482f/i);
   assert.match(cockpit, /--hud-cyan:\s*#ff7900/i);
   assert.match(cockpit, /security-matrix-fall/);
-  assert.match(cockpit, /security-circuit-flow/);
 
   const cases = await lire("../components/admin/code-segmente.module.css");
   assert.match(cases, /--terminal-orange:\s*#ff7900/);
@@ -111,19 +112,20 @@ test("le centre garde un fond noir pur et des accents orange adoucis", async () 
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security::before[\s\S]*?background:\s*radial-gradient/);
 });
 
-test("l’écran de connexion utilise le terminal Matrix orange sans changer son formulaire", async () => {
+test("l’écran de connexion conserve le formulaire sans animation en arrière-plan", async () => {
   const connexion = await lire("../app/connexion/page.tsx");
   const formulaire = await lire("../components/admin-login-form.tsx");
   const secondFacteur = await lire("../components/admin-login-security-form.tsx");
+  const styles = await lire("../app/cockpit-design.css");
   assert.match(connexion, /className="auth-shell auth-shell--security"/);
-  assert.match(connexion, /<SecurityMatrix\s*\/>/);
+  assert.doesNotMatch(connexion, /SecurityMatrix/);
   assert.match(connexion, /<AdminLoginForm\s*\/>/);
-  assert.match(formulaire, /afficherMatrice=\{false\}/);
   assert.match(formulaire, /modeConnexion/);
-  assert.match(secondFacteur, /afficherMatrice\?: boolean/);
-  assert.match(secondFacteur, /afficherMatrice && <SecurityMatrix\s*\/>/);
+  assert.doesNotMatch(formulaire, /afficherMatrice/);
+  assert.doesNotMatch(secondFacteur, /SecurityMatrix|afficherMatrice/);
+  assert.match(styles, /main\.auth-shell\.auth-shell--security::after,[\s\S]*?display:\s*none;/);
   assert.match(secondFacteur, /MGS · CODE CONFIDENTIEL/);
-  assert.match(secondFacteur, /ÉTAPE 2 · AUTHENTIFICATEUR/);
+  assert.match(secondFacteur, /ÉTAPE 2 · CODE PERSONNEL/);
   assert.match(secondFacteur, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
   assert.match(secondFacteur, /"Code requis à chaque connexion · 3 erreurs verrouillent l’accès\."/);
   assert.match(secondFacteur, /const statutTerminal = modeConnexion\s+\?\s+phrase\.length === 8 \? "CODE PRÊT" : "EN ATTENTE"/);
@@ -147,7 +149,7 @@ test("les étapes de connexion distinguent le code e-mail du terminal confidenti
   assert.match(formulaire, /auth-login-restart/);
   assert.match(codePersonnel, /auth-login-step--security/);
   assert.match(codePersonnel, /auth-login-terminal/);
-  assert.match(codePersonnel, /ÉTAPE 2 · AUTHENTIFICATEUR/);
+  assert.match(codePersonnel, /ÉTAPE 2 · CODE PERSONNEL/);
   assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
   assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}\s+legende="Confirmez votre code personnel"/);
 

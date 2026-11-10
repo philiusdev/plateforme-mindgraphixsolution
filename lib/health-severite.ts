@@ -97,10 +97,6 @@ export type MesuresSonde = {
   fenetreActiviteMinutes: number;
 };
 
-function pluriel(n: number, singulier: string): string {
-  return `${n} ${singulier}${n > 1 ? "s" : ""}`;
-}
-
 /**
  * Phrase unique expliquant l'etat, en clair.
  *
@@ -122,8 +118,8 @@ export function resumeSante(statut: StatutSante, verifications: Verification[], 
 
   // Inactivite : toujours annoncee, toujours qualifiee. C'est la ligne qui
   // empeche de relire « 1 boutique inactive » comme « 1 boutique cassee ».
-  const calme = inactives
-    ? ` ${pluriel(inactives, "boutique joignable sans appel depuis plus de")} ${fenetreActiviteMinutes} minutes : inactivite, pas une panne.`
+  const calme = inactives !== null && inactives > 0
+    ? ` ${inactives} ${inactives === 1 ? "boutique joignable" : "boutiques joignables"} sans appel depuis plus de ${fenetreActiviteMinutes} minutes : inactivité, pas une panne.`
     : "";
 
   if (statut === "hs") {
@@ -131,11 +127,11 @@ export function resumeSante(statut: StatutSante, verifications: Verification[], 
   }
 
   if (statut === "degrade") {
-    return `Plateforme degradee : ${causes.join(" ; ") || "controle en echec"}.${calme}`;
+    return `Plateforme dégradée : ${causes.join(" ; ") || "contrôle en échec"}.${calme}`;
   }
 
   // `statut === "ok"` garantit qu'aucun constat n'a de cause a annoncer :
   // `statutSante` n'aurait pas retourne « ok » sinon. Le resume n'ajoute donc
   // rien sur ce point, il ne peut pas se contredire.
-  return `Plateforme operationnelle.${calme}`;
+  return `Plateforme opérationnelle.${calme}`;
 }

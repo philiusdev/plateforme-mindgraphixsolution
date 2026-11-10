@@ -1,6 +1,6 @@
 "use client";
 
-import { Bouton } from "@/components/ui";
+import { Bouton, FilAriane } from "@/components/ui";
 import { ChargementConsole, Confirmation, EtatVide, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
@@ -14,7 +14,6 @@ import { AdminJournal } from "./admin-journal";
 import { AdminActiviteClients } from "./admin-activite-clients";
 import { AdminSecurite } from "./admin-securite";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
-import { AdminRegistre } from "./admin-registre";
 import { GuideCentreControle } from "./admin/guide-centre-controle";
 import { AideRaccourcis } from "./admin/aide-raccourcis";
 import { GestionnaireVues } from "./admin/vues";
@@ -34,7 +33,6 @@ import {
 } from "./admin/actualisation";
 import { emettreSon, ecrireSonActif, lireSonActif } from "./admin/son-alertes";
 import { construireRapportSante, telechargerRapportSante } from "./admin/rapport-sante";
-import { Horodatage, LIBELLES_ROLES } from "./admin/affichage";
 import {
   CHAMP_RECHERCHE_GLOBALE,
   dialogueModalOuvert,
@@ -69,15 +67,16 @@ import {
 import { bornerPage, demanderSections } from "./admin/donnees";
 import { patcherFiltres, useConfirmation } from "./admin/etats";
 import { lienOnglet } from "./admin/liens";
+import { comportementDefilement } from "./admin/motion";
 import { useEnLigne } from "./admin/reseau";
 import { compteursOnglets, NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
-import { TelemetrieCockpit } from "./admin/telemetrie-cockpit";
 import { PanneauAdmins } from "./admin/registre-admins";
 import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
 import { PanneauCommerce } from "./admin/panneau-commerce";
 import { PanneauDemandes, type SelectionDemandesRecherche } from "./admin/panneau-demandes";
 import { PanneauFacturation } from "./admin/panneau-facturation";
 import { PanneauDeveloppement } from "./admin/panneau-developpement";
+import { OngletsPlateforme } from "./admin/onglets-plateforme";
 import { ProvisionnerSite } from "./admin/provisionner-site";
 import {
   demanderCreationCodeSecurite,
@@ -149,6 +148,7 @@ export function AdminDashboard() {
   const [charge, setCharge] = useState(true);
   const [expiree, setExpiree] = useState(false);
   const [erreurInitiale, setErreurInitiale] = useState<string | null>(null);
+  const [erreurAnnonces, setErreurAnnonces] = useState<string | null>(null);
   const [relectureSecurite, setRelectureSecurite] = useState(0);
   const [securiteEnCours, setSecuriteEnCours] = useState(false);
   // L'onglet vient de l'adresse des le premier rendu client. Le rendu serveur
@@ -161,15 +161,12 @@ export function AdminDashboard() {
   const [busy, setBusy] = useState(false);
 
   /**
-   * La bascule d'actualisation automatique, et l'heure de la derniere lecture.
+   * La bascule d'actualisation automatique.
    *
    * Eteinte par defaut : la relecture tourne des sondes de joignabilite sur la
    * page de sites affichee, et une console laissee ouverte toute la journee
    * sans etre regardee ne doit pas les payer. L'operateur l'allume quand il
    * attend du nouveau, et l'entete lui montre alors ce qu'il attend exactement.
-   *
-   * `derniereLecture` est une date ISO, pas un objet Date : la meme forme que
-   * tout ce que l'ecran affiche, et donc la meme horloge.
    */
   const [autoActif, setAutoActif] = useState(() =>
     typeof window === "undefined" ? false : lireAutoRelecture(),
@@ -182,8 +179,6 @@ export function AdminDashboard() {
   );
   const [latenceMs, setLatenceMs] = useState<number | null>(null);
   const [pleinEcran, setPleinEcran] = useState(false);
-  const [derniereLecture, setDerniereLecture] = useState<string | null>(null);
-
   useEffect(() => {
     ecrireAutoRelecture(autoActif);
   }, [autoActif]);
@@ -199,6 +194,7 @@ export function AdminDashboard() {
   const [retourHautVisible, setRetourHautVisible] = useState(false);
   const [progressionDefilement, setProgressionDefilement] = useState(0);
   const [enteteOmbre, setEnteteOmbre] = useState(false);
+  const [navigationRepliee, setNavigationRepliee] = useState(false);
 
   /**
    * La feuille des sections, sur tablette et mobile.
@@ -381,7 +377,6 @@ export function AdminDashboard() {
   const visibles = useMemo(() => ongletsVisibles(etatFacturation, role), [etatFacturation, role]);
   const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "home";
   const libelleOnglet = visibles.find((item) => item.id === onglet)?.label ?? "Centre de contrôle";
-  const groupeOnglet = visibles.find((item) => item.id === onglet)?.group ?? "Accueil";
 
   /**
    * Le titre du navigateur suit l'onglet et les alertes non lues.
@@ -831,7 +826,7 @@ export function AdminDashboard() {
         id: "action-retour-haut",
         label: "Retour en haut de la page",
         groupe: "Navigation",
-        executer: () => window.scrollTo({ top: 0, behavior: "smooth" }),
+        executer: () => window.scrollTo({ top: 0, behavior: comportementDefilement() }),
       },
       {
         id: "action-deconnexion",
@@ -901,6 +896,8 @@ export function AdminDashboard() {
    */
   const lire = useCallback(
     async (sections?: Section[]) => {
+      const litAnnonces = sections === undefined || sections.includes("announcements");
+      if (litAnnonces) setErreurAnnonces(null);
       const maSequence = (sequence.current += 1);
       // La lecture precedente est abandonnee : dix mille sites filtres par
       // douze fois pendant qu'on tape feraient douze requetes, dont onze pour un
@@ -922,8 +919,10 @@ export function AdminDashboard() {
             setExpiree(true);
             setDashboard(null);
             setErreurInitiale(null);
+            setErreurAnnonces(null);
           } else {
             setErreurInitiale(reponse.message);
+            if (litAnnonces) setErreurAnnonces(reponse.message);
             ajouter("rouge", reponse.message);
           }
           return false;
@@ -931,7 +930,7 @@ export function AdminDashboard() {
 
         setExpiree(false);
         setErreurInitiale(null);
-        setDerniereLecture(new Date().toISOString());
+        if (litAnnonces) setErreurAnnonces(null);
         setDashboard((actuel) => {
           // Une lecture ciblee ne renvoie que les sections qu'elle a relues : le
           // reste de l'ecran est conserve tel quel, donc passer un ticket a
@@ -986,8 +985,10 @@ export function AdminDashboard() {
         // Une annulation n'est pas une erreur : la lecture qu'elle a interrompue
         // est celle d'un filtre plus recent, dont le resultat va la remplacer.
         if (erreur instanceof DOMException && erreur.name === "AbortError") return true;
-        setErreurInitiale(erreur instanceof Error ? erreur.message : "Chargement impossible.");
-        ajouter("rouge", erreur instanceof Error ? erreur.message : "Chargement impossible.");
+        const message = erreur instanceof Error ? erreur.message : "Chargement impossible.";
+        setErreurInitiale(message);
+        if (litAnnonces && maSequence === sequence.current) setErreurAnnonces(message);
+        ajouter("rouge", message);
         return false;
       } finally {
         if (maSequence === sequence.current) setRafraichit(false);
@@ -1275,11 +1276,11 @@ export function AdminDashboard() {
       if (!reponse.ok) return false;
       const succes = action === "archiver"
         ? reponse.corps?.public_access_disabled === true
-          ? `« ${site.name} » archivé : accès public Vercel et appels à la plateforme bloqués. Les données et projets sont conservés.`
-          : `« ${site.name} » archivé sur la plateforme ; aucun projet public Vercel n’était relié.`
+          ? `« ${site.name} » archivé : protection Vercel appliquée et confirmée, appels à la plateforme bloqués. Vérifiez l’URL publique dans une fenêtre privée.`
+          : `« ${site.name} » archivé ; aucun projet ou URL public n’était relié.`
         : site.public_access_disabled
-          ? `« ${site.name} » restauré ; le réglage de protection Vercel antérieur a été rétabli.`
-          : `« ${site.name} » restauré. Ses ressources et son historique sont conservés.`;
+          ? `« ${site.name} » réactivé ; le réglage de protection Vercel antérieur a été rétabli. Vérifiez l’URL publique.`
+          : `« ${site.name} » réactivé. Ses ressources et son historique sont conservés.`;
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
         reponse.rafraichie
@@ -1474,7 +1475,6 @@ export function AdminDashboard() {
             variante="plein"
             titre="Préparation de votre espace"
             description="Chargement sécurisé du centre de contrôle…"
-            detail="MINDGRAPHIXSOLUTION"
           />
         </main>
       );
@@ -1560,10 +1560,18 @@ export function AdminDashboard() {
     pagination: dashboard.tenants?.pagination ?? PAGE_VIDE,
     erreur: dashboard.tenants?.erreur,
   };
+  const erreurCommerce =
+    dashboard.commerce && "erreur" in dashboard.commerce && typeof dashboard.commerce.erreur === "string"
+      ? dashboard.commerce.erreur
+      : undefined;
   const sites = {
     lignes: dashboard.sites?.lignes ?? [],
     pagination: dashboard.sites?.pagination ?? PAGE_VIDE,
   };
+  const erreurSites =
+    dashboard.sites && "erreur" in dashboard.sites && typeof dashboard.sites.erreur === "string"
+      ? dashboard.sites.erreur
+      : undefined;
   const leads = {
     lignes: dashboard.leads?.lignes ?? [],
     pagination: dashboard.leads?.pagination ?? PAGE_VIDE,
@@ -1572,6 +1580,14 @@ export function AdminDashboard() {
     lignes: dashboard.tickets?.lignes ?? [],
     pagination: dashboard.tickets?.pagination ?? PAGE_VIDE,
   };
+  const erreurDevis =
+    dashboard.leads && "erreur" in dashboard.leads && typeof dashboard.leads.erreur === "string"
+      ? dashboard.leads.erreur
+      : undefined;
+  const erreurTickets =
+    dashboard.tickets && "erreur" in dashboard.tickets && typeof dashboard.tickets.erreur === "string"
+      ? dashboard.tickets.erreur
+      : undefined;
   const annonces = dashboard.announcements ?? [];
   const facturation = dashboard.billing ?? null;
   // Un onglet dont les sections n'ont pas ete lues affiche un squelette, pas un
@@ -1585,8 +1601,9 @@ export function AdminDashboard() {
       id="contenu"
       tabIndex={-1}
       role="main"
-      data-liaison={enLigne ? "en-ligne" : "hors-ligne"}>
-      <DialogueReauthentification email={dashboard.admin_email} />
+      data-liaison={enLigne ? "en-ligne" : "hors-ligne"}
+      data-navigation-repliee={navigationRepliee ? "true" : undefined}>
+      <DialogueReauthentification />
       <DialoguePhraseSecurite ownerAccount={dashboard.admin_compte_proprietaire} />
       <div className="cockpit-progression" aria-hidden="true">
         <span style={{ width: `${progressionDefilement * 100}%` }} />
@@ -1597,6 +1614,7 @@ export function AdminDashboard() {
       <aside
         className={styles.navigationConsole}
         aria-label="Navigation principale du centre de contrôle"
+        data-repliee={navigationRepliee ? "true" : undefined}
         data-sections-ouvertes={feuilleSections ? "true" : undefined}>
         <div className={styles.marqueConsole}>
           <Image
@@ -1610,7 +1628,6 @@ export function AdminDashboard() {
           />
           <div>
             <strong>MindGraphixSolution</strong>
-            <span>Centre de contrôle</span>
           </div>
         </div>
         <button
@@ -1633,6 +1650,17 @@ export function AdminDashboard() {
             </span>
           ) : null}
         </button>
+        <button
+          type="button"
+          className={styles.boutonReductionNavigation}
+          aria-pressed={navigationRepliee}
+          aria-label="Navigation compacte"
+          title={navigationRepliee ? "Étendre la navigation" : "Réduire la navigation"}
+          onClick={() => setNavigationRepliee((repliee) => !repliee)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+            {navigationRepliee ? <path d="m9 18 6-6-6-6" /> : <path d="m15 18-6-6 6-6" />}
+          </svg>
+        </button>
         <div className={styles.navigationScroll} id="navigation-sections">
           <NavigationOnglets
             onglet={onglet}
@@ -1645,11 +1673,6 @@ export function AdminDashboard() {
             }}
           />
         </div>
-        <div className={styles.piedNavigation} data-etat={enLigne ? "en-ligne" : "hors-ligne"}>
-          <span>{enLigne ? "En ligne" : "Hors ligne"}</span>
-          <span aria-hidden="true">·</span>
-          <span title={dashboard.admin_email}>{LIBELLES_ROLES[role] ?? role}</span>
-        </div>
       </aside>
       <div className={styles.zoneConsole}>
       {/*
@@ -1661,13 +1684,14 @@ export function AdminDashboard() {
           {/* Le titre de page vit dans le panneau de contenu : le bandeau ne le
               repete pas. Ce h1 garde la page nommee pour les lecteurs d'ecran. */}
           <h1 className="visually-hidden">{libelleOnglet}</h1>
-          <nav className={styles.filAriane} aria-label="Fil d’Ariane">
-            <span className={styles.filMarque}>Centre de contrôle</span>
-            <span className={styles.filSep} aria-hidden="true">/</span>
-            <span className={styles.filGroupe}>{groupeOnglet}</span>
-            <span className={styles.filSep} aria-hidden="true">/</span>
-            <span className={styles.filCourant} aria-current="page">{libelleOnglet}</span>
-          </nav>
+          <div className={styles.topbarFilAriane}>
+            <FilAriane
+              elements={[
+                { libelle: "Centre de contrôle" },
+                { libelle: libelleOnglet },
+              ]}
+            />
+          </div>
           {peutRechercherGlobalement ? (
             <div
               className={styles.topbarRecherche}
@@ -1678,12 +1702,6 @@ export function AdminDashboard() {
             </div>
           ) : null}
           <div className={styles.accountActions}>
-            <span
-              className={styles.statutPlateforme}
-              data-etat={enLigne ? (latenceMs && latenceMs > 1000 ? "degrade" : "en-ligne") : "hors-ligne"}
-              title={enLigne ? `Console connectée · Latence : ${latenceMs !== null ? `${latenceMs} ms` : "inconnue"}` : "Console hors ligne"}>
-              {enLigne ? "En ligne" : "Hors ligne"}
-            </span>
             {busy && (
               <span className={styles.etatAction}>
                 <ChargementConsole variante="mini" titre="Actualisation" />
@@ -1721,33 +1739,18 @@ export function AdminDashboard() {
               onConfigurerCode={configurerCodeSecurite}
               onModifierPhrase={modifierPhraseSecurite}
               onReinitialiserPhrase={reinitialiserPhraseSecurite}
+              peutVoirConnexions={
+                roleAutorisePermission(role, "development.view") &&
+                (roleAutorisePermission(role, "github.view") || roleAutorisePermission(role, "vercel.view"))
+              }
+              afficherGithub={roleAutorisePermission(role, "github.view")}
+              afficherVercel={roleAutorisePermission(role, "vercel.view")}
               occupe={busy}
             />
           </div>
         </header>
 
-        {/*
-          La telemetrie vit dans la barre d'etat, a cote de l'heure de lecture :
-          dans le bandeau, elle disputait la place au fil d'Ariane et a la
-          recherche, et repoussait les outils de compte sur une seconde ligne.
-        */}
         <div className={styles.barreOutils}>
-          <div className={styles.etatConsole}>
-            <p className={styles.etatActualisation} data-etat={enLigne ? (actualisationEnCours ? "lecture" : "en-ligne") : "hors-ligne"}>
-              Dernière lecture{derniereLecture ? " " : " : "}<Horodatage valeur={derniereLecture} />
-              {autoActif && enLigne
-                ? ` · relecture dans ${secondesRestantes} s`
-                : autoActif
-                  ? " · en pause hors ligne"
-                  : ""}
-            </p>
-            <TelemetrieCockpit
-              enLigne={enLigne}
-              latenceMs={latenceMs}
-              autoActif={autoActif}
-              intervalleAuto={intervalleAuto}
-            />
-          </div>
           <div className={styles.actionsOutils}>
             <Bouton
               variante="secondary"
@@ -1834,7 +1837,9 @@ export function AdminDashboard() {
         c'est cet avertissement-la qui etait incoherent avec cette regle.
       */}
       {dashboard.billing_configured === false && (
-        <p className="notice warning">La facturation et les abonnements ne sont pas encore paramétrés dans la base.</p>
+        <p className="notice warning">
+          Les données de facturation ne sont pas disponibles. Vérifiez la configuration dans l’onglet Facturation.
+        </p>
       )}
       {espaces.erreur ? (
         <p className="notice warning" role="alert">
@@ -1854,7 +1859,6 @@ export function AdminDashboard() {
             facturation={facturation}
             facturationLue={lues.has("billing")}
             actualisation={rafraichit}
-            derniereLecture={derniereLecture}
             onNaviguer={naviguerVersOnglet}
             onReessayer={rafraichir}
             onFiltrerSites={filtrerSitesEtOuvrir}
@@ -1881,6 +1885,8 @@ export function AdminDashboard() {
             pagination={sites.pagination}
             filtres={filtresSites}
             onFiltres={patcherSites}
+            erreurSites={erreurSites}
+            onReessayerSites={() => void lire(["sites"])}
             espaces={espaces.lignes}
             paginationEspaces={espaces.pagination}
             filtresEspaces={filtresEspaces}
@@ -1966,6 +1972,10 @@ export function AdminDashboard() {
             onFiltres={patcherEspaces}
             chargement={chargement}
             busy={busy || rafraichit}
+            erreurLecture={erreurCommerce}
+            erreurEspaces={espaces.erreur}
+            onReessayer={() => void lire(["commerce"])}
+            onReessayerEspaces={() => void lire(["tenants"])}
           />
         </PanneauOnglet>
       )}
@@ -1997,6 +2007,10 @@ export function AdminDashboard() {
             openLeads={mesures?.open_leads ?? null}
             openTickets={mesures?.open_tickets ?? null}
             chargement={chargement}
+            erreurDevis={erreurDevis}
+            erreurTickets={erreurTickets}
+            onReessayerDevis={() => void lire(["leads"])}
+            onReessayerTickets={() => void lire(["tickets"])}
             recherche={rechercheDemandes}
             onRecherche={setRechercheDemandes}
             selectionRecherche={selectionDemandeRecherche}
@@ -2096,6 +2110,9 @@ export function AdminDashboard() {
             annonces={annonces}
             chargement={chargement}
             busy={busy}
+            relecture={rafraichit}
+            erreurLecture={erreurAnnonces}
+            onReessayer={() => void lire(["announcements"])}
             peutGerer={roleAutorisePermission(dashboard.admin_role, "announcements.manage")}
             onPublier={async (brouillon: BrouillonAnnonce) =>
               ecrireSimple(
@@ -2127,15 +2144,17 @@ export function AdminDashboard() {
 
       {onglet === "vitrine" && pret("vitrine") && (
         <PanneauOnglet id="vitrine" occupe={rafraichit}>
-          <AdminVitrine />
+          <AdminVitrine confirmer={demander} />
         </PanneauOnglet>
       )}
 
       {onglet === "agency" && pret("agency") && (
         <PanneauOnglet id="agency" occupe={rafraichit}>
           <AdminAgencyPanel
-            offres={dashboard.offres ?? []}
-            busy={busy}
+            offres={dashboard.offres}
+            busy={busy || rafraichit}
+            relecture={rafraichit}
+            onReessayer={() => void lire(["offres"])}
             onAction={(methode, corps) => ecrireSimple(methode, corps, sectionsDe(corps))}
             onMessage={(texte) => ajouter("neutre", texte)}
             confirmer={demander}
@@ -2155,10 +2174,20 @@ export function AdminDashboard() {
             facturation={facturation ?? null}
             espaces={espaces.lignes}
             pagination={espaces.pagination}
+            espacesLus={lues.has("tenants")}
+            erreurEspaces={espaces.erreur}
             filtres={filtresEspaces}
             onFiltres={patcherEspaces}
-            busy={busy}
+            busy={busy || rafraichit}
             peutGerer={roleAutorisePermission(dashboard.admin_role, "billing.manage")}
+            erreurLecture={
+              echecOnglet === "billing" && !rafraichit
+                ? erreurInitiale ?? "La lecture des données de facturation n’a pas abouti."
+                : null
+            }
+            chargement={chargement}
+            onReessayerEspaces={() => void lire(["tenants"])}
+            onReessayer={() => void lire(["billing"])}
             onAction={(corps) => ecrireSimple(methodeDe(corps), corps, sectionsDe(corps))}
             onActionCorps={(corps) => ecrire(methodeDe(corps), corps, sectionsDe(corps))}
           />
@@ -2226,7 +2255,7 @@ export function AdminDashboard() {
 
       {onglet === "registre" && (
         <PanneauOnglet id="registre" occupe={false}>
-          <AdminRegistre />
+          <OngletsPlateforme />
         </PanneauOnglet>
       )}
 
@@ -2256,24 +2285,12 @@ export function AdminDashboard() {
         <button
           type="button"
           className={`ui-bouton-fantome ${styles.retourHaut}`}
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          onClick={() => window.scrollTo({ top: 0, behavior: comportementDefilement() })}
           aria-label="Retour en haut de la page">
           ↑ Haut
         </button>
       )}
 
-      <footer className="dashboard-footer">
-        Console d’administration · Créé par{" "}
-        <a href="https://mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
-          Mind Graphix Solution
-        </a>
-        {" · "}
-        <a href="https://mindgraphixsolution.vercel.app/mentions-legales" target="_blank" rel="noopener noreferrer">Mentions légales</a>
-        {" · "}
-        <a href="https://mindgraphixsolution.vercel.app/confidentialite" target="_blank" rel="noopener noreferrer">Confidentialité</a>
-        {" · "}
-        <a href="https://mindgraphixsolution.vercel.app/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
-      </footer>
       </div>
       </div>
     </main>

@@ -21,6 +21,9 @@ import {
   type PermissionAdministration,
 } from "@/lib/permissions-administration";
 import { chercherSiteAvecUrlHttps } from "@/lib/site-invitation";
+import { changerStatutTenantPublic } from "@/lib/tenant-public-access";
+
+export const maxDuration = 60;
 
 const updateSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -1453,7 +1456,7 @@ export async function PATCH(request: Request) {
   const actionCritique =
     permission === "billing.manage" ||
     payload.kind === "offer" ||
-    (payload.kind === "tenant" && payload.status === "suspended");
+    payload.kind === "tenant";
   const confirmation = actionCritique
     ? await exigerReauthentification(request, authorization.email)
     : await exigerCodePersonnel(request, authorization.email);
@@ -1766,6 +1769,38 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404 });
   }
 
+  if (kind === "tenant") {
+    if (!roleAutorisePermission(authorization.role, "vercel.deploy")) {
+      return NextResponse.json(
+        { error: "Votre rôle ne permet pas de modifier l’accès public des sites de cet espace." },
+        { status: 403 },
+      );
+    }
+    const statut = cleanValues.status === "suspended" ? "suspended" : "active";
+    const resultat = await changerStatutTenantPublic(supabase, id, statut);
+    if (!resultat.ok) {
+      return NextResponse.json({ error: resultat.error }, { status: resultat.status });
+    }
+    if (!resultat.changed) return NextResponse.json({ ok: true, public_sites: resultat.publicSites });
+
+    await journaliserAction(supabase, authorization.email, {
+      action: actionEspace(resultat.after),
+      cible: "tenants",
+      cible_id: id,
+      avant: { status: resultat.before },
+      apres: { status: resultat.after },
+      detail: {
+        public_sites: resultat.publicSites,
+        public_access_disabled: resultat.after === "suspended",
+      },
+    });
+    return NextResponse.json({
+      ok: true,
+      public_sites: resultat.publicSites,
+      public_access_disabled: resultat.after === "suspended",
+    });
+  }
+
   // Une date d echeance appartient au domaine actuel, jamais au suivant.
   const domaineAvant = hoteAdresse(avant.url);
   const domaineApres = cleanValues.url === undefined ? domaineAvant : hoteAdresse(cleanValues.url);
@@ -1867,9 +1902,7 @@ export async function PATCH(request: Request) {
   // Les tickets contiennent les coordonnees du demandeur; leur instantane
   // d'audit ne conserve que les champs de statut et de tri.
   await journaliserAction(supabase, authorization.email, {
-    action: kind === "tenant"
-      ? actionEspace(String(cleanValues.status))
-      : kind === "site" && expirationExplicite
+    action: kind === "site" && expirationExplicite
         ? "site_expiration_domaine_modifiee"
       : kind === "site" && cleanValues.site_type !== undefined
         ? "site_type_modifie"

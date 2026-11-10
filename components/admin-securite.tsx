@@ -136,8 +136,10 @@ export function AdminSecurite({
       if (cause instanceof DOMException && cause.name === "AbortError") return;
       setErreur("Les données de sécurité sont momentanément indisponibles.");
     } finally {
-      if (!signal.aborted) setCharge(false);
-      onChargementChange?.(false);
+      if (!signal.aborted) {
+        setCharge(false);
+        onChargementChange?.(false);
+      }
     }
   }, [jours, onChargementChange, page]);
 
@@ -224,18 +226,21 @@ export function AdminSecurite({
         </div>
       )}
 
-      <PanneauConsole
-        titre="Identifiants récents"
-        description="Les 25 identifiants les plus récemment créés. L’historique affiché est limité à cette fenêtre ; aucun secret n’est exposé, seules les dates et l’état des identifiants sont conservés.">
+      {donnees ? (
+        <>
+          <PanneauConsole
+            titre="Identifiants récents"
+            description="Les 25 identifiants les plus récemment créés. L’historique affiché est limité à cette fenêtre ; aucun secret n’est exposé, seules les dates et l’état des identifiants sont conservés.">
         {donnees?.identifiants?.historique.length ? (
           <div className="table-wrap">
             <table>
+              <caption className="visually-hidden">Identifiants récents des sites</caption>
               <thead>
                 <tr>
-                  <th>Espace / site</th>
-                  <th>Créé</th>
-                  <th>État</th>
-                  <th>Révocation / rotation</th>
+                  <th scope="col">Espace / site</th>
+                  <th scope="col">Créé</th>
+                  <th scope="col">État</th>
+                  <th scope="col">Révocation / rotation</th>
                 </tr>
               </thead>
               <tbody>
@@ -259,23 +264,24 @@ export function AdminSecurite({
         ) : donnees && !donnees.identifiants ? (
           <p className="muted">Cette section n’est pas autorisée pour votre rôle.</p>
         ) : null}
-      </PanneauConsole>
+          </PanneauConsole>
 
-      {donnees?.secrets && (
-        <PanneauConsole
-          titre="Inventaire des secrets"
-          description="État des variables de cette instance uniquement. Aucune valeur n’est lue par l’interface ni renvoyée au navigateur. Gérez chaque variable auprès du fournisseur indiqué, puis redéployez.">
+          {donnees.secrets && (
+            <PanneauConsole
+              titre="Inventaire des secrets"
+              description="État des variables de cette instance uniquement. Aucune valeur n’est lue par l’interface ni renvoyée au navigateur. Gérez chaque variable auprès du fournisseur indiqué, puis redéployez.">
           <div className="notice">
             Les identifiants des sites sont conservés sous forme d’empreintes et ne sont pas récupérables. Leur renouvellement est réservé au propriétaire et nécessite une connexion récente par code e-mail ; la nouvelle paire n’est montrée qu’une fois.
           </div>
           <div className="table-wrap">
             <table>
+              <caption className="visually-hidden">État des variables de cette instance</caption>
               <thead>
                 <tr>
-                  <th>Service</th>
-                  <th>Variable</th>
-                  <th>Type</th>
-                  <th>État sur cette instance</th>
+                  <th scope="col">Service</th>
+                  <th scope="col">Variable</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">État sur cette instance</th>
                 </tr>
               </thead>
               <tbody>
@@ -310,23 +316,24 @@ export function AdminSecurite({
           <p className="muted">
             Cet inventaire couvre uniquement l’environnement d’exécution de la plateforme. Les environnements propres aux autres projets Vercel ne sont pas interrogés ici.
           </p>
-        </PanneauConsole>
-      )}
+            </PanneauConsole>
+          )}
 
-      <PanneauConsole
-        titre="Accès API authentifiés"
-        description={`${donnees?.portee ?? "Les événements affichés proviennent uniquement des appels de site authentifiés."} Aucune clé, aucun secret, aucune empreinte réseau ni contenu envoyé par le client n’est affiché ici.`}>
+          <PanneauConsole
+            titre="Accès API authentifiés"
+            description={`${donnees.portee ?? "Les événements affichés proviennent uniquement des appels de site authentifiés."} Aucune clé, aucun secret, aucune empreinte réseau ni contenu envoyé par le client n’est affiché ici.`}>
 
         {donnees?.acces?.lignes.length ? (
           <>
             <div className="table-wrap">
               <table>
+                <caption className="visually-hidden">Accès API authentifiés sur la période observée</caption>
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Espace / site</th>
-                    <th>Endpoint</th>
-                    <th>Journal</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Espace / site</th>
+                    <th scope="col">Endpoint</th>
+                    <th scope="col">Journal</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -361,7 +368,9 @@ export function AdminSecurite({
         ) : donnees && !donnees.acces ? (
           <p className="muted">Cette section n’est pas autorisée pour votre rôle.</p>
         ) : null}
-      </PanneauConsole>
+          </PanneauConsole>
+        </>
+      ) : null}
     </div>
   );
 }

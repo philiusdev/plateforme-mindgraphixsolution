@@ -17,7 +17,7 @@
  * comme la facturation sont limites aux espaces affiches.
  */
 
-import { Pagination, Squelette } from "@/components/ui";
+import { Bouton, Pagination, Squelette } from "@/components/ui";
 import { AdminBillingPanel, montant, type Facturation } from "../admin-billing";
 
 import { compter, nombre } from "./affichage";
@@ -29,10 +29,16 @@ export function PanneauFacturation({
   facturation = null,
   espaces = [],
   pagination = PAGE_VIDE,
+  espacesLus = false,
+  erreurEspaces,
   filtres = FILTRES_ESPACES_DEFAUT,
   onFiltres,
   busy = false,
   peutGerer = false,
+  erreurLecture = null,
+  chargement = false,
+  onReessayerEspaces,
+  onReessayer,
   onAction,
   onActionCorps,
 }: {
@@ -40,10 +46,16 @@ export function PanneauFacturation({
   facturation?: Facturation | null;
   espaces?: Tenant[];
   pagination?: Page;
+  espacesLus?: boolean;
+  erreurEspaces?: string;
   filtres?: FiltresEspaces;
   onFiltres: (patch: Partial<FiltresEspaces>) => void;
   busy?: boolean;
   peutGerer?: boolean;
+  erreurLecture?: string | null;
+  chargement?: boolean;
+  onReessayerEspaces?: () => void;
+  onReessayer?: () => void;
   onAction: (corps: Record<string, unknown>) => Promise<boolean>;
   /** Seule voie qui rend le corps d'une reponse : une facture emise y porte son numero. */
   onActionCorps: (
@@ -51,36 +63,50 @@ export function PanneauFacturation({
   ) => Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }>;
 }) {
   const devise = facturation?.reglage?.default_currency ?? null;
-  const abonnementsActifs = facturation
+  const facturationDisponible = facturation?.disponible === true;
+  const abonnementsActifs = facturationDisponible
     ? facturation.abonnements.filter((abonnement) => abonnement.status === "active" || abonnement.status === "trialing").length
     : null;
-  const abonnementsEnRetard = facturation
+  const abonnementsEnRetard = facturationDisponible
     ? facturation.abonnements.filter((abonnement) => ["past_due", "unpaid", "incomplete"].includes(abonnement.status)).length
     : null;
-  const facturesImpayees = facturation?.factures_impayees_pagination?.total ?? null;
+  const facturesImpayees = facturationDisponible ? facturation.factures_impayees_pagination?.total ?? null : null;
+  const espacesDisponibles = espacesLus && !erreurEspaces;
 
   return (
     <div className="console-page">
       <EnTeteConsole
         surtitre="Console · Facturation"
         titre="Facturation"
-        compteur={nombre(pagination.total)}
+        compteur={espacesDisponibles ? nombre(pagination.total) : undefined}
         description="Abonnements et revenus suivent la page d’espaces affichée. Les factures impayées, elles, sont comptées sur toute la base et se consultent page par page."
       />
+      {erreurLecture ? (
+        <div className="notice error" role="alert">
+          <p>{erreurLecture}</p>
+          {onReessayer ? (
+            <Bouton variante="secondary" type="button" desactive={busy} onClick={onReessayer}>
+              Réessayer la lecture
+            </Bouton>
+          ) : null}
+        </div>
+      ) : null}
       <GrilleKpi>
         <KpiConsole
           icone="facture"
           ton="bleu"
           libelle="Revenu mensuel"
-          valeur={facturation ? montant(facturation.revenu_mensuel_cents, devise) : "—"}
-          note="espaces affichés, abonnements actifs"
+          valeur={facturationDisponible ? montant(facturation.revenu_mensuel_cents, devise) : "—"}
+          note={facturationDisponible ? "espaces affichés, abonnements actifs" : "données indisponibles"}
         />
         <KpiConsole
           icone="users"
           ton="vert"
           libelle="Abonnements actifs"
           valeur={abonnementsActifs === null ? "—" : nombre(abonnementsActifs)}
-          note={
+          note={!facturationDisponible
+            ? "données indisponibles"
+            :
             abonnementsEnRetard
               ? `${nombre(abonnementsEnRetard)} en retard sur les espaces affichés`
               : "sur les espaces affichés"
@@ -91,14 +117,14 @@ export function PanneauFacturation({
           ton={facturesImpayees ? "orange" : "neutre"}
           libelle="Factures impayées"
           valeur={facturesImpayees === null ? "—" : nombre(facturesImpayees)}
-          note="sur toute la base"
+          note={facturationDisponible ? "sur toute la base" : "lecture indisponible"}
         />
         <KpiConsole
           icone="archive"
           ton="neutre"
           libelle="Montant dû"
-          valeur={facturation ? montant(facturation.total_impaye_cents, devise) : "—"}
-          note="somme exacte, pages comprises"
+          valeur={facturationDisponible ? montant(facturation.total_impaye_cents, devise) : "—"}
+          note={facturationDisponible ? "somme exacte, pages comprises" : "lecture indisponible"}
         />
       </GrilleKpi>
       {/*
@@ -118,35 +144,54 @@ export function PanneauFacturation({
           onFiltres={onFiltres}
           placeholder="Nom ou identifiant de l’espace à facturer"
         />
+        {erreurEspaces ? (
+          <div className="notice warning" role="alert" aria-busy={chargement}>
+            <p>{erreurEspaces}</p>
+            <p>Cette erreur concerne la liste des espaces ; les données de facturation ont leur propre lecture.</p>
+            {onReessayerEspaces ? (
+              <Bouton
+                variante="secondary"
+                type="button"
+                chargement={chargement}
+                desactive={busy}
+                onClick={onReessayerEspaces}
+              >
+                {chargement ? "Lecture des espaces…" : "Réessayer les espaces"}
+              </Bouton>
+            ) : null}
+          </div>
+        ) : null}
 
         {/*
           La ligne de contexte ne disparait jamais pendant une relecture : elle
           continue de decrire la page d'espaces affichee, qui n'a pas change. Seul
           le premier ecran, ou la section n'a jamais ete lue, a rien a decrire.
         */}
-        {facturation ? (
+        {facturationDisponible && espacesDisponibles ? (
           <p className="notice">
             Abonnements et revenu mensuel : {compter(espaces.length, "espace affiché", "espaces affichés")} sur{" "}
             {nombre(pagination.total)}. Les factures impayées ne sont pas tronquées : elles sont au
             nombre de <strong>{nombre(facturation.factures_impayees_pagination?.total ?? 0)}</strong>, et se
             consultent page par page dans l’écran de facturation.
           </p>
-        ) : (
+        ) : !espacesDisponibles && !erreurEspaces && !erreurLecture && (!facturation || facturationDisponible) ? (
           <Squelette lignes={1} />
-        )}
+        ) : null}
 
-        <div className="panel-subsection">
-        <Pagination
-          page={pagination.page}
-          pages={pagination.pages}
-          total={pagination.total}
-          taille={pagination.taille}
-          libelle="espaces"
-          onPage={(page) => onFiltres({ page })}
-          onTaille={(taille) => onFiltres({ taille })}
-          tailles={TAILLES_PAGE}
-        />
-        </div>
+        {espacesDisponibles ? (
+          <div className="panel-subsection">
+            <Pagination
+              page={pagination.page}
+              pages={pagination.pages}
+              total={pagination.total}
+              taille={pagination.taille}
+              libelle="espaces"
+              onPage={(page) => onFiltres({ page })}
+              onTaille={(taille) => onFiltres({ taille })}
+              tailles={TAILLES_PAGE}
+            />
+          </div>
+        ) : null}
       </PanneauConsole>
 
       {facturation ? (
@@ -158,6 +203,7 @@ export function PanneauFacturation({
           peutGerer={peutGerer}
           onAction={onAction}
           onActionCorps={onActionCorps}
+          onReessayer={onReessayer}
         />
       ) : null}
     </div>

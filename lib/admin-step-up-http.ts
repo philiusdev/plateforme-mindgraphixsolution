@@ -64,12 +64,7 @@ export function reponseReauthentificationRequise(): NextResponse {
 async function exigerCodeSecurite(
   request: Request,
   email: string,
-  confirmationEmailRequise: boolean,
 ): Promise<NextResponse | null> {
-  if (confirmationEmailRequise && !reauthentificationRecente(request, email)) {
-    return reponseReauthentificationRequise();
-  }
-
   let admin: ReturnType<typeof getAdminClient>;
   try {
     admin = getAdminClient();
@@ -82,14 +77,11 @@ async function exigerCodeSecurite(
 
   const adresse = email.trim().toLowerCase();
   const proprietaire = adresse === ADMIN_PROPRIETAIRE_EMAIL;
-  const emailsCode = adresse === ADMIN_PROPRIETAIRE_EMAIL || !confirmationEmailRequise
-    ? [adresse]
-    : [adresse, ADMIN_PROPRIETAIRE_EMAIL];
   const [{ data: codes, error }, { data: tentatives, error: erreurTentativesLecture }] = await Promise.all([
     admin
       .from("admin_security_phrases")
       .select("admin_email,salt,phrase_hash,credential_version")
-      .in("admin_email", emailsCode),
+      .eq("admin_email", adresse),
     admin
       .from("admin_security_attempts")
       .select("locked_until,locked_at")
@@ -105,11 +97,7 @@ async function exigerCodeSecurite(
   }
   const codesValides = (codes ?? []).filter((code) => code.credential_version === 2);
   const codePersonnel = codesValides.find((code) => code.admin_email === adresse);
-  const codeMaitre = confirmationEmailRequise
-    ? codesValides.find((code) => code.admin_email === ADMIN_PROPRIETAIRE_EMAIL)
-    : undefined;
-  const codeMaitreDisponible = Boolean(codeMaitre);
-  if (!codePersonnel && !codeMaitreDisponible) {
+  if (!codePersonnel) {
     return NextResponse.json(
       { error: "Choisissez votre code de sécurité personnel de 8 caractères pour continuer.", code: CODE_PHRASE_SECURITE_A_CONFIGURER },
       { status: 428, headers: { "cache-control": "no-store, private" } },
@@ -131,12 +119,7 @@ async function exigerCodeSecurite(
   const phraseEncodee = request.headers.get("x-admin-security-phrase")?.trim() ?? "";
   if (!phraseEncodee) {
     return NextResponse.json(
-      {
-        error: confirmationEmailRequise
-          ? "Saisissez votre code personnel ou le code maître de Philippe (8 caractères)."
-          : "Saisissez votre code personnel (8 caractères).",
-        code: CODE_PHRASE_SECURITE_REQUISE,
-      },
+      { error: "Saisissez votre code personnel (8 caractères).", code: CODE_PHRASE_SECURITE_REQUISE },
       { status: 428, headers: { "cache-control": "no-store, private" } },
     );
   }
@@ -163,10 +146,7 @@ async function exigerCodeSecurite(
     Boolean(code && phraseSecuriteValide(phrase) &&
       await verifierPhraseSecurite(phrase, code.salt, code.phrase_hash));
   const codePersonnelValide = await codeValide(codePersonnel);
-  const codeMaitreValide = !confirmationEmailRequise || codePersonnelValide
-    ? false
-    : await codeValide(codeMaitre);
-  if (!codePersonnelValide && !codeMaitreValide) {
+  if (!codePersonnelValide) {
     const { data: verrouCree, error: erreurTentatives } = await admin.rpc("noter_echec_code_securite_admin", {
       p_email: adresse,
       p_ip_hash: empreinteIpRequete(request),
@@ -192,10 +172,9 @@ async function exigerCodeSecurite(
       );
     }
     if (
-      !proprietaire &&
-      (typeof verrouCree === "string" ||
+      (!proprietaire && (typeof verrouCree === "string" ||
         etatApresEchec.locked_at ||
-        etatApresEchec.failed_attempts >= 3)
+        etatApresEchec.failed_attempts >= 3))
     ) {
       await journaliserAction(admin, adresse, {
         action: "compte_administrateur_verrouille",
@@ -238,10 +217,43 @@ async function exigerCodeSecurite(
 
 /** Une action courante exige le code de sécurité, sans renvoyer un code e-mail. */
 export function exigerCodePersonnel(request: Request, email: string): Promise<NextResponse | null> {
-  return exigerCodeSecurite(request, email, false);
+  return exigerCodeSecurite(request, email);
 }
 
-/** Une action critique exige le code e-mail récent puis le code de sécurité. */
-export function exigerReauthentification(request: Request, email: string): Promise<NextResponse | null> {
-  return exigerCodeSecurite(request, email, true);
+/** Une action critique exige une validation TOTP récente. */
+export async function exigerReauthentification(request: Request, email: string): Promise<NextResponse | null> {
+  let admin: ReturnType<typeof getAdminClient>;
+  try {
+    admin = getAdminClient();
+  } catch {
+    return NextResponse.json(
+      { error: "La vérification de sécurité est indisponible." },
+      { status: 503, headers: { "cache-control": "no-store, private" } },
+    );
+  }
+  const { data, error } = await admin
+    .from("admin_authenticators")
+    .select("verified")
+    .eq("admin_email", email.trim().toLowerCase())
+    .maybeSingle();
+  if (error) {
+    console.error("[mgs-admin-step-up] Lecture du facteur TOTP impossible.", error.code);
+    return NextResponse.json(
+      { error: "La vérification de sécurité est indisponible." },
+      { status: 503, headers: { "cache-control": "no-store, private" } },
+    );
+  }
+  if (data?.verified !== true) {
+    return NextResponse.json(
+      {
+        error: "Configurez votre application d’authentification dans le menu Compte avant d’effectuer cette action.",
+        code: "AUTHENTIFICATEUR_A_CONFIGURER",
+      },
+      { status: 428, headers: { "cache-control": "no-store, private" } },
+    );
+  }
+  if (!reauthentificationRecente(request, email)) {
+    return reponseReauthentificationRequise();
+  }
+  return null;
 }

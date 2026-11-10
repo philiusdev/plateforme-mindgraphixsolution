@@ -55,7 +55,7 @@ export type PropsBarreEspaces = {
 export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: PropsBarreEspaces) {
   return (
     <BarreFiltres>
-      <div style={{ flex: "1 1 260px", minWidth: 0 }} data-champ-recherche={`espaces-${suffixe}`}>
+      <div style={{ flex: "1 1 var(--ui-card-min-width)", minWidth: 0 }} data-champ-recherche={`espaces-${suffixe}`}>
         <ChampRecherche
           valeur={filtres.saisie}
           onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}
@@ -85,16 +85,37 @@ export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: Props
  * La boite nomme l'espace — un espace sans son nom dans la question est une
  * question a laquelle on repond « oui » par reflexe.
  *
- * Reactiver, en revanche, ne demande rien : c'est l'inverse exact d'une
- * suspension, il rend un acces a son porteur, et il n'y a aucun etat
- * intermediaire ou une erreur pourrait laisser l'espace a moitie coupe.
+ * Reactiver rend aussi les URL publiques accessibles : l’administrateur doit
+ * confirmer explicitement le retour des protections Vercel enregistrées.
  */
 function suspendre(espace: Tenant, onStatut: (espace: Tenant, statut: string) => void): DemandeConfirmation {
   return {
     titre: `Suspendre l’espace « ${espace.name} » ?`,
     description:
-      "L’accès aux sites et à leur administration sera coupé. Les données, les factures, l’historique et les projets restent conservés ; l’opération est réversible avec « Réactiver ». Cette suspension ne résilie pas l’abonnement et n’arrête pas une facturation en cours.",
+      "Les API de la plateforme seront refusées et les URL publiques de tous ses sites seront protégées par Vercel. La suspension sera refusée si un site public n’a pas de projet ou d’identifiants Vercel gérables. Les données, factures et projets restent conservés ; l’abonnement et la facturation continuent.",
     libelleConfirmer: "Suspendre l’espace",
+    ton: "orange",
+    action: () => onStatut(espace, "suspended"),
+  };
+}
+
+function reactiver(espace: Tenant, onStatut: (espace: Tenant, statut: string) => void): DemandeConfirmation {
+  return {
+    titre: `Réactiver l’espace « ${espace.name} » ?`,
+    description:
+      "Les API seront réouvertes et les protections Vercel d’origine restaurées. Les sites déjà archivés resteront protégés. Pour une ancienne suspension, sécurisez d’abord les liens publics. La réactivation sera refusée si les identifiants ou l’état Vercel ne peuvent pas être vérifiés.",
+    libelleConfirmer: "Réactiver l’espace",
+    ton: "neutre",
+    action: () => onStatut(espace, "active"),
+  };
+}
+
+function securiserLiensPublics(espace: Tenant, onStatut: (espace: Tenant, statut: string) => void): DemandeConfirmation {
+  return {
+    titre: `Vérifier les liens publics de « ${espace.name} » ?`,
+    description:
+      "L’espace restera suspendu. Tous ses sites publics seront protégés par Vercel, en conservant leur politique d’origine pour une future réactivation. L’opération échouera si un site public n’a pas de projet ou d’identifiants Vercel gérables.",
+    libelleConfirmer: "Sécuriser les liens publics",
     ton: "orange",
     action: () => onStatut(espace, "suspended"),
   };
@@ -172,16 +193,21 @@ export function ListeEspaces({
       titre: "",
       rendu: (espace) => (
         peutGerer ? (
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-            <Bouton
-              variante="text"
-              desactive={busy}
-              onClick={() => {
-                if (espace.status === "active") confirmer(suspendre(espace, onStatut));
-                else onStatut(espace, "active");
-              }}>
-              {espace.status === "active" ? "Suspendre" : "Réactiver"}
-            </Bouton>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "var(--ui-space-3)" }}>
+            {espace.status === "active" ? (
+              <Bouton variante="text" desactive={busy} onClick={() => confirmer(suspendre(espace, onStatut))}>
+                Suspendre
+              </Bouton>
+            ) : (
+              <>
+                <Bouton variante="text" desactive={busy} onClick={() => confirmer(securiserLiensPublics(espace, onStatut))}>
+                  Sécuriser les liens
+                </Bouton>
+                <Bouton variante="text" desactive={busy} onClick={() => confirmer(reactiver(espace, onStatut))}>
+                  Réactiver
+                </Bouton>
+              </>
+            )}
           </div>
         ) : (
           <span className="muted" aria-label="Aucune action disponible">—</span>
