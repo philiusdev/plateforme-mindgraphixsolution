@@ -40,7 +40,7 @@ import {
  *
  * Derniere migration du depot : 202611070002_limiter_acces_fournisseurs_admin.sql
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611070002";
+const DERNIERE_MIGRATION_ATTENDUE = "202611090003";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.

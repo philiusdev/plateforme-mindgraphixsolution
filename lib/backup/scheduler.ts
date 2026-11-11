@@ -87,7 +87,7 @@ export async function listerSauvegardes(
 ): Promise<{ sauvegardes: Sauvegarde[]; error: string | null }> {
   const { data, error } = await supabase
     .from("backups")
-    .select("*")
+    .select("id,type,statut,taille_octets,chemin,erreur,created_at,terminee_le,updated_at")
     .order("created_at", { ascending: false })
     .limit(limit);
 

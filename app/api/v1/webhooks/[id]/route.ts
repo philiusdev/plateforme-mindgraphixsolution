@@ -39,7 +39,7 @@ export async function GET(
     return NextResponse.json({ error: "Webhook introuvable." }, { status: 404 });
   }
 
-  return NextResponse.json({ webhook: data });
+  return NextResponse.json({ webhook: data }, { headers: { "Cache-Control": "no-store, private" } });
 }
 
 export async function PATCH(
@@ -63,22 +63,25 @@ export async function PATCH(
     }
   }
 
+  const miseAJour: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (parsed.data.url !== undefined) miseAJour.url = parsed.data.url;
+  if (parsed.data.secret !== undefined) miseAJour.secret = parsed.data.secret;
+  if (parsed.data.evenements !== undefined) miseAJour.evenements = parsed.data.evenements;
+  if (parsed.data.actif !== undefined) miseAJour.actif = parsed.data.actif;
+
   const { data, error } = await supabase
     .from("webhooks_config")
-    .update({
-      ...parsed.data,
-      updated_at: new Date().toISOString(),
-    })
+    .update(miseAJour)
     .eq("id", id)
     .eq("site_id", siteId)
-    .select()
+    .select("id, url, evenements, actif, dernier_envoi, nombre_envois, nombre_echecs, created_at, updated_at")
     .single();
 
   if (error || !data) {
     return NextResponse.json({ error: "Webhook introuvable ou impossible à mettre à jour." }, { status: 404 });
   }
 
-  return NextResponse.json({ webhook: data });
+  return NextResponse.json({ webhook: data }, { headers: { "Cache-Control": "no-store, private" } });
 }
 
 export async function DELETE(
@@ -101,5 +104,5 @@ export async function DELETE(
     return NextResponse.json({ error: "Impossible de supprimer le webhook." }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, message: "Webhook supprimé." });
+  return NextResponse.json({ ok: true, message: "Webhook supprimé." }, { headers: { "Cache-Control": "no-store, private" } });
 }

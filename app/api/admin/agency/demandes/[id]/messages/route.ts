@@ -79,7 +79,7 @@ export async function GET(request: NextRequest, contexte: Contexte) {
     }
   }
 
-  return NextResponse.json({ messages }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ messages }, { headers: { "Cache-Control": "no-store, private" } });
 }
 
 export async function POST(request: NextRequest, contexte: Contexte) {
@@ -107,5 +107,8 @@ export async function POST(request: NextRequest, contexte: Contexte) {
     return NextResponse.json({ error: "Le message n’a pas pu être envoyé." }, { status: 503 });
   }
 
-  return NextResponse.json({ message, suivi_indisponible: false }, { status: 201 });
+  return NextResponse.json(
+    { message, suivi_indisponible: false },
+    { status: 201, headers: { "Cache-Control": "no-store, private" } },
+  );
 }

@@ -182,7 +182,7 @@ export const resolversQuery = {
     const supabase = getAdminClient();
     const { data } = await supabase
       .from("factures")
-      .select("*")
+      .select("id,numero,montant,devise,statut,date_echeance,date_paiement,created_at")
       .eq("site_id", contexte.siteId)
       .order("created_at", { ascending: false });
 

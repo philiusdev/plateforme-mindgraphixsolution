@@ -52,18 +52,20 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 
   // Le contrat et la facture se lient au devis ; les demander ici evite a l'agent
   // de savoir par coeur qu'un devis produit un contrat qui produit une facture.
+  const colonnesContrat = "id,tenant_id,quote_id,request_id,number,status,signed_by_name,signed_at";
+  const colonnesFacture = "id,tenant_id,contract_id,request_id,billing_invoice_id,number,status,currency,total_cents,issued_at,due_at,paid_at";
   const [
     { data: contrat, error: erreurContrat },
     { data: factures, error: erreurFactures },
   ] = await Promise.all([
     agent.supabase
       .from("agency_contracts")
-      .select("*")
+      .select(colonnesContrat)
       .eq("quote_id", id)
       .maybeSingle(),
     agent.supabase
       .from("agency_invoices")
-      .select("*")
+      .select(colonnesFacture)
       .eq("request_id", devis.devis.request_id)
       .order("issued_at", { ascending: false }),
   ]);
@@ -80,15 +82,18 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     );
   }
 
-  return NextResponse.json({
-    devis: {
-      ...devis.devis,
-      lignes: devis.lignes,
-      total_lisible: montantLisible(devis.devis.total_cents, devis.devis.currency),
+  return NextResponse.json(
+    {
+      devis: {
+        ...devis.devis,
+        lignes: devis.lignes,
+        total_lisible: montantLisible(devis.devis.total_cents, devis.devis.currency),
+      },
+      contrat: contrat ?? null,
+      factures: factures ?? [],
     },
-    contrat: contrat ?? null,
-    factures: factures ?? [],
-  });
+    { headers: { "Cache-Control": "no-store, private" } },
+  );
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
