@@ -48,6 +48,7 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="mgs_backup_${exportData.id}.json"`,
+        "Cache-Control": "no-store, private",
       },
     });
   }

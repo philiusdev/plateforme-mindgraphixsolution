@@ -151,9 +151,13 @@ export async function lireDevis(
   agent: Agent,
   id: string,
 ): Promise<{ ok: true; devis: Devis; lignes: LigneDevis[] } | EchecRpc> {
+  const colonnesDevis =
+    "id,tenant_id,request_id,number,status,currency,total_cents,valid_until,notes,issued_at,accepted_at,declined_at,declined_reason,created_at";
+  const colonnesLignes = "id,quote_id,service_id,label,quantity,unit_price_cents,amount_cents,sort_order";
+
   const { data, error } = await agent.supabase
     .from("agency_quotes")
-    .select("*")
+    .select(colonnesDevis)
     .eq("id", id)
     .maybeSingle();
   if (error) {
@@ -164,7 +168,7 @@ export async function lireDevis(
 
   const { data: lignes, error: erreurLignes } = await agent.supabase
     .from("agency_quote_items")
-    .select("*")
+    .select(colonnesLignes)
     .eq("quote_id", id)
     .order("sort_order", { ascending: true });
   if (erreurLignes) {
@@ -228,9 +232,11 @@ export async function emettreFacture(
   const emise = ((Array.isArray(data) ? data[0] : data) ?? {}) as { id?: string };
   if (!emise.id) return { ok: false, statut: 503, message: "La facture n’a pas pu être relue." };
 
+  const colonnesFacture =
+    "id,tenant_id,contract_id,request_id,billing_invoice_id,number,status,currency,total_cents,issued_at,due_at,paid_at";
   const { data: facture, error: erreurLecture } = await agent.supabase
     .from("agency_invoices")
-    .select("*")
+    .select(colonnesFacture)
     .eq("id", emise.id)
     .maybeSingle();
   if (erreurLecture || !facture) {

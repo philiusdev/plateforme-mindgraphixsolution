@@ -90,7 +90,7 @@ export async function listerAlertesNonResolues(
 ): Promise<{ alertes: unknown[]; error: string | null }> {
   const { data, error } = await supabase
     .from("monitoring_alertes")
-    .select("*")
+    .select("id,type,severite,message,site_id,resolu,resolu_le,resolu_par,created_at,updated_at")
     .eq("resolu", false)
     .eq("site_id", siteId)
     .order("severite", { ascending: true })

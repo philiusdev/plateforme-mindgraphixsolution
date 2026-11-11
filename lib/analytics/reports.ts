@@ -40,7 +40,7 @@ export async function genererRapportActivite(
 ): Promise<{ rapport: RapportActivite; error: string | null }> {
   let requete = supabase
     .from("evenements_analytics")
-    .select("*")
+    .select("type,donnees,created_at,site_id")
     .gte("created_at", dateDebut)
     .lte("created_at", dateFin)
     .order("created_at", { ascending: true });

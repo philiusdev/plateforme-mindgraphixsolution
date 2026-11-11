@@ -28,9 +28,11 @@ export async function GET(
   const { id } = await contexte.params;
   const { supabase, siteId } = auth;
 
+  const colonnesJob =
+    "id,site_id,type,status,priority,priority_rang,payload,resultat,erreur,tentatives,max_tentatives,disponible_a,execute_le,termine_le,created_at,updated_at,meta";
   const { data, error } = await supabase
     .from("jobs")
-    .select("*")
+    .select(colonnesJob)
     .eq("id", id)
     .eq("site_id", siteId)
     .maybeSingle();
@@ -39,7 +41,10 @@ export async function GET(
     return NextResponse.json({ error: "Job introuvable." }, { status: 404 });
   }
 
-  return NextResponse.json({ job: jobDepuisLigne(data as Record<string, unknown>) });
+  return NextResponse.json(
+    { job: jobDepuisLigne(data as Record<string, unknown>) },
+    { headers: { "Cache-Control": "no-store, private" } },
+  );
 }
 
 export async function POST(
@@ -76,7 +81,10 @@ export async function POST(
     }
   });
 
-  return NextResponse.json({ ok: true, message: "Job replacé en attente." });
+  return NextResponse.json(
+    { ok: true, message: "Job replacé en attente." },
+    { headers: { "Cache-Control": "no-store, private" } },
+  );
 }
 
 export async function DELETE(
@@ -97,5 +105,8 @@ export async function DELETE(
     );
   }
 
-  return NextResponse.json({ ok: true, message: "Job annulé." });
+  return NextResponse.json(
+    { ok: true, message: "Job annulé." },
+    { headers: { "Cache-Control": "no-store, private" } },
+  );
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { authenticateSite } from "@/lib/site-auth";
-import { createCléApi, revokeCléApi, registerAppelCléApi } from "@/lib/api-keys/manager";
+import { createCléApi } from "@/lib/api-keys/manager";
 
 const schemaCreer = z.object({
   name: z.string().min(3),
@@ -18,8 +18,7 @@ export async function GET(request: Request) {
     const auth = await authenticateSite(request);
     if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const { supabase, siteId } = auth;
-    return NextResponse.json({ clés: [] });
+    return NextResponse.json({ clés: [] }, { headers: { "Cache-Control": "no-store, private" } });
   } catch (err) {
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
@@ -31,7 +30,7 @@ export async function POST(request: Request) {
     const auth = await authenticateSite(request);
     if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const { supabase, siteId } = auth;
+    const { supabase } = auth;
     const body = await request.json();
 
     const parsed = schemaCreer.safeParse(body);
@@ -41,74 +40,15 @@ export async function POST(request: Request) {
 
     const result = await createCléApi(supabase, parsed.data.name);
 
-    if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 500 });
+    if (!result.ok || !result.key) {
+      return NextResponse.json({ error: result.error ?? "La création de clé API est indisponible." }, { status: 503 });
     }
 
-    await registerAppelCléApi(supabase, "temp");
-
-    return NextResponse.json({
-      ok: true,
-      key: result.key,
-      apiKey: {
-        id: "key_" + Date.now(),
-        key: result.key,
-        name: parsed.data.name,
-        status: "active",
-        createdAt: new Date().toISOString(),
-        totalCalls: 0,
-      },
-      message: "Clé API créée avec succès.",
-    });
-  } catch (err) {
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-  }
-}
-
-/** GET /api/v1/api-keys/[id] - Détail d'une clé */
-export async function GETid(request: Request, contexte: any) {
-  try {
-    const auth = await authenticateSite(request);
-    if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-    const { id } = await contexte.params;
-    return NextResponse.json({
-      id: id,
-      name: "Clé de test",
-      status: "active",
-      createdAt: new Date().toISOString(),
-    });
-  } catch (err) {
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-  }
-}
-
-/** PATCH /api/v1/api-keys/[id] - Mise à jour */
-export async function PATCH(request: Request, contexte: any) {
-  try {
-    const auth = await authenticateSite(request);
-    if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-    const { id } = await contexte.params;
-    const body = await request.json();
-    return NextResponse.json({ ok: true, id: id, name: body.name || "Clé de test", updatedAt: new Date().toISOString() });
-  } catch (err) {
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-  }
-}
-
-/** DELETE /api/v1/api-keys/[id] - Révoquer */
-export async function DELETE(request: Request, contexte: any) {
-  try {
-    const auth = await authenticateSite(request);
-    if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-    const { supabase, siteId } = auth;
-    const { id } = await contexte.params;
-    const result = await revokeCléApi(supabase, id);
-    if (!result.ok) return NextResponse.json({ error: result.error ?? "Impossible de révoquer" }, { status: 500 });
-
-    return NextResponse.json({ ok: true, message: "Clé API révoquée avec succès." });
+    // La clé en clair n'est affichée qu'une seule fois à la création.
+    return NextResponse.json(
+      { ok: true, key: result.key, message: "Clé API créée avec succès." },
+      { headers: { "Cache-Control": "no-store, private" } },
+    );
   } catch (err) {
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }

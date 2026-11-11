@@ -67,7 +67,7 @@ export async function lireEvenementsAnalytics(
 ): Promise<{ evenements: unknown[]; error: string | null }> {
   let req = supabase
     .from("evenements_analytics")
-    .select("*")
+    .select("id,type,site_id,tenant_id,donnees,created_at")
     .order("created_at", { ascending: false });
 
   if (options.siteId) req = req.eq("site_id", options.siteId);

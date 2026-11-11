@@ -46,17 +46,23 @@ export async function POST(request: Request) {
 
     const corps = await response.text();
 
-    return NextResponse.json({
-      ok: response.ok,
-      statut: response.status,
-      corps: corps.slice(0, 500),
-      webhookId,
-    }, { status: 200 });
+    return NextResponse.json(
+      {
+        ok: response.ok,
+        statut: response.status,
+        corps: corps.slice(0, 500),
+        webhookId,
+      },
+      { status: 200, headers: { "Cache-Control": "no-store, private" } },
+    );
   } catch (erreur) {
-    return NextResponse.json({
-      ok: false,
-      erreur: erreur instanceof Error ? erreur.message : String(erreur),
-      webhookId,
-    }, { status: 502 });
+    return NextResponse.json(
+      {
+        ok: false,
+        erreur: erreur instanceof Error ? erreur.message : String(erreur),
+        webhookId,
+      },
+      { status: 502, headers: { "Cache-Control": "no-store, private" } },
+    );
   }
 }

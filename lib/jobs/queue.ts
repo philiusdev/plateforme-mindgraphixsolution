@@ -228,9 +228,10 @@ export async function creerJob(
     // Une cle d'idempotence deja vue n'est pas une erreur : le job existe et
     // c'est celui-la que l'appelant veut obtenir.
     if (error.code === "23505") {
+      const COLONNES_JOB = "id,site_id,type,status,priority,priority_rang,payload,resultat,erreur,tentatives,max_tentatives,disponible_a,execute_le,termine_le,created_at,updated_at,meta";
       const { data: existant, error: erreurLecture } = await supabase
         .from("jobs")
-        .select("*")
+        .select(COLONNES_JOB)
         .eq("id", id)
         .maybeSingle();
       if (!erreurLecture && existant) {
@@ -294,11 +295,12 @@ export async function prendreProchainJob(
   supabase: SupabaseClient,
   siteId?: string,
 ): Promise<{ job: Job | null; error: string | null }> {
+  const COLONNES_JOB = "id,site_id,type,status,priority,priority_rang,payload,resultat,erreur,tentatives,max_tentatives,disponible_a,execute_le,termine_le,created_at,updated_at,meta";
   for (let essai = 0; essai < 4; essai += 1) {
     const maintenant = new Date().toISOString();
     let requete = supabase
       .from("jobs")
-      .select("*")
+      .select(COLONNES_JOB)
       .in("status", ["en_attente", "planifie"])
       .lte("disponible_a", maintenant);
 
@@ -441,9 +443,10 @@ export async function listerJobs(
   filtre: FiltreJobs = {},
 ): Promise<{ jobs: Job[]; error: string | null }> {
   const limite = Math.min(Math.max(filtre.limit ?? 100, 1), 200);
+  const COLONNES_JOB = "id,site_id,type,status,priority,priority_rang,payload,resultat,erreur,tentatives,max_tentatives,disponible_a,execute_le,termine_le,created_at,updated_at,meta";
   let requete = supabase
     .from("jobs")
-    .select("*")
+    .select(COLONNES_JOB)
     .order("created_at", { ascending: false })
     .limit(limite);
 
