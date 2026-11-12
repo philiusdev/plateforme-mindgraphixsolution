@@ -223,7 +223,7 @@ export function PanneauAdmins({
       cle: "etat",
       titre: "État",
       rendu: (espace) => (
-        espace.status === "active" ? <Badge ton="vert">Actif</Badge> : <Badge ton="orange">Clôturé · archivé</Badge>
+        espace.status === "active" ? <Badge ton="vert">Actif</Badge> : <Badge ton="orange">Suspendu</Badge>
       ),
     },
     {
@@ -276,7 +276,7 @@ export function PanneauAdmins({
           icone="securite"
           ton={espaceActif?.status === "active" ? "vert" : "orange"}
           libelle="État de l’espace"
-          valeur={espaceActif ? (espaceActif.status === "active" ? "Actif" : "Clôturé") : "—"}
+          valeur={espaceActif ? (espaceActif.status === "active" ? "Actif" : "Suspendu") : "—"}
           note="les nominations ne rouvrent pas un espace suspendu"
         />
       </GrilleKpi>
@@ -355,6 +355,57 @@ export function PanneauAdmins({
                 redonnera pas l’accès.
               </p>
             )}
+
+            <form
+              className={`stack ${styles.formulaireNomination}`}
+              onSubmit={(evenement) => {
+                evenement.preventDefault();
+                const adresse = (saisies[espaceActif.id] ?? "").trim();
+                if (!adresse) return;
+                void onNomme(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
+                  if (reussi) {
+                    setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
+                    setActualisationMembres((valeur) => valeur + 1);
+                  }
+                });
+              }}>
+              <div className={styles.enteteNomination}>
+                <h3>Nommer une personne</h3>
+                <p>Choisissez son adresse et le niveau d’accès à cet espace.</p>
+              </div>
+              <div className={styles.champsNomination}>
+                <label htmlFor={`email-${espaceActif.id}`}>
+                  Adresse e-mail
+                  <input
+                    id={`email-${espaceActif.id}`}
+                    type="email"
+                    required
+                    maxLength={254}
+                    placeholder="prenom.nom@exemple.com"
+                    value={saisies[espaceActif.id] ?? ""}
+                    onChange={(evenement) =>
+                      setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }))
+                    }
+                  />
+                </label>
+                <label htmlFor={`role-${espaceActif.id}`}>
+                  Droit
+                  <select
+                    id={`role-${espaceActif.id}`}
+                    value={droits[espaceActif.id] ?? "admin"}
+                    onChange={(evenement) =>
+                      setDroits((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value as Droit }))
+                    }>
+                    {DROITS.map((droit) => (
+                      <option key={droit.valeur} value={droit.valeur}>
+                        {droit.libelle}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit" disabled={busy}>Nommer</button>
+              </div>
+            </form>
 
             {((paginationMembres?.total ?? 0) > 0 || rechercheNormalisee) && (
               <section className={styles.registreMembres} aria-labelledby={`titre-membres-${espaceActif.id}`}>
@@ -501,56 +552,6 @@ export function PanneauAdmins({
               />
             ) : null}
 
-            <form
-              className={`stack ${styles.formulaireNomination}`}
-              onSubmit={(evenement) => {
-                evenement.preventDefault();
-                const adresse = (saisies[espaceActif.id] ?? "").trim();
-                if (!adresse) return;
-                void onNomme(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
-                  if (reussi) {
-                    setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
-                    setActualisationMembres((valeur) => valeur + 1);
-                  }
-                });
-              }}>
-              <div className={styles.enteteNomination}>
-                <h3>Nommer une personne</h3>
-                <p>Choisissez son adresse et le niveau d’accès à cet espace.</p>
-              </div>
-              <div className={styles.champsNomination}>
-                <label htmlFor={`email-${espaceActif.id}`}>
-                  Adresse e-mail
-                  <input
-                    id={`email-${espaceActif.id}`}
-                    type="email"
-                    required
-                    maxLength={254}
-                    placeholder="prenom.nom@exemple.com"
-                    value={saisies[espaceActif.id] ?? ""}
-                    onChange={(evenement) =>
-                      setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }))
-                    }
-                  />
-                </label>
-                <label htmlFor={`role-${espaceActif.id}`}>
-                  Droit
-                  <select
-                    id={`role-${espaceActif.id}`}
-                    value={droits[espaceActif.id] ?? "admin"}
-                    onChange={(evenement) =>
-                      setDroits((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value as Droit }))
-                    }>
-                    {DROITS.map((droit) => (
-                      <option key={droit.valeur} value={droit.valeur}>
-                        {droit.libelle}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button type="submit" disabled={busy}>Nommer</button>
-              </div>
-            </form>
           </PanneauConsole>
         ) : null}
       </div>

@@ -17,7 +17,7 @@
  * confirmation de l'ecran, et il disparait au profit de la primitive.
  */
 
-import { Badge, ChargementConsole, EtatVide, Squelette } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, EtatVide, Squelette } from "@/components/ui";
 import { useEffect, useState } from "react";
 
 import { compter, displayDate } from "./affichage";
@@ -247,10 +247,9 @@ export function PanneauAnnonces({
                   onChange={(evenement) => setRechercheSites(evenement.target.value)}
                   placeholder="Nom du site ou adresse"
                 />
-                <button
-                  className="button-secondary"
-                  type="button"
-                  disabled={chargementSites}
+                <Bouton
+                  variante="secondary"
+                  desactive={chargementSites}
                   onClick={() => {
                     setChargementSites(true);
                     setErreurSites(null);
@@ -259,21 +258,20 @@ export function PanneauAnnonces({
                     setReessaiSites((valeur) => valeur + 1);
                   }}>
                   Rechercher
-                </button>
+                </Bouton>
               </div>
               {erreurSites ? (
                 <p className="notice warning" role="alert">
                   {erreurSites}{" "}
-                  <button
-                    className="text-button"
-                    type="button"
+                  <Bouton
+                    variante="text"
                     onClick={() => {
                       setChargementSites(true);
                       setErreurSites(null);
                       setReessaiSites((valeur) => valeur + 1);
                     }}>
                     Réessayer
-                  </button>
+                  </Bouton>
                 </p>
               ) : null}
               {chargementSites ? (
@@ -304,45 +302,43 @@ export function PanneauAnnonces({
                   ))}
                   {!sites.length ? <p className="muted">Aucun site ne correspond à cette recherche.</p> : null}
                   <div className="actions">
-                    <button
-                      className="button-secondary"
-                      type="button"
-                      disabled={pageSites <= 1 || chargementSites}
+                    <Bouton
+                      variante="secondary"
+                      desactive={pageSites <= 1 || chargementSites}
                       onClick={() => {
                         setChargementSites(true);
                         setPageSites((page) => Math.max(1, page - 1));
                       }}>
                       Précédent
-                    </button>
-                    <button
-                      className="button-secondary"
-                      type="button"
-                      disabled={pageSites >= pagesSites || chargementSites}
+                    </Bouton>
+                    <Bouton
+                      variante="secondary"
+                      desactive={pageSites >= pagesSites || chargementSites}
                       onClick={() => {
                         setChargementSites(true);
                         setPageSites((page) => Math.min(pagesSites, page + 1));
                       }}>
                       Suivant
-                    </button>
+                    </Bouton>
                   </div>
                 </>
               ) : null}
               {cibles.size ? (
                 <div className="record">
                   <strong>Destinataires retenus</strong>
-                  <button className="text-button danger" type="button" onClick={() => setCibles(new Map())}>
+                  <Bouton variante="text" danger onClick={() => setCibles(new Map())}>
                     Tout retirer
-                  </button>
+                  </Bouton>
                   {Array.from(cibles.values()).map((site) => (
                     <span key={site.id}>
                       {site.name}{" "}
-                      <button
-                        className="text-button danger"
-                        type="button"
+                      <Bouton
+                        variante="text"
+                        danger
                         aria-label={`Retirer ${site.name} des destinataires`}
                         onClick={() => basculerCible(site, false)}>
                         Retirer
-                      </button>
+                      </Bouton>
                     </span>
                   ))}
                 </div>
@@ -380,12 +376,13 @@ export function PanneauAnnonces({
               </small>
               <SelecteurSuivi id={annonce.id} libelle={`l’annonce ${annonce.title}`} lectureSeule={!peutGerer} />
               {peutGerer ? (
-                <button
-                  className="text-button danger"
-                  disabled={busy}
+                <Bouton
+                  variante="text"
+                  danger
+                  desactive={busy}
                   onClick={() => demanderSuppression(annonce)}>
                   Supprimer
-                </button>
+                </Bouton>
               ) : null}
             </div>
           ))
@@ -395,7 +392,18 @@ export function PanneauAnnonces({
           <EtatVide
             titre="Aucune annonce publiée."
             description="Les sites destinataires voient les annonces pendant leur période de publication.">
-            {peutGerer ? <a className="button-secondary" href="#annonce-titre">Écrire la première annonce</a> : null}
+            {peutGerer ? (
+              <Bouton
+                variante="secondary"
+                onClick={() => {
+                  const champ = document.getElementById("annonce-titre");
+                  if (!(champ instanceof HTMLElement)) return;
+                  champ.focus({ preventScroll: true });
+                  champ.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}>
+                Écrire la première annonce
+              </Bouton>
+            ) : null}
           </EtatVide>
         ) : null}
       </PanneauConsole>

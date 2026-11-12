@@ -99,8 +99,20 @@ export async function demanderSections(
   filtres: FiltresEcran,
   sections: Section[] | undefined,
   signal: AbortSignal,
+  selection?: { famille: "devis" | "tickets"; id: string },
 ): Promise<ReponseChargement> {
   const parametres = construireParametres(filtres);
+  if (selection?.famille === "devis") {
+    parametres.set("leads_id", selection.id);
+    parametres.set("leads_page", "1");
+    parametres.set("leads_taille", "1");
+    parametres.set("leads_archive", "tous");
+  } else if (selection?.famille === "tickets") {
+    parametres.set("tickets_id", selection.id);
+    parametres.set("tickets_page", "1");
+    parametres.set("tickets_taille", "1");
+    parametres.set("tickets_archive", "tous");
+  }
   if (sections) parametres.set("sections", sections.join(","));
 
   const response = await fetch(`/api/admin?${parametres.toString()}`, { cache: "no-store", signal });

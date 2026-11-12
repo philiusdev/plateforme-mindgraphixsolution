@@ -8,6 +8,7 @@ import { AdminAgencyRequests } from "./admin-agency-requests";
 import { AdminAgencyDevis } from "./admin-agency-devis";
 import { AdminAgencyConfig } from "./admin-agency-config";
 import { AdminAgencyAbonnements } from "./admin-agency-abonnements";
+import { Bouton } from "@/components/ui";
 import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
@@ -238,8 +239,8 @@ function AgencyOfferEditor({
           {!valid ? <p className="notice warning">Titre : 3 à 120 caractères. Description : 3 à 280 caractères. Message : 500 caractères maximum. Un tarif entier est requis pour un prix fixe ou un renouvellement.</p> : null}
           <div className="tenant-row">
             <button disabled={busy || !valid || !changed} type="submit">Enregistrer</button>
-            <button
-              className="text-button"
+            <Bouton
+              variante="text"
               type="button"
               disabled={busy}
               onClick={() => {
@@ -253,15 +254,15 @@ function AgencyOfferEditor({
                 setOpen(false);
               }}>
               Annuler
-            </button>
+            </Bouton>
           </div>
         </form>
       ) : null}
       <div className="actions">
-        <button className="text-button" type="button" disabled={busy || isFirst} onClick={() => void onMove(offer, -1)}>↑ Monter</button>
-        <button className="text-button" type="button" disabled={busy || isLast} onClick={() => void onMove(offer, 1)}>↓ Descendre</button>
-        <button
-          className="text-button"
+        <Bouton variante="text" type="button" disabled={busy || isFirst} onClick={() => void onMove(offer, -1)}>↑ Monter</Bouton>
+        <Bouton variante="text" type="button" disabled={busy || isLast} onClick={() => void onMove(offer, 1)}>↓ Descendre</Bouton>
+        <Bouton
+          variante="text"
           type="button"
           disabled={busy}
           onClick={() => {
@@ -271,15 +272,15 @@ function AgencyOfferEditor({
             else void onToggle(offer);
           }}>
           {offer.active ? "Masquer" : "Afficher"}
-        </button>
-        <button className="text-button" type="button" disabled={busy} onClick={() => setOpen((current) => !current)}>{open ? "Fermer" : "Modifier"}</button>
-        <button
-          className="text-button danger"
+        </Bouton>
+        <Bouton variante="text" type="button" disabled={busy} onClick={() => setOpen((current) => !current)}>{open ? "Fermer" : "Modifier"}</Bouton>
+        <Bouton
+          variante="text" danger
           type="button"
           disabled={busy}
           onClick={() => demanderSuppression(offer)}>
           Supprimer
-        </button>
+        </Bouton>
       </div>
     </div>
   );

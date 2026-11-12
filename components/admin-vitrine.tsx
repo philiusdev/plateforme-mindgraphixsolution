@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { Badge, ChargementConsole, FileMessages, Tabs, type Ton } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, FileMessages, Tabs, type Ton } from "@/components/ui";
 import {
   avecChemin,
   estObjet,
@@ -401,13 +401,13 @@ function ChampImage({
             onChange={(event) => void choisirFichier(event)}
           />
         </label>
-        <button className="text-button" type="button" onClick={() => onOuvrirBibliotheque(onChange)}>
+        <Bouton variante="text" type="button" onClick={() => onOuvrirBibliotheque(onChange)}>
           Choisir dans la bibliothèque
-        </button>
+        </Bouton>
         {valeur ? (
-          <button className="text-button danger" type="button" onClick={() => onChange("")}>
+          <Bouton variante="text" danger type="button" onClick={() => onChange("")}>
             Retirer
-          </button>
+          </Bouton>
         ) : null}
       </div>
       {valeur ? (
@@ -442,9 +442,9 @@ function ListeChaines({
     <div className={`stack ${styles.listeChaines}`}>
       <div className={styles.enteteSousListe}>
         <span>{libelle}</span>
-        <button className="text-button" type="button" onClick={() => onChange([...valeurs, ""])}>
+        <Bouton variante="text" type="button" onClick={() => onChange([...valeurs, ""])}>
           {ajout}
-        </button>
+        </Bouton>
       </div>
       {valeurs.length === 0 ? <p className="muted">Aucune valeur.</p> : null}
       {valeurs.map((valeur, index) => (
@@ -455,13 +455,13 @@ function ListeChaines({
               onChange(valeurs.map((element, position) => (position === index ? event.target.value : element)))
             }
           />
-          <button
-            className="text-button danger"
+          <Bouton
+            variante="text" danger
             type="button"
             onClick={() => onChange(valeurs.filter((_, position) => position !== index))}
           >
             Retirer
-          </button>
+          </Bouton>
         </div>
       ))}
       {aide ? <small className="muted">{aide}</small> : null}
@@ -514,9 +514,9 @@ function BlocListe<T>({
           <h4>{titre}</h4>
           {description ? <p className="muted">{description}</p> : null}
         </div>
-        <button type="button" onClick={() => onChange([...elements, creer()])}>
+        <Bouton type="button" onClick={() => onChange([...elements, creer()])}>
           + {libelleAjout}
-        </button>
+        </Bouton>
       </div>
 
       {elements.length === 0 ? <p className="muted">Aucun élément.</p> : null}
@@ -526,32 +526,32 @@ function BlocListe<T>({
           <div className={styles.ficheActions}>
             <span className={styles.ficheNumero}>{index + 1}</span>
             <div className="actions">
-              <button
-                className="text-button"
+              <Bouton
+                variante="text"
                 type="button"
                 disabled={index === 0}
                 onClick={() => deplacer(index, -1)}
               >
                 Monter
-              </button>
-              <button
-                className="text-button"
+              </Bouton>
+              <Bouton
+                variante="text"
                 type="button"
                 disabled={index === elements.length - 1}
                 onClick={() => deplacer(index, 1)}
               >
                 Descendre
-              </button>
-              <button className="text-button" type="button" onClick={() => dupliquer(index)}>
+              </Bouton>
+              <Bouton variante="text" type="button" onClick={() => dupliquer(index)}>
                 Dupliquer
-              </button>
-              <button
-                className="text-button danger"
+              </Bouton>
+              <Bouton
+                variante="text" danger
                 type="button"
                 onClick={() => onChange(elements.filter((_, position) => position !== index))}
               >
                 Supprimer
-              </button>
+              </Bouton>
             </div>
           </div>
           <div className="stack">
@@ -695,11 +695,11 @@ function EditeurJson({
         />
       </label>
       <div className="actions">
-        <button type="button" onClick={appliquer}>
+        <Bouton type="button" onClick={appliquer}>
           Appliquer au brouillon
-        </button>
-        <button
-          className="text-button"
+        </Bouton>
+        <Bouton
+          variante="text"
           type="button"
           onClick={() => {
             try {
@@ -711,13 +711,13 @@ function EditeurJson({
           }}
         >
           Formater
-        </button>
-        <button className="text-button" type="button" onClick={() => setTexte(JSON.stringify(contenu, null, 2))}>
+        </Bouton>
+        <Bouton variante="text" type="button" onClick={() => setTexte(JSON.stringify(contenu, null, 2))}>
           Recharger le brouillon
-        </button>
-        <button className="text-button" type="button" onClick={telecharger}>
+        </Bouton>
+        <Bouton variante="text" type="button" onClick={telecharger}>
           Télécharger le brouillon
-        </button>
+        </Bouton>
         <label className={`${styles.boutonFichier} text-button`} htmlFor={fichierId}>
           Importer un fichier
           <input
@@ -817,9 +817,9 @@ function HistoriqueVitrine({
         le site sont conservées.
       </p>
       <div className="actions">
-        <button className="text-button" type="button" onClick={() => void charger()} disabled={chargement}>
+        <Bouton variante="text" type="button" onClick={() => void charger()} disabled={chargement}>
           {chargement ? "Lecture…" : "Actualiser l’historique"}
-        </button>
+        </Bouton>
       </div>
       {erreur ? (
         <p className="notice warning" role="alert">
@@ -843,14 +843,14 @@ function HistoriqueVitrine({
               <strong>{formaterDateHistorique(version.at)}</strong>
               <p className="muted">Par {version.acteur || "administrateur inconnu"}</p>
             </div>
-            <button
-              className="text-button"
+            <Bouton
+              variante="text"
               type="button"
               disabled={enregistrement || restauration !== null}
               onClick={() => void restaurer(version)}
             >
               {restauration === version.id ? "Restauration…" : "Restaurer cette version"}
-            </button>
+            </Bouton>
           </div>
           <div className={styles.etiquettes}>
             {version.sections.length === 0 ? (
@@ -909,9 +909,9 @@ function ControlesVitrine({
               <div className={styles.diagnostic} key={`${diagnostic.code}-${diagnostic.message}`}>
                 <Badge ton={TON_DIAGNOSTIC[niveau]}>{diagnostic.code}</Badge>
                 <p>{diagnostic.message}</p>
-                <button className="text-button" type="button" onClick={() => onOuvrirOnglet(diagnostic.onglet)}>
+                <Bouton variante="text" type="button" onClick={() => onOuvrirOnglet(diagnostic.onglet)}>
                   Modifier
-                </button>
+                </Bouton>
               </div>
             ))}
           </Section>
@@ -1011,9 +1011,9 @@ function BibliothequeMedias({
             <h3 id="vitrine-bibliotheque-titre">Bibliothèque d’images</h3>
             <p className="muted">Images envoyées ces trente derniers jours. Choisissez-en une pour le champ courant.</p>
           </div>
-          <button className="text-button" type="button" onClick={onFermer}>
+          <Bouton variante="text" type="button" onClick={onFermer}>
             Fermer
-          </button>
+          </Bouton>
         </header>
         {erreur ? (
           <p className="notice warning" role="alert">
@@ -1039,21 +1039,21 @@ function BibliothequeMedias({
         <div className={styles.grilleMedias}>
           {medias?.map((media) => (
             <figure className={styles.media} key={media.chemin}>
-              <button className={styles.mediaChoix} type="button" onClick={() => onChoisir(media.url)}>
+              <Bouton className={styles.mediaChoix} type="button" onClick={() => onChoisir(media.url)}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- image distante du stockage Supabase */}
                 <img src={media.url} alt="" loading="lazy" />
                 <span>Utiliser cette image</span>
-              </button>
+              </Bouton>
               <figcaption>
                 <span title={media.chemin}>{media.nom}</span>
-                <button
-                  className="text-button danger"
+                <Bouton
+                  variante="text" danger
                   type="button"
                   disabled={suppression !== null}
                   onClick={() => void supprimer(media)}
                 >
                   {suppression === media.chemin ? "Suppression…" : "Supprimer"}
-                </button>
+                </Bouton>
               </figcaption>
             </figure>
           ))}
@@ -1485,13 +1485,13 @@ function EditeurVitrine({
                   disabled={envoi}
                 />
               </label>
-              <button
-                className="text-button"
+              <Bouton
+                variante="text"
                 type="button"
                 onClick={() => ouvrirBibliotheque((url) => setUrlImage(url))}
               >
                 Parcourir la bibliothèque
-              </button>
+              </Bouton>
             </div>
             <small className="muted">JPEG, PNG, WebP ou AVIF, maximum 5 Mo.</small>
             {envoi ? <ChargementConsole variante="mini" titre="Envoi de l’image" /> : null}
@@ -1499,9 +1499,9 @@ function EditeurVitrine({
               <div className={styles.urlImage}>
                 <label htmlFor="vitrine-image-url">URL de l’image envoyée</label>
                 <input id="vitrine-image-url" value={urlImage} readOnly onFocus={(event) => event.currentTarget.select()} />
-                <button type="button" onClick={() => void copierUrl()}>
+                <Bouton type="button" onClick={() => void copierUrl()}>
                   Copier l’URL
-                </button>
+                </Bouton>
               </div>
             ) : null}
           </Section>
@@ -1525,9 +1525,9 @@ function EditeurVitrine({
                   <div className={styles.sousBloc}>
                     <div className={styles.enteteSousListe}>
                       <strong>Étude de cas</strong>
-                      <button className="text-button danger" type="button" onClick={() => changer({ caseStudy: undefined })}>
+                      <Bouton variante="text" danger type="button" onClick={() => changer({ caseStudy: undefined })}>
                         Retirer l’étude
-                      </button>
+                      </Bouton>
                     </div>
                     <ChampImage
                       libelle="Couverture"
@@ -1569,8 +1569,8 @@ function EditeurVitrine({
                     />
                   </div>
                 ) : (
-                  <button
-                    className="text-button"
+                  <Bouton
+                    variante="text"
                     type="button"
                     onClick={() =>
                       changer({
@@ -1585,7 +1585,7 @@ function EditeurVitrine({
                     }
                   >
                     Ajouter une étude de cas
-                  </button>
+                  </Bouton>
                 )}
               </>
             )}
@@ -1901,16 +1901,16 @@ function EditeurVitrine({
             : ""}
         </span>
         <div className="actions">
-          <button className="text-button" type="button" disabled={!modifie || enregistrement} onClick={onRetablir}>
+          <Bouton variante="text" type="button" disabled={!modifie || enregistrement} onClick={onRetablir}>
             Rétablir
-          </button>
-          <button
+          </Bouton>
+          <Bouton
             type="button"
             disabled={enregistrement || !modifie || rapport.compteurs.erreurs > 0}
             onClick={onEnregistrer}
           >
             {enregistrement ? "Publication…" : "Enregistrer et publier"}
-          </button>
+          </Bouton>
         </div>
       </div>
 
@@ -2085,16 +2085,16 @@ export function AdminVitrine() {
         description="Modifiez les textes, coordonnées, services, tarifs, projets, équipe, questions, navigation et pied de page. Les pages légales restent inchangées ; les formules facturées viennent de l’onglet Facturation."
         actions={
           <>
-            <a className="button-secondary" href={URL_PUBLIQUE} target="_blank" rel="noopener noreferrer">
+            <Bouton variante="secondary" href={URL_PUBLIQUE} target="_blank" rel="noopener noreferrer">
               Ouvrir le site
-            </a>
-            <button
+            </Bouton>
+            <Bouton
               className="ui-bouton-fantome"
               type="button"
               onClick={recharger}
               disabled={chargement || enregistrement}>
               {chargement ? "Lecture…" : "Recharger"}
-            </button>
+            </Bouton>
           </>
         }
       />
@@ -2119,9 +2119,9 @@ export function AdminVitrine() {
 
       {!chargement && !contenu ? (
         <div className="actions">
-          <button type="button" onClick={recharger}>
+          <Bouton type="button" onClick={recharger}>
             Réessayer
-          </button>
+          </Bouton>
         </div>
       ) : null}
 

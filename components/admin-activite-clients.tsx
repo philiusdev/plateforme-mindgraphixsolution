@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Badge, ChargementConsole, EtatVide, Pagination, type Ton } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, EtatVide, Pagination, type Ton } from "@/components/ui";
 import styles from "./admin-activite-clients.module.css";
 import { exporterListeCsv } from "./admin/export-csv";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
@@ -553,14 +553,14 @@ export function AdminActiviteClients() {
             onPage={setPageBoutiques}
           />
         ) : null}
-        <button
-          className="button-secondary"
+        <Bouton
+          variante="secondary"
           type="button"
           onClick={() => setRevision((valeur) => valeur + 1)}
           disabled={charge}
           aria-busy={charge}>
           {charge ? "Actualisation…" : "Actualiser"}
-        </button>
+        </Bouton>
         <button
           className="ui-bouton-fantome"
           type="button"

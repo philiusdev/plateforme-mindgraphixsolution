@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { Badge, Confirmation, EtatVide, Squelette } from "@/components/ui";
+import { Badge, Bouton, Confirmation, EtatVide, Squelette } from "@/components/ui";
 import {
   decrireStatutAbonnement,
   formaterTarif,
@@ -286,21 +286,21 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       description="Les frais de création sont ponctuels et confirmés au devis ; le prix par période est l’entretien récurrent. Les changements d’abonnement s’appliquent aux prochaines factures."
       actions={
         <div className={styles.actions}>
-          <button
-            className="button-secondary"
+          <Bouton
+            variante="secondary"
             type="button"
             disabled={chargement || ecriture}
             onClick={() => void relire()}
           >
             {chargement ? "Actualisation…" : "Actualiser"}
-          </button>
-          {peutGerer ? <button
+          </Bouton>
+          {peutGerer ? <Bouton
             type="button"
             disabled={chargement || ecriture}
             onClick={() => setFormulaire(formulaire ? null : { ...VIDE })}
           >
             {formulaire ? "Fermer" : "Créer un forfait"}
-          </button> : null}
+          </Bouton> : null}
         </div>
       }
     >
@@ -433,10 +433,10 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             </fieldset>
           </div>
           <div className="actions">
-            <button type="submit" disabled={ecriture}>{ecriture ? "Enregistrement…" : "Enregistrer le forfait"}</button>
-            <button className="text-button" type="button" disabled={ecriture} onClick={() => setFormulaire(null)}>
+            <Bouton type="submit" disabled={ecriture}>{ecriture ? "Enregistrement…" : "Enregistrer le forfait"}</Bouton>
+            <Bouton variante="text" type="button" disabled={ecriture} onClick={() => setFormulaire(null)}>
               Annuler
-            </button>
+            </Bouton>
           </div>
         </form>
       ) : null}
@@ -494,32 +494,32 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                   </p>
                 </div>
                 {peutGerer ? <div className={styles.actions}>
-                  <button
-                    className="text-button"
+                  <Bouton
+                    variante="text"
                     type="button"
                     disabled={ecriture}
                     onClick={() => setFormulaire(brouillonDepuis(formule))}
                   >
                     Modifier
-                  </button>
+                  </Bouton>
                   {formule.is_active ? (
-                    <button
-                      className="text-button danger"
+                    <Bouton
+                      variante="text" danger
                       type="button"
                       disabled={ecriture}
                       onClick={() => setConfirmation(formule)}
                     >
                       Retirer
-                    </button>
+                    </Bouton>
                   ) : (
-                    <button
-                      className="text-button"
+                    <Bouton
+                      variante="text"
                       type="button"
                       disabled={ecriture}
                       onClick={() => void definirActif(formule, true)}
                     >
                       Réactiver
-                    </button>
+                    </Bouton>
                   )}
                 </div> : null}
               </li>

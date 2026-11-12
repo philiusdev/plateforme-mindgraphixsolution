@@ -19,7 +19,8 @@ type Notification = {
   title: string;
   detail: string;
   occurred_at: string;
-  tab: "support" | "billing" | "sites" | "registre";
+  tab: Tab;
+  url?: string;
   read_at: string | null;
 };
 
@@ -41,7 +42,7 @@ type PermissionBureau = NotificationPermission | "indisponible";
 const OPTIONS_PREFERENCES: { cle: keyof Preferences; libelle: string }[] = [
   { cle: "support", libelle: "Tickets urgents et prioritaires" },
   { cle: "billing", libelle: "Factures échues" },
-  { cle: "development", libelle: "Sites, déploiements et domaines" },
+  { cle: "development", libelle: "Développement, déploiements et domaines" },
 ];
 
 /** Cadence de la sonde quand la console est visible. */
@@ -426,17 +427,31 @@ export function CentreNotifications({
           </span>
           <span className={styles.detail}>{notification.detail}</span>
         </button>
-        {!notification.read_at && (
-          <button
-            className={styles.boutonLu}
-            type="button"
-            disabled={operation}
-            title="Marquer comme lue"
-            aria-label={`Marquer « ${notification.title} » comme lue`}
-            onClick={() => void marquerLu([notification.key])}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-          </button>
-        )}
+        {notification.url || !notification.read_at ? (
+          <span className={styles.actionsAlerte}>
+            {notification.url ? (
+              <a
+                className={styles.lienExterne}
+                href={notification.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Ouvrir la pull request : ${notification.title}`}>
+                Voir la PR
+              </a>
+            ) : null}
+            {!notification.read_at ? (
+              <button
+                className={styles.boutonLu}
+                type="button"
+                disabled={operation}
+                title="Marquer comme lue"
+                aria-label={`Marquer « ${notification.title} » comme lue`}
+                onClick={() => void marquerLu([notification.key])}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+              </button>
+            ) : null}
+          </span>
+        ) : null}
       </li>
     );
   }

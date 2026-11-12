@@ -407,9 +407,11 @@ const paginationDemandes = z.object({
   leads_page: z.coerce.number().int().min(1).max(PAGE_MAX).default(1),
   leads_taille: z.coerce.number().int().min(1).max(TAILLE_PAGE_MAX).default(TAILLE_PAGE_PAR_DEFAUT),
   leads_archive: filtreArchive.default("actifs"),
+  leads_id: z.string().uuid("Identifiant de demande invalide.").optional(),
   tickets_page: z.coerce.number().int().min(1).max(PAGE_MAX).default(1),
   tickets_taille: z.coerce.number().int().min(1).max(TAILLE_PAGE_MAX).default(TAILLE_PAGE_PAR_DEFAUT),
   tickets_archive: filtreArchive.default("actifs"),
+  tickets_id: z.string().uuid("Identifiant de ticket invalide.").optional(),
 });
 
 type FiltresSites = z.infer<typeof filtresSites>;
@@ -896,6 +898,7 @@ async function lireLeads(
     .select("id,name,email,phone,message,status,created_at,updated_at,archived_at,agency_request:agency_requests(id)", { count: "exact" });
   if (filtres.leads_archive === "actifs") requete = requete.is("archived_at", null);
   else if (filtres.leads_archive === "archives") requete = requete.not("archived_at", "is", null);
+  if (filtres.leads_id) requete = requete.eq("id", filtres.leads_id);
   const { data, error, count } = await requete
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
@@ -953,6 +956,7 @@ async function lireTickets(
     .select("id,site_id,requester_name,requester_email,category,subject,message,status,priority,assigned_to,created_at,archived_at,site:sites(name)", { count: "exact" });
   if (filtres.tickets_archive === "actifs") requete = requete.is("archived_at", null);
   else if (filtres.tickets_archive === "archives") requete = requete.not("archived_at", "is", null);
+  if (filtres.tickets_id) requete = requete.eq("id", filtres.tickets_id);
   const { data, error, count } = await requete
     .order("status_rank", { ascending: true })
     .order("priority_rank", { ascending: true })
@@ -1309,9 +1313,11 @@ export async function GET(request: Request) {
       leads_page: parametre(url, "leads_page"),
       leads_taille: parametre(url, "leads_taille"),
       leads_archive: parametre(url, "leads_archive"),
+      leads_id: parametre(url, "leads_id"),
       tickets_page: parametre(url, "tickets_page"),
       tickets_taille: parametre(url, "tickets_taille"),
       tickets_archive: parametre(url, "tickets_archive"),
+      tickets_id: parametre(url, "tickets_id"),
     });
     if (!filtresDemandes.success) {
       return NextResponse.json({ error: messageErreur(filtresDemandes.error, "Pagination des demandes invalide.") }, { status: 400, headers: { "Cache-Control": "no-store, private" } });

@@ -12,6 +12,7 @@ import {
   EtatVide,
   FileMessages,
   Pagination,
+  Bouton,
   Squelette,
   type Ton,
 } from "@/components/ui";
@@ -989,12 +990,12 @@ function BlocConfirmation({
       </p>
 
       <div className="tenant-row">
-        <button type="submit" disabled={bloque}>
+        <Bouton type="submit" disabled={bloque}>
           Vérifier et continuer
-        </button>
-        <button className="text-button" type="button" onClick={onAnnuler}>
+        </Bouton>
+        <Bouton variante="text" type="button" onClick={onAnnuler}>
           Annuler
-        </button>
+        </Bouton>
       </div>
     </form>
   );
@@ -1024,9 +1025,9 @@ function Historique({
           simplement illisible depuis cet écran.
         </p>
         <div className="actions">
-          <button className="text-button" type="button" onClick={onReessayer}>
+          <Bouton variante="text" type="button" onClick={onReessayer}>
             Réessayer de lire l’historique
-          </button>
+          </Bouton>
         </div>
       </div>
     );
@@ -1442,9 +1443,9 @@ export function AdminAgencyRequests() {
       titre="Demandes de prestation"
       description="File de traitement de l’agence, filtrée et paginée côté serveur."
       actions={
-        <button className="button-secondary" type="button" disabled={lectureInvalide} onClick={() => setRelance((actuel) => actuel + 1)}>
+        <Bouton variante="secondary" type="button" disabled={lectureInvalide} onClick={() => setRelance((actuel) => actuel + 1)}>
           {lectureEnCours ? "Lecture en cours…" : "Actualiser"}
-        </button>
+        </Bouton>
       }
     >
 
@@ -1458,9 +1459,9 @@ export function AdminAgencyRequests() {
             pas au client un suivi que cet écran ne montre pas.
           </p>
           <div className="actions">
-            <button className="text-button" type="button" disabled={lectureEnCours} onClick={() => setRelance((actuel) => actuel + 1)}>
+            <Bouton variante="text" type="button" disabled={lectureEnCours} onClick={() => setRelance((actuel) => actuel + 1)}>
               Réessayer
-            </button>
+            </Bouton>
           </div>
         </>
       ) : null}
@@ -1552,13 +1553,13 @@ export function AdminAgencyRequests() {
           </select>
         </div>
 
-        <button
+        <Bouton
           type="button"
           className="ui-bouton-fantome"
           disabled={filtres.depuis === "" && filtres.jusqua === ""}
           onClick={() => setFiltres((actuels) => patcher(actuels, { depuis: "", jusqua: "" }))}>
           Effacer la période
-        </button>
+        </Bouton>
       </form>
 
       <p className="muted" id={`${idFiltres}-jusqua-aide`}>
@@ -1639,12 +1640,12 @@ export function AdminAgencyRequests() {
       */}
       {reponse !== null && filtres.archive !== "archives" ? (
         <div className="tabs" role="group" aria-label="Filtrer la page de demandes affichée">
-          <button type="button" className={onglet === "a_traiter" ? "active" : ""} aria-pressed={onglet === "a_traiter"} onClick={() => setOnglet("a_traiter")}>
+          <Bouton type="button" className={onglet === "a_traiter" ? "active" : ""} aria-pressed={onglet === "a_traiter"} onClick={() => setOnglet("a_traiter")}>
             À traiter ({nombre(aTraiter.length)} sur cette page)
-          </button>
-          <button type="button" className={onglet === "toutes" ? "active" : ""} aria-pressed={onglet === "toutes"} onClick={() => setOnglet("toutes")}>
+          </Bouton>
+          <Bouton type="button" className={onglet === "toutes" ? "active" : ""} aria-pressed={onglet === "toutes"} onClick={() => setOnglet("toutes")}>
             Toutes ({nombre(triees.length)} sur cette page)
-          </button>
+          </Bouton>
         </div>
       ) : null}
 
@@ -1713,22 +1714,22 @@ export function AdminAgencyRequests() {
                   : "C’est la réponse de l’API, pas un écran vide : tout ce que les clients ont envoyé est bien enregistré."
             }>
             {filtres.archive !== "actifs" ? (
-              <button className="text-button" type="button" onClick={() => changerFiltre({ archive: "actifs" })}>
+              <Bouton variante="text" type="button" onClick={() => changerFiltre({ archive: "actifs" })}>
                 Voir les demandes actives
-              </button>
+              </Bouton>
             ) : filtrePose ? (
-              <button className="text-button" type="button" onClick={() => setFiltres(FILTRES_VIDES)}>
+              <Bouton variante="text" type="button" onClick={() => setFiltres(FILTRES_VIDES)}>
                 Effacer les filtres
-              </button>
+              </Bouton>
             ) : null}
           </EtatVide>
         ) : aTraiterVide ? (
           <EtatVide
             titre={`Aucune demande à traiter parmi les ${nombre(demandes.length)} de cette page.`}
             description="Cette vue porte sur la page affichée : une demande à traiter qui n’y figure pas se trouve sur une autre page, ou derrière une période plus large.">
-            <button className="text-button" type="button" onClick={() => setOnglet("toutes")}>
+            <Bouton variante="text" type="button" onClick={() => setOnglet("toutes")}>
               Voir les demandes de cette page
-            </button>
+            </Bouton>
           </EtatVide>
         ) : (
           <SuiviDossiers type="agency_request" ids={demandes.map((demande) => demande.id)}>
@@ -1804,29 +1805,29 @@ export function AdminAgencyRequests() {
                   <div className="actions">
                     {close ? <span className="muted">Demande close : plus aucune transition possible.</span> : null}
                     {(demande.status === "nouvelle" || demande.status === "en_attente_client") && !demande.formation_initiale_incluse ? (
-                      <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "chiffrer")}>
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "chiffrer")}>
                         {demande.quoted_price_cents === null ? "Chiffrer" : "Modifier le devis"}
-                      </button>
+                      </Bouton>
                     ) : null}
                     {demande.status === "en_attente_client" && demande.quoted_price_cents !== null ? (
-                      <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "accepter")}>
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "accepter")}>
                         {LIBELLE_ACTION.accepter}
-                      </button>
+                      </Bouton>
                     ) : null}
                     {demande.status === "nouvelle" ? (
-                      <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "mettre_en_cours")}>
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "mettre_en_cours")}>
                         {LIBELLE_ACTION.mettre_en_cours}
-                      </button>
+                      </Bouton>
                     ) : null}
                     {payante && !demande.is_paid && (ouverte || demande.status === "livree") ? (
-                      <button className="text-button" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "marquer_payee")}>
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "marquer_payee")}>
                         {LIBELLE_ACTION.marquer_payee}
-                      </button>
+                      </Bouton>
                     ) : null}
                     {ouverte ? (
                       <>
-                        <button
-                          className="text-button"
+                        <Bouton
+                          variante="text"
                           type="button"
                           // Le blocage est annonce avant le clic, pas apres : un
                           // agent qui ne comprend pas la regle la contourne.
@@ -1835,34 +1836,34 @@ export function AdminAgencyRequests() {
                           aria-describedby={livrable ? undefined : identifiantMotif}
                           onClick={() => ouvrirFormulaire(demande, "livrer")}>
                           {LIBELLE_ACTION.livrer}
-                        </button>
-                        <button className="text-button danger" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "refuser")}>
+                        </Bouton>
+                        <Bouton variante="text" danger type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "refuser")}>
                           {LIBELLE_ACTION.refuser}
-                        </button>
-                        <button className="text-button danger" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "annuler")}>
+                        </Bouton>
+                        <Bouton variante="text" danger type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "annuler")}>
                           {LIBELLE_ACTION.annuler}
-                        </button>
+                        </Bouton>
                       </>
                     ) : null}
-                    <button
-                      className="text-button"
+                    <Bouton
+                      variante="text"
                       type="button"
                       aria-haspopup="dialog"
                       aria-label={`Voir l’historique de la demande ${demande.reference}`}
                       onClick={() => basculerSuivi(demande, ouvert)}>
                       Voir l’historique
-                    </button>
+                    </Bouton>
                   </div>
                 )}
 
                 <div className="actions">
-                  <button
-                    className="text-button"
+                  <Bouton
+                    variante="text"
                     type="button"
                     disabled={enTraitement}
                     onClick={() => demanderChangementArchive(demande)}>
                     {demande.archived_at ? "Restaurer dans la file active" : "Archiver la demande"}
-                  </button>
+                  </Bouton>
                 </div>
 
                 {saisie ? (

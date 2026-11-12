@@ -59,6 +59,10 @@ export type ProjetCree = {
 
 export type PropsPanneauSites = {
   sites: Site[];
+  siteRechercheId: string | null;
+  onSiteRechercheOuvert: () => void;
+  espaceRechercheId: string | null;
+  onEspaceRechercheOuvert: () => void;
   pagination: Page;
   filtres: FiltresSites;
   onFiltres: (patch: Partial<FiltresSites>) => void;
@@ -275,8 +279,17 @@ export function PanneauSites({
   onStatutEspace,
   confirmer,
   onNavigate,
+  siteRechercheId,
+  onSiteRechercheOuvert,
+  espaceRechercheId,
+  onEspaceRechercheOuvert,
 }: PropsPanneauSites) {
   const [vueActive, setVueActive] = useState<"sites" | "espaces">("sites");
+  const [rechercheEspaceTraitee, setRechercheEspaceTraitee] = useState<string | null>(null);
+  if (espaceRechercheId && rechercheEspaceTraitee !== espaceRechercheId) {
+    setRechercheEspaceTraitee(espaceRechercheId);
+    setVueActive("espaces");
+  }
   const [provisionnerOuvert, setProvisionnerOuvert] = useState(false);
   const [menuOuvertId, setMenuOuvertId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
@@ -285,6 +298,10 @@ export function PanneauSites({
   const [copie, setCopie] = useState<"renouveles" | "projet" | null>(null);
   const [actionEnCours, setActionEnCours] = useState<string | null>(null);
   const [siteFiche, setSiteFiche] = useState<Site | null>(null);
+  const siteRecherche = siteRechercheId
+    ? sites.find((ligne) => ligne.id === siteRechercheId) ?? null
+    : null;
+  const ficheSiteActive = siteFiche ?? siteRecherche;
   const [edition, setEdition] = useState<{
     site: Site;
     champ: "nom" | "adresse" | "expiration";
@@ -297,7 +314,15 @@ export function PanneauSites({
   const boutonMenuActif = useRef<HTMLButtonElement | null>(null);
   const menuActionsActif = useRef<HTMLDivElement | null>(null);
 
-  const fermerFiche = useCallback(() => setSiteFiche(null), []);
+  const fermerFiche = useCallback(() => {
+    setSiteFiche(null);
+    onSiteRechercheOuvert();
+  }, [onSiteRechercheOuvert]);
+  function choisirVue(vue: "sites" | "espaces") {
+    setVueActive(vue);
+    setRechercheEspaceTraitee(null);
+    onEspaceRechercheOuvert();
+  }
 
   useEffect(() => {
     if (!menuOuvertId) return;
@@ -664,7 +689,7 @@ export function PanneauSites({
                 role="tab"
                 aria-selected={vueActive === "sites"}
                 className={`${styles.sousOnglet} ${vueActive === "sites" ? styles.sousOngletActif : ""}`}
-                onClick={() => setVueActive("sites")}>
+                onClick={() => choisirVue("sites")}>
                 Projets &amp; sites web
                 <span className={styles.compteurBadge}>{totalSites}</span>
               </button>
@@ -673,7 +698,7 @@ export function PanneauSites({
                 role="tab"
                 aria-selected={vueActive === "espaces"}
                 className={`${styles.sousOnglet} ${vueActive === "espaces" ? styles.sousOngletActif : ""}`}
-                onClick={() => setVueActive("espaces")}>
+                onClick={() => choisirVue("espaces")}>
                 Espaces clients
                 <span className={styles.compteurBadge}>{totalEspaces}</span>
               </button>
@@ -734,14 +759,14 @@ export function PanneauSites({
               {filtres.archive !== "archives" && (
                 <>
                   <div className={styles.groupeFiltre}>
-                    <span className={styles.groupeLabel}>Disponibilité</span>
-                    <div className={styles.pillsEtats} role="group" aria-label="Disponibilité">
+                    <span className={styles.groupeLabel}>État · un seul filtre à la fois</span>
+                    <div className={styles.pillsEtats} role="group" aria-label="État des sites, un seul filtre à la fois">
                       <button
                         type="button"
                         className={`${styles.pillEtat} ${filtres.etat === "" ? styles.pillEtatActif : ""}`}
                         aria-pressed={filtres.etat === ""}
                         onClick={() => onFiltres({ etat: "", page: 1 })}>
-                        Toutes
+                        Tous
                       </button>
                       {ETATS_SITE_DISPONIBILITE.map((option) => (
                         <button
@@ -750,15 +775,9 @@ export function PanneauSites({
                           className={`${styles.pillEtat} ${filtres.etat === option.valeur ? styles.pillEtatActif : ""}`}
                           aria-pressed={filtres.etat === option.valeur}
                           onClick={() => onFiltres({ etat: option.valeur, page: 1 })}>
-                          {option.libelle}
+                          Disponibilité · {option.libelle}
                         </button>
                       ))}
-                    </div>
-                  </div>
-
-                  <div className={styles.groupeFiltre}>
-                    <span className={styles.groupeLabel}>Activité</span>
-                    <div className={styles.pillsEtats} role="group" aria-label="Activité">
                       {ETATS_SITE_ACTIVITE.map((option) => (
                         <button
                           key={option.valeur}
@@ -766,7 +785,7 @@ export function PanneauSites({
                           className={`${styles.pillEtat} ${filtres.etat === option.valeur ? styles.pillEtatActif : ""}`}
                           aria-pressed={filtres.etat === option.valeur}
                           onClick={() => onFiltres({ etat: option.valeur, page: 1 })}>
-                          {option.libelle}
+                          Activité · {option.libelle}
                         </button>
                       ))}
                     </div>
@@ -1354,8 +1373,8 @@ export function PanneauSites({
         />
 
         <FicheSite
-          key={siteFiche?.id ?? "aucune-fiche"}
-          site={siteFiche}
+          key={ficheSiteActive?.id ?? "aucune-fiche"}
+          site={ficheSiteActive}
           onClose={fermerFiche}
           onNavigate={onNavigate}
           role={role}
