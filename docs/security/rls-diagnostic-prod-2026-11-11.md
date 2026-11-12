@@ -64,6 +64,15 @@ Nombreuses fonctions en `faso_mode` et `public` (ex. `handle_new_user`, `agency_
 **Aucune modification de schéma/policy/grant appliquée.**
 
 ## Limites
+
 - Diagnostic en lecture seule, partiel sur certaines sorties tronquées.
 - Base analysée = projet lié **production/actif** (`cfzkeffycmwcigznmjgj`) ; les recommandations doivent être validées fonctionnellement avant application.
 - Aucun changement de schéma/policy/grant appliqué.
+
+## Mise à jour du 2026-11-12 — RPC admin `SECURITY DEFINER`
+
+Une revue ciblée des privilèges de fonctions a révélé que les cinq anciennes fonctions `public.admin_*` de gestion des tentatives de connexion étaient exécutables par `PUBLIC`, `anon` et `authenticated`. Ces fonctions `SECURITY DEFINER` lisaient ou modifiaient `public.admin_login_attempts`, table sans policy RLS : l’appel RPC contournait donc la protection directe de la table.
+
+La migration `202611120002_revoke_legacy_admin_login_rpc.sql` a été appliquée au projet de production `cfzkeffycmwcigznmjgj` via le workflow contrôlé `base-de-donnees.yml` (exécution 43200292605). Vérification post-migration : les cinq fonctions refusent `EXECUTE` à `anon` et `authenticated`, et conservent `EXECUTE` pour `service_role`. La base enregistre `202611120002` comme dernière migration. Le flux d’authentification actuel utilise des RPC distinctes côté serveur ; aucun appel applicatif aux cinq fonctions historiques n’a été trouvé.
+
+Les policies RLS des tables et les lectures publiques de storefront n’ont pas été modifiées. La mise à jour de la sonde de santé et de son test de régression est incluse dans la PR #70 ; son intégration et le déploiement applicatif restent à terminer.
