@@ -17,7 +17,7 @@
  * imposer la liste entiere l'aurait oblige a dupliquer sa barre.
  */
 
-import { ChampRecherche, EtatVide, Pagination, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import { Bouton, ChampRecherche, EtatVide, Pagination, TableauDonnees, type ColonneTableau } from "@/components/ui";
 
 import { BarreFiltres, classesConsole } from "./console-ui";
 import { displayDate, etatEspaceBadge } from "./affichage";
@@ -61,7 +61,6 @@ export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: Props
           onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}
           libelle="Rechercher un espace"
           placeholder={placeholder}
-          onClear={() => onFiltres({ saisie: "", etat: "" })}
         />
       </div>
       <div className={classesConsole.groupeFiltre}>
@@ -80,7 +79,7 @@ export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: Props
 }
 
 /**
- * Cloturer un espace coupe les acces, sans supprimer ses donnees.
+ * Suspendre un espace coupe les acces, sans supprimer ses donnees.
  *
  * Elle n'avait aucune confirmation, alors que supprimer une annonce en avait une.
  * La boite nomme l'espace — un espace sans son nom dans la question est une
@@ -90,12 +89,12 @@ export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: Props
  * suspension, il rend un acces a son porteur, et il n'y a aucun etat
  * intermediaire ou une erreur pourrait laisser l'espace a moitie coupe.
  */
-function cloture(espace: Tenant, onStatut: (espace: Tenant, statut: string) => void): DemandeConfirmation {
+function suspendre(espace: Tenant, onStatut: (espace: Tenant, statut: string) => void): DemandeConfirmation {
   return {
-    titre: `Clôturer l’espace « ${espace.name} » ?`,
+    titre: `Suspendre l’espace « ${espace.name} » ?`,
     description:
-      "L’accès aux sites et à leur administration sera coupé. Les données, les factures, l’historique et les projets restent conservés ; l’opération est réversible avec « Réactiver ». Cette clôture ne résilie pas l’abonnement et n’arrête pas une facturation en cours.",
-    libelleConfirmer: "Clôturer l’espace",
+      "L’accès aux sites et à leur administration sera coupé. Les données, les factures, l’historique et les projets restent conservés ; l’opération est réversible avec « Réactiver ». Cette suspension ne résilie pas l’abonnement et n’arrête pas une facturation en cours.",
+    libelleConfirmer: "Suspendre l’espace",
     ton: "orange",
     action: () => onStatut(espace, "suspended"),
   };
@@ -174,16 +173,15 @@ export function ListeEspaces({
       rendu: (espace) => (
         peutGerer ? (
           <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-            <button
-              className="text-button"
-              type="button"
-              disabled={busy}
+            <Bouton
+              variante="text"
+              desactive={busy}
               onClick={() => {
-                if (espace.status === "active") confirmer(cloture(espace, onStatut));
+                if (espace.status === "active") confirmer(suspendre(espace, onStatut));
                 else onStatut(espace, "active");
               }}>
-              {espace.status === "active" ? "Clôturer" : "Réactiver"}
-            </button>
+              {espace.status === "active" ? "Suspendre" : "Réactiver"}
+            </Bouton>
           </div>
         ) : (
           <span className="muted" aria-label="Aucune action disponible">—</span>
@@ -204,7 +202,7 @@ export function ListeEspaces({
         resume="espaces affichés">
         <EtatVide
           titre={filtre ? "Aucun espace ne correspond à cette recherche." : "Aucun espace client."}
-          description={filtre ? "Le nom, l’identifiant ou l’état filterrent la liste côté serveur." : undefined}>
+          description={filtre ? "Le nom, l’identifiant ou l’état filtrent la liste côté serveur." : undefined}>
           {filtre ? (
             <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
               Effacer la recherche et le filtre

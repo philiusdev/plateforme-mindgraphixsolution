@@ -52,6 +52,7 @@
 .ligne:focus-visible,
 .lienAction:focus-visible,
 .boutonIcone:focus-visible,
+.lienExterne:focus-visible,
 .boutonLu:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -475,6 +476,27 @@
   border-radius: 999px;
   background: var(--carte);
   color: var(--muted);
+}
+
+.actionsAlerte {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lienExterne {
+  color: var(--primary-vif);
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lienExterne:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .boutonLu:hover:not(:disabled) {

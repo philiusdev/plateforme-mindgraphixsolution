@@ -6,10 +6,11 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { formaterMontant } from "@/lib/agency-shared-contract";
+import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { DUREE_VALIDITE_PROBE_MS } from "@/lib/site-availability";
 
-type OngletNotification = "support" | "billing" | "sites" | "registre";
+type OngletNotification = "support" | "billing" | "sites" | "development" | "registre";
 type CategorieNotification = "support" | "billing" | "development" | "security";
 
 /**
@@ -28,6 +29,7 @@ type Notification = {
   detail: string;
   occurred_at: string;
   tab: OngletNotification;
+  url?: string;
 };
 
 type Preferences = {
@@ -159,6 +161,115 @@ async function lireAlertes(
           tab: "sites",
         });
       }
+    })());
+  }
+
+  if (roleAutorisePermission(role, "development.view") && roleAutorisePermission(role, "github.view")) {
+    requetes.push((async () => {
+      const { data: sites, error } = await admin
+        .from("sites")
+        .select("id,name,github_repository,compte_github_id")
+        .not("github_repository", "is", null)
+        .is("archived_at", null)
+        .limit(1_000);
+      if (error) {
+        indisponibles.push({ source: "pull requests GitHub", code: error.code });
+        return;
+      }
+
+      const depotsParCompte = new Map<string, { siteId: string; depots: Map<string, { id: string; name: string }> }>();
+      for (const site of sites ?? []) {
+        if (typeof site.github_repository !== "string" || !site.github_repository.includes("/")) continue;
+        const cleCompte = typeof site.compte_github_id === "string" ? site.compte_github_id : "plateforme";
+        const groupe = depotsParCompte.get(cleCompte) ?? {
+          siteId: site.id,
+          depots: new Map<string, { id: string; name: string }>(),
+        };
+        groupe.depots.set(site.github_repository.toLowerCase(), { id: site.id, name: site.name });
+        depotsParCompte.set(cleCompte, groupe);
+      }
+
+      const groupes = await Promise.all([...depotsParCompte.values()].map(async ({ siteId, depots }) => {
+        const configuration = await jetonsSite(siteId);
+        if (!configuration.githubToken) {
+          indisponibles.push({ source: "pull requests GitHub", code: configuration.erreur ?? "JETON_ABSENT" });
+          return null;
+        }
+        return { token: configuration.githubToken, depots };
+      }));
+
+      const comptes = groupes.filter((groupe): groupe is NonNullable<typeof groupe> => groupe !== null);
+      const dejaAjoutees = new Set<string>();
+      await Promise.all(comptes.map(async ({ token, depots }) => {
+        try {
+          const response = await fetch(
+            "https://api.github.com/notifications?all=false&per_page=100",
+            {
+              headers: {
+                Accept: "application/vnd.github+json",
+                Authorization: `Bearer ${token}`,
+                "X-GitHub-Api-Version": "2022-11-28",
+              },
+              cache: "no-store",
+              signal: AbortSignal.timeout(8_000),
+            },
+          );
+          if (!response.ok) {
+            await response.body?.cancel();
+            indisponibles.push({ source: "pull requests GitHub", code: `HTTP_${response.status}` });
+            return;
+          }
+          const notifications = await response.json().catch(() => null);
+          if (!Array.isArray(notifications)) throw new Error("Réponse GitHub invalide.");
+          for (const notification of notifications) {
+            if (
+              !notification ||
+              typeof notification !== "object" ||
+              notification.subject?.type !== "PullRequest" ||
+              typeof notification.repository?.full_name !== "string" ||
+              typeof notification.subject?.title !== "string" ||
+              typeof notification.subject?.url !== "string"
+            ) continue;
+            const depot = notification.repository.full_name.toLowerCase();
+            const site = depots.get(depot);
+            const [proprietaire, nomDepot, ...resteDepot] = notification.repository.full_name.split("/");
+            let url: URL;
+            try {
+              url = new URL(notification.subject.url);
+            } catch {
+              continue;
+            }
+            const numero = /\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)$/.exec(url.pathname)?.[1];
+            if (
+              url.hostname !== "api.github.com" ||
+              !site ||
+              !numero ||
+              !proprietaire ||
+              !nomDepot ||
+              resteDepot.length > 0
+            ) continue;
+            const miseAJour = typeof notification.updated_at === "string" ? notification.updated_at : maintenant;
+            const cle = `github-pull:${site.id}:${numero}:${miseAJour}`;
+            if (dejaAjoutees.has(cle)) continue;
+            dejaAjoutees.add(cle);
+            alertes.push({
+              key: cle,
+              category: "development",
+              severite: "attention",
+              title: "Pull request à examiner",
+              detail: `#${numero} · ${notification.subject.title.slice(0, 300)} · ${site.name}`,
+              occurred_at: miseAJour,
+              tab: "development",
+              url: `https://github.com/${encodeURIComponent(proprietaire)}/${encodeURIComponent(nomDepot)}/pull/${numero}`,
+            });
+          }
+        } catch (cause) {
+          indisponibles.push({
+            source: "pull requests GitHub",
+            code: cause instanceof Error ? cause.name : "ERREUR_RESEAU",
+          });
+        }
+      }));
     })());
   }
 

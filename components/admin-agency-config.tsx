@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, ChargementConsole, EtatVide, FileMessages, Pagination } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, EtatVide, FileMessages, Pagination } from "@/components/ui";
 import {
   LIBELLE_BOUTON_DEFAUT,
   NIVEAUX_URGENCE_BOUTON,
@@ -742,13 +742,13 @@ function FormulairePrestation({
       {brouillon.tenant_id ? (
         <p className="record" role="status">
           Réservée à {brouillon.tenant_name || `l’espace ${brouillon.tenant_id}`}
-          <button
-            className="text-button"
+          <Bouton
+            variante="text"
             type="button"
             disabled={occupe}
             onClick={() => onChange({ tenant_id: "", tenant_name: "" })}>
             Proposer à tous les espaces
-          </button>
+          </Bouton>
         </p>
       ) : (
         <p className={`muted ${styles.note}`}>Proposée à tous les espaces.</p>
@@ -774,8 +774,8 @@ function FormulairePrestation({
               : "Saisissez un nom ou un identifiant pour rechercher un espace.")}
       </p>
       {resultatEspacesAJour?.erreur ? (
-        <button
-          className="text-button"
+        <Bouton
+          variante="text"
           type="button"
           disabled={occupe}
           onClick={() => {
@@ -783,20 +783,20 @@ function FormulairePrestation({
             setReessaiEspaces((valeur) => valeur + 1);
           }}>
           Réessayer
-        </button>
+        </Bouton>
       ) : null}
       {!chargementEspaces && rechercheEspace && !resultatEspacesAJour?.erreur ? (
         <div className="stack" aria-label="Résultats de la recherche d’espaces">
           {resultatEspacesAJour?.espaces.map((espace) => (
-            <button
-              className="button-secondary"
+            <Bouton
+              variante="secondary"
               type="button"
               key={espace.id}
               disabled={occupe}
               aria-pressed={brouillon.tenant_id === espace.id}
               onClick={() => onChange({ tenant_id: espace.id, tenant_name: espace.name })}>
               {espace.name} · {espace.slug}
-            </button>
+            </Bouton>
           ))}
           {resultatEspacesAJour?.page.total === 0 ? (
             <p className="muted">Aucun espace ne correspond à cette recherche.</p>
@@ -846,12 +846,12 @@ function FormulairePrestation({
       {erreur("billing_plan_id")}
 
       <div className="actions">
-        <button type="submit" disabled={bloqué}>
+        <Bouton type="submit" disabled={bloqué}>
           {occupe ? "Enregistrement…" : nouveau ? "Ajouter la prestation" : "Enregistrer les modifications"}
-        </button>
-        <button className="text-button" type="button" disabled={occupe} onClick={onAnnuler}>
+        </Bouton>
+        <Bouton variante="text" type="button" disabled={occupe} onClick={onAnnuler}>
           Annuler
-        </button>
+        </Bouton>
       </div>
     </form>
   );
@@ -917,15 +917,15 @@ function BlocSuppression({
         perdre. Les demandes passées gardent leur lien complet.
       </p>
       <div className="actions">
-        <button type="button" disabled={occupe} onClick={onDesactiver}>
+        <Bouton type="button" disabled={occupe} onClick={onDesactiver}>
           Désactiver plutôt que supprimer
-        </button>
-        <button className="text-button danger" type="button" disabled={occupe} onClick={onSupprimer}>
+        </Bouton>
+        <Bouton variante="text" danger type="button" disabled={occupe} onClick={onSupprimer}>
           {occupe ? "Suppression…" : "Supprimer définitivement"}
-        </button>
-        <button className="text-button" type="button" disabled={occupe} onClick={onAnnuler}>
+        </Bouton>
+        <Bouton variante="text" type="button" disabled={occupe} onClick={onAnnuler}>
           Renoncer
-        </button>
+        </Bouton>
       </div>
     </div>
   );
@@ -1084,9 +1084,9 @@ export function AdminAgencyConfig() {
       titre="Identité, bouton flottant et prestations"
       description="Réglages communs à tous les sites de l’agence : identité et bouton flottant sont globaux, les prestations peuvent être réservées à un espace."
       actions={
-        <button className="button-secondary" type="button" disabled={enTraitement} onClick={relire}>
+        <Bouton variante="secondary" type="button" disabled={enTraitement} onClick={relire}>
           {chargement ? "Lecture en cours…" : "Actualiser"}
-        </button>
+        </Bouton>
       }
     >
 
@@ -1106,9 +1106,9 @@ export function AdminAgencyConfig() {
             n’est affiché — ce n’est pas la même chose qu’une agence sans nom ni bouton.
           </p>
           <div className="actions">
-            <button className="text-button" type="button" disabled={chargement} onClick={relire}>
+            <Bouton variante="text" type="button" disabled={chargement} onClick={relire}>
               Réessayer
-            </button>
+            </Bouton>
           </div>
         </>
       ) : null}
@@ -1214,9 +1214,9 @@ export function AdminAgencyConfig() {
               ) : null}
 
               <div className="actions">
-                <button type="submit" disabled={enTraitement || identite.name.trim().length < 2}>
+                <Bouton type="submit" disabled={enTraitement || identite.name.trim().length < 2}>
                   {enCours === "identite" ? "Enregistrement…" : "Enregistrer l’identité"}
-                </button>
+                </Bouton>
               </div>
             </form>
           </section>
@@ -1319,9 +1319,9 @@ export function AdminAgencyConfig() {
               ) : null}
 
               <div className="actions">
-                <button type="submit" disabled={enTraitement || (bouton.actif && bouton.libelle.trim() === "")}>
+                <Bouton type="submit" disabled={enTraitement || (bouton.actif && bouton.libelle.trim() === "")}>
                   {enCours === "bouton" ? "Enregistrement…" : "Enregistrer le bouton"}
-                </button>
+                </Bouton>
               </div>
             </form>
 
@@ -1348,15 +1348,15 @@ export function AdminAgencyConfig() {
                 titre="Le catalogue est vide"
                 description="C’est un état de départ réel, pas une panne : aucun client ne peut encore demander de prestation, et l’onglet des demandes le dira sans transformer cet écran en information manquante."
               >
-                <button type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
+                <Bouton type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
                   Ajouter une première prestation
-                </button>
+                </Bouton>
               </EtatVide>
             ) : (
               <div className={`actions ${styles.actionsEspacees}`}>
-                <button type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
+                <Bouton type="button" disabled={enTraitement} onClick={() => { setBrouillon(BROUILLON_VIDE); setSuppression(null); }}>
                   Ajouter une prestation
-                </button>
+                </Bouton>
                 <span className="muted">
                   {config.services.length} prestation{config.services.length > 1 ? "s" : ""} ·{" "}
                   {config.services.filter((service) => service.is_active).length} active
@@ -1464,8 +1464,8 @@ export function AdminAgencyConfig() {
                       ) : null}
 
                       <div className="actions">
-                        <button
-                          className="text-button"
+                        <Bouton
+                          variante="text"
                           type="button"
                           disabled={enTraitement || position === 0}
                           aria-label={`Monter « ${fiche.titre} » dans la liste`}
@@ -1479,9 +1479,9 @@ export function AdminAgencyConfig() {
                           }}
                         >
                           Monter
-                        </button>
-                        <button
-                          className="text-button"
+                        </Bouton>
+                        <Bouton
+                          variante="text"
                           type="button"
                           disabled={enTraitement || position === config.services.length - 1}
                           aria-label={`Descendre « ${fiche.titre} » dans la liste`}
@@ -1495,9 +1495,9 @@ export function AdminAgencyConfig() {
                           }}
                         >
                           Descendre
-                        </button>
-                        <button
-                          className="text-button"
+                        </Bouton>
+                        <Bouton
+                          variante="text"
                           type="button"
                           disabled={enTraitement}
                           onClick={() => {
@@ -1509,23 +1509,23 @@ export function AdminAgencyConfig() {
                           }}
                         >
                           {service.is_active ? "Désactiver" : "Réactiver"}
-                        </button>
-                        <button
-                          className="text-button"
+                        </Bouton>
+                        <Bouton
+                          variante="text"
                           type="button"
                           disabled={enTraitement}
                           onClick={() => { setBrouillon(brouillonDepuis(service)); setSuppression(null); }}
                         >
                           Modifier
-                        </button>
-                        <button
-                          className="text-button danger"
+                        </Bouton>
+                        <Bouton
+                          variante="text" danger
                           type="button"
                           disabled={enTraitement}
                           onClick={() => { setSuppression(enSuppression ? null : service.id); setBrouillon(null); }}
                         >
                           Supprimer
-                        </button>
+                        </Bouton>
                       </div>
 
                       {enSuppression && service ? (

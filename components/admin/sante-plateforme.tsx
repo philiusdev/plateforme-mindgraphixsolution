@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ChargementConsole } from "@/components/ui";
+import { Bouton, ChargementConsole } from "@/components/ui";
 
 import { compter } from "./affichage";
 import styles from "./sante-plateforme.module.css";
@@ -278,27 +278,27 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
         </div>
         <div className={styles.actions}>
           {onExporterRapport && (
-            <button
+            <Bouton
               type="button"
-              className="button-secondary"
+              variante="secondary"
               onClick={onExporterRapport}
               title="Télécharger l'instantané de santé de la plateforme au format JSON">
               Rapport complet (JSON)
-            </button>
+            </Bouton>
           )}
           {derniere && (
             <span className={styles.horodatage} aria-live="polite">
               Dernière sonde : {derniere.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </span>
           )}
-          <button
+          <Bouton
             type="button"
-            className="button-secondary"
+            variante="secondary"
             onClick={sonder}
             disabled={chargement || chargementSites}
             aria-busy={chargement || chargementSites}>
             {chargement || chargementSites ? "Sonde en cours…" : "Resonder"}
-          </button>
+          </Bouton>
         </div>
       </div>
 
@@ -378,7 +378,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
         {diagnosticsSites && diagnostics.length > 0 && (
           <>
             <div className={styles.mesures} aria-label="Résumé des sites de cette page">
-              <button
+              <Bouton
                 type="button"
                 onClick={() => {
                   setStatutFiltre("tous");
@@ -387,7 +387,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
                 }}
                 aria-pressed={statutFiltre === "tous" && typeFiltre === "tous" && !rechercheSites}>
                 <span>Sur cette page</span><strong>{diagnostics.length}</strong>
-              </button>
+              </Bouton>
               <button type="button" onClick={() => setStatutFiltre("ok")} aria-pressed={statutFiltre === "ok"}>
                 <span>Opérationnels</span><strong>{comptageStatuts.ok}</strong>
               </button>
@@ -423,13 +423,13 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
               </label>
             </div>
             <div className={styles.actions}>
-              <button
+              <Bouton
                 type="button"
-                className="button-secondary"
+                variante="secondary"
                 onClick={exporterCsv}
                 disabled={diagnosticsFiltres.length === 0}>
                 Exporter la sélection en CSV
-              </button>
+              </Bouton>
             </div>
           </>
         )}
@@ -454,14 +454,14 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
                           Ouvrir le site ↗
                         </a>
                       )}
-                      <button
+                      <Bouton
                         type="button"
                         className={styles.actionSite}
                         onClick={() => void recontrolerSite(site.site_id)}
                         disabled={chargementSites || siteRecontrole !== null}
                         aria-busy={siteRecontrole === site.site_id}>
                         {siteRecontrole === site.site_id ? "Contrôle en cours…" : "Recontrôler ce site"}
-                      </button>
+                      </Bouton>
                       {site.controles.map((controle) => (
                         <span className={styles.detail} key={controle.nom}>
                           {controle.ok === null ? "Info" : controle.ok ? "OK" : "À corriger"} · {controle.nom} : {controle.detail}
@@ -476,20 +476,20 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
               <p className={styles.chargement}>Aucun site de cette page ne correspond aux filtres.</p>
             )}
             <div className={styles.actions}>
-              <button
+              <Bouton
                 type="button"
-                className="button-secondary"
+                variante="secondary"
                 onClick={() => setPageSites((page) => Math.max(0, page - 1))}
                 disabled={pageSites === 0 || chargementSites}>
                 Sites précédents
-              </button>
-              <button
+              </Bouton>
+              <Bouton
                 type="button"
-                className="button-secondary"
+                variante="secondary"
                 onClick={() => setPageSites((page) => page + 1)}
                 disabled={chargementSites || diagnosticsSites.offset + diagnosticsSites.diagnostics.length >= diagnosticsSites.total}>
                 Sites suivants
-              </button>
+              </Bouton>
             </div>
           </>
         )}

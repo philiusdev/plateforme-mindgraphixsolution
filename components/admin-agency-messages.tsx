@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 
-import { ChargementConsole, Drawer } from "@/components/ui";
+import { Bouton, ChargementConsole, Drawer } from "@/components/ui";
 
 import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-agency-requests.module.css";
@@ -127,15 +127,15 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
 
   return (
     <section className={styles.messages}>
-      <button
-        className="text-button"
+      <Bouton
+        variante="text"
         type="button"
         aria-haspopup="dialog"
         aria-label={`Messages avec le client pour la demande ${reference}`}
         onClick={() => void basculer()}
       >
         Messages avec le client
-      </button>
+      </Bouton>
       <Drawer
         open={ouvert}
         title={`Conversation · ${reference}`}
@@ -144,9 +144,9 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
         <div className={styles.messagesPanel}>
           <div className={styles.messagesEntete}>
             <p className="muted">Répondez au client sans quitter le dossier.</p>
-            <button className="button-secondary" type="button" disabled={chargement} onClick={() => void charger()}>
+            <Bouton variante="secondary" type="button" disabled={chargement} onClick={() => void charger()}>
               {chargement ? "Actualisation…" : "Actualiser"}
-            </button>
+            </Bouton>
           </div>
           {chargement && (
             <ChargementConsole
@@ -158,9 +158,9 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
           {erreur && (
             <p className="notice warning" role="alert">
               {erreur}
-              <button className="text-button" type="button" disabled={chargement} onClick={() => void charger()}>
+              <Bouton variante="text" type="button" disabled={chargement} onClick={() => void charger()}>
                 Réessayer
-              </button>
+              </Bouton>
             </p>
           )}
           {!chargement && !erreur && messages !== null && (
@@ -196,9 +196,9 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
                 />
                 <div className="actions">
                   <small>{contenu.length}/2000</small>
-                  <button type="submit" disabled={envoi || contenu.trim() === ""}>
+                  <Bouton type="submit" disabled={envoi || contenu.trim() === ""}>
                     {envoi ? "Envoi…" : "Envoyer"}
-                  </button>
+                  </Bouton>
                 </div>
               </form>
             </>

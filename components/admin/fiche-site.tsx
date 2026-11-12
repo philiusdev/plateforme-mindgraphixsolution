@@ -11,6 +11,7 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { compter, displayDate, nombre } from "./affichage";
 import type { Site, Tab } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { JournauxDeploiement, type CibleLogs } from "./panneau-developpement";
 import {
   dateDeploiement,
   dateIso,
@@ -120,6 +121,7 @@ export function FicheSite({
   const [tentative, setTentative] = useState(0);
   const [editeurOuvert, setEditeurOuvert] = useState(false);
   const [integrations, setIntegrations] = useState<Integrations | null>(null);
+  const [cibleLogs, setCibleLogs] = useState<CibleLogs | null>(null);
   const [chargementIntegrations, setChargementIntegrations] = useState(false);
   const [erreurIntegrations, setErreurIntegrations] = useState<string | null>(null);
   const [tentativeIntegrations, setTentativeIntegrations] = useState(0);
@@ -584,6 +586,7 @@ export function FicheSite({
                       </Badge>
                     </header>
                     {derniersDeploiements.length ? (
+                      <>
                       <ul className={styles.integrationListe}>
                         {derniersDeploiements.map((deploiement) => (
                           <li key={deploiement.id}>
@@ -598,9 +601,26 @@ export function FicheSite({
                               {" · "}
                               {dateDeploiement(deploiement.created_at)}
                             </small>
+                            <button
+                              type="button"
+                              className="ui-bouton-fantome"
+                              aria-haspopup="dialog"
+                              disabled={!site}
+                              onClick={() => {
+                                if (site) setCibleLogs({ site, deployment: deploiement });
+                              }}>
+                              Lire les logs
+                            </button>
                           </li>
                         ))}
                       </ul>
+                      {cibleLogs && (
+                        <JournauxDeploiement
+                          cible={cibleLogs}
+                          onClose={() => setCibleLogs(null)}
+                        />
+                      )}
+                      </>
                     ) : (
                       <p className="muted">
                         {integrations.vercel.error ?? "Aucun déploiement Vercel récent pour ce site."}

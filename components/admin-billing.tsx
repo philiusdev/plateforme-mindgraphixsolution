@@ -10,6 +10,7 @@ import {
   FileMessages,
   Pagination,
   Squelette,
+  Bouton,
   TableauDonnees,
   type Ton,
 } from "@/components/ui";
@@ -230,7 +231,7 @@ const ID_LIGNE_REGLAGES = true;
 
 /** Opérations d'écriture qui passent par une confirmation explicite. */
 type Operation =
-  | { genre: "resilier"; id: string; nom: string }
+  | { genre: "resilier"; id: string; nom: string; offre: string }
   | { genre: "encaisser"; id: string; numero: string; montant: string }
   | { genre: "couper_acces" };
 
@@ -470,9 +471,9 @@ function SelecteurEspace({
                 : "espace sélectionné, hors de cette page de résultats"}
             </small>
           </span>
-          <button className="text-button" type="button" disabled={desactive} onClick={() => onChange("", "")}>
+          <Bouton variante="text" type="button" disabled={desactive} onClick={() => onChange("", "")}>
             Changer d’espace
-          </button>
+          </Bouton>
         </p>
       ) : null}
 
@@ -488,7 +489,7 @@ function SelecteurEspace({
       ) : filtrage ? (
         <div className={styles.lignes}>
           {espaces.lignes.map((espace) => (
-            <button
+            <Bouton
               className={
                 styles.ligne +
                 (espace.id === valeur ? ` ${styles.ligneActive}` : "")
@@ -501,7 +502,7 @@ function SelecteurEspace({
             >
               <span className={styles.ligneNom}>{espace.name}</span>
               <span className={styles.ligneSlug}>{espace.slug}</span>
-            </button>
+            </Bouton>
           ))}
         </div>
       ) : null}
@@ -517,9 +518,9 @@ function SelecteurEspace({
 
       {filtrage && !chargement && !trouve && !panne ? (
         <div className="actions">
-          <button className="text-button" type="button" onClick={() => setSaisie("")}>
+          <Bouton variante="text" type="button" onClick={() => setSaisie("")}>
             Effacer la recherche
-          </button>
+          </Bouton>
         </div>
       ) : null}
 
@@ -567,7 +568,7 @@ const TEXTES_OPERATION: Record<Operation["genre"], { titre: string; description:
   resilier: {
     titre: "Résilier un abonnement",
     description:
-      "L’abonnement sera résilié et sa période courante sera vidée. La facturation de l’espace s’arrête : le pasangan doit vérifier qu’une facture en attente n’est pas laissée sans suivi.",
+      "L’abonnement sera résilié immédiatement et sa période courante sera effacée. Vérifiez qu’aucune facture en attente ne reste sans suivi.",
     valider: "Résilier l’abonnement",
   },
   encaisser: {
@@ -1003,7 +1004,7 @@ export function AdminBillingPanel({
                   return (
                     <div className="actions">
                       {a.status !== "active" && a.status !== "trialing" && a.status !== "incomplete" ? (
-                        <button
+                        <Bouton
                           disabled={busy}
                           onClick={() =>
                             void onAction({
@@ -1015,19 +1016,19 @@ export function AdminBillingPanel({
                           }
                         >
                           Réactiver
-                        </button>
+                        </Bouton>
                       ) : null}
                       {a.status === "incomplete" ? (
                         <span className="muted">En attente du règlement initial</span>
                       ) : null}
                       {a.status !== "canceled" ? (
-                        <button
-                          className="text-button danger"
+                        <Bouton
+                          variante="text" danger
                           disabled={busy}
-                          onClick={() => setOperation({ genre: "resilier", id: a.id, nom })}
+                          onClick={() => setOperation({ genre: "resilier", id: a.id, nom, offre: a.plan?.name ?? "abonnement" })}
                         >
                           Résilier
-                        </button>
+                        </Bouton>
                       ) : null}
                     </div>
                   );
@@ -1144,7 +1145,7 @@ export function AdminBillingPanel({
             La grâce prolonge l’accès après échéance, au lieu de le couper
             brutalement.
           </p>
-          <button disabled={busy} type="submit">Créer l’abonnement</button>
+          <Bouton disabled={busy} type="submit">Créer l’abonnement</Bouton>
         </form>
       </PanneauConsole>
 
@@ -1231,7 +1232,7 @@ export function AdminBillingPanel({
           <label htmlFor="invoice-fin">Fin de période</label>
           <input id="invoice-fin" type="date" required value={fin} onChange={(e) => setFin(e.target.value)} />
 
-          <button disabled={busy} type="submit">Émettre la facture</button>
+          <Bouton disabled={busy} type="submit">Émettre la facture</Bouton>
         </form>
       </PanneauConsole>
       </div> : null}
@@ -1255,13 +1256,13 @@ export function AdminBillingPanel({
         titre="Factures impayées"
         description="Registre des dettes, trié par ancienneté d’échéance : c’est la plus ancienne qu’on relance. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
         actions={
-          <button
+          <Bouton
             className="ui-bouton-fantome"
             type="button"
             disabled={!factures.length || lectureEnCours}
             onClick={exporterPageFactures}>
             Exporter cette page en CSV ({factures.length})
-          </button>
+          </Bouton>
         }>
 
         {panneFactures ? (
@@ -1271,14 +1272,14 @@ export function AdminBillingPanel({
               dernière lecture réussie : elle ne correspond peut-être plus à la base.
             </p>
             <div className="actions">
-              <button
-                className="text-button"
+              <Bouton
+                variante="text"
                 type="button"
                 disabled={lectureEnCours}
                 onClick={() => void demanderFactures(pageCourante.page, pageCourante.taille)}
               >
                 Réessayer de lire cette page
-              </button>
+              </Bouton>
             </div>
           </>
         ) : null}
@@ -1296,13 +1297,13 @@ export function AdminBillingPanel({
           >
             {billing.factures_impayees_pagination.total ? (
               <div className="actions">
-                <button
-                  className="text-button"
+                <Bouton
+                  variante="text"
                   type="button"
                   onClick={() => void demanderFactures(1, pageCourante.taille)}
                 >
                   Revenir à la première page
-                </button>
+                </Bouton>
               </div>
             ) : null}
           </EtatVide>
@@ -1365,7 +1366,7 @@ export function AdminBillingPanel({
                 cle: "actions",
                 titre: "Actions",
                 rendu: (f) => peutGerer ? (
-                  <button
+                  <Bouton
                     disabled={busy}
                     onClick={() =>
                       setOperation({
@@ -1377,7 +1378,7 @@ export function AdminBillingPanel({
                     }
                   >
                     Marquer payée
-                  </button>
+                  </Bouton>
                 ) : <span className="muted" aria-label="Aucune action disponible">—</span>,
               },
             ]}
@@ -1419,8 +1420,12 @@ export function AdminBillingPanel({
 
       <Confirmation
         ouvert={operation !== null}
-        titre={operation ? TEXTES_OPERATION[operation.genre].titre : ""}
-        description={operation ? TEXTES_OPERATION[operation.genre].description : undefined}
+        titre={operation?.genre === "resilier"
+          ? `Résilier l’abonnement de « ${operation.nom} » ?`
+          : operation ? TEXTES_OPERATION[operation.genre].titre : ""}
+        description={operation?.genre === "resilier"
+          ? `${operation.offre} · ${TEXTES_OPERATION.resilier.description}`
+          : operation ? TEXTES_OPERATION[operation.genre].description : undefined}
         libelleConfirmer={operation ? TEXTES_OPERATION[operation.genre].valider : undefined}
         ton="rouge"
         enCours={enCours || busy}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 
-import { Badge } from "@/components/ui";
+import { Badge, Bouton, Drawer } from "@/components/ui";
 import { calculerRotationJeton } from "@/lib/provider-token-rotation";
 
 import { compter } from "./affichage";
@@ -525,6 +525,7 @@ function EditeurDepotCompte({
   const [branche, setBranche] = useState(() => brancheParDefaut(email));
   const [brancheValidee, setBrancheValidee] = useState(branche);
   const [pr, setPr] = useState<string | null>(null);
+  const [cloneInfo, setCloneInfo] = useState<string | null>(null);
   const adaptateur = useMemo(
     () => adaptateurDepot(compte, depot, brancheValidee, peutModifier),
     [brancheValidee, compte, depot, peutModifier],
@@ -554,19 +555,41 @@ function EditeurDepotCompte({
         adaptateur={adaptateur}
         demanderMessage
         onClose={onClose}
-        actions={peutModifier ? (
-          <form className={styles.branche} onSubmit={(event) => { event.preventDefault(); setBrancheValidee(branche.trim()); }}>
-            <input
-              aria-label="Branche de collaboration"
-              value={branche}
-              maxLength={200}
-              pattern="mgs/collaboration/[A-Za-z0-9._\-/]+"
-              onChange={(event) => setBranche(event.target.value)}
-            />
-            <button type="submit" className="ui-bouton-fantome" disabled={branche.trim() === brancheValidee}>Changer</button>
-            <button type="button" className="ui-bouton-fantome" onClick={() => void proposer()}>Proposer une pull request</button>
-          </form>
-        ) : null}
+        actions={
+          <>
+            <a href={`https://github.com/${depot}`} target="_blank" rel="noopener noreferrer">Ouvrir sur GitHub</a>
+            <button
+              type="button"
+              className="ui-bouton-fantome"
+              onClick={() => {
+                const commande = `gh repo clone ${depot}`;
+                if (!navigator.clipboard?.writeText) {
+                  setCloneInfo(`Copiez cette commande dans votre terminal local : ${commande}`);
+                  return;
+                }
+                void navigator.clipboard.writeText(commande).then(
+                  () => setCloneInfo("Commande copiée. Exécutez-la dans un terminal local connecté à GitHub CLI."),
+                  () => setCloneInfo(`Copiez cette commande dans votre terminal local : ${commande}`),
+                );
+              }}>
+              Cloner en local
+            </button>
+            {peutModifier ? (
+              <form className={styles.branche} onSubmit={(event) => { event.preventDefault(); setBrancheValidee(branche.trim()); }}>
+                <input
+                  aria-label="Branche de collaboration"
+                  value={branche}
+                  maxLength={200}
+                  pattern="mgs/collaboration/[A-Za-z0-9._\-/]+"
+                  onChange={(event) => setBranche(event.target.value)}
+                />
+                <button type="submit" className="ui-bouton-fantome" disabled={branche.trim() === brancheValidee}>Changer</button>
+                <button type="button" className="ui-bouton-fantome" onClick={() => void proposer()}>Proposer une pull request</button>
+              </form>
+            ) : null}
+            {cloneInfo ? <span className="muted" role="status">{cloneInfo}</span> : null}
+          </>
+        }
       />
       {pr && <p className="notice" role="status">{pr}</p>}
     </>
@@ -676,14 +699,12 @@ function RessourcesCompte({
                     <td>{dateCourte(depot.pushed_at)}</td>
                     <td>
                       <div className={styles.actionsLigne}>
-                        <button type="button" className="ui-bouton-fantome" onClick={() => { setEdite(null); setExplore(depot.full_name); }}>
-                          Explorer
+                        <button type="button" className="ui-bouton-fantome" onClick={() => { setExplore(null); setEdite(depot.full_name); }}>
+                          Explorer le code
                         </button>
-                        {!depot.archived && (
-                          <button type="button" className="ui-bouton-fantome" onClick={() => { setExplore(null); setEdite(depot.full_name); }}>
-                            {peutModifier ? "Modifier" : "Lire le code"}
-                          </button>
-                        )}
+                        <button type="button" className="ui-bouton-fantome" onClick={() => { setEdite(null); setExplore(depot.full_name); }}>
+                          Pull requests et activité
+                        </button>
                         {local && (
                           <button type="button" className="ui-bouton-fantome" onClick={() => onEditerLocal(local)}>
                             Éditer en local
@@ -729,22 +750,36 @@ function RessourcesCompte({
         <p className="muted">Aucune ressource accessible avec ce compte.</p>
       )}
       {suite !== null && (
-        <button type="button" className="button-secondary" disabled={chargement} onClick={() => void charger(suite)}>
+        <Bouton variante="secondary" desactive={chargement} onClick={() => void charger(suite)}>
           {chargement ? "Chargement…" : "Charger la suite"}
-        </button>
+        </Bouton>
       )}
       {explore && (
-        <ExplorateurDepotGitHub key={explore} repository={explore} compteId={compte.id} onClose={() => setExplore(null)} />
+        <Drawer
+          open
+          title={`Dépôt GitHub · ${explore}`}
+          description="Pull requests, issues, branches et commits."
+          onClose={() => setExplore(null)}
+          size="wide">
+          <ExplorateurDepotGitHub key={explore} repository={explore} compteId={compte.id} onClose={() => setExplore(null)} afficherEntete={false} />
+        </Drawer>
       )}
       {edite && (
-        <EditeurDepotCompte
-          key={edite}
-          compte={compte}
-          depot={edite}
-          email={etat.email}
-          peutModifier={peutModifier}
+        <Drawer
+          open
+          title={`Code source · ${edite}`}
+          description="Explorateur des fichiers du dépôt GitHub. Les modifications restent sur une branche de collaboration."
           onClose={() => setEdite(null)}
-        />
+          size="full">
+          <EditeurDepotCompte
+            key={edite}
+            compte={compte}
+            depot={edite}
+            email={etat.email}
+            peutModifier={peutModifier && !depots.find((depot) => depot.full_name === edite)?.archived}
+            onClose={() => setEdite(null)}
+          />
+        </Drawer>
       )}
       {historique && (
         <HistoriqueDeploiementsVercel
@@ -771,6 +806,7 @@ export function ComptesFournisseurs({
   const [compteChoisi, setCompteChoisi] = useState<string | null>(null);
   const [local, setLocal] = useState<EtatLocal | null>(null);
   const [projetLocal, setProjetLocal] = useState<string | null>(null);
+  const [emplacementEditeurLocal, setEmplacementEditeurLocal] = useState<"comptes" | "projets-locaux">("projets-locaux");
 
   useEffect(() => {
     let actif = true;
@@ -901,13 +937,17 @@ export function ComptesFournisseurs({
             projetsLocaux={projetsLocaux}
             onEditerLocal={(projet) => {
               setProjetLocal(projet);
-              // On ne fait pas descendre la page quand on clique : le contenu reste en haut,
-              // comme dans Vercel / GitHub. La section projets-locaux reste accessible
-              // en scrollant si besoin, mais sans saut intempestif.
-              // `behavior: "instant"` n'est pas valide sur les navigateurs et remonte
-              // dans la console ; on garde le scroll natif sans option.
-              window.scrollTo({ top: 0 });
+              setEmplacementEditeurLocal("comptes");
             }}
+          />
+        )}
+        {emplacementEditeurLocal === "comptes" && projetLocal && adaptateurLocalActif && (
+          <EditeurSource
+            key={projetLocal}
+            titre={`Dossier local · ${projetLocal}`}
+            sousTitre={projetsLocaux.find((projet) => projet.id === projetLocal)?.chemin}
+            adaptateur={adaptateurLocalActif}
+            onClose={() => setProjetLocal(null)}
           />
         )}
       </PanneauConsole>
@@ -938,7 +978,10 @@ export function ComptesFournisseurs({
                         <td>{projet.depot_github ?? "—"}</td>
                         <td>{projet.fichiers_modifies ?? "—"}</td>
                         <td>
-                          <button type="button" className="ui-bouton-fantome" onClick={() => setProjetLocal(projet.id)}>
+                          <button type="button" className="ui-bouton-fantome" onClick={() => {
+                            setProjetLocal(projet.id);
+                            setEmplacementEditeurLocal("projets-locaux");
+                          }}>
                             {local.peut_modifier ? "Éditer" : "Lire"}
                           </button>
                         </td>
@@ -947,7 +990,7 @@ export function ComptesFournisseurs({
                   </tbody>
                 </table>
               </div>
-              {projetLocal && adaptateurLocalActif && (
+              {emplacementEditeurLocal === "projets-locaux" && projetLocal && adaptateurLocalActif && (
                 <EditeurSource
                   key={projetLocal}
                   titre={`Dossier local · ${projetLocal}`}
