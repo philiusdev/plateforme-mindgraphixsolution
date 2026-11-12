@@ -62,7 +62,7 @@ export async function lireMetriques(
 ): Promise<{ metriques: MetriqueBrute[]; error: string | null }> {
   const { data, error } = await supabase
     .from("monitoring_metrics")
-    .select("*")
+    .select("chemin,statut,total_appels,total_echecs,temps_moyen_ms,taux_reussite,created_at")
     .order("created_at", { ascending: false });
 
   if (error) {

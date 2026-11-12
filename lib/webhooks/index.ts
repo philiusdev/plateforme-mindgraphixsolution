@@ -39,9 +39,10 @@ export async function listerWebhooksActifs(
   supabase: import("@supabase/supabase-js").SupabaseClient,
   limite = 50,
 ): Promise<unknown[]> {
+  const COLONNES_WEBHOOK = "id,site_id,url,secret,evenements,actif,dernier_envoi,nombre_envois,nombre_echecs,created_at,updated_at";
   const { data, error } = await supabase
     .from("webhooks_config")
-    .select("*")
+    .select(COLONNES_WEBHOOK)
     .eq("actif", true)
     .order("created_at", { ascending: false })
     .limit(limite);

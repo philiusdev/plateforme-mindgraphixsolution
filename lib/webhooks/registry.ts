@@ -70,12 +70,13 @@ export async function obtenirWebhooksParSite(
   supabase: SupabaseClient,
   siteId: string,
 ): Promise<{ webhooks: WebhookConfig[]; error: string | null }> {
+  const COLONNES_WEBHOOK = "id,site_id,url,secret,evenements,actif,dernier_envoi,nombre_envois,nombre_echecs,created_at,updated_at";
   const cache = cacheParSite.get(siteId);
   if (cache) return { webhooks: cache, error: null };
 
   const { data, error } = await supabase
     .from("webhooks_config")
-    .select("*")
+    .select(COLONNES_WEBHOOK)
     .eq("site_id", siteId)
     .order("created_at", { ascending: false });
 
@@ -91,9 +92,10 @@ export async function obtenirWebhookParId(
   supabase: SupabaseClient,
   id: string,
 ): Promise<{ webhook: WebhookConfig | null; error: string | null }> {
+  const COLONNES_WEBHOOK = "id,site_id,url,secret,evenements,actif,dernier_envoi,nombre_envois,nombre_echecs,created_at,updated_at";
   const { data, error } = await supabase
     .from("webhooks_config")
-    .select("*")
+    .select(COLONNES_WEBHOOK)
     .eq("id", id)
     .maybeSingle();
 

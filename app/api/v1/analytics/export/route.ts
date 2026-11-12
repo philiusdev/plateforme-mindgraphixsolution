@@ -20,9 +20,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Type d'export non supporté." }, { status: 400 });
   }
 
+  const colonnes = "id,type,site_id,tenant_id,created_at";
   const { data, error } = await supabase
     .from("evenements_analytics")
-    .select("*")
+    .select(colonnes)
     .eq("site_id", auth.siteId)
     .order("created_at", { ascending: false })
     .limit(1000);
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
   }
 
   if (format === "csv") {
-    const lignes = ["id,type,site_id,tenant_id,created_at"];
+    const lignes = [colonnes];
     for (const row of data ?? []) {
       lignes.push(
         `${row.id},${row.type},${row.site_id ?? ""},${row.tenant_id ?? ""},${row.created_at}`,
@@ -42,9 +43,10 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": "attachment; filename=evenements_analytics.csv",
+        "Cache-Control": "no-store, private",
       },
     });
   }
 
-  return NextResponse.json({ evenements: data ?? [] });
+  return NextResponse.json({ evenements: data ?? [] }, { headers: { "Cache-Control": "no-store, private" } });
 }

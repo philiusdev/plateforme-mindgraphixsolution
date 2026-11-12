@@ -7,6 +7,7 @@ import {
   NOM_COOKIE_ACTIVITE,
   activiteRecente,
   optionsCookieActivite,
+  sessionDebutDepuisValeur,
   valeurActivite,
   valeurCookie,
 } from "@/lib/admin-session-idle";
@@ -296,8 +297,9 @@ async function fermerSessionVerrouillee(): Promise<void> {
  * deja rejetee. Le rafraichissement suit donc la decision d'acces, pas le
  * simple passage d'une requete.
  */
-async function rafraichirActivite(email: string): Promise<void> {
-  const valeur = valeurActivite(email);
+async function rafraichirActivite(email: string, valeurExistante: string | null | undefined): Promise<void> {
+  const sessionDebut = sessionDebutDepuisValeur(valeurExistante) ?? Date.now();
+  const valeur = valeurActivite(email, Date.now(), sessionDebut);
   if (!valeur) return;
 
   try {
@@ -365,9 +367,9 @@ export async function requirePlatformAdmin(
     return { response: reponseSessionInactive() };
   }
 
-  // Cet appel est une activite : l'echeance glisse. Le cookie est reecrit par
-  // la garde elle-meme pour que la regle ne depende pas de l'ecran appelant.
-  await rafraichirActivite(emailConnecte);
+  // Cet appel est une activite : l'echeance glisse, mais la session ne peut
+  // pas depasser la duree absolue de 12h depuis l'initialisation du cookie.
+  await rafraichirActivite(emailConnecte, valeurCookie(request, NOM_COOKIE_ACTIVITE));
 
   let role: NiveauAdministration | null;
   try {

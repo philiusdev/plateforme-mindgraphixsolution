@@ -1,9 +1,12 @@
 :root {
+  --ui-space-0: 0px;
   --ui-space-1: 4px;
   --ui-space-2: 8px;
   --ui-space-3: 12px;
   --ui-space-4: 16px;
   --ui-space-5: 24px;
+  --ui-space-6: 32px;
+  --ui-space-7: 48px;
   --ui-radius: var(--rayon);
   --ui-radius-large: var(--rayon-lg);
   --ui-target: var(--cible-tactile);

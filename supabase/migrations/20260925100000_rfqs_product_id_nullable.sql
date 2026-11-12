@@ -11,8 +11,17 @@
 --
 -- Correctif : ce fichier porte une version flambant neuve pour forcer
 -- l'application réelle de l'ALTER ci-dessous sur le remote.
-alter table public.rfqs
-  alter column product_id drop not null;
+-- Cette table historique n'est pas créée par les migrations d'une
+-- installation neuve. Conserver le rattrapage distant si elle existe, sans
+-- inventer son schéma pour la base locale.
+do $$
+begin
+  if to_regclass('public.rfqs') is not null then
+    alter table public.rfqs
+      alter column product_id drop not null;
 
-comment on column public.rfqs.product_id is
-  'Produit du catalogue concerné (optionnel p. ex. confection d''uniforme sans référence produit).';
+    comment on column public.rfqs.product_id is
+      'Produit du catalogue concerné (optionnel p. ex. confection d''uniforme sans référence produit).';
+  end if;
+end
+$$;

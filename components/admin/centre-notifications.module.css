@@ -71,7 +71,7 @@
   padding-inline: 4px;
   border-radius: 999px;
   background: var(--warning);
-  color: var(--sur-danger);
+  color: var(--sur-warning);
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -79,6 +79,7 @@
 
 .bouton[data-critique] .compteur {
   background: var(--danger);
+  color: var(--sur-danger);
 }
 
 /* Le panneau est ancre sous la cloche : c'est un menu, pas un ecran. */

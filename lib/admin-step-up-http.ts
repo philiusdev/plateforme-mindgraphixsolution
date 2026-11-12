@@ -82,14 +82,12 @@ async function exigerCodeSecurite(
 
   const adresse = email.trim().toLowerCase();
   const proprietaire = adresse === ADMIN_PROPRIETAIRE_EMAIL;
-  const emailsCode = adresse === ADMIN_PROPRIETAIRE_EMAIL || !confirmationEmailRequise
-    ? [adresse]
-    : [adresse, ADMIN_PROPRIETAIRE_EMAIL];
   const [{ data: codes, error }, { data: tentatives, error: erreurTentativesLecture }] = await Promise.all([
     admin
       .from("admin_security_phrases")
       .select("admin_email,salt,phrase_hash,credential_version")
-      .in("admin_email", emailsCode),
+      .eq("admin_email", adresse)
+      .maybeSingle(),
     admin
       .from("admin_security_attempts")
       .select("locked_until,locked_at")
@@ -103,13 +101,8 @@ async function exigerCodeSecurite(
       { status: 503, headers: { "cache-control": "no-store, private" } },
     );
   }
-  const codesValides = (codes ?? []).filter((code) => code.credential_version === 2);
-  const codePersonnel = codesValides.find((code) => code.admin_email === adresse);
-  const codeMaitre = confirmationEmailRequise
-    ? codesValides.find((code) => code.admin_email === ADMIN_PROPRIETAIRE_EMAIL)
-    : undefined;
-  const codeMaitreDisponible = Boolean(codeMaitre);
-  if (!codePersonnel && !codeMaitreDisponible) {
+  const codePersonnel = codes?.credential_version === 2 ? codes : null;
+  if (!codePersonnel) {
     return NextResponse.json(
       { error: "Choisissez votre code de sécurité personnel de 8 caractères pour continuer.", code: CODE_PHRASE_SECURITE_A_CONFIGURER },
       { status: 428, headers: { "cache-control": "no-store, private" } },
@@ -133,7 +126,7 @@ async function exigerCodeSecurite(
     return NextResponse.json(
       {
         error: confirmationEmailRequise
-          ? "Saisissez votre code personnel ou le code maître de Philippe (8 caractères)."
+          ? "Saisissez votre code personnel (8 caractères)."
           : "Saisissez votre code personnel (8 caractères).",
         code: CODE_PHRASE_SECURITE_REQUISE,
       },
@@ -141,11 +134,9 @@ async function exigerCodeSecurite(
     );
   }
 
-  if (proprietaire) {
-    const limite = await consommerLimiteConnexion("verification", request, adresse);
-    if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
-    if (limite === "limitee") return reponseLimiteConnexion();
-  }
+  const limite = await consommerLimiteConnexion("verification", request, adresse);
+  if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
+  if (limite === "limitee") return reponseLimiteConnexion();
 
   let phrase: string;
   try {
@@ -163,10 +154,7 @@ async function exigerCodeSecurite(
     Boolean(code && phraseSecuriteValide(phrase) &&
       await verifierPhraseSecurite(phrase, code.salt, code.phrase_hash));
   const codePersonnelValide = await codeValide(codePersonnel);
-  const codeMaitreValide = !confirmationEmailRequise || codePersonnelValide
-    ? false
-    : await codeValide(codeMaitre);
-  if (!codePersonnelValide && !codeMaitreValide) {
+  if (!codePersonnelValide) {
     const { data: verrouCree, error: erreurTentatives } = await admin.rpc("noter_echec_code_securite_admin", {
       p_email: adresse,
       p_ip_hash: empreinteIpRequete(request),
@@ -232,7 +220,7 @@ async function exigerCodeSecurite(
       { status: 423, headers: { "cache-control": "no-store, private" } },
     );
   }
-  if (proprietaire) await reinitialiserLimiteConnexion("verification", adresse);
+  await reinitialiserLimiteConnexion("verification", adresse);
   return null;
 }
 

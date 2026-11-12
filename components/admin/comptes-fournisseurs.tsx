@@ -1,15 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 
 import { Badge, Bouton, Drawer } from "@/components/ui";
+import { calculerRotationJeton } from "@/lib/provider-token-rotation";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
-import { EditeurSource, type AdaptateurSource, type EntreeSource } from "./edition-sources";
+import type { AdaptateurSource, EntreeSource } from "./edition-sources";
 import { ExplorateurDepotGitHub, HistoriqueDeploiementsVercel, type ProjetVercel } from "./inventaire-fournisseurs";
 import { fetchAvecReauthentification } from "./reauthentification";
 import styles from "./comptes-fournisseurs.module.css";
+
+const EditeurSource = dynamic(
+  () => import("./edition-sources").then((module) => module.EditeurSource),
+  { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
+);
 
 /**
  * Comptes GitHub et Vercel personnels, leurs depots et les projets locaux.
@@ -35,6 +42,7 @@ type Compte = {
   token_apercu: string;
   shared: boolean;
   connected_at: string;
+  verified_at: string | null;
   mine: boolean;
   unique: boolean;
   desactive: boolean;
@@ -113,6 +121,24 @@ function dateCourte(valeur: string | null): string {
   return Number.isFinite(date.getTime())
     ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(date)
     : "—";
+}
+
+function ResumeRotationJeton({ verifieLe }: { verifieLe: string | null }) {
+  const rotation = calculerRotationJeton(verifieLe);
+  if (rotation.statut === "inconnue") {
+    return <><Badge>Inconnue</Badge> Remplacez le jeton pour démarrer le suivi.</>;
+  }
+  if (rotation.statut === "expiree") {
+    if (rotation.joursRestants === 0) {
+      return <><Badge ton="rouge">À renouveler</Badge> Échéance aujourd’hui.</>;
+    }
+    const jours = Math.abs(rotation.joursRestants);
+    return <><Badge ton="rouge">À renouveler</Badge> Échue depuis {compter(jours, "jour", "jours")}.</>;
+  }
+  if (rotation.statut === "bientot") {
+    return <><Badge ton="orange">Bientôt</Badge> À renouveler avant le {dateCourte(rotation.echeance)}.</>;
+  }
+  return <>Échéance le {dateCourte(rotation.echeance)} ({compter(rotation.joursRestants, "jour", "jours")} restants).</>;
 }
 
 function libelleOrigine(compte: Compte): string {
@@ -310,6 +336,7 @@ function CarteCompte({
           )}
           <div><dt>Jeton</dt><dd><code>{compte.token_apercu}</code> · chiffré côté serveur</dd></div>
           <div><dt>Connecté le</dt><dd>{dateCourte(compte.connected_at)}</dd></div>
+          <div><dt>Rotation du jeton</dt><dd><ResumeRotationJeton verifieLe={compte.verified_at} /></dd></div>
           <div><dt>Partage</dt><dd>{compte.shared ? "Visible et modifiable par les administrateurs autorisés" : "Privé"}</dd></div>
           {compte.sites_lies ? <div><dt>Sites hébergés</dt><dd>{compte.sites_lies}</dd></div> : null}
         </dl>

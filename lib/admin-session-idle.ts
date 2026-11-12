@@ -37,6 +37,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const NOM_COOKIE_ACTIVITE = "mgs-admin-activite";
 export const DUREE_INACTIVITE_SECONDES = 30 * 60;
+export const DUREE_SESSION_MAX_SECONDES = 12 * 60 * 60;
 
 /** Tolerance d'horloge entre le serveur qui signe et celui qui verifie. */
 const TOLERANCE_HORLOGE_MS = 60 * 1000;
@@ -64,19 +65,39 @@ function normaliser(email: string): string {
 
 /**
  * Valeur a poser apres une connexion reussie, ou `null` si la cle manque.
- * Le cookie ne contient aucune donnee sensible : un horodatage, l'adresse
- * (deja connue du navigateur qui la saisit) et une signature.
+ * Le cookie ne contient aucune donnee sensible : un horodatage de derniere
+ * activite, la date de debut de session pour limiter sa duree absolue, et une
+ * signature sur les deux valeurs.
  */
-export function valeurActivite(email: string, maintenant = Date.now()): string | null {
+export function valeurActivite(email: string, maintenant = Date.now(), sessionDebut = maintenant): string | null {
   const cle = cleSignature();
   if (!cle) return null;
 
   const adresse = normaliser(email);
   if (!adresse) return null;
 
-  const emailEncode = Buffer.from(adresse, "utf8").toString("base64url");
-  const charge = `${maintenant}.${adresse}`;
+  const sessionDebutValide = Number.isSafeInteger(sessionDebut) ? sessionDebut : maintenant;
+  const emailEncode = Buffer.from(`${adresse}|${sessionDebutValide}`, "utf8").toString("base64url");
+  const charge = `${sessionDebutValide}.${maintenant}.${adresse}`;
   return `${maintenant}.${emailEncode}.${signer(charge, cle)}`;
+}
+
+export function sessionDebutDepuisValeur(valeur: string | null | undefined): number | null {
+  if (!valeur) return null;
+
+  const morceaux = valeur.split(".");
+  if (morceaux.length !== 3) return null;
+
+  const [, emailEncode] = morceaux;
+  try {
+    const payload = Buffer.from(emailEncode, "base64url").toString("utf8");
+    const separateur = payload.lastIndexOf("|");
+    if (separateur <= 0) return null;
+    const sessionDebut = Number(payload.slice(separateur + 1));
+    return Number.isSafeInteger(sessionDebut) && sessionDebut > 0 ? sessionDebut : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -99,21 +120,34 @@ export function activiteRecente(
   const instant = Number(horodatage);
   if (!Number.isSafeInteger(instant) || instant <= 0) return false;
 
-  // Une valeur trop ancienne a expire ; une valeur trop en avance trahit une
-  // horloge deformee ou une tentative de prolongation.
-  const age = maintenant - instant;
-  if (age > DUREE_INACTIVITE_SECONDES * 1000) return false;
-  if (age < -TOLERANCE_HORLOGE_MS) return false;
-
-  let adresse: string;
+  let payload: string;
   try {
-    adresse = Buffer.from(emailEncode, "base64url").toString("utf8");
+    payload = Buffer.from(emailEncode, "base64url").toString("utf8");
   } catch {
     return false;
   }
-  if (adresse !== normaliser(email)) return false;
 
-  const attendu = signer(`${instant}.${adresse}`, cle);
+  const separateur = payload.lastIndexOf("|");
+  if (separateur <= 0) return false;
+
+  const adresse = payload.slice(0, separateur);
+  const sessionDebut = Number(payload.slice(separateur + 1));
+  if (adresse !== normaliser(email)) return false;
+  if (!Number.isSafeInteger(sessionDebut) || sessionDebut <= 0) return false;
+
+  // Une valeur trop ancienne a expire ; une valeur trop en avance trahit une
+  // horloge deformee ou une tentative de prolongation. La session est refusee
+  // si elle depasse la duree absolue autorisee de 12h ou si l'activite est
+  // en retard de plus de trente minutes.
+  const ageActivite = maintenant - instant;
+  if (ageActivite > DUREE_INACTIVITE_SECONDES * 1000) return false;
+  if (ageActivite < -TOLERANCE_HORLOGE_MS) return false;
+
+  const ageSession = maintenant - sessionDebut;
+  if (ageSession > DUREE_SESSION_MAX_SECONDES * 1000) return false;
+  if (ageSession < -TOLERANCE_HORLOGE_MS) return false;
+
+  const attendu = signer(`${sessionDebut}.${instant}.${adresse}`, cle);
   return signaturesEgales(signature, attendu);
 }
 
@@ -124,7 +158,7 @@ export function optionsCookieActivite() {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
-    maxAge: DUREE_INACTIVITE_SECONDES,
+    maxAge: DUREE_SESSION_MAX_SECONDES,
   };
 }
 

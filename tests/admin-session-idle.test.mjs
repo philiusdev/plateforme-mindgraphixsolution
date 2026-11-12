@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   DUREE_INACTIVITE_SECONDES,
+  DUREE_SESSION_MAX_SECONDES,
   NOM_COOKIE_ACTIVITE,
   activiteRecente,
   valeurActivite,
@@ -28,7 +29,8 @@ function avecCle(fn) {
 test("une preuve d'activite est signee, bornee et liee a l'adresse", () => {
   avecCle(() => {
     const maintenant = Date.now();
-    const valeur = valeurActivite(" Admin@Example.com ", maintenant);
+    const sessionDebut = maintenant - (DUREE_SESSION_MAX_SECONDES / 2) * 1000;
+    const valeur = valeurActivite(" Admin@Example.com ", maintenant, sessionDebut);
     assert.ok(valeur);
     assert.match(valeur, /^\d+\.[A-Za-z0-9_-]+\.[0-9a-f]{64}$/);
 
@@ -40,6 +42,11 @@ test("une preuve d'activite est signee, bornee et liee a l'adresse", () => {
     // Au-dela de trente minutes, la session est fermee.
     assert.equal(
       activiteRecente(valeur, "admin@example.com", maintenant + DUREE_INACTIVITE_SECONDES * 1000 + 1),
+      false,
+    );
+    // Une session qui depasse 12 heures depuis l'initiation est refusee.
+    assert.equal(
+      activiteRecente(valeur, "admin@example.com", maintenant + DUREE_SESSION_MAX_SECONDES * 1000 + 1),
       false,
     );
     // Le cookie d'une autre adresse ne vaut rien.
@@ -96,7 +103,7 @@ test("la garde et l'ecran appliquent la meme echeance", async () => {
   const garde = await lire("../lib/platform-admin-auth.ts");
   assert.match(garde, /activiteRecente\(valeurCookie\(request, NOM_COOKIE_ACTIVITE\)/);
   assert.match(garde, /fermerSessionInactive\(\)/);
-  assert.match(garde, /rafraichirActivite\(emailConnecte\)/);
+  assert.match(garde, /rafraichirActivite\(emailConnecte, valeurCookie\(request, NOM_COOKIE_ACTIVITE\)\)/);
   assert.match(garde, /Session inactive\. Reconnectez-vous pour continuer\./);
 
   const page = await lire("../app/page.tsx");

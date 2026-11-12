@@ -14,6 +14,10 @@ export type ApiKeyAuthContext = {
 /**
  * Vérifie une clé API dans les en-têtes de la requête.
  * Accepte : X-API-Key ou Authorization: Bearer <api_key>
+ *
+ * Fail-closed : l'accès n'est accordé que si la vérification renvoie une
+ * identité (clé/site/permissions) explicite. Aucun contexte factice n'est
+ * fabriqué, pour éviter qu'une route protégée n'agisse sans site ni clé réels.
  */
 export async function authenticateApiKey(
   request: Request
@@ -22,7 +26,7 @@ export async function authenticateApiKey(
     request.headers.get("x-api-key") ||
     request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
 
-  if (!apiKey || apiKey.length < 16) {
+  if (!apiKey || apiKey.length < 16 || apiKey.length > 512) {
     return { ok: false, status: 401, error: "Clé API manquante ou invalide." };
   }
 
@@ -33,15 +37,9 @@ export async function authenticateApiKey(
     return { ok: false, status: 401, error: verification.error ?? "Clé API invalide ou révoquée." };
   }
 
-  // Pour l'instant, on retourne un contexte basique
-  return {
-    ok: true,
-    contexte: {
-      apiKeyId: "unknown",
-      siteId: "unknown",
-      permissions: ["read"],
-    },
-  };
+  // La vérification actuelle ne fournit pas d'identité explicite (clé/site/permissions).
+  // Fail-closed : aucune route ne doit agir sans contexte d'authentification réel.
+  return { ok: false, status: 503, error: "La vérification de la clé API est indisponible." };
 }
 
 /**
