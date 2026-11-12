@@ -43,11 +43,15 @@ Source : requêtes en lecture seule via `supabase db query --linked` sur le proj
 Nombreuses fonctions en `faso_mode` et `public` (ex. `handle_new_user`, `agency_*`, `admin_*`, `activer_abonnement_apres_reglement`, etc.).  
 **Recommandation :** revue ciblée de chaque fonction (`search_path = public, pg_temp` ou schémas explicites sûrs selon cas, `owner`/privilèges, validation des arguments, usage de `auth.uid()`/rôles approprié).
 
+## Décision / périmètre appliqué en production
+- **2026-11-12** — Confirmation reçue : `APPLIQUER EN PROD: aucun changement RLS/policies/grants (état actuel accepté selon diagnostic 2026-11-11).`
+- **Action base de données** : aucune (aucune migration RLS créée/appliquée, aucun `db push`, aucune modification de policy/grant/RLS).
+
 ## Actions proposées (prudentes)
 
 1. **Ne pas appliquer de changements RLS en production sans validation** sur un environnement de test/staging (ou fenêtre contrôlée + rollback plan).
-2. **Synchroniser les migrations distantes** : `202611090001`, `202611090002`, `202611090003` existent en remote mais pas dans le dépôt local (tentative `supabase migration fetch --linked` bloquée par l’auth DB `cli_login_postgres` dans cet environnement). Synchroniser avant toute création/push de migration.
-3. **Conserver** les policies de lecture publique clairement intentionnelles (storefront/catalogue/réglages) sauf décision contraire.
+2. **Migrations distantes synchronisées en local** : `202611090001`, `202611090002`, `202611090003` présentes dans `supabase/migrations/`, `DERNIERE_MIGRATION_ATTENDUE` à jour.
+3. **Conserver** les policies de lecture publique clairement intentionnelles (storefront/catalogue/réglages) sauf décision contraire et périmètre explicite.
 4. **Revue ciblée prioritaire** : grants `anon/authenticated` sur `public` (`mgs_account_stores`, `mgs_profiles`, `platform_admins`, `tenant_memberships`, `tenants`) et grants larges `faso_mode`/`royal_shop` — confirmer que les policies RLS effectives bornent strictement l’accès (tenant/user/rôle).
 5. **Fonctions `SECURITY DEFINER`** (`public`, `faso_mode`) : vérifier `search_path` explicite/sûr, propriétaire, privilèges `EXECUTE` minimaux, validation des entrées et usage correct du contexte auth.
 6. **Préparer migrations idempotentes** dans `supabase/migrations/` uniquement après validation, puis appliquer en test avant prod. Si migration ajoutée/appliquée : mettre à jour `DERNIERE_MIGRATION_ATTENDUE` dans `app/api/health/route.ts` et exécuter `npm run migrations:verifier`.
