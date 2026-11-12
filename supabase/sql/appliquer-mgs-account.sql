@@ -116,7 +116,7 @@ as $$
     )
 $$;
 
-revoke all on function public.mgs_account_for(uuid) from public, anon;
+revoke all on function public.mgs_account_for(uuid) from public, anon, authenticated;
 grant execute on function public.mgs_account_for(uuid) to service_role;
 
 -- Crée le profil de l'utilisateur connecté s'il n'existe pas encore.
