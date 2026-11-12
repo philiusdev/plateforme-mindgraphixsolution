@@ -21,8 +21,9 @@ test("le refus de confirmation est un contrat partage et non recopie", async () 
   assert.match(route, /CODE_PHRASE_SECURITE_REQUISE/);
   assert.match(route, /noter_echec_code_securite_admin/);
   assert.match(route, /ADMIN_PROPRIETAIRE_EMAIL/);
-  assert.match(route, /codeMaitreValide/);
-  assert.match(route, /confirmationEmailRequise\s*\?\s*codesValides\.find/);
+  assert.doesNotMatch(route, /codeMaitreValide|codeMaitre/);
+  assert.match(route, /\.eq\("admin_email", adresse\)/);
+  assert.match(route, /consommerLimiteConnexion\("verification", request, adresse\)/);
   assert.match(route, /compte_administrateur_verrouille/);
 });
 
@@ -138,7 +139,7 @@ test("chaque administrateur conserve une empreinte personnelle et peut la réini
   assert.doesNotMatch(route, /detail: \{[^}]*phrase_hash/);
 
   const tableauDeBord = await lire("../components/admin-dashboard.tsx");
-  assert.match(tableauDeBord, /<DialoguePhraseSecurite ownerAccount=\{dashboard\.admin_compte_proprietaire\}/);
+  assert.match(tableauDeBord, /<DialoguePhraseSecurite \/>/);
   assert.doesNotMatch(tableauDeBord, /philippefaizsanon@gmail\.com/);
   const routeTableauDeBord = await lire("../app/api/admin/route.ts");
   assert.match(routeTableauDeBord, /admin_compte_proprietaire: authorization\.email === ADMIN_PROPRIETAIRE_EMAIL/);
@@ -159,16 +160,15 @@ test("chaque administrateur conserve une empreinte personnelle et peut la réini
   assert.match(migrationMaitre, /new\.role is distinct from 'owner'/);
 });
 
-test("le code du propriétaire Philippe est le code maître des administrateurs", async () => {
-  const code = await lire("../lib/admin-security-phrase.ts");
-  assert.match(code, /ADMIN_PROPRIETAIRE_EMAIL = "philippefaizsanon@gmail\.com"/);
+test("chaque administrateur utilise uniquement son propre code personnel", async () => {
   const route = await lire("../app/api/admin/security-phrase/route.ts");
-  assert.match(route, /masterAvailable: codeMaitreDisponible/);
+  assert.match(route, /\.eq\("admin_email", adresse\)/);
+  assert.doesNotMatch(route, /masterAvailable|ADMIN_PROPRIETAIRE_EMAIL/);
   const menu = await lire("../components/admin/menu-compte.tsx");
-  assert.match(menu, /code maître de Philippe est valable pour les actions sensibles/);
-  assert.match(menu, /Votre code personnel et le code maître de Philippe sont acceptés/);
+  assert.doesNotMatch(menu, /code maître|masterAvailable|personnel_maitre/);
+  assert.match(menu, /Configurer mon code à 8 caractères/);
   const dialogue = await lire("../components/admin/reauthentification.tsx");
-  assert.match(dialogue, /code maître de Philippe/);
+  assert.doesNotMatch(dialogue, /code maître|ownerAccount/);
 });
 
 test("le propriétaire fondateur ne peut être retiré ni rétrogradé", async () => {

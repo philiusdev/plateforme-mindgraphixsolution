@@ -6,8 +6,9 @@ name: Diagnostic administrateur
 # compte : un mot de passe ne peut pas ouvrir une session qui n'a pas de
 # compte derriere.
 #
-# Il n'affiche aucun secret : uniquement des adresses, des roles et des
-# indicateurs de confirmation.
+# L'adresse cible est un secret du depot ; la sortie ne contient que deux
+# indicateurs d'existence, jamais d'adresse, de role ou de date.
+# Secret requis : ADMIN_EMAIL_TO_CHECK.
 
 on:
   workflow_dispatch:
@@ -19,28 +20,33 @@ jobs:
   etat:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Verifier la configuration
         env:
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          ADMIN_EMAIL_TO_CHECK: ${{ secrets.ADMIN_EMAIL_TO_CHECK }}
         run: |
           set -euo pipefail
           [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] || { echo "::error::SUPABASE_ACCESS_TOKEN absent."; exit 1; }
           [ -n "${SUPABASE_DB_PASSWORD:-}" ] || { echo "::error::SUPABASE_DB_PASSWORD absent."; exit 1; }
+          [ -n "${ADMIN_EMAIL_TO_CHECK:-}" ] || { echo "::error::ADMIN_EMAIL_TO_CHECK absent."; exit 1; }
           echo "Cible : $PROJECT_REF"
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
-          version: latest
+          version: 2.119.0
 
       - name: Interroger les comptes et le registre
         env:
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          ADMIN_EMAIL_TO_CHECK: ${{ secrets.ADMIN_EMAIL_TO_CHECK }}
         run: |
           set -euo pipefail
           supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" >/dev/null
@@ -60,23 +66,15 @@ jobs:
           v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
           [ -n "$v4" ] && export PGHOSTADDR="$v4"
 
-          psql -v ON_ERROR_STOP=1 -q <<'SQL' | tee "$RUNNER_TEMP/etat.txt"
+          psql -v ON_ERROR_STOP=1 -v cible="$ADMIN_EMAIL_TO_CHECK" -q <<'SQL' | tee "$RUNNER_TEMP/etat.txt"
           \pset pager off
-          \echo '--- registre platform_admins ---'
-          select email, role from public.platform_admins order by email;
-          \echo '--- comptes Supabase Auth ---'
-          select email,
-                 (email_confirmed_at is not null) as confirme,
-                 (created_at)::date as cree
-            from auth.users order by email;
-          \echo '--- adresse recherchee ---'
-          select 'mgsweb.services@gmail.com' as adresse,
-                 exists (select 1 from auth.users u where u.email = 'mgsweb.services@gmail.com') as compte_existe,
-                 exists (select 1 from public.platform_admins a where a.email = 'mgsweb.services@gmail.com') as est_admin;
+          select
+            exists (select 1 from auth.users u where u.email = :'cible') as compte_auth_existe,
+            exists (select 1 from public.platform_admins a where a.email = :'cible') as inscrit_comme_admin;
           SQL
 
           {
-            echo "### Etat des comptes administrateur"
+            echo "### Etat du compte cible (aucune adresse affichee)"
             echo '```'
             cat "$RUNNER_TEMP/etat.txt"
             echo '```'

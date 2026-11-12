@@ -39,32 +39,34 @@ Document de solution/action — état au 2026-11-11. Tout ce qui est faisable lo
 ## 3) Performance mesurée
 
 ### Mesures disponibles (build statique)
-- `npm run build` exécuté avec succès (Next.js 16.4.3, Turbopack). Routes majoritairement dynamiques (`ƒ`), middleware/proxy présent. Utiliser la sortie build comme baseline de taille/compilation.
+- `npm run build` exécuté avec succès (Next.js 16.4.3, Turbopack). Routes majoritairement dynamiques (`ƒ`), middleware/proxy présent.
+- Le chunk client CodeMirror passe de 1 436 387 octets (425 438 gzip) à 623 060 octets (210 266 gzip) après chargement différé des éditeurs à l’ouverture. Le total de tous les chunks émis n’est pas assimilable au JavaScript transféré au premier affichage.
 - Recommandation : capturer `npm run build` en CI et suivre les variations de taille des chunks/routes.
 
 ### Solution pour mesures manquantes (nécessite exécution)
-1. **Bundle** : `ANALYZE`/bundle analyzer ou analyse `.next` ; cibler lazy-load/dynamic import des panneaux lourds admin/éditeurs si volumineux.
-2. **Web Vitals (LCP/INP/CLS)** : Lighthouse/DevTools sur parcours clés (connexion admin, dashboard, listes, éditeurs) en local/staging avec données représentatives ; corriger images/polices/rendu bloquant/hydratation lourde.
+1. **Bundle** : le CodeMirror est désormais chargé à la demande ; un bundle analyzer peut encore aider à repérer les autres dépendances ou panneaux lourds.
+2. **Web Vitals (LCP/INP/CLS)** : `/connexion` mesurée localement en Chromium headless (TTFB 52 ms, FCP 192 ms, LCP 560 ms, CLS 0, 18 ressources, 284 890 octets). Ce n'est pas un parcours authentifié ni une mesure de production ; dashboard, interactions/INP et données représentatives restent à mesurer en local/staging.
 3. **Base/latences** : `EXPLAIN ANALYZE` sur requêtes lentes, vérifier N+1/pagination/index (Supabase logs/staging). Ajouter index via migrations ciblées **après mesure**.
 4. **Résilience** : vérifier timeouts, retries/backoff, idempotence, caches explicites sur intégrations externes ; conserver `no-store` sur données sensibles.
 
 ## 4) Politiques (décisions → activation)
 
 ### État implémenté
-- Session admin : inactivité glissante **30 min** signée/HMAC, step-up/ré-auth pour actions sensibles, rate limiting auth, 2FA/TOTP infra présente (`users_2fa`, libs/routes).
+- Session admin : inactivité glissante **30 min** et TTL absolue **12 h**, preuve HMAC signée ; MFA par code e-mail puis code personnel individuel ; step-up e-mail + code personnel pour actions sensibles.
+- Protection des codes : rate limiting et verrouillage par compte ; le propriétaire fondateur n’a pas de verrouillage permanent, mais reste soumis à la limite temporaire. Son code personnel n’est plus accepté pour un autre administrateur.
 - Rétention/purge : maintenance/cron existants (ex. purge journaux, activité clients observée à 90j selon flux).
 - Voir `docs/security/politiques-et-controles.md`.
 
-### Décisions proposées (défauts “pro”, à valider/activer)
+### Décisions et travaux restants
 | Politique | Proposition par défaut | Implémentation |
 |---|---|---|
-| **MFA obligatoire** | Obligatoire pour `owner`/`administrator` ; recommandé pour `support` avec privilèges sensibles ; enrôlement + récupération définis | Exiger 2FA vérifiée à la connexion admin et/ou au step-up selon rôle (infra existante), UI enrôlement, codes de secours si retenus |
-| **Session** | Inactivité 30 min (déjà en place) ; TTL absolue à définir (ex. 12h/24h) ; révocation serveur sur déconnexion/changement sensible | Confirmer `DUREE_INACTIVITE_SECONDES`/TTL absolue, invalider sessions/jalons d’activité lors de révocation |
-| **Rotation** | Clés API/webhooks : rotation périodique ou à incident ; secrets intégrations/chiffrement selon criticité ; chevauchement contrôlé | Runbook + outils existants (rotation clés API), versioning secrets, révocation/journalisation |
+| **MFA admin** | Obligatoire pour chaque compte inscrit au registre de la plateforme | Appliquée par code e-mail et code personnel individuel à la connexion ; step-up sur actions critiques |
+| **Session** | 30 min d’inactivité, 12 h absolues | Appliquée dans `lib/admin-session-idle.ts` et `lib/platform-admin-auth.ts` |
+| **Rotation** | Secrets et jetons d’intégration tous les 90 jours, rotation immédiate en cas d’incident | Le Centre suit visuellement les jetons GitHub/Vercel d’après `verified_at`, alerte dans les 7 derniers jours et signale une date inconnue. Remplacement manuel requis auprès du fournisseur ; aucune rotation automatique. |
 | **Rétention** | Sécurité/auth/journaux selon besoin audit (ex. 90-365j) ; données personnelles/messages selon base légale ; backups selon RPO/RTO | Formaliser par table/catégorie, jobs de purge/anonymisation idempotents, documentation conformité |
 
 ### Prochaine étape concrète
-- Valider/ajuster ces valeurs, puis implémenter : enforcement MFA par rôle, TTL absolue si retenue, automatisation rotation/alertes, politiques de purge par catégorie + tests.
+- Mesurer les durées de conservation nécessaires par catégorie, puis implémenter des purges idempotentes avec tests. Les notifications automatiques de rotation et le suivi de secrets autres que les comptes GitHub/Vercel restent à définir.
 
 ## Vérifications globales
 - `scripts/verifier-gardes-admin.sh` (54/54), `npx tsc --noEmit`, `npm run lint`, `npm run migrations:verifier`, `npm audit` 0, `npm run build` OK.

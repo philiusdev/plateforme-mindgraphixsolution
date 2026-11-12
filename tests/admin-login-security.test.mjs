@@ -185,7 +185,7 @@ test("les comptes administrateurs ordinaires sont verrouillés après trois code
   assert.match(reauth, /p_user_agent: request\.headers\.get\("user-agent"\)/);
 });
 
-test("le propriétaire n'est pas verrouillé au troisième échec et garde une limite temporaire", async () => {
+test("le propriétaire évite le verrouillage permanent mais reste protégé par une limite temporaire", async () => {
   const migration = await lire(
     "../supabase/migrations/202611030001_exemption_verrouillage_proprietaire.sql",
   );
@@ -194,9 +194,9 @@ test("le propriétaire n'est pas verrouillé au troisième échec et garde une l
   assert.match(migration, /Le propriétaire fondateur est exempté du verrouillage permanent/);
 
   const verificationLogin = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
-  assert.match(verificationLogin, /email !== ADMIN_PROPRIETAIRE_EMAIL/);
   assert.match(verificationLogin, /consommerLimiteConnexion\("verification", request, email\)/);
-  assert.match(verificationLogin, /reinitialise !== true && email !== ADMIN_PROPRIETAIRE_EMAIL/);
+  assert.match(verificationLogin, /if \(reinitialise !== true && email !== ADMIN_PROPRIETAIRE_EMAIL\)/);
+  assert.match(verificationLogin, /email !== ADMIN_PROPRIETAIRE_EMAIL/);
 
   const session = await lire("../app/api/admin/session/route.ts");
   assert.match(session, /adresseConnectee !== ADMIN_PROPRIETAIRE_EMAIL/);
@@ -205,10 +205,11 @@ test("le propriétaire n'est pas verrouillé au troisième échec et garde une l
   assert.match(garde, /emailConnecte !== ADMIN_PROPRIETAIRE_EMAIL/);
 
   const reauth = await lire("../lib/admin-step-up-http.ts");
-  assert.match(reauth, /const proprietaire = adresse === ADMIN_PROPRIETAIRE_EMAIL/);
-  assert.match(reauth, /if \(proprietaire\) \{[\s\S]*consommerLimiteConnexion\("verification", request, adresse\)/);
+  assert.match(reauth, /consommerLimiteConnexion\("verification", request, adresse\)/);
   assert.match(reauth, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
-  assert.match(reauth, /if \(proprietaire\) await reinitialiserLimiteConnexion\("verification", adresse\)/);
+  assert.match(reauth, /await reinitialiserLimiteConnexion\("verification", adresse\)/);
+  assert.match(reauth, /const proprietaire = adresse === ADMIN_PROPRIETAIRE_EMAIL/);
+  assert.match(reauth, /!proprietaire[\s\S]*etatApresEchec\.failed_attempts >= 3/);
 });
 
 test("un autre administrateur autorisé peut débloquer un compte verrouillé", async () => {
