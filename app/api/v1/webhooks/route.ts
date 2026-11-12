@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabase
     .from("webhooks_config")
-    .select("*")
+    .select("id,site_id,url,evenements,actif,dernier_envoi,nombre_envois,nombre_echecs,created_at,updated_at")
     .eq("site_id", siteId)
     .order("created_at", { ascending: false });
 
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Impossible de lister les webhooks." }, { status: 500 });
   }
 
-  return NextResponse.json({ webhooks: data ?? [] });
+  return NextResponse.json({ webhooks: data ?? [] }, { headers: { "Cache-Control": "no-store, private" } });
 }
 
 export async function POST(request: Request) {
@@ -74,12 +74,12 @@ export async function POST(request: Request) {
       created_at: maintenant,
       updated_at: maintenant,
     })
-    .select()
+    .select("id,site_id,url,evenements,actif,dernier_envoi,nombre_envois,nombre_echecs,created_at,updated_at")
     .single();
 
   if (error || !data) {
     return NextResponse.json({ error: error?.message ?? "Impossible de créer le webhook." }, { status: 500 });
   }
 
-  return NextResponse.json({ webhook: data }, { status: 201 });
+  return NextResponse.json({ webhook: data }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 
 import { Badge, Bouton, Drawer, Pagination } from "@/components/ui";
 
@@ -15,7 +16,6 @@ import {
   PanneauConsole,
 } from "./console-ui";
 import { ComptesFournisseurs } from "./comptes-fournisseurs";
-import { EditeurCode } from "./editeur-code";
 import { InventaireFournisseurs } from "./inventaire-fournisseurs";
 import {
   dateDeploiement,
@@ -30,6 +30,11 @@ import {
   type Integrations,
 } from "./integrations";
 import styles from "./panneau-developpement.module.css";
+
+const EditeurCode = dynamic(
+  () => import("./editeur-code").then((module) => module.EditeurCode),
+  { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
+);
 
 const TAILLE_PAGE = 10;
 const TAILLES_PAGE = [10, 20, 30];

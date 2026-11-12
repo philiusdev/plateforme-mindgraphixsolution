@@ -9,26 +9,6 @@ import type {
   ReactNode,
 } from "react";
 
-/**
- * Bouton unifie de la console MGS.
- *
- * Remplace l'assemblage a la main de classes `.button-secondary`, `.text-button`,
- * ou des styles inline dans chaque ecran. Une seule variante, un seul comportement,
- * une seule apparence partout : comme dans Vercel / GitHub.
- *
- * Variantes :
- *  - `primary` (defaut) : action principale, fond accent MGS, texte sur-accent
- *  - `secondary` : bouton secondaire, bordure ligne, fond transparent
- *  - `ghost` : action discrete, sans fond ni bordure visible, apparait au survol
- *  - `danger` : action destructive, ton rouge
- *  - `text` : lien d'action, sans fond ni bordure
- *
- * Toutes les variantes partagent la meme hauteur (36px), le meme rayon (--rayon)
- * et les meme transitions, pour une coherence visuelle totale.
- *
- * Quand `href` est fournie, le composant rend un `<a>` au lieu d`un `<button>`.
- */
-
 type Variante = "primary" | "secondary" | "ghost" | "danger" | "text";
 type Taille = "default" | "small" | "large";
 
@@ -54,9 +34,6 @@ type BoutonProps = PropsCommunes &
   Pick<AnchorHTMLAttributes<HTMLAnchorElement>, "target" | "rel" | "download"> &
   Pick<ButtonHTMLAttributes<HTMLButtonElement>, "form" | "formAction" | "formEncType" | "formMethod" | "formNoValidate" | "formTarget" | "name" | "value">;
 
-/**
- * Bouton unifie de la console MGS.
- */
 export function Bouton(props: BoutonProps): ReactElement {
   const {
     enfants,
@@ -71,9 +48,14 @@ export function Bouton(props: BoutonProps): ReactElement {
     href,
     type,
     disabled,
+    onClick,
+    target,
+    rel,
+    download,
     ...attributs
   } = props;
   const contenu = children ?? enfants;
+  const estDesactive = disabled || desactive || chargement;
   const classeVariante: Record<Variante, string> = {
     primary: "ui-bouton",
     secondary: "button-secondary",
@@ -81,7 +63,6 @@ export function Bouton(props: BoutonProps): ReactElement {
     danger: "ui-bouton-danger",
     text: "text-button",
   };
-
   const classeTaille = taille !== "default" ? `ui-bouton--${taille}` : undefined;
   const classes = [
     classeVariante[variante],
@@ -93,9 +74,24 @@ export function Bouton(props: BoutonProps): ReactElement {
   if (href !== undefined) {
     return (
       <a
-        href={href}
+        {...attributs}
+        href={estDesactive ? undefined : href}
+        target={target}
+        rel={rel}
+        download={download}
         className={classes}
-        {...attributs}>
+        aria-disabled={estDesactive || undefined}
+        aria-busy={chargement || undefined}
+        tabIndex={estDesactive ? -1 : undefined}
+        onClick={(event) => {
+          if (estDesactive) {
+            event.preventDefault();
+            return;
+          }
+          onClick?.(event);
+        }}>
+        {chargement ? <span className="ui-bouton-chargement" aria-hidden="true" /> : null}
+        {icone && !chargement ? <span className="ui-bouton-icone">{icone}</span> : null}
         {contenu}
       </a>
     );
@@ -103,14 +99,13 @@ export function Bouton(props: BoutonProps): ReactElement {
 
   return (
     <button
+      {...attributs}
       type={type ?? "button"}
-      disabled={disabled || desactive || chargement}
+      disabled={estDesactive}
       className={classes}
       aria-busy={chargement || undefined}
-      {...attributs}>
-      {chargement ? (
-        <span className="ui-bouton-chargement" aria-hidden="true" />
-      ) : null}
+      onClick={onClick}>
+      {chargement ? <span className="ui-bouton-chargement" aria-hidden="true" /> : null}
       {icone && !chargement ? <span className="ui-bouton-icone">{icone}</span> : null}
       {contenu}
     </button>

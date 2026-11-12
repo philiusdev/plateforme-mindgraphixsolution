@@ -10,11 +10,11 @@ jobs:
   inspect:
     name: Vérifier domaine et expéditeur
     runs-on: ubuntu-latest
-    env:
-      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      SENDER_EMAIL: ${{ secrets.SUPABASE_SMTP_ADMIN_EMAIL }}
     steps:
       - name: Vérifier la configuration sans afficher de secret
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SENDER_EMAIL: ${{ secrets.SUPABASE_SMTP_ADMIN_EMAIL }}
         run: |
           set -euo pipefail
           if [ -z "$RESEND_API_KEY" ] || [ -z "$SENDER_EMAIL" ]; then

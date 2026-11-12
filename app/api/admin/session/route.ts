@@ -128,9 +128,6 @@ export async function POST(request: Request) {
   }
 
   const adresseConnectee = data.session.user.email?.trim().toLowerCase() ?? "";
-  const emailsCode = adresseConnectee === ADMIN_PROPRIETAIRE_EMAIL
-    ? [adresseConnectee]
-    : [adresseConnectee, ADMIN_PROPRIETAIRE_EMAIL];
   let admin: ReturnType<typeof getAdminClient>;
   try {
     admin = getAdminClient();
@@ -145,7 +142,8 @@ export async function POST(request: Request) {
     admin
       .from("admin_security_phrases")
       .select("admin_email,credential_version")
-      .in("admin_email", emailsCode),
+      .eq("admin_email", adresseConnectee)
+      .maybeSingle(),
     admin
       .from("admin_security_attempts")
       .select("locked_at,locked_until")
@@ -211,9 +209,7 @@ export async function POST(request: Request) {
     return reponse;
   }
 
-  const codePersonnelConfigure = (codes ?? []).some((ligne) =>
-    ligne.admin_email === adresseConnectee && ligne.credential_version === 2,
-  );
+  const codePersonnelConfigure = codes?.credential_version === 2;
 
   function codeErreurJournal(erreur: unknown): string | undefined {
     if (!erreur || typeof erreur !== "object" || !("code" in erreur)) return undefined;

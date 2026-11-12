@@ -328,9 +328,10 @@ export async function gererCycleJob(
     return { job: jobDepuisLigne(data as Record<string, unknown>), error: null };
   }
 
+  const COLONNES_JOB = "id,site_id,type,status,priority,priority_rang,payload,resultat,erreur,tentatives,max_tentatives,disponible_a,execute_le,termine_le,created_at,updated_at,meta";
   const { data: ligne, error: erreurLecture } = await supabase
     .from("jobs")
-    .select("*")
+    .select(COLONNES_JOB)
     .eq("id", jobId)
     .maybeSingle();
   if (erreurLecture) return { job: null, error: erreurLecture.message };
@@ -378,9 +379,10 @@ export async function gererCycleJob(
       if (!echec.ok) return { job: reserve, error: echec.error };
     }
 
+    const COLONNES_JOB = "id,site_id,type,status,priority,priority_rang,payload,resultat,erreur,tentatives,max_tentatives,disponible_a,execute_le,termine_le,created_at,updated_at,meta";
     const { data: final } = await supabase
       .from("jobs")
-      .select("*")
+      .select(COLONNES_JOB)
       .eq("id", reserve.id)
       .maybeSingle();
     return {

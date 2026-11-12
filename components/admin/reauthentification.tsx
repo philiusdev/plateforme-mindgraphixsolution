@@ -348,7 +348,7 @@ export function DialogueReauthentification({ email }: { email: string }) {
 }
 
 /** Phrase personnelle demandée après le code e-mail, ou à la première action protégée. */
-export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?: boolean }) {
+export function DialoguePhraseSecurite() {
   const portailDisponible = useSyncExternalStore(
     suivreHydratation,
     hydratationCoteClient,
@@ -432,7 +432,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           evenement.preventDefault();
           if (mode === "saisir") {
             if (!/^[\x21-\x7e]{8}$/.test(phrase)) {
-              setErreur("Saisissez les 8 caractères de votre code personnel. Le code maître est réservé aux actions critiques confirmées par e-mail.");
+              setErreur("Saisissez les 8 caractères de votre code personnel.");
               return;
             }
             fermer(phrase);
@@ -486,10 +486,8 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             : mode === "reinitialiser"
               ? "Après vérification d’un nouveau code reçu par e-mail, choisissez un nouveau code personnel de 8 caractères."
               : mode === "creer"
-              ? ownerAccount
-                ? "Ce code maître de 8 caractères sera accepté pour les actions sensibles de tous les administrateurs, en plus de leur code personnel. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
-                : "Ce code personnel de 8 caractères protège les actions sensibles. Le code maître de Philippe est aussi accepté. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
-              : "Saisissez votre code personnel de 8 caractères. Le code maître de Philippe est accepté uniquement après confirmation par e-mail pour une action critique."}
+                  ? "Ce code personnel de 8 caractères protège les actions sensibles de votre compte. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
+                  : "Saisissez votre code personnel de 8 caractères."}
         </p>}
         <div className={`${styles.ecranSecurite}${mode === "saisir" ? " auth-login-terminal" : ""}`}>
           <div className={styles.ecranEntete}>

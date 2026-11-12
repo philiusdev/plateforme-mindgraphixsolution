@@ -19,9 +19,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: result.error ?? "Échec de la rotation." }, { status: 503 });
   }
 
-  return NextResponse.json({
-    ok: true,
-    message: "Rotation de clé initiée.",
-    newKey: result.newKey,
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      message: "Rotation de clé initiée.",
+      newKey: result.newKey,
+    },
+    { headers: { "Cache-Control": "no-store, private" } },
+  );
 }

@@ -415,11 +415,8 @@ export function AdminDashboard() {
     setVueSupport(vue);
     setTab(cible);
     requestAnimationFrame(() => {
-      // Comportement "Vercel / GitHub" : un clic dans la navigation en haut
-      // garde le contenu en haut de l'écran. On remonte la page avant de
-      // donner le focus au panneau, sans que ce focus ne fasse défiler
-      // (preventScroll), sinon la page saute jusqu'au panneau cible.
-      window.scrollTo({ top: 0, behavior: "instant" });
+      // Garder le contenu en haut et empêcher le focus de refaire défiler la page.
+      window.scrollTo({ top: 0 });
       document
         .getElementById(`panneau-${cible}`)
         ?.focus({ preventScroll: true });
@@ -1587,7 +1584,7 @@ export function AdminDashboard() {
       role="main"
       data-liaison={enLigne ? "en-ligne" : "hors-ligne"}>
       <DialogueReauthentification email={dashboard.admin_email} />
-      <DialoguePhraseSecurite ownerAccount={dashboard.admin_compte_proprietaire} />
+      <DialoguePhraseSecurite />
       <div className="cockpit-progression" aria-hidden="true">
         <span style={{ width: `${progressionDefilement * 100}%` }} />
       </div>

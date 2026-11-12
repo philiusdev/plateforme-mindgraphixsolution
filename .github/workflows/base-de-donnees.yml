@@ -49,24 +49,21 @@ jobs:
       contents: read
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      # Le mot de passe va a psql par PGPASSWORD, pas colle dans une URL.
-      # Ce mot de passe commence par @ : dans une URL, le parseur prend le
-      # reste pour un nom d'hote et la connexion echoue. PGPASSWORD accepte
-      # n'importe quel caractere, donc plus rien a encoder ni a echapper.
-      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PGHOST: db.${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
       PGPORT: "5432"
       PGUSER: postgres
       PGDATABASE: postgres
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Vérifier la configuration
         env:
           EXPECTED_REF: cfzkeffycmwcigznmjgj
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$DB_PASSWORD" ]; then
@@ -84,7 +81,7 @@ jobs:
           echo "Cible : $PROJECT_REF"
 
       - name: Installer la CLI Supabase
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           # Version epinglee, pas `latest` : l'action doit interroger l'API
           # GitHub pour resoudre la derniere version, et echoue alors sur un
@@ -93,6 +90,9 @@ jobs:
           version: 2.119.0
 
       - name: Appliquer les migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           set -euo pipefail
 
@@ -135,6 +135,8 @@ jobs:
           fi
 
       - name: Verifier le resultat
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           set -euo pipefail
 
@@ -189,6 +191,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verifier le catalogue public et la chaine de facturation
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           set -euo pipefail
 
@@ -244,21 +248,15 @@ jobs:
       }}
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      # Deux identifiants distincts, deux usages distincts : le token d'acces
-      # sert a l'API de gestion Supabase, la cle anonyme sert d'en-tete
-      # `apikey` sur la Data API. Confondre les deux donne un 401 sur
-      # `/auth/v1/settings` — qui ne prouve rien sur le SMTP.
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      SMTP_HOST: ${{ secrets.SUPABASE_SMTP_HOST }}
-      SMTP_PORT: ${{ secrets.SUPABASE_SMTP_PORT }}
-      SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
-      SMTP_PASS: ${{ secrets.SUPABASE_SMTP_PASS }}
-      SMTP_ADMIN_EMAIL: ${{ secrets.SUPABASE_SMTP_ADMIN_EMAIL }}
 
     steps:
       - name: Verifier la configuration SMTP
         id: smtp
+        env:
+          SMTP_HOST: ${{ secrets.SUPABASE_SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SUPABASE_SMTP_PASS }}
+          SMTP_ADMIN_EMAIL: ${{ secrets.SUPABASE_SMTP_ADMIN_EMAIL }}
         run: |
           set -euo pipefail
           if [ -z "$SMTP_HOST" ] || [ -z "$SMTP_USER" ] || [ -z "$SMTP_PASS" ] || [ -z "$SMTP_ADMIN_EMAIL" ]; then
@@ -271,6 +269,13 @@ jobs:
 
       - name: Activer le SMTP
         if: steps.smtp.outputs.disponible == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SMTP_HOST: ${{ secrets.SUPABASE_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SUPABASE_SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SUPABASE_SMTP_PASS }}
+          SMTP_ADMIN_EMAIL: ${{ secrets.SUPABASE_SMTP_ADMIN_EMAIL }}
         run: |
           set -euo pipefail
 
@@ -294,32 +299,21 @@ jobs:
               --arg email "$SMTP_ADMIN_EMAIL" \
               '{external_email_enabled: true, smtp_host: $host, smtp_port: $port, smtp_user: $user, smtp_pass: $pass, smtp_admin_email: $email}')")
 
-          # Sans `--fail-with-body`, qui ecrase le corps par un message de
-          # curl a la sortie d'erreur : c'est ce corps qui dit *quel* champ
-          # l'API refuse. Il doit rester lisible, donc pas de --fail ici.
+          # Ne pas journaliser le corps : la reponse peut contenir des
+          # identifiants de configuration ou des donnees d'expedition.
           if [ "$HTTP" -ge 400 ]; then
             echo "::error::L'API de gestion a refuse la configuration SMTP (HTTP $HTTP)."
-            jq . "$RUNNER_TEMP/smtp.json" || cat "$RUNNER_TEMP/smtp.json"
             exit 1
           fi
 
-          # La reponse est relue, pas supposee. La forme exacte renvoyee par
-          # l'API n'est pas garantie — le mot de passe n'est jamais renvoye en
-          # clair — donc on consigne d'abord tout ce qu'elle a repondu, avant
-          # toute validation. Sans cela, un echec de validation ne laisse
-          # qu'un code de sortie et rien pour comprendre.
+          # Seuls les indicateurs non sensibles necessaires au diagnostic sont
+          # conserves. La reponse brute reste dans un fichier temporaire.
           {
-            echo "### Reponse brute de l'API de gestion (HTTP $HTTP)"
+            echo "### Etat SMTP renvoye par l'API (HTTP $HTTP)"
             echo '```json'
-            jq . "$RUNNER_TEMP/smtp.json" 2>/dev/null || cat "$RUNNER_TEMP/smtp.json"
+            jq '{external_email_enabled, smtp_host, smtp_port, mailer_autoconfirm}' "$RUNNER_TEMP/smtp.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-          # Egalement dans le log brut : le resume de run n'est pas lu quand
-          # on cherche a comprendre un PATCH accepte sans effet.
-          echo "Reponse de l'API de gestion (HTTP $HTTP) :"
-          jq -c '{external_email_enabled, smtp_host, smtp_port, smtp_user, smtp_admin_email, mailer_autoconfirm}' "$RUNNER_TEMP/smtp.json" \
-            || cat "$RUNNER_TEMP/smtp.json"
 
           # `smtp_enabled` n'existe pas dans l'API de gestion : c'est
           # `external_email_enabled` qui active le SMTP externe. Un champ
@@ -341,12 +335,14 @@ jobs:
           {
             echo "### SMTP"
             echo '```'
-            jq '{host: .smtp_host, port: .smtp_port, user: .smtp_user, admin: .smtp_admin_email, enabled: .external_email_enabled}' "$RUNNER_TEMP/smtp.json"
+            jq '{host: .smtp_host, port: .smtp_port, enabled: .external_email_enabled}' "$RUNNER_TEMP/smtp.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verifier que le SMTP est reellement actif
         if: steps.smtp.outputs.disponible == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
 
@@ -372,7 +368,7 @@ jobs:
           {
             echo "### SMTP actif, relu sur le projet"
             echo '```'
-            printf '%s' "$ATTENDU" | jq '{external_email_enabled, smtp_host, smtp_port, smtp_user, smtp_admin_email}'
+            printf '%s' "$ATTENDU" | jq '{external_email_enabled, smtp_host, smtp_port}'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -386,6 +382,11 @@ jobs:
         # d'inscription plus bas, qui part des serveurs de Supabase, qui
         # juge si l'envoi reellement fonctionne.
         continue-on-error: true
+        env:
+          SMTP_HOST: ${{ secrets.SUPABASE_SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SUPABASE_SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SUPABASE_SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SUPABASE_SMTP_PASS }}
         run: |
           set -euo pipefail
 
@@ -486,6 +487,8 @@ jobs:
 
       - name: Verifier que l'inscription fonctionne
         if: steps.smtp.outputs.disponible == 'true'
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
 
@@ -507,9 +510,6 @@ jobs:
           if jq -e '.. | strings | select(test("sending confirmation email"; "i"))' \
                "$RUNNER_TEMP/otp.json" > /dev/null 2>&1; then
             echo "::error::L'inscription passe mais l'envoi du email de confirmation echoue (HTTP $CODE)."
-            echo "Detail de la reponse :"
-            jq -c . "$RUNNER_TEMP/otp.json" 2>/dev/null || cat "$RUNNER_TEMP/otp.json"
-            jq . "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || cat "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
@@ -517,12 +517,13 @@ jobs:
             echo "### Inscription de verification : OK (HTTP $CODE, aucun refus d'envoi)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::error::L'inscription de verification echoue (HTTP $CODE)."
-            jq . "$RUNNER_TEMP/otp.json" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
       - name: Verifier que le code OTP et le lien magique partent
         if: steps.smtp.outputs.disponible == 'true'
+        env:
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
 
@@ -546,7 +547,6 @@ jobs:
             if jq -e '.. | strings | select(test("sending (magic link|email)|error sending"; "i"))' \
                  "$RUNNER_TEMP/$FLUX.json" > /dev/null 2>&1; then
               echo "::error::Le flux $FLUX passe mais l'envoi d'email echoue (HTTP $CODE)."
-              jq -c . "$RUNNER_TEMP/$FLUX.json" 2>/dev/null || cat "$RUNNER_TEMP/$FLUX.json"
               exit 1
             fi
 
@@ -554,7 +554,6 @@ jobs:
               echo "### Flux $FLUX : OK (HTTP $CODE, aucun refus d'envoi)" >> "$GITHUB_STEP_SUMMARY"
             else
               echo "::error::Le flux $FLUX echoue (HTTP $CODE)."
-              jq -c . "$RUNNER_TEMP/$FLUX.json" 2>/dev/null || cat "$RUNNER_TEMP/$FLUX.json"
               exit 1
             fi
           done

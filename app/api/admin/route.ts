@@ -1264,7 +1264,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
 
     const choix = lireSections(url);
-    if (!choix.ok) return NextResponse.json({ error: choix.message }, { status: 400 });
+    if (!choix.ok) return NextResponse.json({ error: choix.message }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
     const sections = choix.sections ?? new Set(
       SECTIONS.filter((section) => roleAutorisePermission(authorization.role, PERMISSION_PAR_SECTION[section])),
     );
@@ -1272,7 +1272,7 @@ export async function GET(request: Request) {
       (section) => !roleAutorisePermission(authorization.role, PERMISSION_PAR_SECTION[section]),
     );
     if (sectionInterdite) {
-      return NextResponse.json({ error: "Votre rôle ne permet pas de lire cette section." }, { status: 403 });
+      return NextResponse.json({ error: "Votre rôle ne permet pas de lire cette section." }, { status: 403, headers: { "Cache-Control": "no-store, private" } });
     }
     const veut = (section: Section) => sections.has(section);
 
@@ -1286,7 +1286,7 @@ export async function GET(request: Request) {
       sens: parametre(url, "sites_sens"),
     });
     if (!sites.success) {
-      return NextResponse.json({ error: messageErreur(sites.error, "Filtres de sites invalides.") }, { status: 400 });
+      return NextResponse.json({ error: messageErreur(sites.error, "Filtres de sites invalides.") }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
     }
     const tenants = filtresTenants.safeParse({
       page: parametre(url, "tenants_page"),
@@ -1297,7 +1297,7 @@ export async function GET(request: Request) {
       sens: parametre(url, "tenants_sens"),
     });
     if (!tenants.success) {
-      return NextResponse.json({ error: messageErreur(tenants.error, "Filtres d’espaces invalides.") }, { status: 400 });
+      return NextResponse.json({ error: messageErreur(tenants.error, "Filtres d’espaces invalides.") }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
     }
     // Les parametres de la section facturation sont valides comme les autres,
     // meme quand la section n'est pas demandee : une URL erroneeuse doit etre
@@ -1307,7 +1307,7 @@ export async function GET(request: Request) {
       billing_taille: parametre(url, "billing_taille"),
     });
     if (!filtresFacturation.success) {
-      return NextResponse.json({ error: messageErreur(filtresFacturation.error, "Pagination des factures invalide.") }, { status: 400 });
+      return NextResponse.json({ error: messageErreur(filtresFacturation.error, "Pagination des factures invalide.") }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
     }
     const filtresDemandes = paginationDemandes.safeParse({
       leads_page: parametre(url, "leads_page"),
@@ -1320,7 +1320,7 @@ export async function GET(request: Request) {
       tickets_id: parametre(url, "tickets_id"),
     });
     if (!filtresDemandes.success) {
-      return NextResponse.json({ error: messageErreur(filtresDemandes.error, "Pagination des demandes invalide.") }, { status: 400 });
+      return NextResponse.json({ error: messageErreur(filtresDemandes.error, "Pagination des demandes invalide.") }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
     }
 
     // `tenants` alimente la liste des espaces, `commerce` et `billing` : c'est
@@ -1379,10 +1379,9 @@ export async function GET(request: Request) {
     // qui ne mene nulle part est pire que son absence. La garde a deja resolu le
     // niveau pour autoriser la requete : le renvoyer ne coute aucune lecture.
     //
-    // Le compte proprietaire (celui du code maitre) n'est pas le role
-    // « owner » : plusieurs comptes peuvent porter ce role. Il se decide ici,
-    // avec la meme constante que les routes du code de securite, pour que
-    // l'ecran n'ait pas a garder sa propre copie de l'adresse.
+    // Le compte propriétaire n'est pas le rôle « owner » : plusieurs comptes
+    // peuvent porter ce rôle. Cette distinction ne modifie pas les permissions,
+    // qui restent exclusivement déterminées par le registre.
     const corps: Record<string, unknown> = {
       admin_email: authorization.email,
       admin_role: authorization.role,
@@ -1417,7 +1416,7 @@ export async function GET(request: Request) {
       // Etat reel : l'API a-t-elle reussi a lire les tables de facturation ?
       corps.billing_configured = facturation.disponible;
     }
-    return NextResponse.json(corps);
+    return NextResponse.json(corps, { headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
     // La pile reste dans les journaux serveur : le client n'a pas besoin des
     // details internes, mais l'exploitant doit pouvoir retrouver l'origine.
@@ -1428,10 +1427,10 @@ export async function GET(request: Request) {
           error: "Le tableau de bord est momentanément indisponible : la configuration serveur est incomplète (clé de service Supabase absente).",
           code: "CONFIGURATION_SERVEUR_INCOMPLETE",
         },
-        { status: 503 },
+        { status: 503, headers: { "Cache-Control": "no-store, private" } },
       );
     }
-    return NextResponse.json({ error: "Le tableau de bord est momentanément indisponible." }, { status: 503 });
+    return NextResponse.json({ error: "Le tableau de bord est momentanément indisponible." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
   }
 }
 
@@ -1440,12 +1439,12 @@ export async function PATCH(request: Request) {
   if ("response" in authorization) return authorization.response;
 
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Modification invalide." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Modification invalide." }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
 
   const payload = parsed.data;
   const permission = permissionMutation(payload.kind);
   if (!permission || !roleAutorisePermission(authorization.role, permission)) {
-    return NextResponse.json({ error: "Votre rôle ne permet pas cette modification." }, { status: 403 });
+    return NextResponse.json({ error: "Votre rôle ne permet pas cette modification." }, { status: 403, headers: { "Cache-Control": "no-store, private" } });
   }
 
   // `updateSchema` ne connait pas `site_admin` : la modification d'un
@@ -1469,16 +1468,16 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     if (erreurLecture) {
       console.error("[mgs-admin] Offer read before update failed.", erreurLecture.message);
-      return NextResponse.json({ error: "Offre momentanément indisponible." }, { status: 503 });
+      return NextResponse.json({ error: "Offre momentanément indisponible." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
-    if (!actuelle) return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+    if (!actuelle) return NextResponse.json({ error: "Offre introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
 
     const billingMode = payload.billing_mode ?? actuelle.billing_mode;
     const priceCents = payload.price_cents === undefined ? actuelle.price_cents : payload.price_cents;
     if (billingMode !== "quote" && priceCents === null) {
       return NextResponse.json(
         { error: "Saisissez le tarif avant de choisir ce mode de facturation." },
-        { status: 400 },
+        { status: 400, headers: { "Cache-Control": "no-store, private" } },
       );
     }
 
@@ -1499,9 +1498,9 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Offer update failed.", error.message);
-      return NextResponse.json({ error: "Offre non enregistrée." }, { status: 503 });
+      return NextResponse.json({ error: "Offre non enregistrée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
-    if (!miseAJour) return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+    if (!miseAJour) return NextResponse.json({ error: "Offre introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
     await journaliserAction(supabase, authorization.email, {
       action: "offre_modifiee",
       cible: "agency_offer",
@@ -1510,7 +1509,7 @@ export async function PATCH(request: Request) {
       apres: miseAJour,
       detail: null,
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
   }
 
   // `agency_settings` n'a plus d'ecrivain ici. L'identite de l'agence est
@@ -1533,10 +1532,10 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Billing settings update failed.", error);
-      return NextResponse.json({ error: "Réglage non enregistré." }, { status: 503 });
+      return NextResponse.json({ error: "Réglage non enregistré." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (!reglage) {
-      return NextResponse.json({ error: "Réglage introuvable." }, { status: 404 });
+      return NextResponse.json({ error: "Réglage introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
     }
 
     await journaliserAction(supabase, authorization.email, {
@@ -1547,7 +1546,7 @@ export async function PATCH(request: Request) {
       apres: { require_active_subscription: reglage.require_active_subscription },
       detail: null,
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
   }
 
   if (payload.kind === "billing_subscription") {
@@ -1566,10 +1565,10 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     if (erreurLecture) {
       console.error("[mgs-admin] Abonnement illisible.", erreurLecture.message);
-      return NextResponse.json({ error: "Abonnement non modifié." }, { status: 503 });
+      return NextResponse.json({ error: "Abonnement non modifié." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (!avant) {
-      return NextResponse.json({ error: "Abonnement introuvable." }, { status: 404 });
+      return NextResponse.json({ error: "Abonnement introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
     }
     if (payload.status === "active" || payload.status === "trialing") {
       const { data: factureImpayee, error: erreurFacture } = await supabase
@@ -1583,7 +1582,7 @@ export async function PATCH(request: Request) {
         console.error("[mgs-admin] Factures impayees illisibles avant activation.", erreurFacture.message);
         return NextResponse.json(
           { error: "Impossible de vérifier les factures impayées de cet espace." },
-          { status: 503 },
+          { status: 503, headers: { "Cache-Control": "no-store, private" } },
         );
       }
       if (factureImpayee) {
@@ -1591,7 +1590,7 @@ export async function PATCH(request: Request) {
           {
             error: `Impossible d’activer l’abonnement : la facture ${factureImpayee.number} doit d’abord être réglée ou annulée.`,
           },
-          { status: 409 },
+          { status: 409, headers: { "Cache-Control": "no-store, private" } },
         );
       }
       valeurs.canceled_at = null;
@@ -1609,7 +1608,7 @@ export async function PATCH(request: Request) {
       if (intervalle !== "month" && intervalle !== "year") {
         return NextResponse.json(
           { error: "Impossible de réactiver cet abonnement : son offre de facturation est introuvable." },
-          { status: 409 },
+          { status: 409, headers: { "Cache-Control": "no-store, private" } },
         );
       }
       const debut = new Date();
@@ -1626,10 +1625,10 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Billing subscription update failed.", error);
-      return NextResponse.json({ error: "Abonnement non modifié." }, { status: 503 });
+      return NextResponse.json({ error: "Abonnement non modifié." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (!apres) {
-      return NextResponse.json({ error: "Abonnement introuvable." }, { status: 404 });
+      return NextResponse.json({ error: "Abonnement introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
     }
 
     await journaliserAction(supabase, authorization.email, {
@@ -1640,7 +1639,7 @@ export async function PATCH(request: Request) {
       apres,
       detail: { tenant_id: apres.tenant_id },
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
   }
 
 // Le nom du changement, une fois, et par VERBE : deux mutations qui ne
@@ -1666,10 +1665,10 @@ export async function PATCH(request: Request) {
     // Marquer payee et changer le statut en meme temps : une facture « paid »
     // sans date de reglement, ou une date sans le statut, sont tous deux faux.
     if (payload.status === "paid" && !payload.paid_at) {
-      return NextResponse.json({ error: "Indiquez la date de règlement." }, { status: 400 });
+      return NextResponse.json({ error: "Indiquez la date de règlement." }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
     }
     if (payload.status !== "paid" && payload.paid_at) {
-      return NextResponse.json({ error: "Une date de règlement suppose une facture payée." }, { status: 400 });
+      return NextResponse.json({ error: "Une date de règlement suppose une facture payée." }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
     }
 
     // Une facture ne peut pas avoir ete reglee avant d'avoir ete emise. La
@@ -1681,21 +1680,21 @@ export async function PATCH(request: Request) {
       .eq("id", payload.id)
       .maybeSingle();
     if (!facture) {
-      return NextResponse.json({ error: "Facture introuvable." }, { status: 404 });
+      return NextResponse.json({ error: "Facture introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
     }
     if (payload.status === "paid" && !["open", "uncollectible"].includes(facture.status)) {
       return NextResponse.json(
         { error: facture.status === "paid" ? "Cette facture est déjà réglée." : "Seules les factures impayées peuvent être régularisées." },
-        { status: 409 },
+        { status: 409, headers: { "Cache-Control": "no-store, private" } },
       );
     }
     if (payload.status !== "paid" && facture.status === "paid") {
-      return NextResponse.json({ error: "Une facture réglée ne peut plus changer de statut." }, { status: 409 });
+      return NextResponse.json({ error: "Une facture réglée ne peut plus changer de statut." }, { status: 409, headers: { "Cache-Control": "no-store, private" } });
     }
     if (payload.paid_at && Date.parse(payload.paid_at) < Date.parse(facture.issued_at)) {
       return NextResponse.json(
         { error: `La date de règlement ne peut pas précéder l’émission de la facture ${facture.number}.` },
-        { status: 400 },
+        { status: 400, headers: { "Cache-Control": "no-store, private" } },
       );
     }
 
@@ -1708,10 +1707,10 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Billing invoice update failed.", error);
-      return NextResponse.json({ error: "Facture non modifiée." }, { status: 503 });
+      return NextResponse.json({ error: "Facture non modifiée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (!apres) {
-      return NextResponse.json({ error: "La facture a changé entre-temps. Rechargez la liste avant de réessayer." }, { status: 409 });
+      return NextResponse.json({ error: "La facture a changé entre-temps. Rechargez la liste avant de réessayer." }, { status: 409, headers: { "Cache-Control": "no-store, private" } });
     }
 
     await journaliserAction(supabase, authorization.email, {
@@ -1724,7 +1723,7 @@ export async function PATCH(request: Request) {
       apres: { status: apres.status, paid_at: apres.paid_at },
       detail: { number: apres.number },
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
   }
 
   const { kind, id, ...values } = payload;
@@ -1745,7 +1744,7 @@ export async function PATCH(request: Request) {
     cleanValues.archived_at = demandeArchivage ? new Date().toISOString() : null;
     delete cleanValues.archived;
   }
-  if (!Object.keys(cleanValues).length) return NextResponse.json({ error: "Modification invalide." }, { status: 400 });
+  if (!Object.keys(cleanValues).length) return NextResponse.json({ error: "Modification invalide." }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
 
   // Ces cinq cibles sont toutes filtrees par une cle primaire, donc le
   // `update` touche au plus une ligne et `maybeSingle` ne peut pas lever sur
@@ -1760,10 +1759,10 @@ export async function PATCH(request: Request) {
   const { data: avant, error: erreurLecture } = await supabase.from(table).select("*").eq("id", id).maybeSingle();
   if (erreurLecture) {
     console.error("[mgs-admin] Enregistrement illisible.", { kind, error: erreurLecture });
-    return NextResponse.json({ error: "Modification non enregistrée." }, { status: 503 });
+    return NextResponse.json({ error: "Modification non enregistrée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
   }
   if (!avant) {
-    return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404 });
+    return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
   }
 
   // Une date d echeance appartient au domaine actuel, jamais au suivant.
@@ -1787,7 +1786,7 @@ export async function PATCH(request: Request) {
     if (!adressePublique) {
       return NextResponse.json(
         { error: "Enregistrez d’abord l’adresse publique du site avant son échéance." },
-        { status: 400 },
+        { status: 400, headers: { "Cache-Control": "no-store, private" } },
       );
     }
   }
@@ -1801,7 +1800,7 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     if (erreurAbonnement) {
       console.error("[mgs-admin] Compatibilité du forfait illisible.", erreurAbonnement.message);
-      return NextResponse.json({ error: "La compatibilité du forfait est momentanément indisponible." }, { status: 503 });
+      return NextResponse.json({ error: "La compatibilité du forfait est momentanément indisponible." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
 
     if (abonnement && abonnement.status !== "canceled") {
@@ -1811,7 +1810,7 @@ export async function PATCH(request: Request) {
         .eq("tenant_id", avant.tenant_id);
       if (erreurSites || !sites) {
         console.error("[mgs-admin] Types des sites illisibles.", erreurSites?.message);
-        return NextResponse.json({ error: "Les types de sites du client sont momentanément indisponibles." }, { status: 503 });
+        return NextResponse.json({ error: "Les types de sites du client sont momentanément indisponibles." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
       }
       const plan = Array.isArray(abonnement.plan) ? abonnement.plan[0] : abonnement.plan;
       const typesCompatibles = plan?.compatible_site_types;
@@ -1820,7 +1819,7 @@ export async function PATCH(request: Request) {
       )) {
         return NextResponse.json(
           { error: "Ce changement rendrait le forfait actuel incompatible. Changez d’abord le forfait ou choisissez un autre type de site." },
-          { status: 409 },
+          { status: 409, headers: { "Cache-Control": "no-store, private" } },
         );
       }
     }
@@ -1834,12 +1833,12 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     if (assigneeError) {
       console.error("[mgs-admin] Ticket assignee could not be verified.", assigneeError.message);
-      return NextResponse.json({ error: "Le membre de l’équipe ne peut pas être vérifié." }, { status: 503 });
+      return NextResponse.json({ error: "Le membre de l’équipe ne peut pas être vérifié." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (!roleAutoriseAttributionTicket(assignee?.role)) {
       return NextResponse.json(
         { error: "Choisissez un membre actif de l’équipe support (owner, administrator ou support)." },
-        { status: 400 },
+        { status: 400, headers: { "Cache-Control": "no-store, private" } },
       );
     }
   }
@@ -1855,13 +1854,13 @@ export async function PATCH(request: Request) {
     if (kind === "ticket" && (error.code === "23503" || error.code === "23514")) {
       return NextResponse.json(
         { error: "Ce membre n’est plus autorisé à traiter les tickets. Actualisez le dossier et choisissez un autre responsable." },
-        { status: 409 },
+        { status: 409, headers: { "Cache-Control": "no-store, private" } },
       );
     }
-    return NextResponse.json({ error: "Modification non enregistrée." }, { status: 503 });
+    return NextResponse.json({ error: "Modification non enregistrée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
   }
   if (!apres) {
-    return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404 });
+    return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
   }
 
   // Les tickets contiennent les coordonnees du demandeur; leur instantane
@@ -1892,7 +1891,7 @@ export async function PATCH(request: Request) {
       : apres,
     detail: null,
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
 }
 
 export async function POST(request: Request) {
@@ -1901,12 +1900,12 @@ export async function POST(request: Request) {
 
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.path[0] === "kind" ? "Type d’envoi non reconnu." : "Annonce invalide." }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0]?.path[0] === "kind" ? "Type d’envoi non reconnu." : "Annonce invalide." }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
   }
   const payload = parsed.data;
   const permission = permissionMutation(payload.kind);
   if (!permission || !roleAutorisePermission(authorization.role, permission)) {
-    return NextResponse.json({ error: "Votre rôle ne permet pas cette création." }, { status: 403 });
+    return NextResponse.json({ error: "Votre rôle ne permet pas cette création." }, { status: 403, headers: { "Cache-Control": "no-store, private" } });
   }
 
   const actionCritique =
@@ -1940,12 +1939,12 @@ export async function POST(request: Request) {
         "[mgs-admin] Adresse du site client illisible.",
         error instanceof Error ? error.message : "Erreur inconnue.",
       );
-      return NextResponse.json({ error: "L’adresse du site client ne peut pas être vérifiée." }, { status: 503 });
+      return NextResponse.json({ error: "L’adresse du site client ne peut pas être vérifiée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (!site) {
       return NextResponse.json(
         { error: "Enregistrez d’abord une adresse HTTPS pour ce client afin de lui envoyer son lien d’accès." },
-        { status: 409 },
+        { status: 409, headers: { "Cache-Control": "no-store, private" } },
       );
     }
 
@@ -1954,7 +1953,7 @@ export async function POST(request: Request) {
     const { data: found, error: lookupError } = await admin.rpc("user_id_par_email", { p_email: email });
     if (lookupError) {
       console.error("[mgs-admin] Recherche du compte impossible.", lookupError.message);
-      return NextResponse.json({ error: "Recherche du compte impossible." }, { status: 503 });
+      return NextResponse.json({ error: "Recherche du compte impossible." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
 
     let userId: string | null = found ?? null;
@@ -1972,7 +1971,7 @@ export async function POST(request: Request) {
         console.error("[mgs-admin] Creation du compte impossible.", createError.message);
         return NextResponse.json(
           { error: "Aucun compte ne correspond à cette adresse et sa création a échoué." },
-          { status: 502 },
+          { status: 502, headers: { "Cache-Control": "no-store, private" } },
         );
       }
       userId = created.user.id;
@@ -1991,7 +1990,7 @@ export async function POST(request: Request) {
         const { error: cleanupError } = await admin.auth.admin.deleteUser(userId);
         if (cleanupError) console.error("[mgs-admin] Nettoyage du compte non rattache impossible.", cleanupError.message);
       }
-      return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503 });
+      return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     const resultatMutation = mutation as {
       outcome?: string;
@@ -2004,7 +2003,7 @@ export async function POST(request: Request) {
       }
       return NextResponse.json(
         { error: "Impossible de rétrograder le dernier administrateur de cet espace. Nommez d’abord quelqu’un d’autre." },
-        { status: 409 },
+        { status: 409, headers: { "Cache-Control": "no-store, private" } },
       );
     }
     if (resultatMutation?.outcome !== "upserted") {
@@ -2013,7 +2012,7 @@ export async function POST(request: Request) {
         const { error: cleanupError } = await admin.auth.admin.deleteUser(userId);
         if (cleanupError) console.error("[mgs-admin] Nettoyage du compte non rattache impossible.", cleanupError.message);
       }
-      return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503 });
+      return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     const membreAvant = resultatMutation.previous ?? null;
 
@@ -2072,7 +2071,7 @@ export async function POST(request: Request) {
         invitation_envoyee: invitationEnvoyee,
         invitation_avertissement: avertissementInvitation,
       },
-      { status: 201 },
+      { status: 201, headers: { "Cache-Control": "no-store, private" } },
     );
   }
 
@@ -2085,10 +2084,10 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (erreurPlan) {
       console.error("[mgs-admin] Offre illisible.", erreurPlan.message);
-      return NextResponse.json({ error: "Offre introuvable." }, { status: 503 });
+      return NextResponse.json({ error: "Offre introuvable." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (!plan) {
-      return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+      return NextResponse.json({ error: "Offre introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
     }
     // Une offre retiree de la vente peut encore abonner par erreur si on ne
     // verifie rien : elle reste en base pour la memoire des anciens clients, mais
@@ -2096,7 +2095,7 @@ export async function POST(request: Request) {
     if (!plan.is_active) {
       return NextResponse.json(
         { error: `L'offre « ${plan.name} » n'est plus proposee. Reactivez-la avant d'y inscrire un espace.` },
-        { status: 400 },
+        { status: 400, headers: { "Cache-Control": "no-store, private" } },
       );
     }
 
@@ -2106,12 +2105,12 @@ export async function POST(request: Request) {
       .eq("tenant_id", payload.tenant_id);
     if (erreurSites) {
       console.error("[mgs-admin] Types des sites illisibles.", erreurSites.message);
-      return NextResponse.json({ error: "Les types de sites du client sont momentanément indisponibles." }, { status: 503 });
+      return NextResponse.json({ error: "Les types de sites du client sont momentanément indisponibles." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (sites?.some((site) => !plan.compatible_site_types?.includes(site.site_type))) {
       return NextResponse.json(
         { error: "Cette formule n’est pas compatible avec tous les sites de cet espace." },
-        { status: 409 },
+        { status: 409, headers: { "Cache-Control": "no-store, private" } },
       );
     }
 
@@ -2151,7 +2150,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (error) {
       console.error("[mgs-admin] Billing subscription creation failed.", error);
-      return NextResponse.json({ error: "Abonnement non enregistré." }, { status: 503 });
+      return NextResponse.json({ error: "Abonnement non enregistré." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
 
     await journaliserAction(admin, authorization.email, {
@@ -2162,7 +2161,7 @@ export async function POST(request: Request) {
       apres: apres ?? null,
       detail: { tenant_id: payload.tenant_id, plan_id: plan.id, grace_days: payload.grace_days },
     });
-    return NextResponse.json({ ok: true }, { status: 201 });
+    return NextResponse.json({ ok: true }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
   }
 
   if (payload.kind === "billing_invoice") {
@@ -2208,15 +2207,15 @@ export async function POST(request: Request) {
       // un operateur qui venait de taper une mauvaise date.
       console.error("[mgs-admin] Creation de facture refusee.", erreurFacture.message);
       if (erreurFacture.code === "P0002") {
-        return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
+        return NextResponse.json({ error: "Offre introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
       }
       if (["22023", "23514", "22P02"].includes(erreurFacture.code ?? "")) {
         return NextResponse.json(
           { error: "Facture invalide : vérifiez la période et l’offre." },
-          { status: 400 },
+          { status: 400, headers: { "Cache-Control": "no-store, private" } },
         );
       }
-      return NextResponse.json({ error: "Facture non enregistrée." }, { status: 503 });
+      return NextResponse.json({ error: "Facture non enregistrée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
 
     // supabase-js rend une fonction JSONB comme un tableau d'une ligne. Defaire
@@ -2225,7 +2224,7 @@ export async function POST(request: Request) {
     const creee = (Array.isArray(facture) ? facture[0] : facture) as { id: string; number: string } | null;
     if (!creee?.id) {
       console.error("[mgs-admin] Creation de facture sans identifiant renvoye.");
-      return NextResponse.json({ error: "Facture non enregistrée." }, { status: 503 });
+      return NextResponse.json({ error: "Facture non enregistrée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
 
     await journaliserAction(admin, authorization.email, {
@@ -2237,7 +2236,7 @@ export async function POST(request: Request) {
       detail: { numero: creee.number, jours_echeance: payload.due_days },
     });
 
-    return NextResponse.json({ ok: true, id: creee.id, number: creee.number }, { status: 201 });
+    return NextResponse.json({ ok: true, id: creee.id, number: creee.number }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
   }
 
   if (payload.kind === "offer") {
@@ -2255,9 +2254,9 @@ export async function POST(request: Request) {
     if (error) {
       console.error("[mgs-admin] Offer creation failed.", error);
       if (["22023", "23514", "22P02"].includes(error.code ?? "")) {
-        return NextResponse.json({ error: "Offre invalide." }, { status: 400 });
+        return NextResponse.json({ error: "Offre invalide." }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
       }
-      return NextResponse.json({ error: "Offre non enregistrée." }, { status: 503 });
+      return NextResponse.json({ error: "Offre non enregistrée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     const nouvelleId = Array.isArray(id) ? id[0] : id;
 
@@ -2269,7 +2268,7 @@ export async function POST(request: Request) {
       apres: { id: nouvelleId ?? null, title, description, whatsapp_message },
       detail: null,
     });
-    return NextResponse.json({ ok: true, id: nouvelleId ?? null }, { status: 201 });
+    return NextResponse.json({ ok: true, id: nouvelleId ?? null }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
   }
 
   const { kind: _kind, ...announcement } = payload;
@@ -2281,18 +2280,18 @@ export async function POST(request: Request) {
       .in("id", announcement.target_site_ids);
     if (erreurSitesCibles) {
       console.error("[mgs-admin] Announcement targets could not be verified.", erreurSitesCibles.message);
-      return NextResponse.json({ error: "Les sites destinataires ne peuvent pas être vérifiés." }, { status: 503 });
+      return NextResponse.json({ error: "Les sites destinataires ne peuvent pas être vérifiés." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (sitesCibles?.length !== announcement.target_site_ids.length) {
       return NextResponse.json({
         error: "Un site sélectionné n’existe plus. Actualisez la sélection avant de publier.",
-      }, { status: 409 });
+      }, { status: 409, headers: { "Cache-Control": "no-store, private" } });
     }
   }
   const { data: creee, error } = await admin.from("announcements").insert(announcement).select("id,title").maybeSingle();
   if (error) {
     console.error("[mgs-admin] Announcement creation failed.", error);
-    return NextResponse.json({ error: "Annonce non enregistrée." }, { status: 503 });
+    return NextResponse.json({ error: "Annonce non enregistrée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
   }
 
   await journaliserAction(admin, authorization.email, {
@@ -2303,7 +2302,7 @@ export async function POST(request: Request) {
     apres: { title: announcement.title, severity: announcement.severity, target_site_ids: announcement.target_site_ids },
     detail: { ends_at: announcement.ends_at },
   });
-  return NextResponse.json({ ok: true }, { status: 201 });
+  return NextResponse.json({ ok: true }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
 }
 
 export async function DELETE(request: Request) {
@@ -2311,12 +2310,12 @@ export async function DELETE(request: Request) {
   if ("response" in authorization) return authorization.response;
 
   const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Suppression invalide." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Suppression invalide." }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
 
   const { kind } = parsed.data;
   const permission = permissionMutation(kind);
   if (!permission || !roleAutorisePermission(authorization.role, permission)) {
-    return NextResponse.json({ error: "Votre rôle ne permet pas cette suppression." }, { status: 403 });
+    return NextResponse.json({ error: "Votre rôle ne permet pas cette suppression." }, { status: 403, headers: { "Cache-Control": "no-store, private" } });
   }
   const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
@@ -2337,7 +2336,7 @@ export async function DELETE(request: Request) {
     });
     if (error) {
       console.error("[mgs-admin] Retrait impossible.", error.message);
-      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
+      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     const resultatMutation = mutation as {
       outcome?: string;
@@ -2346,15 +2345,15 @@ export async function DELETE(request: Request) {
     if (resultatMutation?.outcome === "last_admin") {
       return NextResponse.json(
         { error: "Impossible de retirer le dernier administrateur de cet espace. Nommez d’abord quelqu’un d’autre." },
-        { status: 409 },
+        { status: 409, headers: { "Cache-Control": "no-store, private" } },
       );
     }
     if (resultatMutation?.outcome === "target_missing") {
-      return NextResponse.json({ error: "Administrateur introuvable." }, { status: 404 });
+      return NextResponse.json({ error: "Administrateur introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
     }
     if (resultatMutation?.outcome !== "deleted" || !resultatMutation.previous) {
       console.error("[mgs-admin] Retrait refuse par la base.", resultatMutation?.outcome);
-      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503 });
+      return NextResponse.json({ error: "Administrateur non retiré." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
 
     await journaliserAction(admin, authorization.email, {
@@ -2365,19 +2364,19 @@ export async function DELETE(request: Request) {
       apres: null,
       detail: { tenant_id, email: compte.user?.email ?? null },
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
   }
 
   if (kind === "site") {
     return NextResponse.json(
       { error: "Les sites ne peuvent pas être supprimés. Archivez-les pour désactiver l’accès en conservant leurs données et projets." },
-      { status: 409 },
+      { status: 409, headers: { "Cache-Control": "no-store, private" } },
     );
   }
   if (kind === "tenant") {
     return NextResponse.json(
       { error: "Les espaces clients ne peuvent pas être supprimés. Suspendez-les pour désactiver l’accès sans perdre leurs données." },
-      { status: 409 },
+      { status: 409, headers: { "Cache-Control": "no-store, private" } },
     );
   }
 
@@ -2403,15 +2402,15 @@ export async function DELETE(request: Request) {
       .maybeSingle();
     if (erreurDemande) {
       console.error("[mgs-admin] Demande illisible avant suppression.", erreurDemande.message);
-      return NextResponse.json({ error: "Demande non supprimée." }, { status: 503 });
+      return NextResponse.json({ error: "Demande non supprimée." }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
     }
     if (!demande) {
-      return NextResponse.json({ error: "Demande introuvable." }, { status: 404 });
+      return NextResponse.json({ error: "Demande introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
     }
     if (demande.status === "converti" || demande.status === "transfere_agence") {
       return NextResponse.json(
         { error: "Cette demande est liée à un dossier agence. Archivez-la plutôt que de la supprimer." },
-        { status: 409 },
+        { status: 409, headers: { "Cache-Control": "no-store, private" } },
       );
     }
   }
@@ -2433,7 +2432,7 @@ export async function DELETE(request: Request) {
   const message = messages[kind];
   if (error) {
     console.error("[mgs-admin] Record deletion failed.", { kind, error });
-    return NextResponse.json({ error: message.echec }, { status: 503 });
+    return NextResponse.json({ error: message.echec }, { status: 503, headers: { "Cache-Control": "no-store, private" } });
   }
   if (!(supprime ?? []).length) {
     // Le support ne voit pas la difference entre « deja supprime » et « statut
@@ -2442,10 +2441,10 @@ export async function DELETE(request: Request) {
     if (kind === "ticket" && authorization.role === "support") {
       return NextResponse.json(
         { error: "Le support ne peut supprimer qu’un ticket ouvert ou en cours. Archivez les autres." },
-        { status: 409 },
+        { status: 409, headers: { "Cache-Control": "no-store, private" } },
       );
     }
-    return NextResponse.json({ error: message.introuvable }, { status: 404 });
+    return NextResponse.json({ error: message.introuvable }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
   }
 
   const action = kind === "offer"
@@ -2465,5 +2464,5 @@ export async function DELETE(request: Request) {
     apres: null,
     detail: null,
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
 }

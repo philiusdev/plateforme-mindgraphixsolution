@@ -44,7 +44,7 @@ export async function verifierFacturesImpayees(
 
   const { data: factures } = await supabase
     .from("factures")
-    .select("*")
+    .select("id,site_id,montant,devise,date_echeance,statut")
     .eq("statut", "impayee");
 
   for (const f of factures ?? []) {
@@ -82,7 +82,7 @@ export async function verifierAbonnementsExpirants(
 
   const { data: abonnements } = await supabase
     .from("agency_subscriptions")
-    .select("*")
+    .select("id,tenant_id,date_fin,statut")
     .eq("statut", "active")
     .lte("date_fin", septJours.toISOString())
     .gte("date_fin", maintenant.toISOString());
