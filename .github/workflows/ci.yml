@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  valider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.8
+
+      - run: npm ci
+      - run: npm audit --audit-level=low
+      - run: npm run lint
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - run: npm run migrations:verifier
+      - run: npm run test:admin
+      - run: npm run test:source-safety
+      - run: npm run test:jobs
+      - run: npm run test:site-multi-file-commit
+      - run: npm run test:site-runner
+      - run: >-
+          deno check --no-npm --frozen
+          supabase/functions/auth-send-email/smtp.ts
+          supabase/functions/auth-send-email/sendgrid.ts
+          supabase/functions/auth-send-email/templates.ts
+          supabase/functions/auth-send-email/index.ts
+      - run: >-
+          deno test --no-npm --frozen
+          supabase/functions/auth-send-email/smtp_test.ts
+          supabase/functions/auth-send-email/sendgrid_test.ts
+          supabase/functions/auth-send-email/templates_test.ts
+      - run: npm run build

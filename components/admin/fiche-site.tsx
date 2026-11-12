@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 
 import { Badge, Drawer, EtatVide, Squelette } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
@@ -10,7 +11,6 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { compter, displayDate, nombre } from "./affichage";
 import type { Site, Tab } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
-import { EditeurCode } from "./editeur-code";
 import {
   dateDeploiement,
   dateIso,
@@ -22,6 +22,11 @@ import {
   type Integrations,
 } from "./integrations";
 import styles from "./fiche-site.module.css";
+
+const EditeurCode = dynamic(
+  () => import("./editeur-code").then((module) => module.EditeurCode),
+  { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
+);
 
 type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "technical" | "development";
 type DonneesFiche = {

@@ -1373,10 +1373,9 @@ export async function GET(request: Request) {
     // qui ne mene nulle part est pire que son absence. La garde a deja resolu le
     // niveau pour autoriser la requete : le renvoyer ne coute aucune lecture.
     //
-    // Le compte proprietaire (celui du code maitre) n'est pas le role
-    // « owner » : plusieurs comptes peuvent porter ce role. Il se decide ici,
-    // avec la meme constante que les routes du code de securite, pour que
-    // l'ecran n'ait pas a garder sa propre copie de l'adresse.
+    // Le compte propriétaire n'est pas le rôle « owner » : plusieurs comptes
+    // peuvent porter ce rôle. Cette distinction ne modifie pas les permissions,
+    // qui restent exclusivement déterminées par le registre.
     const corps: Record<string, unknown> = {
       admin_email: authorization.email,
       admin_role: authorization.role,

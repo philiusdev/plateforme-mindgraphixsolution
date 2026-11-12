@@ -38,7 +38,7 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration du depot : 202611070002_limiter_acces_fournisseurs_admin.sql
+ * Derniere migration attendue du depot : 202611090003
  */
 const DERNIERE_MIGRATION_ATTENDUE = "202611090003";
 

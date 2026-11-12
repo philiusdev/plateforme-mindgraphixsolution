@@ -36,24 +36,26 @@ plateforme entière. Les défenses ci-dessous partent de ce constat.
 | Énumération des administrateurs | réponse identique pour une adresse connue et inconnue ; le registre n'est lu qu'après vérification du code ou du lien | `app/api/admin/connexion/route.ts`, `app/api/admin/session/route.ts` |
 | Réponse de console conservée sur un poste partagé | `Cache-Control: no-store` sur toutes les routes `/api/admin` et `/connexion`, `Clear-Site-Data` à la déconnexion | `next.config.ts`, `app/api/admin/deconnexion/route.ts` |
 | Lecture d'une réponse de console par un autre site | `Cross-Origin-Resource-Policy: same-origin` | `next.config.ts` |
-| Session laissée ouverte sur un poste | expiration après 30 minutes sans appel autorisé, preuve signée et liée à l'adresse | `lib/admin-session-idle.ts`, `lib/platform-admin-auth.ts` |
+| Session laissée ouverte sur un poste | expiration après 30 minutes sans appel autorisé ou 12 heures depuis l'initiation de la session, preuve signée et liée à l'adresse | `lib/admin-session-idle.ts`, `lib/platform-admin-auth.ts` |
 
 ### Expiration d'inactivité
 
 Une session Supabase peut rester valide des semaines. La console la refuse
-après **30 minutes sans appel autorisé**. Le cookie `mgs-admin-activite` porte
-un horodatage signé par HMAC et l'adresse connectée : un cookie volé ne peut
-être ni prolongé ni présenté avec une autre identité. La garde
-(`requirePlatformAdmin`) vérifie la fraîcheur après l'identité et avant la
-lecture du registre, puis repousse l'échéance à chaque appel autorisé. La page
-d'accueil applique la même règle, sinon elle afficherait un écran dont les
-données seraient refusées.
+après **30 minutes sans appel autorisé** ou **12 heures depuis l'initiation de
+la session**, selon le premier seuil atteint. Le cookie `mgs-admin-activite`
+porte un horodatage signé par HMAC, la date de début de session et l'adresse
+connectée : un cookie volé ne peut être ni prolongé ni présenté avec une autre
+identité. La garde (`requirePlatformAdmin`) vérifie la fraîcheur après
+l'identité et avant la lecture du registre, puis repousse l'échéance à chaque
+appel autorisé. La page d'accueil applique la même règle, sinon elle
+afficherait un écran dont les données seraient refusées.
 
 Quand l'échéance est dépassée, la réponse est `401` et les cookies de session
 Supabase sont effacés : il faut une nouvelle preuve d'identité (code ou lien),
-pas seulement recharger la page. C'est un délai glissant : une console utilisée
-en continu ne se ferme pas au bout de 30 minutes, elle se ferme après 30
-minutes de silence.
+pas seulement recharger la page. C'est un délai glissant : une console
+utilisée en continu ne se ferme pas au bout de 30 minutes, elle se ferme après
+30 minutes de silence, et la session n'est jamais conservée au-delà de 12
+heures cumulées.
 
 ### Limitation des tentatives de connexion
 

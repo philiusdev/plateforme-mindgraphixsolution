@@ -410,7 +410,17 @@ export function AdminDashboard() {
     setVueSupport(vue);
     setTab(cible);
     requestAnimationFrame(() => {
-      document.getElementById(`panneau-${cible}`)?.focus();
+      // Comportement "Vercel / GitHub" : un clic dans la navigation en haut
+      // garde le contenu en haut de l'écran. On remonte la page avant de
+      // donner le focus au panneau, sans que ce focus ne fasse défiler
+      // (preventScroll), sinon la page saute jusqu'au panneau cible.
+      // `behavior: "instant"` n'est pas un comportement standard dans le DOM
+      // et provoque des erreurs dans les navigateurs ; on utilise le scroll
+      // natif sans option pour eviter le bruit console.
+      window.scrollTo({ top: 0 });
+      document
+        .getElementById(`panneau-${cible}`)
+        ?.focus({ preventScroll: true });
     });
   }, []);
   const ouvrirDepuisRecherche = useCallback((resultat: ResultatRecherche) => {
@@ -1516,7 +1526,7 @@ export function AdminDashboard() {
       role="main"
       data-liaison={enLigne ? "en-ligne" : "hors-ligne"}>
       <DialogueReauthentification email={dashboard.admin_email} />
-      <DialoguePhraseSecurite ownerAccount={dashboard.admin_compte_proprietaire} />
+      <DialoguePhraseSecurite />
       <div className="cockpit-progression" aria-hidden="true">
         <span style={{ width: `${progressionDefilement * 100}%` }} />
       </div>

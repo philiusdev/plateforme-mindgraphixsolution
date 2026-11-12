@@ -1,7 +1,7 @@
 -- PROPOSITION (DRAFT, NON APPLIQUÉE) — revue RLS « pro » basée sur diagnostics 2026-11-11
 -- Projet lié (diagnostic lecture seule) : cfzkeffycmwcigznmjgj (ACTIVE_HEALTHY, production)
 -- A VALIDER SUR BASE DE TEST/STAGING AVANT TOUTE APPLICATION. Ne pas appliquer en production sans validation fonctionnelle.
--- Tenir compte des migrations distantes non synchronisées localement : 202611090001, 202611090002, 202611090003.
+-- Les migrations 202611090001-003 sont maintenant synchronisées dans supabase/migrations/.
 
 -- =========================
 -- 1) Constats sûrs (aucun changement requis)
@@ -69,7 +69,7 @@
 -- =========================
 -- 4) Mise en œuvre (quand validé)
 -- =========================
--- - Synchroniser les migrations distantes 202611090001-003 en local.
+-- - Déjà fait : synchroniser les migrations distantes 202611090001-003 en local.
 -- - Créer une migration numérotée idempotente dans supabase/migrations/ (ex. 202611120001_...).
 -- - Tester en local/staging, puis appliquer ; mettre à jour DERNIERE_MIGRATION_ATTENDUE dans app/api/health/route.ts et exécuter npm run migrations:verifier.
 -- - Aucune application automatique effectuée par cet audit.
