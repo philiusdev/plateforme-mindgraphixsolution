@@ -111,7 +111,7 @@ export function FicheSite({
   confirmer: (demande: DemandeConfirmation) => void;
   onRenouvelerCles: (site: Site) => Promise<boolean>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
-  onSupprimerSite: (site: Site, confirmation: string) => Promise<boolean>;
+  onSupprimerSite: (site: Site, confirmation: string, conserverVercel?: boolean) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
 }) {
   const [section, setSection] = useState<Section>("overview");
@@ -390,6 +390,30 @@ export function FicheSite({
                       });
                     }}>
                     Supprimer le site définitivement
+                  </button>
+                )}
+                {role === "owner" && detail.archived_at && (
+                  <button
+                    className={styles.action}
+                    type="button"
+                    onClick={() => {
+                      if (!site) return;
+                      confirmer({
+                        titre: `Supprimer la fiche et le dépôt de « ${site.name} » ?`,
+                        description:
+                          "La fiche et les données de plateforme seront supprimées. Le dépôt GitHub sera supprimé s’il n’est pas partagé. Le projet et les déploiements Vercel ne seront ni vérifiés ni modifiés : l’URL publique peut rester en ligne, mais le dépôt supprimé ne pourra plus alimenter de nouveaux déploiements.",
+                        libelleConfirmer: "Supprimer en conservant Vercel",
+                        ton: "rouge",
+                        saisieRequise: {
+                          libelle: `Saisissez le nom exact du site : ${site.name}`,
+                          valeur: site.name,
+                        },
+                        action: async () => {
+                          if (await onSupprimerSite(site, site.name, true)) onClose();
+                        },
+                      });
+                    }}>
+                    Supprimer la fiche et le dépôt, conserver Vercel
                   </button>
                 )}
                 {role === "owner" && (
