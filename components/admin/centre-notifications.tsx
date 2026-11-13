@@ -446,7 +446,10 @@ export function CentreNotifications({
                 disabled={operation}
                 title="Marquer comme lue"
                 aria-label={`Marquer « ${notification.title} » comme lue`}
-                onClick={() => void marquerLu([notification.key])}>
+                onClick={(evenement) => {
+                  evenement.stopPropagation();
+                  void marquerLu([notification.key]);
+                }}>
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
               </button>
             ) : null}
@@ -483,7 +486,10 @@ export function CentreNotifications({
                   className={styles.lienAction}
                   type="button"
                   disabled={operation}
-                  onClick={() => void marquerLu(aTraiter.map((item) => item.key))}>
+                  onClick={(evenement) => {
+                    evenement.stopPropagation();
+                    void marquerLu(aTraiter.map((item) => item.key));
+                  }}>
                   {filtre === "toutes" ? "Tout marquer comme lu" : "Marquer ces alertes comme lues"}
                 </button>
               )}
@@ -515,7 +521,12 @@ export function CentreNotifications({
                       disabled={operation}
                       onChange={(evenement) => changerPreference(option.cle, evenement.target.checked)}
                     />
-                    <span>{option.libelle}</span>
+                    <span className={styles.optionTexte}>
+                      <span>{option.libelle}</span>
+                      <small>
+                        {option.cle === "support" ? "Tickets et demandes" : option.cle === "billing" ? "Factures et relances" : "Déploiements et domaines"}
+                      </small>
+                    </span>
                   </label>
                 ))}
               </div>

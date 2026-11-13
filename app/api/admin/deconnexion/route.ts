@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { empreinteIpRequete } from "@/lib/admin-rate-limit";
 import { journaliserAction } from "@/lib/admin-journal";
-import { cookieReauthentificationNom } from "@/lib/admin-step-up";
 import { NOM_COOKIE_ACTIVITE, optionsCookieActivite } from "@/lib/admin-session-idle";
 import { roleAdministrationPlateforme } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
@@ -89,13 +88,6 @@ export async function POST(request: Request) {
   // adresse). Sur un poste partage, le depart d'un administrateur ne doit pas
   // laisser le precedent retrouver un ecran ou une reponse en cache.
   reponse.headers.set("Clear-Site-Data", '"cache", "cookies", "storage"');
-  reponse.cookies.set(cookieReauthentificationNom(), "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: 0,
-  });
   // `Clear-Site-Data` est ignore par certains navigateurs ; l'echeance
   // d'inactivite est donc aussi effacee explicitement.
   reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });

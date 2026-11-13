@@ -40,17 +40,27 @@ test("le panneau developpement affiche un tableau Supabase par site", () => {
   assert.match(panel, /supabase\.counts/);
   assert.match(panel, /supabase\.project\?\.ref/);
   assert.match(panel, /supabase\?\.latency_ms/);
-  assert.match(panel, /<th>Tickets<\/th>/);
-  assert.match(panel, /<th>Demandes<\/th>/);
-  assert.match(panel, /<th>Clés API<\/th>/);
+  assert.match(panel, /<th scope="col">Tickets<\/th>/);
+  assert.match(panel, /<th scope="col">Demandes<\/th>/);
+  assert.match(panel, /<th scope="col">Clés API<\/th>/);
 });
 
 test("le panneau resume les integrations dans des cartes et reste responsive", () => {
-  assert.match(panel, /<GrilleKpi>/);
+  assert.match(panel, /<GrilleKpi auto=\{vue !== "tout"\}>/);
   assert.match(panel, /<KpiConsole/);
   assert.match(panel, /Dépôts GitHub/);
   assert.match(panel, /Déploiements Vercel/);
   assert.match(panel, /Données Supabase/);
   assert.match(styles, /grid-template-columns: repeat\(auto-fit, minmax\(110px, 1fr\)\)/);
   assert.match(styles, /@media \(max-width: 700px\)/);
+});
+
+test("les KPI de développement ne transforment pas le chargement ou une panne fournisseur en zéro", () => {
+  assert.match(panel, /const donneesCourantes = cleDernieresDonnees === cleRequete/);
+  assert.match(
+    panel,
+    /valeur=\{nombre\(donneesCourantes && erreursVercel\.length === 0 \? resume\.deployments\.length : null\)\}/,
+  );
+  assert.match(panel, /resume\.supabase\.tickets \+ resume\.supabase\.demandes\s*: null/);
+  assert.match(panel, /états GitHub indisponibles/);
 });

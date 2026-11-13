@@ -1,26 +1,26 @@
 .contenu {
   display: grid;
   align-content: start;
-  gap: var(--ui-space-4);
+  gap: var(--espace-4);
 }
 
 .navigation {
   display: flex;
-  gap: var(--ui-space-2);
+  gap: var(--espace-2);
   overflow-x: auto;
-  padding-bottom: var(--ui-space-1);
+  padding-bottom: var(--espace-1);
 }
 
 .navigation {
   border-bottom: 1px solid var(--line);
-  padding: 0 0 1px;
+  padding: 0 0 var(--ui-space-1);
 }
 
 .navigation button,
 .action {
-  min-height: var(--ui-target);
+  min-height: var(--cible-tactile);
   flex: 0 0 auto;
-  padding: var(--ui-space-2) var(--ui-space-3);
+  padding: var(--espace-2) var(--espace-3);
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -43,7 +43,7 @@
 
 .navigation button:focus-visible,
 .action:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -56,9 +56,9 @@
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
-  transition: border-color 150ms ease;
+  transition: border-color var(--transition) var(--ease);
 }
-.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
+.panneau:hover { border-color: var(--line-fort); }
 
 .panneau h3,
 .panneau p {
@@ -69,11 +69,11 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--ui-space-3);
+  gap: var(--espace-3);
   min-width: 0;
-  padding: var(--ui-space-3);
+  padding: var(--espace-3);
   border: 1px solid var(--carte-border);
-  border-radius: calc(var(--carte-rayon) - 2px);
+  border-radius: var(--ui-radius);
   background: var(--surface-2);
 }
 
@@ -83,17 +83,17 @@
   height: 48px;
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--line));
-  border-radius: 14px;
+  border-radius: var(--rayon);
   background: color-mix(in srgb, var(--primary) 12%, var(--surface));
   color: var(--primary);
-  font-size: 19px;
-  font-weight: 750;
+  font-size: var(--ui-text-section-heading);
+  font-weight: 600;
 }
 
 .identiteSite {
   display: grid;
   min-width: 0;
-  gap: 3px;
+  gap: var(--ui-space-1);
 }
 
 .identiteSite > strong,
@@ -105,42 +105,31 @@
 
 .identiteSite > strong {
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--ui-text-heading);
 }
 
 .identiteSite > span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 .badgesSite {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--ui-space-1);
 }
 
-.statutSite,
 .typeSite {
   display: inline-flex;
   align-items: center;
-  min-height: 20px;
-  padding: 1px 7px;
+  min-height: 24px;
+  padding: var(--ui-space-1) var(--ui-space-2);
   border: 1px solid var(--carte-border);
   border-radius: 999px;
   background: var(--carte);
   color: var(--ink-doux);
-  font-size: 10px;
+  font-size: var(--ui-text-small);
   font-weight: 650;
-}
-
-.statutSite {
-  border-color: color-mix(in srgb, #16a34a 30%, var(--line));
-  color: color-mix(in srgb, #15803d 80%, var(--ink));
-}
-
-.statutSite[data-archive="true"] {
-  border-color: color-mix(in srgb, var(--muted) 32%, var(--line));
-  color: var(--muted);
 }
 
 .typeSite {
@@ -151,13 +140,13 @@
 .lienSite {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: var(--ui-target);
+  gap: var(--ui-space-1);
+  min-height: var(--cible-tactile);
   padding-inline: var(--ui-space-2);
   border: 1px solid var(--carte-border);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   color: var(--primary);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
@@ -171,7 +160,7 @@
 .sousTitreSite {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -179,15 +168,15 @@
 
 .panneau dl {
   display: grid;
-  gap: var(--ui-space-2);
+  gap: var(--espace-2);
   margin: 0;
 }
 
 .panneau dl > div {
   display: grid;
   grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
-  gap: var(--ui-space-3);
-  padding-block: var(--ui-space-2);
+  gap: var(--espace-3);
+  padding-block: var(--espace-2);
   border-bottom: 1px solid var(--carte-border);
 }
 
@@ -198,8 +187,8 @@
 
 .panneauActions {
   display: grid;
-  gap: var(--ui-space-2);
-  padding-top: var(--ui-space-3);
+  gap: var(--espace-2);
+  padding-top: var(--espace-3);
   border-top: 1px solid var(--carte-border);
 }
 
@@ -210,13 +199,13 @@
 
 .panneauActions h4 {
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
 }
 
 .panneauActions p,
 .panneauActions small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.5;
 }
 
@@ -228,14 +217,14 @@
 
 .actionsSite .action {
   border: 1px solid var(--line-fort);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   background: var(--surface-2);
   color: var(--ink);
 }
 
 .actionsSite .action:last-child:not(:first-child) {
-  border-color: color-mix(in srgb, #dc2626 38%, var(--line));
-  color: #dc2626;
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--line));
+  color: var(--danger);
 }
 
 .actionsSite .action:disabled {
@@ -251,7 +240,7 @@
 
 .liste {
   display: grid;
-  gap: var(--ui-space-2);
+  gap: var(--espace-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -259,8 +248,8 @@
 
 .liste li {
   display: grid;
-  gap: var(--ui-space-2);
-  padding: var(--ui-space-3);
+  gap: var(--espace-2);
+  padding: var(--espace-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
@@ -277,12 +266,12 @@
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--ui-space-3);
+  gap: var(--espace-3);
 }
 
 .enteteDeveloppement > div {
   display: grid;
-  gap: 4px;
+  gap: var(--ui-space-1);
   min-width: 0;
 }
 
@@ -294,17 +283,17 @@
 .integrations {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--ui-space-3);
+  gap: var(--espace-3);
 }
 
 .integration {
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: var(--espace-2);
   min-width: 0;
-  padding: var(--ui-space-3);
+  padding: var(--espace-3);
   border: 1px solid var(--carte-border);
-  border-radius: calc(var(--carte-rayon) - 2px);
+  border-radius: var(--ui-radius);
   background: var(--surface-2);
 }
 
@@ -312,13 +301,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .integrationEntete h4 {
   margin: 0;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -326,14 +315,14 @@
 
 .integration p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.5;
 }
 
 .lienIntegration {
   overflow: hidden;
   color: var(--primary);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
   font-weight: 650;
   text-decoration: none;
   text-overflow: ellipsis;
@@ -347,7 +336,7 @@
 
 .detailIntegration {
   display: grid;
-  gap: 2px;
+  gap: var(--ui-space-1);
   min-width: 0;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -370,12 +359,12 @@
 
 .detailIntegration small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 
 .integrationListe {
   display: grid;
-  gap: 6px;
+  gap: var(--ui-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -383,18 +372,18 @@
 
 .integrationListe li {
   display: grid;
-  gap: 3px;
+  gap: var(--ui-space-1);
   min-width: 0;
-  padding: 7px 9px;
+  padding: var(--espace-2) var(--espace-3);
   border: 1px solid var(--carte-border);
-  border-radius: 7px;
+  border-radius: var(--ui-radius);
   background: var(--carte);
 }
 
 .integrationListe a {
   overflow: hidden;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   text-decoration: none;
   text-overflow: ellipsis;
@@ -411,9 +400,9 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--ui-space-1);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 
 /* Les compteurs Supabase sont un `dl`, comme les informations du panneau :
@@ -422,21 +411,21 @@
 .panneau .compteursSite {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 6px;
+  gap: var(--ui-space-2);
 }
 
 .panneau .compteursSite > div {
   display: grid;
-  gap: 1px;
-  padding: 8px 10px;
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--carte-border);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   background: var(--carte);
 }
 
 .panneau .compteursSite dt {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -444,7 +433,7 @@
 
 .panneau .compteursSite dd {
   color: var(--ink);
-  font-size: 16px;
+  font-size: var(--ui-text-emphasis);
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   line-height: 1.15;
@@ -462,6 +451,11 @@
 
   .panneau dl > div {
     grid-template-columns: 1fr;
-    gap: var(--ui-space-1);
+    gap: var(--espace-1);
+  }
+
+  .actionsSite > .action,
+  .enteteDeveloppement > .action {
+    width: 100%;
   }
 }

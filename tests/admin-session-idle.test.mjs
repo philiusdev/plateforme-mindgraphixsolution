@@ -101,23 +101,50 @@ test("le cookie est lu dans l'en-tete sans dependre de next/headers", () => {
 
 test("la garde et l'ecran appliquent la meme echeance", async () => {
   const garde = await lire("../lib/platform-admin-auth.ts");
-  assert.match(garde, /activiteRecente\(valeurCookie\(request, NOM_COOKIE_ACTIVITE\)/);
+  assert.match(garde, /activiteRecente\(preuveActivite, emailConnecte\)/);
   assert.match(garde, /fermerSessionInactive\(\)/);
-  assert.match(garde, /rafraichirActivite\(emailConnecte, valeurCookie\(request, NOM_COOKIE_ACTIVITE\)\)/);
+  assert.match(garde, /rafraichirActivite\(emailConnecte, preuveActivite\)/);
   assert.match(garde, /Session inactive\. Reconnectez-vous pour continuer\./);
 
   const page = await lire("../app/page.tsx");
   assert.match(page, /activiteRecente\(cookieStore\.get\(NOM_COOKIE_ACTIVITE\)/);
 });
 
+test("les gardes des demandes partagent les contrôles d'activité et de verrouillage", async () => {
+  const gardePlateforme = await lire("../lib/platform-admin-auth.ts");
+  const gardeAgence = await lire("../lib/agency-requests.ts");
+  const session = gardeAgence.indexOf("session = await lireSession(request)");
+  const activite = gardeAgence.indexOf("verifierActiviteAdmin(request, session.email)");
+  const role = gardeAgence.indexOf("roleAdministrationPlateforme(session.supabase, session.email)");
+  const verrouillagePlateforme = gardeAgence.indexOf("verifierVerrouillageAdmin(session.email)");
+  const memberships = gardeAgence.indexOf('.from("tenant_memberships")');
+  const verrouillageTenant = gardeAgence.lastIndexOf("verifierVerrouillageAdmin(session.email)");
+
+  assert.match(gardePlateforme, /export async function verifierActiviteAdmin/);
+  assert.match(gardePlateforme, /export async function verifierVerrouillageAdmin/);
+  assert.match(gardePlateforme, /activiteRecente\(preuveActivite, emailConnecte\)/);
+  assert.match(gardePlateforme, /\.from\("admin_security_attempts"\)/);
+  assert.ok(
+    session >= 0 &&
+      session < activite &&
+      activite < role &&
+      role < verrouillagePlateforme &&
+      verrouillagePlateforme < memberships &&
+      memberships < verrouillageTenant,
+  );
+});
+
 test("la connexion pose l'echeance et la deconnexion l'efface", async () => {
   const session = await lire("../app/api/admin/session/route.ts");
   assert.match(session, /security_phrase_required: true/);
   assert.match(session, /security_phrase_configured: codePersonnelConfigure/);
-  assert.match(session, /if \(demandeStepUp\)[\s\S]*?step_up_confirmed: true/);
+  assert.doesNotMatch(session, /step_up|demandeStepUp|step_up_confirmed/);
   assert.match(session, /reponse\.cookies\.set\(NOM_COOKIE_ACTIVITE, "", \{ \.\.\.optionsCookieActivite\(\), maxAge: 0 \}\)/);
   const dialogue = await lire("../components/admin/reauthentification.tsx");
-  assert.match(dialogue, /step_up: true/);
+  assert.match(dialogue, /x-admin-security-phrase/);
+  assert.doesNotMatch(dialogue, /\/api\/admin\/security-phrase\/verify-login/);
+  const formulaireConnexion = await lire("../components/admin-login-security-form.tsx");
+  assert.match(formulaireConnexion, /\/api\/admin\/security-phrase\/verify-login/);
   const secondFacteur = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
   assert.match(secondFacteur, /export async function POST/);
   assert.match(secondFacteur, /credential_version === 2/);

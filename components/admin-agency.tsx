@@ -3,12 +3,13 @@
 import { useState } from "react";
 
 import type { DemandeConfirmation } from "./admin/etats";
+import { comportementDefilement } from "./admin/motion";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import { AdminAgencyRequests } from "./admin-agency-requests";
 import { AdminAgencyDevis } from "./admin-agency-devis";
 import { AdminAgencyConfig } from "./admin-agency-config";
 import { AdminAgencyAbonnements } from "./admin-agency-abonnements";
-import { Bouton } from "@/components/ui";
+import { Badge, Bouton, EtatVide } from "@/components/ui";
 import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
@@ -159,8 +160,8 @@ function AgencyOfferEditor({
       <div className="record-title">
         <strong>{offer.title}</strong>
         <span className="badges">
-          <span className="badge muted-badge">Position {position}</span>
-          <span className={`badge ${offer.active ? "good" : "muted-badge"}`}>{offer.active ? "Active" : "Masquée"}</span>
+          <Badge>Position {position}</Badge>
+          <Badge ton={offer.active ? "vert" : "neutre"}>{offer.active ? "Active" : "Masquée"}</Badge>
         </span>
       </div>
       <p>{offer.description}</p>
@@ -376,7 +377,7 @@ function ReglagesAgence({
       titre: `Supprimer l’offre « ${offer.title} » ?`,
       description:
         "Elle disparaît de « Nos autres services » sur tous les sites clients. Pour la remettre en ligne, il faudra la saisir à nouveau.",
-      libelleConfirmer: "Supprimer",
+      libelleConfirmer: `Supprimer l’offre « ${offer.title} »`,
       ton: "rouge",
       action: () => supprimerOffre(offer),
     });
@@ -440,7 +441,23 @@ function ReglagesAgence({
           />
           ))}
           </SuiviDossiers>
-        ) : <p className="muted">Aucune offre pour le moment. Ajoutez-en une pour qu’elle apparaisse sur les sites clients.</p>}
+        ) : (
+          <EtatVide
+            titre="Aucune offre pour le moment."
+            description="Ajoutez une offre pour qu’elle apparaisse sur les sites clients.">
+            <Bouton
+              variante="secondary"
+              type="button"
+              onClick={() => {
+                const champ = document.getElementById("offer-title");
+                if (!(champ instanceof HTMLElement)) return;
+                champ.focus({ preventScroll: true });
+                champ.scrollIntoView({ behavior: comportementDefilement(), block: "center" });
+              }}>
+              Ajouter la première offre
+            </Bouton>
+          </EtatVide>
+        )}
       </PanneauConsole>
     </>
   );
@@ -449,12 +466,16 @@ function ReglagesAgence({
 export function AdminAgencyPanel({
   offres,
   busy,
+  relecture,
+  onReessayer,
   onAction,
   onMessage,
   confirmer,
 }: {
   offres: AgencyOffer[] | null;
   busy: boolean;
+  relecture: boolean;
+  onReessayer: () => void;
   onAction: ActionAgence;
   onMessage: (texte: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
@@ -476,11 +497,11 @@ export function AdminAgencyPanel({
 
       <AdminAgencyDevis />
 
-      <AdminAgencyConfig />
+      <AdminAgencyConfig confirmer={confirmer} />
 
       <AdminAgencyAbonnements />
 
-      {offres ? (
+      {offres !== null ? (
         <ReglagesAgence
           offres={offres}
           busy={busy}
@@ -491,11 +512,22 @@ export function AdminAgencyPanel({
       ) : (
         <PanneauConsole
           titre="Offres"
-          description="Les offres ne sont pas lisibles pour le moment.">
-          <p className="notice warning">
-            La migration <code>agency_catalog</code> n’est pas appliquée. Le suivi des demandes et
-            la configuration ci-dessus restent indépendants et continuent de fonctionner.
-          </p>
+          description="Le catalogue renvoyé par le serveur n’est pas disponible pour le moment.">
+          <div className="notice warning" role="alert">
+            <p>
+              La configuration peut être absente ou la lecture a échoué. Le suivi des demandes et la
+              configuration de l’agence restent accessibles.
+            </p>
+            <Bouton
+              variante="secondary"
+              type="button"
+              chargement={relecture}
+              desactive={busy}
+              onClick={onReessayer}
+            >
+              {relecture ? "Lecture en cours…" : "Réessayer la lecture"}
+            </Bouton>
+          </div>
         </PanneauConsole>
       )}
     </div>

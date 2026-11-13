@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import {
   lireProtectionVercel,
+  lireCodeErreurVercel,
   protectionVercelIdentique,
   PROTECTION_VERCEL_TOUT,
   type ProtectionVercel,
@@ -28,6 +29,26 @@ type ProjetVercel = { id?: unknown; ssoProtection?: unknown };
 /** Jeton et equipe du compte qui heberge le projet : personnel ou plateforme. */
 type AccesVercel = { token: string; teamId: string | undefined };
 
+class ErreurVercelApi extends Error {
+  constructor(
+    message: string,
+    readonly statut: number | null = null,
+    readonly code: string | null = null,
+  ) {
+    super(message);
+    this.name = "ErreurVercelApi";
+  }
+}
+
+function diagnosticErreurVercel(error: unknown): string {
+  if (error instanceof ErreurVercelApi) {
+    if (error.statut === null) return "réponse Vercel non conforme";
+    return `HTTP ${error.statut}${error.code ? `, code ${error.code}` : ""}`;
+  }
+  if (error instanceof Error && error.name === "TimeoutError") return "délai dépassé";
+  return "erreur réseau ou réponse illisible";
+}
+
 function urlProjetVercel(projectId: string, teamId: string | undefined): URL {
   const url = new URL(`${VERCEL_API}/v9/projects/${encodeURIComponent(projectId)}`);
   if (teamId) url.searchParams.set("teamId", teamId);
@@ -40,15 +61,21 @@ async function lireProjetVercel(projectId: string, acces: AccesVercel): Promise<
     cache: "no-store",
     signal: AbortSignal.timeout(DELAI_VERCEL_MS),
   });
-  const projet = await response.json().catch(() => null) as ProjetVercel | null;
-  if (!response.ok || projet?.id !== projectId) {
-    console.error("[mgs-admin-sites] Lecture du projet Vercel impossible.", response.status);
-    throw new Error("Le projet Vercel n’a pas pu être vérifié.");
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const code = lireCodeErreurVercel(payload);
+    console.error("[mgs-admin-sites] Lecture du projet Vercel impossible.", { status: response.status, code });
+    throw new ErreurVercelApi("Le projet Vercel n’a pas pu être vérifié.", response.status, code);
+  }
+  const projet = payload as ProjetVercel | null;
+  if (projet?.id !== projectId) {
+    console.error("[mgs-admin-sites] Réponse du projet Vercel non conforme.");
+    throw new ErreurVercelApi("Le projet Vercel n’a pas pu être vérifié.");
   }
   const protection = lireProtectionVercel(projet.ssoProtection);
   if (!protection.valide) {
-    console.error("[mgs-admin-sites] Protection Vercel illisible.", projectId);
-    throw new Error("La configuration de protection Vercel n’a pas pu être sauvegardée.");
+    console.error("[mgs-admin-sites] Protection Vercel illisible.");
+    throw new ErreurVercelApi("La configuration de protection Vercel n’a pas pu être sauvegardée.");
   }
   return protection.protection;
 }
@@ -68,10 +95,16 @@ async function reglerProtectionVercel(
     cache: "no-store",
     signal: AbortSignal.timeout(DELAI_VERCEL_MS),
   });
-  await response.body?.cancel();
   if (!response.ok) {
-    console.error("[mgs-admin-sites] Modification de la protection Vercel impossible.", response.status);
-    throw new Error("Vercel n’a pas accepté le changement de protection.");
+    const payload = await response.json().catch(() => null);
+    const code = lireCodeErreurVercel(payload);
+    console.error("[mgs-admin-sites] Modification de la protection Vercel impossible.", { status: response.status, code });
+    throw new ErreurVercelApi("Vercel n’a pas accepté le changement de protection.", response.status, code);
+  }
+  try {
+    await response.body?.cancel();
+  } catch {
+    console.warn("[mgs-admin-sites] Réponse Vercel non annulée; la protection sera vérifiée par lecture.");
   }
 
   const verifiee = await lireProjetVercel(projectId, acces);
@@ -85,13 +118,14 @@ async function retablirProtectionApresEchec(
   projectId: string,
   acces: AccesVercel,
   protection: ProtectionVercel | null,
-): Promise<boolean> {
+): Promise<string | null> {
   try {
     await reglerProtectionVercel(projectId, acces, protection);
-    return true;
+    return null;
   } catch (error) {
-    console.error("[mgs-admin-sites] Rétablissement de la protection Vercel impossible.", error);
-    return false;
+    const diagnostic = diagnosticErreurVercel(error);
+    console.error("[mgs-admin-sites] Rétablissement de la protection Vercel impossible.", diagnostic);
+    return diagnostic;
   }
 }
 
@@ -107,7 +141,7 @@ export async function POST(request: Request) {
   if ("response" in authorization) return authorization.response;
   // Desactiver un site coupe l'acces public d'un client et touche la protection
   // Vercel : cette bascule demande la meme confirmation qu'un secret.
-  const reauthentification = await exigerCodePersonnel(request, authorization.email);
+  const reauthentification = await exigerReauthentification(request, authorization.email);
   if (reauthentification) return reauthentification;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
@@ -116,7 +150,7 @@ export async function POST(request: Request) {
   const admin = getAdminClient();
   const { data: site, error: lectureErreur } = await admin
     .from("sites")
-    .select("id,tenant_id,url,vercel_project_id,archived_at,archive_vercel_sso_protection,archive_vercel_protection_saved,tenant:tenants!inner(id)")
+    .select("id,tenant_id,url,vercel_project_id,archived_at,archive_vercel_sso_protection,archive_vercel_protection_saved,tenant:tenants!inner(id,status)")
     .eq("id", parsed.data.site_id)
     .maybeSingle();
 
@@ -133,6 +167,12 @@ export async function POST(request: Request) {
   }
 
   const action = parsed.data.action;
+  const tenantStatus = typeof tenantJoint?.status === "string" ? tenantJoint.status : null;
+  if (action === "restaurer" && tenantStatus !== "active") {
+    return NextResponse.json({
+      error: "Le site ne peut pas être restauré tant que son espace client est suspendu.",
+    }, { status: 409 });
+  }
   const transition = transitionArchiveSite(action, site.archived_at ?? null, new Date().toISOString());
   if (!transition.modifie) {
     return NextResponse.json({
@@ -143,6 +183,11 @@ export async function POST(request: Request) {
   }
 
   const projectId = typeof site.vercel_project_id === "string" ? site.vercel_project_id : null;
+  if (action === "archiver" && site.url && !projectId) {
+    return NextResponse.json({
+      error: "L’archivage est refusé : aucun projet Vercel n’est relié pour confirmer la désactivation publique.",
+    }, { status: 409 });
+  }
   const jetons = await jetonsSite(site.id);
   const token: AccesVercel | undefined = jetons.vercelToken
     ? { token: jetons.vercelToken, teamId: jetons.vercelTeamId }
@@ -168,25 +213,20 @@ export async function POST(request: Request) {
         await reglerProtectionVercel(projectId, token, PROTECTION_VERCEL_TOUT);
       }
     } catch (error) {
-      console.error("[mgs-admin-sites] Désactivation publique Vercel impossible.", error);
+      const diagnostic = diagnosticErreurVercel(error);
+      console.error("[mgs-admin-sites] Désactivation publique Vercel impossible.", diagnostic);
       if (protectionVercelSauvegardee && protectionVercelModifiee) {
-        const retablie = await retablirProtectionApresEchec(projectId, token, protectionAvant);
-        if (!retablie) {
+        const diagnosticRetablissement = await retablirProtectionApresEchec(projectId, token, protectionAvant);
+        if (diagnosticRetablissement) {
           return NextResponse.json({
-            error: "La désactivation n’a pas été confirmée et l’état de protection Vercel est incertain. Vérifiez le projet avant de réessayer.",
+            error: `La désactivation n’a pas été confirmée et l’état de protection Vercel est incertain. Échec Vercel (${diagnostic}); rétablissement (${diagnosticRetablissement}). Vérifiez le projet avant de réessayer.`,
           }, { status: 503 });
         }
       }
       return NextResponse.json({
-        error: error instanceof Error ? `${error.message} Le site n’a pas été archivé.` : "La désactivation publique a échoué. Le site n’a pas été archivé.",
+        error: `${error instanceof Error ? error.message : "La désactivation publique a échoué."} Le site n’a pas été archivé. Diagnostic Vercel : ${diagnostic}.`,
       }, { status: 503 });
     }
-  } else if (action === "archiver" && site.url) {
-    // Un site ancien peut avoir une adresse publique sans projet Vercel relié.
-    // On l'archive tout de même : il quitte les sites actifs et la plateforme
-    // cesse de le servir. La protection de l'hébergement externe, elle, ne peut
-    // pas être confirmée ici, et `public_access_disabled` restera faux.
-    console.warn("[mgs-admin-sites] Archivage sans projet Vercel relié.", site.id);
   }
 
   if (action === "restaurer" && site.archive_vercel_protection_saved) {
@@ -205,12 +245,13 @@ export async function POST(request: Request) {
       protectionVercelModifiee = true;
       await reglerProtectionVercel(projectId, token, protectionAvant);
     } catch (error) {
-      console.error("[mgs-admin-sites] Restauration publique Vercel impossible.", error);
-      const retabli = await retablirProtectionApresEchec(projectId, token, PROTECTION_VERCEL_TOUT);
+      const diagnostic = diagnosticErreurVercel(error);
+      console.error("[mgs-admin-sites] Restauration publique Vercel impossible.", diagnostic);
+      const diagnosticRetablissement = await retablirProtectionApresEchec(projectId, token, PROTECTION_VERCEL_TOUT);
       return NextResponse.json({
-        error: retabli
-          ? error instanceof Error ? `${error.message} Le site reste désactivé.` : "La restauration publique a échoué. Le site reste désactivé."
-          : "La restauration publique a échoué et l’état de protection est incertain. Vérifiez le projet Vercel avant toute nouvelle action.",
+        error: diagnosticRetablissement
+          ? `La restauration publique a échoué (Vercel : ${diagnostic}) et le rétablissement de la protection complète a échoué (Vercel : ${diagnosticRetablissement}). Vérifiez le projet avant toute nouvelle action.`
+          : `${error instanceof Error ? error.message : "La restauration publique a échoué."} Le site reste désactivé. Diagnostic Vercel : ${diagnostic}.`,
       }, { status: 503 });
     }
   }
@@ -249,9 +290,9 @@ export async function POST(request: Request) {
         token,
         action === "archiver" ? protectionAvant : PROTECTION_VERCEL_TOUT,
       );
-      if (!retablie) {
+      if (retablie) {
         return NextResponse.json({
-          error: "La base n’a pas confirmé l’opération et Vercel n’a pas pu rétablir l’état précédent. Vérifiez le site avant de réessayer.",
+          error: `La base n’a pas confirmé l’opération et Vercel n’a pas pu rétablir l’état précédent (${retablie}). Vérifiez le projet avant toute nouvelle action.`,
         }, { status: 503 });
       }
     }

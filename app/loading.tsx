@@ -7,7 +7,6 @@ export default function Chargement() {
         variante="plein"
         titre="Préparation de votre espace"
         description="Chargement sécurisé du centre de contrôle…"
-        detail="MINDGRAPHIXSOLUTION"
       />
     </main>
   );

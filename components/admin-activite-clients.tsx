@@ -403,6 +403,12 @@ export function AdminActiviteClients() {
     setPage(1);
   }
 
+  function effacerRechercheActivite() {
+    setSaisie("");
+    setRecherche("");
+    setPage(1);
+  }
+
   return (
     <section className="console-page">
       <EnTeteConsole
@@ -483,7 +489,7 @@ export function AdminActiviteClients() {
             Toutes les actions
           </button>
         </div>
-        <div className="toolbar" style={{ flex: 1, justifyContent: "space-between" }}>
+        <div className={`toolbar ${styles.barreRecherches}`}>
           <label className={styles.rechercheBoutique}>
             Rechercher une boutique par nom ou identifiant
             <input
@@ -634,7 +640,19 @@ export function AdminActiviteClients() {
             </table>
           </div>
         ) : (
-          <EtatVide titre="Aucun achat trouvé." description="Les commandes visibles proviennent du backend MGS partagé." />
+          <EtatVide
+            titre={recherche ? "Aucun achat ne correspond à cette recherche." : "Aucun achat trouvé."}
+            description={
+              tenantId
+                ? "Aucune commande visible pour cette boutique sur la période sélectionnée."
+                : "Les commandes visibles proviennent du backend MGS partagé."
+            }>
+            {recherche ? (
+              <button type="button" className="text-button" onClick={effacerRechercheActivite}>
+                Effacer la recherche
+              </button>
+            ) : null}
+          </EtatVide>
         )
       ) : null}
 
@@ -673,9 +691,24 @@ export function AdminActiviteClients() {
           </div>
         ) : (
           <EtatVide
-            titre="Aucune action enregistrée sur la période."
-            description="Les connexions et changements métier futurs seront consignés après l’application de la migration."
-          />
+            titre={
+              recherche
+                ? "Aucune action ne correspond à cette recherche."
+                : "Aucune action enregistrée sur la période."
+            }
+            description={
+              recherche
+                ? "Modifiez les termes ou effacez la recherche pour consulter les actions visibles."
+                : tenantId
+                  ? "Aucune action visible pour cette boutique sur la période sélectionnée."
+                  : "Les connexions et changements métier futurs seront consignés après l’application de la migration."
+            }>
+            {recherche ? (
+              <button type="button" className="text-button" onClick={effacerRechercheActivite}>
+                Effacer la recherche
+              </button>
+            ) : null}
+          </EtatVide>
         )
       ) : null}
 

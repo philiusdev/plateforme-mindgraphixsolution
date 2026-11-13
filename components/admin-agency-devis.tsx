@@ -141,26 +141,20 @@ export function AdminAgencyDevis() {
     pages: 1,
   });
   const [chargement, setChargement] = useState(true);
+  const [erreurLecture, setErreurLecture] = useState<string | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const { messages, ajouter, retirer } = useFileMessages();
   const sequence = useRef(0);
   const annulation = useRef<AbortController | null>(null);
   const pageLue = useRef(1);
 
-  const signalerErreur = useCallback((raison: unknown) => {
-    if (raison instanceof DOMException && raison.name === "AbortError") return;
-    ajouter(
-      "rouge",
-      raison instanceof Error ? raison.message : "Les devis sont momentanément indisponibles.",
-    );
-  }, [ajouter]);
-
-  const charger = useCallback(async () => {
+  const charger = useCallback(async (): Promise<boolean> => {
     annulation.current?.abort();
     const controleur = new AbortController();
     annulation.current = controleur;
     const maSequence = ++sequence.current;
     setChargement(true);
+    setErreurLecture(null);
     try {
       const parametres = new URLSearchParams({
         page: String(page),
@@ -206,31 +200,31 @@ export function AdminAgencyDevis() {
         total: totalRecu,
         pages: pagesRecues,
       };
-      if (maSequence !== sequence.current) return;
+      if (maSequence !== sequence.current) return false;
       setDevis(resultat.devis as Devis[]);
       setPagination(paginationValide);
       pageLue.current = paginationValide.page;
       if (page > paginationValide.pages) setPage(paginationValide.pages);
+      return true;
     } catch (erreur) {
-      if (maSequence === sequence.current) {
-        setDevis(null);
-        setPage(pageLue.current);
-      }
-      throw erreur;
+      if (controleur.signal.aborted || maSequence !== sequence.current) return false;
+      setErreurLecture(erreur instanceof Error ? erreur.message : "Les devis sont momentanément indisponibles.");
+      setPage(pageLue.current);
+      return false;
     } finally {
-      if (maSequence === sequence.current) setChargement(false);
+      if (!controleur.signal.aborted && maSequence === sequence.current) setChargement(false);
     }
   }, [page, taille]);
 
   useEffect(() => {
-    void charger().catch(signalerErreur);
+    void charger();
     return () => {
       annulation.current?.abort();
     };
-  }, [charger, signalerErreur]);
+  }, [charger]);
 
   const reessayer = () => {
-    void charger().catch(signalerErreur);
+    void charger();
   };
 
   const colonnes: ColonneTableau<Devis>[] = [
@@ -275,13 +269,18 @@ export function AdminAgencyDevis() {
       titre="Devis, contrats et factures"
       description="Suivi commercial de l’agence : chaque devis chiffré devient un contrat, puis une facture."
       actions={
-        <Bouton variante="secondary" type="button" onClick={reessayer} disabled={chargement}>
+        <Bouton variante="secondary" type="button" onClick={reessayer} chargement={chargement}>
           {chargement ? "Actualisation…" : "Actualiser"}
         </Bouton>
       }
     >
       <FileMessages messages={messages} onEffacer={retirer} />
-      {devis === null || chargement ? (
+      {erreurLecture ? (
+        <p className="notice warning" role="alert">
+          {erreurLecture} {devis !== null ? "La dernière liste lue reste affichée." : ""}
+        </p>
+      ) : null}
+      {devis === null ? (
         chargement ? (
           <Squelette lignes={5} />
         ) : (
@@ -316,7 +315,7 @@ export function AdminAgencyDevis() {
         <DevisDetail
           devisId={ouvert}
           onRappele={async () => {
-            await charger();
+            if (!await charger()) throw new Error("La liste des devis n’a pas pu être actualisée.");
           }}
           onFermer={() => setOuvert(null)}
         />
@@ -437,7 +436,7 @@ function DevisDetail({
 
   if (!detail) {
     return (
-      <Drawer open title={titre} description={description} onClose={onFermer}>
+      <Drawer open title={titre} description={description} onClose={onFermer} closeDisabled={occupe !== null}>
         <div className={styles.detail}>
           {messages.length > 0 ? (
             <>
@@ -479,7 +478,7 @@ function DevisDetail({
   }
 
   return (
-    <Drawer open title={titre} description={description} onClose={onFermer}>
+    <Drawer open title={titre} description={description} onClose={onFermer} closeDisabled={occupe !== null || confirmer !== null}>
       <section className={styles.detail}>
         <header className={styles.detailEntete}>
           <Badge ton={TON[devis.status]}>{LIBELLE[devis.status]}</Badge>
@@ -543,7 +542,12 @@ function DevisDetail({
           <p className="notice warning" role="alert">
             Les données de ce devis ne sont peut-être plus à jour. Aucune autre action n’est autorisée avant actualisation.
             {" "}
-            <Bouton type="button" disabled={occupe !== null} onClick={() => void actualiserDetail()}>
+            <Bouton
+              type="button"
+              chargement={occupe === "actualisation"}
+              disabled={occupe !== null}
+              onClick={() => void actualiserDetail()}
+            >
               {occupe === "actualisation" ? "Actualisation…" : "Actualiser le devis"}
             </Bouton>
           </p>
@@ -571,6 +575,7 @@ function DevisDetail({
           {devis.status === "accepte" && contrat && !factureEmise ? (
             <Bouton
               type="button"
+              chargement={occupe === "facture"}
               disabled={occupe !== null || lecturePerimee}
               onClick={async () => {
                 await appeler(`/api/admin/agency/contrats/${contrat.id}/facture`, "POST", { jours_echeance: 15 }, "facture");
@@ -581,7 +586,12 @@ function DevisDetail({
           ) : null}
 
           {factureEmise && factureEmise.status === "emise" ? (
-            <Bouton type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")}>
+            <Bouton
+              type="button"
+              chargement={occupe === "encaisser"}
+              disabled={occupe !== null || lecturePerimee}
+              onClick={() => setConfirmer("encaisser")}
+            >
               {occupe === "encaisser" ? "Enregistrement…" : "Enregistrer l’encaissement"}
             </Bouton>
           ) : null}

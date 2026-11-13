@@ -342,7 +342,7 @@ export function AdminAgencyAbonnements() {
       titre="Ce que couvrent les formules"
       description="Les forfaits se créent et les abonnements se gèrent dans l’onglet Facturation. Cet écran répond à l’autre question, celle qui engage l’agence : quelles prestations du catalogue chaque formule promet, et qui la porte."
       actions={
-        <Bouton type="button" variante="secondary" disabled={chargement} onClick={relire}>
+        <Bouton type="button" variante="secondary" chargement={chargement} onClick={relire}>
           {chargement ? "Lecture en cours…" : "Actualiser"}
         </Bouton>
       }>
