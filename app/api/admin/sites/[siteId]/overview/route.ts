@@ -15,6 +15,12 @@ type SiteFiche = {
   url: string | null;
   archived_at: string | null;
   archive_vercel_protection_saved: boolean;
+  suspended_at: string | null;
+  suspension_reason: string | null;
+  suspension_method: string | null;
+  suspension_verified_at: string | null;
+  suspension_verification_detail: unknown;
+  suspension_vercel_paused: boolean;
   site_type: string;
   last_seen_at: string | null;
   probed_at: string | null;
@@ -59,6 +65,7 @@ export async function GET(
     .select(
       "id,name,tenant_id,url,site_type,last_seen_at,probed_at,reachable,template_version," +
       "archived_at,archive_vercel_protection_saved," +
+      "suspended_at,suspension_reason,suspension_method,suspension_verified_at,suspension_verification_detail,suspension_vercel_paused," +
       "github_repository,vercel_project_id,deployment_status,deployment_id,deployment_updated_at," +
       "tenant:tenants(name,slug,status)",
     )
@@ -131,6 +138,12 @@ export async function GET(
       name: site.name,
       archived_at: site.archived_at,
       public_access_disabled: Boolean(site.archived_at && site.archive_vercel_protection_saved),
+      suspended_at: site.suspended_at,
+      suspension_reason: site.suspension_reason,
+      suspension_method: site.suspension_method,
+      suspension_verified_at: site.suspension_verified_at,
+      suspension_verification_detail: site.suspension_verification_detail,
+      suspension_vercel_paused: site.suspension_vercel_paused,
       tenant: tenant ? { name: tenant.name, slug: tenant.slug, status: tenant.status } : null,
       url: site.url,
       domain: host,

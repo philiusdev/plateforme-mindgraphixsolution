@@ -11,6 +11,15 @@ const schema = z.object({
   site_id: z.string().uuid(),
   confirmation: z.string().trim().min(2).max(120),
   portee: z.enum(["site", "client"]).default("client"),
+  options: z.object({
+    supprimer_projet_vercel: z.boolean().default(true),
+    depot_github: z.enum(["supprimer", "archiver", "conserver"]).default("supprimer"),
+    supprimer_donnees_base: z.boolean().default(true),
+  }).default({
+    supprimer_projet_vercel: true,
+    depot_github: "supprimer",
+    supprimer_donnees_base: true,
+  }),
 });
 
 const API_GITHUB = "https://api.github.com";
@@ -158,6 +167,36 @@ async function supprimerDepotGitHub(
   );
   await response.body?.cancel();
   if (response.status !== 204 && response.status !== 404 && response.status !== 410) {
+    throw new ErreurSuppressionRessource(
+      "GitHub",
+      "dépôt",
+      response.status,
+      `${depot.owner}/${depot.repo}`,
+    );
+  }
+}
+
+async function archiverDepotGitHub(
+  depot: { owner: string; repo: string },
+  token: string,
+): Promise<void> {
+  const response = await fetch(
+    `${API_GITHUB}/repos/${encodeURIComponent(depot.owner)}/${encodeURIComponent(depot.repo)}`,
+    {
+      method: "PATCH",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ archived: true }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+    },
+  );
+  await response.body?.cancel();
+  if (!response.ok && response.status !== 404 && response.status !== 410) {
     throw new ErreurSuppressionRessource(
       "GitHub",
       "dépôt",
@@ -322,8 +361,11 @@ export async function POST(request: Request) {
   }
 
   if (corps.data.portee === "site") {
+    const options = corps.data.options;
+    const etapes: { etape: string; statut: "fait" | "ignore" | "echec"; detail?: string }[] = [];
+
     if (cible.archived_at === null) {
-      return reponseErreur("Archivez d’abord ce site avant de le supprimer définitivement.", 409);
+      return reponseErreur("Archivez d’abord ce site avant de le supprimer définitivement. Vous pouvez aussi le suspendre temporairement.", 409);
     }
     if (typeof cible.name !== "string" || corps.data.confirmation !== cible.name) {
       return reponseErreur("Le nom du site ne correspond pas.", 400);
@@ -370,8 +412,10 @@ export async function POST(request: Request) {
     let identifiantsGitHub: IdentifiantsFournisseur | null = null;
     let identifiantsVercel: IdentifiantsFournisseur | null = null;
     try {
-      if (depot) identifiantsGitHub = await lireIdentifiantsFournisseurSite(cible.id, "github");
-      if (cible.vercel_project_id && !projetPartage) {
+      if (depot && options.depot_github !== "conserver") {
+        identifiantsGitHub = await lireIdentifiantsFournisseurSite(cible.id, "github");
+      }
+      if (cible.vercel_project_id && !projetPartage && options.supprimer_projet_vercel) {
         identifiantsVercel = await lireIdentifiantsFournisseurSite(cible.id, "vercel");
       }
     } catch (error) {
@@ -380,10 +424,10 @@ export async function POST(request: Request) {
     }
 
     if (
-      (depot && !identifiantsGitHub) ||
-      (cible.vercel_project_id && !projetPartage && !identifiantsVercel)
+      (depot && options.depot_github !== "conserver" && !identifiantsGitHub) ||
+      (cible.vercel_project_id && !projetPartage && options.supprimer_projet_vercel && !identifiantsVercel)
     ) {
-      return reponseErreur("Les accès GitHub ou Vercel nécessaires à la suppression ne sont pas configurés.", 503);
+      return reponseErreur("Les accès GitHub ou Vercel nécessaires aux options choisies ne sont pas configurés.", 503);
     }
 
     let depotExiste = false;
@@ -391,67 +435,87 @@ export async function POST(request: Request) {
     let depotTraite = false;
     let deploiements: string[] = [];
     try {
+      // 1) Vérifications externes
+      etapes.push({ etape: "verification_ressources_externes", statut: "fait" });
       if (depot && identifiantsGitHub) {
         depotExiste = await lireDepotGitHub(depot, identifiantsGitHub.token);
       }
-      if (cible.vercel_project_id && !projetPartage) {
-        const identifiants = identifiantsVercel!;
-        projetExiste = await lireProjetVercel(
-          cible.vercel_project_id,
-          identifiants.token,
-          identifiants.teamId,
-        );
+      if (cible.vercel_project_id && !projetPartage && options.supprimer_projet_vercel && identifiantsVercel) {
+        projetExiste = await lireProjetVercel(cible.vercel_project_id, identifiantsVercel.token, identifiantsVercel.teamId);
         if (projetExiste) {
-          deploiements = await lireDeploiementsVercel(
-            cible.vercel_project_id,
-            identifiants.token,
-            identifiants.teamId,
-          );
+          deploiements = await lireDeploiementsVercel(cible.vercel_project_id, identifiantsVercel.token, identifiantsVercel.teamId);
         }
       }
-      if (depotExiste && depot && identifiantsGitHub) {
-        await supprimerDepotGitHub(depot, identifiantsGitHub.token);
+
+      // 2) Dépôt GitHub (supprimer ou archiver)
+      if (!depot || depotPartage) {
+        etapes.push({ etape: "depot_github", statut: "ignore", detail: depotPartage ? "Dépôt partagé conservé." : "Aucun dépôt associé." });
+      } else if (options.depot_github === "conserver") {
+        etapes.push({ etape: "depot_github", statut: "ignore", detail: "Option : conserver le dépôt." });
+      } else if (!depotExiste) {
+        etapes.push({ etape: "depot_github", statut: "fait", detail: "Dépôt déjà absent." });
+      } else if (options.depot_github === "archiver") {
+        await archiverDepotGitHub(depot, identifiantsGitHub!.token);
         depotTraite = true;
+        etapes.push({ etape: "depot_github", statut: "fait", detail: "Dépôt archivé." });
+      } else {
+        await supprimerDepotGitHub(depot, identifiantsGitHub!.token);
+        depotTraite = true;
+        etapes.push({ etape: "depot_github", statut: "fait", detail: "Dépôt supprimé." });
       }
-      for (const deploiementId of deploiements) {
-        await supprimerDeploiementVercel(
-          deploiementId,
-          identifiantsVercel!.token,
-          identifiantsVercel!.teamId,
-        );
+
+      // 3) Déploiements Vercel
+      if (!options.supprimer_projet_vercel || projetPartage || !cible.vercel_project_id) {
+        etapes.push({ etape: "deploiements_vercel", statut: "ignore", detail: projetPartage ? "Projet partagé conservé." : "Option/projet non applicable." });
+      } else if (!projetExiste) {
+        etapes.push({ etape: "deploiements_vercel", statut: "fait", detail: "Projet déjà absent." });
+      } else {
+        for (const deploiementId of deploiements) {
+          await supprimerDeploiementVercel(deploiementId, identifiantsVercel!.token, identifiantsVercel!.teamId);
+        }
+        etapes.push({ etape: "deploiements_vercel", statut: "fait", detail: `${deploiements.length} déploiement(s) traité(s).` });
       }
-      if (projetExiste) {
-        await supprimerProjetVercel(
-          cible.vercel_project_id!,
-          identifiantsVercel!.token,
-          identifiantsVercel!.teamId,
-        );
+
+      // 4) Projet Vercel
+      if (!options.supprimer_projet_vercel || projetPartage || !cible.vercel_project_id) {
+        etapes.push({ etape: "projet_vercel", statut: "ignore", detail: projetPartage ? "Projet partagé conservé." : "Option/projet non applicable." });
+      } else if (!projetExiste) {
+        etapes.push({ etape: "projet_vercel", statut: "fait", detail: "Projet déjà absent." });
+      } else {
+        await supprimerProjetVercel(cible.vercel_project_id, identifiantsVercel!.token, identifiantsVercel!.teamId);
+        etapes.push({ etape: "projet_vercel", statut: "fait", detail: "Projet supprimé (domaines et variables inclus)." });
       }
     } catch (error) {
       console.error("[mgs-admin-suppression] Suppression du site incomplète.", error);
-      const avancement = depotTraite
-        ? " Le dépôt GitHub est déjà supprimé ou absent."
-        : "";
-      return reponseErreur(
-        `${messageEchecSuppression(error)}${avancement} Le site reste archivé.`,
-        503,
-      );
+      etapes.push({ etape: "erreur", statut: "echec", detail: messageEchecSuppression(error) });
+      const avancement = depotTraite ? " Le dépôt GitHub a déjà été traité." : "";
+      return NextResponse.json({
+        error: `${messageEchecSuppression(error)}${avancement} Le site reste archivé.`,
+        etapes,
+      }, { status: 503, headers: { "cache-control": "no-store, private" } });
     }
 
-    const { error: erreurSuppressionSite } = await admin.rpc(
-      "supprimer_site_archive_definitivement",
-      { p_site_id: cible.id },
-    );
-    if (erreurSuppressionSite) {
-      console.error("[mgs-admin-suppression] Suppression transactionnelle du site impossible.", erreurSuppressionSite.code);
-      return reponseErreur(
-        "Les ressources externes ont été traitées, mais la suppression du site en base n’a pas été confirmée. Réessayez.",
-        503,
+    // 5) Données en base
+    if (options.supprimer_donnees_base) {
+      const { error: erreurSuppressionSite } = await admin.rpc(
+        "supprimer_site_archive_definitivement",
+        { p_site_id: cible.id },
       );
+      if (erreurSuppressionSite) {
+        console.error("[mgs-admin-suppression] Suppression transactionnelle du site impossible.", erreurSuppressionSite.code);
+        etapes.push({ etape: "donnees_base", statut: "echec", detail: "Suppression en base non confirmée." });
+        return NextResponse.json({
+          error: "Les ressources externes ont été traitées, mais la suppression du site en base n’a pas été confirmée. Réessayez.",
+          etapes,
+        }, { status: 503, headers: { "cache-control": "no-store, private" } });
+      }
+      etapes.push({ etape: "donnees_base", statut: "fait", detail: "Données de plateforme du site supprimées." });
+    } else {
+      etapes.push({ etape: "donnees_base", statut: "ignore", detail: "Option : conserver les données en base (site archivé)." });
     }
 
     await journaliserAction(admin, authorization.email, {
-      action: "site_supprime",
+      action: options.supprimer_donnees_base ? "site_supprime" : "site_ressources_nettoyees",
       cible: "sites",
       cible_id: cible.id,
       avant: {
@@ -460,22 +524,22 @@ export async function POST(request: Request) {
         github_repository: cible.github_repository,
         vercel_project_id: cible.vercel_project_id,
       },
-      apres: null,
+      apres: options.supprimer_donnees_base ? null : { archived_at: cible.archived_at },
       detail: {
-        depot_github_supprime: depotExiste && !depotPartage,
-        projet_vercel_supprime: projetExiste && !projetPartage,
+        options,
+        etapes,
         depot_github_partage_conserve: depotPartage,
         projet_vercel_partage_conserve: projetPartage,
         deploiements_vercel_supprimes: deploiements.length,
-        donnees_authentification_partagees_conservees: true,
       },
     });
 
     return NextResponse.json({
       ok: true,
-      site_supprime: true,
+      site_supprime: options.supprimer_donnees_base,
       deploiements_vercel_supprimes: deploiements.length,
       ressources_partagees: { github: depotPartage, vercel: projetPartage },
+      etapes,
     }, { headers: { "cache-control": "no-store, private" } });
   }
 

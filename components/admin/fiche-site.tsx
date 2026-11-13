@@ -31,6 +31,12 @@ type DonneesFiche = {
     name: string;
     archived_at: string | null;
     public_access_disabled: boolean;
+    suspended_at: string | null;
+    suspension_reason: string | null;
+    suspension_method: string | null;
+    suspension_verified_at: string | null;
+    suspension_verification_detail?: { url?: string | null; status?: number | null; blocked?: boolean; message?: string } | null;
+    suspension_vercel_paused: boolean;
     tenant: { name: string; slug: string; status: string } | null;
     url: string | null;
     domain: string | null;
@@ -96,6 +102,8 @@ export function FicheSite({
   confirmer,
   onRenouvelerCles,
   onChangerArchive,
+  onSuspendreSite,
+  onReactiverSuspensionSite,
   onSupprimerSite,
   onSupprimerEspace,
 }: {
@@ -106,6 +114,8 @@ export function FicheSite({
   confirmer: (demande: DemandeConfirmation) => void;
   onRenouvelerCles: (site: Site) => Promise<boolean>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onSuspendreSite: (site: Site, raison: string) => Promise<boolean>;
+  onReactiverSuspensionSite: (site: Site) => Promise<boolean>;
   onSupprimerSite: (site: Site, confirmation: string) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
 }) {
@@ -202,39 +212,45 @@ export function FicheSite({
   const integrationsDuSite =
     donneesIntegrations && donneesIntegrations.siteId === site?.id ? donneesIntegrations.valeur : null;
   const urlSite = urlHttpExterne(detail?.url);
-  const statutSite = detail?.archived_at
-    ? detail.public_access_disabled
-      ? "Protection Vercel enregistrée · URL publique à vérifier"
-      : detail.url || detail.development?.vercel_project_id
-        ? "Ancienne archive · accès public à vérifier"
-        : "Désactivé · aucun déploiement public relié"
-    : detail?.tenant?.status === "suspended"
-      ? "Espace client suspendu · protection de l’URL publique à vérifier"
-      : detail?.tenant?.status === "active"
-        ? "Actif"
-        : "État de l’espace client inconnu · accès public à vérifier";
-  const statutVisuel = detail?.archived_at
-    ? "Archivé"
-    : detail?.tenant?.status === "suspended"
-      ? "Espace suspendu"
-      : detail?.tenant?.status !== "active"
-        ? "État inconnu"
-        : detail.health.reachable === false
-          ? "Injoignable"
-          : detail.health.reachable === true
-            ? "En ligne"
-            : "Actif";
-  const tonStatutVisuel = detail?.archived_at
-    ? "neutre"
-    : detail?.tenant?.status === "suspended"
-      ? "orange"
-      : detail?.tenant?.status !== "active"
-        ? "neutre"
-        : detail.health.reachable === false
-          ? "rouge"
-          : detail.health.reachable === true
-            ? "vert"
-            : "neutre";
+  const statutSite = detail?.suspended_at
+    ? `Site suspendu${detail.suspension_verified_at ? " et vérifié" : " (vérification à confirmer)"} · ${detail.suspension_method === "pause" ? "pause Vercel" : detail.suspension_method === "fallback_env" ? "secours SITE_SUSPENDED" : "méthode inconnue"}`
+    : detail?.archived_at
+      ? detail.public_access_disabled
+        ? "Protection Vercel enregistrée · URL publique à vérifier"
+        : detail.url || detail.development?.vercel_project_id
+          ? "Ancienne archive · accès public à vérifier"
+          : "Désactivé · aucun déploiement public relié"
+      : detail?.tenant?.status === "suspended"
+        ? "Espace client suspendu · protection de l’URL publique à vérifier"
+        : detail?.tenant?.status === "active"
+          ? "Actif"
+          : "État de l’espace client inconnu · accès public à vérifier";
+  const statutVisuel = detail?.suspended_at
+    ? "Suspendu"
+    : detail?.archived_at
+      ? "Archivé"
+      : detail?.tenant?.status === "suspended"
+        ? "Espace suspendu"
+        : detail?.tenant?.status !== "active"
+          ? "État inconnu"
+          : detail.health.reachable === false
+            ? "Injoignable"
+            : detail.health.reachable === true
+              ? "En ligne"
+              : "Actif";
+  const tonStatutVisuel = detail?.suspended_at
+    ? "orange"
+    : detail?.archived_at
+      ? "neutre"
+      : detail?.tenant?.status === "suspended"
+        ? "orange"
+        : detail?.tenant?.status !== "active"
+          ? "neutre"
+          : detail.health.reachable === false
+            ? "rouge"
+            : detail.health.reachable === true
+              ? "vert"
+              : "neutre";
   const depotGitHub = integrationsDuSite?.github.repository ?? null;
   const derniersDeploiements = integrationsDuSite?.vercel.deployments?.slice(0, 3) ?? [];
   const dernierDeploiementVercel = derniersDeploiements[0] ?? null;
@@ -332,11 +348,66 @@ export function FicheSite({
               </section>
             )}
             <section className={styles.panneauActions} aria-labelledby="fiche-actions-site">
-              <h4 id="fiche-actions-site">Archiver ou supprimer</h4>
+              <h4 id="fiche-actions-site">Suspendre, archiver ou supprimer</h4>
               <p>
-                L’archivage bloque les appels à la plateforme et applique la protection Vercel du projet lorsqu’il est relié. Vérifiez l’URL publique après l’opération ; l’archivage ne supprime pas les données, le dépôt GitHub ni le projet Vercel.
-                La suppression définitive d’un site archivé est réservée au propriétaire.
+                La suspension met le projet Vercel en pause pour bloquer toutes les URL publiques (domaine personnalisé, <code>.vercel.app</code>, previews). Le blocage est vérifié avant d’être enregistré. L’archivage bloque les appels à la plateforme et applique la protection Vercel ; il ne supprime pas les ressources.
               </p>
+              {detail.suspended_at && (
+                <p className="muted">
+                  Suspendu le {displayDate(detail.suspended_at)}
+                  {detail.suspension_verified_at ? ` · vérifié le ${displayDate(detail.suspension_verified_at)}` : ""}
+                  {detail.suspension_reason ? ` · raison : ${detail.suspension_reason}` : ""}
+                  {typeof detail.suspension_verification_detail?.status === "number" ? ` · HTTP ${detail.suspension_verification_detail.status}` : ""}
+                </p>
+              )}
+              <div className={styles.actionsSite}>
+                {detail.suspended_at ? (
+                  <button
+                    className={styles.action}
+                    type="button"
+                    onClick={() => {
+                      if (!site) return;
+                      confirmer({
+                        titre: `Réactiver « ${site.name} » ?`,
+                        description: "Le projet Vercel sera réactivé (sortie de pause). Vérifiez ensuite que le site est de nouveau accessible.",
+                        libelleConfirmer: "Réactiver",
+                        action: async () => {
+                          if (await onReactiverSuspensionSite(site)) {
+                            setTentative((value) => value + 1);
+                          }
+                        },
+                      });
+                    }}>
+                    Réactiver
+                  </button>
+                ) : (
+                  <button
+                    className={styles.action}
+                    type="button"
+                    disabled={!detail.development?.vercel_project_id || !detail.url}
+                    onClick={() => {
+                      if (!site) return;
+                      const raison = window.prompt("Raison de la suspension (optionnel) :", "") ?? "";
+                      confirmer({
+                        titre: `Suspendre « ${site.name} » ?`,
+                        description:
+                          "Le projet Vercel sera mis en pause. Toutes les URL publiques doivent renvoyer une erreur (503/401/403). La suspension ne sera enregistrée que si la vérification HTTP réussit. En cas d’échec, rien ne sera modifié en base.",
+                        libelleConfirmer: "Suspendre et vérifier",
+                        ton: "rouge",
+                        action: async () => {
+                          if (await onSuspendreSite(site, raison)) {
+                            setTentative((value) => value + 1);
+                          }
+                        },
+                      });
+                    }}>
+                    Suspendre
+                  </button>
+                )}
+              </div>
+              {!detail.development?.vercel_project_id && !detail.suspended_at && (
+                <small className="muted">Reliez un projet Vercel et configurez une URL publique pour activer la suspension réelle. Secours : ajoutez <code>SITE_SUSPENDED=true</code> côté site client avec le middleware fourni, puis redéployez.</small>
+              )}
               <div className={styles.actionsSite}>
                 <button
                   className={styles.action}

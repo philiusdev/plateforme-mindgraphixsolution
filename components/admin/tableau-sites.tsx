@@ -84,6 +84,8 @@ export type PropsPanneauSites = {
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onSuspendreSite: (site: Site, raison: string) => Promise<boolean>;
+  onReactiverSuspensionSite: (site: Site) => Promise<boolean>;
   onSupprimerSite: (site: Site, confirmation: string) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
   onStatutEspace: (espace: Tenant, statut: string) => void;
@@ -280,6 +282,8 @@ export function PanneauSites({
   onRenouvelerCles,
   onCreerProjet,
   onChangerArchive,
+  onSuspendreSite,
+  onReactiverSuspensionSite,
   onSupprimerSite,
   onSupprimerEspace,
   onStatutEspace,
@@ -1419,6 +1423,8 @@ export function PanneauSites({
           confirmer={confirmer}
           onRenouvelerCles={renouvelerDepuisFiche}
           onChangerArchive={onChangerArchive}
+          onSuspendreSite={onSuspendreSite}
+          onReactiverSuspensionSite={onReactiverSuspensionSite}
           onSupprimerSite={onSupprimerSite}
           onSupprimerEspace={onSupprimerEspace}
         />

@@ -1326,6 +1326,48 @@ export function AdminDashboard() {
     [ajouter, ecrire],
   );
 
+  const suspendreSite = useCallback(
+    async (site: Site, raison: string): Promise<boolean> => {
+      const reponse = await ecrire(
+        "POST",
+        { site_id: site.id, action: "suspendre", raison },
+        SECTIONS_PAR_KIND.site,
+        "/api/admin/sites/suspension",
+      );
+      if (!reponse.ok) return false;
+      const verification = reponse.corps?.verification as { status?: unknown } | undefined;
+      const detail = typeof verification?.status === "number" ? ` (HTTP ${verification.status})` : "";
+      ajouter(
+        reponse.rafraichie ? "vert" : "orange",
+        reponse.rafraichie
+          ? `« ${site.name} » suspendu et vérifié${detail}.`
+          : `« ${site.name} » suspendu et vérifié${detail}, mais l’affichage n’a pas pu être actualisé.`,
+      );
+      return true;
+    },
+    [ajouter, ecrire],
+  );
+
+  const reactiverSuspensionSite = useCallback(
+    async (site: Site): Promise<boolean> => {
+      const reponse = await ecrire(
+        "POST",
+        { site_id: site.id, action: "reactiver" },
+        SECTIONS_PAR_KIND.site,
+        "/api/admin/sites/suspension",
+      );
+      if (!reponse.ok) return false;
+      ajouter(
+        reponse.rafraichie ? "vert" : "orange",
+        reponse.rafraichie
+          ? `« ${site.name} » réactivé sur Vercel. Vérifiez que l’URL publique répond à nouveau.`
+          : `« ${site.name} » réactivé, mais l’affichage n’a pas pu être actualisé.`,
+      );
+      return true;
+    },
+    [ajouter, ecrire],
+  );
+
   const supprimerEspaceClient = useCallback(
     async (site: Site, confirmation: string): Promise<boolean> => {
       const reponse = await ecrire(
@@ -1952,6 +1994,8 @@ export function AdminDashboard() {
             onRenouvelerCles={renouvelerCles}
             onCreerProjet={creerProjet}
             onChangerArchive={changerArchiveSite}
+            onSuspendreSite={suspendreSite}
+            onReactiverSuspensionSite={reactiverSuspensionSite}
             onSupprimerSite={supprimerSite}
             onSupprimerEspace={supprimerEspaceClient}
             onNavigate={naviguerVersOnglet}
