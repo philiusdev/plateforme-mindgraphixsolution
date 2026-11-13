@@ -33,7 +33,7 @@ test("les actions sensibles utilisent le dialogue de code personnel", async () =
   const actions = await lire("../components/admin/reauthentification.tsx");
   const styles = await lire("../components/admin/reauthentification.module.css");
 
-  assert.match(connexion, /auth-login-step--email-code/);
+  assert.match(connexion, /auth-login-step--email-link/);
   assert.match(actions, /ÉTAPE 2 · CODE PERSONNEL/);
   assert.match(actions, /Ce code personnel confirme les actions sensibles/);
   assert.doesNotMatch(actions, /TOTP|authenticator|longueur=\{6\}/);
@@ -310,7 +310,7 @@ test("les ecrans qui declenchent ces mutations utilisent le rejeu", async () => 
   assert.equal((registre.match(/fetchAvecReauthentification\(URL_REGISTRE/g) ?? []).length, 3);
 
   const editeur = await lire("../components/admin/editeur-code.tsx");
-  assert.equal((editeur.match(/fetchEditeurSecurise\(/g) ?? []).length, 6);
+  assert.equal((editeur.match(/fetchEditeurSecurise\(/g) ?? []).length, 8);
   assert.equal((editeur.match(/fetchAvecReauthentification\(/g) ?? []).length, 1);
 
   const tableauDeBord = await lire("../components/admin-dashboard.tsx");

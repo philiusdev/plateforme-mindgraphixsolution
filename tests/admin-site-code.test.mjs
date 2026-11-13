@@ -87,6 +87,21 @@ test("les ecritures exigent une confirmation recente", () => {
   );
 });
 
+test("les opérations de fichiers restent bornées aux branches de développement et vérifient la version Git", () => {
+  assert.match(routeCode, /"rename_file",\s*"delete_file"/);
+  assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, branch\)/);
+  assert.match(routeCode, /branch === repo\.default_branch/);
+  assert.match(routeCode, /cheminSensible\(sourcePath\)/);
+  assert.match(routeCode, /cheminSensible\(targetPath\)/);
+  assert.match(routeCode, /source\.sha !== sourceSha/);
+  assert.match(routeCode, /sourceEntry\.sha !== source\.sha/);
+  assert.match(routeCode, /force: false/);
+  assert.match(editeur, /Déplacer \$\{fichierOuvert\.path\} vers \$\{cible\}/);
+  assert.match(editeur, /Supprimer définitivement \$\{fichierOuvert\.path\}/);
+  assert.match(editeur, /Renommer \/ déplacer/);
+  assert.match(editeur, />\s*Supprimer\s*</);
+});
+
 test("la branche principale reste consultable, mais jamais modifiable", () => {
   assert.match(
     routeCode,
@@ -219,6 +234,17 @@ test("annuler les modifications restaure le brouillon depuis sa version d'origin
   assert.match(editeur, /disabled=\{!fichierModifie \|\| enregistrement \|\| enregistrementTout\}/);
 });
 
+test("l’assistant peut annuler le dernier lot sans écraser d’autres brouillons", () => {
+  assert.match(editeur, /type AnnulationIA = \{/);
+  assert.match(editeur, /annulationIA\.branch === branche/);
+  assert.match(editeur, /ongletsRef\.current !== ongletsAvant \|\| brancheRef\.current !== brancheAvant/);
+  assert.match(editeur, /function annulerDernierLotIA\(\)/);
+  assert.match(editeur, /for \(const entree of annulationIA\.avant\)/);
+  assert.match(editeur, /Annuler le dernier lot IA/);
+  assert.match(editeur, /disabled=\{!annulationIAValide\}/);
+  assert.match(editeur, /Lot IA annulé dans le brouillon\. Rien n’a été enregistré sur GitHub/);
+});
+
 test("la barre d'etat affiche la position et le langage du fichier", () => {
   assert.match(editeur, /onUpdate=\{\(update\)/);
   assert.match(editeur, /update\.state\.doc\.lineAt\(curseur\)/);
@@ -264,6 +290,16 @@ test("la creation de fichier utilise une boite integree et refuse les noms deja 
   assert.match(editeur, /fichiersDepot\.includes\(cible\)/);
   assert.match(editeur, /segments\.some\(\(segment\) => !segment \|\| segment === "\." \|\| segment === "\.\."/);
   assert.match(editeur, /setDialogueNouveauFichier\(false\)/);
+});
+
+test("la duplication crée un brouillon non sensible sous un nom disponible", () => {
+  assert.match(editeur, /function ouvrirDialogueDupliquerFichier\(\)/);
+  assert.match(editeur, /fichierOuvert\.secretsMasked > 0/);
+  assert.match(editeur, /suffixe = numero === 1 \? "-copie"/);
+  assert.match(editeur, /content: fichierSourceDuplique\?\.content \?\? ""/);
+  assert.match(editeur, /Dupliquer\s*<\/button>/);
+  assert.match(editeur, /fichierSourceDuplique \? "Dupliquer un fichier"/);
+  assert.match(editeur, /fichierSourceDuplique \? "Créer la copie"/);
 });
 
 test("les raccourcis ne ferment pas d'onglet pendant la saisie dans les champs", () => {

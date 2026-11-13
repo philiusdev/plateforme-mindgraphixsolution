@@ -89,8 +89,8 @@ export function empreinteIpRequete(request: Request): string | null {
 /**
  * Renvoie si la tentative est admise, limitee ou impossible a verifier.
  *
- * @param action `connexion` pour l'envoi d'un lien, `verification` pour la
- *               validation d'un code ou d'un lien.
+ * @param action `connexion` pour l'envoi d'un lien, `session` pour son échange,
+ *               `verification` pour la validation du code personnel.
  * @param email  adresse visee ; pour un flux sans adresse (PKCE), l'appelant
  *               passe une valeur unique afin que le compteur par IP reste
  *               seul juge.

@@ -1,7 +1,11 @@
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { type GmailSmtpConfig, sendGmailSmtp } from "./smtp.ts";
 import { envoyerAvecSendGrid } from "./sendgrid.ts";
-import { type AuthEmailBranding, buildAuthEmail } from "./templates.ts";
+import {
+  type AuthEmailBranding,
+  authEmailIncludesOtp,
+  buildAuthEmail,
+} from "./templates.ts";
 
 type Marque = "fasomode" | "royalshop" | "mgs";
 type EvenementAuth = {
@@ -71,7 +75,7 @@ const IDENTITES_PAR_DEFAUT: Record<Marque, AuthEmailBranding> = {
     reply_to_email: null,
     subject: "Votre lien de connexion",
     heading: "Connexion à MindGraphix Solution",
-    body_text: "Utilisez le lien ou le code ci-dessous pour vous connecter.",
+    body_text: "Utilisez le lien ci-dessous pour vous connecter.",
     footer_text: "L’équipe MindGraphix Solution",
     logo_url: null,
     primary_color: "#111111",
@@ -257,6 +261,7 @@ Deno.serve(async (request) => {
 
     const token = emailData.token ?? "";
     const tokenHash = emailData.token_hash ?? "";
+    const otp = authEmailIncludesOtp(brand, actionType) ? token : "";
     const link = tokenHash &&
         [
           "signup",
@@ -272,7 +277,7 @@ Deno.serve(async (request) => {
       email,
       branding,
       actionType,
-      token,
+      otp,
       link,
       brand,
       `${webhookId}:auth`,

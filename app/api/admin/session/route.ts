@@ -16,7 +16,7 @@ import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Adoption d'une session issue d'un lien magique ou validation d'un OTP.
+ * Adoption d'une session issue d'un lien magique.
  *
  * Supabase PKCE renvoie un parametre `code` dans la query string, pas les jetons
  * dans le fragment. Le callback l'echange donc cote serveur pour que les cookies
@@ -36,19 +36,19 @@ export async function POST(request: Request) {
   const code = typeof charge.code === "string" ? charge.code.trim() : "";
   const accessToken = typeof charge.access_token === "string" ? charge.access_token : "";
   const refreshToken = typeof charge.refresh_token === "string" ? charge.refresh_token : "";
-  const email = typeof charge.email === "string" ? charge.email.trim().toLowerCase() : "";
-  const token = typeof charge.token === "string" ? charge.token.trim() : "";
   const tokenHash = typeof charge.token_hash === "string" ? charge.token_hash.trim() : "";
   const tokenType = charge.type;
   const hashRequest = Boolean(tokenHash || tokenType);
-  const otpRequest = Boolean(email || token);
-  if (otpRequest && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8}$/.test(token))) {
-    return NextResponse.json({ error: "Adresse e-mail ou code invalide." }, { status: 400 });
-  }
   if (hashRequest && (tokenHash.length < 32 || tokenHash.length > 256 || tokenType !== "magiclink")) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
-  if (!otpRequest && !hashRequest && ((!code || code.length > 2048) && (!accessToken || !refreshToken))) {
+  const sessionRequest = Boolean(accessToken || refreshToken);
+  if (
+    (code && (code.length > 2048 || hashRequest || sessionRequest)) ||
+    (hashRequest && (code || sessionRequest)) ||
+    (sessionRequest && (!accessToken || !refreshToken || code || hashRequest)) ||
+    (!code && !hashRequest && !sessionRequest)
+  ) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
   // Limitation avant tout appel a Supabase, et avant toute lecture du registre.
@@ -57,34 +57,27 @@ export async function POST(request: Request) {
   // adresse inconnue comme pour une adresse connue. Pour les flux sans adresse
   // (PKCE, jeton de fragment), une valeur unique rend le compteur par e-mail
   // inoperant et laisse seule la limite par IP.
-  const cleLimite = otpRequest ? email : `anonyme:${crypto.randomUUID()}`;
-  const actionLimite = otpRequest ? "verification" : "session";
-  const limite = await consommerLimiteConnexion(actionLimite, request, cleLimite);
+  const limite = await consommerLimiteConnexion("session", request, `anonyme:${crypto.randomUUID()}`);
   if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
   if (limite === "limitee") {
     return reponseLimiteConnexion();
   }
 
   const supabase = await creerClientServeur();
-  let result = otpRequest
-    ? await supabase.auth.verifyOtp({ email, token, type: "email" })
-    : hashRequest
-      ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" })
-      : code
-        ? await supabase.auth.exchangeCodeForSession(code)
-        : await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-  if (otpRequest && result.error) {
-    result = await supabase.auth.verifyOtp({ email, token, type: "magiclink" });
-  }
+  const result = hashRequest
+    ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" })
+    : code
+      ? await supabase.auth.exchangeCodeForSession(code)
+      : await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
   const { data, error } = result;
 
   if (error || !data.session) {
-    console.error(`[mgs-admin] ${otpRequest ? "OTP" : "session"} refusé(e).`);
+    console.error("[mgs-admin] Session refusée.");
     return NextResponse.json(
-      { error: otpRequest ? "Code invalide ou expiré." : "Lien invalide ou expiré." },
+      { error: "Lien invalide ou expiré." },
       { status: 401 },
     );
   }
@@ -160,7 +153,7 @@ export async function POST(request: Request) {
   // Authentification et appartenance confirmees : les essais precedents de
   // cette adresse ne doivent pas la verrouiller a la connexion suivante.
   if (adresseConnectee) {
-    await reinitialiserLimiteConnexion(otpRequest ? "verification" : "session", adresseConnectee);
+    await reinitialiserLimiteConnexion("session", adresseConnectee);
   }
 
   const codePersonnelConfigure = (codes ?? []).some((ligne) =>

@@ -40,10 +40,10 @@ test("les routes de connexion comptent avant de parler au prestataire", async ()
   assert.doesNotMatch(connexion, /reinitialiserLimiteConnexion/);
 
   const session = await lire("../app/api/admin/session/route.ts");
-  assert.match(session, /consommerLimiteConnexion\(actionLimite, request, cleLimite\)/);
+  assert.match(session, /consommerLimiteConnexion\("session", request/);
   assert.match(session, /reponseLimiteConnexion\(\)/);
   assert.match(session, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
-  assert.match(session, /reinitialiserLimiteConnexion\(otpRequest \? "verification" : "session"/);
+  assert.match(session, /reinitialiserLimiteConnexion\("session", adresseConnectee\)/);
   // Le refus ne doit pas differer selon que l'adresse figure ou non au registre :
   // le controle du registre a lieu apres la verification du code, jamais avant.
   assert.doesNotMatch(session, /Vérification du registre avant OTP impossible/);

@@ -31,7 +31,7 @@ enroll_enabled = true
 verify_enabled = true
 
 [auth.email.template.magic_link]
-subject = "Votre code de connexion"
+subject = "Votre lien de connexion"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]

@@ -4,7 +4,7 @@ import test from "node:test";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-test("la connexion exige le code e-mail puis le code personnel, sans demander un code e-mail aux actions courantes", async () => {
+test("la connexion utilise le lien magique puis le code personnel", async () => {
   const styles = await lire("../app/globals.css");
   assert.match(styles, /main\.auth-shell\s*\{[\s\S]*?width:\s*100vw;[\s\S]*?max-width:\s*none;[\s\S]*?margin-inline:\s*calc\(50% - 50vw\)/);
 
@@ -13,14 +13,13 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(session, /security_phrase_configured: codePersonnelConfigure/);
   assert.doesNotMatch(session, /step_up|demandeStepUp|step_up_confirmed/);
   assert.match(session, /credential_version/);
+  assert.match(session, /verifyOtp\(\{ token_hash: tokenHash, type: "magiclink" \}\)/);
+  assert.doesNotMatch(session, /otpRequest|charge\.email|charge\.token\s|type: "email"/);
 
   const formulaire = await lire("../components/admin-login-form.tsx");
-  assert.match(formulaire, /security_phrase_required\?: boolean/);
-  assert.match(formulaire, /security_phrase_configured\?: boolean/);
-  assert.match(formulaire, /<AdminLoginSecurityForm/);
-  assert.match(formulaire, /setupRequired=\{codePersonnelAConfigurer\}/);
-  assert.match(formulaire, /auth-login-code-kicker">ÉTAPE 1 · E-MAIL/);
-  assert.match(formulaire, /variante="standard"[\s\S]*?legende="Code reçu par e-mail"/);
+  assert.match(formulaire, /auth-login-step--email-link/);
+  assert.match(formulaire, /Un lien sécurisé a été envoyé/);
+  assert.doesNotMatch(formulaire, /AdminLoginSecurityForm|CodeSegmente|Vérifier le code|token:/);
 
   const interfaceCode = await lire("../components/admin-login-security-form.tsx");
   const codeSegmente = await lire("../components/admin/code-segmente.tsx");
@@ -28,9 +27,15 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(codeSegmente, /<span className=\{styles\.cases\}>\{cases\}<\/span>/);
   assert.match(codeSegmente, /className=\{styles\.saisie\}/);
   assert.match(interfaceCode, /Cliquez dans les cases ci-dessus et tapez votre code/);
-  assert.match(interfaceCode, /Vérification e-mail confirmée\. Entrez votre code personnel pour continuer/);
+  assert.match(interfaceCode, /Lien de connexion confirmé\. Entrez votre code personnel pour continuer/);
   assert.doesNotMatch(interfaceCode, /code maître/);
-  assert.match(interfaceCode, /Votre code personnel est obligatoire après le code e-mail à chaque connexion/);
+  assert.match(interfaceCode, /Votre code personnel est obligatoire après le lien de connexion à chaque connexion/);
+
+  const lien = await lire("../supabase/templates/magic_link.html");
+  const confirmation = await lire("../supabase/templates/confirmation.html");
+  assert.match(lien, /\{\{ \.ConfirmationURL \}\}/);
+  assert.doesNotMatch(lien, /\{\{ \.Token \}\}|saisissez le code/i);
+  assert.doesNotMatch(confirmation, /\{\{ \.Token \}\}|saisissez le code/i);
 
   const callback = await lire("../app/connexion/termine/page.tsx");
   assert.match(callback, /security_phrase_required === true/);
@@ -120,7 +125,7 @@ test("l’écran de connexion conserve le formulaire sans animation en arrière-
   assert.match(connexion, /className="auth-shell auth-shell--security"/);
   assert.doesNotMatch(connexion, /SecurityMatrix/);
   assert.match(connexion, /<AdminLoginForm\s*\/>/);
-  assert.match(formulaire, /modeConnexion/);
+  assert.doesNotMatch(formulaire, /modeConnexion/);
   assert.doesNotMatch(formulaire, /afficherMatrice/);
   assert.doesNotMatch(secondFacteur, /SecurityMatrix|afficherMatrice/);
   assert.match(styles, /main\.auth-shell\.auth-shell--security::after,[\s\S]*?display:\s*none;/);
@@ -135,16 +140,15 @@ test("l’écran de connexion conserve le formulaire sans animation en arrière-
   assert.match(callback, /<AdminLoginSecurityForm[\s\S]*?modeConnexion/);
 });
 
-test("les étapes de connexion distinguent le code e-mail du terminal confidentiel", async () => {
+test("les étapes de connexion distinguent le lien magique du terminal confidentiel", async () => {
   const formulaire = await lire("../components/admin-login-form.tsx");
   const codePersonnel = await lire("../components/admin-login-security-form.tsx");
   const cockpit = await lire("../app/cockpit-design.css");
 
   assert.match(formulaire, /auth-login-step--email/);
-  assert.match(formulaire, /auth-login-step--email-code/);
-  assert.match(formulaire, /auth-login-code-count/);
+  assert.match(formulaire, /auth-login-step--email-link/);
   assert.match(formulaire, /auth-login-code-kicker">ÉTAPE 1 · E-MAIL/);
-  assert.match(formulaire, /variante="standard"[\s\S]*?legende="Code reçu par e-mail"/);
+  assert.doesNotMatch(formulaire, /auth-login-code-count|auth-login-code-field|one-time-code/);
   assert.doesNotMatch(formulaire, /variante="matrix"/);
   assert.match(formulaire, /auth-login-restart/);
   assert.match(codePersonnel, /auth-login-step--security/);
@@ -155,8 +159,8 @@ test("les étapes de connexion distinguent le code e-mail du terminal confidenti
 
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card::before,[\s\S]*?display: none;/);
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,[\s\S]*?background: transparent;[\s\S]*?box-shadow: none;/);
-  assert.match(cockpit, /\.auth-login-step--email-code\s*\{[\s\S]*?border-left:/);
-  assert.match(cockpit, /auth-login-code-field[\s\S]*?grid-column:\s*1\s*\/\s*-1/);
+  assert.match(cockpit, /\.auth-login-step--email-link\s*\{/);
+  assert.doesNotMatch(cockpit, /auth-login-code-field|auth-login-code-count|auth-login-step--email-code/);
   assert.match(cockpit, /auth-login-step--security \.auth-login-terminal/);
 });
 
