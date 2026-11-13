@@ -147,6 +147,13 @@ test("un site archive peut être supprimé sans supprimer les autres projets du 
   assert.match(panneauSites, /Supprimer le site définitivement/);
   assert.match(panneauSites, /onSupprimerSite\(site, site\.name\)/);
   assert.match(ficheSite, /onSupprimerSite\(site, site\.name\)/);
+  assert.match(routeSuppression, /conserver_projet_vercel: z\.boolean\(\)\.optional\(\)\.default\(false\)/);
+  assert.match(routeSuppression, /cible\.vercel_project_id && !projetPartage && !conserverProjetVercel/);
+  assert.match(routeSuppression, /projet_vercel_conserve: conserverProjetVercel && Boolean\(cible\.vercel_project_id\)/);
+  assert.match(dashboard, /conserver_projet_vercel: conserverVercel/);
+  assert.match(ficheSite, /Supprimer la fiche et le dépôt, conserver Vercel/);
+  assert.match(ficheSite, /onSupprimerSite\(site, site\.name, true\)/);
+  assert.match(ficheSite, /l’URL publique peut rester en ligne/);
 });
 
 test("les dépôts GitHub sont supprimés avant Vercel et le refus nomme le dépôt", () => {

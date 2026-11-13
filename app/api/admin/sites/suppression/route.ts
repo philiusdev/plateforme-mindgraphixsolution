@@ -11,6 +11,7 @@ const schema = z.object({
   site_id: z.string().uuid(),
   confirmation: z.string().trim().min(2).max(120),
   portee: z.enum(["site", "client"]).default("client"),
+  conserver_projet_vercel: z.boolean().optional().default(false),
 });
 
 const API_GITHUB = "https://api.github.com";
@@ -343,6 +344,9 @@ export async function POST(request: Request) {
 
   const corps = schema.safeParse(await request.json().catch(() => null));
   if (!corps.success) return reponseErreur("Site ou confirmation invalide.", 400);
+  if (corps.data.conserver_projet_vercel && corps.data.portee !== "site") {
+    return reponseErreur("La conservation Vercel ne s’applique qu’à la suppression d’un site.", 400);
+  }
 
   const admin = getAdminClient();
   const { data: cible, error: erreurCible } = await admin
@@ -366,6 +370,7 @@ export async function POST(request: Request) {
   }
 
   if (corps.data.portee === "site") {
+    const conserverProjetVercel = corps.data.conserver_projet_vercel;
     if (cible.archived_at === null) {
       return reponseErreur("Archivez d’abord ce site avant de le supprimer définitivement.", 409);
     }
@@ -416,7 +421,7 @@ export async function POST(request: Request) {
     let identifiantsVercel: IdentifiantsFournisseur | null = null;
     try {
       if (depot) identifiantsGitHub = await lireIdentifiantsFournisseurSite(cible.id, "github");
-      if (cible.vercel_project_id && !projetPartage) {
+      if (cible.vercel_project_id && !projetPartage && !conserverProjetVercel) {
         identifiantsVercel = await lireIdentifiantsFournisseurSite(cible.id, "vercel");
       }
     } catch (error) {
@@ -426,7 +431,7 @@ export async function POST(request: Request) {
 
     if (
       (depot && !identifiantsGitHub) ||
-      (cible.vercel_project_id && !projetPartage && !identifiantsVercel)
+      (cible.vercel_project_id && !projetPartage && !conserverProjetVercel && !identifiantsVercel)
     ) {
       return reponseErreur("Les accès GitHub ou Vercel nécessaires à la suppression ne sont pas configurés.", 503);
     }
@@ -439,14 +444,14 @@ export async function POST(request: Request) {
       if (depot && identifiantsGitHub) {
         depotExiste = await lireDepotGitHub(depot, identifiantsGitHub.token);
       }
-      if (cible.vercel_project_id && !projetPartage) {
+      if (cible.vercel_project_id && !projetPartage && !conserverProjetVercel) {
         const identifiants = identifiantsVercel!;
         projetExiste = await lireProjetVercel(
           cible.vercel_project_id,
           identifiants.token,
           identifiants.teamId,
         );
-        if (projetExiste) {
+        if (projetExiste && !conserverProjetVercel) {
           deploiements = await lireDeploiementsVercel(
             cible.vercel_project_id,
             identifiants.token,
@@ -509,6 +514,7 @@ export async function POST(request: Request) {
       detail: {
         depot_github_supprime: depotExiste && !depotPartage,
         projet_vercel_supprime: projetExiste && !projetPartage,
+        projet_vercel_conserve: conserverProjetVercel && Boolean(cible.vercel_project_id),
         depot_github_partage_conserve: depotPartage,
         projet_vercel_partage_conserve: projetPartage,
         deploiements_vercel_supprimes: deploiements.length,
@@ -520,6 +526,7 @@ export async function POST(request: Request) {
       ok: true,
       site_supprime: true,
       deploiements_vercel_supprimes: deploiements.length,
+      projet_vercel_conserve: conserverProjetVercel && Boolean(cible.vercel_project_id),
       ressources_partagees: { github: depotPartage, vercel: projetPartage },
     }, { headers: { "cache-control": "no-store, private" } });
   }

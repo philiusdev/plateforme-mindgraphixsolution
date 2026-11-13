@@ -1346,10 +1346,15 @@ export function AdminDashboard() {
   );
 
   const supprimerSite = useCallback(
-    async (site: Site, confirmation: string): Promise<boolean> => {
+    async (site: Site, confirmation: string, conserverVercel = false): Promise<boolean> => {
       const reponse = await ecrire(
         "POST",
-        { site_id: site.id, confirmation, portee: "site" },
+        {
+          site_id: site.id,
+          confirmation,
+          portee: "site",
+          conserver_projet_vercel: conserverVercel,
+        },
         SECTIONS_PAR_KIND.site,
         "/api/admin/sites/suppression",
       );
@@ -1357,7 +1362,9 @@ export function AdminDashboard() {
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
         reponse.rafraichie
-          ? `Le site « ${site.name} » a été supprimé. Son dépôt GitHub et ses ressources Vercel ont aussi été supprimés s’ils n’étaient pas partagés avec un autre site.`
+          ? conserverVercel
+            ? `La fiche « ${site.name} », ses données de plateforme et son dépôt GitHub non partagé ont été supprimés. Le projet Vercel et ses déploiements ont été conservés ; l’URL publique peut rester accessible.`
+            : `Le site « ${site.name} » a été supprimé. Son dépôt GitHub et ses ressources Vercel ont aussi été supprimés s’ils n’étaient pas partagés avec un autre site.`
           : "La suppression est terminée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.",
       );
       return true;
