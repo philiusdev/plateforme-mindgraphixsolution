@@ -10,6 +10,10 @@ const routeCodeIA = readFileSync(
   new URL("../app/api/admin/sites/[siteId]/ai/route.ts", import.meta.url),
   "utf8",
 );
+const routeAssistant = readFileSync(
+  new URL("../app/api/admin/sites/[siteId]/assistant/route.ts", import.meta.url),
+  "utf8",
+);
 const routeIntegrations = readFileSync(
   new URL("../app/api/admin/sites/integrations/route.ts", import.meta.url),
   "utf8",
@@ -39,14 +43,17 @@ test("l’éditeur est monté au-dessus du tiroir de fiche dans le portail globa
 
 test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistrer seul les propositions", () => {
   assert.match(editeur, /Assistant IA/);
-  assert.match(editeur, /fichier ouvert et votre instruction seront envoyés au fournisseur choisi/);
+  assert.match(editeur, /aria-controls="assistant-code-panel"/);
+  assert.match(editeur, /useState<"selection" \| "repository">\("repository"\)/);
+  assert.match(editeur, /Analyser tout le dépôt/);
+  assert.match(routeAssistant, /scope: z\.enum\(\["selection", "repository"\]\)/);
+  assert.match(routeAssistant, /const MODIFICATIONS_MAX = 10/);
   assert.match(editeur, /Générer une proposition/);
   assert.match(editeur, /Avant/);
   assert.match(editeur, /Après · aperçu non appliqué/);
   assert.match(editeur, /Appliquer au brouillon/);
-  assert.match(editeur, /type="password"/);
-  assert.match(editeur, /setClesIA/);
-  assert.match(editeur, /elle n’est ni\s+enregistrée ni journalisée/);
+  assert.doesNotMatch(editeur, /setClesIA|apiKey:|Collez votre clé API ici/);
+  assert.match(editeur, /Aucune clé API ne peut être saisie dans le navigateur/);
   assert.match(editeur, /appliquerPropositionIA/);
   assert.match(editeur, /Elle n’est pas encore enregistrée sur GitHub/);
   assert.match(editeur, /propositionPerimee/);
@@ -58,9 +65,11 @@ test("l’assistant IA utilise uniquement les clés serveur et protège l’acc�
   assert.match(routeCodeIA, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
   assert.match(routeCodeIA, /MGS_ANTHROPIC_API_KEY/);
   assert.match(routeCodeIA, /MGS_GEMINI_API_KEY/);
-  assert.match(routeCodeIA, /apiKey: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(500\)\.optional\(\)/);
-  assert.match(routeCodeIA, /const key = keyServeur \|\| apiKey/);
-  assert.match(routeCodeIA, /key_source: keyServeur \? "server" : "session"/);
+  for (const route of [routeCodeIA, routeAssistant]) {
+    assert.match(route, /const key = keyServeur/);
+    assert.match(route, /}\)\.strict\(\)/);
+    assert.doesNotMatch(route, /apiKey: z\.string|keyServeur \|\| apiKey|key_source/);
+  }
   assert.doesNotMatch(routeCodeIA, /NEXT_PUBLIC_.*(?:ANTHROPIC|GEMINI).*KEY/);
   assert.match(routeCodeIA, /brancheDeveloppementValide\(resultat\.siteId, branch\)/);
   assert.match(routeCodeIA, /cheminSensible\(path\)/);
@@ -128,9 +137,10 @@ test("les chargements de l’editeur ont un indicateur accessible et respectent 
   assert.match(editeur, /<ChargementConsole variante="mini" titre="Chargement" \/>/);
   assert.match(editeur, /<ChargementConsole\s+variante="ligne"/);
   assert.match(chargementConsole, /role="status"\s+aria-live="polite"/);
-  assert.match(stylesGlobaux, /\.ui-chargement-orbite\s*\{[^}]*animation:\s*ui-chargement-rotation/s);
-  assert.match(stylesGlobaux, /@keyframes ui-chargement-rotation\s*\{/);
-  assert.match(stylesGlobaux, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ui-chargement-orbite,[\s\S]*?animation:\s*none/s);
+  assert.match(chargementConsole, /className="ui-spinner ui-spinner--console" aria-hidden="true"/);
+  assert.match(stylesGlobaux, /\.ui-spinner\s*\{[^}]*animation:\s*ui-spinner-rotation/s);
+  assert.match(stylesGlobaux, /@keyframes ui-spinner-rotation\s*\{/);
+  assert.match(stylesGlobaux, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.ui-spinner,[\s\S]*?animation:\s*none/s);
 });
 
 test("l'editeur permet de rechercher et remplacer dans un fichier", () => {
@@ -387,9 +397,18 @@ test("la zone de code a une hauteur contrainte pour activer le defilement intern
   assert.match(editeurStyles, /\.zoneEditeur\s*\{[^}]*min-height:\s*0/s);
   assert.match(editeurStyles, /\.codeMirror\s*\{[^}]*height:\s*100%[^}]*min-height:\s*0[^}]*overflow:\s*hidden/s);
   assert.match(editeurStyles, /\.zoneEditeur :global\(\.cm-scroller\)\s*\{[^}]*overflow:\s*auto/s);
-  assert.match(editeurStyles, /\.voile\s*\{[^}]*background:\s*rgba\(5,\s*5,\s*7,\s*0\.94\)/s);
-  assert.match(editeurStyles, /\.boite\[data-theme="dark"\] \.zoneEditeur :global\(\.cm-content\)\s*\{\s*background:\s*#191a1d/s);
-  assert.match(editeurStyles, /\.boite\[data-theme="light"\] \.zoneEditeur :global\(\.cm-content\)\s*\{\s*background:\s*#efeee9/s);
+  assert.match(editeurStyles, /\.voile\s*\{[^}]*background:\s*var\(--voile\)/s);
+  assert.match(editeurStyles, /\.zoneEditeur :global\(\.cm-editor\)\s*\{[^}]*background:\s*var\(--surface\)[^}]*color:\s*var\(--ink\)/s);
+  assert.match(editeurStyles, /\.zoneEditeur :global\(\.cm-scroller\),\s*\.zoneEditeur :global\(\.cm-content\)\s*\{\s*background:\s*var\(--surface\)/s);
+  assert.doesNotMatch(editeurStyles, /#[\da-f]{3,8}\b|rgba?\(/i);
+});
+
+test("les commandes de l'editeur ont des cibles tactiles de 44px sur mobile", () => {
+  const debutMobile = editeurStyles.indexOf("@media (max-width: 900px)");
+  assert.notEqual(debutMobile, -1);
+  const stylesMobiles = editeurStyles.slice(debutMobile);
+  assert.match(stylesMobiles, /\.boite :is\(button, input, select\)\s*\{\s*min-height: var\(--cible-tactile\);/);
+  assert.match(stylesMobiles, /\.boite button\s*\{\s*min-width: var\(--cible-tactile\);/);
 });
 
 test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {
@@ -419,10 +438,11 @@ test("un chargement de fichier annule ne peut pas contaminer la branche suivante
 });
 
 test("l’editeur conserve plusieurs brouillons et les enregistre en commit atomique", () => {
-  assert.match(editeur, /role="tablist" aria-label="Fichiers ouverts"/);
+  assert.match(editeur, /role="group" aria-label="Fichiers ouverts"/);
+  assert.match(editeur, /aria-pressed={onglet\.path === ongletActif}/);
   assert.match(editeur, /Ctrl<\/kbd>\+<kbd>Maj<\/kbd>\+<kbd>S/);
   assert.match(editeur, /action: "commit_files"/);
-  assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 5/);
+  assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 10/);
   assert.match(editeur, /setOnglets\(\(actuels\) => actuels\.map/);
   assert.match(routeCode, /sha: z\.string\(\)\.regex[\s\S]{0,80}\.nullable\(\)/);
 });

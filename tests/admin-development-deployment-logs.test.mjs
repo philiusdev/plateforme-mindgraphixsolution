@@ -33,9 +33,15 @@ test("l'historique de déploiement affiche les logs dans le centre, sans lien d'
   assert.doesNotMatch(inventaire, /href=\{deploiement\.inspector_url\}/);
 });
 
+test("une erreur des journaux propose une nouvelle lecture depuis le tiroir", () => {
+  assert.match(panneauDeveloppement, /Réessayer les journaux/);
+  assert.match(panneauDeveloppement, /setRevision\(\(value\) => value \+ 1\)/);
+  assert.match(panneauDeveloppement, /disabled=\{loading\}/);
+});
+
 test("la suspension réversible depuis Développement réutilise la route sécurisée des sites", () => {
   assert.match(panneauDeveloppement, /canManageSites &&/);
-  assert.match(panneauDeveloppement, /Suspendre le site/);
+  assert.match(panneauDeveloppement, /Archiver le site/);
   assert.match(panneauDeveloppement, /Réactiver le site/);
   assert.match(panneauDeveloppement, /onChangerArchive\(row\.site, suspendre \? "archiver" : "restaurer"\)/);
   assert.match(dashboard, /onChangerArchive=\{changerArchiveSite\}/);

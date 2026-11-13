@@ -11,10 +11,16 @@ const parametres = z.object({
   provider: z.enum(["all", "github", "vercel"]).default("all"),
   github_page: z.coerce.number().int().min(1).max(100_000).default(1),
   vercel_from: z.string().trim().min(1).max(256).optional(),
-  // Compte personnel d'un administrateur : tous ses depots, pas seulement ceux
-  // des sites. Un seul fournisseur par appel, celui du compte.
+  // Le compte ouvre tous ses dépôts uniquement pendant le parcours d'ajout.
+  inclure_non_lies: z.literal("true").optional(),
+  // Un seul fournisseur par appel lorsque le compte est personnel.
   compte_id: z.string().uuid().optional(),
-}).refine((valeur) => !valeur.compte_id || valeur.provider !== "all");
+})
+  .refine((valeur) => !valeur.compte_id || valeur.provider !== "all")
+  .refine(
+    (valeur) => !valeur.inclure_non_lies || (Boolean(valeur.compte_id) && valeur.provider === "github"),
+    { message: "Seul le sélecteur GitHub peut charger les dépôts non rattachés." },
+  );
 
 const PAGE_SIZE = 100;
 const RESPONSE_LIMIT = 2 * 1024 * 1024;
@@ -162,14 +168,16 @@ function projetVercel(valeur: VercelProject): {
   };
 }
 
-async function lireDepotsAssocies(): Promise<Set<string>> {
+async function lireDepotsAssocies(compteId?: string): Promise<Set<string>> {
   const admin = getAdminClient();
   const depots = new Set<string>();
   for (let debut = 0; ; debut += PAGE_SIZE) {
-    const { data, error } = await admin
+    let requete = admin
       .from("sites")
-      .select("github_repository")
-      .not("github_repository", "is", null)
+      .select("github_repository,compte_github_id")
+      .not("github_repository", "is", null);
+    if (compteId) requete = requete.eq("compte_github_id", compteId);
+    const { data, error } = await requete
       .range(debut, debut + PAGE_SIZE - 1);
     if (error) throw new Error("Les dépôts liés aux sites ne peuvent pas être chargés.");
     for (const ligne of data ?? []) {
@@ -183,9 +191,9 @@ async function lireDepotsAssocies(): Promise<Set<string>> {
 }
 
 /**
- * Une page de `/user/repos`. `filtrer` vrai : seuls les depots des sites
- * (inventaire de la plateforme) ; faux : tous les depots du compte personnel,
- * marques quand un site les utilise.
+ * Une page de `/user/repos`. Par défaut, seuls les dépôts associés à un site
+ * et au compte sélectionné sont renvoyés. Le sélecteur d'ajout peut demander
+ * tous les dépôts accessibles à ce compte.
  */
 async function lireGitHub(token: string, page: number, depotsAssocies: Set<string>, filtrer = true) {
   const url = new URL("https://api.github.com/user/repos");
@@ -294,17 +302,6 @@ export async function GET(request: Request) {
     (parsed.data.provider !== "vercel" && githubAutorise && githubToken) ||
     (parsed.data.provider !== "github" && vercelAutorise && vercelToken)
   ) {
-    const limite = await verifierLimiteFournisseur(
-      "provider_inventory",
-      request,
-      authorization.email,
-    );
-    if (limite) return limite;
-  }
-  if (
-    (parsed.data.provider !== "vercel" && githubAutorise && githubToken) ||
-    (parsed.data.provider !== "github" && vercelAutorise && vercelToken)
-  ) {
     const limite = await verifierLimiteFournisseur("provider_inventory", request, authorization.email);
     if (limite) return limite;
   }
@@ -332,11 +329,17 @@ export async function GET(request: Request) {
         github.error = "Le jeton GitHub n’est pas configuré côté serveur.";
       } else {
         try {
-          const depotsAssocies = await lireDepotsAssocies();
-          if (compte) {
-            Object.assign(github, await lireGitHub(githubToken, parsed.data.github_page, depotsAssocies, false));
-          } else if (depotsAssocies.size > 0) {
-            Object.assign(github, await lireGitHub(githubToken, parsed.data.github_page, depotsAssocies));
+          const depotsAssocies = await lireDepotsAssocies(compte?.id);
+          if (parsed.data.inclure_non_lies || depotsAssocies.size > 0) {
+            Object.assign(
+              github,
+              await lireGitHub(
+                githubToken,
+                parsed.data.github_page,
+                depotsAssocies,
+                !parsed.data.inclure_non_lies,
+              ),
+            );
           }
         } catch (error) {
           console.error("[mgs-development-providers] Inventaire GitHub indisponible.", error);

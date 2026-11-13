@@ -31,6 +31,15 @@ const ETAPES = [
 
 const SCENARIOS = [
   {
+    titre: "Relier un compte GitHub ou Vercel",
+    etapes: [
+      "Ouvrez le menu de votre avatar, puis « Profil et comptes connectés ».",
+      "Choisissez le fournisseur et vérifiez les droits demandés avant de créer un jeton.",
+      "Collez le jeton dans le formulaire : il est vérifié puis chiffré côté serveur.",
+      "Le choix d’un compte unique pour toute la plateforme est un réglage séparé, réservé aux responsables dans Paramètres plateforme.",
+    ],
+  },
+  {
     titre: "Un site semble indisponible",
     etapes: [
       "Repérez l’alerte dans la Vue d’ensemble.",
@@ -212,13 +221,14 @@ const RUBRIQUES: {
   {
     onglet: "registre",
     titre: "Accès plateforme",
-    resume: "Gérez les comptes et rôles qui administrent l’ensemble de la plateforme MGS.",
+    resume: "Gérez les comptes administrateurs et le mode de publication global de la plateforme MGS.",
     gestes: [
       "Attribuez à chaque personne le rôle le plus limité qui lui permet d’effectuer son travail.",
       "Vérifiez l’adresse et le rôle avant d’ajouter, modifier ou retirer un administrateur.",
+      "Pour la publication, lisez l’impact du mode de compte et vérifiez les comptes sélectionnés après enregistrement.",
       "Le journal permet ensuite de retrouver les changements d’accès.",
     ],
-    vigilance: "Ce registre donne accès à toute la plateforme. L’inscription est un privilège élevé; ne l’utilisez pas pour nommer un simple administrateur de boutique.",
+    vigilance: "Cette section donne accès aux réglages globaux de publication et au registre des administrateurs. L’inscription à ce registre est un privilège élevé; ne l’utilisez pas pour nommer un simple administrateur de boutique.",
   },
 ];
 
@@ -293,7 +303,7 @@ export function GuideCentreControle({
 
       <PanneauConsole
         titre="Mises en situation"
-        description="Quatre parcours de bout en bout pour les demandes les plus courantes."
+        description="Parcours de bout en bout pour les demandes les plus courantes."
       >
         <div className={styles.grilleScenarios}>
           {SCENARIOS.map((scenario, index) => (

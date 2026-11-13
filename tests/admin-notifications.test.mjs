@@ -50,6 +50,11 @@ test("notifications : l'ecran ne devine pas la severite a partir du titre", () =
   assert.doesNotMatch(panneau, /title\.includes|titre\.includes/);
 });
 
+test("notifications : les actions de lecture ne declenchent pas l'ouverture de la ligne", () => {
+  assert.match(panneau, /stopPropagation\(\)[\s\S]*marquerLu\(\[notification\.key\]\)/);
+  assert.match(panneau, /stopPropagation\(\)[\s\S]*marquerLu\(aTraiter\.map\(\(item\) => item\.key\)\)/);
+});
+
 test("notifications : une seule source en panne n'efface pas la cloche", () => {
   // Le 503 est reserve a la panne de toutes les sources interrogees.
   assert.match(route, /if \(sources > 0 && indisponibles\.length === sources\) \{[\s\S]{0,160}status: 503/);

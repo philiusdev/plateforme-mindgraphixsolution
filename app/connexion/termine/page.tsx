@@ -18,6 +18,7 @@ import { ChargementConsole } from "@/components/ui/chargement-console";
  */
 export default function Page() {
   const [message, setMessage] = useState("Ouverture de l’espace administrateur…");
+  const [erreur, setErreur] = useState(false);
   const [phraseRequise, setPhraseRequise] = useState(false);
   const [codePersonnelAConfigurer, setCodePersonnelAConfigurer] = useState(false);
   const parti = useRef(false);
@@ -74,10 +75,11 @@ export default function Page() {
           }
           window.location.replace("/");
         })
-        .catch((erreur: unknown) => {
+        .catch((cause: unknown) => {
+          setErreur(true);
           setMessage(
-            erreur instanceof Error && erreur.message
-              ? erreur.message
+            cause instanceof Error && cause.message
+              ? cause.message
               : "La connexion n’a pas pu être vérifiée. Vérifiez votre connexion puis demandez un nouveau lien.",
           );
         });
@@ -125,6 +127,7 @@ export default function Page() {
         window.location.replace("/");
       })
       .catch(() => {
+        setErreur(true);
         setMessage("Ce lien n’a pas pu être utilisé. Demande-en un nouveau.");
       });
   }, []);
@@ -159,12 +162,21 @@ export default function Page() {
           <span>MindGraphixSolution</span>
         </p>
         <section className="auth-card">
-          <h1>Ouverture de l’espace</h1>
-          <ChargementConsole
-            variante="ligne"
-            titre="Connexion sécurisée"
-            description={message}
-          />
+          {erreur ? (
+            <>
+              <h1>Connexion impossible</h1>
+              <p className="notice error" role="alert">{message}</p>
+            </>
+          ) : (
+            <>
+              <h1>Ouverture de l’espace</h1>
+              <ChargementConsole
+                variante="ligne"
+                titre="Connexion sécurisée"
+                description={message}
+              />
+            </>
+          )}
           <div className="actions">
             <a className="button-secondary" href="/connexion">Revenir à la connexion</a>
           </div>

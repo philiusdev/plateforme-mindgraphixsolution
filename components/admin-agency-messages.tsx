@@ -144,7 +144,7 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
         <div className={styles.messagesPanel}>
           <div className={styles.messagesEntete}>
             <p className="muted">Répondez au client sans quitter le dossier.</p>
-            <Bouton variante="secondary" type="button" disabled={chargement} onClick={() => void charger()}>
+            <Bouton variante="secondary" type="button" chargement={chargement} onClick={() => void charger()}>
               {chargement ? "Actualisation…" : "Actualiser"}
             </Bouton>
           </div>

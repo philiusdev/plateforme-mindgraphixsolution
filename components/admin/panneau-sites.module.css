@@ -138,7 +138,7 @@
 .pillEtat:focus-visible,
 .thTri:focus-visible,
 .boutonEffacerFiltres:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -254,32 +254,32 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: var(--espace-3);
+  padding: var(--espace-3) var(--espace-4);
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 44%, transparent), transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 72%, var(--carte)), transparent 100%);
 }
 
 .sousOnglets {
   display: flex;
-  gap: 3px;
-  padding: 3px;
+  gap: var(--espace-1);
+  padding: var(--espace-1);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--rayon);
   background: var(--surface-2);
 }
 
 .sousOnglet {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 12px;
+  gap: var(--espace-2);
+  min-height: 36px;
+  padding: 0 var(--espace-3);
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--rayon);
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
@@ -292,10 +292,10 @@
 }
 
 .sousOngletActif {
-  border-color: var(--line-fort);
-  background: var(--surface-3);
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--line-fort));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 16%, var(--surface-3)), var(--surface-3));
   color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
 }
 
 .compteurBadge {
@@ -305,18 +305,18 @@
   min-width: 19px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--puce);
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink-doux);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .barreNavigationDroite {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--espace-2);
 }
 
 .resultatCompteur {
@@ -328,14 +328,14 @@
 .boutonEffacerFiltres {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
+  gap: var(--espace-2);
+  min-height: 36px;
+  padding: 0 var(--espace-3);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--rayon);
   background: transparent;
   color: var(--ink-doux);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 550;
   cursor: pointer;
   transition: color var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease;
@@ -355,7 +355,7 @@
   padding: 0 4px;
   border-radius: 999px;
   background: var(--primary);
-  color: var(--sur-accent, #fff);
+  color: var(--sur-accent);
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 700;
@@ -367,8 +367,8 @@
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 14px;
+  gap: var(--espace-4);
+  padding: var(--espace-4);
   border-bottom: 1px solid var(--line);
 }
 
@@ -381,12 +381,12 @@
 .groupeFiltre {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--espace-2);
 }
 
 .groupeLabel {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -396,21 +396,21 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
+  gap: var(--espace-1);
+  padding: var(--espace-1);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--rayon);
   background: var(--surface-2);
 }
 
 .pillEtat {
-  height: 28px;
-  padding: 0 10px;
+  min-height: 36px;
+  padding: 0 var(--espace-3);
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--rayon);
   background: transparent;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
@@ -424,9 +424,9 @@
 }
 
 .pillEtatActif {
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
-  background: color-mix(in srgb, var(--primary) 15%, var(--surface));
-  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 38%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 18%, var(--surface)), var(--surface-2));
+  color: var(--primary-texte);
   font-weight: 600;
 }
 
@@ -498,7 +498,7 @@
 }
 
 .tableau tbody tr:hover {
-  background: color-mix(in srgb, var(--surface-2) 58%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 4%, transparent), transparent 30%);
 }
 
 .tableau tbody tr:last-child td {
@@ -530,6 +530,12 @@
 .thTri:hover,
 .thTriActif {
   color: var(--ink);
+}
+
+.thTri:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .flecheTri {
@@ -797,17 +803,17 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--espace-2);
 }
 
 .boutonFiche {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 10px;
+  gap: var(--espace-1);
+  min-height: 36px;
+  padding: 0 var(--espace-3);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink-doux);
   font-size: 12px;
@@ -827,11 +833,11 @@
 .boutonIcone {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--rayon);
   background: transparent;
   color: var(--muted);
   text-decoration: none;
@@ -851,18 +857,18 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-width: 34px;
+  gap: var(--espace-2);
+  min-width: 36px;
   width: auto;
-  height: 34px;
-  padding: 0 8px;
+  min-height: 36px;
+  padding: 0 var(--espace-2);
   border-color: var(--line);
   background: var(--surface-2);
   color: var(--ink);
 }
 
 .libelleMenuActions {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1007,7 +1013,7 @@
 }
 
 .menuSuivi select:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -1391,6 +1397,28 @@
 
   .actionsEntete > button {
     flex: 1 1 auto;
+  }
+
+  .boutonPrimaire,
+  .boutonSecondaire,
+  .boutonEffacerFiltres,
+  .sousOnglet,
+  .pillEtat,
+  .boutonFiche,
+  .boutonIcone,
+  .boutonMenuActions,
+  .menuItem,
+  .menuSuivi select,
+  .champInput {
+    min-height: var(--cible-tactile);
+  }
+
+  .boutonIcone {
+    min-width: var(--cible-tactile);
+  }
+
+  .boutonMenuActions {
+    min-width: var(--cible-tactile);
   }
 
   .barreNavigationDroite {

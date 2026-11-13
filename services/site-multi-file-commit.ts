@@ -4,7 +4,7 @@ import {
   masquerSecrets,
 } from "../lib/github-source-safety.ts";
 
-export const FICHIERS_COMMIT_MAX = 5;
+export const FICHIERS_COMMIT_MAX = 10;
 export const TAILLE_COMMIT_TOTAL_MAX = 512 * 1024;
 const TAILLE_FICHIER_COMMIT_MAX = 512 * 1024;
 
@@ -20,7 +20,7 @@ export type ResultatValidationCommit =
 
 export function verifierFichiersCommit(files: FichierCommit[]): ResultatValidationCommit {
   if (!files.length || files.length > FICHIERS_COMMIT_MAX) {
-    return { valid: false, status: 400, message: "Le commit groupé accepte de un à cinq fichiers." };
+    return { valid: false, status: 400, message: "Le commit groupé accepte de un à dix fichiers." };
   }
 
   const paths = new Set<string>();

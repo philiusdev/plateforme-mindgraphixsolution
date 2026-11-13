@@ -10,6 +10,7 @@ export function Drawer({
   title,
   description,
   onClose,
+  closeDisabled = false,
   children,
   size = "default",
 }: {
@@ -17,6 +18,7 @@ export function Drawer({
   title: string;
   description?: string;
   onClose: () => void;
+  closeDisabled?: boolean;
   children: ReactNode;
   size?: "default" | "wide" | "full";
 }): ReactElement | null {
@@ -25,8 +27,10 @@ export function Drawer({
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+    onCloseRef.current = () => {
+      if (!closeDisabled) onClose();
+    };
+  }, [closeDisabled, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -87,7 +91,7 @@ export function Drawer({
     <div
       className="ui-drawer-overlay"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!closeDisabled && event.target === event.currentTarget) onClose();
       }}>
       <section
         ref={panel}
@@ -103,7 +107,7 @@ export function Drawer({
             <h2 id={`${id}-title`}>{title}</h2>
             {description ? <p id={`${id}-description`}>{description}</p> : null}
           </div>
-          <button className="ui-bouton-fantome" type="button" onClick={onClose} aria-label="Fermer le panneau">
+          <button className="ui-bouton-fantome" type="button" onClick={onClose} disabled={closeDisabled} aria-label="Fermer le panneau">
             Fermer
           </button>
         </header>

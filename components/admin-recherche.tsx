@@ -524,7 +524,7 @@ export function AdminRecherche({
         valeur={saisie}
         onChange={saisir}
         libelle={libelle}
-        placeholder="Rechercher un client, une facture, un ticket…"
+        placeholder="Rechercher un site, un client, un ticket ou une facture…"
         delaiMs={delaiMs}
         onClear={() => saisir("")}
       />

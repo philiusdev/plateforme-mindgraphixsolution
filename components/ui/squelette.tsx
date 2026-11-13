@@ -2,18 +2,11 @@
 
 import type { ReactElement } from "react";
 
-import { ChargementConsole } from "./chargement-console";
-
 /**
  * Chargement d'une zone qui attend des donnees.
  *
- * Le squelette de table a ete remplace par l'animation de la marque : la
- * console n'a qu'un seul langage d'attente, et il porte son logo. La hauteur
- * reelle est toujours reservee — meme nombre de lignes que la table a venir —
- * pour que la page ne saute pas a l'arrivee des donnees.
- *
- * Aucun mot n'est place dans la zone elle-meme en dehors du loader, qui
- * annonce l'attente une seule fois dans une region `role="status"`.
+ * La grille reprend le nombre de lignes et de colonnes du contenu attendu,
+ * et conserve une annonce accessible sans exposer les cellules decoratives.
  */
 export function Squelette({
   lignes = 6,
@@ -24,26 +17,37 @@ export function Squelette({
   colonnes?: number;
   titre?: string;
 }): ReactElement {
-  // Un squelette de zero ligne ou de zero colonne dessinerait un tableau vide,
-  // qui se lit encore comme une liste sans resultat.
-  const rangees = Math.max(1, Math.floor(lignes));
-  const cellules = Math.max(1, Math.floor(colonnes));
-  // Meme hauteur approximative que la table remplacee, bornee pour les tres
-  // grands tableaux qui ne doivent pas repousser le reste de l'ecran.
-  const hauteur = Math.min(640, Math.max(86, rangees * 46 + 20));
+  const rangees = Math.min(12, Math.max(1, Number.isFinite(lignes) ? Math.floor(lignes) : 6));
+  const colonnesVisibles = Math.min(8, Math.max(1, Number.isFinite(colonnes) ? Math.floor(colonnes) : 4));
+  const hauteur = Math.min(640, rangees * 44 + 24);
+  const largeurs = [72, 54, 86, 63, 78, 46, 91, 60];
 
   return (
     <div
-      className={`ui-squelette${rangees === 1 ? " ui-squelette--courte" : ""}`}
+      className="ui-squelette"
       aria-busy="true"
       data-lignes={rangees}
-      data-colonnes={cellules}
-      style={{ minHeight: rangees === 1 ? 40 : hauteur }}>
-      <ChargementConsole
-        variante={rangees === 1 ? "mini" : "ligne"}
-        titre={titre}
-        description={rangees === 1 ? undefined : "Préparation des données de cet écran…"}
-      />
+      data-colonnes={colonnesVisibles}
+      style={{ minHeight: hauteur }}>
+      <span className="visually-hidden" role="status" aria-live="polite">
+        {titre}
+      </span>
+      <div className="ui-squelette-grille" aria-hidden="true">
+        {Array.from({ length: rangees }, (_, indexLigne) => (
+          <div
+            className="ui-squelette-ligne"
+            key={`ligne-${indexLigne}`}
+            style={{ gridTemplateColumns: `repeat(${colonnesVisibles}, minmax(0, 1fr))` }}>
+            {Array.from({ length: colonnesVisibles }, (_, indexColonne) => (
+              <span
+                className="ui-squelette-cellule"
+                key={`cellule-${indexLigne}-${indexColonne}`}
+                style={{ width: `${largeurs[(indexLigne + indexColonne) % largeurs.length]}%` }}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

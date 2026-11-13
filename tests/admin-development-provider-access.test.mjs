@@ -9,6 +9,7 @@ const depot = lire("../app/api/admin/development/providers/github/repository/rou
 const deploiements = lire("../app/api/admin/development/providers/deployments/route.ts");
 const logs = lire("../app/api/admin/development/providers/deployments/[deploymentId]/logs/route.ts");
 const comptes = lire("../app/api/admin/development/comptes/route.ts");
+const comptesUi = lire("../components/admin/comptes-fournisseurs.tsx");
 const mode = lire("../app/api/admin/development/comptes/mode/route.ts");
 const fichiers = lire("../app/api/admin/development/comptes/fichiers/route.ts");
 const limites = lire("../lib/admin-provider-rate-limit.ts");
@@ -19,10 +20,18 @@ test("les comptes personnels exposent uniquement les depots de leur compte autor
   assert.match(inventaire, /compte_id: z\.string\(\)\.uuid\(\)\.optional\(\)/);
   assert.match(inventaire, /jetonCompte\(parsed\.data\.compte_id, authorization\.email/);
   assert.match(inventaire, /api\.github\.com\/user\/repos/);
+  assert.match(inventaire, /inclure_non_lies: z\.literal\("true"\)\.optional\(\)/);
+  assert.match(inventaire, /lireDepotsAssocies\(compte\?\.id\)/);
+  assert.match(inventaire, /\.eq\("compte_github_id", compteId\)/);
+  assert.match(inventaire, /!parsed\.data\.inclure_non_lies/);
+  assert.match(inventaire, /depot\.site_associe \|\| !filtrer/);
   assert.match(inventaire, /api\.vercel\.com\/v9\/projects/);
   assert.match(inventaire, /verifierLimiteFournisseur\([\s\S]{0,80}"provider_inventory"/);
   assert.match(inventaire, /signal: AbortSignal\.timeout/);
   assert.match(inventaire, /RESPONSE_LIMIT/);
+  assert.equal((inventaire.match(/"provider_inventory"/g) ?? []).length, 1);
+  assert.match(comptesUi, /Aucun dépôt de ce compte n’est associé à un site/);
+  assert.match(comptesUi, /Aucun dépôt lié ne correspond à ce filtre/);
 });
 
 test("l'explorateur GitHub valide les depots et limite chaque lecture", () => {
@@ -60,6 +69,12 @@ test("les changements de compte et de mode ont step-up et limitation atomique", 
   }
   assert.match(mode, /exigerReauthentification\(request, authorization\.email\)/);
   assert.match(mode, /verifierLimiteFournisseur\([\s\S]{0,100}"provider_account_mutation"/);
+});
+
+test("remplacer un jeton conserve le réglage de partage existant", () => {
+  assert.match(comptesUi, /function basculerFormulaire\(\) \{\s*const ouvrir = !formulaire;\s*if \(ouvrir\) setPartage\(compte\?\.shared \?\? true\);\s*setFormulaire\(ouvrir\);\s*\}/);
+  assert.match(comptesUi, /le réglage de partage actuel est conservé/);
+  assert.match(comptes, /onConflict: "admin_email,provider"/);
 });
 
 test("les ecritures GitHub exigent une branche de collaboration, une confirmation et une limite", () => {

@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   lireProtectionVercel,
+  lireCodeErreurVercel,
   protectionVercelIdentique,
   PROTECTION_VERCEL_TOUT,
 } from "../lib/site-public-access.ts";
@@ -34,11 +35,20 @@ test("la politique de fermeture protège tous les déploiements et permet le ret
   assert.match(route, /PROTECTION_VERCEL_TOUT/);
   assert.match(route, /archive_vercel_sso_protection: protectionAvant/);
   assert.match(route, /retablirProtectionApresEchec/);
+  assert.match(route, /Diagnostic Vercel : \$\{diagnostic\}/);
+  assert.match(route, /lireCodeErreurVercel\(payload\)/);
   assert.match(migration, /archive_vercel_sso_protection jsonb/);
   assert.match(migration, /archive_vercel_protection_saved boolean not null default false/);
   assert.match(migration, /'total_sites', \(select count\(\*\) from public\.sites where archived_at is null\)/);
   assert.match(migration, /'live_sites', \(select count\(\*\) from public\.sites where archived_at is null and reachable is true\)/);
   assert.match(migration, /'unreachable_sites', \(select count\(\*\) from public\.sites where archived_at is null and reachable is false\)/);
+});
+
+test("les diagnostics Vercel ne conservent qu’un code d’erreur sûr", () => {
+  assert.equal(lireCodeErreurVercel({ error: { code: "forbidden" } }), "forbidden");
+  assert.equal(lireCodeErreurVercel({ error: { code: "token expired" } }), null);
+  assert.equal(lireCodeErreurVercel({ error: { message: "private details" } }), null);
+  assert.equal(lireCodeErreurVercel(null), null);
 });
 
 test("les modifications Vercel sont limitées aux rôles autorisés et vérifiées avant confirmation", () => {

@@ -257,12 +257,19 @@ function reponseErreur(statut: number, message: string) {
  */
 const DUREE_CACHE_DEFAUTS_MS = 5 * 60_000;
 const DUREE_CACHE_ECHEC_MS = 30_000;
-let cacheValeursInitiales: { valeur: Record<string, unknown> | null; expiration: number } | null = null;
+let cacheValeursInitiales: {
+  valeur: Record<string, unknown> | null;
+  erreur: string | null;
+  expiration: number;
+} | null = null;
 
-async function chargerValeursInitiales(): Promise<Record<string, unknown> | null> {
+async function chargerValeursInitiales(forcer = false): Promise<{
+  valeur: Record<string, unknown> | null;
+  erreur: string | null;
+}> {
   const maintenant = Date.now();
-  if (cacheValeursInitiales && cacheValeursInitiales.expiration > maintenant) {
-    return cacheValeursInitiales.valeur;
+  if (!forcer && cacheValeursInitiales && cacheValeursInitiales.expiration > maintenant) {
+    return { valeur: cacheValeursInitiales.valeur, erreur: cacheValeursInitiales.erreur };
   }
 
   const origine = process.env.MGS_AGENCY_SHOWCASE_URL ?? URL_VITRINE_DEFAUT;
@@ -275,35 +282,50 @@ async function chargerValeursInitiales(): Promise<Record<string, unknown> | null
     endpoint = new URL("/api/vitrine/contenu-par-defaut", base.origin);
   } catch (error) {
     console.error("[mgs-vitrine-admin] Origine de vitrine invalide.", error);
-    cacheValeursInitiales = { valeur: null, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
-    return null;
+    const erreur = "La source de la vitrine est mal configurée. Vérifiez MGS_AGENCY_SHOWCASE_URL dans sa configuration de déploiement.";
+    cacheValeursInitiales = { valeur: null, erreur, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
+    return { valeur: null, erreur };
   }
 
   try {
     const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(5000) });
     if (!response.ok) {
       console.error(`[mgs-vitrine-admin] Valeurs initiales indisponibles (HTTP ${response.status}).`);
-      cacheValeursInitiales = { valeur: null, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
-      return null;
+      const erreur = `La source de la vitrine répond avec HTTP ${response.status}. Vérifiez son déploiement et MGS_AGENCY_SHOWCASE_URL.`;
+      cacheValeursInitiales = { valeur: null, erreur, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
+      return { valeur: null, erreur };
     }
-    const corps: unknown = await response.json();
+    let corps: unknown;
+    try {
+      corps = await response.json();
+    } catch {
+      const erreur = "La source de la vitrine a répondu avec un contenu illisible.";
+      cacheValeursInitiales = { valeur: null, erreur, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
+      return { valeur: null, erreur };
+    }
     if (!corps || typeof corps !== "object" || Array.isArray(corps)) {
-      cacheValeursInitiales = { valeur: null, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
-      return null;
+      const erreur = "La source de la vitrine a renvoyé une réponse invalide.";
+      cacheValeursInitiales = { valeur: null, erreur, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
+      return { valeur: null, erreur };
     }
     const contenu = (corps as Record<string, unknown>).content;
     const valeur = contenu && typeof contenu === "object" && !Array.isArray(contenu)
       ? contenu as Record<string, unknown>
       : null;
+    const erreur = valeur
+      ? null
+      : "La source de la vitrine a répondu sans contenu par défaut exploitable.";
     cacheValeursInitiales = {
       valeur,
+      erreur,
       expiration: maintenant + (valeur ? DUREE_CACHE_DEFAUTS_MS : DUREE_CACHE_ECHEC_MS),
     };
-    return valeur;
+    return { valeur, erreur };
   } catch (error) {
     console.error("[mgs-vitrine-admin] Impossible de lire les valeurs initiales.", error);
-    cacheValeursInitiales = { valeur: null, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
-    return null;
+    const erreur = "La source de la vitrine n’a pas pu être jointe. Vérifiez son déploiement et MGS_AGENCY_SHOWCASE_URL.";
+    cacheValeursInitiales = { valeur: null, erreur, expiration: maintenant + DUREE_CACHE_ECHEC_MS };
+    return { valeur: null, erreur };
   }
 }
 
@@ -324,17 +346,21 @@ export async function GET(request: Request) {
 
   const enregistre = data.content && typeof data.content === "object"
     && !Array.isArray(data.content) && Object.keys(data.content).length > 0;
-  const valeursInitiales = await chargerValeursInitiales();
+  const actualiser = new URL(request.url).searchParams.get("actualiser") === "1";
+  const { valeur: contenuInitial, erreur: erreurSource } = await chargerValeursInitiales(actualiser);
   // Le contenu enregistre prime, mais les sections qu'il ne porte pas encore
   // viennent des valeurs publiques : l'editeur voit ainsi toutes les sections,
   // et une publication ne remplace pas un champ inconnu par du vide.
   const contenu = enregistre
-    ? (valeursInitiales
-      ? fusionnerProfond(valeursInitiales, data.content) as Record<string, unknown>
+    ? (contenuInitial
+      ? fusionnerProfond(contenuInitial, data.content) as Record<string, unknown>
       : data.content as Record<string, unknown>)
-    : valeursInitiales;
+    : contenuInitial;
   if (!contenu) {
-    return reponseErreur(503, "Les valeurs actuelles de la vitrine ne peuvent pas être chargées. Réessayez après le déploiement du site vitrine.");
+    return reponseErreur(
+      503,
+      `Le contenu enregistré est vide et les valeurs actuelles de la vitrine sont indisponibles. ${erreurSource ?? "Vérifiez le déploiement de la source de la vitrine."}`,
+    );
   }
 
   return NextResponse.json({
@@ -342,7 +368,7 @@ export async function GET(request: Request) {
     updated_at: data.updated_at,
     updated_by: data.updated_by,
     source: enregistre ? "enregistre" : "valeurs_actuelles",
-    defaults: Boolean(valeursInitiales),
+    defaults: Boolean(contenuInitial),
   });
 }
 

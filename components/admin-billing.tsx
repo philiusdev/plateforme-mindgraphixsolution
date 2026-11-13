@@ -593,6 +593,7 @@ export function AdminBillingPanel({
   peutGerer = false,
   onAction,
   onActionCorps,
+  onReessayer,
 }: {
   billing: Facturation;
   espaces: Espace[];
@@ -600,6 +601,7 @@ export function AdminBillingPanel({
   rechercheEspace?: string;
   busy: boolean;
   peutGerer?: boolean;
+  onReessayer?: () => void;
   onAction: (body: Record<string, unknown>) => Promise<boolean>;
   /**
    * Meme ecriture, avec le corps de la reponse.
@@ -815,10 +817,14 @@ export function AdminBillingPanel({
       <PanneauConsole
         titre="Facturation indisponible"
         description="La configuration de facturation ne peut pas être lue pour le moment.">
-        <p className="notice warning">
-          Les tables de facturation ne sont pas lisibles. La migration{" "}
-          <code>202609290010_billing.sql</code> doit être appliquée sur la base.
-        </p>
+        <div className="notice warning" role="alert">
+          <p>Les données de facturation sont indisponibles. La configuration peut être absente ou la lecture temporairement impossible.</p>
+          {onReessayer ? (
+            <Bouton variante="secondary" type="button" desactive={busy} onClick={onReessayer}>
+              Réessayer la lecture
+            </Bouton>
+          ) : null}
+        </div>
       </PanneauConsole>
     );
   }

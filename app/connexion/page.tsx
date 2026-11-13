@@ -2,7 +2,6 @@ import Image from "next/image";
 import { Suspense } from "react";
 
 import { AdminLoginForm } from "@/components/admin-login-form";
-import { SecurityMatrix } from "@/components/admin/security-matrix";
 import { ChargementConsole } from "@/components/ui/chargement-console";
 
 export const metadata = {
@@ -13,7 +12,6 @@ export const metadata = {
 export default function Page() {
   return (
     <main className="auth-shell auth-shell--security" id="contenu">
-      <SecurityMatrix />
       <div className="auth-cadre">
         <p className="auth-marque">
           {/* Le meme fichier que la vitrine : le logo n'est pas redessine pour la console. */}
