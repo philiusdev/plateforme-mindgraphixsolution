@@ -86,6 +86,17 @@ test("les choix de type gardent leur apparence, et la fenêtre sort des calques 
   assert.match(interfaceProvision, /Nouveau projet/);
 });
 
+test("la fenêtre de provisionnement utilise les tokens et des cibles tactiles cohérentes", () => {
+  assert.match(stylesProvision, /\.voile::backdrop\s*\{[^}]*background:\s*var\(--voile\)/s);
+  assert.match(stylesProvision, /\.boite\s*\{[^}]*border-radius:\s*var\(--rayon\)/s);
+  assert.match(stylesProvision, /\.filtreModele\s*\{[^}]*min-height:\s*var\(--cible-tactile\)/s);
+  assert.match(
+    stylesProvision,
+    /\.boutonPrimaire,\s*\.boutonSecondaire\s*\{[^}]*min-height:\s*var\(--cible-tactile\)/s,
+  );
+  assert.doesNotMatch(stylesProvision, /#[0-9a-f]{3,8}\b|rgba?\(/i);
+});
+
 test("les quatre types autorisés sont décrits sans promettre un modèle métier prêt à l’emploi", () => {
   const typesContrat = contratTypesSite.match(/export const TYPES_SITE = \[([^\]]+)\] as const/)?.[1];
   const declaration = interfaceProvision.match(/const TYPES_INFOS:.*?= \[([\s\S]*?)\n\];/);

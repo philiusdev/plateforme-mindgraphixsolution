@@ -14,12 +14,9 @@ import styles from "./comptes-fournisseurs.module.css";
 /**
  * Comptes GitHub et Vercel personnels, leurs depots et les projets locaux.
  *
- * Trois origines coexistent dans le Centre et ne doivent jamais se confondre :
- * la plateforme MGS (filet bleu, voir l'inventaire), le compte de
- * l'administrateur connecte (vert), les comptes que d'autres administrateurs
- * partagent (violet) ; un dossier local disponible sur ce poste est signale en
- * orange. Les jetons ne transitent que du formulaire vers le serveur : aucune
- * reponse ne les renvoie.
+ * Les libelles distinguent les origines de compte sans dependre de la couleur :
+ * plateforme MGS, compte personnel, compte partage ou dossier local. Les jetons
+ * ne transitent que du formulaire vers le serveur : aucune reponse ne les renvoie.
  */
 
 type Fournisseur = "github" | "vercel";
@@ -758,7 +755,20 @@ function RessourcesCompte({
           {compte.provider === "github" ? compter(depots.length, "dépôt chargé", "dépôts chargés") : compter(projets.length, "projet chargé", "projets chargés")}
         </span>
       </div>
-      {erreur && <p className="notice warning" role="status">{erreur}</p>}
+      {erreur && (
+        <div className="notice warning" role="alert">
+          <p>{erreur}</p>
+          {depots.length > 0 || projets.length > 0
+            ? <p>Les dernières ressources chargées restent affichées.</p>
+            : null}
+          <Bouton
+            variante="secondary"
+            chargement={chargement}
+            onClick={() => void charger(suite)}>
+            {chargement ? "Nouvelle tentative…" : "Réessayer les ressources"}
+          </Bouton>
+        </div>
+      )}
       {chargement && (
         <ChargementConsole
           variante="ligne"
@@ -908,10 +918,17 @@ export function ComptesFournisseurs({
   const [etat, setEtat] = useState<EtatComptes | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [chargement, setChargement] = useState(true);
   const [compteChoisi, setCompteChoisi] = useState<string | null>(null);
   const [local, setLocal] = useState<EtatLocal | null>(null);
   const [projetLocal, setProjetLocal] = useState<string | null>(null);
   const [emplacementEditeurLocal, setEmplacementEditeurLocal] = useState<"comptes" | "projets-locaux">("projets-locaux");
+
+  function recharger() {
+    setErreur(null);
+    setChargement(true);
+    setRevision((value) => value + 1);
+  }
 
   useEffect(() => {
     let actif = true;
@@ -923,6 +940,9 @@ export function ComptesFournisseurs({
       })
       .catch((cause: unknown) => {
         if (actif) setErreur(cause instanceof Error ? cause.message : "Les comptes personnels sont indisponibles.");
+      })
+      .finally(() => {
+        if (actif) setChargement(false);
       });
     void fetch("/api/admin/development/local", { cache: "no-store" })
       .then(async (response) => {
@@ -963,7 +983,24 @@ export function ComptesFournisseurs({
       <PanneauConsole
         id="depots-administrateurs"
         titre="Dépôts et projets des administrateurs"
-        description="Vos ressources personnelles et celles que d’autres administrateurs partagent. Les modifications partent sur une branche de collaboration, jamais sur la branche par défaut.">
+        description="Vos ressources personnelles et celles que d’autres administrateurs partagent. Les modifications partent sur une branche de collaboration, jamais sur la branche par défaut."
+        actions={
+          <Bouton variante="ghost" type="button" desactive={chargement} onClick={recharger}>
+            {chargement ? "Actualisation…" : "Actualiser"}
+          </Bouton>
+        }>
+        {erreur && (
+          <div className="notice error" role="alert">
+            <p>{erreur}</p>
+            {etat ? <p>Les dernières ressources chargées restent affichées.</p> : null}
+            <Bouton variante="secondary" type="button" desactive={chargement} onClick={recharger}>
+              Réessayer les ressources
+            </Bouton>
+          </div>
+        )}
+        {chargement && !etat ? (
+          <ChargementConsole variante="ligne" titre="Chargement des comptes et projets" />
+        ) : null}
         <ul className={styles.legende} aria-label="Légende des origines">
           <li><span className={styles.pastillePlateforme} aria-hidden="true" />Plateforme MGS</li>
           <li><span className={styles.pastilleMoi} aria-hidden="true" />Mon compte</li>

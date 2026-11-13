@@ -1,32 +1,32 @@
 .conteneur {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--ui-space-5);
   min-width: 0;
 }
 
 .intro {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 0.65fr);
-  gap: 18px;
-  padding: 20px;
+  gap: var(--ui-space-4);
+  padding: var(--ui-space-5);
   border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--line));
-  border-radius: var(--carte-rayon);
+  border-radius: var(--ui-radius-large);
   background:
     radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--primary) 13%, transparent), transparent 55%),
     var(--surface-2);
 }
 
 .intro h3 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--ui-space-2);
   color: var(--ink);
-  font-size: 17px;
+  font-size: var(--ui-text-heading);
 }
 
 .intro p,
 .intro li {
   color: var(--ink-doux);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
   line-height: 1.65;
 }
 
@@ -37,34 +37,34 @@
 
 .intro ul {
   display: grid;
-  gap: 7px;
+  gap: var(--ui-space-2);
   margin: 0;
-  padding-left: 19px;
+  padding-left: var(--ui-space-5);
 }
 
 .profil {
   align-self: start;
-  padding: 15px;
+  padding: var(--ui-space-4);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ui-radius-large);
   background: color-mix(in srgb, var(--surface) 72%, transparent);
 }
 
 .profil strong {
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: var(--ui-space-1);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
 }
 
 .profil p {
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 .acces {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .acces button {
@@ -74,91 +74,91 @@
 .grilleParcours {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .grilleScenarios {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .scenario {
   min-width: 0;
-  padding: 16px;
+  padding: var(--ui-space-4);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ui-radius-large);
   background: var(--surface-2);
 }
 
 .scenario h3 {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  margin: 0 0 11px;
+  gap: var(--ui-space-2);
+  margin: 0 0 var(--ui-space-3);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
 }
 
 .scenario h3 span {
   flex: none;
   color: var(--primary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 
 .scenario ol {
   display: grid;
-  gap: 8px;
+  gap: var(--ui-space-2);
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--ui-space-5);
   color: var(--ink-doux);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.6;
 }
 
 .etape {
   display: flex;
-  gap: 12px;
+  gap: var(--ui-space-3);
   min-width: 0;
-  padding: 15px;
+  padding: var(--ui-space-4);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ui-radius-large);
   background: var(--surface-2);
 }
 
 .numero {
   display: grid;
   place-items: center;
-  flex: 0 0 27px;
-  width: 27px;
-  height: 27px;
+  flex: 0 0 var(--ui-space-6);
+  width: var(--ui-space-6);
+  height: var(--ui-space-6);
   border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--line));
-  border-radius: 9px;
+  border-radius: var(--ui-radius);
   background: color-mix(in srgb, var(--primary) 12%, var(--surface));
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 650;
 }
 
 .etape h3 {
-  margin: 1px 0 5px;
+  margin: var(--ui-space-1) 0;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
 }
 
 .etape p {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.55;
 }
 
 .grilleRubriques {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .rubrique {
@@ -168,29 +168,29 @@
 
 .rubrique ul {
   display: grid;
-  gap: 8px;
+  gap: var(--ui-space-2);
   margin: 0;
-  padding-left: 19px;
+  padding-left: var(--ui-space-5);
   color: var(--ink-doux);
-  font-size: 12.5px;
+  font-size: var(--ui-text-label);
   line-height: 1.6;
 }
 
 .vigilance {
-  margin: 13px 0 0;
-  padding: 10px 12px;
+  margin: var(--ui-space-3) 0 0;
+  padding: var(--ui-space-2) var(--ui-space-3);
   border-left: 2px solid var(--warning);
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
   background: color-mix(in srgb, var(--warning) 8%, var(--surface));
   color: var(--ink-doux);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.55;
 }
 
 .raccourcis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 10px;
+  gap: var(--ui-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -199,26 +199,26 @@
 .raccourcis li {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--ui-space-2);
   color: var(--ink-doux);
-  font-size: 12.5px;
+  font-size: var(--ui-text-label);
   line-height: 1.55;
 }
 
 .raccourcis kbd {
   flex: none;
-  padding: 3px 7px;
+  padding: var(--ui-space-1) var(--ui-space-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   background: var(--surface-3);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 
 @media (max-width: 700px) {
   .intro {
     grid-template-columns: 1fr;
-    padding: 16px;
+    padding: var(--ui-space-4);
   }
 }

@@ -73,6 +73,7 @@ export type PropsPanneauSites = {
   filtresEspaces: FiltresEspaces;
   onFiltresEspaces: (patch: Partial<FiltresEspaces>) => void;
   erreurEspaces?: string;
+  onReessayerEspaces: () => void;
   busy: boolean;
   role: NiveauAdministration;
   chargement: boolean;
@@ -269,6 +270,7 @@ export function PanneauSites({
   filtresEspaces,
   onFiltresEspaces,
   erreurEspaces,
+  onReessayerEspaces,
   busy,
   role,
   chargement,
@@ -1285,18 +1287,32 @@ export function PanneauSites({
           )
         ) : (
           <div className={styles.vueEspaces}>
-            {erreurEspaces && <div className="notice warning">{erreurEspaces}</div>}
-            <ListeEspaces
-              suffixe="sites"
-              filtres={filtresEspaces}
-              onFiltres={onFiltresEspaces}
-              pagination={paginationEspaces}
-              lignes={espaces}
-              busy={busy}
-              peutGerer={peutGererClients}
-              onStatut={onStatutEspace}
-              confirmer={confirmer}
-            />
+            {erreurEspaces && (
+              <div className="notice error" role="alert">
+                <p>{erreurEspaces}</p>
+                <Bouton
+                  variante="secondary"
+                  type="button"
+                  desactive={busy || chargement}
+                  onClick={onReessayerEspaces}
+                >
+                  Réessayer les espaces
+                </Bouton>
+              </div>
+            )}
+            {(!erreurEspaces || espaces.length > 0) && (
+              <ListeEspaces
+                suffixe="sites"
+                filtres={filtresEspaces}
+                onFiltres={onFiltresEspaces}
+                pagination={paginationEspaces}
+                lignes={espaces}
+                busy={busy}
+                peutGerer={peutGererClients}
+                onStatut={onStatutEspace}
+                confirmer={confirmer}
+              />
+            )}
           </div>
         )}
 

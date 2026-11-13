@@ -206,13 +206,50 @@ export function AdminDashboard() {
   const boutonSectionsRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!feuilleSections) return;
-    function surTouche(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      setFeuilleSections(false);
-      boutonSectionsRef.current?.focus();
+    const fenetreMobile = window.matchMedia("(max-width: 900px)");
+    const navigation = boutonSectionsRef.current?.closest("aside");
+    if (!navigation) return;
+
+    const elementsFocusables = () => Array.from(
+      navigation.querySelectorAll<HTMLElement>(
+        'button:not(:disabled):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+
+    navigation.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+
+    function surTouche(evenement: KeyboardEvent) {
+      if (evenement.key === "Escape") {
+        evenement.preventDefault();
+        evenement.stopPropagation();
+        setFeuilleSections(false);
+        boutonSectionsRef.current?.focus();
+        return;
+      }
+      if (evenement.key !== "Tab") return;
+
+      const elements = elementsFocusables();
+      const premier = elements[0];
+      const dernier = elements.at(-1);
+      if (!premier || !dernier) return;
+      if (evenement.shiftKey && (document.activeElement === premier || !navigation?.contains(document.activeElement))) {
+        evenement.preventDefault();
+        dernier.focus();
+      } else if (!evenement.shiftKey && (document.activeElement === dernier || !navigation?.contains(document.activeElement))) {
+        evenement.preventDefault();
+        premier.focus();
+      }
     }
+    function surChangementFenetre(evenement: MediaQueryListEvent) {
+      if (!evenement.matches) setFeuilleSections(false);
+    }
+
     window.addEventListener("keydown", surTouche);
-    return () => window.removeEventListener("keydown", surTouche);
+    fenetreMobile.addEventListener("change", surChangementFenetre);
+    return () => {
+      window.removeEventListener("keydown", surTouche);
+      fenetreMobile.removeEventListener("change", surChangementFenetre);
+    };
   }, [feuilleSections]);
 
   const [theme, setTheme] = useState<"dark" | "light">(() => {
@@ -1584,10 +1621,19 @@ export function AdminDashboard() {
         <span style={{ width: `${progressionDefilement * 100}%` }} />
       </div>
       {feuilleSections ? (
-        <div className={styles.voileSections} aria-hidden="true" onClick={() => setFeuilleSections(false)} />
+        <div
+          className={styles.voileSections}
+          aria-hidden="true"
+          onClick={() => {
+            setFeuilleSections(false);
+            boutonSectionsRef.current?.focus();
+          }}
+        />
       ) : null}
       <aside
         className={styles.navigationConsole}
+        role={feuilleSections ? "dialog" : undefined}
+        aria-modal={feuilleSections || undefined}
         aria-label="Navigation principale du centre de contrôle"
         data-repliee={navigationRepliee ? "true" : undefined}
         data-sections-ouvertes={feuilleSections ? "true" : undefined}>
@@ -1649,7 +1695,7 @@ export function AdminDashboard() {
           />
         </div>
       </aside>
-      <div className={styles.zoneConsole}>
+      <div className={styles.zoneConsole} inert={feuilleSections}>
       {/*
         Le bandeau reste dans le flux normal : coller ensemble le titre, la
         recherche et les onglets masquait le debut du contenu en defilant.
@@ -1866,6 +1912,7 @@ export function AdminDashboard() {
             filtresEspaces={filtresEspaces}
             onFiltresEspaces={patcherEspaces}
             erreurEspaces={espaces.erreur}
+            onReessayerEspaces={() => void lire(["tenants"])}
             busy={busy || rafraichit}
             role={role}
             chargement={chargement}
@@ -1913,7 +1960,11 @@ export function AdminDashboard() {
                 "PATCH",
                 { kind: "tenant", id: espace.id, status: statut },
                 sectionsDe({ kind: "tenant" }),
-                statut === "suspended" ? `Espace « ${espace.name} » suspendu.` : `Espace « ${espace.name} » réactivé.`,
+                statut === "suspended"
+                  ? espace.status === "suspended"
+                    ? `Les liens publics de « ${espace.name} » sont sécurisés ; l’espace reste suspendu.`
+                    : `Espace « ${espace.name} » suspendu.`
+                  : `Espace « ${espace.name} » réactivé.`,
               )
             }
             confirmer={demander}

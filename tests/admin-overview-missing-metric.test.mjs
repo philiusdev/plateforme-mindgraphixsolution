@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { mesuresEtatPlateformeDisponibles } from "../components/admin/etat-mesures.ts";
@@ -26,4 +27,12 @@ test("les mesures invisibles selon le rôle ne rendent pas l’état indétermin
     true,
   );
   assert.equal(mesuresEtatPlateformeDisponibles(null, false, false), false);
+});
+
+test("l’accueil ne présente pas une indisponibilité de facturation comme une configuration absente", async () => {
+  const accueil = await readFile(new URL("../components/admin/accueil.tsx", import.meta.url), "utf8");
+
+  assert.match(accueil, /Données de facturation indisponibles\./);
+  assert.match(accueil, /Aucune priorité détectée dans les sections accessibles\./);
+  assert.doesNotMatch(accueil, /Facturation non configurée dans la base|facturation non configurée/);
 });

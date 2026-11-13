@@ -35,6 +35,7 @@ class ErreurSuppressionRessource extends Error {
     readonly fournisseur: "GitHub" | "Vercel",
     readonly operation: "dépôt" | "projet" | "déploiement",
     readonly status?: number,
+    readonly ressource?: string,
   ) {
     super(`${fournisseur} ${operation}${status ? ` HTTP ${status}` : " indisponible"}`);
   }
@@ -46,7 +47,7 @@ function messageEchecSuppression(error: unknown): string {
   }
   if (error.status === 401 || error.status === 403) {
     return error.fournisseur === "GitHub"
-      ? "GitHub refuse la suppression. Vérifiez que le compte connecté possède le dépôt et que son jeton a le droit Administration : écriture."
+      ? `GitHub refuse la suppression${error.ressource ? ` du dépôt « ${error.ressource} »` : ""}. Le compte connecté doit avoir un accès administrateur au dépôt et le jeton doit autoriser « Administration : écriture ». Corrigez la connexion GitHub puis relancez l’action.`
       : "Vercel refuse la suppression. Vérifiez que le compte connecté a accès au projet et à l’équipe associée.";
   }
   if (error.status === 429) {
@@ -157,7 +158,12 @@ async function supprimerDepotGitHub(
   );
   await response.body?.cancel();
   if (response.status !== 204 && response.status !== 404 && response.status !== 410) {
-    throw new ErreurSuppressionRessource("GitHub", "dépôt", response.status);
+    throw new ErreurSuppressionRessource(
+      "GitHub",
+      "dépôt",
+      response.status,
+      `${depot.owner}/${depot.repo}`,
+    );
   }
 }
 
@@ -382,6 +388,7 @@ export async function POST(request: Request) {
 
     let depotExiste = false;
     let projetExiste = false;
+    let depotTraite = false;
     let deploiements: string[] = [];
     try {
       if (depot && identifiantsGitHub) {
@@ -402,6 +409,10 @@ export async function POST(request: Request) {
           );
         }
       }
+      if (depotExiste && depot && identifiantsGitHub) {
+        await supprimerDepotGitHub(depot, identifiantsGitHub.token);
+        depotTraite = true;
+      }
       for (const deploiementId of deploiements) {
         await supprimerDeploiementVercel(
           deploiementId,
@@ -416,13 +427,13 @@ export async function POST(request: Request) {
           identifiantsVercel!.teamId,
         );
       }
-      if (depotExiste && depot && identifiantsGitHub) {
-        await supprimerDepotGitHub(depot, identifiantsGitHub.token);
-      }
     } catch (error) {
       console.error("[mgs-admin-suppression] Suppression du site incomplète.", error);
+      const avancement = depotTraite
+        ? " Le dépôt GitHub est déjà supprimé ou absent."
+        : "";
       return reponseErreur(
-        `${messageEchecSuppression(error)} Le site reste archivé.`,
+        `${messageEchecSuppression(error)}${avancement} Le site reste archivé.`,
         503,
       );
     }
@@ -630,7 +641,12 @@ export async function POST(request: Request) {
     );
   }
 
+  let nombreDepotsTraites = 0;
   try {
+    for (const entree of depotsExistants) {
+      await supprimerDepotGitHub(entree.depot, entree.identifiants.token);
+      nombreDepotsTraites += 1;
+    }
     for (const entree of deploiementsExistants) {
       await supprimerDeploiementVercel(
         entree.deployment_id,
@@ -645,13 +661,13 @@ export async function POST(request: Request) {
         entree.identifiants.teamId,
       );
     }
-    for (const entree of depotsExistants) {
-      await supprimerDepotGitHub(entree.depot, entree.identifiants.token);
-    }
   } catch (error) {
     console.error("[mgs-admin-suppression] Suppression externe incomplète.", error);
+    const avancement = nombreDepotsTraites
+      ? ` ${nombreDepotsTraites} dépôt(s) GitHub sont déjà supprimés ou absents.`
+      : "";
     return reponseErreur(
-      `${messageEchecSuppression(error)} Les sites restent archivés.`,
+      `${messageEchecSuppression(error)}${avancement} Les sites restent archivés.`,
       503,
     );
   }

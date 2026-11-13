@@ -67,3 +67,17 @@ test("la fiche site explique une adresse sans domaine et conserve le spinner d�
   assert.match(fiche, /Spinner taille=\{14\} libelle="Lecture des intégrations"/);
   assert.match(fiche, /supabase\?\.error && supabase\.configured/);
 });
+
+test("les échecs de lecture de la fiche et des intégrations utilisent l’état erreur", () => {
+  assert.match(fiche, /<p className="notice error" role="alert">\{erreur\}<\/p>/);
+  assert.match(fiche, /<div className="notice error" role="alert">[\s\S]*?\{erreurIntegrations\}/);
+  assert.match(fiche, /Réessayer les intégrations/);
+});
+
+test("la fiche site distingue un espace suspendu d’un site actif ou archivé", () => {
+  assert.match(fiche, /detail\?\.tenant\?\.status === "suspended"/);
+  assert.match(fiche, /"Espace suspendu"/);
+  assert.match(fiche, /"Espace client suspendu · protection de l’URL publique à vérifier"/);
+  assert.match(fiche, /<Badge ton=\{tonStatutVisuel\}>/);
+  assert.match(fiche, /detail\.tenant\?\.status === "suspended"\s*\?\s*"Suspendu"/);
+});

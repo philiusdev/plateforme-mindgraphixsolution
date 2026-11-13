@@ -54,3 +54,13 @@ test("le panneau resume les integrations dans des cartes et reste responsive", (
   assert.match(styles, /grid-template-columns: repeat\(auto-fit, minmax\(110px, 1fr\)\)/);
   assert.match(styles, /@media \(max-width: 700px\)/);
 });
+
+test("les KPI de développement ne transforment pas le chargement ou une panne fournisseur en zéro", () => {
+  assert.match(panel, /const donneesCourantes = cleDernieresDonnees === cleRequete/);
+  assert.match(
+    panel,
+    /valeur=\{nombre\(donneesCourantes && erreursVercel\.length === 0 \? resume\.deployments\.length : null\)\}/,
+  );
+  assert.match(panel, /resume\.supabase\.tickets \+ resume\.supabase\.demandes\s*: null/);
+  assert.match(panel, /états GitHub indisponibles/);
+});

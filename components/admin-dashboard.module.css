@@ -59,12 +59,12 @@
   top: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--espace-2);
   grid-column: 1;
   min-width: 0;
   height: 100dvh;
   overflow: hidden;
-  padding: 18px 12px 12px;
+  padding: var(--espace-4) var(--espace-3) var(--espace-3);
   border-right: 1px solid var(--line);
   background: var(--surface);
 }
@@ -75,7 +75,7 @@
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
-  gap: 8px;
+  gap: var(--espace-2);
   min-height: 0;
   overflow-y: auto;
   padding-right: 2px;
@@ -85,9 +85,9 @@
 .marqueConsole {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: var(--espace-3);
   min-width: 0;
-  padding: 2px 8px 16px;
+  padding: var(--espace-1) var(--espace-2) var(--espace-4);
 }
 
 .logoConsole {
@@ -101,7 +101,7 @@
 
 .marqueConsole > div {
   display: grid;
-  gap: 1px;
+  gap: var(--espace-1);
   min-width: 0;
 }
 
@@ -117,7 +117,7 @@
 
 .marqueConsole span {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -151,7 +151,7 @@
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: var(--espace-1);
   justify-self: end;
   min-width: 0;
   margin-left: auto;
@@ -159,7 +159,7 @@
 
 .etatAction {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -196,11 +196,11 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  gap: 18px;
+  gap: var(--espace-4);
   height: 60px;
   min-height: 60px;
   flex: 0 0 60px;
-  padding: 0 28px;
+  padding: 0 var(--espace-5);
 }
 
 .topbarFilAriane {
@@ -226,31 +226,31 @@
   display: grid;
   align-content: start;
   flex: 1 1 auto;
-  gap: 18px;
+  gap: var(--espace-4);
   min-width: 0;
-  padding: 22px 28px 34px;
+  padding: var(--espace-5) var(--espace-5) var(--espace-6);
 }
 
 /* Un ecran d'onglet respire comme une page, pas comme une carte dans une
    carte : le panneau racine n'ajoute ni fond ni filet. */
 .zoneConsole :global(.panneau .panel-contenu) {
-  gap: 18px;
+  gap: var(--espace-4);
 }
 
 .groupeOnglets {
   display: grid;
-  gap: 4px;
+  gap: var(--espace-1);
   min-width: 0;
 }
 
 .groupeOnglets + .groupeOnglets {
-  margin-top: 16px;
+  margin-top: var(--espace-4);
 }
 
 .navigationConsole :global(.tabs) {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--espace-1);
   overflow: visible;
   padding: 0;
   border-bottom: none;
@@ -261,14 +261,14 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: var(--espace-2);
   width: 100%;
   min-height: 34px;
-  padding: 7px 10px;
+  padding: var(--espace-2) var(--espace-3);
   border: 1px solid transparent;
   border-radius: var(--rayon);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
   text-align: left;
@@ -284,7 +284,7 @@
 
 .navigationConsole :global(.tabs button:focus-visible),
 .boutonSections:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -306,9 +306,9 @@
 }
 
 .libelleGroupeOnglets {
-  padding: 12px 10px 4px;
+  padding: var(--espace-3) var(--espace-2) var(--espace-1);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -319,9 +319,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px 18px;
+  gap: var(--espace-3) var(--espace-4);
   min-height: 42px;
-  padding: 6px 28px 8px;
+  padding: var(--espace-2) var(--espace-5);
   border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
 }
 
@@ -331,13 +331,13 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--espace-2);
   min-width: 0;
 }
 
 .cadence {
   min-height: 34px;
-  padding: 0 26px 0 10px;
+  padding: 0 var(--espace-5) 0 var(--espace-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
@@ -347,7 +347,7 @@
 
 .barreOutils :global(.button-secondary) {
   min-height: 32px;
-  padding-inline: 10px;
+  padding-inline: var(--espace-3);
   font-size: 12px;
 }
 
@@ -417,7 +417,7 @@
 }
 
 .champ > select:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -474,7 +474,7 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 6%, var(--surface-2)), var(--surface-2));
   color: var(--ink);
 }
-.plusActions > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.plusActions > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Le menu se deplie dans la cellule, en flux normal : `.table-wrap` a un
  * `overflow: auto`, un menu en `position: absolute` y serait coupe. */
@@ -583,7 +583,7 @@
 
 .ticketAssignment input:focus-visible,
 .ticketAssignment select:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -858,7 +858,7 @@
 
 .formulaireEdition input:focus-visible {
   border-color: var(--primary);
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -875,16 +875,16 @@
     height: auto;
     min-height: 60px;
     flex-basis: auto;
-    gap: 14px;
-    padding-inline: 20px;
+    gap: var(--espace-4);
+    padding-inline: var(--espace-4);
   }
 
   .barreOutils {
-    padding-inline: 20px;
+    padding-inline: var(--espace-4);
   }
 
   .contenuConsole {
-    padding-inline: 20px;
+    padding-inline: var(--espace-4);
   }
 
   .topbarRecherche {
@@ -901,7 +901,7 @@
     height: auto;
     max-height: none;
     overflow: visible;
-    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    padding: var(--espace-2) var(--espace-3) calc(var(--espace-2) + env(safe-area-inset-bottom));
     border: 0;
     border-top: 1px solid var(--line-fort);
     border-radius: 0;
@@ -970,9 +970,9 @@
   .topbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 12px;
+    gap: var(--espace-2) var(--espace-3);
     min-height: 0;
-    padding: 8px 12px;
+    padding: var(--espace-2) var(--espace-3);
   }
 
   /* Sur tablette, la recherche reste sur la ligne du titre : elle y a la
@@ -986,11 +986,11 @@
   }
 
   .barreOutils {
-    padding-inline: 14px;
+    padding-inline: var(--espace-4);
   }
 
   .contenuConsole {
-    padding: 14px 14px 24px;
+    padding: var(--espace-4) var(--espace-4) var(--espace-5);
   }
 
 }
@@ -1010,25 +1010,25 @@
   .actionsOutils {
     width: 100%;
     justify-content: flex-start;
-    gap: 4px;
+    gap: var(--espace-1);
     flex-wrap: nowrap;
   }
 
   .barreOutils {
-    gap: 4px 12px;
-    padding: 4px 12px 6px;
+    gap: var(--espace-1) var(--espace-3);
+    padding: var(--espace-1) var(--espace-3) var(--espace-2);
   }
 
   .barreOutils :global(.button-secondary) {
-    min-height: 30px;
-    padding-inline: 8px;
-    font-size: 11.5px;
+    min-height: var(--cible-tactile);
+    padding-inline: var(--espace-2);
+    font-size: 12px;
   }
 
   .cadence {
-    min-height: 30px;
-    padding: 0 22px 0 8px;
-    font-size: 11.5px;
+    min-height: var(--cible-tactile);
+    padding: 0 var(--espace-5) 0 var(--espace-2);
+    font-size: 12px;
   }
 
   /* La bascule garde sa largeur : etiree sur toute la ligne, elle se lisait
@@ -1039,8 +1039,8 @@
   }
 
   .contenuConsole {
-    gap: 12px;
-    padding: 12px 12px 20px;
+    gap: var(--espace-3);
+    padding: var(--espace-3) var(--espace-3) var(--espace-5);
   }
 }
 
@@ -1494,7 +1494,7 @@
 }
 
 .assistantCode > textarea:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -1520,7 +1520,7 @@
 
 .editeurDepot > textarea:focus-visible,
 .editeurDepot > input:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -1577,7 +1577,7 @@
 
 .formulairePullRequest input:focus-visible,
 .formulairePullRequest textarea:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -1602,7 +1602,7 @@
 
 .champBranche select:focus-visible,
 .champBranche input[type="search"]:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -1806,7 +1806,7 @@
 
   .navigationConsole[data-repliee="true"] {
     align-items: center;
-    padding-inline: 8px;
+    padding-inline: var(--espace-2);
   }
 
   .navigationConsole[data-repliee="true"] .marqueConsole {
@@ -1848,7 +1848,7 @@
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: var(--espace-2);
   }
 
   .navigationScroll {
@@ -1862,8 +1862,8 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: var(--cible-tactile);
+    height: var(--cible-tactile);
     padding: 0;
     border: 1px solid var(--line-fort);
     border-radius: var(--rayon);
@@ -1888,7 +1888,7 @@
   }
 
   .boutonSections:focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -1916,10 +1916,10 @@
   .navigationConsole[data-sections-ouvertes="true"] {
     flex-direction: column-reverse;
     align-items: stretch;
-    gap: 10px;
+    gap: var(--espace-3);
     max-height: min(80dvh, 680px);
-    padding-top: 14px;
-    border-radius: 16px 16px 0 0;
+    padding-top: var(--espace-4);
+    border-radius: var(--rayon) var(--rayon) 0 0;
   }
 
   .navigationConsole[data-sections-ouvertes="true"] .boutonSections {
@@ -1934,7 +1934,7 @@
 
   .navigationConsole[data-sections-ouvertes="true"] :global(.tabs) {
     flex-direction: column;
-    gap: 12px;
+    gap: var(--espace-3);
     overflow-x: visible;
     scroll-snap-type: none;
   }
@@ -1942,14 +1942,14 @@
   .navigationConsole[data-sections-ouvertes="true"] .groupeOnglets {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 4px;
+    gap: var(--espace-1);
     min-width: 0;
   }
 
   .navigationConsole[data-sections-ouvertes="true"] .libelleGroupeOnglets {
     display: block;
     grid-column: 1 / -1;
-    padding: 0 4px 2px;
+    padding: 0 var(--espace-1) var(--espace-1);
   }
 
   .navigationConsole[data-sections-ouvertes="true"] :global(.tabs button) {

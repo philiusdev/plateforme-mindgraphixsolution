@@ -1,16 +1,13 @@
-/* Sante de la plateforme.
- *
- * Le panneau reprend le rythme des panneaux de la console — surface, filet,
- * rayon large, 18 px de padding — et les pastilles reprennent les tons
- * `success`, `warning` et `danger` du theme. Aucune couleur n'est ecrite ici. */
+/* Santé de la plateforme : surfaces, espacements et statuts utilisent les
+   tokens partagés de la console. */
 
 .panneau {
   display: grid;
-  gap: var(--espace-4);
-  margin-top: var(--espace-2);
-  padding: var(--espace-5);
+  gap: var(--ui-space-4);
+  margin-top: var(--ui-space-2);
+  padding: var(--ui-space-5);
   border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
+  border-radius: var(--ui-radius-large);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
   transition: border-color var(--transition) var(--ease);
@@ -22,12 +19,15 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px 16px;
+  gap: var(--ui-space-3) var(--ui-space-4);
 }
 
 .entete h3 {
   margin: 0;
-  font: 600 20px / 1.2 var(--font-sans);
+  color: var(--ink);
+  font-size: var(--ui-text-section-heading);
+  font-weight: 600;
+  line-height: 1.2;
   letter-spacing: -0.035em;
 }
 
@@ -35,12 +35,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--ui-space-2);
 }
 
 .horodatage {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -48,8 +48,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--espace-3);
-  padding: var(--espace-3);
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 78%, var(--carte)), var(--surface-2));
@@ -58,10 +58,10 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  padding: var(--ui-space-1) var(--ui-space-2);
   border: 1px solid transparent;
   border-radius: var(--puce);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -89,19 +89,19 @@
   flex: 1 1 260px;
   margin: 0;
   color: var(--ink-doux);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
   line-height: 1.55;
 }
 
 .duree {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-variant-numeric: tabular-nums;
 }
 
 .controles {
   display: grid;
-  gap: 8px;
+  gap: var(--ui-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -111,11 +111,11 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--espace-3);
+  gap: var(--ui-space-3);
   min-width: 0;
-  padding: var(--espace-3);
+  padding: var(--ui-space-3);
   border: 1px solid var(--line);
-  border-radius: var(--carte-rayon);
+  border-radius: var(--ui-radius-large);
   background: var(--carte);
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
@@ -125,8 +125,8 @@
 }
 
 .pastille {
-  width: 8px;
-  height: 8px;
+  width: var(--ui-space-2);
+  height: var(--ui-space-2);
   border-radius: 50%;
   background: var(--muted);
 }
@@ -149,29 +149,29 @@
 
 .controleCorps {
   display: grid;
-  gap: 2px;
+  gap: var(--ui-space-1);
   min-width: 0;
 }
 
 .controleCorps strong {
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
   overflow-wrap: anywhere;
 }
 
 .detail {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   overflow-wrap: anywhere;
 }
 
 .etat {
-  padding: 4px 8px;
+  padding: var(--ui-space-1) var(--ui-space-2);
   border: 1px solid var(--line);
   border-radius: var(--puce);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -179,17 +179,17 @@
 .mesures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-  gap: 8px;
+  gap: var(--ui-space-2);
   margin: 0;
 }
 
 .mesures > div {
   display: grid;
-  gap: 2px;
+  gap: var(--ui-space-1);
   min-width: 0;
-  padding: var(--espace-3);
+  padding: var(--ui-space-3);
   border: 1px solid var(--line);
-  border-radius: var(--carte-rayon);
+  border-radius: var(--ui-radius-large);
   background: var(--carte);
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
@@ -197,11 +197,11 @@
 
 .mesures > button {
   display: grid;
-  gap: 2px;
-  min-height: var(--cible-tactile);
-  padding: var(--espace-3);
+  gap: var(--ui-space-1);
+  min-height: var(--ui-target);
+  padding: var(--ui-space-3);
   border: 1px solid var(--line);
-  border-radius: var(--carte-rayon);
+  border-radius: var(--ui-radius-large);
   background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 52%, var(--carte)), var(--carte));
   color: inherit;
   text-align: left;
@@ -217,29 +217,29 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), var(--surface-2));
 }
 .mesures > button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 
 .filtres {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 10px;
+  gap: var(--ui-space-2);
 }
 
 .filtres label {
   display: grid;
-  gap: 5px;
+  gap: var(--ui-space-1);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
 }
 
 .filtres input,
 .filtres select {
   width: 100%;
-  min-height: var(--cible-tactile);
-  padding: 8px 10px;
+  min-height: var(--ui-target);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
@@ -249,14 +249,17 @@
 
 .filtres input:focus-visible,
 .filtres select:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 
 .lienSite {
+  display: inline-flex;
+  align-items: center;
   width: fit-content;
+  min-height: var(--ui-target);
   color: var(--primary);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 650;
   text-decoration: none;
 }
@@ -264,15 +267,15 @@
 
 .actionSite {
   width: fit-content;
-  margin-top: 4px;
-  min-height: var(--cible-tactile);
-  padding: 8px 12px;
+  margin-top: var(--ui-space-1);
+  min-height: var(--ui-target);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 650;
   cursor: pointer;
 }
@@ -281,8 +284,8 @@
   color: var(--primary);
 }
 .actionSite:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 .actionSite:disabled {
   cursor: wait;
@@ -291,7 +294,7 @@
 
 .mesures span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -299,7 +302,7 @@
 
 .mesures strong {
   color: var(--primary);
-  font-size: 18px;
+  font-size: var(--ui-text-section-heading);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -307,7 +310,7 @@
 .activite {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 .erreur {
@@ -315,19 +318,19 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--espace-3);
+  gap: var(--ui-space-3);
   margin: 0;
-  padding: var(--espace-3);
+  padding: var(--ui-space-3);
   border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
-  border-radius: var(--rayon);
+  border-radius: var(--ui-radius);
   background: color-mix(in srgb, var(--danger) 12%, var(--surface));
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
 }
 
 .erreur > div {
   display: grid;
-  gap: 3px;
+  gap: var(--ui-space-1);
   min-width: 0;
 }
 
@@ -345,23 +348,23 @@
 
 .erreur span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 .chargement {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 @media (max-width: 520px) {
   .panneau {
-    padding: var(--espace-4);
+    padding: var(--ui-space-4);
   }
 
   .controle {
     grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--espace-2);
+    gap: var(--ui-space-2);
   }
 
   .etat {

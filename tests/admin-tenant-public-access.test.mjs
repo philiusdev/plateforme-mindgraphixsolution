@@ -4,6 +4,7 @@ import test from "node:test";
 import { appliquerParLots } from "../lib/parallele-borne.ts";
 
 const route = await readFile(new URL("../app/api/admin/route.ts", import.meta.url), "utf8");
+const dashboard = await readFile(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 const suspension = await readFile(new URL("../lib/tenant-public-access.ts", import.meta.url), "utf8");
 const vercel = await readFile(new URL("../lib/vercel-protection.ts", import.meta.url), "utf8");
 const parallel = await readFile(new URL("../lib/parallele-borne.ts", import.meta.url), "utf8");
@@ -92,4 +93,8 @@ test("un site archivé reste protégé pendant la suspension de son espace", () 
   assert.match(interfaceEspaces, /Sécuriser les liens/);
   assert.match(suspension, /Cliquez d’abord sur « Sécuriser les liens »/);
   assert.match(suspension, /statutAvant === statut && statut === "active"/);
+});
+
+test("sécuriser les liens ne confirme pas à tort une nouvelle suspension", () => {
+  assert.match(dashboard, /espace\.status === "suspended"[\s\S]*?Les liens publics de « \$\{espace\.name\} » sont sécurisés ; l’espace reste suspendu/);
 });

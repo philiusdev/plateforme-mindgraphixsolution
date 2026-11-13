@@ -7,8 +7,8 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--ui-space-6);
+  height: var(--ui-space-6);
   padding: 0;
   border: 0;
   border-radius: var(--rayon);
@@ -23,8 +23,8 @@
 }
 
 .bouton svg {
-  width: 17px;
-  height: 17px;
+  width: var(--ui-space-4);
+  height: var(--ui-space-4);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -51,25 +51,25 @@
 .boutonIcone:focus-visible,
 .lienExterne:focus-visible,
 .boutonLu:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 
 /* Le compteur est rouge seulement quand une alerte critique attend : un
    compteur toujours rouge finit par ne plus rien dire. */
 .compteur {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: var(--ui-space-1);
+  right: var(--ui-space-1);
   display: inline-grid;
-  min-width: 17px;
-  height: 17px;
+  min-width: var(--ui-space-4);
+  height: var(--ui-space-4);
   place-items: center;
-  padding-inline: 4px;
-  border-radius: 999px;
+  padding-inline: var(--ui-space-1);
+  border-radius: var(--puce);
   background: var(--warning);
   color: var(--sur-danger);
-  font-size: 10px;
+  font-size: var(--ui-text-small);
   font-weight: 700;
   line-height: 1;
 }
@@ -81,7 +81,7 @@
 /* Le panneau est ancre sous la cloche : c'est un menu, pas un ecran. */
 .panneau {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + var(--ui-space-2));
   right: 0;
   z-index: 60;
   display: grid;
@@ -121,23 +121,23 @@
 }
 
 .entetePanneau strong {
-  font-size: 13px;
+  font-size: var(--ui-text-label);
 }
 
 .actionsEntete {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ui-space-2);
 }
 
 .lienAction {
   justify-self: start;
-  min-height: 28px;
+  min-height: var(--ui-target);
   padding: 0;
   border: 0;
   background: none;
   color: var(--primary);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 700;
   text-align: left;
 }
@@ -157,8 +157,8 @@
 .boutonIcone {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--ui-space-6);
+  height: var(--ui-space-6);
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--rayon);
@@ -177,8 +177,8 @@
 .boutonLu svg,
 .icone svg,
 .vide svg {
-  width: 15px;
-  height: 15px;
+  width: var(--ui-space-4);
+  height: var(--ui-space-4);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -196,27 +196,27 @@
 }
 
 .preferences legend {
-  padding: 0 5px;
+  padding: 0 var(--ui-space-1);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 700;
 }
 
 .optionsPreferences {
   display: grid;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .optionPreference {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.4;
   cursor: pointer;
   transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease);
@@ -234,18 +234,18 @@
 
 .optionPreference input {
   flex: 0 0 auto;
-  margin: 2px 0 0;
+  margin: var(--ui-space-1) 0 0;
   accent-color: var(--primary);
 }
 
 .optionPreference input:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 
 .optionTexte {
   display: grid;
-  gap: 2px;
+  gap: var(--ui-space-1);
   min-width: 0;
 }
 
@@ -255,7 +255,7 @@
 
 .optionTexte small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 400;
 }
 
@@ -263,37 +263,37 @@
 .bureau p {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   line-height: 1.5;
 }
 
 .actionsPreferences {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .confirmationPreferences {
   margin: 0;
   color: var(--success, var(--primary));
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 
 .bureau {
   display: grid;
-  gap: 2px;
+  gap: var(--ui-space-1);
   padding-top: var(--ui-space-2);
   border-top: 1px solid var(--line);
 }
 
 .avertissement {
   margin: 0;
-  padding: 7px 10px;
+  padding: var(--ui-space-2) var(--ui-space-3);
   border-left: 2px solid var(--warning);
   border-radius: var(--rayon);
   background: color-mix(in srgb, var(--warning) 9%, transparent);
   color: var(--ink-doux);
-  font-size: 11.5px;
+  font-size: var(--ui-text-small);
   line-height: 1.5;
 }
 
@@ -304,38 +304,38 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: var(--ui-space-2) var(--ui-space-3);
 }
 
 .filtre {
   min-width: 0;
   max-width: 100%;
-  min-height: 28px;
-  padding: 2px 6px;
+  min-height: var(--ui-target);
+  padding: var(--ui-space-1) var(--ui-space-2);
   border: 1px solid var(--line-fort);
-  border-radius: 6px;
+  border-radius: var(--ui-radius);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 .filtre:focus-visible,
 .basculeNonLues input:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 
 .basculeNonLues {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 4px 8px;
+  gap: var(--ui-space-2);
+  min-height: var(--ui-target);
+  padding: 0 var(--ui-space-2);
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--puce);
   color: var(--ink-doux);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
   transition: all var(--transition) var(--ease);
 }
@@ -359,10 +359,10 @@
 .titreGroupe {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 2px;
+  gap: var(--ui-space-2);
+  margin: 0 0 var(--ui-space-1);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--ui-text-small);
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -376,7 +376,7 @@
 
 .liste {
   display: grid;
-  gap: 2px;
+  gap: var(--ui-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -387,18 +387,18 @@
 .alerte {
   position: relative;
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: var(--ui-space-6) minmax(0, 1fr) auto;
   align-items: start;
-  gap: 10px;
-  padding: 9px 8px 9px 10px;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-2) var(--ui-space-2) var(--ui-space-3);
   border-radius: var(--rayon);
 }
 
 .alerte::before {
   content: "";
   position: absolute;
-  top: 9px;
-  bottom: 9px;
+  top: var(--ui-space-2);
+  bottom: var(--ui-space-2);
   left: 0;
   width: 2px;
   border-radius: 2px;
@@ -428,10 +428,10 @@
 .icone {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--ui-space-6);
+  height: var(--ui-space-6);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--ui-radius);
   background: var(--surface-2);
   color: var(--info);
 }
@@ -450,7 +450,7 @@
 
 .ligne {
   display: grid;
-  gap: 3px;
+  gap: var(--ui-space-1);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -473,7 +473,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .ligne:hover .titre {
@@ -483,20 +483,20 @@
 .titre {
   min-width: 0;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--ui-text-label);
   font-weight: 650;
 }
 
 .quand {
   flex: none;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   white-space: nowrap;
 }
 
 .detail {
   color: var(--ink-doux);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -506,11 +506,11 @@
   z-index: 1;
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: var(--ui-space-6);
+  height: var(--ui-space-6);
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--puce);
   background: var(--carte);
   color: var(--muted);
 }
@@ -520,12 +520,12 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ui-space-2);
 }
 
 .lienExterne {
   color: var(--primary-vif);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
@@ -545,11 +545,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--ui-space-2);
   margin: 0;
   padding: var(--ui-space-3) 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   text-align: center;
 }
 
@@ -564,9 +564,33 @@
   .panneau {
     position: fixed;
     top: 127px;
-    right: 12px;
-    left: 12px;
+    right: var(--ui-space-3);
+    left: var(--ui-space-3);
     width: auto;
     max-height: calc(100dvh - 220px);
+  }
+
+  .bouton {
+    width: var(--ui-target);
+    height: var(--ui-target);
+  }
+
+  .boutonIcone,
+  .boutonLu {
+    width: var(--ui-target);
+    height: var(--ui-target);
+  }
+
+  .lienExterne,
+  .actionsPreferences button {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ui-target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sonne {
+    animation: none;
   }
 }

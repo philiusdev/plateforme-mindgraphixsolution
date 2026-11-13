@@ -26,6 +26,7 @@ const affichage = readFileSync(new URL("../components/admin/affichage.tsx", impo
 const boundary = readFileSync(new URL("../components/admin/onglet-error-boundary.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
+const stylesSites = readFileSync(new URL("../components/admin/panneau-sites.module.css", import.meta.url), "utf8");
 const cockpitDesign = readFileSync(new URL("../app/cockpit-design.css", import.meta.url), "utf8");
 
 test("archiver puis restaurer conserve une transition reversible et idempotente", () => {
@@ -113,6 +114,35 @@ test("un site archive peut être supprimé sans supprimer les autres projets du 
   assert.match(panneauSites, /Supprimer le site définitivement/);
   assert.match(panneauSites, /onSupprimerSite\(site, site\.name\)/);
   assert.match(ficheSite, /onSupprimerSite\(site, site\.name\)/);
+});
+
+test("les dépôts GitHub sont supprimés avant Vercel et le refus nomme le dépôt", () => {
+  const debutSite = routeSuppression.indexOf('if (corps.data.portee === "site")');
+  const finSite = routeSuppression.indexOf("\n  if (cible.archived_at === null)", debutSite);
+  const fluxSite = routeSuppression.slice(debutSite, finSite);
+  assert.ok(
+    fluxSite.indexOf("await supprimerDepotGitHub") < fluxSite.indexOf("await supprimerDeploiementVercel"),
+  );
+
+  const debutClient = routeSuppression.indexOf("const depotsExistants:");
+  const finClient = routeSuppression.indexOf("const { error: erreurSuppression }", debutClient);
+  const fluxClient = routeSuppression.slice(debutClient, finClient);
+  assert.ok(
+    fluxClient.indexOf("for (const entree of depotsExistants)") <
+      fluxClient.indexOf("for (const entree of deploiementsExistants)"),
+  );
+
+  assert.match(routeSuppression, /error\.ressource/);
+  assert.match(routeSuppression, /Administration : écriture/);
+});
+
+test("les commandes de Sites ont des cibles tactiles adaptées sur mobile", () => {
+  const debutMobile = stylesSites.indexOf("@media (max-width: 620px)");
+  assert.notEqual(debutMobile, -1);
+  const stylesMobiles = stylesSites.slice(debutMobile);
+
+  assert.match(stylesMobiles, /\.boutonPrimaire,[\s\S]*?\.champInput\s*\{\s*min-height: var\(--cible-tactile\);/);
+  assert.match(stylesMobiles, /\.boutonIcone\s*\{\s*min-width: var\(--cible-tactile\);/);
 });
 
 test("le centre affiche l’état du déploiement Vercel et la date du dernier événement", () => {

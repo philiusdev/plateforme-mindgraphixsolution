@@ -388,9 +388,18 @@ test("la zone de code a une hauteur contrainte pour activer le defilement intern
   assert.match(editeurStyles, /\.zoneEditeur\s*\{[^}]*min-height:\s*0/s);
   assert.match(editeurStyles, /\.codeMirror\s*\{[^}]*height:\s*100%[^}]*min-height:\s*0[^}]*overflow:\s*hidden/s);
   assert.match(editeurStyles, /\.zoneEditeur :global\(\.cm-scroller\)\s*\{[^}]*overflow:\s*auto/s);
-  assert.match(editeurStyles, /\.voile\s*\{[^}]*background:\s*rgba\(5,\s*5,\s*7,\s*0\.94\)/s);
-  assert.match(editeurStyles, /\.boite\[data-theme="dark"\] \.zoneEditeur :global\(\.cm-content\)\s*\{\s*background:\s*#191a1d/s);
-  assert.match(editeurStyles, /\.boite\[data-theme="light"\] \.zoneEditeur :global\(\.cm-content\)\s*\{\s*background:\s*#efeee9/s);
+  assert.match(editeurStyles, /\.voile\s*\{[^}]*background:\s*var\(--voile\)/s);
+  assert.match(editeurStyles, /\.zoneEditeur :global\(\.cm-editor\)\s*\{[^}]*background:\s*var\(--surface\)[^}]*color:\s*var\(--ink\)/s);
+  assert.match(editeurStyles, /\.zoneEditeur :global\(\.cm-scroller\),\s*\.zoneEditeur :global\(\.cm-content\)\s*\{\s*background:\s*var\(--surface\)/s);
+  assert.doesNotMatch(editeurStyles, /#[\da-f]{3,8}\b|rgba?\(/i);
+});
+
+test("les commandes de l'editeur ont des cibles tactiles de 44px sur mobile", () => {
+  const debutMobile = editeurStyles.indexOf("@media (max-width: 900px)");
+  assert.notEqual(debutMobile, -1);
+  const stylesMobiles = editeurStyles.slice(debutMobile);
+  assert.match(stylesMobiles, /\.boite :is\(button, input, select\)\s*\{\s*min-height: var\(--cible-tactile\);/);
+  assert.match(stylesMobiles, /\.boite button\s*\{\s*min-width: var\(--cible-tactile\);/);
 });
 
 test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {

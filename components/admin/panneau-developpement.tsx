@@ -324,6 +324,7 @@ export function PanneauDeveloppement({
   }, [charger, page, rechercheAppliquee, revision, taillePage]);
 
   const cleRequete = `${page}:${taillePage}:${rechercheAppliquee}`;
+  const donneesCourantes = cleDernieresDonnees === cleRequete;
   const resume = useMemo(() => resumeDeveloppement(rows), [rows]);
   const detailRow = useMemo(
     () => rows.find((row) => row.site.id === detailId) ?? null,
@@ -437,29 +438,49 @@ export function PanneauDeveloppement({
           icone="sites"
           ton="bleu"
           libelle="Sites suivis"
-          valeur={nombre(pagination.total)}
-          note={`Page ${pagination.page} sur ${pagination.pages}`}
+          valeur={nombre(donneesCourantes ? pagination.total : null)}
+          note={donneesCourantes
+            ? `Page ${pagination.page} sur ${pagination.pages}`
+            : error ? "lecture indisponible" : "lecture en cours"}
         />
         <KpiConsole
           icone="agence"
           ton="vert"
           libelle="Dépôts liés (page)"
-          valeur={nombre(resume.repositories.length)}
-          note={`${compter(resume.pullRequests.length, "pull request ouverte", "pull requests ouvertes")} sur cette page`}
+          valeur={nombre(donneesCourantes ? resume.repositories.length : null)}
+          note={!donneesCourantes
+            ? error ? "lecture indisponible" : "lecture en cours"
+            : erreursGitHub.length > 0
+              ? compter(erreursGitHub.length, "état GitHub indisponible", "états GitHub indisponibles")
+              : `${compter(resume.pullRequests.length, "pull request ouverte", "pull requests ouvertes")} sur cette page`}
         />
         <KpiConsole
           icone="eclair"
-          ton={resume.echecs > 0 ? "orange" : "vert"}
+          ton={!donneesCourantes || erreursVercel.length > 0
+            ? "neutre"
+            : resume.echecs > 0 ? "orange" : "vert"}
           libelle="Déploiements récents (page)"
-          valeur={nombre(resume.deployments.length)}
-          note={resume.echecs > 0 ? `${compter(resume.echecs, "échec", "échecs")} à examiner` : "aucun échec récent"}
+          valeur={nombre(donneesCourantes && erreursVercel.length === 0 ? resume.deployments.length : null)}
+          note={!donneesCourantes
+            ? error ? "lecture indisponible" : "lecture en cours"
+            : erreursVercel.length > 0
+              ? compter(erreursVercel.length, "site sans état Vercel lisible", "sites sans état Vercel lisible")
+              : resume.echecs > 0
+                ? `${compter(resume.echecs, "échec", "échecs")} à examiner`
+                : "aucun échec récent"}
         />
         <KpiConsole
           icone="journal"
-          ton="orange"
+          ton={!donneesCourantes || erreursSupabase.length > 0 ? "neutre" : "orange"}
           libelle="Données Supabase (page)"
-          valeur={nombre(resume.supabase.tickets + resume.supabase.demandes)}
-          note={`${compter(resume.supabase.tickets, "ticket", "tickets")} · ${compter(resume.supabase.demandes, "demande", "demandes")}`}
+          valeur={nombre(donneesCourantes && erreursSupabase.length === 0
+            ? resume.supabase.tickets + resume.supabase.demandes
+            : null)}
+          note={!donneesCourantes
+            ? error ? "lecture indisponible" : "lecture en cours"
+            : erreursSupabase.length > 0
+              ? compter(erreursSupabase.length, "site sans compteurs lisibles", "sites sans compteurs lisibles")
+              : `${compter(resume.supabase.tickets, "ticket", "tickets")} · ${compter(resume.supabase.demandes, "demande", "demandes")}`}
         />
       </GrilleKpi>
 

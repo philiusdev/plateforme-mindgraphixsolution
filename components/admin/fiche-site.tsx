@@ -208,14 +208,33 @@ export function FicheSite({
       : detail.url || detail.development?.vercel_project_id
         ? "Ancienne archive · accès public à vérifier"
         : "Désactivé · aucun déploiement public relié"
-    : "Actif";
+    : detail?.tenant?.status === "suspended"
+      ? "Espace client suspendu · protection de l’URL publique à vérifier"
+      : detail?.tenant?.status === "active"
+        ? "Actif"
+        : "État de l’espace client inconnu · accès public à vérifier";
   const statutVisuel = detail?.archived_at
     ? "Archivé"
-    : detail?.health.reachable === false
-      ? "Injoignable"
-      : detail?.health.reachable === true
-        ? "En ligne"
-        : "Actif";
+    : detail?.tenant?.status === "suspended"
+      ? "Espace suspendu"
+      : detail?.tenant?.status !== "active"
+        ? "État inconnu"
+        : detail.health.reachable === false
+          ? "Injoignable"
+          : detail.health.reachable === true
+            ? "En ligne"
+            : "Actif";
+  const tonStatutVisuel = detail?.archived_at
+    ? "neutre"
+    : detail?.tenant?.status === "suspended"
+      ? "orange"
+      : detail?.tenant?.status !== "active"
+        ? "neutre"
+        : detail.health.reachable === false
+          ? "rouge"
+          : detail.health.reachable === true
+            ? "vert"
+            : "neutre";
   const depotGitHub = integrationsDuSite?.github.repository ?? null;
   const derniersDeploiements = integrationsDuSite?.vercel.deployments?.slice(0, 3) ?? [];
   const dernierDeploiementVercel = derniersDeploiements[0] ?? null;
@@ -244,7 +263,7 @@ export function FicheSite({
         {chargement && <Squelette lignes={3} />}
         {erreur && (
           <div>
-            <p className="notice warning" role="alert">{erreur}</p>
+            <p className="notice error" role="alert">{erreur}</p>
             <button className={styles.action} type="button" onClick={() => setTentative((value) => value + 1)}>
               Réessayer
             </button>
@@ -260,9 +279,9 @@ export function FicheSite({
               </span>
               <div className={styles.identiteSite}>
                 <div className={styles.badgesSite}>
-                  <span className={styles.statutSite} data-archive={detail.archived_at ? "true" : undefined}>
+                  <Badge ton={tonStatutVisuel}>
                     {statutVisuel}
-                  </span>
+                  </Badge>
                   <span className={styles.typeSite}>{detail.site_type}</span>
                 </div>
                 <strong>{detail.name}</strong>
@@ -277,7 +296,16 @@ export function FicheSite({
             <h4 className={styles.sousTitreSite}>Informations du projet</h4>
             <dl>
               <div><dt>Espace client</dt><dd>{detail.tenant?.name ?? "Espace inconnu"}</dd></div>
-              <div><dt>État de l’espace</dt><dd>{detail.tenant?.status === "active" ? "Actif" : detail.tenant?.status ?? "Inconnu"}</dd></div>
+              <div>
+                <dt>État de l’espace</dt>
+                <dd>
+                  {detail.tenant?.status === "active"
+                    ? "Actif"
+                    : detail.tenant?.status === "suspended"
+                      ? "Suspendu"
+                      : "Inconnu"}
+                </dd>
+              </div>
               <div><dt>État du site</dt><dd>{statutSite}</dd></div>
               <div><dt>Type de site</dt><dd>{detail.site_type}</dd></div>
               <div><dt>Version du modèle</dt><dd>{detail.template_version || "Non renseignée"}</dd></div>
@@ -540,7 +568,7 @@ export function FicheSite({
 
               {chargementIntegrations && !integrationsDuSite ? <Squelette lignes={3} /> : null}
               {erreurIntegrations ? (
-                <div className="notice warning" role="alert">
+                <div className="notice error" role="alert">
                   <p>{erreurIntegrations}</p>
                   {integrationsDuSite ? <p>Les dernières données chargées pour ce site restent affichées.</p> : null}
                   <button

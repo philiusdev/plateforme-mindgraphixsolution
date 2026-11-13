@@ -176,7 +176,7 @@ export function AccueilConsole({
   // La valeur d'un indicateur est un nombre : « Non configuré » ecrit au corps
   // du chiffre debordait sur deux lignes et se lisait comme une alerte. L'etat
   // de la facturation passe dans la note, sous un « — ».
-  const facturationAbsente = facturationLue && !facturation?.disponible;
+  const facturationIndisponible = facturationLue && !facturation?.disponible;
 
   const mesuresDisponibles = mesuresEtatPlateformeDisponibles(mesures, voirSites, voirSupport);
   const enAttention =
@@ -296,8 +296,8 @@ export function AccueilConsole({
       id: "facturation-non-configuree",
       ton: "neutre",
       icone: "facture",
-      texte: "Facturation non configurée dans la base.",
-      detail: "Les factures ne peuvent pas encore être suivies.",
+      texte: "Données de facturation indisponibles.",
+      detail: "La source de facturation n’a pas pu être lue.",
       action: { libelle: "Ouvrir la facturation", onClick: () => onNaviguer("billing") },
     });
   }
@@ -409,8 +409,8 @@ export function AccueilConsole({
             libelle="Factures impayées"
             valeur={nombre(facturesImpayees)}
             note={
-              facturationAbsente
-                ? "facturation non configurée"
+              facturationIndisponible
+                ? "données indisponibles"
                 : !facturationLue
                   ? "lecture en cours"
                   : facturesImpayees === null
@@ -463,7 +463,7 @@ export function AccueilConsole({
               <div className={styles.corpsPanneau}>
                 <EtatVide
                   titre="Rien à traiter pour le moment."
-                  description="Aucun site injoignable, ticket ouvert ni facture impayée."
+                  description="Aucune priorité détectée dans les sections accessibles."
                 />
               </div>
             ) : (
@@ -535,8 +535,8 @@ export function AccueilConsole({
                   <span className={styles.texteRaccourci}>
                     <strong>Facturation</strong>
                     <small>
-                      {facturationAbsente
-                        ? "Non configurée"
+                      {facturationIndisponible
+                        ? "Indisponible"
                         : compter(facturesImpayees, "facture impayée", "factures impayées")}
                     </small>
                   </span>

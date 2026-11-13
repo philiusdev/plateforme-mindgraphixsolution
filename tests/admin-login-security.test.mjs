@@ -86,8 +86,8 @@ test("la console garde un accent orange et des jetons neutres accessibles", asyn
   assert.doesNotMatch(vues, /56,\s*189,\s*248/i);
 
   const editeur = await lire("../components/admin/editeur-code.module.css");
-  assert.match(editeur, /--primary:\s*#a85f3e/i);
-  assert.match(editeur, /--primary:\s*#87482f/i);
+  assert.doesNotMatch(editeur, /--(?:primary|surface|ink):\s*#/i);
+  assert.match(editeur, /background:\s*var\(--surface\)/);
   assert.match(cockpit, /--hud-cyan:\s*#ff7900/i);
   assert.match(cockpit, /security-matrix-fall/);
 
