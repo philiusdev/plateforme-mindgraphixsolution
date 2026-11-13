@@ -194,6 +194,14 @@ test("le centre affiche l’état du déploiement Vercel et la date du dernier �
   assert.match(panneauSites, /<Horodatage valeur=\{date\} \/>/);
 });
 
+test("les liaisons GitHub et Vercel ne prétendent pas vérifier les connexions", () => {
+  assert.match(panneauSites, /GitHub · \{repo \? "lié" : "absent"\}/);
+  assert.match(panneauSites, /accès et permissions GitHub non vérifiés/);
+  assert.match(panneauSites, /Vercel · \{site\.deploiement\?\.vercel_project_id \? "lié" : "absent"\}/);
+  assert.match(panneauSites, /accès, domaine et protection publique non vérifiés/);
+  assert.doesNotMatch(stylesSites, /\.pointLiaisonActif\s*\{/);
+});
+
 test("le filtre archive est transmis et le defaut reste actif", () => {
   const filtres = {
     sites: { saisie: "", etat: "", archive: "archives", page: 1, taille: 20, tri: "name", sens: "asc" },
