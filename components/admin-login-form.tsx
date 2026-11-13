@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 import { Bouton, ChargementConsole } from "@/components/ui";
-
-import { AdminLoginSecurityForm } from "./admin-login-security-form";
-import { CodeSegmente } from "./admin/code-segmente";
 
 /** Codes courts produits par `/connexion/termine` vers des messages lisibles. */
 const MESSAGES: Record<string, string> = {
@@ -20,7 +17,6 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function AdminLoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState(() => {
     if (typeof window === "undefined") return "";
     try {
@@ -29,13 +25,9 @@ export function AdminLoginForm() {
       return "";
     }
   });
-  const [code, setCode] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
-  const [phraseRequise, setPhraseRequise] = useState(false);
-  const [codePersonnelAConfigurer, setCodePersonnelAConfigurer] = useState(false);
   const [occupe, setOccupe] = useState(false);
-  const [ouvertureCentre, setOuvertureCentre] = useState(false);
 
   useEffect(() => {
     try {
@@ -82,80 +74,19 @@ export function AdminLoginForm() {
     }
   }
 
-  async function verifierCode(codeAVerifier: string) {
-    if (occupe) return;
-    setOccupe(true);
-    setErreur(null);
-    try {
-      const reponse = await fetch("/api/admin/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, token: codeAVerifier }),
-      });
-      const resultat = (await reponse.json().catch(() => null)) as
-        | { error?: string; security_phrase_required?: boolean; security_phrase_configured?: boolean }
-        | null;
-      if (!reponse.ok) {
-        setErreur(resultat?.error ?? "Le code n'a pas pu être vérifié.");
-        return;
-      }
-      if (resultat?.security_phrase_required === true) {
-        setCodePersonnelAConfigurer(resultat.security_phrase_configured !== true);
-        setPhraseRequise(true);
-      } else {
-        setOuvertureCentre(true);
-        router.replace("/");
-      }
-    } catch {
-      setErreur("Vérification impossible. Vérifiez votre internet et réessayez.");
-    } finally {
-      setOccupe(false);
-    }
-  }
-
-  if (ouvertureCentre) {
-    return (
-      <div className="auth-transition">
-        <ChargementConsole
-          variante="plein"
-          titre="Code vérifié"
-          description="Ouverture de votre centre de contrôle…"
-        />
-      </div>
-    );
-  }
-
   if (occupe) {
     return (
       <ChargementConsole
         variante="compact"
-        titre={envoye ? "Vérification du code" : "Connexion en cours"}
-        description={
-          envoye
-            ? "Le code à huit chiffres est contrôlé par le serveur sécurisé…"
-            : "Envoi du lien et du code de connexion à votre adresse…"
-        }
-      />
-    );
-  }
-
-  if (phraseRequise) {
-    return (
-      <AdminLoginSecurityForm
-        setupRequired={codePersonnelAConfigurer}
-        modeConnexion
-        onSuccess={() => {
-          setOuvertureCentre(true);
-          router.replace("/");
-          router.refresh();
-        }}
+        titre="Connexion en cours"
+        description="Envoi du lien de connexion à votre adresse…"
       />
     );
   }
 
   if (envoye) {
     return (
-      <div className="auth-login-step auth-login-step--email-code">
+      <div className="auth-login-step auth-login-step--email-link">
         <div className="auth-login-email-header">
           <span className="auth-login-email-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -165,56 +96,23 @@ export function AdminLoginForm() {
           </span>
           <span className="auth-login-header-copy">
             <span className="auth-login-code-kicker">ÉTAPE 1 · E-MAIL</span>
-            <strong className="auth-login-step-title">Vérifiez votre adresse</strong>
+            <strong className="auth-login-step-title">Lien de connexion envoyé</strong>
           </span>
           <span className="auth-login-step-progress" aria-label="Étape 1 sur 2">
             <i data-active="true" />
             <i />
           </span>
         </div>
-        <p className="auth-login-message">
-          Un lien et un code à 8 chiffres viennent de vous être envoyés par e-mail.
+        <p className="auth-login-message" role="status">
+          Un lien sécurisé a été envoyé à <strong>{email}</strong>. Ouvrez-le sur cet appareil;
+          vous saisirez ensuite votre code personnel.
         </p>
-        <form
-          className="stack auth-login-code-form"
-          onSubmit={(evenement) => {
-            evenement.preventDefault();
-            if (code.length === 8) void verifierCode(code);
-          }}>
-          <div className="auth-login-code-field">
-            <span className="auth-login-code-count" aria-live="polite">
-              {code.length}<span>/8</span>
-            </span>
-            <CodeSegmente
-              variante="standard"
-              legende="Code reçu par e-mail"
-              label="Code à huit chiffres reçu par e-mail"
-              valeur={code}
-              onChange={(suivant) => {
-                setCode(suivant);
-                if (erreur) setErreur(null);
-              }}
-              numerique
-              autoComplete="one-time-code"
-              autoFocus
-              desactive={occupe}
-              onComplete={(complet) => {
-                // Auto-soumission quand la derniere case se remplit : evite un
-                // clic supplementaire sur un ecran de verification.
-                if (!occupe) void verifierCode(complet);
-              }}
-            />
-          </div>
-          {erreur && <p className="notice warning" role="alert">{erreur}</p>}
-          <button type="submit" disabled={occupe || code.length !== 8}>
-            Vérifier le code
-          </button>
-        </form>
+        {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         <Bouton
           variante="text"
           className="auth-login-restart"
-          onClick={() => { setEnvoye(false); setCode(""); setErreur(null); }}>
-          Renvoyer un lien ou utiliser une autre adresse
+          onClick={() => { setEnvoye(false); setErreur(null); }}>
+          Renvoyer le lien ou utiliser une autre adresse
         </Bouton>
       </div>
     );

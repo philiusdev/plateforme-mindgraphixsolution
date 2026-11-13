@@ -1,7 +1,8 @@
 import {
+  type AuthEmailBranding,
+  authEmailIncludesOtp,
   buildAuthEmail,
   resolveAuthEmailContent,
-  type AuthEmailBranding,
 } from "./templates.ts";
 
 const branding: AuthEmailBranding = {
@@ -34,6 +35,19 @@ Deno.test("authentication emails have precise labels for each action", () => {
   }
 });
 
+Deno.test("only MGS login magic links omit the email OTP", () => {
+  if (
+    authEmailIncludesOtp("mgs", "magiclink") ||
+    authEmailIncludesOtp("mgs", "email") ||
+    !authEmailIncludesOtp("mgs", "signup") ||
+    !authEmailIncludesOtp("fasomode", "magiclink")
+  ) {
+    throw new Error(
+      "OTP visibility changed outside the MGS login magic-link flow.",
+    );
+  }
+});
+
 Deno.test("authentication email uses the platform template and branding", () => {
   const email = buildAuthEmail(
     branding,
@@ -44,20 +58,63 @@ Deno.test("authentication email uses the platform template and branding", () => 
   if (email.subject !== branding.subject) {
     throw new Error("The saved platform subject is missing.");
   }
-  if (!email.html.includes(branding.heading) || !email.html.includes(branding.body_text)) {
+  if (
+    !email.html.includes(branding.heading) ||
+    !email.html.includes(branding.body_text)
+  ) {
     throw new Error("The saved platform copy is missing.");
   }
-  if (!email.html.includes(branding.primary_color) || !email.html.includes(branding.accent_color)) {
+  if (
+    !email.html.includes(branding.primary_color) ||
+    !email.html.includes(branding.accent_color)
+  ) {
     throw new Error("The saved platform colors are missing.");
   }
-  if (!email.html.includes('src="https://') || !email.html.includes(branding.footer_text)) {
+  if (
+    !email.html.includes('src="https://') ||
+    !email.html.includes(branding.footer_text)
+  ) {
     throw new Error("The logo or footer is missing.");
   }
-  if (!email.html.includes("background:#143D2D") || !email.html.includes("display:inline-block")) {
-    throw new Error("The authentication link must use the platform call-to-action style.");
+  if (
+    !email.html.includes("background:#143D2D") ||
+    !email.html.includes("display:inline-block")
+  ) {
+    throw new Error(
+      "The authentication link must use the platform call-to-action style.",
+    );
   }
   if (!email.text.includes("Code de connexion : 12345678")) {
     throw new Error("The plain-text code is missing.");
+  }
+});
+
+Deno.test("MGS magic-link email omits the OTP and tells the user to use the link", () => {
+  const mgsBranding = {
+    ...branding,
+    brand_name: "MindGraphix Solution",
+    body_text: "Utilisez le lien ci-dessous pour vous connecter.",
+  };
+  const email = buildAuthEmail(
+    mgsBranding,
+    "magiclink",
+    "",
+    "https://auth.example/verify?token=safe",
+  );
+  if (
+    email.html.includes("Code de connexion") || email.text.includes("12345678")
+  ) {
+    throw new Error("The MGS magic-link email must not contain a numeric OTP.");
+  }
+  if (!email.html.includes("https://auth.example/verify?token=safe")) {
+    throw new Error(
+      "The MGS magic-link email must keep its secure action link.",
+    );
+  }
+  if (!email.text.includes("Le lien expire après dix minutes")) {
+    throw new Error(
+      "The email must describe link expiration without mentioning a code.",
+    );
   }
 });
 
@@ -80,10 +137,15 @@ Deno.test("each platform can keep its own saved email copy and colors", () => {
       "12345678",
       "https://auth.example/verify?token=safe",
     );
-    if (email.subject !== model.subject || !email.text.includes(model.body_text)) {
+    if (
+      email.subject !== model.subject || !email.text.includes(model.body_text)
+    ) {
       throw new Error(`The saved model was not used for ${brand}.`);
     }
-    if (!email.html.includes(model.primary_color) || !email.html.includes(model.accent_color)) {
+    if (
+      !email.html.includes(model.primary_color) ||
+      !email.html.includes(model.accent_color)
+    ) {
       throw new Error(`The email branding was not applied for ${brand}.`);
     }
   }
@@ -105,7 +167,9 @@ Deno.test("signup confirmation keeps its action-specific text", () => {
     !email.text.includes(unsolicitedSignupNote) ||
     !email.html.includes(unsolicitedSignupNote)
   ) {
-    throw new Error("The signup email must explain what to do if it was not requested.");
+    throw new Error(
+      "The signup email must explain what to do if it was not requested.",
+    );
   }
   if (email.html.includes("<button")) {
     throw new Error("The confirmation action must remain an email link.");

@@ -158,6 +158,12 @@ type PropositionIA = {
   fichiersLus: string[];
   avertissements: string[];
 };
+type AnnulationIA = {
+  branch: string;
+  ongletActifAvant: string | null;
+  avant: { path: string; onglet: OngletFichier | null }[];
+  apres: OngletFichier[];
+};
 type MessageIA = {
   role: "user" | "assistant";
   content: string;
@@ -380,6 +386,7 @@ export function EditeurCode({
   const [resultatActif, setResultatActif] = useState(0);
   const [dialogueNouveauFichier, setDialogueNouveauFichier] = useState(false);
   const [cheminNouveauFichier, setCheminNouveauFichier] = useState("");
+  const [fichierSourceDuplique, setFichierSourceDuplique] = useState<OngletFichier | null>(null);
   const [positionCurseur, setPositionCurseur] = useState({ ligne: 1, colonne: 1 });
   const [largeurExplorateur, setLargeurExplorateur] = useState(280);
   const [taillePolice, setTaillePolice] = useState(13);
@@ -402,6 +409,7 @@ export function EditeurCode({
   const [instructionIA, setInstructionIA] = useState("");
   const [generationIA, setGenerationIA] = useState(false);
   const [propositionIA, setPropositionIA] = useState<PropositionIA | null>(null);
+  const [annulationIA, setAnnulationIA] = useState<AnnulationIA | null>(null);
   const [messagesIA, setMessagesIA] = useState<MessageIA[]>([]);
   const [ongletPanneau, setOngletPanneau] = useState<OngletPanneau>("assistant");
   const [porteeIA, setPorteeIA] = useState<"selection" | "repository">("repository");
@@ -427,6 +435,15 @@ export function EditeurCode({
   const ouverturesFichierRef = useRef(new Map<string, AbortController>());
   const generationBrancheRef = useRef(0);
   const phraseSecuriteRef = useRef<string | null>(null);
+  const ongletsRef = useRef(onglets);
+  const brancheRef = useRef(branche);
+
+  useEffect(() => {
+    ongletsRef.current = onglets;
+  }, [onglets]);
+  useEffect(() => {
+    brancheRef.current = branche;
+  }, [branche]);
 
   const preparerAccesEcriture = useCallback(async () => {
     phraseSecuriteRef.current = null;
@@ -560,6 +577,7 @@ export function EditeurCode({
         }
         if (dialogueNouveauFichier) {
           setDialogueNouveauFichier(false);
+          setFichierSourceDuplique(null);
           event.stopPropagation();
           return;
         }
@@ -1163,9 +1181,129 @@ export function EditeurCode({
       return;
     }
     const prefixe = chemin ? `${chemin}/` : "";
+    setFichierSourceDuplique(null);
     setCheminNouveauFichier(`${prefixe}nouveau-fichier.tsx`);
     setErreur(null);
     setDialogueNouveauFichier(true);
+  }
+
+  function ouvrirDialogueDupliquerFichier() {
+    if (!peutModifier || !fichierOuvert || fichierOuvert.secretsMasked > 0) return;
+    if (onglets.length >= ONGLET_MAX) {
+      setErreur(`Fermez un onglet avant d’en ouvrir un autre (maximum : ${ONGLET_MAX} fichiers).`);
+      return;
+    }
+    const separateur = fichierOuvert.path.lastIndexOf("/");
+    const dossier = separateur >= 0 ? `${fichierOuvert.path.slice(0, separateur + 1)}` : "";
+    const nom = fichierOuvert.path.slice(separateur + 1);
+    const point = nom.lastIndexOf(".");
+    const base = point > 0 ? nom.slice(0, point) : nom;
+    const extension = point > 0 ? nom.slice(point) : "";
+    let cible: string | null = null;
+    for (let numero = 1; numero <= 1_000; numero += 1) {
+      const suffixe = numero === 1 ? "-copie" : `-copie-${numero}`;
+      const candidate = `${dossier}${base}${suffixe}${extension}`;
+      if (candidate.length > 1_500) break;
+      if (!fichiersDepot.includes(candidate) && !onglets.some((onglet) => onglet.path === candidate)) {
+        cible = candidate;
+        break;
+      }
+    }
+    if (!cible) {
+      setErreur("Impossible de trouver un nom disponible pour la copie de ce fichier.");
+      return;
+    }
+    setFichierSourceDuplique(fichierOuvert);
+    setCheminNouveauFichier(cible);
+    setErreur(null);
+    setDialogueNouveauFichier(true);
+  }
+
+  async function deplacerOuRenommerFichier() {
+    if (!peutModifier || !fichierOuvert || !branche || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie) {
+      setErreur("Enregistrez ou annulez les modifications avant de déplacer ce fichier.");
+      return;
+    }
+    const cible = window.prompt("Nouveau nom ou chemin du fichier", fichierOuvert.path)?.trim().replace(/^\/+/, "");
+    if (!cible || cible === fichierOuvert.path) return;
+    if (!window.confirm(`Déplacer ${fichierOuvert.path} vers ${cible} sur la branche ${branche} ?`)) return;
+    setErreur(null);
+    setSucces(null);
+    setEnregistrement(true);
+    try {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "rename_file",
+          branch: branche,
+          source_path: fichierOuvert.path,
+          target_path: cible,
+          source_sha: fichierOuvert.sha,
+        }),
+      });
+      const payload = await lireJson<{ target_path?: string; commit_url?: string }>(response);
+      if (!response.ok || !payload || !("target_path" in payload) || payload.target_path !== cible) {
+        throw new Error(messageErreur(payload, "Le fichier n’a pas pu être déplacé."));
+      }
+      const ancienChemin = fichierOuvert.path;
+      setOnglets((actuels) => actuels.map((onglet) =>
+        onglet.path === ancienChemin ? { ...onglet, path: cible } : onglet,
+      ));
+      setOngletActif(cible);
+      setChemin(parentDe(cible));
+      setContenu(null);
+      setSucces(`Fichier déplacé vers ${cible} sur ${branche}.`);
+      setHeureDernierCommit(Date.now());
+      setSurveillanceApercu(true);
+      setVersion((valeur) => valeur + 1);
+      setIntegrations(await chargerIntegrations());
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être déplacé.");
+    } finally {
+      setEnregistrement(false);
+    }
+  }
+
+  async function supprimerFichier() {
+    if (!peutModifier || !fichierOuvert || !branche || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie) {
+      setErreur("Enregistrez ou annulez les modifications avant de supprimer ce fichier.");
+      return;
+    }
+    if (!window.confirm(`Supprimer définitivement ${fichierOuvert.path} de la branche ${branche} ? Cette action créera un commit.`)) return;
+    setErreur(null);
+    setSucces(null);
+    setEnregistrement(true);
+    try {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete_file",
+          branch: branche,
+          source_path: fichierOuvert.path,
+          source_sha: fichierOuvert.sha,
+        }),
+      });
+      const payload = await lireJson<{ source_path?: string }>(response);
+      if (!response.ok || !payload || !("source_path" in payload) || payload.source_path !== fichierOuvert.path) {
+        throw new Error(messageErreur(payload, "Le fichier n’a pas pu être supprimé."));
+      }
+      const cheminSupprime = fichierOuvert.path;
+      setOnglets((actuels) => actuels.filter((onglet) => onglet.path !== cheminSupprime));
+      setOngletActif(null);
+      setSucces(`Fichier ${cheminSupprime} supprimé de la branche ${branche}.`);
+      setHeureDernierCommit(Date.now());
+      setSurveillanceApercu(true);
+      setVersion((valeur) => valeur + 1);
+      setIntegrations(await chargerIntegrations());
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être supprimé.");
+    } finally {
+      setEnregistrement(false);
+    }
   }
 
   function creerFichier(event: React.FormEvent<HTMLFormElement>) {
@@ -1198,7 +1336,7 @@ export function EditeurCode({
     setSucces(null);
     const nouvelOnglet: OngletFichier = {
       path: cible,
-      content: "",
+      content: fichierSourceDuplique?.content ?? "",
       originalContent: "",
       sha: null,
       nouveau: true,
@@ -1209,6 +1347,7 @@ export function EditeurCode({
     setMessageCommit(`MGS · création de ${nomCourt(cible)}`);
     setChemin(parentDe(cible));
     setDialogueNouveauFichier(false);
+    setFichierSourceDuplique(null);
   }
 
   async function creerBranche() {
@@ -1922,6 +2061,19 @@ export function EditeurCode({
         return onglet.originalContent !== edit.original;
       })),
   );
+  const annulationIAValide = Boolean(
+    annulationIA &&
+    annulationIA.branch === branche &&
+    annulationIA.apres.every((attendu) => {
+      const actuel = onglets.find((onglet) => onglet.path === attendu.path);
+      return actuel &&
+        actuel.content === attendu.content &&
+        actuel.originalContent === attendu.originalContent &&
+        actuel.sha === attendu.sha &&
+        actuel.nouveau === attendu.nouveau &&
+        actuel.secretsMasked === attendu.secretsMasked;
+    }),
+  );
 
   async function ouvrirOngletPourEdit(edit: EditIA, brancheCible: string): Promise<OngletFichier | null> {
     const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
@@ -1955,32 +2107,49 @@ export function EditeurCode({
     return null;
   }
 
-  async function appliquerEditsIA(edits: EditIA[]) {
-    if (!peutModifier || !edits.length) return;
+  async function appliquerEditsIA(edits: EditIA[]): Promise<boolean> {
+    if (!peutModifier || !edits.length) return false;
+    const ongletsAvant = ongletsRef.current;
+    const brancheAvant = brancheRef.current;
+    if (!brancheAvant) return false;
     const prepares: OngletFichier[] = [];
     const echecs: string[] = [];
     for (const edit of edits) {
-      const existant = onglets.find((onglet) => onglet.path === edit.path);
+      const existant = ongletsAvant.find((onglet) => onglet.path === edit.path);
       if (existant) {
         prepares.push({ ...existant, content: edit.content });
         continue;
       }
-      const nouvel = await ouvrirOngletPourEdit(edit, branche ?? "");
+      const nouvel = await ouvrirOngletPourEdit(edit, brancheAvant);
       if (nouvel) prepares.push(nouvel);
       else echecs.push(edit.path);
     }
+    if (ongletsRef.current !== ongletsAvant || brancheRef.current !== brancheAvant) {
+      setErreur("Le brouillon a changé pendant la préparation. Vérifiez-le puis générez une nouvelle proposition.");
+      return false;
+    }
     if (!prepares.length) {
       setErreur("Aucune modification n’a pu être appliquée.");
-      return;
+      return false;
     }
-    if (new Set([...onglets.map((onglet) => onglet.path), ...prepares.map((onglet) => onglet.path)]).size > ONGLET_MAX) {
+    if (new Set([...ongletsAvant.map((onglet) => onglet.path), ...prepares.map((onglet) => onglet.path)]).size > ONGLET_MAX) {
       setErreur(`Fermez des onglets : l’application dépasserait la limite de ${ONGLET_MAX} fichiers ouverts.`);
-      return;
+      return false;
     }
+    const avant = prepares.map((onglet) => ({
+      path: onglet.path,
+      onglet: ongletsAvant.find((actuel) => actuel.path === onglet.path) ?? null,
+    }));
     setOnglets((actuels) => {
       const index = new Map(actuels.map((onglet) => [onglet.path, onglet]));
       for (const onglet of prepares) index.set(onglet.path, onglet);
       return [...index.values()];
+    });
+    setAnnulationIA({
+      branch: brancheAvant,
+      ongletActifAvant: ongletActif,
+      avant,
+      apres: prepares,
     });
     setOngletActif(prepares[0].path);
     setSucces(
@@ -1989,16 +2158,36 @@ export function EditeurCode({
     if (echecs.length) {
       setErreur(`Fichiers non appliqués : ${echecs.join(", ")}.`);
     }
+    return true;
   }
 
   async function appliquerPropositionIA() {
     if (!propositionIA || propositionPerimee || !peutModifier) return;
-    await appliquerEditsIA(propositionIA.edits);
+    if (!(await appliquerEditsIA(propositionIA.edits))) return;
     setPropositionIA(null);
     setMessagesIA((actuels) => [...actuels, {
       role: "assistant",
       content: "Modifications appliquées au brouillon. Enregistrez-les, puis ouvrez une pull request pour les proposer en production.",
     }]);
+  }
+
+  function annulerDernierLotIA() {
+    if (!annulationIA || !annulationIAValide) return;
+    const restaurer = new Map(onglets.map((onglet) => [onglet.path, onglet]));
+    for (const entree of annulationIA.avant) {
+      if (entree.onglet) restaurer.set(entree.path, entree.onglet);
+      else restaurer.delete(entree.path);
+    }
+    const ongletsRestaures = [...restaurer.values()];
+    setOnglets(ongletsRestaures);
+    setOngletActif(
+      annulationIA.ongletActifAvant && restaurer.has(annulationIA.ongletActifAvant)
+        ? annulationIA.ongletActifAvant
+        : ongletsRestaures[0]?.path ?? null,
+    );
+    setAnnulationIA(null);
+    setErreur(null);
+    setSucces("Lot IA annulé dans le brouillon. Rien n’a été enregistré sur GitHub.");
   }
 
   const filAriane = chemin ? chemin.split("/") : [];
@@ -2307,6 +2496,32 @@ export function EditeurCode({
                     <button
                       type="button"
                       className={styles.boutonRecherche}
+                      onClick={ouvrirDialogueDupliquerFichier}
+                      disabled={!peutModifier || fichierOuvert.secretsMasked > 0}
+                      title={fichierOuvert.secretsMasked > 0
+                        ? "Un fichier contenant une valeur masquée ne peut pas être dupliqué."
+                        : "Créer un brouillon à partir du contenu actuel de ce fichier"}>
+                      Dupliquer
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={() => void deplacerOuRenommerFichier()}
+                      disabled={!peutModifier || enregistrement || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie}
+                      title="Renommer ou déplacer le fichier ouvert sur la branche de développement">
+                      Renommer / déplacer
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={() => void supprimerFichier()}
+                      disabled={!peutModifier || enregistrement || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie}
+                      title="Supprimer le fichier ouvert de la branche de développement après confirmation">
+                      Supprimer
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
                       onClick={allerALigne}
                       title="Aller à une ligne (Ctrl+G)">
                       Aller à Ln <kbd>Ctrl+G</kbd>
@@ -2516,6 +2731,22 @@ export function EditeurCode({
                           </p>
                         </div>
                       </div>
+                      {annulationIA && (
+                        <div className={styles.assistantActionsCourtes}>
+                          <button
+                            type="button"
+                            className={styles.boutonRecherche}
+                            onClick={annulerDernierLotIA}
+                            disabled={!annulationIAValide}>
+                            Annuler le dernier lot IA
+                          </button>
+                          {!annulationIAValide && (
+                            <span className={styles.assistantIndisponible} role="status">
+                              Annulation désactivée : la branche ou les fichiers appliqués ont changé ou été enregistrés.
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {fournisseursIA.length > 0 ? (
                         <>
                           <label className={styles.assistantChamp}>
@@ -2835,7 +3066,10 @@ export function EditeurCode({
       </div>
       {dialogueNouveauFichier && (
         <div className={styles.voileDialogue} onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setDialogueNouveauFichier(false);
+          if (event.target === event.currentTarget) {
+            setDialogueNouveauFichier(false);
+            setFichierSourceDuplique(null);
+          }
         }}>
           <section
             className={styles.dialogue}
@@ -2843,7 +3077,7 @@ export function EditeurCode({
             aria-modal="true"
             aria-labelledby="titre-nouveau-fichier">
             <form onSubmit={creerFichier}>
-              <h3 id="titre-nouveau-fichier">Nouveau fichier</h3>
+              <h3 id="titre-nouveau-fichier">{fichierSourceDuplique ? "Dupliquer un fichier" : "Nouveau fichier"}</h3>
               <label htmlFor="chemin-nouveau-fichier">Nom ou chemin du fichier</label>
               <input
                 ref={nouveauFichierRef}
@@ -2856,10 +3090,19 @@ export function EditeurCode({
                 autoComplete="off"
                 spellCheck={false}
               />
-              <p>Le fichier sera ajouté comme brouillon sur la branche de développement.</p>
+              <p>
+                {fichierSourceDuplique
+                  ? "Le contenu actuel sera copié dans un nouveau brouillon; le fichier source ne sera pas modifié."
+                  : "Le fichier sera ajouté comme brouillon sur la branche de développement."}
+              </p>
               <div className={styles.actionsDialogue}>
-                <button type="button" onClick={() => setDialogueNouveauFichier(false)}>Annuler</button>
-                <button type="submit" disabled={!cheminNouveauFichier.trim()}>Créer le fichier</button>
+                <button type="button" onClick={() => {
+                  setDialogueNouveauFichier(false);
+                  setFichierSourceDuplique(null);
+                }}>Annuler</button>
+                <button type="submit" disabled={!cheminNouveauFichier.trim()}>
+                  {fichierSourceDuplique ? "Créer la copie" : "Créer le fichier"}
+                </button>
               </div>
             </form>
           </section>

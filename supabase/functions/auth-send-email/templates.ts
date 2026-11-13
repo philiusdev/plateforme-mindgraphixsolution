@@ -128,6 +128,14 @@ export type AuthEmailContent = {
   codeLabel: string;
 };
 
+export function authEmailIncludesOtp(
+  brand: string,
+  actionType: string,
+): boolean {
+  return !(brand === "mgs" &&
+    (actionType === "magiclink" || actionType === "email"));
+}
+
 export function resolveAuthEmailContent(
   branding: AuthEmailBranding,
   actionType: string,
@@ -175,23 +183,46 @@ export function buildAuthEmail(
   const primaryColor = branding.primary_color;
   const accentColor = branding.accent_color;
   const link = actionLink && content.actionLabel
-    ? `<p style="margin:0 0 24px"><a href="${escapeHtml(actionLink)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:${escapeHtml(primaryColor)};color:#ffffff;text-decoration:none;font-weight:bold">${escapeHtml(content.actionLabel)}</a></p>`
+    ? `<p style="margin:0 0 24px"><a href="${
+      escapeHtml(actionLink)
+    }" style="display:inline-block;padding:12px 18px;border-radius:8px;background:${
+      escapeHtml(primaryColor)
+    };color:#ffffff;text-decoration:none;font-weight:bold">${
+      escapeHtml(content.actionLabel)
+    }</a></p>`
     : "";
   const code = otp
-    ? `<p style="margin:0 0 8px;color:#000000">${escapeHtml(content.codeLabel)}</p><p style="display:inline-block;margin:0 0 24px;padding:12px 16px;border:2px solid ${escapeHtml(accentColor)};border-radius:8px;font-size:24px;letter-spacing:4px;font-weight:bold;color:#000000">${escapeHtml(otp)}</p>`
+    ? `<p style="margin:0 0 8px;color:#000000">${
+      escapeHtml(content.codeLabel)
+    }</p><p style="display:inline-block;margin:0 0 24px;padding:12px 16px;border:2px solid ${
+      escapeHtml(accentColor)
+    };border-radius:8px;font-size:24px;letter-spacing:4px;font-weight:bold;color:#000000">${
+      escapeHtml(otp)
+    }</p>`
     : "";
   const body = escapeHtml(content.body).replace(/\r?\n/g, "<br>");
   const logo = branding.logo_url
-    ? `<p style="margin:0 0 20px"><img src="${escapeHtml(branding.logo_url)}" alt="${escapeHtml(branding.brand_name)}" style="max-width:180px;max-height:64px"></p>`
+    ? `<p style="margin:0 0 20px"><img src="${
+      escapeHtml(branding.logo_url)
+    }" alt="${
+      escapeHtml(branding.brand_name)
+    }" style="max-width:180px;max-height:64px"></p>`
     : "";
+  const moyenExpiration = otp && actionLink && content.actionLabel
+    ? "Le lien et le code expirent après dix minutes, sont à usage unique et ne doivent pas être partagés."
+    : otp
+    ? "Le code expire après dix minutes, est à usage unique et ne doit pas être partagé."
+    : actionLink && content.actionLabel
+    ? "Le lien expire après dix minutes, est à usage unique et ne doit pas être partagé."
+    : "Pour votre sécurité, ne communiquez jamais votre mot de passe ni vos codes de vérification.";
   const safetyNote = otp || (actionLink && content.actionLabel)
     ? [
-      "Ce lien et ce code expirent après dix minutes, sont à usage unique et ne doivent pas être partagés.",
+      moyenExpiration,
       actionType === "signup"
         ? "Si vous n’êtes pas à l’origine de cette inscription, ignorez ce message; aucun compte ne sera activé sans confirmation."
         : "Si cette demande ne vient pas de vous, ignorez ce message.",
     ].join(" ")
-    : "Pour votre sécurité, ne communiquez jamais votre mot de passe ni vos codes de vérification.";
+    : moyenExpiration;
   const text = [
     content.heading,
     "",
@@ -206,14 +237,23 @@ export function buildAuthEmail(
     "",
     branding.footer_text,
   ].filter((line, index) => line !== "" || index === 1).join("\r\n");
-  const html = `<div style="margin:0;padding:24px 16px;font-family:Arial,sans-serif;color:#000000;background:#ffffff">
+  const html =
+    `<div style="margin:0;padding:24px 16px;font-family:Arial,sans-serif;color:#000000;background:#ffffff">
   <div style="width:100%;max-width:480px;margin:0 auto;color:#000000">
     ${logo}
-    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.35;color:${escapeHtml(primaryColor)}">${escapeHtml(content.heading)}</h1>
+    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.35;color:${
+      escapeHtml(primaryColor)
+    }">${escapeHtml(content.heading)}</h1>
     <p style="margin:0 0 20px;line-height:1.6;color:#000000">${body}</p>
     ${link}${code}
-    <p style="margin:0;font-size:13px;line-height:1.6;color:#000000">${escapeHtml(safetyNote)}</p>
-    <p style="margin:20px 0 0;padding-top:16px;border-top:1px solid ${escapeHtml(accentColor)};font-size:13px;line-height:1.6;color:#000000">${escapeHtml(branding.footer_text)}</p>
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#000000">${
+      escapeHtml(safetyNote)
+    }</p>
+    <p style="margin:20px 0 0;padding-top:16px;border-top:1px solid ${
+      escapeHtml(accentColor)
+    };font-size:13px;line-height:1.6;color:#000000">${
+      escapeHtml(branding.footer_text)
+    }</p>
   </div>
 </div>`;
   return { subject: content.subject, text, html };

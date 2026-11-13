@@ -64,8 +64,8 @@ export function AdminLoginSecurityForm({
       ? "Choisissez et confirmez un code de 8 caractères."
       : "Code requis à chaque connexion · 3 erreurs verrouillent l’accès."
     : setupRequired
-      ? "Choisissez un code personnel de 8 caractères et confirmez-le. Il sera demandé après le code e-mail à chaque connexion."
-      : "Votre code personnel est obligatoire après le code e-mail à chaque connexion. Après 3 erreurs, le compte est verrouillé jusqu’au déblocage par un autre administrateur.";
+      ? "Choisissez un code personnel de 8 caractères et confirmez-le. Il sera demandé après le lien de connexion à chaque connexion."
+      : "Votre code personnel est obligatoire après le lien de connexion à chaque connexion. Après 3 erreurs, le compte est verrouillé jusqu’au déblocage par un autre administrateur.";
   const libelleAction = modeConnexion
     ? setupRequired ? "Enregistrer et continuer" : "Continuer"
     : setupRequired ? "Créer mon code et ouvrir MGS Center" : "Vérifier le code et ouvrir MGS Center";
@@ -94,7 +94,7 @@ export function AdminLoginSecurityForm({
       onSubmit={verifier}>
       {!modeConnexion && (
         <p className={styles.instruction}>
-          Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
+          Lien de connexion confirmé. Entrez votre code personnel pour continuer.
         </p>
       )}
       {modeConnexion && (

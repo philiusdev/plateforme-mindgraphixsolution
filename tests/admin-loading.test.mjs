@@ -41,14 +41,13 @@ test("les vues de tableau ont un squelette aux bonnes dimensions", async () => {
   assert.match(cockpit, /\.ui-chargement--mini \.ui-chargement-titre,[\s\S]*?color:\s*var\(--muted\)/);
 });
 
-test("le chargement après connexion garde un état lisible", async () => {
+test("le chargement de l’envoi du lien garde un état lisible", async () => {
   const formulaire = await lire("../components/admin-login-form.tsx");
   const chargementRoute = await lire("../app/loading.tsx");
   const styles = await lire("../app/globals.css");
 
-  assert.match(formulaire, /if \(ouvertureCentre\)[\s\S]*?<ChargementConsole[\s\S]*?Code vérifié/);
-  assert.match(formulaire, /setOuvertureCentre\(true\);\s*router\.replace\("\/"\)/);
-  assert.match(formulaire, /setOuvertureCentre\(true\);[\s\S]*?router\.refresh\(\)/);
+  assert.match(formulaire, /if \(occupe\)[\s\S]*?<ChargementConsole[\s\S]*?Connexion en cours/);
+  assert.match(formulaire, /Envoi du lien de connexion à votre adresse/);
   assert.match(chargementRoute, /<ChargementConsole/);
   assert.match(chargementRoute, /chargement-route/);
   assert.match(styles, /\.auth-transition\s*\{[\s\S]*?position:\s*fixed/);
