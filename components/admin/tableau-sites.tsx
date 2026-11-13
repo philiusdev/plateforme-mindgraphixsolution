@@ -948,27 +948,24 @@ export function PanneauSites({
                             <div className={styles.liaisonLigne}>
                               <span
                                 className={styles.liaisonItem}
-                                title={repo ? `Dépôt ${repo}` : "Aucun dépôt GitHub relié"}>
+                                title={repo
+                                  ? `Dépôt ${repo} référencé pour ce site ; accès et permissions GitHub non vérifiés`
+                                  : "Aucun dépôt GitHub référencé pour ce site"}>
                                 <span
-                                  className={`${styles.pointLiaison} ${repo ? styles.pointLiaisonActif : ""}`}
+                                  className={styles.pointLiaison}
                                   aria-hidden="true"
                                 />
-                                GitHub
+                                GitHub · {repo ? "lié" : "absent"}
                               </span>
                               <span
                                 className={styles.liaisonItem}
                                 title={
                                   site.deploiement?.vercel_project_id
-                                    ? `Projet Vercel ${site.deploiement.vercel_project_id}`
-                                    : "Aucun projet Vercel relié"
+                                    ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; accès, domaine et protection publique non vérifiés`
+                                    : "Aucun projet Vercel référencé pour ce site"
                                 }>
-                                <span
-                                  className={`${styles.pointLiaison} ${
-                                    site.deploiement?.vercel_project_id ? styles.pointLiaisonActif : ""
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                                Vercel
+                                <span className={styles.pointLiaison} aria-hidden="true" />
+                                Vercel · {site.deploiement?.vercel_project_id ? "lié" : "absent"}
                               </span>
                             </div>
                           </td>
