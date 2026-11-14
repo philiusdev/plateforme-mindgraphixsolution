@@ -30,6 +30,11 @@ on:
         required: true
         type: boolean
         default: false
+      reparer_migration_site_suspension:
+        description: "Réparer l’entrée 202611130001 si elle est enregistrée alors que son schéma manque."
+        required: true
+        type: boolean
+        default: false
       configurer_smtp_production:
         description: "J’autorise le changement SMTP de production et les tests d’envoi associés."
         required: true
@@ -93,11 +98,15 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          REPARER_MIGRATION_SITE_SUSPENSION: ${{ inputs.reparer_migration_site_suspension }}
         run: |
           set -euo pipefail
 
           supabase link --project-ref "$PROJECT_REF" --password "$DB_PASSWORD"
           supabase migration list --linked
+          if [ "$REPARER_MIGRATION_SITE_SUSPENSION" = "true" ]; then
+            supabase migration repair 202611130001 --status reverted --linked --yes
+          fi
 
           # On applique toujours, sans decider au prealable s'il y a quelque
           # chose a faire.
