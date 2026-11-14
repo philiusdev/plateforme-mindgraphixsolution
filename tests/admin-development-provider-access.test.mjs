@@ -21,7 +21,8 @@ test("les comptes personnels exposent uniquement les depots de leur compte autor
   assert.match(inventaire, /jetonCompte\(parsed\.data\.compte_id, authorization\.email/);
   assert.match(inventaire, /api\.github\.com\/user\/repos/);
   assert.match(inventaire, /inclure_non_lies: z\.literal\("true"\)\.optional\(\)/);
-  assert.match(inventaire, /lireDepotsAssocies\(compte\?\.id\)/);
+  assert.match(inventaire, /parsed\.data\.inclure_non_lies \? undefined : compte\?\.id/);
+  assert.match(inventaire, /parsed\.data\.inclure_non_lies[\s\S]{0,220}"github\.manage"/);
   assert.match(inventaire, /\.eq\("compte_github_id", compteId\)/);
   assert.match(inventaire, /!parsed\.data\.inclure_non_lies/);
   assert.match(inventaire, /depot\.site_associe \|\| !filtrer/);

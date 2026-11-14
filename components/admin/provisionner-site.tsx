@@ -48,6 +48,15 @@ type EtatDeploiement = {
 };
 type AccesClient = { email: string; invitation_sent: boolean; existing_account: boolean };
 type CompteGitHub = { id: string; account_login: string; account_name: string | null };
+type DepotGitHubDisponible = {
+  id: number;
+  full_name: string;
+  private: boolean;
+  archived: boolean;
+  default_branch: string | null;
+  pushed_at: string | null;
+  site_associe: boolean;
+};
 
 type Props = {
   ouvert?: boolean;
@@ -105,6 +114,13 @@ export function ProvisionnerSite({
   const [compteGitHubSelectionne, setCompteGitHubSelectionne] = useState("");
   const [chargementComptesGitHub, setChargementComptesGitHub] = useState(true);
   const [erreurComptesGitHub, setErreurComptesGitHub] = useState<string | null>(null);
+  const [depotsGitHubDisponibles, setDepotsGitHubDisponibles] = useState<DepotGitHubDisponible[]>([]);
+  const [rechercheDepotGitHub, setRechercheDepotGitHub] = useState("");
+  const [pageDepotGitHub, setPageDepotGitHub] = useState(1);
+  const [pageSuivanteDepotGitHub, setPageSuivanteDepotGitHub] = useState<number | null>(null);
+  const [cleDepotsGitHubCharges, setCleDepotsGitHubCharges] = useState<string | null>(null);
+  const [revisionChargementDepots, setRevisionChargementDepots] = useState(0);
+  const [erreurDepotsGitHub, setErreurDepotsGitHub] = useState<string | null>(null);
   // Comptes GitHub/Vercel personnels de l'administrateur connecte, lus a
   // l'ouverture : quand ils existent, le projet peut etre publie chez lui.
   const [mesComptes, setMesComptes] = useState<{ github: string | null; vercel: string | null; unique: boolean } | null>(null);
@@ -130,6 +146,20 @@ export function ProvisionnerSite({
   const [depotGitHubRattache, setDepotGitHubRattache] = useState<string | null>(null);
   const plansEnCours = formulaireOuvert && !plansChargees && !erreurPlans;
   const modeDepotExistant = modeInitial === "depot_existant";
+  const cleDepotGitHubAttendue = compteGitHubSelectionne
+    ? `${compteGitHubSelectionne}:${pageDepotGitHub}:${revisionChargementDepots}`
+    : null;
+  const chargementDepotsGitHub = Boolean(
+    modeDepotExistant &&
+    cleDepotGitHubAttendue &&
+    cleDepotsGitHubCharges !== cleDepotGitHubAttendue,
+  );
+  const depotsGitHubFiltres = useMemo(() => {
+    const terme = rechercheDepotGitHub.trim().toLocaleLowerCase("fr-FR");
+    return depotsGitHubDisponibles.filter((depot) =>
+      depot.full_name.toLocaleLowerCase("fr-FR").includes(terme),
+    );
+  }, [depotsGitHubDisponibles, rechercheDepotGitHub]);
   const vercelApplicable = !modeDepotExistant && siteType !== "application" && deployerSurVercel;
   const automatisationDemandee = !modeDepotExistant && (creerDepotGithub || vercelApplicable);
   const statutAffiche = etatDeploiement?.deployment_status ?? deploiement?.deployment_status ?? null;
@@ -262,6 +292,90 @@ export function ProvisionnerSite({
       controleur.abort();
     };
   }, [formulaireOuvert]);
+
+  useEffect(() => {
+    if (!formulaireOuvert || !modeDepotExistant || !compteGitHubSelectionne) return;
+    let actif = true;
+    const controleur = new AbortController();
+    const cleRequete = `${compteGitHubSelectionne}:${pageDepotGitHub}:${revisionChargementDepots}`;
+    const params = new URLSearchParams({
+      provider: "github",
+      compte_id: compteGitHubSelectionne,
+      inclure_non_lies: "true",
+      github_page: String(pageDepotGitHub),
+    });
+
+    void fetch(`/api/admin/development/providers?${params}`, {
+      cache: "no-store",
+      signal: controleur.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null) as {
+          error?: string;
+          github?: {
+            items?: unknown;
+            next_page?: unknown;
+            error?: string | null;
+          };
+        } | null;
+        if (!response.ok) {
+          throw new Error(typeof data?.error === "string" ? data.error : "La liste des dépôts GitHub est indisponible.");
+        }
+        if (typeof data?.github?.error === "string") throw new Error(data.github.error);
+        if (!Array.isArray(data?.github?.items)) throw new Error("La réponse des dépôts GitHub est invalide.");
+        if (!actif) return;
+
+        const depots = data.github.items.flatMap((item): DepotGitHubDisponible[] => {
+          if (!item || typeof item !== "object") return [];
+          const depot = item as Record<string, unknown>;
+          if (
+            typeof depot.id !== "number" ||
+            typeof depot.full_name !== "string" ||
+            typeof depot.private !== "boolean" ||
+            typeof depot.archived !== "boolean" ||
+            typeof depot.site_associe !== "boolean"
+          ) return [];
+          return [{
+            id: depot.id,
+            full_name: depot.full_name,
+            private: depot.private,
+            archived: depot.archived,
+            default_branch: typeof depot.default_branch === "string" ? depot.default_branch : null,
+            pushed_at: typeof depot.pushed_at === "string" ? depot.pushed_at : null,
+            site_associe: depot.site_associe,
+          }];
+        });
+        setDepotsGitHubDisponibles((precedents) => {
+          if (pageDepotGitHub === 1) return depots;
+          const parId = new Map(precedents.map((depot) => [depot.id, depot]));
+          for (const depot of depots) parId.set(depot.id, depot);
+          return [...parId.values()];
+        });
+        setPageSuivanteDepotGitHub(
+          Number.isSafeInteger(data.github.next_page) && Number(data.github.next_page) > pageDepotGitHub
+            ? Number(data.github.next_page)
+            : null,
+        );
+        setErreurDepotsGitHub(null);
+        setCleDepotsGitHubCharges(cleRequete);
+      })
+      .catch((cause) => {
+        if (!actif || (cause instanceof DOMException && cause.name === "AbortError")) return;
+        setErreurDepotsGitHub(cause instanceof Error ? cause.message : "La liste des dépôts GitHub est indisponible.");
+        setCleDepotsGitHubCharges(cleRequete);
+      });
+
+    return () => {
+      actif = false;
+      controleur.abort();
+    };
+  }, [
+    compteGitHubSelectionne,
+    formulaireOuvert,
+    modeDepotExistant,
+    pageDepotGitHub,
+    revisionChargementDepots,
+  ]);
 
   useEffect(() => {
     onProvisionedRef.current = onProvisioned;
@@ -431,6 +545,13 @@ export function ProvisionnerSite({
     setDeployerSurVercel(true);
     setDepotGithubExistant("");
     setCompteGitHubSelectionne("");
+    setDepotsGitHubDisponibles([]);
+    setRechercheDepotGitHub("");
+    setPageDepotGitHub(1);
+    setPageSuivanteDepotGitHub(null);
+    setCleDepotsGitHubCharges(null);
+    setRevisionChargementDepots(0);
+    setErreurDepotsGitHub(null);
     setErreurComptesGitHub(null);
     setCredential(null);
     setAccesClient(null);
@@ -948,13 +1069,15 @@ export function ProvisionnerSite({
                   <div className={styles.grille}>
                     <label className={styles.champ}>
                       Technologie
-                      <select
-                        value={langageApplication}
-                        onChange={(event) => setLangageApplication(event.target.value as LangageApplication)}>
-                        {LANGAGES_APPLICATIONS.map((langage) => (
-                          <option key={langage.id} value={langage.id}>{langage.label}</option>
-                        ))}
-                      </select>
+                      <span className={styles.selecteurNatif}>
+                        <select
+                          value={langageApplication}
+                          onChange={(event) => setLangageApplication(event.target.value as LangageApplication)}>
+                          {LANGAGES_APPLICATIONS.map((langage) => (
+                            <option key={langage.id} value={langage.id}>{langage.label}</option>
+                          ))}
+                        </select>
+                      </span>
                     </label>
                     {langageApplication === "other" && (
                       <label className={styles.champ}>
@@ -990,30 +1113,118 @@ export function ProvisionnerSite({
                     <div className={styles.grille}>
                       <label className={styles.champ}>
                         Connecteur GitHub
-                        <select
-                          required
-                          value={compteGitHubSelectionne}
-                          onChange={(event) => setCompteGitHubSelectionne(event.target.value)}>
-                          <option value="">Choisir un compte</option>
-                          {comptesGitHub.map((compte) => (
-                            <option key={compte.id} value={compte.id}>
-                              {compte.account_name ? `${compte.account_name} · ` : ""}@{compte.account_login}
-                            </option>
-                          ))}
-                        </select>
+                        <span className={styles.selecteurNatif}>
+                          <select
+                            required
+                            value={compteGitHubSelectionne}
+                            onChange={(event) => {
+                              setCompteGitHubSelectionne(event.target.value);
+                              setDepotGithubExistant("");
+                              setDepotsGitHubDisponibles([]);
+                              setRechercheDepotGitHub("");
+                              setPageDepotGitHub(1);
+                              setPageSuivanteDepotGitHub(null);
+                              setCleDepotsGitHubCharges(null);
+                              setErreurDepotsGitHub(null);
+                            }}>
+                            <option value="">Choisir un compte</option>
+                            {comptesGitHub.map((compte) => (
+                              <option key={compte.id} value={compte.id}>
+                                {compte.account_name ? `${compte.account_name} · ` : ""}@{compte.account_login}
+                              </option>
+                            ))}
+                          </select>
+                        </span>
                       </label>
+                    </div>
+                  )}
+                  {comptesGitHub.length > 0 && compteGitHubSelectionne && (
+                    <div className={styles.pickerDepot}>
                       <label className={styles.champ}>
-                        Dépôt GitHub
+                        Rechercher un dépôt
                         <input
-                          required
-                          pattern="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"
-                          maxLength={201}
-                          value={depotGithubExistant}
-                          onChange={(event) => setDepotGithubExistant(event.target.value)}
-                          placeholder="organisation/nom-du-depot"
+                          type="search"
+                          value={rechercheDepotGitHub}
+                          onChange={(event) => setRechercheDepotGitHub(event.target.value)}
+                          placeholder="Organisation ou nom du dépôt"
+                          autoComplete="off"
                         />
-                        <small>Format propriétaire/dépôt. L’accès est vérifié côté serveur avant toute création.</small>
+                        <small>La recherche porte sur les dépôts accessibles au connecteur sélectionné.</small>
                       </label>
+                      {depotGithubExistant && (
+                        <div className={styles.depotSelectionne} role="status">
+                          <span>Dépôt sélectionné</span>
+                          <code>{depotGithubExistant}</code>
+                          <button
+                            type="button"
+                            onClick={() => setDepotGithubExistant("")}>
+                            Retirer
+                          </button>
+                        </div>
+                      )}
+                      {chargementDepotsGitHub && (
+                        <p className={styles.aide} role="status">Lecture des dépôts GitHub…</p>
+                      )}
+                      {erreurDepotsGitHub && (
+                        <div className="notice warning" role="alert">
+                          <p>{erreurDepotsGitHub}</p>
+                          <button
+                            className={styles.boutonReessayer}
+                            type="button"
+                            onClick={() => setRevisionChargementDepots((revision) => revision + 1)}>
+                            Réessayer
+                          </button>
+                        </div>
+                      )}
+                      {!chargementDepotsGitHub && !erreurDepotsGitHub && depotsGitHubFiltres.length === 0 && (
+                        <p className={styles.aide} role="status">
+                          {depotsGitHubDisponibles.length === 0
+                            ? "Aucun dépôt accessible n’a été trouvé pour ce compte."
+                            : "Aucun dépôt ne correspond à cette recherche parmi les pages chargées."}
+                        </p>
+                      )}
+                      {depotsGitHubFiltres.length > 0 && (
+                        <ul className={styles.listeDepots} aria-label="Dépôts GitHub accessibles">
+                          {depotsGitHubFiltres.map((depot) => {
+                            const selectionne = depotGithubExistant === depot.full_name;
+                            return (
+                              <li key={depot.id}>
+                                <button
+                                  className={`${styles.optionDepot} ${selectionne ? styles.optionDepotActive : ""}`}
+                                  data-ui="choice"
+                                  type="button"
+                                  aria-pressed={selectionne}
+                                  disabled={depot.site_associe}
+                                  onClick={() => setDepotGithubExistant(depot.full_name)}>
+                                  <span className={styles.optionDepotTexte}>
+                                    <strong>{depot.full_name}</strong>
+                                    <small>
+                                      {depot.private ? "Privé" : "Public"}
+                                      {depot.archived ? " · Archivé" : ""}
+                                      {depot.default_branch ? ` · ${depot.default_branch}` : ""}
+                                      {depot.pushed_at
+                                        ? ` · Activité ${new Date(depot.pushed_at).toLocaleDateString("fr-FR")}`
+                                        : ""}
+                                    </small>
+                                  </span>
+                                  <span className={styles.optionDepotEtat}>
+                                    {depot.site_associe ? "Déjà rattaché" : selectionne ? "Sélectionné" : "Choisir"}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                      {pageSuivanteDepotGitHub && !erreurDepotsGitHub && (
+                        <button
+                          className={styles.chargerDepots}
+                          type="button"
+                          disabled={chargementDepotsGitHub}
+                          onClick={() => setPageDepotGitHub(pageSuivanteDepotGitHub)}>
+                          {chargementDepotsGitHub ? "Chargement…" : "Charger plus de dépôts"}
+                        </button>
+                      )}
                     </div>
                   )}
                 </section>
@@ -1119,14 +1330,16 @@ export function ProvisionnerSite({
                   </div>
                   <label className={styles.champ}>
                     Forfait
-                    <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
-                      <option value="">Aucun forfait pour le moment</option>
-                      {plansCompatibles.map((plan) => (
-                        <option key={plan.id} value={plan.id}>
-                          {plan.name} · {new Intl.NumberFormat("fr-FR", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price_cents / 100)} / {plan.billing_interval === "month" ? "mois" : "an"}
-                        </option>
-                      ))}
-                    </select>
+                    <span className={styles.selecteurNatif}>
+                      <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                        <option value="">Aucun forfait pour le moment</option>
+                        {plansCompatibles.map((plan) => (
+                          <option key={plan.id} value={plan.id}>
+                            {plan.name} · {new Intl.NumberFormat("fr-FR", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price_cents / 100)} / {plan.billing_interval === "month" ? "mois" : "an"}
+                          </option>
+                        ))}
+                      </select>
+                    </span>
                   </label>
                 </section>
               )}

@@ -277,6 +277,15 @@ export async function GET(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Paramètres de pagination invalides." }, { status: 400 });
   }
+  if (
+    parsed.data.inclure_non_lies &&
+    (
+      !roleAutorisePermission(authorization.role, "development.edit") ||
+      !roleAutorisePermission(authorization.role, "github.manage")
+    )
+  ) {
+    return NextResponse.json({ error: "Votre rôle ne permet pas de choisir un dépôt à rattacher." }, { status: 403 });
+  }
 
   const githubAutorise = roleAutorisePermission(authorization.role, "github.view");
   const vercelAutorise = roleAutorisePermission(authorization.role, "vercel.view");
@@ -329,7 +338,9 @@ export async function GET(request: Request) {
         github.error = "Le jeton GitHub n’est pas configuré côté serveur.";
       } else {
         try {
-          const depotsAssocies = await lireDepotsAssocies(compte?.id);
+          const depotsAssocies = await lireDepotsAssocies(
+            parsed.data.inclure_non_lies ? undefined : compte?.id,
+          );
           if (parsed.data.inclure_non_lies || depotsAssocies.size > 0) {
             Object.assign(
               github,
