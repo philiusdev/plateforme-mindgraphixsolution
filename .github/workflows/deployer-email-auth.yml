@@ -6,6 +6,7 @@ on:
     branches: [master]
     paths:
       - "supabase/functions/auth-send-email/**"
+      - "supabase/functions/auth-email-start/**"
       - ".github/workflows/deployer-email-auth.yml"
 
 concurrency:
@@ -43,6 +44,11 @@ jobs:
           deno test --no-npm --frozen supabase/functions/auth-send-email/smtp_test.ts \
             supabase/functions/auth-send-email/sendgrid_test.ts \
             supabase/functions/auth-send-email/templates_test.ts
+
+      - name: Verifier auth-email-start
+        run: |
+          set -euo pipefail
+          deno check --no-npm --frozen supabase/functions/auth-email-start/index.ts
 
       - name: Vérifier la cible
         env:
@@ -106,5 +112,14 @@ jobs:
         run: |
           set -euo pipefail
           supabase functions deploy auth-send-email \
+            --project-ref "$PROJECT_REF" \
+            --no-verify-jwt
+
+      - name: Déployer auth-email-start
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          supabase functions deploy auth-email-start \
             --project-ref "$PROJECT_REF" \
             --no-verify-jwt

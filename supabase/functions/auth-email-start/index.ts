@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
-import { fasoModeAccountAction } from "./fasomode-account-action.ts";
 import { attenteEnvoi } from "./frequence-envoi.ts";
 
 type Brand = "fasomode" | "royalshop" | "mgs";
@@ -143,16 +142,27 @@ Deno.serve(async (request) => {
     }
 
     etape = "verification_compte";
-    const registered = await registeredAccount(admin, selectedBrand, email, siteId);
-    if (
-      selectedBrand === "fasomode" &&
-      fasoModeAccountAction(registered) === "reject_unregistered"
-    ) {
-      return json({
-        error: "Accès refusé. L’adresse e-mail doit déjà être enregistrée sur FasoMode.",
-      }, 401);
-    }
-    if (!registered) {
+    let registered = await registeredAccount(admin, selectedBrand, email, siteId);
+    if (!registered && (selectedBrand === "fasomode" || selectedBrand === "royalshop")) {
+      // Inscription instantanée : la première demande de lien/code crée le
+      // compte, et le lien (ou le code) confirme la propriété de l'adresse.
+      // Le trigger `on_auth_user_created` crée la ligne dans le bon profil
+      // (faso_mode ou royal_shop) selon `tenant`, et rattache le compte au
+      // tenant de la boutique correspondante.
+      const tenant = selectedBrand === "fasomode" ? "faso_mode" : "royal_shop";
+      const { error: erreurCreation } = await admin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+        user_metadata: { tenant, name: "Client" },
+      });
+      if (erreurCreation) {
+        console.error("[auth-email-start] Création du compte impossible.", erreurCreation.message);
+        return json({ error: "Le compte n'a pas pu être créé. Vérifiez votre adresse et réessayez." }, 503);
+      }
+      registered = true;
+    } else if (!registered) {
+      // Plateforme interne (console MGS) : la porte reste fermée — seule une
+      // invitation envoyée par l'agence peut créer un accès.
       return json({ error: "Cette adresse e-mail n’est pas autorisée pour cette plateforme." }, 401);
     }
 
