@@ -4,9 +4,10 @@ import { z } from "zod";
 
 import { TYPES_SITE } from "@/lib/agency-shared-contract";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
-import { configurationPublication, type ConfigurationPersonnelle } from "@/lib/comptes-fournisseurs";
+import { configurationPublication, jetonCompte, type ConfigurationPersonnelle } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { journaliserAction } from "@/lib/admin-journal";
 import { nomProjetSite } from "@/lib/site-naming";
@@ -47,6 +48,9 @@ const schema = z.object({
   auto_deploy: z.boolean().optional(),
   programming_language: z.enum(["flutter", "react_native_expo", "kotlin", "swift", "other"]).optional(),
   programming_language_other: z.string().trim().min(2).max(60).optional(),
+  existing_github_repository: z.string().trim().min(3).max(201)
+    .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).optional(),
+  github_compte_id: z.string().uuid().optional(),
   // Vrai : depot et projet publies sur les comptes GitHub/Vercel personnels de
   // l'administrateur connecte, au lieu des comptes de la plateforme.
   compte_personnel: z.boolean().optional(),
@@ -129,20 +133,36 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  const depotGithubDemande = input.create_github ?? input.auto_deploy !== false;
-  const deploiementVercelDemande = input.site_type !== "application" &&
+  const depotExistantDemande = Boolean(input.existing_github_repository);
+  if (depotExistantDemande !== Boolean(input.github_compte_id)) {
+    return NextResponse.json({ error: "Sélectionnez un connecteur GitHub pour ce dépôt." }, { status: 400 });
+  }
+  if (
+    depotExistantDemande &&
+    (input.create_github === true || input.deploy_vercel === true || input.auto_deploy === true)
+  ) {
+    return NextResponse.json(
+      { error: "Un dépôt existant ne peut pas être combiné avec la création d’un dépôt ou d’un déploiement." },
+      { status: 400 },
+    );
+  }
+  if (depotExistantDemande && !roleAutorisePermission(authorization.role, "github.manage")) {
+    return NextResponse.json({ error: "Votre rôle ne permet pas de rattacher un dépôt GitHub." }, { status: 403 });
+  }
+  const depotGithubDemande = depotExistantDemande ? false : input.create_github ?? input.auto_deploy !== false;
+  const deploiementVercelDemande = !depotExistantDemande && input.site_type !== "application" &&
     (input.deploy_vercel ?? input.auto_deploy !== false);
   if (deploiementVercelDemande && !depotGithubDemande) {
     return NextResponse.json({ error: "La création du dépôt GitHub est nécessaire pour le relier à Vercel." }, { status: 400 });
   }
-  if (input.site_type === "application" && !input.programming_language) {
+  if (input.site_type === "application" && !depotExistantDemande && !input.programming_language) {
     return NextResponse.json({ error: "Choisissez le langage de l’application mobile." }, { status: 400 });
   }
-  if (input.programming_language === "other" && !input.programming_language_other) {
+  if (!depotExistantDemande && input.programming_language === "other" && !input.programming_language_other) {
     return NextResponse.json({ error: "Précisez le langage de l’application." }, { status: 400 });
   }
   const automatisationDemandee = depotGithubDemande || deploiementVercelDemande;
-  if (!deploiementVercelDemande && !input.url) {
+  if (!deploiementVercelDemande && !input.url && !depotExistantDemande) {
     return NextResponse.json(
       { error: "Indiquez l’adresse HTTPS du site pour envoyer l’invitation, ou activez le déploiement Vercel pour la générer automatiquement." },
       { status: 400 },
@@ -160,6 +180,71 @@ export async function POST(request: Request) {
       { error: "L’adresse existante doit correspondre au domaine Vercel prévu avant de créer le projet." },
       { status: 400 },
     );
+  }
+
+  const admin = getAdminClient();
+  let depotExistant: { github_repository: string; compte_id: string } | null = null;
+  if (depotExistantDemande && input.existing_github_repository && input.github_compte_id) {
+    const compte = await jetonCompte(input.github_compte_id, authorization.email, "github");
+    if ("erreur" in compte) {
+      return NextResponse.json({ error: compte.erreur }, { status: compte.status });
+    }
+    const limite = await verifierLimiteFournisseur("provider_repository_write", request, authorization.email);
+    if (limite) return limite;
+
+    const [owner, repo] = input.existing_github_repository.split("/");
+    try {
+      const response = await fetch(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+        {
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${compte.token}`,
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(8_000),
+        },
+      );
+      if (response.status === 404) {
+        await response.body?.cancel();
+        return NextResponse.json({ error: "Dépôt introuvable ou inaccessible avec ce connecteur." }, { status: 404 });
+      }
+      if (!response.ok) {
+        await response.body?.cancel();
+        console.error("[mgs-admin-provision] GitHub refuse le dépôt existant.", response.status);
+        return NextResponse.json({ error: "GitHub ne peut pas vérifier ce dépôt pour le moment." }, { status: 502 });
+      }
+      const tailleAnnoncee = Number(response.headers.get("content-length"));
+      if (Number.isFinite(tailleAnnoncee) && tailleAnnoncee > 1_048_576) {
+        await response.body?.cancel();
+        return NextResponse.json({ error: "La réponse GitHub dépasse la taille autorisée." }, { status: 502 });
+      }
+      const repository = await response.json() as { full_name?: unknown };
+      if (
+        typeof repository.full_name !== "string" ||
+        repository.full_name.toLowerCase() !== input.existing_github_repository.toLowerCase()
+      ) {
+        return NextResponse.json({ error: "GitHub a renvoyé un dépôt différent de celui demandé." }, { status: 502 });
+      }
+      const nomDepotRecherche = repository.full_name.replace(/[\\%_]/g, "\\$&");
+      const { data: depotLie, error: erreurDepotLie } = await admin
+        .from("sites")
+        .select("id")
+        .ilike("github_repository", nomDepotRecherche)
+        .maybeSingle();
+      if (erreurDepotLie) {
+        console.error("[mgs-admin-provision] Vérification du rattachement du dépôt impossible.", erreurDepotLie.code);
+        return NextResponse.json({ error: "Le rattachement actuel du dépôt ne peut pas être vérifié." }, { status: 503 });
+      }
+      if (depotLie) {
+        return NextResponse.json({ error: "Ce dépôt GitHub est déjà associé à un site." }, { status: 409 });
+      }
+      depotExistant = { github_repository: repository.full_name, compte_id: input.github_compte_id };
+    } catch (cause) {
+      console.error("[mgs-admin-provision] Vérification du dépôt GitHub impossible.", cause);
+      return NextResponse.json({ error: "GitHub est momentanément indisponible pour ce dépôt." }, { status: 503 });
+    }
   }
 
   // Mode unique : le compte designe par le proprietaire, quel que soit le choix
@@ -252,7 +337,6 @@ export async function POST(request: Request) {
     }
   }
 
-  const admin = getAdminClient();
   const keyId = `mgs_${randomBytes(18).toString("base64url")}`;
   const secret = randomBytes(32).toString("base64url");
   const secretHash = createHash("sha256").update(secret).digest("hex");
@@ -278,6 +362,34 @@ export async function POST(request: Request) {
   if (!provision?.tenant_id || !provision.site_id) {
     console.error("[mgs-admin-provision] La base n’a pas confirmé la création.");
     return NextResponse.json({ error: "La création du site n’a pas été confirmée." }, { status: 503 });
+  }
+
+  if (depotExistant) {
+    const { data: depotEnregistre, error: erreurDepot } = await admin
+      .from("sites")
+      .update({
+        github_repository: depotExistant.github_repository,
+        compte_github_id: depotExistant.compte_id,
+      })
+      .eq("id", provision.site_id)
+      .is("github_repository", null)
+      .select("id")
+      .maybeSingle();
+    if (erreurDepot || !depotEnregistre) {
+      console.error("[mgs-admin-provision] Rattachement du dépôt au nouveau site impossible.", erreurDepot?.code);
+      const nettoyageReussi = await supprimerEspaceIncomplet(admin, provision.tenant_id);
+      const status = nettoyageReussi && erreurDepot?.code === "23505" ? 409 : 503;
+      return NextResponse.json(
+        {
+          error: nettoyageReussi
+            ? erreurDepot?.code === "23505"
+              ? "Ce dépôt GitHub vient d’être associé à un autre site. Aucun nouveau client n’a été conservé."
+              : "Le dépôt n’a pas pu être associé. Aucun nouveau client n’a été conservé."
+            : "Le rattachement a échoué et le nouveau site nécessite une vérification administrateur.",
+        },
+        { status },
+      );
+    }
   }
 
   let subscription: { id: string; status: string; invoice_id: string | null } | null = null;
@@ -324,7 +436,7 @@ export async function POST(request: Request) {
   const metadonneesCompte = { tenant: input.slug.replaceAll("-", "_") };
   const invitationDifferee = !userId && !input.url && deploiementVercelDemande;
   if (!userId && !invitationDifferee) {
-    const invitation = input.url
+    const invitation = input.url || depotExistant
       ? await admin.auth.admin.inviteUserByEmail(input.admin_email, {
           redirectTo: `https://plateforme-mindgraphixsolution.vercel.app/auth/site-callback?site_id=${encodeURIComponent(provision.site_id)}`,
           data: metadonneesCompte,
@@ -433,7 +545,7 @@ export async function POST(request: Request) {
   }
 
   let accesClientErreur: string | null = null;
-  if (existingAccount && userId && input.url && !deploiementVercelDemande) {
+  if (existingAccount && userId && (input.url || depotExistant) && !deploiementVercelDemande) {
     const { data: compte, error: erreurCompte } = await admin.auth.admin.getUserById(userId);
     if (erreurCompte || !compte.user) {
       console.error("[mgs-admin-provision] État du compte responsable illisible.", erreurCompte?.message);
@@ -480,6 +592,8 @@ export async function POST(request: Request) {
       url: input.url || null,
       subscription_id: subscription?.id ?? null,
       subscription_status: subscription?.status ?? null,
+      github_repository: depotExistant?.github_repository ?? null,
+      compte_github_id: depotExistant?.compte_id ?? null,
       programming_language: input.site_type === "application"
         ? input.programming_language === "other"
           ? input.programming_language_other
@@ -572,6 +686,7 @@ export async function POST(request: Request) {
     ok: true,
     tenant_id: provision.tenant_id,
     site_id: provision.site_id,
+    github_repository: depotExistant?.github_repository ?? null,
     subscription,
     client_access: {
       email: input.admin_email,
