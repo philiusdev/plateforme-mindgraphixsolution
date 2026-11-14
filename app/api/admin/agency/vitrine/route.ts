@@ -8,7 +8,7 @@ import { getAdminClient } from "@/lib/supabase-admin";
 import { fusionnerProfond } from "@/lib/vitrine-content";
 
 const TAILLE_CONTENU_MAX = 250_000;
-const URL_VITRINE_DEFAUT = "https://site-vitrine-mindgraphixsolution.vercel.app";
+const URL_VITRINE_DEFAUT = "https://mindgraphix.vercel.app";
 const chaine = z.string().max(5000);
 const nombre = z.number().finite().nonnegative();
 const texteHero = z.object({ texte: chaine, accent: z.boolean().optional() }).passthrough();

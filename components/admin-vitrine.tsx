@@ -1168,7 +1168,7 @@ function ApercuVitrine({ contenu }: { contenu: ContenuVitrine }) {
           <h3>Aperçu dans les résultats de recherche</h3>
           <article className={styles.apercuSeo}>
             <span className={styles.apercuSeoUrl}>
-              {contenu.agency.domain || "mindgraphixsolution.vercel.app"}
+              {contenu.agency.domain || "mindgraphix.vercel.app"}
             </span>
             <strong>{contenu.seo.title || "Titre par défaut du site"}</strong>
             <p>{contenu.seo.description || "Description par défaut du site."}</p>
