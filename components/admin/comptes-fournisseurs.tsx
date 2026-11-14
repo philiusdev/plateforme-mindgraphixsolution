@@ -127,7 +127,7 @@ function BadgeOrigine({ compte }: { compte: Compte }) {
 
 /**
  * Reglage du proprietaire : comptes individuels, ou un compte GitHub et un
- * compte Vercel uniques pour toutes les publications et tous les deploiements.
+ * compte Vercel uniques pour toutes les operations sur les sites.
  */
 function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChange: () => void }) {
   const [mode, setMode] = useState(etat.mode.mode);
@@ -146,7 +146,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
   async function enregistrer(event: FormEvent) {
     event.preventDefault();
     const avertissement = mode === "unique"
-      ? "Activer le compte unique désactive les comptes GitHub et Vercel personnels de tous les autres administrateurs. Continuer ?"
+      ? "Activer le compte unique désactive les comptes personnels des autres administrateurs et l’utilise pour les opérations sur tous les sites existants et futurs. Vérifiez ses accès aux dépôts et projets déjà liés. Continuer ?"
       : "Revenir aux comptes individuels réactive les comptes personnels de chaque administrateur. Continuer ?";
     if (!window.confirm(avertissement)) return;
     setOccupe(true);
@@ -170,7 +170,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
       <p>
         <strong>{etat.mode.mode === "unique" ? "Compte unique activé." : "Comptes individuels."}</strong>{" "}
         {etat.mode.mode === "unique"
-          ? `Toutes les publications passent par GitHub ${nomCompte(etat.mode.compte_github_id, "github")} et Vercel ${nomCompte(etat.mode.compte_vercel_id, "vercel")}. Les comptes personnels des administrateurs sont désactivés ; les sites déjà hébergés chez eux restent gérables.`
+          ? `Toutes les opérations sur les sites passent par GitHub ${nomCompte(etat.mode.compte_github_id, "github")} et Vercel ${nomCompte(etat.mode.compte_vercel_id, "vercel")}. Les comptes personnels des administrateurs sont désactivés. Un site non accessible au compte central affichera une erreur et ne basculera pas vers un compte individuel.`
           : "Chaque administrateur publie et déploie sur ses propres comptes connectés, ou sur ceux de la plateforme."}
       </p>
       {etat.peut_gerer_mode && (
@@ -181,7 +181,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
           </label>
           <label className={styles.caseACocher}>
             <input type="radio" name="mode-publication" checked={mode === "unique"} onChange={() => setMode("unique")} />
-            Un compte GitHub et Vercel unique pour tous les déploiements et publications
+            Un compte GitHub et Vercel unique pour tous les sites et opérations
           </label>
           {mode === "unique" && (
             <div className={styles.choixUniques}>

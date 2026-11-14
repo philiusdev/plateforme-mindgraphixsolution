@@ -56,6 +56,7 @@ export type Site = {
   domain_expires_at: string | null;
   archived_at: string | null;
   public_access_disabled: boolean;
+  public_access_verified: boolean;
   last_seen_at: string | null;
   template_version: string;
   joignable: "joignable" | "injoignable" | "inconnu";

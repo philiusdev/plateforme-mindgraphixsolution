@@ -24,7 +24,12 @@ import {
   type Tab,
   type Tenant,
 } from "./contrat";
-import type { DemandeConfirmation } from "./etats";
+import {
+  lireOptionsSuppressionSite,
+  optionsConfirmationSuppressionSite,
+  type DemandeConfirmation,
+  type OptionsSuppressionSite,
+} from "./etats";
 import { ListeEspaces } from "./liste-espaces";
 import { FicheSite } from "./fiche-site";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
@@ -84,7 +89,7 @@ export type PropsPanneauSites = {
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
-  onSupprimerSite: (site: Site, confirmation: string, conserverVercel?: boolean) => Promise<boolean>;
+  onSupprimerSite: (site: Site, confirmation: string, options?: OptionsSuppressionSite) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
   onStatutEspace: (espace: Tenant, statut: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
@@ -504,14 +509,15 @@ export function PanneauSites({
     confirmer({
       titre: `Supprimer définitivement « ${site.name} » ?`,
       description:
-        "Cette action supprime ce site, son dépôt GitHub et son projet Vercel s’ils ne sont pas partagés avec un autre site. Les données liées au site dans la plateforme, dont ses tickets, seront supprimées ; l’espace client et ses autres sites resteront. Les bases propres aux applications clientes ne sont pas effacées automatiquement.",
+        "La suppression est définitive ; archivez le site à la place pour une désactivation réversible. Choisissez les ressources à supprimer ou à conserver. Les ressources partagées avec un autre site ne seront jamais supprimées.",
       libelleConfirmer: "Supprimer le site définitivement",
       ton: "rouge",
+      options: optionsConfirmationSuppressionSite(),
       saisieRequise: {
         libelle: `Saisissez le nom exact du site : ${site.name}`,
         valeur: site.name,
       },
-      action: () => onSupprimerSite(site, site.name),
+      action: (options) => onSupprimerSite(site, site.name, lireOptionsSuppressionSite(options)),
     });
   }
 
@@ -924,7 +930,9 @@ export function PanneauSites({
                                 {site.archived_at && (
                                   <span className={styles.noteArchive}>
                                     {site.public_access_disabled
-                                      ? "Protection Vercel enregistrée · URL à vérifier · "
+                                      ? site.public_access_verified
+                                        ? "URL publique bloquée et vérifiée · "
+                                        : "Protection Vercel enregistrée · URL à vérifier · "
                                       : site.url || site.deploiement?.vercel_project_id
                                         ? "Ancienne archive · public à vérifier · "
                                         : "Archivé · "}

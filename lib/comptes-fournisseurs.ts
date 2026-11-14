@@ -56,12 +56,11 @@ type CompteAvecJeton = CompteFournisseurPublic & { token_chiffre: string };
 /**
  * Mode de publication de la plateforme (table `admin_provider_mode`).
  *
- * En mode `unique`, les comptes personnels des administrateurs sont desactives
- * pour la consultation, la modification et la publication : seuls les comptes
- * designes ici servent, a tous les administrateurs autorises. Sans compte
- * designe, ce sont les jetons serveur de la plateforme. Les sites deja
- * heberges sur un compte personnel restent lisibles par `jetonsSite()` : les
- * couper rendrait des sites en production ingerables depuis le Centre.
+ * En mode `unique`, seuls les comptes designes ici (ou les jetons serveur de
+ * la plateforme si aucun compte n'est designe) servent a toutes les operations,
+ * y compris sur les sites existants. Un compte central sans acces a un ancien
+ * projet echouera explicitement : le Centre ne retombera pas sur un compte
+ * individuel.
  */
 export type ModeComptes = {
   mode: "individuel" | "unique";
@@ -284,14 +283,59 @@ function jetonsPlateforme(): JetonsSite {
 }
 
 /**
- * Les jetons a utiliser pour un site : ceux du compte personnel qui l'heberge,
- * sinon ceux de la plateforme.
+ * Les jetons a utiliser pour un site. En mode unique, les comptes centraux
+ * choisis servent aussi aux sites existants. En mode individuel, on conserve
+ * les comptes du site, puis les jetons serveur de la plateforme.
  *
  * Tant que la migration 202611070001 n'est pas appliquee, la colonne manque
- * (42703) : le site reste sur la plateforme, comme avant cette fonctionnalite.
+ * (42703) : le site reste sur les jetons serveur de la plateforme.
  */
 export async function jetonsSite(siteId: string): Promise<JetonsSite> {
   const admin = getAdminClient();
+  let mode: ModeComptes;
+  try {
+    mode = await lireModeComptes();
+  } catch {
+    return {
+      ...jetonsPlateforme(),
+      githubToken: undefined,
+      vercelToken: undefined,
+      erreur: "Le mode de publication de la plateforme est illisible.",
+    };
+  }
+
+  if (mode.mode === "unique") {
+    const resultat = jetonsPlateforme();
+    const erreurs: string[] = [];
+
+    if (mode.compte_github_id) {
+      try {
+        const compte = await compteAvecJeton(mode.compte_github_id, "github");
+        resultat.githubToken = compte.token;
+        resultat.compteGithub = compte.compte;
+      } catch {
+        resultat.githubToken = undefined;
+        erreurs.push("Le compte GitHub unique de la plateforme n’est plus disponible. Reconnectez-le ou désignez-en un autre.");
+      }
+    }
+
+    if (mode.compte_vercel_id) {
+      try {
+        const compte = await compteAvecJeton(mode.compte_vercel_id, "vercel");
+        resultat.vercelToken = compte.token;
+        resultat.vercelTeamId = compte.compte.team_id ?? undefined;
+        resultat.compteVercel = compte.compte;
+      } catch {
+        resultat.vercelToken = undefined;
+        resultat.vercelTeamId = undefined;
+        erreurs.push("Le compte Vercel unique de la plateforme n’est plus disponible. Reconnectez-le ou désignez-en un autre.");
+      }
+    }
+
+    resultat.erreur = erreurs.length ? erreurs.join(" ") : null;
+    return resultat;
+  }
+
   const { data: site, error } = await admin
     .from("sites")
     .select("compte_github_id,compte_vercel_id")

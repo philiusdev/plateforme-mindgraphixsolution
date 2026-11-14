@@ -65,7 +65,11 @@ import {
   type Tenant,
 } from "./admin/contrat";
 import { bornerPage, demanderSections } from "./admin/donnees";
-import { patcherFiltres, useConfirmation } from "./admin/etats";
+import {
+  patcherFiltres,
+  useConfirmation,
+  type OptionsSuppressionSite,
+} from "./admin/etats";
 import { lienOnglet } from "./admin/liens";
 import { comportementDefilement } from "./admin/motion";
 import { useEnLigne } from "./admin/reseau";
@@ -1308,11 +1312,15 @@ export function AdminDashboard() {
 
       if (!reponse.ok) return false;
       const succes = action === "archiver"
-        ? reponse.corps?.public_access_disabled === true
-          ? `« ${site.name} » archivé : protection Vercel appliquée et confirmée, appels à la plateforme bloqués. Vérifiez l’URL publique dans une fenêtre privée.`
+        ? reponse.corps?.public_access_verified === true
+          ? site.url
+            ? `« ${site.name} » suspendu et vérifié : l’URL publique a été sondée après l’application de la protection Vercel.`
+            : `« ${site.name} » suspendu et vérifié auprès de Vercel ; aucune URL publique n’est enregistrée pour une sonde HTTP.`
           : `« ${site.name} » archivé ; aucun projet ou URL public n’était relié.`
         : site.public_access_disabled
-          ? `« ${site.name} » réactivé ; le réglage de protection Vercel antérieur a été rétabli. Vérifiez l’URL publique.`
+          ? site.url
+            ? `« ${site.name} » réactivé et vérifié : l’URL publique répond de nouveau.`
+            : `« ${site.name} » réactivé ; l’état Vercel a été restauré et confirmé.`
           : `« ${site.name} » réactivé. Ses ressources et son historique sont conservés.`;
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
@@ -1346,25 +1354,49 @@ export function AdminDashboard() {
   );
 
   const supprimerSite = useCallback(
-    async (site: Site, confirmation: string, conserverVercel = false): Promise<boolean> => {
+    async (
+      site: Site,
+      confirmation: string,
+      options: OptionsSuppressionSite = {
+        supprimer_projet_vercel: true,
+        action_depot_github: "supprimer",
+        supprimer_donnees: true,
+      },
+    ): Promise<boolean> => {
       const reponse = await ecrire(
         "POST",
         {
           site_id: site.id,
           confirmation,
           portee: "site",
-          conserver_projet_vercel: conserverVercel,
+          supprimer_projet_vercel: options.supprimer_projet_vercel,
+          conserver_projet_vercel: !options.supprimer_projet_vercel,
+          action_depot_github: options.action_depot_github,
+          supprimer_donnees: options.supprimer_donnees,
         },
         SECTIONS_PAR_KIND.site,
         "/api/admin/sites/suppression",
       );
       if (!reponse.ok) return false;
+      const progression = Array.isArray(reponse.corps?.etapes)
+        ? reponse.corps.etapes
+            .filter((etape): etape is { libelle: string; detail?: string; statut: string } =>
+              Boolean(etape) &&
+              typeof etape === "object" &&
+              "libelle" in etape &&
+              typeof etape.libelle === "string" &&
+              "statut" in etape &&
+              typeof etape.statut === "string",
+            )
+            .map((etape) => `${etape.libelle} : ${etape.detail ?? etape.statut}`)
+            .join(" · ")
+        : "";
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
         reponse.rafraichie
-          ? conserverVercel
-            ? `La fiche « ${site.name} », ses données de plateforme et son dépôt GitHub non partagé ont été supprimés. Le projet Vercel et ses déploiements ont été conservés ; l’URL publique peut rester accessible.`
-            : `Le site « ${site.name} » a été supprimé. Son dépôt GitHub et ses ressources Vercel ont aussi été supprimés s’ils n’étaient pas partagés avec un autre site.`
+          ? reponse.corps?.site_supprime === true
+            ? `Le site « ${site.name} » et les étapes sélectionnées ont été traités. ${progression}`
+            : `Les étapes sélectionnées pour « ${site.name} » sont terminées ; les données du site sont conservées. ${progression}`
           : "La suppression est terminée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.",
       );
       return true;
@@ -2306,10 +2338,11 @@ export function AdminDashboard() {
         titre={demande?.titre ?? ""}
         description={demande?.description}
         saisieRequise={demande?.saisieRequise}
+        options={demande?.options}
         libelleConfirmer={demande?.libelleConfirmer}
         ton={demande?.ton}
         enCours={enCours}
-        onConfirmer={() => void confirmer()}
+        onConfirmer={(options) => void confirmer(options)}
         onAnnuler={fermer}
       />
 

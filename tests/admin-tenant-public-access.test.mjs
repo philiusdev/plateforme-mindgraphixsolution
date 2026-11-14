@@ -27,6 +27,16 @@ test("une suspension publique conserve l’état Vercel d’origine par site", (
   assert.match(suspension, /tenant_suspension_vercel_protection_saved/);
   assert.match(suspension, /PROTECTION_VERCEL_TOUT/);
   assert.match(vercel, /reglerProtectionProjetVercel/);
+  assert.match(suspension, /verifierUrlPubliqueSuspendue/);
+  assert.match(suspension, /verifierUrlPubliqueAccessible/);
+  assert.ok(
+    suspension.indexOf("verifierUrlPubliqueSuspendue") <
+      suspension.indexOf('changerStatutEnBase(admin, tenantId, "active", "suspended")'),
+  );
+  assert.ok(
+    suspension.indexOf("verifierUrlPubliqueAccessible") <
+      suspension.indexOf('changerStatutEnBase(admin, tenantId, "suspended", "active")'),
+  );
 });
 
 test("la suspension inclut chaque projet associé et refuse les projets partagés", () => {
