@@ -32,4 +32,12 @@ export function protectionVercelIdentique(
   return gauche?.deploymentType === droite?.deploymentType;
 }
 
+export function lireCodeErreurVercel(valeur: unknown): string | null {
+  if (!valeur || typeof valeur !== "object" || Array.isArray(valeur) || !("error" in valeur)) return null;
+  const erreur = valeur.error;
+  if (!erreur || typeof erreur !== "object" || Array.isArray(erreur) || !("code" in erreur)) return null;
+  const code = erreur.code;
+  return typeof code === "string" && /^[A-Za-z0-9._-]{1,80}$/.test(code) ? code : null;
+}
+
 export const PROTECTION_VERCEL_TOUT: ProtectionVercel = { deploymentType: "all" };

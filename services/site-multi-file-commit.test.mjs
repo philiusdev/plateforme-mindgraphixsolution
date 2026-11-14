@@ -6,10 +6,10 @@ import {
   verifierFichiersCommit,
 } from "./site-multi-file-commit.ts";
 
-test("grouped commits accept five unique regular source files within the total size bound", () => {
-  const files = Array.from({ length: 5 }, (_, index) => ({
+test("grouped commits accept ten unique regular source files within the total size bound", () => {
+  const files = Array.from({ length: 10 }, (_, index) => ({
     path: `src/file-${index}.ts`,
-    content: "x".repeat(20 * 1024),
+    content: "x".repeat(10 * 1024),
     sha: `${index}`.repeat(40),
   }));
   assert.deepEqual(verifierFichiersCommit(files), {
@@ -23,7 +23,7 @@ test("grouped commits reject empty, excessive, duplicated, traversal, and confli
   assert.deepEqual(verifierFichiersCommit([
     { path: "src/no-sha.ts", content: "code", sha: null },
   ]), { valid: true, totalBytes: 4 });
-  assert.equal(verifierFichiersCommit(Array.from({ length: 6 }, (_, index) => ({
+  assert.equal(verifierFichiersCommit(Array.from({ length: 11 }, (_, index) => ({
     path: `src/file-${index}.ts`,
     content: "code",
     sha: "a".repeat(40),

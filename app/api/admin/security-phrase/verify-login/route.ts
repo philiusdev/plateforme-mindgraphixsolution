@@ -3,11 +3,6 @@ import { z } from "zod";
 
 import { verifierOrigineMutation, reponseOrigineRefusee } from "@/lib/admin-origines";
 import {
-  cookieReauthentificationDureeSecondes,
-  cookieReauthentificationNom,
-  valeurCookieReauthentification,
-} from "@/lib/admin-step-up";
-import {
   consommerLimiteConnexion,
   empreinteIpRequete,
   reinitialiserLimiteConnexion,
@@ -48,8 +43,7 @@ function erreur(message: string, status: number, code?: string) {
 
 function reponseSucces(email: string) {
   const activite = valeurActivite(email);
-  const reauthentification = valeurCookieReauthentification(email);
-  if (!activite || !reauthentification) {
+  if (!activite) {
     return erreur("La vérification de session sécurisée est indisponible.", 503);
   }
 
@@ -57,13 +51,6 @@ function reponseSucces(email: string) {
     headers: { "cache-control": "no-store, private" },
   });
   reponse.cookies.set(NOM_COOKIE_ACTIVITE, activite, optionsCookieActivite());
-  reponse.cookies.set(cookieReauthentificationNom(), reauthentification, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: cookieReauthentificationDureeSecondes(),
-  });
   return reponse;
 }
 

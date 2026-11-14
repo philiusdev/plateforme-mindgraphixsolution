@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { ChargementConsole } from "@/components/ui";
+import { ChargementConsole, Drawer } from "@/components/ui";
 
+import { ParametresComptesPersonnels } from "./comptes-fournisseurs";
 import styles from "./menu-compte.module.css";
 
 /**
@@ -25,23 +26,30 @@ export function MenuCompte({
   onDeconnexion,
   onConfigurerCode,
   onModifierPhrase,
-  onReinitialiserPhrase,
+  peutVoirConnexions,
+  afficherGithub,
+  afficherVercel,
   occupe,
 }: {
   email: string;
   onDeconnexion: () => void | Promise<void>;
   onConfigurerCode: () => void | Promise<void>;
   onModifierPhrase: () => void | Promise<void>;
-  onReinitialiserPhrase: () => void | Promise<void>;
+  peutVoirConnexions: boolean;
+  afficherGithub: boolean;
+  afficherVercel: boolean;
   occupe: boolean;
 }) {
   const [ouvert, setOuvert] = useState(false);
+  const [profilOuvert, setProfilOuvert] = useState(false);
   const [etatCode, setEtatCode] = useState<
     "chargement" | "personnel" | "a_configurer" | "erreur"
   >("chargement");
   const [erreurCode, setErreurCode] = useState<string | null>(null);
+  const [tentativeCode, setTentativeCode] = useState(0);
   const zone = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
+  const panneau = useRef<HTMLDivElement>(null);
 
   // Meme fermeture que tout menu : clic a l'exterieur ou Echap, avec retour du
   // focus sur le bouton pour ne pas perdre le clavier.
@@ -62,6 +70,12 @@ export function MenuCompte({
       document.removeEventListener("mousedown", surClic);
       document.removeEventListener("keydown", surTouche);
     };
+  }, [ouvert, tentativeCode]);
+
+  useEffect(() => {
+    if (!ouvert) return;
+    const premiereAction = panneau.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    (premiereAction ?? panneau.current)?.focus();
   }, [ouvert]);
 
   useEffect(() => {
@@ -92,7 +106,7 @@ export function MenuCompte({
       }
     })();
     return () => controleur.abort();
-  }, [ouvert]);
+  }, [ouvert, tentativeCode]);
 
   return (
     <div className={styles.zone} ref={zone}>
@@ -102,6 +116,7 @@ export function MenuCompte({
         type="button"
         aria-label={`Compte de ${email}`}
         aria-haspopup="dialog"
+        aria-controls="compte-console"
         aria-expanded={ouvert}
         title={email}
         onClick={() => setOuvert((valeur) => !valeur)}>
@@ -109,73 +124,107 @@ export function MenuCompte({
       </button>
 
       {ouvert && (
-        <div className={styles.panneau} role="dialog" aria-label="Compte">
+        <div
+          ref={panneau}
+          id="compte-console"
+          className={styles.panneau}
+          role="dialog"
+          aria-label="Compte"
+          tabIndex={-1}>
           <p className={styles.identite}>
             <small>Connecté en tant que</small>
             <span>{email}</span>
           </p>
-          {etatCode === "chargement" ? (
-            <ChargementConsole variante="mini" titre="Vérification du code de sécurité" />
-          ) : (
-            <p className={styles.etatCode} aria-live="polite">
-              {etatCode === "personnel"
-                ? "Votre code personnel est configuré"
-                : etatCode === "a_configurer"
-                  ? "Code de sécurité personnel à configurer"
-                  : erreurCode}
-            </p>
-          )}
-          {etatCode === "erreur" ? (
-            <button className={styles.actionCompte} type="button" onClick={() => setOuvert(false)}>
-              Fermer et réessayer
-            </button>
-          ) : etatCode === "chargement" ? null : etatCode === "a_configurer" ? (
+
+          <div className={styles.groupe} role="group" aria-label="Compte et profil">
+            <span className={styles.groupeLibelle}>Profil</span>
+            {peutVoirConnexions ? (
+              <button
+                className={styles.actionCompte}
+                type="button"
+                onClick={() => {
+                  setOuvert(false);
+                  setProfilOuvert(true);
+                }}>
+                Profil et comptes connectés
+              </button>
+            ) : null}
+          </div>
+
+          <div className={styles.groupe} role="group" aria-label="Sécurité du compte">
+            <span className={styles.groupeLibelle}>Sécurité</span>
+            {etatCode === "chargement" ? (
+              <ChargementConsole variante="mini" titre="Vérification du code de sécurité" />
+            ) : (
+              <p className={styles.etatCode} aria-live="polite">
+                {etatCode === "personnel"
+                  ? "Votre code personnel confirme les actions sensibles"
+                  : etatCode === "a_configurer"
+                    ? "Code personnel à configurer pour les actions sensibles"
+                    : erreurCode}
+              </p>
+            )}
+            {etatCode === "erreur" ? (
+              <button
+                className={styles.actionCompte}
+                type="button"
+                onClick={() => setTentativeCode((valeur) => valeur + 1)}
+              >
+                Réessayer
+              </button>
+            ) : etatCode === "chargement" ? null : etatCode === "a_configurer" ? (
+              <button
+                className={styles.actionCompte}
+                type="button"
+                disabled={occupe}
+                onClick={() => {
+                  setOuvert(false);
+                  void onConfigurerCode();
+                }}>
+                Configurer mon code personnel
+              </button>
+            ) : (
+              <>
+                <button
+                  className={styles.actionCompte}
+                  type="button"
+                  disabled={occupe}
+                  onClick={() => {
+                    setOuvert(false);
+                    void onModifierPhrase();
+                  }}>
+                  Modifier mon code de sécurité
+                </button>
+                <p className={styles.etatCode}>
+                  Code oublié ? Demandez à un autre administrateur de le remplacer dans le registre.
+                </p>
+              </>
+            )}
+          </div>
+
+          <div className={styles.session} role="group" aria-label="Session">
+            <span className={styles.groupeLibelle}>Session</span>
             <button
-              className={styles.actionCompte}
+              className={styles.deconnexion}
               type="button"
               disabled={occupe}
               onClick={() => {
                 setOuvert(false);
-                void onConfigurerCode();
+                void onDeconnexion();
               }}>
-              Configurer mon code à 8 caractères
+              {occupe ? "Déconnexion…" : "Se déconnecter"}
             </button>
-          ) : (
-            <>
-              <button
-                className={styles.actionCompte}
-                type="button"
-                disabled={occupe}
-                onClick={() => {
-                  setOuvert(false);
-                  void onModifierPhrase();
-                }}>
-                Modifier mon code de sécurité
-              </button>
-              <button
-                className={styles.actionCompte}
-                type="button"
-                disabled={occupe}
-                onClick={() => {
-                  setOuvert(false);
-                  void onReinitialiserPhrase();
-                }}>
-                Code oublié ? Réinitialiser
-              </button>
-            </>
-          )}
-          <button
-            className={styles.deconnexion}
-            type="button"
-            disabled={occupe}
-            onClick={() => {
-              setOuvert(false);
-              void onDeconnexion();
-            }}>
-            {occupe ? "Déconnexion…" : "Se déconnecter"}
-          </button>
+          </div>
         </div>
       )}
+      <Drawer
+        open={profilOuvert}
+        title="Profil et comptes connectés"
+        description={`Paramètres personnels de ${email}. Les réglages globaux de publication restent dans Paramètres plateforme.`}
+        onClose={() => setProfilOuvert(false)}
+        size="wide">
+        <ParametresComptesPersonnels afficherGithub={afficherGithub} afficherVercel={afficherVercel} />
+      </Drawer>
     </div>
   );
 }

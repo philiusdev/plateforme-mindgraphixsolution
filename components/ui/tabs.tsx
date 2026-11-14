@@ -14,11 +14,13 @@ export function Tabs({
   selectedId,
   onChange,
   label,
+  keepMounted = false,
 }: {
   items: Onglet[];
   selectedId: string;
   onChange: (id: string) => void;
   label: string;
+  keepMounted?: boolean;
 }): ReactElement | null {
   const idBase = useId();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -66,14 +68,32 @@ export function Tabs({
           </button>
         ))}
       </div>
-      <section
-        id={panelId(selected.id)}
-        className="ui-tabs-panel"
-        role="tabpanel"
-        aria-labelledby={tabId(selected.id)}
-        tabIndex={0}>
-        {selected.content}
-      </section>
+      {keepMounted
+        ? actifs.map((item) => {
+            const actif = item.id === selected.id;
+            return (
+              <section
+                key={item.id}
+                id={panelId(item.id)}
+                className="ui-tabs-panel"
+                role="tabpanel"
+                aria-labelledby={tabId(item.id)}
+                tabIndex={actif ? 0 : -1}
+                hidden={!actif}>
+                {item.content}
+              </section>
+            );
+          })
+        : (
+          <section
+            id={panelId(selected.id)}
+            className="ui-tabs-panel"
+            role="tabpanel"
+            aria-labelledby={tabId(selected.id)}
+            tabIndex={0}>
+            {selected.content}
+          </section>
+        )}
     </div>
   );
 }

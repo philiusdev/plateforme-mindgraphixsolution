@@ -13,7 +13,10 @@
     "migrations:verifier": "node scripts/verifier-migrations.mjs",
     "site:credential": "node scripts/create-site-credential.mjs",
     "test:site-runner": "node --experimental-strip-types --test services/site-runner/*.test.mjs",
-    "test:admin": "node --experimental-strip-types --test tests/admin-*.test.mjs"
+    "test:admin": "node --experimental-strip-types --test tests/admin-*.test.mjs",
+    "test:supabase-backup": "node --test tests/supabase-migration-backup.test.mjs",
+    "supabase:backup": "node scripts/supabase-migration-backup.mjs backup",
+    "supabase:backup:verify": "node scripts/supabase-migration-backup.mjs verify"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",

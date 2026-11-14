@@ -72,6 +72,7 @@ export function Bouton(props: BoutonProps): ReactElement {
   ].filter(Boolean).join(" ");
 
   if (href !== undefined) {
+    const lienDesactive = disabled || desactive || chargement;
     return (
       <a
         {...attributs}
@@ -103,8 +104,9 @@ export function Bouton(props: BoutonProps): ReactElement {
       type={type ?? "button"}
       disabled={estDesactive}
       className={classes}
+      onClick={onClick}
       aria-busy={chargement || undefined}
-      onClick={onClick}>
+    >
       {chargement ? <span className="ui-bouton-chargement" aria-hidden="true" /> : null}
       {icone && !chargement ? <span className="ui-bouton-icone">{icone}</span> : null}
       {contenu}

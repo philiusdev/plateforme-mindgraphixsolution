@@ -1,23 +1,28 @@
 .controles {
   display: grid;
-  gap: 12px;
+  gap: var(--ui-space-3);
   margin: 0;
+}
+
+.barreRecherches {
+  flex: 1;
+  justify-content: space-between;
 }
 
 .rechercheBoutique {
   display: grid;
   flex: 1 1 280px;
   min-width: min(100%, 280px);
-  gap: 4px;
+  gap: var(--ui-space-1);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 500;
 }
 
 .rechercheBoutique input {
   width: 100%;
-  min-height: 38px;
-  padding: 7px 10px;
+  min-height: var(--ui-target);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface);
@@ -33,19 +38,19 @@
 .selecteurBoutiques {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--ui-space-2);
   max-height: 180px;
   overflow: auto;
-  padding: 2px;
+  padding: var(--ui-space-1);
 }
 
 .selecteurBoutiques button {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--ui-space-2);
   max-width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: var(--ui-target);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface);
@@ -72,16 +77,16 @@
   display: grid;
   flex: 1 1 280px;
   min-width: min(100%, 280px);
-  gap: 4px;
+  gap: var(--ui-space-1);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 500;
 }
 
 .recherche input {
   width: 100%;
-  min-height: 38px;
-  padding: 7px 10px;
+  min-height: var(--ui-target);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface);
@@ -98,18 +103,18 @@
 
 .contact {
   display: block;
-  margin-top: 4px;
+  margin-top: var(--ui-space-1);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   overflow-wrap: anywhere;
 }
 
 .articles {
   display: grid;
-  gap: 4px;
+  gap: var(--ui-space-1);
   margin: 0;
-  padding-left: 18px;
-  min-width: 160px;
+  padding-left: var(--ui-space-4);
+  min-width: 10rem;
   white-space: normal;
 }
 
@@ -125,15 +130,19 @@
     width: 100%;
   }
 
+  .barreRecherches {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .tableau {
     max-height: 56dvh;
   }
 
-  .rechercheBoutique {
+  .rechercheBoutique,
+  .recherche {
     width: 100%;
+    min-width: 0;
   }
 
-  .recherche {
-    flex-basis: 100%;
-  }
 }

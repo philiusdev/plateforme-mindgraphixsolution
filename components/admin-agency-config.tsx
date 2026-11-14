@@ -21,6 +21,7 @@ import {
   type PositionBouton,
 } from "@/lib/agency-shared-contract";
 
+import type { DemandeConfirmation } from "./admin/etats";
 import { useFileMessages } from "./admin/etats";
 import { fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-agency-config.module.css";
@@ -846,7 +847,7 @@ function FormulairePrestation({
       {erreur("billing_plan_id")}
 
       <div className="actions">
-        <Bouton type="submit" disabled={bloqué}>
+        <Bouton type="submit" chargement={occupe} disabled={bloqué}>
           {occupe ? "Enregistrement…" : nouveau ? "Ajouter la prestation" : "Enregistrer les modifications"}
         </Bouton>
         <Bouton variante="text" type="button" disabled={occupe} onClick={onAnnuler}>
@@ -935,7 +936,11 @@ function BlocSuppression({
 // Ecran
 // ----------------------------------------------------------------------------
 
-export function AdminAgencyConfig() {
+export function AdminAgencyConfig({
+  confirmer,
+}: {
+  confirmer: (demande: DemandeConfirmation) => void;
+}) {
   // `null` signifie « on ne sait pas encore ». Tant que la configuration n'est
   // pas lue, aucun formulaire n'affiche de valeur : un champ vide pendant le
   // chargement ferait croire que l'agence n'a pas de nom.
@@ -998,11 +1003,45 @@ export function AdminAgencyConfig() {
     void charger().catch((erreur) => setPanne(raisonDe(erreur)));
   }, [charger]);
 
-  /** Relire en annoncant le chargement, pour un clic ou apres une ecriture. */
-  function relire() {
+  /** Relire en annonçant le chargement, pour un clic ou après une écriture. */
+  function relireConfiguration(): Promise<void> {
     setChargement(true);
     setPanne(null);
-    void charger().catch((erreur) => setPanne(raisonDe(erreur)));
+    return charger().catch((erreur) => setPanne(raisonDe(erreur)));
+  }
+
+  function relire() {
+    const saisieModifiee =
+      brouillon !== null ||
+      Boolean(
+        config &&
+          identite &&
+          (identite.name !== config.agence.name ||
+            identite.whatsapp !== (config.agence.whatsapp ?? "") ||
+            identite.email !== (config.agence.email ?? "") ||
+            identite.website !== (config.agence.website ?? "")),
+      ) ||
+      Boolean(
+        config &&
+          bouton &&
+          (bouton.actif !== (config.agence.bouton_flottant_actif === true) ||
+            bouton.libelle !== (config.agence.bouton_flottant_libelle ?? "") ||
+            bouton.message !== (config.agence.bouton_flottant_message ?? "") ||
+            bouton.position !== config.bouton.position ||
+            bouton.urgence !== config.bouton.urgence),
+      );
+
+    if (!saisieModifiee) {
+      void relireConfiguration();
+      return;
+    }
+
+    confirmer({
+      titre: "Abandonner les modifications non enregistrées ?",
+      description: "La relecture remplacera les saisies en cours par les valeurs enregistrées.",
+      libelleConfirmer: "Abandonner et actualiser",
+      action: relireConfiguration,
+    });
   }
 
   /**
@@ -1031,6 +1070,7 @@ export function AdminAgencyConfig() {
       try {
         await charger();
       } catch (erreur) {
+        setPanne(raisonDe(erreur));
         ajouter(
           "orange",
           `La modification est enregistrée, mais la relecture a échoué : ${raisonDe(erreur)}. L’écran a été vidé pour ne pas afficher d’anciennes valeurs ; utilisez « Actualiser ».`,
@@ -1084,7 +1124,13 @@ export function AdminAgencyConfig() {
       titre="Identité, bouton flottant et prestations"
       description="Réglages communs à tous les sites de l’agence : identité et bouton flottant sont globaux, les prestations peuvent être réservées à un espace."
       actions={
-        <Bouton variante="secondary" type="button" disabled={enTraitement} onClick={relire}>
+        <Bouton
+          variante="secondary"
+          type="button"
+          chargement={chargement}
+          disabled={enTraitement}
+          onClick={relire}
+        >
           {chargement ? "Lecture en cours…" : "Actualiser"}
         </Bouton>
       }
@@ -1142,7 +1188,7 @@ export function AdminAgencyConfig() {
                     website: identite.website,
                   },
                   "identite",
-                  () => "Identité enregistrée. Elle s’applique immédiatement à tous les sites.",
+                  () => "Identité enregistrée. Les sites connectés afficheront la nouvelle valeur après l’actualisation de leur cache, sous quelques minutes.",
                 );
               }}
             >
@@ -1205,7 +1251,7 @@ export function AdminAgencyConfig() {
                 onChange={(event) => majIdentite({ website: event.target.value })}
               />
               <p className={`muted ${styles.note}`} id="aide-site">
-                Vide si l’agence n’a pas de site. Le préfixe https est ajouté s’il manque.
+                Ce lien est utilisé dans le crédit des sites clients connectés ; il ne change pas le domaine de déploiement de la vitrine. Les sites peuvent le garder en cache pendant quelques minutes. Le préfixe https est ajouté s’il manque.
               </p>
               {erreurs.website ? (
                 <p className={`notice warning ${styles.note}`} id="agence-site-erreur">
@@ -1214,7 +1260,11 @@ export function AdminAgencyConfig() {
               ) : null}
 
               <div className="actions">
-                <Bouton type="submit" disabled={enTraitement || identite.name.trim().length < 2}>
+                <Bouton
+                  type="submit"
+                  chargement={enCours === "identite"}
+                  disabled={enTraitement || identite.name.trim().length < 2}
+                >
                   {enCours === "identite" ? "Enregistrement…" : "Enregistrer l’identité"}
                 </Bouton>
               </div>
@@ -1319,7 +1369,11 @@ export function AdminAgencyConfig() {
               ) : null}
 
               <div className="actions">
-                <Bouton type="submit" disabled={enTraitement || (bouton.actif && bouton.libelle.trim() === "")}>
+                <Bouton
+                  type="submit"
+                  chargement={enCours === "bouton"}
+                  disabled={enTraitement || (bouton.actif && bouton.libelle.trim() === "")}
+                >
                   {enCours === "bouton" ? "Enregistrement…" : "Enregistrer le bouton"}
                 </Bouton>
               </div>

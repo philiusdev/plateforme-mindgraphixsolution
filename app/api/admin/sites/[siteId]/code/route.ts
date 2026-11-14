@@ -71,9 +71,19 @@ const CORPS_MUTATION_MAX = TAILLE_COMMIT_TOTAL_MAX * 6 + 65_536;
 const BRANCHE_DEV = (siteId: string) => `mgs/development/${siteId}/`;
 
 const mutationSchema = z.object({
-  action: z.enum(["create_branch", "create_pull_request", "commit_files", "merge_pull_request"]).optional().default("create_branch"),
+  action: z.enum([
+    "create_branch",
+    "create_pull_request",
+    "commit_files",
+    "merge_pull_request",
+    "rename_file",
+    "delete_file",
+  ]).optional().default("create_branch"),
   branch: z.string().min(1).max(200).optional(),
   reviewed_head_sha: z.string().regex(/^[a-f0-9]{40}$/i).optional(),
+  source_path: z.string().min(1).max(1_500).optional(),
+  target_path: z.string().min(1).max(1_500).optional(),
+  source_sha: z.string().regex(/^[a-f0-9]{40}$/i).optional(),
   title: z.string().trim().min(3).max(120).optional(),
   body: z.string().max(2_000).optional(),
   message: z.string().trim().min(3).max(120).regex(/^[^\r\n\u0000-\u001f\u007f]+$/).optional(),
@@ -472,6 +482,174 @@ export async function POST(
     if (typeof repo.default_branch !== "string" || !repo.default_branch) {
       throw new Error("GitHub did not return the default branch");
     }
+    if (parsed.data.action === "rename_file" || parsed.data.action === "delete_file") {
+      const { branch, source_path: sourcePath, target_path: targetPath, source_sha: sourceSha } = parsed.data;
+      if (
+        !branch ||
+        !brancheDeveloppementValide(params.data.siteId, branch) ||
+        branch === repo.default_branch ||
+        !sourcePath ||
+        !sourceSha ||
+        !cheminValide(sourcePath) ||
+        cheminSensible(sourcePath) ||
+        (parsed.data.action === "rename_file" && (
+          !targetPath ||
+          !cheminValide(targetPath) ||
+          cheminSensible(targetPath) ||
+          targetPath === sourcePath ||
+          targetPath.startsWith(`${sourcePath}/`) ||
+          sourcePath.startsWith(`${targetPath}/`)
+        )) ||
+        (parsed.data.action === "delete_file" && targetPath !== undefined)
+      ) {
+        return NextResponse.json({ error: "Branche ou chemin de fichier invalide." }, { status: 400 });
+      }
+
+      const branchRef = encodeURIComponent(`heads/${branch}`);
+      const branchHead = await githubJson<{ object?: { sha?: unknown } }>(
+        new URL(`${depot.base}/git/ref/${branchRef}`),
+        token,
+      );
+      const parentSha = branchHead.object?.sha;
+      if (typeof parentSha !== "string" || !/^[a-f0-9]{40}$/i.test(parentSha)) {
+        return NextResponse.json({ error: "La branche de développement est introuvable." }, { status: 409 });
+      }
+
+      const sourceUrl = new URL(`${depot.base}/contents/${apiPath(sourcePath)}`);
+      sourceUrl.searchParams.set("ref", branch);
+      let source: GitHubEntry;
+      try {
+        source = await githubJson<GitHubEntry>(sourceUrl, token);
+      } catch (error) {
+        if (error instanceof ErreurGitHub && error.statut === 404) {
+          return NextResponse.json({ error: "Le fichier n’existe plus dans cette branche." }, { status: 404 });
+        }
+        throw error;
+      }
+      if (
+        source.type !== "file" ||
+        source.path !== sourcePath ||
+        typeof source.sha !== "string" ||
+        source.sha !== sourceSha
+      ) {
+        return NextResponse.json({ error: "Le fichier a changé depuis son chargement. Rechargez-le avant de continuer." }, { status: 409 });
+      }
+
+      if (parsed.data.action === "rename_file" && targetPath) {
+        const targetUrl = new URL(`${depot.base}/contents/${apiPath(targetPath)}`);
+        targetUrl.searchParams.set("ref", branch);
+        try {
+          await githubJson<GitHubEntry>(targetUrl, token);
+          return NextResponse.json({ error: "Un fichier existe déjà à cet emplacement." }, { status: 409 });
+        } catch (error) {
+          if (!(error instanceof ErreurGitHub) || error.statut !== 404) throw error;
+        }
+      }
+
+      const parentCommit = await githubJson<{ tree?: { sha?: unknown } }>(
+        new URL(`${depot.base}/git/commits/${encodeURIComponent(parentSha)}`),
+        token,
+      );
+      const baseTree = parentCommit.tree?.sha;
+      if (typeof baseTree !== "string" || !/^[a-f0-9]{40}$/i.test(baseTree)) {
+        throw new Error("GitHub did not return a valid base tree");
+      }
+      const sourceTree = await githubJson<{
+        truncated?: unknown;
+        tree?: { path?: unknown; type?: unknown; mode?: unknown; sha?: unknown }[];
+      }>(
+        new URL(`${depot.base}/git/trees/${encodeURIComponent(baseTree)}?recursive=1`),
+        token,
+      );
+      if (sourceTree.truncated === true || !Array.isArray(sourceTree.tree)) {
+        return NextResponse.json({ error: "L’arborescence du dépôt est incomplète; l’opération est bloquée." }, { status: 503 });
+      }
+      const sourceEntry = sourceTree.tree.find((entry) => entry.path === sourcePath);
+      if (
+        sourceEntry?.type !== "blob" ||
+        sourceEntry.sha !== source.sha ||
+        (sourceEntry.mode !== "100644" && sourceEntry.mode !== "100755")
+      ) {
+        return NextResponse.json({ error: "Le fichier ne peut pas être déplacé de façon sûre. Rechargez l’arborescence." }, { status: 409 });
+      }
+      const treeEntries: {
+        path: string;
+        mode: "100644" | "100755";
+        type: "blob";
+        sha: string | null;
+      }[] = [{
+        path: sourcePath,
+        mode: sourceEntry.mode,
+        type: "blob",
+        sha: null,
+      }];
+      if (parsed.data.action === "rename_file" && targetPath) {
+        treeEntries.push({
+          path: targetPath,
+          mode: sourceEntry.mode,
+          type: "blob",
+          sha: source.sha,
+        });
+      }
+      const tree = await githubJson<{ sha?: unknown }>(
+        new URL(`${depot.base}/git/trees`),
+        token,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ base_tree: baseTree, tree: treeEntries }),
+        },
+      );
+      if (typeof tree.sha !== "string" || !/^[a-f0-9]{40}$/i.test(tree.sha)) {
+        throw new Error("GitHub did not return a valid tree");
+      }
+      const message = parsed.data.action === "delete_file" ? `Supprimer ${sourcePath}` : `Déplacer ${sourcePath}`;
+      const commit = await githubJson<{ sha?: unknown }>(
+        new URL(`${depot.base}/git/commits`),
+        token,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, tree: tree.sha, parents: [parentSha] }),
+        },
+      );
+      if (typeof commit.sha !== "string" || !/^[a-f0-9]{40}$/i.test(commit.sha)) {
+        throw new Error("GitHub did not return a valid commit");
+      }
+      try {
+        await githubJson(
+          new URL(`${depot.base}/git/refs/${apiPath(`heads/${branch}`)}`),
+          token,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sha: commit.sha, force: false }),
+          },
+        );
+      } catch (error) {
+        if (error instanceof ErreurGitHub && (error.statut === 409 || error.statut === 422)) {
+          return NextResponse.json({ error: "La branche a changé pendant l’opération. Rechargez le dépôt et réessayez." }, { status: 409 });
+        }
+        throw error;
+      }
+
+      const destination = parsed.data.action === "rename_file" ? targetPath : null;
+      await journaliserAction(getAdminClient(), authorization.email, {
+        action: parsed.data.action === "delete_file" ? "fichier_developpement_supprime" : "fichier_developpement_deplace",
+        cible: "sites",
+        cible_id: params.data.siteId,
+        avant: { branche: branch, chemin: sourcePath, sha: sourceSha },
+        apres: { branche: branch, chemin: destination, sha: commit.sha },
+        detail: { site_name: depot.siteName },
+      });
+      return NextResponse.json({
+        branch,
+        source_path: sourcePath,
+        target_path: destination,
+        sha: commit.sha,
+        commit_url: `https://github.com/${encodeURIComponent(depot.owner)}/${encodeURIComponent(depot.repo)}/commit/${encodeURIComponent(commit.sha)}`,
+      }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
+    }
     if (parsed.data.action === "merge_pull_request") {
       if (!roleAutorisePermission(authorization.role, "production.deploy")) {
         return NextResponse.json({ error: "Votre rôle ne permet pas de publier sur la branche principale." }, { status: 403 });
@@ -828,8 +1006,8 @@ export async function POST(
       url: `https://github.com/${encodeURIComponent(depot.owner)}/${encodeURIComponent(depot.repo)}/tree/${branch.split("/").map(encodeURIComponent).join("/")}`,
     }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
-    console.error("[mgs-code] Création de branche GitHub impossible.", error);
-    return NextResponse.json({ error: "La branche de développement n’a pas pu être créée." }, { status: 502 });
+    console.error("[mgs-code] Opération de développement GitHub impossible.", error);
+    return NextResponse.json({ error: "L’opération de développement n’a pas pu être effectuée." }, { status: 502 });
   }
 }
 

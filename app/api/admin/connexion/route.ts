@@ -13,7 +13,7 @@ const schema = z.object({
 });
 
 /**
- * Demande d'un lien et d'un OTP a usage unique pour l'administrateur.
+ * Demande d'un lien magique a usage unique pour l'administrateur.
  *
  * `shouldCreateUser: false` interdit la creation d'un compte Supabase. Une
  * reponse identique pour les adresses inscrites et non inscrites evite de
@@ -81,13 +81,13 @@ export async function POST(request: Request) {
       code: codeErreurJournal(error),
     });
     return NextResponse.json(
-      { error: "Le code et le lien de connexion n’ont pas pu être envoyés." },
+      { error: "Le lien de connexion n’a pas pu être envoyé." },
       { status: 503 },
     );
   }
   if (!data?.ok) {
     console.error("[mgs-admin] Le service d'envoi n'a pas confirmé le message.");
-    return NextResponse.json({ error: "Le code et le lien de connexion n’ont pas pu être envoyés." }, { status: 503 });
+    return NextResponse.json({ error: "Le lien de connexion n’a pas pu être envoyé." }, { status: 503 });
   }
 
   // L'envoi a abouti. On ne remet volontairement pas le compteur de cette
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
   // Un attaquant qui demanderait des liens en boucle pour l'adresse d'un
   // administrateur remettrait lui-meme le compteur a zero a chaque envoi
   // reussi, et la limite par adresse ne servirait plus a rien. La remise a zero
-  // n'a lieu qu'apres une verification de code ou de lien reussie
+  // n'a lieu qu'apres une verification du lien reussie
   // (`/api/admin/session`).
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });

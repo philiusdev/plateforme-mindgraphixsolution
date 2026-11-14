@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { BoutonCopie, ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
+import { Bouton, BoutonCopie, ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -24,7 +24,12 @@ import {
   type Tab,
   type Tenant,
 } from "./contrat";
-import type { DemandeConfirmation } from "./etats";
+import {
+  lireOptionsSuppressionSite,
+  optionsConfirmationSuppressionSite,
+  type DemandeConfirmation,
+  type OptionsSuppressionSite,
+} from "./etats";
 import { ListeEspaces } from "./liste-espaces";
 import { FicheSite } from "./fiche-site";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
@@ -66,11 +71,14 @@ export type PropsPanneauSites = {
   pagination: Page;
   filtres: FiltresSites;
   onFiltres: (patch: Partial<FiltresSites>) => void;
+  erreurSites?: string;
+  onReessayerSites: () => void;
   espaces: Tenant[];
   paginationEspaces: Page;
   filtresEspaces: FiltresEspaces;
   onFiltresEspaces: (patch: Partial<FiltresEspaces>) => void;
   erreurEspaces?: string;
+  onReessayerEspaces: () => void;
   busy: boolean;
   role: NiveauAdministration;
   chargement: boolean;
@@ -81,7 +89,7 @@ export type PropsPanneauSites = {
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
-  onSupprimerSite: (site: Site, confirmation: string) => Promise<boolean>;
+  onSupprimerSite: (site: Site, confirmation: string, options?: OptionsSuppressionSite) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
   onStatutEspace: (espace: Tenant, statut: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
@@ -260,11 +268,14 @@ export function PanneauSites({
   pagination,
   filtres,
   onFiltres,
+  erreurSites,
+  onReessayerSites,
   espaces,
   paginationEspaces,
   filtresEspaces,
   onFiltresEspaces,
   erreurEspaces,
+  onReessayerEspaces,
   busy,
   role,
   chargement,
@@ -459,20 +470,20 @@ export function PanneauSites({
     const action = site.archived_at ? "restaurer" : "archiver";
     const urlPubliqueSansProjet = Boolean(site.url && !site.deploiement?.vercel_project_id);
     confirmer({
-      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Restaurer « ${site.name} » ?`,
+      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Réactiver « ${site.name} » ?`,
       description:
         action === "archiver"
           ? urlPubliqueSansProjet
-            ? "Ce site a une adresse publique sans projet Vercel relié. Il faut relier son projet avant de pouvoir garantir son archivage."
+            ? "Ce site a une adresse publique sans projet Vercel relié. La demande sera refusée : reliez son projet avant de suspendre son accès public."
             : site.deploiement?.vercel_project_id
-              ? "Le site sera archivé et deviendra inaccessible au public sur ses URL Vercel. Ses appels à la plateforme seront refusés. La configuration Vercel d’origine sera enregistrée pour la restauration. Le dépôt, le projet et les données restent conservés."
+              ? "La protection Vercel sera appliquée et relue pour le projet, et ses appels aux API de la plateforme seront refusés. Vérifiez ensuite l’URL publique dans une fenêtre privée : la console confirme le réglage Vercel, pas le résultat HTTP du domaine. Le dépôt, le projet et les données restent conservés."
               : "Le site sera archivé et ses appels à la plateforme seront refusés. Aucun projet ou URL publique n’est relié. Son historique et ses données restent conservés."
           : site.public_access_disabled
-            ? "Le site sortira des archives et la protection Vercel précédente sera rétablie. Le dépôt, le projet et les données n’ont pas été supprimés."
+            ? "Le site sortira des archives et la protection Vercel précédente sera rétablie. Vérifiez ensuite l’URL publique dans une fenêtre privée. Le dépôt, le projet et les données sont conservés."
             : site.url || site.deploiement?.vercel_project_id
-              ? "Cette ancienne archive n’a pas enregistré la protection publique Vercel. L’accès à la plateforme sera rétabli, mais la disponibilité publique dépend de la configuration Vercel existante."
+              ? "Cette ancienne archive n’a pas enregistré de protection Vercel. L’accès à la plateforme sera rétabli ; vérifiez l’URL publique après réactivation."
               : "Le site sortira des archives. Ses ressources et son historique sont conservés.",
-      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Restaurer le site",
+      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Réactiver le site",
       action: () => changerArchivage(site, action),
     });
   }
@@ -498,14 +509,15 @@ export function PanneauSites({
     confirmer({
       titre: `Supprimer définitivement « ${site.name} » ?`,
       description:
-        "Cette action supprime ce site, son dépôt GitHub et son projet Vercel s’ils ne sont pas partagés avec un autre site. Les données liées au site dans la plateforme, dont ses tickets, seront supprimées ; l’espace client et ses autres sites resteront. Les bases propres aux applications clientes ne sont pas effacées automatiquement.",
+        "La suppression est définitive ; archivez le site à la place pour une désactivation réversible. Choisissez les ressources à supprimer ou à conserver. Les ressources partagées avec un autre site ne seront jamais supprimées.",
       libelleConfirmer: "Supprimer le site définitivement",
       ton: "rouge",
+      options: optionsConfirmationSuppressionSite(),
       saisieRequise: {
         libelle: `Saisissez le nom exact du site : ${site.name}`,
         valeur: site.name,
       },
-      action: () => onSupprimerSite(site, site.name),
+      action: (options) => onSupprimerSite(site, site.name, lireOptionsSuppressionSite(options)),
     });
   }
 
@@ -566,7 +578,7 @@ export function PanneauSites({
   const sitesPublicsAverifier = sites.filter(
     (site) => Boolean(site.archived_at && !site.public_access_disabled && (site.url || site.deploiement?.vercel_project_id)),
   ).length;
-  const sitesPublicsDesactives = sites.filter((site) => Boolean(site.archived_at && site.public_access_disabled)).length;
+  const sitesProtectionEnregistree = sites.filter((site) => Boolean(site.archived_at && site.public_access_disabled)).length;
   const sitesAutomatises = sites.filter(
     (site) => Boolean(site.deploiement?.vercel_project_id && site.deploiement?.github_repository),
   ).length;
@@ -651,7 +663,7 @@ export function PanneauSites({
                 </strong>
                 <span className={styles.kpiNote}>
                   {filtres.archive === "archives"
-                    ? `${sitesDesactives} sur cette page · ${sitesPublicsDesactives} accès publics coupés${sitesPublicsAverifier ? ` · ${sitesPublicsAverifier} anciennes archives à vérifier` : ""}`
+                    ? `${sitesDesactives} sur cette page · ${sitesProtectionEnregistree} protections Vercel enregistrées, URL à vérifier${sitesPublicsAverifier ? ` · ${sitesPublicsAverifier} anciennes archives à vérifier` : ""}`
                     : sites.length > 0 ? `${tauxEnService}% de la page actuelle` : "Prêts à déployer"}
                 </span>
               </div>
@@ -683,11 +695,10 @@ export function PanneauSites({
 
         <section className={styles.panneau}>
           <div className={styles.barreNavigation}>
-            <div className={styles.sousOnglets} role="tablist" aria-label="Vue des sites">
+            <div className={styles.sousOnglets} role="group" aria-label="Vue des sites">
               <button
                 type="button"
-                role="tab"
-                aria-selected={vueActive === "sites"}
+                aria-pressed={vueActive === "sites"}
                 className={`${styles.sousOnglet} ${vueActive === "sites" ? styles.sousOngletActif : ""}`}
                 onClick={() => choisirVue("sites")}>
                 Projets &amp; sites web
@@ -695,8 +706,7 @@ export function PanneauSites({
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={vueActive === "espaces"}
+                aria-pressed={vueActive === "espaces"}
                 className={`${styles.sousOnglet} ${vueActive === "espaces" ? styles.sousOngletActif : ""}`}
                 onClick={() => choisirVue("espaces")}>
                 Espaces clients
@@ -796,10 +806,19 @@ export function PanneauSites({
           )}
         </section>
 
+        {vueActive === "sites" && erreurSites ? (
+          <div className="notice error" role="alert">
+            <p>{erreurSites}</p>
+            <Bouton variante="secondary" desactive={busy || chargement} onClick={onReessayerSites}>
+              Réessayer la lecture
+            </Bouton>
+          </div>
+        ) : null}
+
         {vueActive === "sites" ? (
           chargement ? (
             <Squelette lignes={6} colonnes={6} />
-          ) : sites.length === 0 ? (
+          ) : sites.length === 0 && erreurSites ? null : sites.length === 0 ? (
             <EtatVide
               titre={
                 filtres.saisie || filtres.etat || filtres.archive === "archives"
@@ -911,10 +930,12 @@ export function PanneauSites({
                                 {site.archived_at && (
                                   <span className={styles.noteArchive}>
                                     {site.public_access_disabled
-                                      ? "Public désactivé · "
+                                      ? site.public_access_verified
+                                        ? "URL publique bloquée et vérifiée · "
+                                        : "Protection Vercel enregistrée · URL à vérifier · "
                                       : site.url || site.deploiement?.vercel_project_id
                                         ? "Ancienne archive · public à vérifier · "
-                                        : "Désactivé · "}
+                                        : "Archivé · "}
                                     {displayDate(site.archived_at)}
                                   </span>
                                 )}
@@ -935,27 +956,24 @@ export function PanneauSites({
                             <div className={styles.liaisonLigne}>
                               <span
                                 className={styles.liaisonItem}
-                                title={repo ? `Dépôt ${repo}` : "Aucun dépôt GitHub relié"}>
+                                title={repo
+                                  ? `Dépôt ${repo} référencé pour ce site ; accès et permissions GitHub non vérifiés`
+                                  : "Aucun dépôt GitHub référencé pour ce site"}>
                                 <span
-                                  className={`${styles.pointLiaison} ${repo ? styles.pointLiaisonActif : ""}`}
+                                  className={styles.pointLiaison}
                                   aria-hidden="true"
                                 />
-                                GitHub
+                                GitHub · {repo ? "lié" : "absent"}
                               </span>
                               <span
                                 className={styles.liaisonItem}
                                 title={
                                   site.deploiement?.vercel_project_id
-                                    ? `Projet Vercel ${site.deploiement.vercel_project_id}`
-                                    : "Aucun projet Vercel relié"
+                                    ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; accès, domaine et protection publique non vérifiés`
+                                    : "Aucun projet Vercel référencé pour ce site"
                                 }>
-                                <span
-                                  className={`${styles.pointLiaison} ${
-                                    site.deploiement?.vercel_project_id ? styles.pointLiaisonActif : ""
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                                Vercel
+                                <span className={styles.pointLiaison} aria-hidden="true" />
+                                Vercel · {site.deploiement?.vercel_project_id ? "lié" : "absent"}
                               </span>
                             </div>
                           </td>
@@ -967,7 +985,7 @@ export function PanneauSites({
                                   <span className={styles.valeurAbsente}>
                                     {site.url.replace(/^https?:\/\//, "")}
                                     {site.public_access_disabled
-                                      ? " · accès public désactivé"
+                                      ? " · protection Vercel enregistrée, URL à vérifier"
                                       : " · accès public à vérifier"}
                                   </span>
                                 ) : (
@@ -1020,6 +1038,17 @@ export function PanneauSites({
 
                           <td data-label="Actions" className={styles.celluleActions}>
                             <div className={styles.actionsGroupe}>
+                              {site.archived_at && peutModifierSites && (
+                                <button
+                                  className={styles.boutonFiche}
+                                  type="button"
+                                  disabled={actionEnCours === site.id}
+                                  onClick={() => confirmerArchivage(site)}
+                                >
+                                  <Icone nom="restaurer" taille={14} />
+                                  Réactiver
+                                </button>
+                              )}
                               {urlSite && !site.archived_at && (
                                 <a
                                   href={urlSite}
@@ -1215,7 +1244,7 @@ export function PanneauSites({
                                       confirmerArchivage(site);
                                     }}>
                                     <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
-                                    {site.archived_at ? "Restaurer le site" : "Archiver le site"}
+                                    {site.archived_at ? "Réactiver le site" : "Archiver le site"}
                                   </button>
                                 )}
                                 {role === "owner" && site.archived_at && (
@@ -1263,18 +1292,32 @@ export function PanneauSites({
           )
         ) : (
           <div className={styles.vueEspaces}>
-            {erreurEspaces && <div className="notice warning">{erreurEspaces}</div>}
-            <ListeEspaces
-              suffixe="sites"
-              filtres={filtresEspaces}
-              onFiltres={onFiltresEspaces}
-              pagination={paginationEspaces}
-              lignes={espaces}
-              busy={busy}
-              peutGerer={peutGererClients}
-              onStatut={onStatutEspace}
-              confirmer={confirmer}
-            />
+            {erreurEspaces && (
+              <div className="notice error" role="alert">
+                <p>{erreurEspaces}</p>
+                <Bouton
+                  variante="secondary"
+                  type="button"
+                  desactive={busy || chargement}
+                  onClick={onReessayerEspaces}
+                >
+                  Réessayer les espaces
+                </Bouton>
+              </div>
+            )}
+            {(!erreurEspaces || espaces.length > 0) && (
+              <ListeEspaces
+                suffixe="sites"
+                filtres={filtresEspaces}
+                onFiltres={onFiltresEspaces}
+                pagination={paginationEspaces}
+                lignes={espaces}
+                busy={busy}
+                peutGerer={peutGererClients}
+                onStatut={onStatutEspace}
+                confirmer={confirmer}
+              />
+            )}
           </div>
         )}
 

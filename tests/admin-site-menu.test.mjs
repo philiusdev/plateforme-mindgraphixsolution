@@ -35,8 +35,30 @@ test("le menu trois-points tient dans la largeur de l’écran", () => {
   assert.match(styles, /width:\s*min\(244px,\s*calc\(100vw - 24px\)\)/);
 });
 
+test("les actions d’une ligne gardent une cible tactile adaptée", () => {
+  const debutMobile = styles.indexOf("@media (max-width: 620px)");
+  assert.notEqual(debutMobile, -1);
+  const stylesMobiles = styles.slice(debutMobile);
+
+  assert.match(styles, /\.boutonFiche\s*\{[^}]*min-height:\s*36px;[^}]*border-radius:\s*var\(--rayon\)/s);
+  assert.match(styles, /\.boutonMenuActions\s*\{[^}]*min-height:\s*36px/);
+  assert.match(stylesMobiles, /\.boutonMenuActions,[\s\S]*?\.champInput\s*\{\s*min-height:\s*var\(--cible-tactile\)/);
+  assert.match(stylesMobiles, /\.boutonMenuActions\s*\{\s*min-width:\s*var\(--cible-tactile\);/);
+});
+
 test("les largeurs du tableau gardent les actions hors de la colonne Site", () => {
   assert.match(styles, /\.tableau\s*\{[^}]*min-width:\s*1100px;[^}]*table-layout:\s*fixed;/);
   assert.match(styles, /\.colActions\s*\{\s*width:\s*225px;/);
   assert.doesNotMatch(styles, /\.celluleActions\s*\{[^}]*position:\s*sticky/s);
+});
+
+test("les sous-onglets et filtres de Sites utilisent les tokens de thème", () => {
+  assert.match(styles, /\.barreNavigation\s*\{[^}]*gap:\s*var\(--espace-3\)/s);
+  assert.match(styles, /\.sousOnglet\s*\{[^}]*min-height:\s*36px;[^}]*border-radius:\s*var\(--rayon\)/s);
+  assert.match(styles, /\.pillEtat\s*\{[^}]*min-height:\s*36px;[^}]*border-radius:\s*var\(--rayon\)/s);
+  assert.match(
+    styles,
+    /\.sousOngletActif\s*\{[^}]*box-shadow:\s*inset 0 1px 0 color-mix\(in srgb, var\(--ink\) 4%, transparent\)/s,
+  );
+  assert.doesNotMatch(styles, /rgba?\(/);
 });

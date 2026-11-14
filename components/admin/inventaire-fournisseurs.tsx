@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, Bouton, Drawer } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, Drawer } from "@/components/ui";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
@@ -222,13 +222,12 @@ export function ExplorateurDepotGitHub({ repository, compteId, onClose, afficher
       {error && <p className="notice warning" role="alert">{error}</p>}
       {detail && (
         <>
-          <div className={styles.explorateurOnglets} role="tablist" aria-label="Contenu du dépôt">
+          <div className={styles.explorateurOnglets} role="group" aria-label="Contenu du dépôt">
             {onglets.map(([id, label]) => (
               <button
                 key={id}
                 type="button"
-                role="tab"
-                aria-selected={vue === id}
+                aria-pressed={vue === id}
                 className={vue === id ? styles.explorateurOngletActif : ""}
                 onClick={() => setVue(id)}>
                 {label}
@@ -345,7 +344,9 @@ function JournauxDeploiementVercel({ projet, deploiement, compteId }: {
 
   return (
     <div className={styles.deploiementLogs} aria-label={`Logs du déploiement ${deploiement.name}`}>
-      {loading && <p className="notice" role="status">Chargement des logs du build…</p>}
+      {loading && (
+        <ChargementConsole variante="ligne" titre="Chargement des logs du build" />
+      )}
       {error && <p className="notice warning" role="alert">{error}</p>}
       {!loading && !error && lignes.length === 0 && <p className="muted">Aucune ligne de log disponible.</p>}
       {!loading && !error && lignes.length > 0 && (
@@ -540,10 +541,10 @@ export function InventaireFournisseurs({
 
   useEffect(() => {
     const controller = new AbortController();
-    void chargerGithub(1, false, controller.signal);
-    void chargerVercel(undefined, false, controller.signal);
+    if (afficherGithub) void chargerGithub(1, false, controller.signal);
+    if (afficherVercel) void chargerVercel(undefined, false, controller.signal);
     return () => controller.abort();
-  }, [chargerGithub, chargerVercel, revision]);
+  }, [afficherGithub, afficherVercel, chargerGithub, chargerVercel, revision]);
 
   const terme = recherche.trim().toLocaleLowerCase("fr");
   const depotsFiltres = useMemo(
@@ -597,13 +598,14 @@ export function InventaireFournisseurs({
         {depotsFiltres.length > 0 && (
           <div className="table-wrap">
             <table>
+              <caption className="visually-hidden">Dépôts GitHub accessibles à la plateforme</caption>
               <thead>
                 <tr>
-                  <th>Dépôt</th>
-                  <th>Accès</th>
-                  <th>Branche par défaut</th>
-                  <th>Dernière activité</th>
-                  <th>Centre de contrôle</th>
+                  <th scope="col">Dépôt</th>
+                  <th scope="col">Accès</th>
+                  <th scope="col">Branche par défaut</th>
+                  <th scope="col">Dernière activité</th>
+                  <th scope="col">Centre de contrôle</th>
                 </tr>
               </thead>
               <tbody>
@@ -651,7 +653,7 @@ export function InventaireFournisseurs({
         {github.next && (
           <Bouton
             variante="secondary"
-            desactive={github.loading}
+            chargement={github.loading}
             onClick={() => void chargerGithub(github.next!, true)}>
             {github.loading ? "Chargement…" : "Charger plus de dépôts"}
           </Bouton>
@@ -679,13 +681,14 @@ export function InventaireFournisseurs({
         {projetsFiltres.length > 0 && (
           <div className="table-wrap">
             <table>
+              <caption className="visually-hidden">Projets Vercel accessibles à la plateforme</caption>
               <thead>
                 <tr>
-                  <th>Projet</th>
-                  <th>Framework</th>
-                  <th>Dépôt lié</th>
-                  <th>Dernière mise à jour</th>
-                  <th>Actions Vercel</th>
+                  <th scope="col">Projet</th>
+                  <th scope="col">Framework</th>
+                  <th scope="col">Dépôt lié</th>
+                  <th scope="col">Dernière mise à jour</th>
+                  <th scope="col">Actions Vercel</th>
                 </tr>
               </thead>
               <tbody>
@@ -718,7 +721,7 @@ export function InventaireFournisseurs({
         {vercel.next && (
           <Bouton
             variante="secondary"
-            desactive={vercel.loading}
+            chargement={vercel.loading}
             onClick={() => void chargerVercel(vercel.next!, true)}>
             {vercel.loading ? "Chargement…" : "Charger plus de projets"}
           </Bouton>

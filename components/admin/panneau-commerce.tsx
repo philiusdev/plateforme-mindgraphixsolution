@@ -34,6 +34,10 @@ export function PanneauCommerce({
   onFiltres,
   chargement = false,
   busy = false,
+  erreurLecture,
+  erreurEspaces,
+  onReessayer,
+  onReessayerEspaces,
 }: {
   boutiques?: Commerce[];
   espaces?: Tenant[];
@@ -42,6 +46,10 @@ export function PanneauCommerce({
   onFiltres: (patch: Partial<FiltresEspaces>) => void;
   chargement?: boolean;
   busy?: boolean;
+  erreurLecture?: string;
+  erreurEspaces?: string;
+  onReessayer?: () => void;
+  onReessayerEspaces?: () => void;
 }) {
   /** Exporte les boutiques de la page courante, avec leurs compteurs. */
   function exporterCsv() {
@@ -97,11 +105,38 @@ export function PanneauCommerce({
         titre="Catalogue des boutiques"
         description="Chaque carte porte le nom de son espace et les deux compteurs calculés par le serveur."
         actions={
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="muted" style={{ fontSize: "var(--ui-text-small)" }}>
             {compter(pagination.total, "espace", "espaces")} au total
           </span>
         }>
         <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} />
+        {erreurLecture ? (
+          <div className="notice error" role="alert">
+            <p>{erreurLecture}</p>
+            {onReessayer ? (
+              <Bouton variante="secondary" type="button" desactive={busy} onClick={onReessayer}>
+                Réessayer la lecture
+              </Bouton>
+            ) : null}
+          </div>
+        ) : null}
+        {erreurEspaces ? (
+          <div className="notice warning" role="alert" aria-busy={chargement}>
+            <p>{erreurEspaces}</p>
+            <p>Cette erreur concerne les filtres d’espaces ; la lecture des boutiques est indépendante.</p>
+            {onReessayerEspaces ? (
+              <Bouton
+                variante="secondary"
+                type="button"
+                chargement={chargement}
+                desactive={busy}
+                onClick={onReessayerEspaces}
+              >
+                {chargement ? "Lecture des espaces…" : "Réessayer les espaces"}
+              </Bouton>
+            ) : null}
+          </div>
+        ) : null}
 
         {/*
           Les cartes portent le NOM de leur espace, renvoye par le serveur avec les
@@ -134,12 +169,12 @@ export function PanneauCommerce({
               ))}
         </GrilleCartes>
 
-        {!chargement && !boutiques.length ? (
+        {!chargement && !erreurLecture && !erreurEspaces && !boutiques.length ? (
           <EtatVide
             titre={
               filtres.saisie || filtres.etat
                 ? "Aucun espace ne correspond à cette recherche."
-                : "Aucune boutique n’a encore de catalogue."
+                : "Aucune boutique à afficher."
             }
             description={
               filtres.saisie || filtres.etat

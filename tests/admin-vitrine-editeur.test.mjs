@@ -6,12 +6,32 @@ const editeur = await readFile(
   new URL("../components/admin-vitrine.tsx", import.meta.url),
   "utf8",
 );
+const configurationAgence = await readFile(
+  new URL("../components/admin-agency-config.tsx", import.meta.url),
+  "utf8",
+);
 const styles = await readFile(
   new URL("../components/admin-vitrine.module.css", import.meta.url),
   "utf8",
 );
 const route = await readFile(
   new URL("../app/api/admin/agency/vitrine/route.ts", import.meta.url),
+  "utf8",
+);
+const routeConfig = await readFile(
+  new URL("../app/api/admin/agency/config/route.ts", import.meta.url),
+  "utf8",
+);
+const routeAgenceClient = await readFile(
+  new URL("../app/api/v1/agency/route.ts", import.meta.url),
+  "utf8",
+);
+const serviceAgence = await readFile(
+  new URL("../lib/agency-service-couche.ts", import.meta.url),
+  "utf8",
+);
+const contratAgence = await readFile(
+  new URL("../lib/agency-shared-contract.ts", import.meta.url),
   "utf8",
 );
 
@@ -63,7 +83,12 @@ test("les erreurs de controle bloquent la publication", () => {
 test("un brouillon non publie est protege a la fermeture et au rechargement", () => {
   assert.match(editeur, /window\.addEventListener\("beforeunload", avantFermeture\)/);
   assert.match(editeur, /event\.returnValue = ""/);
-  assert.match(editeur, /Des modifications ne sont pas publiées\. Les abandonner et recharger/);
+  assert.match(
+    editeur,
+    /confirmer\(\{\s*titre: "Abandonner le brouillon non publié \?",\s*description: "Les modifications locales seront perdues\./s,
+  );
+  assert.match(editeur, /libelleConfirmer: "Abandonner et recharger"/);
+  assert.match(editeur, /action: \(\) => charger\(true\)/);
 });
 
 test("les nouveaux ecrans ont leurs styles", () => {
@@ -89,4 +114,43 @@ test("la route de publication accepte un bloc seo optionnel", () => {
   assert.match(route, /keywords: z\.array\(chaine\)\.max\(20\)/);
   assert.match(route, /noindex: z\.boolean\(\)/);
   assert.match(route, /\}\)\.passthrough\(\)\.optional\(\)/);
+});
+
+test("le lien public de la vitrine partage la valeur Site web de Mon agence", () => {
+  assert.match(editeur, /const URL_CONFIG_AGENCE = "\/api\/admin\/agency\/config\?espaces_taille=1"/);
+  assert.match(editeur, /configuration\.website/);
+  assert.match(editeur, /urlHttpExterne\(siteWeb\)/);
+  assert.match(editeur, /href=\{urlPublique\}/);
+  assert.match(editeur, /modifiez-la dans Mon agence/);
+  assert.doesNotMatch(editeur, /const URL_PUBLIQUE =/);
+  assert.match(routeConfig, /requirePlatformPermission\(request, "agency\.view"\)/);
+});
+
+test("Site web traverse l'écriture agence et le contrat lu par les sites clients", () => {
+  assert.match(routeConfig, /website: videCommeNull\(siteWeb\)/);
+  assert.match(routeConfig, /website: charge\.website/);
+  assert.match(routeConfig, /website: charge\.website,\s*updated_at: new Date\(\)\.toISOString\(\)/);
+  assert.match(routeConfig, /\.from\("agency_settings"\)\.upsert\(\{ id: true, \.\.\.valeurs \}\)/);
+  assert.match(serviceAgence, /\.from\("agency_settings"\)[\s\S]{0,150}COLONNES_AGENCE/);
+  assert.match(contratAgence, /site_web: siteWeb/);
+  assert.match(routeAgenceClient, /construireReponseAgence\(\s*agence\.valeur/);
+});
+
+test("l'enregistrement de l'identité ne promet pas une propagation immédiate aux sites", () => {
+  assert.match(
+    configurationAgence,
+    /Identité enregistrée\. Les sites connectés afficheront la nouvelle valeur après l’actualisation de leur cache/,
+  );
+  assert.doesNotMatch(configurationAgence, /s’applique immédiatement à tous les sites/);
+});
+
+test("réessayer la lecture force la source et précise son indisponibilité", () => {
+  assert.match(route, /searchParams\.get\("actualiser"\) === "1"/);
+  assert.match(route, /chargerValeursInitiales\(actualiser\)/);
+  assert.match(route, /if \(!forcer && cacheValeursInitiales/);
+  assert.match(route, /HTTP \$\{response\.status\}/);
+  assert.match(route, /MGS_AGENCY_SHOWCASE_URL/);
+  assert.match(editeur, /actualiser \? `\$\{URL_VITRINE\}\?actualiser=1` : URL_VITRINE/);
+  assert.match(editeur, /action: \(\) => charger\(true\)/);
+  assert.match(editeur, /distincte du lien « Site web » de Mon agence/);
 });

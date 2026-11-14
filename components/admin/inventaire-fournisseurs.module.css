@@ -1,27 +1,27 @@
 .inventaire {
   display: grid;
-  gap: 16px;
+  gap: var(--ui-space-4);
   min-width: 0;
 }
 
 .commandes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: var(--ui-space-2);
   max-width: 420px;
-  margin-bottom: 12px;
+  margin-bottom: var(--ui-space-3);
 }
 
 .commandes label {
   color: var(--ink-doux);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
 }
 
 .commandes input {
   width: 100%;
-  min-height: 38px;
-  padding: 0 11px;
+  min-height: var(--ui-target);
+  padding: 0 var(--ui-space-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon);
   background: var(--surface);
@@ -29,20 +29,20 @@
 }
 
 .commandes input:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
-  outline-offset: 1px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 
 .actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--ui-space-2);
 }
 
 .actions a {
   color: var(--primary);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -56,34 +56,34 @@
 .connexionsFournisseurs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 12px;
+  gap: var(--ui-space-3);
 }
 
 .connexionFournisseur {
   display: grid;
-  gap: 8px;
+  gap: var(--ui-space-2);
   min-width: 0;
-  padding: 14px;
+  padding: var(--ui-space-4);
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon-lg);
   background: var(--surface);
 }
 
 .connexionFournisseur p {
-  margin: 4px 0 0;
-  font-size: 12px;
+  margin: var(--ui-space-1) 0 0;
+  font-size: var(--ui-text-small);
 }
 
 .connexionFournisseur label {
   color: var(--ink-doux);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
   font-weight: 600;
 }
 
 .connexionFournisseur input {
   width: 100%;
-  min-height: 38px;
-  padding: 0 11px;
+  min-height: var(--ui-target);
+  padding: 0 var(--ui-space-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon);
   background: var(--carte);
@@ -91,49 +91,50 @@
 }
 
 .connexionFournisseur input:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
-  outline-offset: 1px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 
 .note {
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--ui-space-2) var(--ui-space-3);
   border-left: 2px solid var(--line-fort);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 .explorateurGitHub {
   display: grid;
-  gap: 12px;
-  margin-top: 16px;
-  padding: 14px;
+  gap: var(--ui-space-3);
+  margin-top: var(--ui-space-4);
+  padding: var(--ui-space-4);
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon-lg);
   background: var(--surface);
 }
 
 .explorateurGitHub header p {
-  margin: 4px 0 0;
-  font-size: 12px;
+  margin: var(--ui-space-1) 0 0;
+  font-size: var(--ui-text-small);
 }
 
 .explorateurOnglets {
   display: flex;
-  gap: 6px;
+  gap: var(--ui-space-2);
   overflow-x: auto;
   border-bottom: 1px solid var(--carte-border);
 }
 
 .explorateurOnglets button {
   flex: 0 0 auto;
-  padding: 8px 10px;
+  min-height: var(--ui-target);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   cursor: pointer;
 }
 
@@ -145,22 +146,22 @@
 
 .explorateurOnglets button:focus-visible,
 .explorateurEntree summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
-  outline-offset: 2px;
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
 }
 
 .explorateurListe {
   display: grid;
-  gap: 7px;
+  gap: var(--ui-space-2);
   max-height: 560px;
   overflow: auto;
 }
 
 .explorateurEntree {
   display: grid;
-  gap: 7px;
+  gap: var(--ui-space-2);
   min-width: 0;
-  padding: 10px 12px;
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon);
   background: var(--carte);
@@ -168,7 +169,7 @@
 
 .explorateurEntree summary {
   display: grid;
-  gap: 4px;
+  gap: var(--ui-space-1);
   cursor: pointer;
 }
 
@@ -181,13 +182,13 @@
 .explorateurEntree span,
 .explorateurCorps p {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 .explorateurCorps {
   display: grid;
-  gap: 7px;
-  padding-top: 8px;
+  gap: var(--ui-space-2);
+  padding-top: var(--ui-space-2);
   border-top: 1px solid var(--carte-border);
 }
 
@@ -202,14 +203,14 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   color: var(--ink);
-  font: 12px / 1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--ui-text-small) / 1.55 var(--font-mono);
 }
 
 .historique {
   display: grid;
-  gap: 12px;
-  margin-top: 16px;
-  padding: 14px;
+  gap: var(--ui-space-3);
+  margin-top: var(--ui-space-4);
+  padding: var(--ui-space-4);
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon-lg);
   background: var(--surface);
@@ -221,17 +222,17 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--ui-space-2);
 }
 
 .historiqueEntete p {
-  margin: 3px 0 0;
-  font-size: 12px;
+  margin: var(--ui-space-1) 0 0;
+  font-size: var(--ui-text-small);
 }
 
 .listeDeploiements {
   display: grid;
-  gap: 8px;
+  gap: var(--ui-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -241,7 +242,7 @@
   align-items: center;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: 10px;
+  padding: var(--ui-space-2);
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon);
   background: var(--carte);
@@ -250,26 +251,26 @@
 .listeDeploiements li > div:first-child {
   display: grid;
   justify-content: start;
-  gap: 3px;
+  gap: var(--ui-space-1);
   min-width: 0;
 }
 
 .listeDeploiements li > div > span,
 .listeDeploiements time {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
 }
 
 .deploiementLogs {
   grid-column: 1 / -1;
   min-width: 0;
-  padding-top: 10px;
+  padding-top: var(--ui-space-2);
   border-top: 1px solid var(--carte-border);
 }
 
 .deploiementLogs ol {
   display: grid;
-  gap: 7px;
+  gap: var(--ui-space-2);
   max-height: 360px;
   margin: 0;
   padding: 0;
@@ -281,8 +282,8 @@
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);
   justify-content: start;
-  gap: 8px;
-  padding: 7px 9px;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon);
   background: var(--surface);
@@ -291,7 +292,7 @@
 .deploiementLogs li > span,
 .deploiementLogs time {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--ui-text-small);
 }
 
 .deploiementLogs pre {
@@ -300,7 +301,7 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   color: var(--ink);
-  font: 11px / 1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--ui-text-small) / 1.5 var(--font-mono);
 }
 
 @media (max-width: 760px) {
@@ -309,7 +310,13 @@
   }
 
   .actions {
-    gap: 6px;
+    gap: var(--ui-space-2);
+  }
+
+  .actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ui-target);
   }
 
   .listeDeploiements li {

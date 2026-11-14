@@ -15,6 +15,7 @@ type SiteFiche = {
   url: string | null;
   archived_at: string | null;
   archive_vercel_protection_saved: boolean;
+  archive_public_access_verified: boolean;
   site_type: string;
   last_seen_at: string | null;
   probed_at: string | null;
@@ -58,7 +59,7 @@ export async function GET(
     .from("sites")
     .select(
       "id,name,tenant_id,url,site_type,last_seen_at,probed_at,reachable,template_version," +
-      "archived_at,archive_vercel_protection_saved," +
+      "archived_at,archive_vercel_protection_saved,archive_public_access_verified," +
       "github_repository,vercel_project_id,deployment_status,deployment_id,deployment_updated_at," +
       "tenant:tenants(name,slug,status)",
     )
@@ -131,6 +132,7 @@ export async function GET(
       name: site.name,
       archived_at: site.archived_at,
       public_access_disabled: Boolean(site.archived_at && site.archive_vercel_protection_saved),
+      public_access_verified: Boolean(site.archived_at && site.archive_public_access_verified),
       tenant: tenant ? { name: tenant.name, slug: tenant.slug, status: tenant.status } : null,
       url: site.url,
       domain: host,
