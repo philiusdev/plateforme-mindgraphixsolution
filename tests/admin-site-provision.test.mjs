@@ -14,6 +14,10 @@ const interfaceProvision = readFileSync(
   new URL("../components/admin/provisionner-site.tsx", import.meta.url),
   "utf8",
 );
+const panneauDeveloppement = readFileSync(
+  new URL("../components/admin/panneau-developpement.tsx", import.meta.url),
+  "utf8",
+);
 const contratTypesSite = readFileSync(
   new URL("../lib/agency-shared-contract.ts", import.meta.url),
   "utf8",
@@ -43,7 +47,7 @@ test("le provisionnement déclenche l’automatisation serveur uniquement à la 
   assert.match(routeProvision, /auto_deploy/);
   assert.match(routeProvision, /creerProjet/);
   assert.match(routeProvision, /configurationPrete/);
-  assert.match(interfaceProvision, /create_github: creerDepotGithub/);
+  assert.match(interfaceProvision, /create_github: modeDepotExistant \? false : creerDepotGithub/);
   assert.match(interfaceProvision, /deploy_vercel: vercelApplicable/);
   assert.match(interfaceProvision, /data\.deploiement/);
   assert.match(routeProvision, /adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
@@ -134,7 +138,7 @@ test("les accès requis sont vérifiés avant de créer un client", () => {
   assert.notEqual(creation, -1);
   assert.ok(Math.max(verification, verificationGithub) < creation);
   assert.match(routeDeploy, /Le jeton Vercel ne donne pas accès au compte/);
-  assert.match(routeProvision, /if \(!deploiementVercelDemande && !input\.url\)/);
+  assert.match(routeProvision, /if \(!deploiementVercelDemande && !input\.url && !depotExistantDemande\)/);
   assert.match(routeProvision, /deploiementVercelDemande && !adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
 });
 
@@ -146,6 +150,27 @@ test("l’invitation sans URL attend le déploiement Vercel quand il est demand�
   assert.match(routeProvision, /if \(deploiement\.client_user_id\)/);
   assert.match(routeProvision, /if \(!userId && invitationDifferee\)[\s\S]{0,350}admin\.auth\.admin\.createUser/);
   assert.match(routeProvision, /if \(userId\)[\s\S]{0,220}tenant_memberships/);
+});
+
+test("un dépôt GitHub existant peut devenir un nouveau client sans être modifié ni déployé", () => {
+  assert.match(panneauDeveloppement, /Créer un client depuis un dépôt/);
+  assert.match(panneauDeveloppement, /modeInitial=\{modeCreationSite\}/);
+  assert.match(interfaceProvision, /existing_github_repository: depotGithubExistant\.trim\(\)/);
+  assert.match(interfaceProvision, /github_compte_id: compteGitHubSelectionne/);
+  assert.match(interfaceProvision, /Le dépôt n’est ni modifié ni déployé/);
+  assert.match(routeProvision, /existing_github_repository: z\.string\(\)/);
+  assert.match(routeProvision, /jetonCompte\(input\.github_compte_id, authorization\.email, "github"\)/);
+  assert.match(routeProvision, /provider_repository_write/);
+  assert.match(routeProvision, /Ce dépôt GitHub est déjà associé à un site/);
+  assert.match(routeProvision, /\.ilike\("github_repository", nomDepotRecherche\)/);
+  assert.match(routeProvision, /github_repository: depotExistant\.github_repository/);
+  assert.match(routeProvision, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
+
+  const verificationDepot = routeProvision.indexOf("https://api.github.com/repos/");
+  const creationClient = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
+  assert.notEqual(verificationDepot, -1);
+  assert.notEqual(creationClient, -1);
+  assert.ok(verificationDepot < creationClient, "le dépôt doit être vérifié avant de créer le client");
 });
 
 test("le callback central transmet les liens d’invitation et de confirmation au site", () => {
@@ -169,7 +194,7 @@ test("un responsable déjà inscrit reçoit un lien de connexion vers le site cr
   assert.match(routeDeploy, /envoyerLienConnexionClient\(config, entrees\.admin_email, entrees\.site_id\)/);
   assert.match(routeDeploy, /Le lien de connexion n’a pas pu être envoyé/);
   assert.match(routeProvision, /inviterResponsable: invitationDifferee \|\| \(existingAccount && deploiementVercelDemande\)/);
-  assert.match(routeProvision, /existingAccount && userId && input\.url && !deploiementVercelDemande/);
+  assert.match(routeProvision, /existingAccount && userId && \(input\.url \|\| depotExistant\) && !deploiementVercelDemande/);
   assert.match(routeProvision, /admin\.auth\.resend\(\{[\s\S]{0,500}type: "signup"/);
 });
 

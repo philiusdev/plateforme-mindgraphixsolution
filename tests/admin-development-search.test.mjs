@@ -54,6 +54,6 @@ test("les comptes et inventaires sont séparés des opérations par site", () =>
 });
 
 test("la création de site reste disponible depuis le développement via le parcours client existant", () => {
-  assert.match(panel, /canProvisionSites && \([\s\S]*?<Bouton variante="primary"[\s\S]*?Créer un site client/);
+  assert.match(panel, /canProvisionSites && \([\s\S]*?<Bouton\s+variante="primary"[\s\S]*?Créer un site client/);
   assert.match(panel, /<ProvisionnerSite[\s\S]*?onProvisioned={actualiser}[\s\S]*?confirmer={confirmer}/);
 });

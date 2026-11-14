@@ -269,6 +269,7 @@ export function PanneauDeveloppement({
   const [derniereActualisation, setDerniereActualisation] = useState<Date | null>(null);
   const [editorSite, setEditorSite] = useState<Site | null>(null);
   const [creationSiteOuverte, setCreationSiteOuverte] = useState(false);
+  const [modeCreationSite, setModeCreationSite] = useState<"nouveau" | "depot_existant">("nouveau");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [cibleLogs, setCibleLogs] = useState<CibleLogs | null>(null);
   const [chargementAnciens, setChargementAnciens] = useState(false);
@@ -471,9 +472,28 @@ export function PanneauDeveloppement({
         actions={
           <>
             {canProvisionSites && (
-              <Bouton variante="primary" type="button" onClick={() => setCreationSiteOuverte(true)}>
-                Créer un site client
-              </Bouton>
+              <>
+                <Bouton
+                  variante="primary"
+                  type="button"
+                  onClick={() => {
+                    setModeCreationSite("nouveau");
+                    setCreationSiteOuverte(true);
+                  }}>
+                  Créer un site client
+                </Bouton>
+                {canEdit && (
+                  <Bouton
+                    variante="secondary"
+                    type="button"
+                    onClick={() => {
+                      setModeCreationSite("depot_existant");
+                      setCreationSiteOuverte(true);
+                    }}>
+                    Créer un client depuis un dépôt
+                  </Bouton>
+                )}
+              </>
             )}
             {derniereActualisation && (
               <span className={styles.horodatage} title="Dernière lecture des intégrations">
@@ -1202,9 +1222,10 @@ export function PanneauDeveloppement({
         )}
       </Drawer>
 
-      {canProvisionSites && (
+      {canProvisionSites && creationSiteOuverte && (
         <ProvisionnerSite
           ouvert={creationSiteOuverte}
+          modeInitial={modeCreationSite}
           onFermer={() => setCreationSiteOuverte(false)}
           onProvisioned={actualiser}
           confirmer={confirmer}
