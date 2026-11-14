@@ -67,7 +67,15 @@ async function requeterUrlPublique(url: URL): Promise<ReponsePublique> {
         path: `${url.pathname}${url.search}`,
         method: "GET",
         headers: { "Cache-Control": "no-cache, no-store", Pragma: "no-cache" },
-        lookup: (_hostname, _options, callback) => callback(null, adresse, 4),
+        // `autoSelectFamily` est le defaut depuis Node 20 : le callback de
+        // `lookup` doit alors rendre un tableau d'adresses (options.all),
+        // sinon l'agent lit une adresse `undefined` et echoue en
+        // `ERR_INVALID_IP_ADDRESS`, ce qui faisait echouer toute verification
+        // publique et annuler la suspension des sites.
+        lookup: (_hostname, options, callback) => {
+          if (options?.all) callback(null, [{ address: adresse, family: 4 }]);
+          else callback(null, adresse, 4);
+        },
         timeout: DELAI_VERIFICATION_MS,
       },
       (reponse) => {
