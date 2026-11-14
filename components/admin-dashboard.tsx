@@ -1,6 +1,6 @@
 "use client";
 
-import { Bouton } from "@/components/ui";
+import { Bouton, FilAriane } from "@/components/ui";
 import { ChargementConsole, Confirmation, EtatVide, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
@@ -34,7 +34,6 @@ import {
 } from "./admin/actualisation";
 import { emettreSon, ecrireSonActif, lireSonActif } from "./admin/son-alertes";
 import { construireRapportSante, telechargerRapportSante } from "./admin/rapport-sante";
-import { Horodatage, LIBELLES_ROLES } from "./admin/affichage";
 import {
   CHAMP_RECHERCHE_GLOBALE,
   dialogueModalOuvert,
@@ -71,14 +70,12 @@ import { patcherFiltres, useConfirmation } from "./admin/etats";
 import { lienOnglet } from "./admin/liens";
 import { useEnLigne } from "./admin/reseau";
 import { compteursOnglets, NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
-import { TelemetrieCockpit } from "./admin/telemetrie-cockpit";
 import { PanneauAdmins } from "./admin/registre-admins";
 import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
 import { PanneauCommerce } from "./admin/panneau-commerce";
 import { PanneauDemandes, type SelectionDemandesRecherche } from "./admin/panneau-demandes";
 import { PanneauFacturation } from "./admin/panneau-facturation";
 import { PanneauDeveloppement } from "./admin/panneau-developpement";
-import { ProvisionnerSite } from "./admin/provisionner-site";
 import {
   demanderCreationCodeSecurite,
   demanderModificationPhraseSecurite,
@@ -161,15 +158,12 @@ export function AdminDashboard() {
   const [busy, setBusy] = useState(false);
 
   /**
-   * La bascule d'actualisation automatique, et l'heure de la derniere lecture.
+   * La bascule d'actualisation automatique.
    *
    * Eteinte par defaut : la relecture tourne des sondes de joignabilite sur la
    * page de sites affichee, et une console laissee ouverte toute la journee
    * sans etre regardee ne doit pas les payer. L'operateur l'allume quand il
-   * attend du nouveau, et l'entete lui montre alors ce qu'il attend exactement.
-   *
-   * `derniereLecture` est une date ISO, pas un objet Date : la meme forme que
-   * tout ce que l'ecran affiche, et donc la meme horloge.
+   * attend du nouveau.
    */
   const [autoActif, setAutoActif] = useState(() =>
     typeof window === "undefined" ? false : lireAutoRelecture(),
@@ -182,7 +176,6 @@ export function AdminDashboard() {
   );
   const [latenceMs, setLatenceMs] = useState<number | null>(null);
   const [pleinEcran, setPleinEcran] = useState(false);
-  const [derniereLecture, setDerniereLecture] = useState<string | null>(null);
 
   useEffect(() => {
     ecrireAutoRelecture(autoActif);
@@ -199,6 +192,7 @@ export function AdminDashboard() {
   const [retourHautVisible, setRetourHautVisible] = useState(false);
   const [progressionDefilement, setProgressionDefilement] = useState(0);
   const [enteteOmbre, setEnteteOmbre] = useState(false);
+  const [navigationRepliee, setNavigationRepliee] = useState(false);
 
   /**
    * La feuille des sections, sur tablette et mobile.
@@ -381,7 +375,6 @@ export function AdminDashboard() {
   const visibles = useMemo(() => ongletsVisibles(etatFacturation, role), [etatFacturation, role]);
   const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "home";
   const libelleOnglet = visibles.find((item) => item.id === onglet)?.label ?? "Centre de contrôle";
-  const groupeOnglet = visibles.find((item) => item.id === onglet)?.group ?? "Accueil";
 
   /**
    * Le titre du navigateur suit l'onglet et les alertes non lues.
@@ -928,7 +921,6 @@ export function AdminDashboard() {
 
         setExpiree(false);
         setErreurInitiale(null);
-        setDerniereLecture(new Date().toISOString());
         setDashboard((actuel) => {
           // Une lecture ciblee ne renvoie que les sections qu'elle a relues : le
           // reste de l'ecran est conserve tel quel, donc passer un ticket a
@@ -1471,7 +1463,6 @@ export function AdminDashboard() {
             variante="plein"
             titre="Préparation de votre espace"
             description="Chargement sécurisé du centre de contrôle…"
-            detail="MINDGRAPHIXSOLUTION"
           />
         </main>
       );
@@ -1582,8 +1573,9 @@ export function AdminDashboard() {
       id="contenu"
       tabIndex={-1}
       role="main"
-      data-liaison={enLigne ? "en-ligne" : "hors-ligne"}>
-      <DialogueReauthentification email={dashboard.admin_email} />
+      data-liaison={enLigne ? "en-ligne" : "hors-ligne"}
+      data-navigation-repliee={navigationRepliee ? "true" : undefined}>
+      <DialogueReauthentification />
       <DialoguePhraseSecurite />
       <div className="cockpit-progression" aria-hidden="true">
         <span style={{ width: `${progressionDefilement * 100}%` }} />
@@ -1594,6 +1586,7 @@ export function AdminDashboard() {
       <aside
         className={styles.navigationConsole}
         aria-label="Navigation principale du centre de contrôle"
+        data-repliee={navigationRepliee ? "true" : undefined}
         data-sections-ouvertes={feuilleSections ? "true" : undefined}>
         <div className={styles.marqueConsole}>
           <Image
@@ -1607,7 +1600,6 @@ export function AdminDashboard() {
           />
           <div>
             <strong>MindGraphixSolution</strong>
-            <span>Centre de contrôle</span>
           </div>
         </div>
         <button
@@ -1630,6 +1622,17 @@ export function AdminDashboard() {
             </span>
           ) : null}
         </button>
+        <button
+          type="button"
+          className={styles.boutonReductionNavigation}
+          aria-pressed={navigationRepliee}
+          aria-label="Navigation compacte"
+          title={navigationRepliee ? "Étendre la navigation" : "Réduire la navigation"}
+          onClick={() => setNavigationRepliee((repliee) => !repliee)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+            {navigationRepliee ? <path d="m9 18 6-6-6-6" /> : <path d="m15 18-6-6 6-6" />}
+          </svg>
+        </button>
         <div className={styles.navigationScroll} id="navigation-sections">
           <NavigationOnglets
             onglet={onglet}
@@ -1642,11 +1645,6 @@ export function AdminDashboard() {
             }}
           />
         </div>
-        <div className={styles.piedNavigation} data-etat={enLigne ? "en-ligne" : "hors-ligne"}>
-          <span>{enLigne ? "En ligne" : "Hors ligne"}</span>
-          <span aria-hidden="true">·</span>
-          <span title={dashboard.admin_email}>{LIBELLES_ROLES[role] ?? role}</span>
-        </div>
       </aside>
       <div className={styles.zoneConsole}>
       {/*
@@ -1658,13 +1656,14 @@ export function AdminDashboard() {
           {/* Le titre de page vit dans le panneau de contenu : le bandeau ne le
               repete pas. Ce h1 garde la page nommee pour les lecteurs d'ecran. */}
           <h1 className="visually-hidden">{libelleOnglet}</h1>
-          <nav className={styles.filAriane} aria-label="Fil d’Ariane">
-            <span className={styles.filMarque}>Centre de contrôle</span>
-            <span className={styles.filSep} aria-hidden="true">/</span>
-            <span className={styles.filGroupe}>{groupeOnglet}</span>
-            <span className={styles.filSep} aria-hidden="true">/</span>
-            <span className={styles.filCourant} aria-current="page">{libelleOnglet}</span>
-          </nav>
+          <div className={styles.topbarFilAriane}>
+            <FilAriane
+              elements={[
+                { libelle: "Centre de contrôle" },
+                { libelle: libelleOnglet },
+              ]}
+            />
+          </div>
           {peutRechercherGlobalement ? (
             <div
               className={styles.topbarRecherche}
@@ -1675,12 +1674,6 @@ export function AdminDashboard() {
             </div>
           ) : null}
           <div className={styles.accountActions}>
-            <span
-              className={styles.statutPlateforme}
-              data-etat={enLigne ? (latenceMs && latenceMs > 1000 ? "degrade" : "en-ligne") : "hors-ligne"}
-              title={enLigne ? `Console connectée · Latence : ${latenceMs !== null ? `${latenceMs} ms` : "inconnue"}` : "Console hors ligne"}>
-              {enLigne ? "En ligne" : "Hors ligne"}
-            </span>
             {busy && (
               <span className={styles.etatAction}>
                 <ChargementConsole variante="mini" titre="Actualisation" />
@@ -1723,28 +1716,7 @@ export function AdminDashboard() {
           </div>
         </header>
 
-        {/*
-          La telemetrie vit dans la barre d'etat, a cote de l'heure de lecture :
-          dans le bandeau, elle disputait la place au fil d'Ariane et a la
-          recherche, et repoussait les outils de compte sur une seconde ligne.
-        */}
         <div className={styles.barreOutils}>
-          <div className={styles.etatConsole}>
-            <p className={styles.etatActualisation} data-etat={enLigne ? (actualisationEnCours ? "lecture" : "en-ligne") : "hors-ligne"}>
-              Dernière lecture{derniereLecture ? " " : " : "}<Horodatage valeur={derniereLecture} />
-              {autoActif && enLigne
-                ? ` · relecture dans ${secondesRestantes} s`
-                : autoActif
-                  ? " · en pause hors ligne"
-                  : ""}
-            </p>
-            <TelemetrieCockpit
-              enLigne={enLigne}
-              latenceMs={latenceMs}
-              autoActif={autoActif}
-              intervalleAuto={intervalleAuto}
-            />
-          </div>
           <div className={styles.actionsOutils}>
             <Bouton
               variante="secondary"
@@ -1851,7 +1823,6 @@ export function AdminDashboard() {
             facturation={facturation}
             facturationLue={lues.has("billing")}
             actualisation={rafraichit}
-            derniereLecture={derniereLecture}
             onNaviguer={naviguerVersOnglet}
             onReessayer={rafraichir}
             onFiltrerSites={filtrerSitesEtOuvrir}
@@ -1947,6 +1918,10 @@ export function AdminDashboard() {
             }
             canMerge={roleAutorisePermission(role, "production.deploy")}
             canManageSites={roleAutorisePermission(role, "sites.manage")}
+            canProvisionSites={
+              roleAutorisePermission(role, "sites.provision") &&
+              roleAutorisePermission(role, "secrets.manage")
+            }
             onChangerArchive={changerArchiveSite}
             confirmer={demander}
           />
@@ -2258,19 +2233,6 @@ export function AdminDashboard() {
           ↑ Haut
         </button>
       )}
-
-      <footer className="dashboard-footer">
-        Console d’administration · Créé par{" "}
-        <a href="https://mindgraphixsolution.vercel.app/" target="_blank" rel="noopener noreferrer">
-          Mind Graphix Solution
-        </a>
-        {" · "}
-        <a href="https://mindgraphixsolution.vercel.app/mentions-legales" target="_blank" rel="noopener noreferrer">Mentions légales</a>
-        {" · "}
-        <a href="https://mindgraphixsolution.vercel.app/confidentialite" target="_blank" rel="noopener noreferrer">Confidentialité</a>
-        {" · "}
-        <a href="https://mindgraphixsolution.vercel.app/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
-      </footer>
       </div>
       </div>
     </main>

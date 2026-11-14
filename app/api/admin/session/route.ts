@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 
 import {
-  cookieReauthentificationDureeSecondes,
   cookieReauthentificationNom,
-  valeurCookieReauthentification,
 } from "@/lib/admin-step-up";
 import {
   consommerLimiteConnexion,
@@ -21,7 +19,7 @@ import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Adoption d'une session issue d'un lien magique ou validation d'un OTP.
+ * Adoption d'une session issue d'un lien magique ou validation de l'OTP initial.
  *
  * Supabase PKCE renvoie un parametre `code` dans la query string, pas les jetons
  * dans le fragment. Le callback l'echange donc cote serveur pour que les cookies
@@ -45,7 +43,6 @@ export async function POST(request: Request) {
   const token = typeof charge.token === "string" ? charge.token.trim() : "";
   const tokenHash = typeof charge.token_hash === "string" ? charge.token_hash.trim() : "";
   const tokenType = charge.type;
-  const demandeStepUp = charge.step_up === true;
   const hashRequest = Boolean(tokenHash || tokenType);
   const otpRequest = Boolean(email || token);
   if (otpRequest && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8}$/.test(token))) {
@@ -57,10 +54,6 @@ export async function POST(request: Request) {
   if (!otpRequest && !hashRequest && ((!code || code.length > 2048) && (!accessToken || !refreshToken))) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
-  if (demandeStepUp && !otpRequest) {
-    return NextResponse.json({ error: "La confirmation critique exige un code e-mail." }, { status: 400 });
-  }
-
   // Limitation avant tout appel a Supabase, et avant toute lecture du registre.
   //
   // Le controle ne doit pas dire si l'adresse existe : il repond 429 pour une
@@ -76,15 +69,6 @@ export async function POST(request: Request) {
   }
 
   const supabase = await creerClientServeur();
-  if (demandeStepUp) {
-    const { data: sessionActuelle, error: erreurSessionActuelle } = await supabase.auth.getUser();
-    if (erreurSessionActuelle || sessionActuelle.user?.email?.trim().toLowerCase() !== email) {
-      return NextResponse.json(
-        { error: "Reconnectez-vous au compte concerné avant de confirmer cette action." },
-        { status: 401, headers: { "Cache-Control": "no-store, private" } },
-      );
-    }
-  }
   let result = otpRequest
     ? await supabase.auth.verifyOtp({ email, token, type: "email" })
     : hashRequest
@@ -185,28 +169,6 @@ export async function POST(request: Request) {
   // cette adresse ne doivent pas la verrouiller a la connexion suivante.
   if (adresseConnectee) {
     await reinitialiserLimiteConnexion(otpRequest ? "verification" : "session", adresseConnectee);
-  }
-
-  if (demandeStepUp) {
-    const valeur = valeurCookieReauthentification(adresseConnectee);
-    if (!valeur) {
-      return NextResponse.json(
-        { error: "La confirmation critique est indisponible. Réessayez." },
-        { status: 503, headers: { "Cache-Control": "no-store, private" } },
-      );
-    }
-    const reponse = NextResponse.json(
-      { ok: true, step_up_confirmed: true },
-      { headers: { "Cache-Control": "no-store, private" } },
-    );
-    reponse.cookies.set(cookieReauthentificationNom(), valeur, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: cookieReauthentificationDureeSecondes(),
-    });
-    return reponse;
   }
 
   const codePersonnelConfigure = codes?.credential_version === 2;

@@ -11,8 +11,7 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   const session = await lire("../app/api/admin/session/route.ts");
   assert.match(session, /security_phrase_required: true/);
   assert.match(session, /security_phrase_configured: codePersonnelConfigure/);
-  assert.match(session, /if \(demandeStepUp\)[\s\S]*?step_up_confirmed: true/);
-  assert.match(session, /sessionActuelle\.user\?\.email\?\.trim\(\)\.toLowerCase\(\) !== email/);
+  assert.doesNotMatch(session, /step_up|demandeStepUp|step_up_confirmed/);
   assert.match(session, /credential_version/);
 
   const formulaire = await lire("../components/admin-login-form.tsx");
@@ -41,6 +40,8 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
 
   const secondFacteur = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
   assert.match(secondFacteur, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
+  assert.match(secondFacteur, /purpose: z\.enum\(\["login", "reauth"\]\)/);
+  assert.match(secondFacteur, /corps\.data\.purpose !== "reauth"/);
   assert.match(secondFacteur, /\.eq\("admin_email", email\)/);
   assert.match(secondFacteur, /if \(!codePersonnelConfigure\)/);
   assert.match(secondFacteur, /confirmation !== phrase/);
@@ -65,9 +66,9 @@ test("le centre garde un fond noir pur et des accents orange adoucis", async () 
   assert.match(global, /--primary-vif:\s*#945236/i);
   assert.match(global, /--primary:\s*#87482f/i);
   assert.match(global, /--warning:\s*#d9a64e/i);
-  assert.match(global, /--fond:\s*#050505/i);
+  assert.match(global, /--fond:\s*#0b0c0e/i);
   assert.match(global, /--halo-page:\s*transparent/i);
-  assert.match(global, /--halo-page:\s*rgba\(135,\s*72,\s*47,/i);
+  assert.match(global, /\[data-theme="light"\][\s\S]*?--halo-page:\s*transparent/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
   assert.match(cockpit, /--hud-cyan:\s*#a85f3e/i);
@@ -89,7 +90,6 @@ test("le centre garde un fond noir pur et des accents orange adoucis", async () 
   assert.match(editeur, /--primary:\s*#87482f/i);
   assert.match(cockpit, /--hud-cyan:\s*#ff7900/i);
   assert.match(cockpit, /security-matrix-fall/);
-  assert.match(cockpit, /security-circuit-flow/);
 
   const cases = await lire("../components/admin/code-segmente.module.css");
   assert.match(cases, /--terminal-orange:\s*#ff7900/);

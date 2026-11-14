@@ -1,17 +1,20 @@
 # Reste à faire (après correctifs code appliqués)
 
 Date de synthèse : 2026-11-12.
-Périmètre traité en code local : durcissements auth/API v1/admin sensibles (fail-closed clé API, validation stricte, projections explicites là où sûres, suppression de champs factices/sensibles comme le `secret` webhook, `Cache-Control: no-store, private`), correction d’ETag/ordre de sync, contrôle des gardes admin, artefacts d’inventaire RLS, documentation et compatibilité du démarrage sur base vierge. **Aucune migration appliquée à distance, aucun déploiement, aucun secret affiché ou partagé.**
+Périmètre traité : durcissements auth/API v1/admin sensibles, migrations ciblées `202611120002` et `202611120003` appliquées en production, et restauration visuelle du Centre de contrôle déployée sur Vercel (`dpl_EiZmtvSHYu7nshLBY4sTQ3t1L76C`). Lors de la vérification du 2026-11-12 à 14:40 UTC, aucune migration ni modification de données n’a été appliquée.
+
+Vérifications récentes : 321 tests Node réussis, lint, TypeScript, build, vérificateur de migrations et `npm audit` (0 vulnérabilité) réussis. Le déploiement Vercel est `Ready`; `/`, `/connexion` et `/api/health` répondent HTTP 200, et les vérifications de santé de la base sont au vert.
 
 ## 1) Base de données / RLS (validation requise avant application)
 - [x] Diagnostics en lecture seule exécutés sur le projet lié `cfzkeffycmwcigznmjgj` (2026-11-11) → voir `docs/security/rls-diagnostic-prod-2026-11-11.md`. **Aucune modification appliquée.**
 - [x] Inventaire de la base locale fraîche (2026-11-12) : les tables applicatives de `public`, `faso_mode` et `royal_shop` ont RLS activée ; aucune permission de table directe à `PUBLIC` trouvée ; les tables sans policy restent deny-by-default ; les fonctions `SECURITY DEFINER` inventoriées fixent leur `search_path`. Aucun problème exploitable confirmé dans ce périmètre local.
-- [ ] Comparer cet inventaire local aux catalogues de production/staging et valider l’intention pour chaque exception (notamment policies `USING (true)` storefront et grants `public`).
+- [x] Vérification en lecture seule de la production : RLS activée sur 92 tables (`public`, `faso_mode`, `royal_shop`, `storage`), aucune policy d’écriture non bornée; les cinq policies `USING (true)` observées sont des lectures de catalogue/réglages. Les policies `mgs_profiles`, `tenant_memberships` et `platform_admins` sont bornées à l’identité. Le propriétaire a confirmé que les destinations `payment_wallets` sont destinées au public; leurs valeurs n’ont pas été lues.
 - [x] Migrations distantes `202611090001-003` synchronisées en local (`supabase/migrations/`, contenu issu de la base liée) et `DERNIERE_MIGRATION_ATTENDUE` mise à jour (`app/api/health/route.ts`).
 - [x] Démarrage Supabase sur une base locale vierge : 114 migrations appliquées après avoir rendu conditionnels les deux rattrapages de tables historiques absentes (`public.rfqs` et `public.messages`). Leur comportement est inchangé quand ces tables existent.
 - [ ] Sur une base de **test/staging** (recommandé avant prod), confirmer les écarts et préparer des migrations **numérotées, idempotentes et ciblées** dans `supabase/migrations/` (ne pas appliquer les brouillons tels quels).
-- [ ] Confirmer en production/staging les propriétaires et privilèges d’exécution des fonctions `SECURITY DEFINER`, puis restreindre uniquement les grants/policies dont l’intention aura été validée.
-- [ ] Limite de couverture : `public.rfqs` et `public.messages` sont des tables historiques hors du schéma créé par les migrations du dépôt ; elles restent absentes d’une base fraîche et ne sont donc pas couvertes par l’inventaire local. Aucune base distante n’a été contactée.
+- [x] Vérification en production des sept RPC précédemment corrigées : `anon` et `authenticated` n’ont pas `EXECUTE`; `service_role` l’a conservé.
+- [ ] Compléter l’inventaire des propriétaires et privilèges d’exécution de toutes les fonctions `SECURITY DEFINER`; le contrôle récent ne portait que sur les sept RPC corrigées.
+- [ ] Limite de couverture : `public.rfqs` et `public.messages` sont des tables historiques hors du schéma créé par les migrations du dépôt ; elles sont absentes d’une base fraîche et ne sont donc pas couvertes par l’inventaire local.
 - [ ] Si une migration réelle est ajoutée/appliquée : mettre à jour `DERNIERE_MIGRATION_ATTENDUE` dans `app/api/health/route.ts` puis exécuter `npm run migrations:verifier`.
 
 ## 2) Réduction des `select("*")` restants (validation contrat consommateur/UI)
@@ -24,7 +27,7 @@ Périmètre traité en code local : durcissements auth/API v1/admin sensibles (f
 - [x] `package-lock.json` présent ; workflow CI ajouté sur push/PR avec permissions `contents: read`, aucun secret et identifiants checkout non persistés ; audit npm, lint, typecheck, migrations, tests, Deno et build vérifiés en CI.
 - [x] Les workflows de diagnostic n'exposent plus la liste des comptes admin ni les corps de réponses Auth/SMTP ; l'adresse de compte cible est un secret dédié, les secrets d'intégration sont limités aux étapes qui en ont besoin et les checkouts ne conservent pas leurs identifiants.
 - [x] Actions GitHub `setup-node`, `setup-deno` et `setup-cli` épinglées à des commits vérifiés dans leurs dépôts officiels ; version Deno elle-même fixée à `2.9.8`. Le test de non-régression échoue si une action réintroduit une référence mobile.
-- [ ] Vérifier dans GitHub les règles de protection de branche, les approbations d'environnement de production et le renouvellement des secrets/actions ; ces paramètres ne sont pas présents dans le dépôt.
+- [ ] Vérifier dans GitHub les règles de protection de branche et le renouvellement des secrets/actions : l’API de protection/règlesets répond HTTP 403 (limitation de l’offre du dépôt privé). L’API des environnements montre `Production` sans règle d’approbation configurée.
 
 ## 4) Performance & robustesse (mesures requises)
 - [x] Baseline build statique : `npm run build` OK (Next.js 16.4.3, Turbopack).

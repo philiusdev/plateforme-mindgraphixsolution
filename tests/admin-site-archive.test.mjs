@@ -40,6 +40,13 @@ test("archiver puis restaurer conserve une transition reversible et idempotente"
   );
 });
 
+test("une mise à jour de base échouée distingue le rétablissement Vercel réussi de son échec", () => {
+  assert.match(
+    routeArchive,
+    /const retablie = await retablirProtectionApresEchec\([\s\S]{0,260}if \(retablie\)[\s\S]{0,260}Vercel n’a pas pu rétablir l’état précédent \(\$\{retablie\}\)/,
+  );
+});
+
 test("un site archive ne peut pas s'authentifier et un site restaure le peut", () => {
   assert.equal(sitePeutEtreAuthentifie("2026-10-30T12:00:00.000Z"), false);
   assert.equal(sitePeutEtreAuthentifie(null), true);
@@ -73,14 +80,19 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(routeSuppression, /error\.status === 429/);
   assert.match(routeSuppression, /Administration : écriture/);
   assert.match(routeSuppression, /accès au projet et à l’équipe associée/);
+  assert.match(routeSuppression, /error instanceof ErreurSuppressionRessource[\s\S]{0,100}messageEchecSuppression\(error\)/);
   assert.match(routeSuppression, /messageEchecSuppression\(error\)/);
+  assert.match(routeSuppression, /État partiel possible : le site reste archivé, mais des ressources externes peuvent déjà avoir été supprimées/);
+  assert.match(routeSuppression, /État partiel possible : les sites restent archivés, mais des ressources externes peuvent déjà avoir été supprimées/);
   assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v7\/deployments`\)/);
   assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v13\/deployments\//);
   assert.match(routeSuppression, /supprimerDeploiementVercel/);
   assert.match(routeSuppression, /deploiements = await lireDeploiementsVercel/);
   assert.match(routeSuppression, /for \(const entree of deploiementsExistants\)[\s\S]*?supprimerDeploiementVercel/);
-  assert.match(routeSuppression, /\.in\("github_repository", depotsNomsUniques\)/);
   assert.match(routeSuppression, /\.in\("vercel_project_id", projetsUniques\)/);
+  assert.match(routeSuppression, /depotGitHubUtiliseAilleurs\(admin, depot, \{ tenantId: cible\.tenant_id \}\)/);
+  assert.match(routeSuppression, /\.ilike\("github_repository", depot\)/);
+  assert.match(routeSuppression, /site\.github_repository\.toLowerCase\(\) === depotNormalise/);
   assert.match(routeSuppression, /supprimer_espace_client_definitivement/);
   assert.doesNotMatch(routeSuppression, /\.delete\(/);
   assert.match(panneauSites, /onSupprimerEspace/);
@@ -96,6 +108,27 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(ficheSite, /comptes d’authentification partagés et le journal d’audit sont conservés/);
   assert.match(ficheSite, /onSupprimerEspace\(site, slug\)/);
   assert.match(ficheSite, /disabled={!detail\.archived_at/);
+});
+
+test("les dépôts sont comparés sans casse et supprimés avant les ressources Vercel", () => {
+  const comparaisonSite = routeSuppression.indexOf(
+    "depotGitHubUtiliseAilleurs(admin, cible.github_repository, { siteId: cible.id })",
+  );
+  assert.notEqual(comparaisonSite, -1);
+  assert.match(routeSuppression, /\.ilike\("github_repository", depot\)/);
+
+  const suppressionDepotSite = routeSuppression.indexOf(
+    "await supprimerDepotGitHub(depot, identifiantsGitHub.token)",
+  );
+  const suppressionDeploiementSite = routeSuppression.indexOf(
+    "await supprimerDeploiementVercel(",
+    suppressionDepotSite,
+  );
+  assert.ok(suppressionDepotSite >= 0 && suppressionDepotSite < suppressionDeploiementSite);
+
+  const depotsClient = routeSuppression.indexOf("for (const entree of depotsExistants)");
+  const deploiementsClient = routeSuppression.indexOf("for (const entree of deploiementsExistants)", depotsClient);
+  assert.ok(depotsClient >= 0 && depotsClient < deploiementsClient);
 });
 
 test("un site archive peut être supprimé sans supprimer les autres projets du client", () => {

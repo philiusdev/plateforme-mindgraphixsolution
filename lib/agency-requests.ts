@@ -24,7 +24,11 @@ import {
   type ActionCharge,
 } from "@/lib/agency-validation";
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
-import { roleAdministrationPlateforme } from "@/lib/platform-admin-auth";
+import {
+  roleAdministrationPlateforme,
+  verifierActiviteAdmin,
+  verifierVerrouillageAdmin,
+} from "@/lib/platform-admin-auth";
 import { roleAutorisePermission, type PermissionAdministration } from "@/lib/permissions-administration";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { creerClientServeur } from "@/lib/supabase/server";
@@ -373,6 +377,9 @@ export async function exigerEspaceAdmin(
     };
   }
 
+  const reponseActivite = await verifierActiviteAdmin(request, session.email);
+  if (reponseActivite) return { agent: null, reponse: reponseActivite };
+
   let rolePlateforme;
   try {
     rolePlateforme = await roleAdministrationPlateforme(session.supabase, session.email);
@@ -395,6 +402,8 @@ export async function exigerEspaceAdmin(
         reponse: NextResponse.json({ error: "Droits insuffisants pour cette opération." }, { status: 403 }),
       };
     }
+    const reponseVerrouillage = await verifierVerrouillageAdmin(session.email);
+    if (reponseVerrouillage) return { agent: null, reponse: reponseVerrouillage };
     return { agent: { ...base, portee: null }, reponse: null };
   }
 
@@ -421,6 +430,9 @@ export async function exigerEspaceAdmin(
       ),
     };
   }
+
+  const reponseVerrouillage = await verifierVerrouillageAdmin(session.email);
+  if (reponseVerrouillage) return { agent: null, reponse: reponseVerrouillage };
 
   return { agent: { ...base, portee }, reponse: null };
 }

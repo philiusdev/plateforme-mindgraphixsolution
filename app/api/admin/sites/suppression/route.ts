@@ -19,6 +19,8 @@ const DELAI_REQUETE_MS = 8_000;
 const MAX_SITES_CLIENT = 100;
 const TAILLE_PAGE_DEPLOIEMENTS = 100;
 const MAX_DEPLOIEMENTS_PROJET = 5_000;
+const TAILLE_PAGE_SITES_DEPOT = 100;
+type AdminClient = ReturnType<typeof getAdminClient>;
 
 type RessourceSite = {
   id: string;
@@ -89,6 +91,39 @@ function depotGitHub(value: string): { owner: string; repo: string } {
   return { owner, repo };
 }
 
+async function depotGitHubUtiliseAilleurs(
+  admin: AdminClient,
+  depot: string,
+  exclusion: { siteId: string } | { tenantId: string },
+): Promise<boolean> {
+  const depotNormalise = depot.toLowerCase();
+  let debut = 0;
+
+  while (true) {
+    let requete = admin
+      .from("sites")
+      .select("id,github_repository")
+      .ilike("github_repository", depot);
+    requete = "siteId" in exclusion
+      ? requete.neq("id", exclusion.siteId)
+      : requete.neq("tenant_id", exclusion.tenantId);
+    const { data, error } = await requete
+      .order("id", { ascending: true })
+      .range(debut, debut + TAILLE_PAGE_SITES_DEPOT - 1);
+    if (error) throw new Error("Les rattachements du dépôt GitHub ne peuvent pas être vérifiés.");
+
+    const sites = data ?? [];
+    if (sites.some((site) => (
+      typeof site.github_repository === "string" &&
+      site.github_repository.toLowerCase() === depotNormalise
+    ))) {
+      return true;
+    }
+    if (sites.length < TAILLE_PAGE_SITES_DEPOT) return false;
+    debut += TAILLE_PAGE_SITES_DEPOT;
+  }
+}
+
 async function lireDepotGitHub(
   depot: { owner: string; repo: string },
   token: string,
@@ -108,6 +143,9 @@ async function lireDepotGitHub(
   if (response.status === 404) return false;
   if (!response.ok) {
     await response.body?.cancel();
+    if (response.status === 401 || response.status === 403 || response.status === 429) {
+      throw new ErreurSuppressionRessource("GitHub", "dépôt", response.status);
+    }
     throw new Error("Le dépôt GitHub n’a pas pu être vérifié.");
   }
   const repository = await response.json().catch(() => null) as { full_name?: unknown } | null;
@@ -129,6 +167,9 @@ async function lireProjetVercel(projectId: string, token: string, teamId: string
   if (response.status === 404) return false;
   if (!response.ok) {
     await response.body?.cancel();
+    if (response.status === 401 || response.status === 403 || response.status === 429) {
+      throw new ErreurSuppressionRessource("Vercel", "projet", response.status);
+    }
     throw new Error("Le projet Vercel n’a pas pu être vérifié.");
   }
   const project = await response.json().catch(() => null) as { id?: unknown } | null;
@@ -210,6 +251,9 @@ async function lireDeploiementsVercel(
     });
     if (!response.ok) {
       await response.body?.cancel();
+      if (response.status === 401 || response.status === 403 || response.status === 429) {
+        throw new ErreurSuppressionRessource("Vercel", "déploiement", response.status);
+      }
       throw new Error("Vercel n’a pas permis de lister les déploiements du projet.");
     }
 
@@ -323,14 +367,7 @@ export async function POST(request: Request) {
       return reponseErreur("Le nom du site ne correspond pas.", 400);
     }
 
-    const usagesDepot = cible.github_repository
-      ? await admin
-          .from("sites")
-          .select("id")
-          .neq("id", cible.id)
-          .eq("github_repository", cible.github_repository)
-          .limit(1)
-      : { data: [], error: null };
+    let depotPartage = false;
     const usagesVercel = cible.vercel_project_id
       ? await admin
           .from("sites")
@@ -339,15 +376,23 @@ export async function POST(request: Request) {
           .eq("vercel_project_id", cible.vercel_project_id)
           .limit(1)
       : { data: [], error: null };
-    if (usagesDepot.error || usagesVercel.error) {
+    try {
+      if (cible.github_repository) {
+        depotPartage = await depotGitHubUtiliseAilleurs(admin, cible.github_repository, { siteId: cible.id });
+      }
+    } catch (error) {
       console.error("[mgs-admin-suppression] Vérification des ressources du site impossible.", {
-        github: usagesDepot.error?.code,
+        github: error instanceof Error ? error.message : "erreur inconnue",
         vercel: usagesVercel.error?.code,
       });
       return reponseErreur("Les ressources du site ne peuvent pas être vérifiées.", 503);
     }
-
-    const depotPartage = Boolean(usagesDepot.data?.length);
+    if (usagesVercel.error) {
+      console.error("[mgs-admin-suppression] Vérification des ressources du site impossible.", {
+        vercel: usagesVercel.error.code,
+      });
+      return reponseErreur("Les ressources du site ne peuvent pas être vérifiées.", 503);
+    }
     const projetPartage = Boolean(usagesVercel.data?.length);
     let depot: { owner: string; repo: string } | null = null;
     if (cible.github_repository && !depotPartage) {
@@ -402,6 +447,9 @@ export async function POST(request: Request) {
           );
         }
       }
+      if (depotExiste && depot && identifiantsGitHub) {
+        await supprimerDepotGitHub(depot, identifiantsGitHub.token);
+      }
       for (const deploiementId of deploiements) {
         await supprimerDeploiementVercel(
           deploiementId,
@@ -416,13 +464,10 @@ export async function POST(request: Request) {
           identifiantsVercel!.teamId,
         );
       }
-      if (depotExiste && depot && identifiantsGitHub) {
-        await supprimerDepotGitHub(depot, identifiantsGitHub.token);
-      }
     } catch (error) {
       console.error("[mgs-admin-suppression] Suppression du site incomplète.", error);
       return reponseErreur(
-        `${messageEchecSuppression(error)} Le site reste archivé.`,
+        `${messageEchecSuppression(error)} État partiel possible : le site reste archivé, mais des ressources externes peuvent déjà avoir été supprimées. Vérifiez GitHub et Vercel avant de réessayer.`,
         503,
       );
     }
@@ -557,19 +602,14 @@ export async function POST(request: Request) {
   }
   const listeProjets = [...projets.values()];
   const depotsNomsUniques = [...new Set(depots.map(({ depot }) => `${depot.owner}/${depot.repo}`))];
-  if (depotsNomsUniques.length > 0) {
-    const { data: depotPartage, error: erreurDepotPartage } = await admin
-      .from("sites")
-      .select("id")
-      .neq("tenant_id", cible.tenant_id)
-      .in("github_repository", depotsNomsUniques)
-      .limit(1);
-    if (erreurDepotPartage) {
-      console.error("[mgs-admin-suppression] Vérification de propriété GitHub impossible.", erreurDepotPartage.code);
+  for (const depot of depotsNomsUniques) {
+    try {
+      if (await depotGitHubUtiliseAilleurs(admin, depot, { tenantId: cible.tenant_id })) {
+        return reponseErreur("Un dépôt GitHub est également rattaché à un autre espace client.", 409);
+      }
+    } catch (error) {
+      console.error("[mgs-admin-suppression] Vérification de propriété GitHub impossible.", error);
       return reponseErreur("Les dépôts GitHub ne peuvent pas être vérifiés.", 503);
-    }
-    if (depotPartage?.length) {
-      return reponseErreur("Un dépôt GitHub est également rattaché à un autre espace client.", 409);
     }
   }
 
@@ -625,12 +665,19 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[mgs-admin-suppression] Vérification externe impossible.", error);
     return reponseErreur(
-      error instanceof Error ? error.message : "Les ressources externes n’ont pas pu être vérifiées.",
+      error instanceof ErreurSuppressionRessource
+        ? messageEchecSuppression(error)
+        : error instanceof Error
+          ? error.message
+          : "Les ressources externes n’ont pas pu être vérifiées.",
       503,
     );
   }
 
   try {
+    for (const entree of depotsExistants) {
+      await supprimerDepotGitHub(entree.depot, entree.identifiants.token);
+    }
     for (const entree of deploiementsExistants) {
       await supprimerDeploiementVercel(
         entree.deployment_id,
@@ -645,13 +692,10 @@ export async function POST(request: Request) {
         entree.identifiants.teamId,
       );
     }
-    for (const entree of depotsExistants) {
-      await supprimerDepotGitHub(entree.depot, entree.identifiants.token);
-    }
   } catch (error) {
     console.error("[mgs-admin-suppression] Suppression externe incomplète.", error);
     return reponseErreur(
-      `${messageEchecSuppression(error)} Les sites restent archivés.`,
+      `${messageEchecSuppression(error)} État partiel possible : les sites restent archivés, mais des ressources externes peuvent déjà avoir été supprimées. Vérifiez GitHub et Vercel avant de réessayer.`,
       503,
     );
   }

@@ -315,6 +315,12 @@ function CarteCompte({
     }
   }
 
+  function basculerFormulaire() {
+    const ouvrir = !formulaire;
+    if (ouvrir) setPartage(compte?.shared ?? true);
+    setFormulaire(ouvrir);
+  }
+
   const bloqueParModeUnique = etat.mode.mode === "unique" && !etat.peut_gerer_mode;
   const peutConnecter = etat.peut_connecter && etat.chiffrement_disponible && !bloqueParModeUnique;
 
@@ -366,7 +372,7 @@ function CarteCompte({
               </button>
             </>
           )}
-          <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => setFormulaire((valeur) => !valeur)}>
+          <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={basculerFormulaire}>
             {formulaire ? "Annuler" : compte ? "Remplacer le jeton" : `Connecter ${NOM_FOURNISSEUR[provider]}`}
           </button>
         </div>
@@ -402,6 +408,11 @@ function CarteCompte({
               : "Créez un jeton dans Account Settings > Tokens. Laissez l’équipe vide pour un compte personnel ; renseignez team_… pour un compte d’équipe."}
           </small>
           <small className="muted">Le jeton est vérifié puis chiffré côté serveur ; il n’est jamais renvoyé ni affiché à nouveau.</small>
+          {compte && (
+            <small className="muted">
+              Le nouveau jeton remplacera celui de @{compte.account_login} ; le réglage de partage actuel est conservé.
+            </small>
+          )}
           {provider === "vercel" && (
             <label>
               Identifiant d’équipe Vercel (facultatif)
@@ -654,6 +665,7 @@ function RessourcesCompte({
     [projetsLocaux],
   );
   const terme = filtre.trim().toLowerCase();
+  const depotsVisibles = depots.filter((depot) => depot.full_name.toLowerCase().includes(terme));
   const peutModifier = etat.peut_modifier_depots;
   const classeOrigine = compte.unique ? styles.origineUnique : compte.mine ? styles.origineMoi : styles.originePartage;
 
@@ -674,14 +686,14 @@ function RessourcesCompte({
       </div>
       {erreur && <p className="notice warning" role="status">{erreur}</p>}
       {chargement && <p className="notice" role="status">Lecture du compte {NOM_FOURNISSEUR[compte.provider]}…</p>}
-      {compte.provider === "github" && depots.length > 0 && (
+      {compte.provider === "github" && depotsVisibles.length > 0 && (
         <div className="table-wrap">
           <table>
             <thead>
               <tr><th>Dépôt</th><th>Accès</th><th>Branche</th><th>Dernière activité</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              {depots.filter((depot) => depot.full_name.toLowerCase().includes(terme)).map((depot) => {
+              {depotsVisibles.map((depot) => {
                 const local = locaux.get(depot.full_name.toLowerCase());
                 return (
                   <tr key={depot.id}>
@@ -746,7 +758,16 @@ function RessourcesCompte({
           </table>
         </div>
       )}
-      {!chargement && !erreur && depots.length === 0 && projets.length === 0 && (
+      {!chargement && !erreur && compte.provider === "github" && depotsVisibles.length === 0 && (
+        <p className="muted">
+          {depots.length > 0
+            ? "Aucun dépôt lié ne correspond à ce filtre."
+            : suite !== null
+              ? "Aucun dépôt lié sur cette page. Chargez la suite pour rechercher les dépôts associés."
+              : "Aucun dépôt de ce compte n’est associé à un site. Ouvrez le site concerné, puis choisissez « Ajouter un dépôt » dans son éditeur de code."}
+        </p>
+      )}
+      {!chargement && !erreur && compte.provider === "vercel" && projets.length === 0 && (
         <p className="muted">Aucune ressource accessible avec ce compte.</p>
       )}
       {suite !== null && (

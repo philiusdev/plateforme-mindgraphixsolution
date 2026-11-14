@@ -8,14 +8,21 @@
   height: 32px;
   place-items: center;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
   color: var(--ink);
+  transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
 
-.bouton:hover {
-  background: var(--surface-2);
+.bouton:hover,
+.bouton[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--line-fort));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), var(--surface-2));
+}
+
+.bouton[aria-expanded="true"] {
+  transform: translateY(-1px);
 }
 
 .bouton:focus-visible,
@@ -45,9 +52,9 @@
   right: 0;
   z-index: 60;
   display: grid;
-  gap: var(--ui-space-2);
+  gap: 10px;
   width: min(280px, calc(100vw - 24px));
-  padding: var(--ui-space-3);
+  padding: 10px;
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
@@ -55,12 +62,32 @@
   transition: border-color 150ms ease;
 }
 
+.groupe {
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.groupe + .groupe,
+.groupe + .session,
+.session {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.groupeLibelle {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .identite {
   display: grid;
   gap: 2px;
   margin: 0;
-  padding-bottom: var(--ui-space-2);
-  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
 }
 
 .identite small {
@@ -76,35 +103,53 @@
 
 .etatCode {
   margin: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
   color: var(--muted);
   font-size: 11px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
+.session {
+  display: grid;
+  gap: 8px;
+}
+
 .deconnexion {
-  justify-self: start;
-  min-height: 30px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-doux);
+  justify-self: stretch;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--line));
+  border-radius: var(--rayon);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--danger) 12%, transparent), color-mix(in srgb, var(--danger) 7%, transparent));
+  color: var(--danger);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
+  text-align: left;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
 .actionCompte {
-  justify-self: start;
-  min-height: 30px;
-  padding: 0;
-  border: 0;
-  background: none;
+  justify-self: stretch;
+  min-height: 32px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--rayon);
+  background: transparent;
   color: var(--ink-doux);
   font-size: 12.5px;
   font-weight: 500;
+  text-align: left;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .actionCompte:hover {
-  color: var(--primary);
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 .actionCompte:disabled {
@@ -113,7 +158,10 @@
 }
 
 .deconnexion:hover {
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
   color: var(--danger);
+  transform: translateY(-1px);
 }
 
 .deconnexion:disabled {
@@ -122,6 +170,11 @@
 }
 
 @media (max-width: 760px) {
+  .bouton {
+    width: var(--cible-tactile);
+    height: var(--cible-tactile);
+  }
+
   .panneau {
     position: fixed;
     top: 127px;
@@ -131,5 +184,10 @@
     max-height: calc(100dvh - 220px);
     overflow: auto;
     overscroll-behavior: contain;
+  }
+
+  .actionCompte,
+  .deconnexion {
+    min-height: var(--cible-tactile);
   }
 }

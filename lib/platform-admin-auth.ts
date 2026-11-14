@@ -313,6 +313,62 @@ async function rafraichirActivite(email: string, valeurExistante: string | null 
 }
 
 /**
+ * Applique le contrôle d'activité à toute session administrateur, y compris
+ * les routes d'administration d'un espace.
+ */
+export async function verifierActiviteAdmin(
+  request: Request,
+  email: string,
+): Promise<NextResponse | null> {
+  const emailConnecte = email.trim().toLowerCase();
+  const preuveActivite = valeurCookie(request, NOM_COOKIE_ACTIVITE);
+  if (!activiteRecente(preuveActivite, emailConnecte)) {
+    await fermerSessionInactive();
+    return reponseSessionInactive();
+  }
+
+  await rafraichirActivite(emailConnecte, preuveActivite);
+
+  return null;
+}
+
+/**
+ * Refuse les sessions dont le compte administrateur est verrouillé.
+ */
+export async function verifierVerrouillageAdmin(email: string): Promise<NextResponse | null> {
+  const emailConnecte = email.trim().toLowerCase();
+  let verrouillage: { locked_at: string | null; locked_until: string | null } | null = null;
+  try {
+    const { data: etatSecurite, error: erreurSecurite } = await getAdminClient()
+      .from("admin_security_attempts")
+      .select("locked_at,locked_until")
+      .eq("admin_email", emailConnecte)
+      .maybeSingle();
+    if (erreurSecurite) throw erreurSecurite;
+    verrouillage = etatSecurite;
+  } catch (erreur) {
+    console.error("[mgs-admin] État de verrouillage illisible.", { code: codeErreurJournal(erreur) });
+    return NextResponse.json(
+      { error: "Vérification de sécurité temporairement indisponible." },
+      { status: 503, headers: { "Cache-Control": "no-store, private" } },
+    );
+  }
+  if (
+    emailConnecte !== ADMIN_PROPRIETAIRE_EMAIL &&
+    (verrouillage?.locked_at ||
+      (typeof verrouillage?.locked_until === "string" && Date.parse(verrouillage.locked_until) > Date.now()))
+  ) {
+    await fermerSessionVerrouillee();
+    return NextResponse.json(
+      { error: "Compte administrateur verrouillé. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
+      { status: 423, headers: { "Cache-Control": "no-store, private" } },
+    );
+  }
+
+  return null;
+}
+
+/**
  * Garde d'acces administrateur de la plateforme, a trois niveaux.
  *
  * `niveau` designe le minimum exige par la route ; sans second argument la
@@ -357,19 +413,9 @@ export async function requirePlatformAdmin(
     };
   }
 
-  // La session Supabase peut rester valide des semaines. La console, elle,
-  // exige une preuve d'activite de moins de trente minutes, signee et liee a
-  // cette adresse. Le controle passe avant la lecture du registre : une
-  // session endormie ne doit pas meme couter une requete a la base.
   const emailConnecte = session.email.trim().toLowerCase();
-  if (!activiteRecente(valeurCookie(request, NOM_COOKIE_ACTIVITE), emailConnecte)) {
-    await fermerSessionInactive();
-    return { response: reponseSessionInactive() };
-  }
-
-  // Cet appel est une activite : l'echeance glisse, mais la session ne peut
-  // pas depasser la duree absolue de 12h depuis l'initialisation du cookie.
-  await rafraichirActivite(emailConnecte, valeurCookie(request, NOM_COOKIE_ACTIVITE));
+  const reponseActivite = await verifierActiviteAdmin(request, emailConnecte);
+  if (reponseActivite) return { response: reponseActivite };
 
   let role: NiveauAdministration | null;
   try {
@@ -390,38 +436,6 @@ export async function requirePlatformAdmin(
     };
   }
 
-  let verrouillage: { locked_at: string | null; locked_until: string | null } | null = null;
-  try {
-    const { data: etatSecurite, error: erreurSecurite } = await getAdminClient()
-      .from("admin_security_attempts")
-      .select("locked_at,locked_until")
-      .eq("admin_email", emailConnecte)
-      .maybeSingle();
-    if (erreurSecurite) throw erreurSecurite;
-    verrouillage = etatSecurite;
-  } catch (erreur) {
-    console.error("[mgs-admin] État de verrouillage illisible.", { code: codeErreurJournal(erreur) });
-    return {
-      response: NextResponse.json(
-        { error: "Vérification de sécurité temporairement indisponible." },
-        { status: 503, headers: { "Cache-Control": "no-store, private" } },
-      ),
-    };
-  }
-  if (
-    emailConnecte !== ADMIN_PROPRIETAIRE_EMAIL &&
-    (verrouillage?.locked_at ||
-      (typeof verrouillage?.locked_until === "string" && Date.parse(verrouillage.locked_until) > Date.now()))
-  ) {
-    await fermerSessionVerrouillee();
-    return {
-      response: NextResponse.json(
-        { error: "Compte administrateur verrouillé. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
-        { status: 423, headers: { "Cache-Control": "no-store, private" } },
-      ),
-    };
-  }
-
   // Un niveau inconnu doit fermer la porte, pas l'ouvrir : il se lit comme la
   // demande la plus forte, donc la requete est refusee. Une valeur aberrante
   // venue d'une route ne peut pas suffire a laisser passer un `lecture`.
@@ -434,6 +448,9 @@ export async function requirePlatformAdmin(
       ),
     };
   }
+
+  const reponseVerrouillage = await verifierVerrouillageAdmin(emailConnecte);
+  if (reponseVerrouillage) return { response: reponseVerrouillage };
 
   return { email: session.email.trim().toLowerCase(), role };
 }

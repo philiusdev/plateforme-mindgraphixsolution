@@ -46,7 +46,7 @@ test("le panneau developpement affiche un tableau Supabase par site", () => {
 });
 
 test("le panneau resume les integrations dans des cartes et reste responsive", () => {
-  assert.match(panel, /<GrilleKpi>/);
+  assert.match(panel, /<GrilleKpi auto=\{vue !== "tout"\}>/);
   assert.match(panel, /<KpiConsole/);
   assert.match(panel, /Dépôts GitHub/);
   assert.match(panel, /Déploiements Vercel/);

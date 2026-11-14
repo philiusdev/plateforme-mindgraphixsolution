@@ -11,75 +11,6 @@
   min-width: 0;
 }
 
-.configurationDetails {
-  overflow: hidden;
-  border: 1px solid var(--carte-border);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
-}
-
-.configurationDetails > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 58px;
-  padding: 10px 16px;
-  color: var(--ink);
-  cursor: pointer;
-  list-style: none;
-}
-
-.configurationDetails > summary::-webkit-details-marker {
-  display: none;
-}
-
-.configurationDetails > summary::before {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 8px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  content: "";
-  transform: rotate(-45deg);
-  transition: transform 150ms ease;
-}
-
-.configurationDetails[open] > summary::before {
-  transform: rotate(45deg);
-}
-
-.configurationDetails > summary > span:first-of-type {
-  display: grid;
-  flex: 1;
-  gap: 3px;
-}
-
-.configurationDetails > summary strong {
-  font-size: 13px;
-}
-
-.configurationDetails > summary small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.configurationAction {
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.configurationDetails > summary:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: -3px;
-}
-
-.configurationDetails[open] > summary {
-  border-bottom: 1px solid var(--carte-border);
-}
-
 .cartes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -348,6 +279,27 @@
 
 .modeUnique {
   border-left-color: var(--origine-unique);
+}
+
+.configurationDetails {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.configurationDetails > summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.configurationDetails > summary::-webkit-details-marker {
+  display: none;
+}
+
+.configurationDetails[open] > summary {
+  border-bottom: 1px solid var(--line);
 }
 
 .formulaireMode {

@@ -32,7 +32,7 @@ import { getAdminClient } from "./supabase-admin.ts";
  * `reauthentificationRecente()` repond a une question binaire ; la route doit
  * ensuite construire un refus que le navigateur sait reconnaitre. Ce refus est
  * un contrat : statut `428`, code `AUTH_RECENTE_REQUISE`, aucun cache. Le
- * client s'en sert pour ouvrir la demande de code et rejouer la requete. Une
+ * client s'en sert pour ouvrir la demande de code personnel et rejouer la requete. Une
  * route qui recopierait ce JSON pourrait oublier le code ou le `no-store`, et
  * le parcours echouerait silencieusement — l'administrateur verrait « action
  * non effectuee » sans savoir qu'un code suffisait.
@@ -54,7 +54,8 @@ export function reponseReauthentificationRequise(): NextResponse {
 }
 
 /**
- * Garde de reauthentification : `null` si le cookie est valide, sinon la
+ * Garde de confirmation recente : `null` si le cookie signe apres verification
+ * du code personnel est valide, sinon la
  * reponse prete a renvoyer.
  *
  * L'appel se place APRES `requirePlatformPermission`, jamais avant : le refus
@@ -64,10 +65,12 @@ export function reponseReauthentificationRequise(): NextResponse {
 async function exigerCodeSecurite(
   request: Request,
   email: string,
-  confirmationEmailRequise: boolean,
+  confirmationRecenteRequise: boolean,
 ): Promise<NextResponse | null> {
-  if (confirmationEmailRequise && !reauthentificationRecente(request, email)) {
-    return reponseReauthentificationRequise();
+  if (confirmationRecenteRequise) {
+    return reauthentificationRecente(request, email)
+      ? null
+      : reponseReauthentificationRequise();
   }
 
   let admin: ReturnType<typeof getAdminClient>;
@@ -125,9 +128,7 @@ async function exigerCodeSecurite(
   if (!phraseEncodee) {
     return NextResponse.json(
       {
-        error: confirmationEmailRequise
-          ? "Saisissez votre code personnel (8 caractères)."
-          : "Saisissez votre code personnel (8 caractères).",
+        error: "Saisissez votre code personnel (8 caractères).",
         code: CODE_PHRASE_SECURITE_REQUISE,
       },
       { status: 428, headers: { "cache-control": "no-store, private" } },
@@ -224,12 +225,12 @@ async function exigerCodeSecurite(
   return null;
 }
 
-/** Une action courante exige le code de sécurité, sans renvoyer un code e-mail. */
+/** Une action courante exige le code de sécurité. */
 export function exigerCodePersonnel(request: Request, email: string): Promise<NextResponse | null> {
   return exigerCodeSecurite(request, email, false);
 }
 
-/** Une action critique exige le code e-mail récent puis le code de sécurité. */
+/** Une action critique exige une vérification récente du code personnel. */
 export function exigerReauthentification(request: Request, email: string): Promise<NextResponse | null> {
   return exigerCodeSecurite(request, email, true);
 }

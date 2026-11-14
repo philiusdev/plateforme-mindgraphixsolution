@@ -93,6 +93,33 @@
   font-size: 12px;
 }
 
+.actionsEntete button {
+  min-height: 30px;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--line-fort);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.actionsEntete button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.actionsEntete .assistantBoutonEntete {
+  border-color: color-mix(in srgb, var(--primary) 60%, var(--line-fort));
+  background: color-mix(in srgb, var(--primary) 20%, var(--surface));
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.actionsEntete .assistantBoutonEntete:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 30%, var(--surface));
+}
+
 .actionsEntete a {
   color: var(--primary);
   text-decoration: none;
@@ -1411,9 +1438,6 @@
   cursor: not-allowed;
 }
 
-@media (prefers-reduced-motion: reduce) {
-}
-
 .voileDialogue {
   position: fixed;
   z-index: 126;
@@ -1446,7 +1470,8 @@
   font-size: 12px;
 }
 
-.dialogue input {
+.dialogue input,
+.dialogue select {
   box-sizing: border-box;
   width: 100%;
   min-height: 38px;
@@ -1459,9 +1484,37 @@
   font-size: 13px;
 }
 
-.dialogue input:focus {
+.dialogue input:focus,
+.dialogue select:focus {
   outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
   outline-offset: 1px;
+}
+
+.pageSuivanteDepot {
+  margin: 0 0 var(--ui-space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-vif);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.pageSuivanteDepot:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.erreurDepot {
+  color: #ff8f86 !important;
+}
+
+.succesDepot {
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-space-4);
+  border-bottom: 1px solid var(--line);
+  color: #70c99a;
+  font-size: 12px;
 }
 
 .dialogue p {

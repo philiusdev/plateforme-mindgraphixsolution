@@ -120,7 +120,6 @@ export function AdminLoginForm() {
           variante="plein"
           titre="Code vérifié"
           description="Ouverture de votre centre de contrôle…"
-          detail="MINDGRAPHIXSOLUTION"
         />
       </div>
     );

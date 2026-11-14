@@ -10,6 +10,10 @@ const routeCodeIA = readFileSync(
   new URL("../app/api/admin/sites/[siteId]/ai/route.ts", import.meta.url),
   "utf8",
 );
+const routeAssistant = readFileSync(
+  new URL("../app/api/admin/sites/[siteId]/assistant/route.ts", import.meta.url),
+  "utf8",
+);
 const routeIntegrations = readFileSync(
   new URL("../app/api/admin/sites/integrations/route.ts", import.meta.url),
   "utf8",
@@ -39,14 +43,17 @@ test("l’éditeur est monté au-dessus du tiroir de fiche dans le portail globa
 
 test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistrer seul les propositions", () => {
   assert.match(editeur, /Assistant IA/);
-  assert.match(editeur, /fichier ouvert et votre instruction seront envoyés au fournisseur choisi/);
+  assert.match(editeur, /aria-controls="assistant-code-panel"/);
+  assert.match(editeur, /useState<"selection" \| "repository">\("repository"\)/);
+  assert.match(editeur, /Analyser tout le dépôt/);
+  assert.match(routeAssistant, /scope: z\.enum\(\["selection", "repository"\]\)/);
+  assert.match(routeAssistant, /const MODIFICATIONS_MAX = 10/);
   assert.match(editeur, /Générer une proposition/);
   assert.match(editeur, /Avant/);
   assert.match(editeur, /Après · aperçu non appliqué/);
   assert.match(editeur, /Appliquer au brouillon/);
-  assert.match(editeur, /type="password"/);
-  assert.match(editeur, /setClesIA/);
-  assert.match(editeur, /elle n’est ni\s+enregistrée ni journalisée/);
+  assert.doesNotMatch(editeur, /setClesIA|apiKey:|Collez votre clé API ici/);
+  assert.match(editeur, /Aucune clé API ne peut être saisie dans le navigateur/);
   assert.match(editeur, /appliquerPropositionIA/);
   assert.match(editeur, /Elle n’est pas encore enregistrée sur GitHub/);
   assert.match(editeur, /propositionPerimee/);
@@ -58,9 +65,11 @@ test("l’assistant IA utilise uniquement les clés serveur et protège l’acc�
   assert.match(routeCodeIA, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
   assert.match(routeCodeIA, /MGS_ANTHROPIC_API_KEY/);
   assert.match(routeCodeIA, /MGS_GEMINI_API_KEY/);
-  assert.match(routeCodeIA, /apiKey: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(500\)\.optional\(\)/);
-  assert.match(routeCodeIA, /const key = keyServeur \|\| apiKey/);
-  assert.match(routeCodeIA, /key_source: keyServeur \? "server" : "session"/);
+  for (const route of [routeCodeIA, routeAssistant]) {
+    assert.match(route, /const key = keyServeur/);
+    assert.match(route, /}\)\.strict\(\)/);
+    assert.doesNotMatch(route, /apiKey: z\.string|keyServeur \|\| apiKey|key_source/);
+  }
   assert.doesNotMatch(routeCodeIA, /NEXT_PUBLIC_.*(?:ANTHROPIC|GEMINI).*KEY/);
   assert.match(routeCodeIA, /brancheDeveloppementValide\(resultat\.siteId, branch\)/);
   assert.match(routeCodeIA, /cheminSensible\(path\)/);
@@ -422,7 +431,7 @@ test("l’editeur conserve plusieurs brouillons et les enregistre en commit atom
   assert.match(editeur, /role="tablist" aria-label="Fichiers ouverts"/);
   assert.match(editeur, /Ctrl<\/kbd>\+<kbd>Maj<\/kbd>\+<kbd>S/);
   assert.match(editeur, /action: "commit_files"/);
-  assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 5/);
+  assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 10/);
   assert.match(editeur, /setOnglets\(\(actuels\) => actuels\.map/);
   assert.match(routeCode, /sha: z\.string\(\)\.regex[\s\S]{0,80}\.nullable\(\)/);
 });

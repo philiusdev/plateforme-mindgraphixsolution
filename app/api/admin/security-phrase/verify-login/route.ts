@@ -37,6 +37,7 @@ import { getAdminClient } from "@/lib/supabase-admin";
 const schema = z.object({
   phrase: z.string().max(512).optional(),
   confirmation: z.string().max(512).optional(),
+  purpose: z.enum(["login", "reauth"]).optional(),
 });
 
 function erreur(message: string, status: number, code?: string) {
@@ -144,6 +145,13 @@ export async function POST(request: Request) {
   }
 
   const corps = schema.safeParse(await request.json().catch(() => null));
+  if (corps.success && corps.data.purpose === "reauth" && !codePersonnelConfigure) {
+    return erreur(
+      "Configurez votre code personnel avant de confirmer cette action.",
+      428,
+      CODE_PHRASE_SECURITE_A_CONFIGURER,
+    );
+  }
   if (!corps.success || !corps.data.phrase) {
     return erreur(
       codePersonnelConfigure
@@ -206,7 +214,9 @@ export async function POST(request: Request) {
     });
     await reinitialiserLimiteConnexion("verification", email);
     const reponse = reponseSucces(email);
-    if (reponse.ok) await journaliserConnexion(admin, email, request);
+    if (reponse.ok && corps.data.purpose !== "reauth") {
+      await journaliserConnexion(admin, email, request);
+    }
     return reponse;
   }
   const codePersonnelValide = Boolean(

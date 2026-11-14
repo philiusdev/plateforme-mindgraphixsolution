@@ -19,9 +19,9 @@ import { SecurityMatrix } from "./security-matrix";
  * ---------------------------------------------------------------------------
  * LE PROBLEME QUE CE DIALOGUE RESOUT
  * ---------------------------------------------------------------------------
- * Les opérations courantes demandent le code personnel. Le serveur demande
- * aussi un nouveau code e-mail pour les opérations critiques, puis le rejeu
- * réclame le code personnel. Le code e-mail reste valable cinq minutes.
+ * Les opérations courantes demandent le code personnel. Pour les opérations
+ * critiques, une vérification serveur du même code établit une confirmation
+ * récente valable cinq minutes.
  *
  * ---------------------------------------------------------------------------
  * POURQUOI UN DEMANDEUR DE MODULE, ET NON UN CONTEXTE REACT
@@ -127,10 +127,10 @@ export async function fetchAvecReauthentification(
       if (typeof phrase !== "string") return reponse;
 
       if (mode === "creer") {
-        const inscription = await fetch("/api/admin/security-phrase", {
+        const inscription = await fetch("/api/admin/security-phrase/verify-login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phrase }),
+          body: JSON.stringify({ phrase, confirmation: phrase }),
         });
         if (!inscription.ok) return inscription;
       }
@@ -145,20 +145,19 @@ export async function fetchAvecReauthentification(
   return reponse ?? fetch(entree, { ...init, headers });
 }
 
-type Phase = "envoi" | "saisie" | "verification";
+type Phase = "saisie" | "verification";
 
 /** Dialogue monte une seule fois dans le centre de controle. */
-export function DialogueReauthentification({ email }: { email: string }) {
+export function DialogueReauthentification() {
   const portailDisponible = useSyncExternalStore(
     suivreHydratation,
     hydratationCoteClient,
     hydratationCoteServeur,
   );
   const [ouvert, setOuvert] = useState(false);
-  const [phase, setPhase] = useState<Phase>("envoi");
+  const [phase, setPhase] = useState<Phase>("saisie");
   const [code, setCode] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
   const resolveur = useRef<Resolveur | null>(null);
   const champCode = useRef<HTMLInputElement>(null);
 
@@ -166,44 +165,10 @@ export function DialogueReauthentification({ email }: { email: string }) {
     setOuvert(false);
     setCode("");
     setErreur(null);
-    setInfo(null);
     const resoudre = resolveur.current;
     resolveur.current = null;
     resoudre?.(confirme);
   }, []);
-
-  const envoyerCode = useCallback(async () => {
-    if (!email) {
-      setErreur("Votre adresse de session est indisponible. Reconnectez-vous.");
-      setPhase("saisie");
-      return;
-    }
-    setPhase("envoi");
-    setErreur(null);
-    setInfo(null);
-    try {
-      const reponse = await fetch("/api/admin/connexion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
-      if (!reponse.ok) {
-        setErreur(
-          corps && typeof corps.error === "string"
-            ? corps.error
-            : "Le code de confirmation n’a pas pu être envoyé.",
-        );
-        setPhase("saisie");
-        return;
-      }
-      setPhase("saisie");
-      setInfo(`Un code à 8 chiffres vient d’être envoyé à ${email}.`);
-    } catch {
-      setErreur("Envoi impossible. Vérifiez votre connexion puis réessayez.");
-      setPhase("saisie");
-    }
-  }, [email]);
 
   const demander = useCallback(() => {
     // Une demande qui remplace une autre ne doit pas laisser la premiere
@@ -214,11 +179,9 @@ export function DialogueReauthentification({ email }: { email: string }) {
       setOuvert(true);
       setCode("");
       setErreur(null);
-      setInfo(null);
-      setPhase("envoi");
-      void envoyerCode();
+      setPhase("saisie");
     });
-  }, [envoyerCode]);
+  }, []);
 
   useEffect(() => {
     demandeurActif = demander;
@@ -252,10 +215,10 @@ export function DialogueReauthentification({ email }: { email: string }) {
     setPhase("verification");
     setErreur(null);
     try {
-      const reponse = await fetch("/api/admin/session", {
+      const reponse = await fetch("/api/admin/security-phrase/verify-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, token: valeur, step_up: true }),
+        body: JSON.stringify({ phrase: valeur, purpose: "reauth" }),
       });
       const corps = await reponse.json().catch(() => null) as { error?: unknown } | null;
       if (!reponse.ok) {
@@ -273,81 +236,73 @@ export function DialogueReauthentification({ email }: { email: string }) {
       setErreur("Vérification impossible. Vérifiez votre connexion puis réessayez.");
       setPhase("saisie");
     }
-  }, [email, fermer, phase]);
+  }, [fermer, phase]);
 
   if (!ouvert || !portailDisponible) return null;
 
   return createPortal(
-    <div className={styles.overlay} data-mode="email" role="dialog" aria-modal="true" aria-labelledby="reauthentification-titre">
+    <div className={styles.overlay} data-mode="saisir" role="dialog" aria-modal="true" aria-labelledby="reauthentification-titre">
       <form
-        className={`${styles.boite} auth-login-step auth-login-step--email-code`}
-        data-mode="email"
+        className={`${styles.boite} auth-login-step auth-login-step--security auth-login-dialog`}
+        data-mode="saisir"
         onSubmit={(evenement) => {
           evenement.preventDefault();
           void verifier(code);
         }}
       >
-        <div className="auth-login-email-header">
+        <SecurityMatrix inline />
+        <div className="auth-login-step-header auth-login-step-header--security">
           <span className="auth-login-email-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
-              <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
-              <path d="m4.5 7 7.5 6 7.5-6" />
+              <rect x="5" y="10" width="14" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
             </svg>
           </span>
           <span className="auth-login-header-copy">
-            <span className="auth-login-code-kicker">ÉTAPE 1 · E-MAIL</span>
+            <span className="auth-login-code-kicker">ÉTAPE 2 · AUTHENTIFICATEUR</span>
             <h2 id="reauthentification-titre" className="auth-login-step-title">Confirmez votre identité</h2>
           </span>
-          <span className="auth-login-step-progress" aria-label="Étape 1 sur 2">
-            <i data-active="true" />
+          <span className="auth-login-step-progress" aria-label="Vérification du code personnel">
             <i />
+            <i data-active="true" />
           </span>
         </div>
         <p className={`${styles.texte} auth-login-message`}>
-          Cette action critique demande une nouvelle confirmation. Saisissez le code envoyé à{" "}
-          <strong>{email || "votre adresse"}</strong>.
+          Cette action critique demande une confirmation récente. Saisissez votre code personnel de 8 caractères.
         </p>
-        {info && !erreur && <p className={styles.info} role="status">{info}</p>}
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
-        <div className="auth-login-code-form">
-          <div className="auth-login-code-field">
-            <span className="auth-login-code-count" aria-live="polite">
-              {code.length}<span>/8</span>
-            </span>
-            <CodeSegmente
-              valeur={code}
-              onChange={setCode}
-              onComplete={(valeur) => void verifier(valeur)}
-              legende="Code reçu par e-mail"
-              label="Saisissez le code à huit chiffres reçu par e-mail"
-              aideId="reauthentification-code-aide"
-              numerique
-              masque
-              inputRef={champCode}
-              autoComplete="one-time-code"
-              desactive={phase === "envoi" || phase === "verification"}
-            />
-          </div>
-          <div className={styles.actions}>
-            <button className={styles.confirmer} type="submit" disabled={code.length !== 8 || phase === "envoi" || phase === "verification"}>
-              {phase === "envoi" ? "Envoi du code…" : phase === "verification" ? "Vérification…" : "Vérifier le code"}
-            </button>
-            <button type="button" className="button-secondary" onClick={() => fermer(false)}>
-              Annuler
-            </button>
-            <button type="button" className="text-button auth-login-restart" onClick={() => void envoyerCode()} disabled={phase === "envoi"}>
-              Renvoyer le code
-            </button>
-          </div>
+        <div className="auth-login-terminal">
+          <CodeSegmente
+            valeur={code}
+            onChange={setCode}
+            onComplete={(valeur) => void verifier(valeur)}
+            variante="matrix"
+            label="Saisissez votre code personnel dans les huit cases du terminal"
+            aideId="reauthentification-code-aide"
+            masque
+            inputRef={champCode}
+            autoComplete="off"
+            desactive={phase === "verification"}
+          />
+          <p id="reauthentification-code-aide" className="auth-login-note">
+            Le code n’est vérifié que par le serveur. Après trois erreurs, le compte est verrouillé.
+          </p>
         </div>
-        <p className={styles.note}>Après cette vérification, votre code personnel sera demandé. La confirmation e-mail reste valable cinq minutes.</p>
+        <div className={styles.actions}>
+          <button type="button" className="button-secondary" onClick={() => fermer(false)}>
+            Annuler
+          </button>
+          <button className="auth-login-submit" type="submit" disabled={code.length !== 8 || phase === "verification"}>
+            {phase === "verification" ? "Vérification…" : "Confirmer"}
+          </button>
+        </div>
       </form>
     </div>,
     document.body,
   );
 }
 
-/** Phrase personnelle demandée après le code e-mail, ou à la première action protégée. */
+/** Phrase personnelle demandée après la connexion ou à la première action protégée. */
 export function DialoguePhraseSecurite() {
   const portailDisponible = useSyncExternalStore(
     suivreHydratation,
@@ -484,7 +439,7 @@ export function DialoguePhraseSecurite() {
           {modifier
             ? "Choisissez un nouveau code de 8 caractères : mélangez lettres, chiffres et symboles pour le rendre plus difficile à deviner."
             : mode === "reinitialiser"
-              ? "Après vérification d’un nouveau code reçu par e-mail, choisissez un nouveau code personnel de 8 caractères."
+              ? "Confirmez votre identité avec votre code personnel, puis choisissez un nouveau code de 8 caractères."
               : mode === "creer"
                   ? "Ce code personnel de 8 caractères protège les actions sensibles de votre compte. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
                   : "Saisissez votre code personnel de 8 caractères."}

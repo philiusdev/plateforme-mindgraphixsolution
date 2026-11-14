@@ -22,6 +22,49 @@
   white-space: nowrap;
 }
 
+.erreurChargement {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+}
+
+.erreurChargement > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.erreurChargement strong {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.erreurChargement p,
+.erreurChargement span {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.erreurChargement span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.erreurLogs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+}
+
+.erreurLogs p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Recherche ---------- */
 
 .recherche {
@@ -80,23 +123,25 @@
   line-height: 1.45;
 }
 
-/* Navigation de sections dans l'esprit des onglets de dépôt GitHub. */
+/* Navigation segmentée des espaces fournisseurs. */
 .vues {
   display: flex;
-  flex: 1 1 100%;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 4px;
   overflow-x: auto;
-  padding: 2px 2px 0;
-  border-bottom: 1px solid var(--carte-border);
+  padding: 4px;
+  border: 1px solid var(--carte-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 70%, var(--carte));
   scrollbar-width: thin;
 }
 
 .vues button {
-  min-height: 40px;
+  min-height: 34px;
   padding: 0 14px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: transparent;
   color: var(--ink-doux);
   font-size: 12px;
@@ -105,19 +150,42 @@
 }
 
 .vues button:hover {
-  background: color-mix(in srgb, var(--surface-3) 65%, transparent);
+  background: color-mix(in srgb, var(--surface-3) 65%, var(--carte));
   color: var(--ink);
 }
 
 .vues button.active {
-  border-bottom-color: var(--primary);
-  background: transparent;
+  border-color: var(--carte-border);
+  background: var(--carte);
   color: var(--ink);
+  box-shadow: var(--ombre-carte, 0 1px 2px rgb(0 0 0 / 5%));
 }
 
 .vues button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: -3px;
+}
+
+.vuesSecondaires {
+  margin-bottom: var(--espace-2);
+}
+
+.contexteVue {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--carte-border);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 13px;
+}
+
+.contexteVue strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* ---------- Actions dans une cellule ---------- */
@@ -282,14 +350,49 @@
   padding-top: 4px;
 }
 
+.logsOutils {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--espace-3);
+}
+
+.logsOutils label {
+  display: grid;
+  gap: var(--espace-1);
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.logsOutils input {
+  width: 100%;
+  min-height: var(--cible-tactile);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.logsOutils input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .logs {
   display: grid;
   gap: 8px;
   max-height: min(68vh, 720px);
   overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
   margin: 0;
   padding: 0;
   list-style: none;
+  scrollbar-gutter: stable;
 }
 
 .logs li {
@@ -327,6 +430,14 @@
 /* ---------- Petits ecrans ---------- */
 
 @media (max-width: 700px) {
+  .vues {
+    flex: 1 1 100%;
+  }
+
+  .vues button {
+    flex: 1 0 auto;
+  }
+
   .recherche {
     flex-basis: 100%;
     max-width: none;
@@ -346,5 +457,10 @@
 
   .detailActions > * {
     flex: 1 1 auto;
+    min-height: var(--cible-tactile);
+  }
+
+  .logsOutils {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

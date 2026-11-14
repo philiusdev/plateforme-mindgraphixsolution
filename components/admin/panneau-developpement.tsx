@@ -17,6 +17,7 @@ import {
 } from "./console-ui";
 import { ComptesFournisseurs } from "./comptes-fournisseurs";
 import { InventaireFournisseurs } from "./inventaire-fournisseurs";
+import { ProvisionnerSite } from "./provisionner-site";
 import {
   dateDeploiement,
   dateIso,
@@ -41,6 +42,7 @@ const TAILLES_PAGE = [10, 20, 30];
 
 type PaginationEtat = { page: number; pages: number; total: number };
 type VueDeveloppement = "tout" | "github" | "vercel" | "supabase";
+type VueFournisseur = "sites" | "comptes" | "plateforme";
 
 type IntegrationRow = {
   site: Site;
@@ -50,6 +52,43 @@ type IntegrationRow = {
 
 export type CibleLogs = { site: Site; deployment: Deployment };
 type LigneLogs = { type: string; created_at: number | null; text: string | null };
+
+function NavigationFournisseur({
+  fournisseur,
+  vue,
+  onChange,
+}: {
+  fournisseur: "github" | "vercel";
+  vue: VueFournisseur;
+  onChange: (vue: VueFournisseur) => void;
+}) {
+  const sections: { id: VueFournisseur; libelle: string }[] = fournisseur === "github"
+    ? [
+      { id: "sites", libelle: "Sites reliés" },
+      { id: "comptes", libelle: "Comptes admin" },
+      { id: "plateforme", libelle: "Inventaire MGS" },
+    ]
+    : [
+      { id: "sites", libelle: "Déploiements" },
+      { id: "comptes", libelle: "Comptes admin" },
+      { id: "plateforme", libelle: "Inventaire MGS" },
+    ];
+
+  return (
+    <div className={`${styles.vues} ${styles.vuesSecondaires}`} role="group" aria-label={`Sections ${fournisseur === "github" ? "GitHub" : "Vercel"}`}>
+      {sections.map((section) => (
+        <button
+          key={section.id}
+          type="button"
+          className={vue === section.id ? "active" : ""}
+          aria-pressed={vue === section.id}
+          onClick={() => onChange(section.id)}>
+          {section.libelle}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function messageErreur(payload: unknown, fallback: string): string {
   return payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
@@ -154,12 +193,14 @@ export function PanneauDeveloppement({
   canEdit,
   canMerge,
   canManageSites,
+  canProvisionSites,
   onChangerArchive,
   confirmer,
 }: {
   canEdit: boolean;
   canMerge: boolean;
   canManageSites: boolean;
+  canProvisionSites: boolean;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
@@ -169,12 +210,15 @@ export function PanneauDeveloppement({
   const [recherche, setRecherche] = useState("");
   const [rechercheAppliquee, setRechercheAppliquee] = useState("");
   const [vue, setVue] = useState<VueDeveloppement>("tout");
+  const [vueGitHub, setVueGitHub] = useState<VueFournisseur>("sites");
+  const [vueVercel, setVueVercel] = useState<VueFournisseur>("sites");
   const [rows, setRows] = useState<IntegrationRow[]>([]);
   const [pagination, setPagination] = useState<PaginationEtat>({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [derniereActualisation, setDerniereActualisation] = useState<Date | null>(null);
   const [editorSite, setEditorSite] = useState<Site | null>(null);
+  const [creationSiteOuverte, setCreationSiteOuverte] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [cibleLogs, setCibleLogs] = useState<CibleLogs | null>(null);
   const [chargementAnciens, setChargementAnciens] = useState(false);
@@ -353,9 +397,21 @@ export function PanneauDeveloppement({
     setVue(suivante);
   }
 
-  const afficherGithub = vue === "tout" || vue === "github";
-  const afficherVercel = vue === "tout" || vue === "vercel";
-  const afficherSupabase = vue === "tout" || vue === "supabase";
+  const afficherGithub = vue === "github";
+  const afficherVercel = vue === "vercel";
+  const afficherSupabase = vue === "supabase";
+  const afficherRechercheSites = vue === "tout"
+    || afficherSupabase
+    || (afficherGithub && vueGitHub === "sites")
+    || (afficherVercel && vueVercel === "sites");
+  const afficherKpis = vue === "tout"
+    || afficherSupabase
+    || (afficherGithub && vueGitHub === "sites")
+    || (afficherVercel && vueVercel === "sites");
+  const sitesSupabase = rows.filter((row) => row.integration?.supabase.configured).length;
+  const totalTickets = rows.reduce((total, row) => total + (row.integration?.supabase.counts?.tickets ?? 0), 0);
+  const totalDemandes = rows.reduce((total, row) => total + (row.integration?.supabase.counts?.requests ?? 0), 0);
+  const totalClesApi = rows.reduce((total, row) => total + (row.integration?.supabase.counts?.credentials ?? 0), 0);
 
   return (
     <section className="console-page">
@@ -363,9 +419,14 @@ export function PanneauDeveloppement({
         surtitre="Console · Développement"
         titre="Développement"
         compteur={pagination.total}
-        description="Le poste de pilotage technique : dépôts GitHub, déploiements Vercel et données Supabase, site par site. Les autres administrateurs y accèdent avec leurs permissions."
+        description="Suivez les sites depuis une vue d’ensemble, puis gérez GitHub, Vercel et Supabase dans leurs espaces dédiés."
         actions={
           <>
+            {canProvisionSites && (
+              <Bouton variante="primary" onClick={() => setCreationSiteOuverte(true)}>
+                Créer un site client
+              </Bouton>
+            )}
             {derniereActualisation && (
               <span className={styles.horodatage} title="Dernière lecture des intégrations">
                 Relevé à {derniereActualisation.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
@@ -378,39 +439,81 @@ export function PanneauDeveloppement({
         }
       />
 
-      <GrilleKpi>
-        <KpiConsole
-          icone="sites"
-          ton="bleu"
-          libelle="Sites suivis"
-          valeur={nombre(pagination.total)}
-          note={`Page ${pagination.page} sur ${pagination.pages}`}
-        />
-        <KpiConsole
-          icone="agence"
-          ton="vert"
-          libelle="Dépôts liés (page)"
-          valeur={nombre(resume.repositories.length)}
-          note={`${compter(resume.pullRequests.length, "pull request ouverte", "pull requests ouvertes")} sur cette page`}
-        />
-        <KpiConsole
-          icone="eclair"
-          ton={resume.echecs > 0 ? "orange" : "vert"}
-          libelle="Déploiements récents (page)"
-          valeur={nombre(resume.deployments.length)}
-          note={resume.echecs > 0 ? `${compter(resume.echecs, "échec", "échecs")} à examiner` : "aucun échec récent"}
-        />
-        <KpiConsole
-          icone="journal"
-          ton="orange"
-          libelle="Données Supabase (page)"
-          valeur={nombre(resume.supabase.tickets + resume.supabase.demandes)}
-          note={`${compter(resume.supabase.tickets, "ticket", "tickets")} · ${compter(resume.supabase.demandes, "demande", "demandes")}`}
-        />
-      </GrilleKpi>
+      {afficherKpis && <GrilleKpi auto={vue !== "tout"}>
+        {vue === "tout" && (
+          <>
+            <KpiConsole
+              icone="sites"
+              ton="bleu"
+              libelle="Sites correspondants"
+              valeur={nombre(pagination.total)}
+              note={`Page ${pagination.page} sur ${pagination.pages}`}
+            />
+            <KpiConsole
+              icone="agence"
+              ton="vert"
+              libelle="Dépôts GitHub liés"
+              valeur={nombre(resume.repositories.length)}
+              note="Sur la page actuelle"
+            />
+            <KpiConsole
+              icone="eclair"
+              ton={resume.echecs > 0 ? "orange" : "vert"}
+              libelle="Déploiements récents"
+              valeur={nombre(resume.deployments.length)}
+              note={resume.echecs > 0 ? `${compter(resume.echecs, "échec", "échecs")} à examiner` : "aucun échec récent"}
+            />
+            <KpiConsole
+              icone="alerte"
+              ton={erreursGitHub.length + erreursVercel.length + erreursSupabase.length > 0 ? "orange" : "vert"}
+              libelle="Intégrations à vérifier"
+              valeur={nombre(erreursGitHub.length + erreursVercel.length + erreursSupabase.length)}
+              note="Sur la page actuelle"
+            />
+          </>
+        )}
+        {afficherGithub && (
+          <>
+            <KpiConsole icone="agence" ton="bleu" libelle="Dépôts associés" valeur={nombre(resume.repositories.length)} note="Sur la page actuelle" />
+            <KpiConsole icone="journal" ton="neutre" libelle="Pull requests ouvertes" valeur={nombre(resume.pullRequests.length)} />
+            <KpiConsole icone="alerte" ton={erreursGitHub.length > 0 ? "orange" : "vert"} libelle="Dépôts indisponibles" valeur={nombre(erreursGitHub.length)} note="À vérifier" />
+          </>
+        )}
+        {afficherVercel && (
+          <>
+            <KpiConsole icone="eclair" ton="bleu" libelle="Projets reliés" valeur={nombre(resume.projetsVercel.length)} note="Sur la page actuelle" />
+            <KpiConsole icone="journal" ton="neutre" libelle="Déploiements chargés" valeur={nombre(resume.deployments.length)} />
+            <KpiConsole icone="alerte" ton={resume.echecs + erreursVercel.length > 0 ? "orange" : "vert"} libelle="À examiner" valeur={nombre(resume.echecs + erreursVercel.length)} note="Échecs ou états indisponibles" />
+          </>
+        )}
+        {afficherSupabase && (
+          <>
+            <KpiConsole icone="registre" ton="bleu" libelle="Sites configurés" valeur={nombre(sitesSupabase)} note={`Sur ${compter(rows.length, "site", "sites")} de cette page`} />
+            <KpiConsole icone="ticket" ton="neutre" libelle="Tickets et demandes" valeur={nombre(totalTickets + totalDemandes)} note={`${nombre(totalTickets)} tickets · ${nombre(totalDemandes)} demandes`} />
+            <KpiConsole icone="securite" ton="vert" libelle="Clés API actives" valeur={nombre(totalClesApi)} />
+          </>
+        )}
+      </GrilleKpi>}
 
       <BarreFiltres>
-        <div className={styles.recherche}>
+        <div className={`${styles.vues} tabs`} role="group" aria-label="Vue du développement">
+          {([
+            ["tout", "Vue d’ensemble"],
+            ["github", "GitHub"],
+            ["vercel", "Vercel"],
+            ["supabase", "Supabase"],
+          ] as const).map(([identifiant, libelle]) => (
+            <button
+              key={identifiant}
+              type="button"
+              className={vue === identifiant ? "active" : ""}
+              aria-pressed={vue === identifiant}
+              onClick={() => changerVue(identifiant)}>
+              {libelle}
+            </button>
+          ))}
+        </div>
+        {afficherRechercheSites && <div className={styles.recherche}>
           <label htmlFor="recherche-developpement">Rechercher un site</label>
           <div className={styles.rechercheLigne}>
             <input
@@ -441,45 +544,27 @@ export function PanneauDeveloppement({
           <small id="aide-recherche-developpement">
             La recherche couvre tous les sites, pas seulement la page affichée.
           </small>
-        </div>
-        <div className={`${styles.vues} tabs`} role="group" aria-label="Sections du développement">
-          {([
-            ["tout", "Tout"],
-            ["github", "GitHub"],
-            ["vercel", "Vercel"],
-            ["supabase", "Supabase"],
-          ] as const).map(([identifiant, libelle]) => (
-            <button
-              key={identifiant}
-              type="button"
-              className={vue === identifiant ? "active" : ""}
-              aria-pressed={vue === identifiant}
-              onClick={() => changerVue(identifiant)}>
-              {libelle}
-            </button>
-          ))}
-        </div>
+        </div>}
       </BarreFiltres>
 
       {error && <p className="notice error" role="alert">{error}</p>}
-      {loading && <p className="notice" role="status">Chargement des dépôts, déploiements et compteurs…</p>}
-
-      {(afficherGithub || afficherVercel) && (
-        <ComptesFournisseurs afficherGithub={afficherGithub} afficherVercel={afficherVercel} />
-      )}
-
-      {(afficherGithub || afficherVercel) && (
-        <InventaireFournisseurs
-          afficherGithub={afficherGithub}
-          afficherVercel={afficherVercel}
-        />
+      {loading && (
+        <p className="notice" role="status">
+          {vue === "tout"
+            ? "Chargement de l’état des sites…"
+            : vue === "github"
+              ? "Chargement des dépôts et de leur état…"
+              : vue === "vercel"
+                ? "Chargement des projets et déploiements…"
+                : "Chargement des compteurs Supabase…"}
+        </p>
       )}
 
       {!loading && !error && (
         <>
-          <PanneauConsole
+          {vue === "tout" && <PanneauConsole
             titre="Synthèse par site"
-            description="Une ligne par site : l’état GitHub, le dernier déploiement Vercel et les volumes Supabase."
+            description="Point d’entrée opérationnel : repérez les sites à vérifier, puis ouvrez le fournisseur concerné."
             actions={<span className="muted">{compter(rows.length, "site", "sites")} sur cette page</span>}>
             {rows.length === 0 ? (
               <p className="muted">
@@ -594,13 +679,15 @@ export function PanneauDeveloppement({
                 </table>
               </div>
             )}
-          </PanneauConsole>
+          </PanneauConsole>}
 
           {afficherGithub && (
-            <PanneauConsole
+            <>
+            <NavigationFournisseur fournisseur="github" vue={vueGitHub} onChange={setVueGitHub} />
+            {vueGitHub === "sites" && <PanneauConsole
               id="depots-github"
-              titre="Dépôts GitHub"
-              description="Code source, branches, pull requests et dernier commit."
+              titre="Dépôts GitHub associés aux sites"
+              description="Seuls les dépôts effectivement reliés à vos sites apparaissent ici. Pour en associer un autre, ouvrez le site puis choisissez « Ajouter un dépôt »."
               actions={<span className="muted">{compter(resume.repositories.length, "dépôt", "dépôts")} sur cette page</span>}>
               {resume.repositories.length === 0 ? (
                 <p className="muted">
@@ -687,14 +774,35 @@ export function PanneauDeveloppement({
                     .join(" · ")}
                 </p>
               )}
-            </PanneauConsole>
+            </PanneauConsole>}
+            {vueGitHub === "comptes" && (
+              <>
+                <p className={styles.contexteVue}>
+                  <strong>Comptes GitHub connectés</strong>
+                  <span>Gérez vos connexions et explorez les dépôts personnels ou partagés. Ces ressources ne sont pas nécessairement associées à un site.</span>
+                </p>
+                <ComptesFournisseurs afficherGithub />
+              </>
+            )}
+            {vueGitHub === "plateforme" && (
+              <>
+                <p className={styles.contexteVue}>
+                  <strong>Inventaire du compte plateforme MGS</strong>
+                  <span>Cette liste est distincte des comptes personnels. Elle ne montre que les dépôts liés aux sites enregistrés.</span>
+                </p>
+                <InventaireFournisseurs afficherGithub afficherVercel={false} />
+              </>
+            )}
+            </>
           )}
 
           {afficherVercel && (
-            <PanneauConsole
+            <>
+            <NavigationFournisseur fournisseur="vercel" vue={vueVercel} onChange={setVueVercel} />
+            {vueVercel === "sites" && <PanneauConsole
               id="deploiements-vercel"
               titre="Déploiements Vercel"
-              description="Historique réel des déploiements Vercel, branche et commit associés, statut de mise en ligne."
+              description="Suivez les mises en ligne des sites reliés : branche, commit, statut et journaux."
               actions={<span className="muted">{compter(resume.deployments.length, "déploiement chargé", "déploiements chargés")}</span>}>
               {resume.deployments.length === 0 ? (
                 <p className="muted">
@@ -767,7 +875,26 @@ export function PanneauDeveloppement({
                     .join(" · ")}
                 </p>
               )}
-            </PanneauConsole>
+            </PanneauConsole>}
+            {vueVercel === "comptes" && (
+              <>
+                <p className={styles.contexteVue}>
+                  <strong>Comptes Vercel connectés</strong>
+                  <span>Gérez les comptes personnels ou partagés et leurs projets. Le compte affiché n’est pas forcément celui d’un site déjà relié.</span>
+                </p>
+                <ComptesFournisseurs afficherGithub={false} afficherVercel />
+              </>
+            )}
+            {vueVercel === "plateforme" && (
+              <>
+                <p className={styles.contexteVue}>
+                  <strong>Inventaire Vercel de la plateforme MGS</strong>
+                  <span>Consultez les projets accessibles au compte plateforme, indépendamment des déploiements associés aux sites.</span>
+                </p>
+                <InventaireFournisseurs afficherGithub={false} afficherVercel />
+              </>
+            )}
+            </>
           )}
 
           {afficherSupabase && (
@@ -1034,6 +1161,15 @@ export function PanneauDeveloppement({
           </div>
         )}
       </Drawer>
+
+      {canProvisionSites && (
+        <ProvisionnerSite
+          ouvert={creationSiteOuverte}
+          onFermer={() => setCreationSiteOuverte(false)}
+          onProvisioned={actualiser}
+          confirmer={confirmer}
+        />
+      )}
 
       {editorSite && (
         <EditeurCode

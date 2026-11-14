@@ -8,14 +8,14 @@
   display: grid;
   gap: var(--espace-4);
   margin-top: var(--espace-2);
-  padding: 20px;
+  padding: var(--espace-5);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
-  transition: border-color 150ms ease;
+  transition: border-color var(--transition) var(--ease);
 }
-.panneau:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
+.panneau:hover { border-color: var(--line-fort); }
 
 .entete {
   display: flex;
@@ -27,7 +27,7 @@
 
 .entete h3 {
   margin: 0;
-  font: 700 19px / 1.15 var(--font-sans);
+  font: 600 20px / 1.2 var(--font-sans);
   letter-spacing: -0.035em;
 }
 
@@ -48,11 +48,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
+  gap: var(--espace-3);
+  padding: var(--espace-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface-2);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 78%, var(--carte)), var(--surface-2));
 }
 
 .badge {
@@ -111,14 +111,18 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--carte-border);
+  gap: var(--espace-3);
+  min-width: 0;
+  padding: var(--espace-3);
+  border: 1px solid var(--line);
   border-radius: var(--carte-rayon);
   background: var(--carte);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
-.controle:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
+.controle:hover {
+  border-color: var(--line-fort);
+  background: color-mix(in srgb, var(--surface-2) 42%, var(--carte));
+}
 
 .pastille {
   width: 8px;
@@ -162,11 +166,14 @@
 }
 
 .etat {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-2);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .mesures {
@@ -179,33 +186,38 @@
 .mesures > div {
   display: grid;
   gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--carte-border);
+  min-width: 0;
+  padding: var(--espace-3);
+  border: 1px solid var(--line);
   border-radius: var(--carte-rayon);
   background: var(--carte);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
-.mesures > div:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
+.mesures > div:hover { border-color: var(--line-fort); }
 
 .mesures > button {
   display: grid;
   gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--carte-border);
+  min-height: var(--cible-tactile);
+  padding: var(--espace-3);
+  border: 1px solid var(--line);
   border-radius: var(--carte-rayon);
-  background: var(--carte);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 52%, var(--carte)), var(--carte));
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
-.mesures > button:hover,
+.mesures > button:hover {
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--line-fort));
+  background: color-mix(in srgb, var(--primary) 5%, var(--surface-2));
+}
 .mesures > button[aria-pressed="true"] {
-  border-color: var(--line-fort);
-  box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--line-fort));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), var(--surface-2));
 }
 .mesures > button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -226,9 +238,9 @@
 .filtres input,
 .filtres select {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--cible-tactile);
   padding: 8px 10px;
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
@@ -237,7 +249,7 @@
 
 .filtres input:focus-visible,
 .filtres select:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -253,8 +265,9 @@
 .actionSite {
   width: fit-content;
   margin-top: 4px;
-  padding: 5px 9px;
-  border: 1px solid var(--carte-border);
+  min-height: var(--cible-tactile);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
@@ -268,7 +281,7 @@
   color: var(--primary);
 }
 .actionSite:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .actionSite:disabled {
@@ -298,13 +311,41 @@
 }
 
 .erreur {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
   margin: 0;
-  padding: 12px 14px;
+  padding: var(--espace-3);
   border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
   border-radius: var(--rayon);
   background: color-mix(in srgb, var(--danger) 12%, var(--surface));
-  color: var(--danger);
+  color: var(--ink);
   font-size: 13px;
+}
+
+.erreur > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.erreur strong {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.erreur p,
+.erreur span {
+  margin: 0;
+  color: var(--ink-doux);
+  overflow-wrap: anywhere;
+}
+
+.erreur span {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .chargement {
@@ -315,11 +356,12 @@
 
 @media (max-width: 520px) {
   .panneau {
-    padding: 15px;
+    padding: var(--espace-4);
   }
 
   .controle {
     grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--espace-2);
   }
 
   .etat {

@@ -540,10 +540,10 @@ export function InventaireFournisseurs({
 
   useEffect(() => {
     const controller = new AbortController();
-    void chargerGithub(1, false, controller.signal);
-    void chargerVercel(undefined, false, controller.signal);
+    if (afficherGithub) void chargerGithub(1, false, controller.signal);
+    if (afficherVercel) void chargerVercel(undefined, false, controller.signal);
     return () => controller.abort();
-  }, [chargerGithub, chargerVercel, revision]);
+  }, [afficherGithub, afficherVercel, chargerGithub, chargerVercel, revision]);
 
   const terme = recherche.trim().toLocaleLowerCase("fr");
   const depotsFiltres = useMemo(
