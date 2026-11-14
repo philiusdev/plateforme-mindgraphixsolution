@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 
 import {
   estToucheActualiser,
@@ -10,6 +11,11 @@ import {
   hintRaccourciOnglet,
   positionRaccourciOnglet,
 } from "../components/admin/clavier.ts";
+
+const sourceRaccourcis = readFileSync(
+  new URL("../components/admin/clavier.ts", import.meta.url),
+  "utf8",
+);
 
 test("Alt+chiffre : la touche vise la position affichee, zero-basee", () => {
   assert.equal(positionRaccourciOnglet("Digit1"), 0);
@@ -63,6 +69,7 @@ test("son : M seul pour basculer les alertes sonores", () => {
   assert.equal(estToucheSon({ key: "m", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
   assert.equal(estToucheSon({ key: "M", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
   assert.equal(estToucheSon({ key: "m", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }), false);
+  assert.equal(estToucheSon({ key: "m", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }), false);
   assert.equal(estToucheSon({ key: "m", ctrlKey: false, metaKey: false, shiftKey: false, altKey: true }), false);
 });
 
@@ -70,4 +77,23 @@ test("plein écran : F seul pour basculer le plein écran", () => {
   assert.equal(estTouchePleinEcran({ key: "f", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
   assert.equal(estTouchePleinEcran({ key: "F", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
   assert.equal(estTouchePleinEcran({ key: "f", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }), false);
+  assert.equal(estTouchePleinEcran({ key: "f", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }), false);
+});
+
+test("les raccourcis de navigation et de recherche respectent saisie et modales", () => {
+  const sourceOnglets = sourceRaccourcis.slice(
+    sourceRaccourcis.indexOf("export function useRaccourcisOnglets"),
+    sourceRaccourcis.indexOf("/* ========================================================================= *\n * L'AIDE"),
+  );
+  const sourceRecherche = sourceRaccourcis.slice(
+    sourceRaccourcis.indexOf("export function useRaccourciRecherche"),
+    sourceRaccourcis.indexOf("/**\n * La touche qui ouvre la palette"),
+  );
+
+  assert.match(sourceOnglets, /saisieEnCours\(evenement\.target\)\s*\|\|\s*dialogueModalOuvert\(\)/);
+  assert.match(sourceRecherche, /if \(dialogueModalOuvert\(\)\) return;/);
+  assert.match(sourceRecherche, /evenement\.key !== "Escape" && saisieEnCours\(evenement\.target\)/);
+  assert.match(sourceRecherche, /!\s*evenement\.altKey\s*&&\s*!\s*evenement\.shiftKey/);
+  assert.match(sourceRaccourcis, /querySelector\('\[role="dialog"\]\[aria-modal="true"\], dialog\[open\]'\)/);
+  assert.match(sourceOnglets, /evenement\.ctrlKey \|\| evenement\.metaKey \|\| evenement\.shiftKey/);
 });

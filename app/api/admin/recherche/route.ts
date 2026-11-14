@@ -24,14 +24,14 @@ import { famillesRechercheAutorisees } from "@/lib/admin-search-access";
  * n'est pas « aucun resultat », c'est « le reste n'est pas ici ».
  *
  * ---------------------------------------------------------------------------
- * JUSQU'A SEPT ALLERS-RETOURS, EN PARALLELE, ET JAMAIS PLUS
+ * LES FAMILLES AUTORISEES PARTENT EN PARALLELE
  * ---------------------------------------------------------------------------
- * Le cout d'une recherche est celui de la saisie la plus rapide, donc celui de
- * la famille la plus lente. Les requetes autorisees partent ensemble : la
- * reponse arrive quand la DERNIERE famille a repondu, pas quand elles se sont
- * ajoutees. Sept familles au maximum — et non une par colonne ni une par onglet :
- * un resultat porte tout ce qui identifie sa ligne, donc une seule lecture
- * suffit. Une famille interdite au role n'est ni interrogee ni renvoyee.
+ * Les familles autorisees partent ensemble : la reponse arrive quand la
+ * derniere famille a repondu, pas quand elles se sont ajoutees. Quand une
+ * recherche porte aussi sur le nom d'une relation, ses lectures sont separees
+ * puis fusionnees, car PostgREST ne permet pas de melanger plusieurs tables
+ * dans un meme `or`. Une famille interdite au role n'est ni interrogee ni
+ * renvoyee.
  *
  * Une famille qui echoue n'entraine pas les autres. Une table absente, une
  * colonne renommee, un verrou pose sur `billing_invoices` : l'operateur qui
@@ -280,9 +280,8 @@ type SiteTrouve = {
 /**
  * Sites : nom, adresse publique, et nom de l'espace.
  *
- * Le nom de l'espace est dans le `or` et pas dans un filtre a part : chercher
- * « Faso Mode » doit remonter la boutique du client Faso Mode, et c'est la
- * question la plus frequente — on cherche un client, pas une URL.
+ * Chercher « Faso Mode » doit aussi remonter les sites lies a cet espace :
+ * on cherche un client, pas seulement une URL.
  *
  * Le nom du site porte un index trigramme, l'adresse en porte un aussi
  * (migration 202610020001) ; le nom de l'espace, lui, non : il est resolu par
@@ -290,18 +289,29 @@ type SiteTrouve = {
  * jointure, et non une recherche sans index dans la table principale.
  */
 async function lireSites(supabase: ReturnType<typeof getAdminClient>, motif: string): Promise<Groupe> {
-  const reponse = await supabase
-    .from("sites")
-    .select("id,name,url,tenant:tenants(name,slug)")
-    .or(`name.ilike.${motif},url.ilike.${motif},tenant.name.ilike.${motif}`)
-    // `name` d'abord parce que c'est la colonne que le terme a le plus de
-    // chances de concerner, `id` ensuite parce qu'il est unique : sans lui,
-    // deux sites homonymes peuvent changer d'une frappe a l'autre et faire
-    // danser la liste. Meme garantie que les autres listes de la console.
-    .order("name", { ascending: true })
-    .order("id", { ascending: true })
-    .limit(LIMITE_PAR_FAMILLE);
-  const lignes = lignesDe<SiteTrouve>(reponse, "sites");
+  const [parSite, parEspace] = await Promise.all([
+    supabase
+      .from("sites")
+      .select("id,name,url,tenant:tenants(name,slug)")
+      .or(`name.ilike.${motif},url.ilike.${motif}`)
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(LIMITE_PAR_FAMILLE),
+    supabase
+      .from("sites")
+      .select("id,name,url,tenant:tenants!inner(name,slug)")
+      .ilike("tenant.name", motif)
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(LIMITE_PAR_FAMILLE),
+  ]);
+  const lignesParSite = lignesDe<SiteTrouve>(parSite, "sites");
+  const lignesParEspace = lignesDe<SiteTrouve>(parEspace, "sites");
+  const uniques = new Map<string, SiteTrouve>();
+  for (const site of [...lignesParSite, ...lignesParEspace]) uniques.set(site.id, site);
+  const lignes = [...uniques.values()]
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    .slice(0, LIMITE_PAR_FAMILLE);
   const resultats = lignes.map((site) => {
     const espace = joint(site.tenant);
     return {
@@ -413,15 +423,27 @@ type FactureTrouvee = {
 
 /** Factures : numero et nom de l'espace. Le numero porte l'index trigramme. */
 async function lireFactures(supabase: ReturnType<typeof getAdminClient>, motif: string): Promise<Groupe> {
-  const reponse = await supabase
-    .from("billing_invoices")
-    .select("id,number,tenant:tenants(name)")
-    .or(`number.ilike.${motif},tenant.name.ilike.${motif}`)
-    // Le numero est la reference qu'on cherche, et il est unique : le tri par
-    // numero EST deja le tri deterministe, `id` n'y ajoute rien.
-    .order("number", { ascending: true })
-    .limit(LIMITE_PAR_FAMILLE);
-  const lignes = lignesDe<FactureTrouvee>(reponse, "factures");
+  const [parNumero, parEspace] = await Promise.all([
+    supabase
+      .from("billing_invoices")
+      .select("id,number,tenant:tenants(name)")
+      .ilike("number", motif)
+      .order("number", { ascending: true })
+      .limit(LIMITE_PAR_FAMILLE),
+    supabase
+      .from("billing_invoices")
+      .select("id,number,tenant:tenants!inner(name)")
+      .ilike("tenant.name", motif)
+      .order("number", { ascending: true })
+      .limit(LIMITE_PAR_FAMILLE),
+  ]);
+  const lignesParNumero = lignesDe<FactureTrouvee>(parNumero, "factures");
+  const lignesParEspace = lignesDe<FactureTrouvee>(parEspace, "factures");
+  const uniques = new Map<string, FactureTrouvee>();
+  for (const facture of [...lignesParNumero, ...lignesParEspace]) uniques.set(facture.id, facture);
+  const lignes = [...uniques.values()]
+    .sort((a, b) => a.number.localeCompare(b.number) || a.id.localeCompare(b.id))
+    .slice(0, LIMITE_PAR_FAMILLE);
   const resultats = lignes.map((facture) => ({
     famille: "factures" as const,
     id: facture.id,

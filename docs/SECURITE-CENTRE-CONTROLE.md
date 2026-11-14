@@ -93,14 +93,16 @@ administrateur, et l'édition directe des dépôts déjà présents sur le poste
   (`lib/comptes-fournisseurs.ts`).
 - **Mode compte unique.** Réservé à `platform_admins.manage`, avec confirmation
   renforcée : il désactive les comptes personnels de tous les autres et fait
-  publier et déployer sur un seul compte GitHub et un seul compte Vercel. Le
-  compte désigné ne peut pas être déconnecté tant qu'un autre ne l'a pas
-  remplacé, sinon les nouveaux projets retomberaient en silence sur les jetons
-  serveur (`app/api/admin/development/comptes/mode/route.ts`).
-- **Un site garde son hébergeur.** `sites.compte_github_id` et
-  `sites.compte_vercel_id` disent quel compte a créé le dépôt et le projet ; les
-  routes de lecture, de déploiement et de logs utilisent ces jetons, jamais
-  ceux de la plateforme pour un site personnel.
+  utiliser les comptes GitHub et Vercel désignés pour toutes les opérations sur
+  les sites, existants comme nouveaux. Le compte désigné ne peut pas être
+  déconnecté tant qu'un autre ne l'a pas remplacé. S'il n'a pas accès à un
+  dépôt ou à un projet existant, l'action échoue explicitement sans retomber
+  sur un compte individuel (`app/api/admin/development/comptes/mode/route.ts`,
+  `lib/comptes-fournisseurs.ts`).
+- **Mode individuel.** `sites.compte_github_id` et `sites.compte_vercel_id`
+  identifient les comptes qui gèrent chaque site. Les routes utilisent ces
+  jetons; elles ne les remplacent pas silencieusement par les jetons de la
+  plateforme si le compte associé est indisponible.
 - **Édition locale fermée par défaut.** Elle exige
   `MGS_DOSSIERS_LOCAUX_RACINE` et refuse de s'activer sur Vercel. Un projet est
   un sous-dossier direct de cette racine contenant `.git` ; les liens

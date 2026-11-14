@@ -150,7 +150,8 @@ export function ratioSitesJoignables(mesures: Mesures) {
  */
 export function etatSiteBadge(site: Site) {
   if (site.archived_at) {
-    if (site.public_access_disabled) return <Badge ton="orange">Désactivé · public bloqué</Badge>;
+    if (site.public_access_verified) return <Badge ton="orange">Suspendu · public bloqué vérifié</Badge>;
+    if (site.public_access_disabled) return <Badge ton="orange">Protection enregistrée · public à vérifier</Badge>;
     if (site.url || site.deploiement?.vercel_project_id) {
       return <Badge ton="rouge">Ancienne archive · public à vérifier</Badge>;
     }

@@ -80,8 +80,43 @@ export type DemandeConfirmation = {
   libelleConfirmer?: string;
   ton?: Ton;
   saisieRequise?: { libelle: string; valeur: string };
-  action: () => unknown;
+  options?: { id: string; libelle: string; coche?: boolean; groupe?: string }[];
+  action: (options?: Record<string, boolean>) => unknown;
 };
+
+export type OptionsSuppressionSite = {
+  supprimer_projet_vercel: boolean;
+  action_depot_github: "supprimer" | "archiver" | "conserver";
+  supprimer_donnees: boolean;
+};
+
+export function optionsConfirmationSuppressionSite(conserverVercel = false) {
+  return [
+    {
+      id: "supprimer_vercel",
+      libelle: "Supprimer le projet Vercel, ses déploiements, domaines et variables",
+      coche: !conserverVercel,
+    },
+    { id: "supprimer_github", libelle: "Supprimer le dépôt GitHub", coche: true, groupe: "github" },
+    { id: "archiver_github", libelle: "Archiver le dépôt GitHub au lieu de le supprimer", groupe: "github" },
+    { id: "supprimer_donnees", libelle: "Supprimer les données de ce site dans la plateforme", coche: true },
+  ];
+}
+
+export function lireOptionsSuppressionSite(
+  options: Record<string, boolean> | undefined,
+  conserverVercel = false,
+): OptionsSuppressionSite {
+  return {
+    supprimer_projet_vercel: options?.supprimer_vercel ?? !conserverVercel,
+    action_depot_github: options?.archiver_github
+      ? "archiver"
+      : options?.supprimer_github === false
+        ? "conserver"
+        : "supprimer",
+    supprimer_donnees: options?.supprimer_donnees ?? true,
+  };
+}
 
 /**
  * Une seule boite de confirmation pour tout l'ecran.
@@ -102,11 +137,11 @@ export function useConfirmation() {
   const demander = useCallback((nouvelle: DemandeConfirmation) => setDemande(nouvelle), []);
   const fermer = useCallback(() => setDemande(null), []);
 
-  const confirmer = useCallback(async () => {
+  const confirmer = useCallback(async (options?: Record<string, boolean>) => {
     if (!demande || enCours) return;
     setEnCours(true);
     try {
-      await demande.action();
+      await demande.action(options);
     } catch {
       /*
        * Une action qui echoue signale deja son echec : les mutations de cet

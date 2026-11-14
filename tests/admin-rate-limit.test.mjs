@@ -40,10 +40,10 @@ test("les routes de connexion comptent avant de parler au prestataire", async ()
   assert.doesNotMatch(connexion, /reinitialiserLimiteConnexion/);
 
   const session = await lire("../app/api/admin/session/route.ts");
-  assert.match(session, /consommerLimiteConnexion\(actionLimite, request, cleLimite\)/);
+  assert.match(session, /consommerLimiteConnexion\("session", request/);
   assert.match(session, /reponseLimiteConnexion\(\)/);
   assert.match(session, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
-  assert.match(session, /reinitialiserLimiteConnexion\(otpRequest \? "verification" : "session"/);
+  assert.match(session, /reinitialiserLimiteConnexion\("session", adresseConnectee\)/);
   // Le refus ne doit pas differer selon que l'adresse figure ou non au registre :
   // le controle du registre a lieu apres la verification du code, jamais avant.
   assert.doesNotMatch(session, /Vérification du registre avant OTP impossible/);
@@ -88,13 +88,14 @@ test("la deconnexion efface aussi les donnees locales du poste", async () => {
   assert.match(deconnexion, /"cache", "cookies", "storage"/);
 });
 
-test("la sonde de sante attend la migration du compteur", async () => {
+test("la sonde de sante attend la derniere migration livree", async () => {
   const sante = await lire("../app/api/health/route.ts");
-  assert.match(sante, /DERNIERE_MIGRATION_ATTENDUE = "202611120003"/);
+  assert.match(sante, /DERNIERE_MIGRATION_ATTENDUE = "202611130001"/);
   assert.match(sante, /"admin_auth_rate_limit_events"/);
   assert.match(sante, /"admin_provider_rate_limit_events"/);
   assert.match(sante, /"admin_security_phrases"/);
   assert.match(sante, /"admin_security_events"/);
+  assert.doesNotMatch(sante, /"admin_authenticators"/);
 });
 
 test("le rate limit fournisseur declare toutes les operations de la migration courante", async () => {

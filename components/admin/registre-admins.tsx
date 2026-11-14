@@ -198,7 +198,7 @@ export function PanneauAdmins({
       titre: `Retirer ${qui} de l’espace « ${espace.name} » ?`,
       description:
         "Cette personne perdra l’accès à cet espace et à son administration. Elle garde les autres espaces où elle est nommée, et vous gardez le vôtre partout.",
-      libelleConfirmer: "Retirer",
+      libelleConfirmer: `Retirer ${qui} de « ${espace.name} »`,
       ton: "orange",
       action: async () => {
         const reussi = await onRetire(membre);

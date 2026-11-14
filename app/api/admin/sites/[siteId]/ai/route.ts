@@ -17,7 +17,6 @@ export const maxDuration = 60;
 const paramsSchema = z.object({ siteId: z.string().uuid() });
 const demandeSchema = z.object({
   provider: z.enum(["anthropic", "google"]),
-  apiKey: z.string().trim().min(1).max(500).optional(),
   branch: z.string().min(1).max(200),
   path: z.string().min(1).max(1_500),
   instruction: z.string().trim().min(3).max(2_000),
@@ -189,7 +188,7 @@ export async function POST(
   if (!parsed.success) {
     return NextResponse.json({ error: "Instruction ou fichier invalide (60 000 caractères maximum)." }, { status: 400 });
   }
-  const { provider, apiKey, branch, path, instruction, content } = parsed.data;
+  const { provider, branch, path, instruction, content } = parsed.data;
   if (
     !cheminValide(path) ||
     cheminSensible(path) ||
@@ -215,10 +214,10 @@ export async function POST(
   const keyServeur = provider === "anthropic"
     ? process.env.MGS_ANTHROPIC_API_KEY?.trim()
     : process.env.MGS_GEMINI_API_KEY?.trim();
-  const key = keyServeur || apiKey;
+  const key = keyServeur;
   if (!key) {
     return NextResponse.json({
-      error: "Ajoutez la clé API de ce fournisseur dans l’assistant, ou configurez-la côté serveur.",
+      error: `Le fournisseur IA n’est pas configuré côté serveur (${provider === "anthropic" ? "MGS_ANTHROPIC_API_KEY" : "MGS_GEMINI_API_KEY"}).`,
     }, { status: 400 });
   }
 
@@ -230,7 +229,6 @@ export async function POST(
       site_name: resultat.site.name,
       provider,
       model: fournisseur.model,
-      key_source: keyServeur ? "server" : "session",
       branch,
       path,
       instruction_length: instruction.length,

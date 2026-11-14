@@ -229,6 +229,7 @@ export function NavigationOnglets({
               type="button"
               role="tab"
               aria-selected={onglet === item.id}
+              aria-current={onglet === item.id ? "page" : undefined}
               aria-controls={`panneau-${item.id}`}
               tabIndex={onglet === item.id ? 0 : -1}
               className={onglet === item.id ? "active" : ""}

@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
 
 import {
-  cookieReauthentificationDureeSecondes,
-  cookieReauthentificationNom,
-  valeurCookieReauthentification,
-} from "@/lib/admin-step-up";
-import {
   consommerLimiteConnexion,
   reponseLimiteConnexionIndisponible,
   reponseLimiteConnexion,
@@ -21,7 +16,7 @@ import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Adoption d'une session issue d'un lien magique ou validation d'un OTP.
+ * Adoption d'une session issue d'un lien magique.
  *
  * Supabase PKCE renvoie un parametre `code` dans la query string, pas les jetons
  * dans le fragment. Le callback l'echange donc cote serveur pour que les cookies
@@ -41,69 +36,48 @@ export async function POST(request: Request) {
   const code = typeof charge.code === "string" ? charge.code.trim() : "";
   const accessToken = typeof charge.access_token === "string" ? charge.access_token : "";
   const refreshToken = typeof charge.refresh_token === "string" ? charge.refresh_token : "";
-  const email = typeof charge.email === "string" ? charge.email.trim().toLowerCase() : "";
-  const token = typeof charge.token === "string" ? charge.token.trim() : "";
   const tokenHash = typeof charge.token_hash === "string" ? charge.token_hash.trim() : "";
   const tokenType = charge.type;
-  const demandeStepUp = charge.step_up === true;
   const hashRequest = Boolean(tokenHash || tokenType);
-  const otpRequest = Boolean(email || token);
-  if (otpRequest && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{8}$/.test(token))) {
-    return NextResponse.json({ error: "Adresse e-mail ou code invalide." }, { status: 400 });
-  }
   if (hashRequest && (tokenHash.length < 32 || tokenHash.length > 256 || tokenType !== "magiclink")) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
-  if (!otpRequest && !hashRequest && ((!code || code.length > 2048) && (!accessToken || !refreshToken))) {
+  const sessionRequest = Boolean(accessToken || refreshToken);
+  if (
+    (code && (code.length > 2048 || hashRequest || sessionRequest)) ||
+    (hashRequest && (code || sessionRequest)) ||
+    (sessionRequest && (!accessToken || !refreshToken || code || hashRequest)) ||
+    (!code && !hashRequest && !sessionRequest)
+  ) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
   }
-  if (demandeStepUp && !otpRequest) {
-    return NextResponse.json({ error: "La confirmation critique exige un code e-mail." }, { status: 400 });
-  }
-
   // Limitation avant tout appel a Supabase, et avant toute lecture du registre.
   //
   // Le controle ne doit pas dire si l'adresse existe : il repond 429 pour une
   // adresse inconnue comme pour une adresse connue. Pour les flux sans adresse
   // (PKCE, jeton de fragment), une valeur unique rend le compteur par e-mail
   // inoperant et laisse seule la limite par IP.
-  const cleLimite = otpRequest ? email : `anonyme:${crypto.randomUUID()}`;
-  const actionLimite = otpRequest ? "verification" : "session";
-  const limite = await consommerLimiteConnexion(actionLimite, request, cleLimite);
+  const limite = await consommerLimiteConnexion("session", request, `anonyme:${crypto.randomUUID()}`);
   if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
   if (limite === "limitee") {
     return reponseLimiteConnexion();
   }
 
   const supabase = await creerClientServeur();
-  if (demandeStepUp) {
-    const { data: sessionActuelle, error: erreurSessionActuelle } = await supabase.auth.getUser();
-    if (erreurSessionActuelle || sessionActuelle.user?.email?.trim().toLowerCase() !== email) {
-      return NextResponse.json(
-        { error: "Reconnectez-vous au compte concerné avant de confirmer cette action." },
-        { status: 401, headers: { "Cache-Control": "no-store, private" } },
-      );
-    }
-  }
-  let result = otpRequest
-    ? await supabase.auth.verifyOtp({ email, token, type: "email" })
-    : hashRequest
-      ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" })
-      : code
-        ? await supabase.auth.exchangeCodeForSession(code)
-        : await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-  if (otpRequest && result.error) {
-    result = await supabase.auth.verifyOtp({ email, token, type: "magiclink" });
-  }
+  const result = hashRequest
+    ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" })
+    : code
+      ? await supabase.auth.exchangeCodeForSession(code)
+      : await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
   const { data, error } = result;
 
   if (error || !data.session) {
-    console.error(`[mgs-admin] ${otpRequest ? "OTP" : "session"} refusé(e).`);
+    console.error("[mgs-admin] Session refusée.");
     return NextResponse.json(
-      { error: otpRequest ? "Code invalide ou expiré." : "Lien invalide ou expiré." },
+      { error: "Lien invalide ou expiré." },
       { status: 401 },
     );
   }
@@ -128,6 +102,9 @@ export async function POST(request: Request) {
   }
 
   const adresseConnectee = data.session.user.email?.trim().toLowerCase() ?? "";
+  const emailsCode = adresseConnectee === ADMIN_PROPRIETAIRE_EMAIL
+    ? [adresseConnectee]
+    : [adresseConnectee, ADMIN_PROPRIETAIRE_EMAIL];
   let admin: ReturnType<typeof getAdminClient>;
   try {
     admin = getAdminClient();
@@ -142,8 +119,7 @@ export async function POST(request: Request) {
     admin
       .from("admin_security_phrases")
       .select("admin_email,credential_version")
-      .eq("admin_email", adresseConnectee)
-      .maybeSingle(),
+      .in("admin_email", emailsCode),
     admin
       .from("admin_security_attempts")
       .select("locked_at,locked_until")
@@ -152,7 +128,7 @@ export async function POST(request: Request) {
   ]);
   if (erreurCodes || erreurVerrou) {
     await supabase.auth.signOut({ scope: "local" });
-    console.error("[mgs-admin] Vérification du second facteur impossible.", erreurCodes?.code ?? erreurVerrou?.code);
+    console.error("[mgs-admin] Vérification du code de sécurité impossible.", erreurCodes?.code ?? erreurVerrou?.code);
     return NextResponse.json(
       { error: "La vérification de sécurité est temporairement indisponible." },
       { status: 503, headers: { "Cache-Control": "no-store, private" } },
@@ -172,44 +148,17 @@ export async function POST(request: Request) {
       { status: 423, headers: { "Cache-Control": "no-store, private" } },
     );
     reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });
-    reponse.cookies.set(cookieReauthentificationNom(), "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: 0,
-    });
     return reponse;
   }
   // Authentification et appartenance confirmees : les essais precedents de
   // cette adresse ne doivent pas la verrouiller a la connexion suivante.
   if (adresseConnectee) {
-    await reinitialiserLimiteConnexion(otpRequest ? "verification" : "session", adresseConnectee);
+    await reinitialiserLimiteConnexion("session", adresseConnectee);
   }
 
-  if (demandeStepUp) {
-    const valeur = valeurCookieReauthentification(adresseConnectee);
-    if (!valeur) {
-      return NextResponse.json(
-        { error: "La confirmation critique est indisponible. Réessayez." },
-        { status: 503, headers: { "Cache-Control": "no-store, private" } },
-      );
-    }
-    const reponse = NextResponse.json(
-      { ok: true, step_up_confirmed: true },
-      { headers: { "Cache-Control": "no-store, private" } },
-    );
-    reponse.cookies.set(cookieReauthentificationNom(), valeur, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: cookieReauthentificationDureeSecondes(),
-    });
-    return reponse;
-  }
-
-  const codePersonnelConfigure = codes?.credential_version === 2;
+  const codePersonnelConfigure = (codes ?? []).some((ligne) =>
+    ligne.admin_email === adresseConnectee && ligne.credential_version === 2,
+  );
 
   function codeErreurJournal(erreur: unknown): string | undefined {
     if (!erreur || typeof erreur !== "object" || !("code" in erreur)) return undefined;
@@ -222,12 +171,5 @@ export async function POST(request: Request) {
     { headers: { "Cache-Control": "no-store, private" } },
   );
   reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });
-  reponse.cookies.set(cookieReauthentificationNom(), "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: 0,
-  });
   return reponse;
 }

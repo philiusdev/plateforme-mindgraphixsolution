@@ -13,5 +13,5 @@ test("ouvrir les options ne peut pas agrandir le bandeau desktop", async () => {
   assert.match(component, /createPortal\([\s\S]*?document\.body/);
   assert.match(component, /getBoundingClientRect\(\)/);
   assert.match(menu, /\.panneau\s*\{[^}]*position:\s*fixed;/);
-  assert.match(menu, /\.panneau\s*\{[^}]*max-height:\s*calc\(100dvh - 24px\);/);
+  assert.match(menu, /\.panneau\s*\{[^}]*max-height:\s*calc\(100dvh - (?:24px|var\(--ui-space-5\))\);/);
 });

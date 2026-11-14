@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 
-import { Badge, Bouton, Drawer, Pagination } from "@/components/ui";
+import { Badge, Bouton, BoutonCopie, ChargementConsole, Drawer, Pagination } from "@/components/ui";
 
 import type { Site } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
@@ -16,7 +15,9 @@ import {
   PanneauConsole,
 } from "./console-ui";
 import { ComptesFournisseurs } from "./comptes-fournisseurs";
+import { EditeurCode } from "./editeur-code";
 import { InventaireFournisseurs } from "./inventaire-fournisseurs";
+import { ProvisionnerSite } from "./provisionner-site";
 import {
   dateDeploiement,
   dateIso,
@@ -31,16 +32,12 @@ import {
 } from "./integrations";
 import styles from "./panneau-developpement.module.css";
 
-const EditeurCode = dynamic(
-  () => import("./editeur-code").then((module) => module.EditeurCode),
-  { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
-);
-
 const TAILLE_PAGE = 10;
 const TAILLES_PAGE = [10, 20, 30];
 
 type PaginationEtat = { page: number; pages: number; total: number };
 type VueDeveloppement = "tout" | "github" | "vercel" | "supabase";
+type VueFournisseur = "sites" | "comptes" | "plateforme";
 
 type IntegrationRow = {
   site: Site;
@@ -50,6 +47,43 @@ type IntegrationRow = {
 
 export type CibleLogs = { site: Site; deployment: Deployment };
 type LigneLogs = { type: string; created_at: number | null; text: string | null };
+
+function NavigationFournisseur({
+  fournisseur,
+  vue,
+  onChange,
+}: {
+  fournisseur: "github" | "vercel";
+  vue: VueFournisseur;
+  onChange: (vue: VueFournisseur) => void;
+}) {
+  const sections: { id: VueFournisseur; libelle: string }[] = fournisseur === "github"
+    ? [
+      { id: "sites", libelle: "Sites reliés" },
+      { id: "comptes", libelle: "Comptes admin" },
+      { id: "plateforme", libelle: "Inventaire MGS" },
+    ]
+    : [
+      { id: "sites", libelle: "Déploiements" },
+      { id: "comptes", libelle: "Comptes admin" },
+      { id: "plateforme", libelle: "Inventaire MGS" },
+    ];
+
+  return (
+    <div className={`${styles.vues} ${styles.vuesSecondaires}`} role="group" aria-label={`Sections ${fournisseur === "github" ? "GitHub" : "Vercel"}`}>
+      {sections.map((section) => (
+        <button
+          key={section.id}
+          type="button"
+          className={vue === section.id ? "active" : ""}
+          aria-pressed={vue === section.id}
+          onClick={() => onChange(section.id)}>
+          {section.libelle}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function messageErreur(payload: unknown, fallback: string): string {
   return payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
@@ -75,6 +109,23 @@ export function JournauxDeploiement({ cible, onClose }: { cible: CibleLogs; onCl
   const [lignes, setLignes] = useState<LigneLogs[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [recherche, setRecherche] = useState("");
+
+  const lignesFiltrees = useMemo(() => {
+    const terme = recherche.trim().toLocaleLowerCase("fr-FR");
+    if (!terme) return lignes;
+    return lignes.filter((ligne) =>
+      `${ligne.type} ${ligne.text ?? ""} ${dateLog(ligne.created_at)?.heure ?? ""}`
+        .toLocaleLowerCase("fr-FR")
+        .includes(terme),
+    );
+  }, [lignes, recherche]);
+
+  const texteCopie = lignesFiltrees.map((ligne) => {
+    const heure = dateLog(ligne.created_at)?.heure;
+    return `${heure ? `${heure} ` : ""}[${ligne.type}]${ligne.text ? `\n${ligne.text}` : ""}`;
+  }).join("\n");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -95,7 +146,7 @@ export function JournauxDeploiement({ cible, onClose }: { cible: CibleLogs; onCl
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [cible.deployment.id, cible.site.id]);
+  }, [cible.deployment.id, cible.site.id, revision]);
 
   return (
     <Drawer
@@ -103,22 +154,59 @@ export function JournauxDeploiement({ cible, onClose }: { cible: CibleLogs; onCl
       title={`Logs · ${cible.site.name}`}
       description={`Déploiement ${cible.deployment.id} · ${statutLisible(cible.deployment.status)}`}
       onClose={onClose}>
-      {loading && <p className="notice" role="status">Chargement des journaux du build…</p>}
-      {error && <p className="notice error" role="alert">{error}</p>}
+      {loading && (
+        <ChargementConsole variante="ligne" titre="Chargement des journaux du build" />
+      )}
+      {error && (
+        <div className={`notice error ${styles.erreurLogs}`} role="alert">
+          <p>{error}</p>
+          <Bouton
+            type="button"
+            variante="secondary"
+            disabled={loading}
+            onClick={() => {
+              setLoading(true);
+              setError(null);
+              setRevision((value) => value + 1);
+            }}>
+            Réessayer les journaux
+          </Bouton>
+        </div>
+      )}
       {!loading && !error && lignes.length === 0 && <p className="muted">Aucune ligne de log disponible.</p>}
       {!loading && !error && lignes.length > 0 && (
-        <ol className={styles.logs}>
-          {lignes.map((ligne, index) => {
-            const date = dateLog(ligne.created_at);
-            return (
-              <li key={`${ligne.created_at ?? "sans-date"}-${index}`}>
-                <span>{ligne.type}</span>
-                {date && <time dateTime={date.iso}>{date.heure}</time>}
-                {ligne.text && <pre>{ligne.text}</pre>}
-              </li>
-            );
-          })}
-        </ol>
+        <>
+          <div className={styles.logsOutils}>
+            <label>
+              <span>Rechercher dans les journaux</span>
+              <input
+                type="search"
+                value={recherche}
+                onChange={(event) => setRecherche(event.target.value)}
+                placeholder="Type, heure ou contenu"
+              />
+            </label>
+            {lignesFiltrees.length > 0
+              ? <BoutonCopie texte={texteCopie} libelle="Copier les résultats" />
+              : null}
+          </div>
+          {lignesFiltrees.length === 0 ? (
+            <p className="muted">Aucune ligne ne correspond à cette recherche.</p>
+          ) : (
+            <ol className={styles.logs} aria-label="Journaux de compilation">
+              {lignesFiltrees.map((ligne, index) => {
+                const date = dateLog(ligne.created_at);
+                return (
+                  <li key={`${ligne.created_at ?? "sans-date"}-${index}`}>
+                    <span>{ligne.type}</span>
+                    {date && <time dateTime={date.iso}>{date.heure}</time>}
+                    {ligne.text && <pre>{ligne.text}</pre>}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </>
       )}
     </Drawer>
   );
@@ -154,12 +242,14 @@ export function PanneauDeveloppement({
   canEdit,
   canMerge,
   canManageSites,
+  canProvisionSites,
   onChangerArchive,
   confirmer,
 }: {
   canEdit: boolean;
   canMerge: boolean;
   canManageSites: boolean;
+  canProvisionSites: boolean;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
@@ -169,12 +259,17 @@ export function PanneauDeveloppement({
   const [recherche, setRecherche] = useState("");
   const [rechercheAppliquee, setRechercheAppliquee] = useState("");
   const [vue, setVue] = useState<VueDeveloppement>("tout");
+  const [vueGitHub, setVueGitHub] = useState<VueFournisseur>("sites");
+  const [vueVercel, setVueVercel] = useState<VueFournisseur>("sites");
   const [rows, setRows] = useState<IntegrationRow[]>([]);
+  const [cleDernieresDonnees, setCleDernieresDonnees] = useState<string | null>(null);
   const [pagination, setPagination] = useState<PaginationEtat>({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [derniereActualisation, setDerniereActualisation] = useState<Date | null>(null);
   const [editorSite, setEditorSite] = useState<Site | null>(null);
+  const [creationSiteOuverte, setCreationSiteOuverte] = useState(false);
+  const [modeCreationSite, setModeCreationSite] = useState<"nouveau" | "depot_existant">("nouveau");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [cibleLogs, setCibleLogs] = useState<CibleLogs | null>(null);
   const [chargementAnciens, setChargementAnciens] = useState(false);
@@ -261,15 +356,20 @@ export function PanneauDeveloppement({
     const controller = new AbortController();
     void charger(controller.signal).then((result) => {
       if (controller.signal.aborted) return;
-      setRows(result.rows);
-      if (result.pagination) setPagination(result.pagination);
+      if (result.pagination) {
+        setRows(result.rows);
+        setPagination(result.pagination);
+        setCleDernieresDonnees(`${page}:${taillePage}:${rechercheAppliquee}`);
+        setDerniereActualisation(new Date());
+      }
       setError(result.error);
-      setDerniereActualisation(new Date());
       setLoading(false);
     });
     return () => controller.abort();
-  }, [charger, revision]);
+  }, [charger, page, rechercheAppliquee, revision, taillePage]);
 
+  const cleRequete = `${page}:${taillePage}:${rechercheAppliquee}`;
+  const donneesCourantes = cleDernieresDonnees === cleRequete;
   const resume = useMemo(() => resumeDeveloppement(rows), [rows]);
   const detailRow = useMemo(
     () => rows.find((row) => row.site.id === detailId) ?? null,
@@ -353,9 +453,14 @@ export function PanneauDeveloppement({
     setVue(suivante);
   }
 
-  const afficherGithub = vue === "tout" || vue === "github";
-  const afficherVercel = vue === "tout" || vue === "vercel";
+  const afficherGithub = vue === "tout" || (vue === "github" && vueGitHub === "sites");
+  const afficherVercel = vue === "tout" || (vue === "vercel" && vueVercel === "sites");
   const afficherSupabase = vue === "tout" || vue === "supabase";
+  const afficherRechercheSites = afficherGithub || afficherVercel || afficherSupabase;
+  const afficherComptesGitHub = vue === "github" && vueGitHub === "comptes";
+  const afficherComptesVercel = vue === "vercel" && vueVercel === "comptes";
+  const afficherInventaireGitHub = vue === "github" && vueGitHub === "plateforme";
+  const afficherInventaireVercel = vue === "vercel" && vueVercel === "plateforme";
 
   return (
     <section className="console-page">
@@ -366,51 +471,95 @@ export function PanneauDeveloppement({
         description="Le poste de pilotage technique : dépôts GitHub, déploiements Vercel et données Supabase, site par site. Les autres administrateurs y accèdent avec leurs permissions."
         actions={
           <>
+            {canProvisionSites && (
+              <>
+                <Bouton
+                  variante="primary"
+                  type="button"
+                  onClick={() => {
+                    setModeCreationSite("nouveau");
+                    setCreationSiteOuverte(true);
+                  }}>
+                  Créer un site client
+                </Bouton>
+                {canEdit && (
+                  <Bouton
+                    variante="secondary"
+                    type="button"
+                    onClick={() => {
+                      setModeCreationSite("depot_existant");
+                      setCreationSiteOuverte(true);
+                    }}>
+                    Créer un client depuis un dépôt
+                  </Bouton>
+                )}
+              </>
+            )}
             {derniereActualisation && (
               <span className={styles.horodatage} title="Dernière lecture des intégrations">
                 Relevé à {derniereActualisation.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
-            <button className="ui-bouton-fantome" type="button" onClick={actualiser} disabled={loading}>
+            <Bouton variante="ghost" type="button" onClick={actualiser} chargement={loading}>
               {loading ? "Actualisation…" : "Actualiser"}
-            </button>
+            </Bouton>
           </>
         }
       />
 
-      <GrilleKpi>
+      {afficherRechercheSites && <GrilleKpi auto={vue !== "tout"}>
         <KpiConsole
           icone="sites"
           ton="bleu"
           libelle="Sites suivis"
-          valeur={nombre(pagination.total)}
-          note={`Page ${pagination.page} sur ${pagination.pages}`}
+          valeur={nombre(donneesCourantes ? pagination.total : null)}
+          note={donneesCourantes
+            ? `Page ${pagination.page} sur ${pagination.pages}`
+            : error ? "lecture indisponible" : "lecture en cours"}
         />
         <KpiConsole
           icone="agence"
           ton="vert"
           libelle="Dépôts liés (page)"
-          valeur={nombre(resume.repositories.length)}
-          note={`${compter(resume.pullRequests.length, "pull request ouverte", "pull requests ouvertes")} sur cette page`}
+          valeur={nombre(donneesCourantes ? resume.repositories.length : null)}
+          note={!donneesCourantes
+            ? error ? "lecture indisponible" : "lecture en cours"
+            : erreursGitHub.length > 0
+              ? compter(erreursGitHub.length, "état GitHub indisponible", "états GitHub indisponibles")
+              : `${compter(resume.pullRequests.length, "pull request ouverte", "pull requests ouvertes")} sur cette page`}
         />
         <KpiConsole
           icone="eclair"
-          ton={resume.echecs > 0 ? "orange" : "vert"}
+          ton={!donneesCourantes || erreursVercel.length > 0
+            ? "neutre"
+            : resume.echecs > 0 ? "orange" : "vert"}
           libelle="Déploiements récents (page)"
-          valeur={nombre(resume.deployments.length)}
-          note={resume.echecs > 0 ? `${compter(resume.echecs, "échec", "échecs")} à examiner` : "aucun échec récent"}
+          valeur={nombre(donneesCourantes && erreursVercel.length === 0 ? resume.deployments.length : null)}
+          note={!donneesCourantes
+            ? error ? "lecture indisponible" : "lecture en cours"
+            : erreursVercel.length > 0
+              ? compter(erreursVercel.length, "site sans état Vercel lisible", "sites sans état Vercel lisible")
+              : resume.echecs > 0
+                ? `${compter(resume.echecs, "échec", "échecs")} à examiner`
+                : "aucun échec récent"}
         />
         <KpiConsole
           icone="journal"
-          ton="orange"
+          ton={!donneesCourantes || erreursSupabase.length > 0 ? "neutre" : "orange"}
           libelle="Données Supabase (page)"
-          valeur={nombre(resume.supabase.tickets + resume.supabase.demandes)}
-          note={`${compter(resume.supabase.tickets, "ticket", "tickets")} · ${compter(resume.supabase.demandes, "demande", "demandes")}`}
+          valeur={nombre(donneesCourantes && erreursSupabase.length === 0
+            ? resume.supabase.tickets + resume.supabase.demandes
+            : null)}
+          note={!donneesCourantes
+            ? error ? "lecture indisponible" : "lecture en cours"
+            : erreursSupabase.length > 0
+              ? compter(erreursSupabase.length, "site sans compteurs lisibles", "sites sans compteurs lisibles")
+              : `${compter(resume.supabase.tickets, "ticket", "tickets")} · ${compter(resume.supabase.demandes, "demande", "demandes")}`}
         />
-      </GrilleKpi>
+      </GrilleKpi>}
 
       <BarreFiltres>
-        <div className={styles.recherche}>
+        {afficherRechercheSites && <div className={styles.recherche}>
           <label htmlFor="recherche-developpement">Rechercher un site</label>
           <div className={styles.rechercheLigne}>
             <input
@@ -441,10 +590,10 @@ export function PanneauDeveloppement({
           <small id="aide-recherche-developpement">
             La recherche couvre tous les sites, pas seulement la page affichée.
           </small>
-        </div>
-        <div className={`${styles.vues} tabs`} role="group" aria-label="Sections du développement">
+        </div>}
+        <div className={`${styles.vues} tabs`} role="group" aria-label="Vue du développement">
           {([
-            ["tout", "Tout"],
+            ["tout", "Vue d’ensemble"],
             ["github", "GitHub"],
             ["vercel", "Vercel"],
             ["supabase", "Supabase"],
@@ -461,21 +610,53 @@ export function PanneauDeveloppement({
         </div>
       </BarreFiltres>
 
-      {error && <p className="notice error" role="alert">{error}</p>}
-      {loading && <p className="notice" role="status">Chargement des dépôts, déploiements et compteurs…</p>}
-
-      {(afficherGithub || afficherVercel) && (
-        <ComptesFournisseurs afficherGithub={afficherGithub} afficherVercel={afficherVercel} />
+      {vue === "github" && <NavigationFournisseur fournisseur="github" vue={vueGitHub} onChange={setVueGitHub} />}
+      {vue === "vercel" && <NavigationFournisseur fournisseur="vercel" vue={vueVercel} onChange={setVueVercel} />}
+      {vue === "github" && (
+        <p className={styles.contexteVue}>
+          GitHub · {vueGitHub === "sites" ? "sites reliés" : vueGitHub === "comptes" ? "comptes administrateurs" : "inventaire de la plateforme"}
+        </p>
+      )}
+      {vue === "vercel" && (
+        <p className={styles.contexteVue}>
+          Vercel · {vueVercel === "sites" ? "déploiements" : vueVercel === "comptes" ? "comptes administrateurs" : "inventaire de la plateforme"}
+        </p>
       )}
 
-      {(afficherGithub || afficherVercel) && (
-        <InventaireFournisseurs
-          afficherGithub={afficherGithub}
-          afficherVercel={afficherVercel}
+      {afficherRechercheSites && error && (
+        <div className={`notice error ${styles.erreurChargement}`} role="alert">
+          <div>
+            <strong>Actualisation impossible</strong>
+            <p>{error}</p>
+            {cleDernieresDonnees === cleRequete && rows.length > 0
+              ? <span>Les dernières données chargées pour ces filtres restent affichées.</span>
+              : null}
+          </div>
+          <button className="ui-bouton-fantome" type="button" onClick={actualiser} disabled={loading}>
+            Réessayer
+          </button>
+        </div>
+      )}
+      {afficherRechercheSites && loading && (
+        <ChargementConsole
+          variante="ligne"
+          titre="Chargement des dépôts et déploiements"
+          description="Lecture des dépôts, déploiements et compteurs…"
         />
       )}
 
-      {!loading && !error && (
+      {(afficherComptesGitHub || afficherComptesVercel) && (
+        <ComptesFournisseurs afficherGithub={afficherComptesGitHub} afficherVercel={afficherComptesVercel} />
+      )}
+
+      {(afficherInventaireGitHub || afficherInventaireVercel) && (
+        <InventaireFournisseurs
+          afficherGithub={afficherInventaireGitHub}
+          afficherVercel={afficherInventaireVercel}
+        />
+      )}
+
+      {afficherRechercheSites && !loading && (!error || (rows.length > 0 && cleDernieresDonnees === cleRequete)) && (
         <>
           <PanneauConsole
             titre="Synthèse par site"
@@ -490,13 +671,14 @@ export function PanneauDeveloppement({
             ) : (
               <div className="table-wrap">
                 <table>
+                  <caption className="visually-hidden">Intégrations des sites affichés</caption>
                   <thead>
                     <tr>
-                      <th>Site / client</th>
-                      <th>GitHub</th>
-                      <th>Vercel</th>
-                      <th>Supabase</th>
-                      <th>Actions</th>
+                      <th scope="col">Site / client</th>
+                      <th scope="col">GitHub</th>
+                      <th scope="col">Vercel</th>
+                      <th scope="col">Supabase</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -567,14 +749,16 @@ export function PanneauDeveloppement({
                                     const suspendre = !row.site.archived_at;
                                     confirmer({
                                       titre: suspendre
-                                        ? `Suspendre « ${row.site.name} » ?`
+                                        ? `Archiver « ${row.site.name} » ?`
                                         : `Réactiver « ${row.site.name} » ?`,
                                       description: suspendre
                                         ? row.site.deploiement?.vercel_project_id
-                                          ? "Le site deviendra inaccessible sur ses URL Vercel et ses appels à la plateforme seront bloqués. Le dépôt, le projet et les données restent conservés. Une confirmation de sécurité sera demandée."
-                                          : "Le site sera désactivé dans la plateforme. Son hébergement externe peut rester public, car aucun projet Vercel n’est relié. Ses données et ressources restent conservées."
-                                        : "Le site sera réactivé et, si sa protection Vercel avait été enregistrée, sa configuration publique précédente sera rétablie. Ses données restent conservées.",
-                                      libelleConfirmer: suspendre ? "Suspendre le site" : "Réactiver le site",
+                                          ? "La protection Vercel sera appliquée et relue pour le projet, et ses appels aux API de la plateforme seront refusés. Vérifiez ensuite l’URL publique dans une fenêtre privée. Le dépôt, le projet et les données restent conservés."
+                                          : row.site.url
+                                            ? "Cette adresse publique n’a aucun projet Vercel relié. La demande sera refusée ; reliez le projet avant de suspendre l’accès public."
+                                            : "Les appels aux API de la plateforme seront refusés. Aucun projet ou domaine public n’est relié ; les données et le dépôt restent conservés."
+                                        : "Le site sortira des archives et, si sa protection Vercel avait été enregistrée, sa configuration précédente sera rétablie. Vérifiez ensuite l’URL publique. Ses données restent conservées.",
+                                      libelleConfirmer: suspendre ? "Archiver le site" : "Réactiver le site",
                                       action: async () => {
                                         if (await onChangerArchive(row.site, suspendre ? "archiver" : "restaurer")) {
                                           actualiser();
@@ -582,7 +766,7 @@ export function PanneauDeveloppement({
                                       },
                                     });
                                   }}>
-                                  {row.site.archived_at ? "Réactiver" : "Suspendre"}
+                                  {row.site.archived_at ? "Réactiver" : "Archiver"}
                                 </button>
                               )}
                             </div>
@@ -611,15 +795,16 @@ export function PanneauDeveloppement({
               ) : (
                 <div className="table-wrap">
                   <table>
+                    <caption className="visually-hidden">Dépôts GitHub des sites affichés</caption>
                     <thead>
                       <tr>
-                        <th>Site / client</th>
-                        <th>Dépôt</th>
-                        <th>Branche par défaut</th>
-                        <th>Activité</th>
-                        <th>Dernier commit</th>
-                        <th>État</th>
-                        <th>Actions</th>
+                        <th scope="col">Site / client</th>
+                        <th scope="col">Dépôt</th>
+                        <th scope="col">Branche par défaut</th>
+                        <th scope="col">Activité</th>
+                        <th scope="col">Dernier commit</th>
+                        <th scope="col">État</th>
+                        <th scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -705,15 +890,16 @@ export function PanneauDeveloppement({
               ) : (
                 <div className="table-wrap">
                   <table>
+                    <caption className="visually-hidden">Déploiements Vercel des sites affichés</caption>
                     <thead>
                       <tr>
-                        <th>Site / client</th>
-                        <th>Déploiement</th>
-                        <th>Branche</th>
-                        <th>Commit</th>
-                        <th>Statut</th>
-                        <th>Date</th>
-                        <th>Journaux</th>
+                        <th scope="col">Site / client</th>
+                        <th scope="col">Déploiement</th>
+                        <th scope="col">Branche</th>
+                        <th scope="col">Commit</th>
+                        <th scope="col">Statut</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Journaux</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -781,16 +967,17 @@ export function PanneauDeveloppement({
               ) : (
                 <div className="table-wrap">
                   <table>
+                    <caption className="visually-hidden">Projets Supabase des sites affichés</caption>
                     <thead>
                       <tr>
-                        <th>Site / client</th>
-                        <th>Projet partagé</th>
-                        <th>Tickets</th>
-                        <th>Demandes</th>
-                        <th>Prospects</th>
-                        <th>Déploiements</th>
-                        <th>Clés API</th>
-                        <th>État</th>
+                        <th scope="col">Site / client</th>
+                        <th scope="col">Projet partagé</th>
+                        <th scope="col">Tickets</th>
+                        <th scope="col">Demandes</th>
+                        <th scope="col">Prospects</th>
+                        <th scope="col">Déploiements</th>
+                        <th scope="col">Clés API</th>
+                        <th scope="col">État</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1034,6 +1221,16 @@ export function PanneauDeveloppement({
           </div>
         )}
       </Drawer>
+
+      {canProvisionSites && creationSiteOuverte && (
+        <ProvisionnerSite
+          ouvert={creationSiteOuverte}
+          modeInitial={modeCreationSite}
+          onFermer={() => setCreationSiteOuverte(false)}
+          onProvisioned={actualiser}
+          confirmer={confirmer}
+        />
+      )}
 
       {editorSite && (
         <EditeurCode

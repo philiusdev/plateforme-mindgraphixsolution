@@ -26,6 +26,8 @@ const affichage = readFileSync(new URL("../components/admin/affichage.tsx", impo
 const boundary = readFileSync(new URL("../components/admin/onglet-error-boundary.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
+const stylesSites = readFileSync(new URL("../components/admin/panneau-sites.module.css", import.meta.url), "utf8");
+const cockpitDesign = readFileSync(new URL("../app/cockpit-design.css", import.meta.url), "utf8");
 
 test("archiver puis restaurer conserve une transition reversible et idempotente", () => {
   const archive = transitionArchiveSite("archiver", null, "2026-10-30T12:00:00.000Z");
@@ -40,6 +42,13 @@ test("archiver puis restaurer conserve une transition reversible et idempotente"
   );
 });
 
+test("une mise à jour de base échouée distingue le rétablissement Vercel réussi de son échec", () => {
+  assert.match(
+    routeArchive,
+    /if \(projectId && token && \(protectionVercelModifiee \|\| pauseVercelModifiee\)\)[\s\S]{0,500}retablirProtectionApresEchec/,
+  );
+});
+
 test("un site archive ne peut pas s'authentifier et un site restaure le peut", () => {
   assert.equal(sitePeutEtreAuthentifie("2026-10-30T12:00:00.000Z"), false);
   assert.equal(sitePeutEtreAuthentifie(null), true);
@@ -51,9 +60,15 @@ test("l'ecriture exige un site rattache au tenant joint et la permission sites.m
   assert.equal(sitePossedeEspace("tenant-a", "tenant-b"), false);
   assert.equal(sitePossedeEspace(null, "tenant-a"), false);
   assert.match(routeArchive, /requirePlatformPermission\(request, "sites\.manage"\)/);
-  assert.match(routeArchive, /tenant:tenants!inner\(id\)/);
+  assert.match(routeArchive, /tenant:tenants!inner\(id,status\)/);
   assert.match(routeArchive, /\.eq\("tenant_id", tenantId\)/);
   assert.match(routeArchive, /journaliserAction/);
+  assert.match(routeArchive, /if \(site\.url && !projectId\)[\s\S]{0,250}status: 409/);
+  assert.match(routeArchive, /reglerPauseVercel\(projectId, token, true\)/);
+  assert.match(routeArchive, /reglerPauseVercel\(projectId, token, false\)/);
+  assert.match(routeArchive, /verifierUrlPubliqueSuspendue\(site\.url\)/);
+  assert.match(routeArchive, /verifierUrlPubliqueAccessible\(site\.url\)/);
+  assert.match(routeArchive, /archive_suspension_reason/);
   assert.doesNotMatch(routeArchive, /\.delete\(/);
 });
 
@@ -73,14 +88,19 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(routeSuppression, /error\.status === 429/);
   assert.match(routeSuppression, /Administration : écriture/);
   assert.match(routeSuppression, /accès au projet et à l’équipe associée/);
+  assert.match(routeSuppression, /error instanceof ErreurSuppressionRessource[\s\S]{0,100}messageEchecSuppression\(error\)/);
   assert.match(routeSuppression, /messageEchecSuppression\(error\)/);
+  assert.match(routeSuppression, /État partiel possible : vérifiez GitHub et Vercel avant de réessayer/);
+  assert.match(routeSuppression, /État partiel possible : les sites restent archivés, mais des ressources externes peuvent déjà avoir été supprimées/);
   assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v7\/deployments`\)/);
   assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v13\/deployments\//);
   assert.match(routeSuppression, /supprimerDeploiementVercel/);
   assert.match(routeSuppression, /deploiements = await lireDeploiementsVercel/);
   assert.match(routeSuppression, /for \(const entree of deploiementsExistants\)[\s\S]*?supprimerDeploiementVercel/);
-  assert.match(routeSuppression, /\.in\("github_repository", depotsNomsUniques\)/);
   assert.match(routeSuppression, /\.in\("vercel_project_id", projetsUniques\)/);
+  assert.match(routeSuppression, /depotGitHubUtiliseAilleurs\(admin, depot, \{ tenantId: cible\.tenant_id \}\)/);
+  assert.match(routeSuppression, /\.ilike\("github_repository", depot\)/);
+  assert.match(routeSuppression, /site\.github_repository\.toLowerCase\(\) === depotNormalise/);
   assert.match(routeSuppression, /supprimer_espace_client_definitivement/);
   assert.doesNotMatch(routeSuppression, /\.delete\(/);
   assert.match(panneauSites, /onSupprimerEspace/);
@@ -98,6 +118,27 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(ficheSite, /disabled={!detail\.archived_at/);
 });
 
+test("les dépôts sont comparés sans casse et supprimés avant les ressources Vercel", () => {
+  const comparaisonSite = routeSuppression.indexOf(
+    "depotGitHubUtiliseAilleurs(admin, cible.github_repository, { siteId: cible.id })",
+  );
+  assert.notEqual(comparaisonSite, -1);
+  assert.match(routeSuppression, /\.ilike\("github_repository", depot\)/);
+
+  const suppressionDepotSite = routeSuppression.indexOf(
+    "await supprimerDepotGitHub(depot, identifiantsGitHub.token)",
+  );
+  const suppressionDeploiementSite = routeSuppression.indexOf(
+    "await supprimerDeploiementVercel(",
+    suppressionDepotSite,
+  );
+  assert.ok(suppressionDepotSite >= 0 && suppressionDepotSite < suppressionDeploiementSite);
+
+  const depotsClient = routeSuppression.indexOf("for (const entree of depotsExistants)");
+  const deploiementsClient = routeSuppression.indexOf("for (const entree of deploiementsExistants)", depotsClient);
+  assert.ok(depotsClient >= 0 && depotsClient < deploiementsClient);
+});
+
 test("un site archive peut être supprimé sans supprimer les autres projets du client", () => {
   assert.match(routeSuppression, /portee: z\.enum\(\["site", "client"\]\)\.default\("client"\)/);
   assert.match(routeSuppression, /if \(corps\.data\.portee === "site"\)/);
@@ -109,8 +150,44 @@ test("un site archive peut être supprimé sans supprimer les autres projets du 
   assert.match(migrationSuppressionSite, /and archived_at is not null/);
   assert.match(migrationSuppressionSite, /on function public\.supprimer_site_archive_definitivement\(uuid\)\s+to service_role/);
   assert.match(panneauSites, /Supprimer le site définitivement/);
-  assert.match(panneauSites, /onSupprimerSite\(site, site\.name\)/);
-  assert.match(ficheSite, /onSupprimerSite\(site, site\.name\)/);
+  assert.match(panneauSites, /onSupprimerSite\(site, site\.name, lireOptionsSuppressionSite/);
+  assert.match(ficheSite, /onSupprimerSite\(site, site\.name, lireOptionsSuppressionSite/);
+  assert.match(routeSuppression, /conserver_projet_vercel: z\.boolean\(\)\.optional\(\)\.default\(false\)/);
+  assert.match(routeSuppression, /cible\.vercel_project_id && !projetPartage && projetVercelASupprimer/);
+  assert.match(routeSuppression, /projet_vercel_conserve: conserverProjetVercel && Boolean\(cible\.vercel_project_id\)/);
+  assert.match(dashboard, /conserver_projet_vercel: !options\.supprimer_projet_vercel/);
+  assert.match(ficheSite, /Supprimer la fiche et le dépôt, conserver Vercel/);
+  assert.match(ficheSite, /lireOptionsSuppressionSite\(options, true\)/);
+  assert.match(ficheSite, /l’URL publique peut rester en ligne/);
+});
+
+test("les dépôts GitHub sont supprimés avant Vercel et le refus nomme le dépôt", () => {
+  const debutSite = routeSuppression.indexOf('if (corps.data.portee === "site")');
+  const finSite = routeSuppression.indexOf("\n  if (cible.archived_at === null)", debutSite);
+  const fluxSite = routeSuppression.slice(debutSite, finSite);
+  assert.ok(
+    fluxSite.indexOf("await supprimerDepotGitHub") < fluxSite.indexOf("await supprimerDeploiementVercel"),
+  );
+
+  const debutClient = routeSuppression.indexOf("const depotsExistants:");
+  const finClient = routeSuppression.indexOf("const { error: erreurSuppression }", debutClient);
+  const fluxClient = routeSuppression.slice(debutClient, finClient);
+  assert.ok(
+    fluxClient.indexOf("for (const entree of depotsExistants)") <
+      fluxClient.indexOf("for (const entree of deploiementsExistants)"),
+  );
+
+  assert.match(routeSuppression, /error\.ressource/);
+  assert.match(routeSuppression, /Administration : écriture/);
+});
+
+test("les commandes de Sites ont des cibles tactiles adaptées sur mobile", () => {
+  const debutMobile = stylesSites.indexOf("@media (max-width: 620px)");
+  assert.notEqual(debutMobile, -1);
+  const stylesMobiles = stylesSites.slice(debutMobile);
+
+  assert.match(stylesMobiles, /\.boutonPrimaire,[\s\S]*?\.champInput\s*\{\s*min-height: var\(--cible-tactile\);/);
+  assert.match(stylesMobiles, /\.boutonIcone\s*\{\s*min-width: var\(--cible-tactile\);/);
 });
 
 test("le centre affiche l’état du déploiement Vercel et la date du dernier événement", () => {
@@ -120,6 +197,14 @@ test("le centre affiche l’état du déploiement Vercel et la date du dernier �
   assert.match(panneauSites, /Échec du déploiement/);
   assert.match(panneauSites, /Dernier état reçu le \$\{displayDate\(date\)\}/);
   assert.match(panneauSites, /<Horodatage valeur=\{date\} \/>/);
+});
+
+test("les liaisons GitHub et Vercel ne prétendent pas vérifier les connexions", () => {
+  assert.match(panneauSites, /GitHub · \{repo \? "lié" : "absent"\}/);
+  assert.match(panneauSites, /accès et permissions GitHub non vérifiés/);
+  assert.match(panneauSites, /Vercel · \{site\.deploiement\?\.vercel_project_id \? "lié" : "absent"\}/);
+  assert.match(panneauSites, /accès, domaine et protection publique non vérifiés/);
+  assert.doesNotMatch(stylesSites, /\.pointLiaisonActif\s*\{/);
 });
 
 test("le filtre archive est transmis et le defaut reste actif", () => {
@@ -135,9 +220,17 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   assert.match(dashboard, /else if \(liste === "sites"\) \{\s*\/\/ Un filtre peut être changé pendant la première lecture des sites\.[\s\S]{0,180}sections\.add\("sites"\)/);
   assert.match(panneauSites, /Rechercher un site/);
   assert.match(panneauSites, /onChangerArchive\(site, action\)/);
-  assert.match(panneauSites, /Restaurer le site/);
+  assert.match(panneauSites, /Réactiver le site/);
+  assert.match(panneauSites, /site\.archived_at && peutModifierSites/);
+  assert.match(panneauSites, /Protection Vercel enregistrée · URL à vérifier/);
   assert.match(panneauSites, /Archiver le site/);
   assert.match(panneauSites, /Sites archivés/);
+});
+
+test("les confirmations restent neutres et respectent le mouvement reduit", () => {
+  assert.match(cockpitDesign, /\.ui-voile \.ui-boite\s*\{[^}]*background: var\(--surface\)/);
+  assert.match(cockpitDesign, /\.ui-voile \.ui-boite::before\s*\{[^}]*content: none/);
+  assert.match(cockpitDesign, /prefers-reduced-motion: reduce\)\s*\{\s*\.ui-voile \.ui-boite\s*\{\s*animation: none/);
 });
 
 test("la date horodatée d'archivage utilise le formateur adapté", () => {
@@ -151,4 +244,17 @@ test("la date horodatée d'archivage utilise le formateur adapté", () => {
 test("réessayer Archives relit les sites et expose un diagnostic de rendu", () => {
   assert.match(dashboard, /<PanneauOnglet id=\{onglet\} occupe=\{rafraichit\} onReessayer=\{\(\) => void lire\(\["sites"\]\)\}>/);
   assert.match(boundary, /<details>[\s\S]*Détails de l’erreur[\s\S]*this\.state\.erreur\.message\.slice\(0, 240\)/);
+});
+
+test("une restauration sans état de pause sauvegardé ne met pas le projet en pause", () => {
+  assert.match(
+    routeArchive,
+    /if \(pauseStateSauvegarde\) \{\s*try \{\s*await reglerPauseVercel\(projectId, token, true\)/,
+  );
+});
+
+test("la vérification publique confirmée est conservée et affichée séparément de la protection", () => {
+  assert.match(routeArchive, /archive_public_access_verified: Boolean\(site\.url\)/);
+  assert.match(routeAdmin, /public_access_verified: Boolean\(site\.archived_at && site\.archive_public_access_verified\)/);
+  assert.match(affichage, /site\.public_access_verified\) return <Badge ton="orange">Suspendu · public bloqué vérifié/);
 });

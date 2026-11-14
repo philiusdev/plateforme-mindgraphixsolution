@@ -7,7 +7,7 @@
 .conteneur {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--espace-4);
   width: 100%;
   min-width: 0;
 }
@@ -17,7 +17,7 @@
 .enteteSection {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--espace-4);
   min-width: 0;
 }
 
@@ -48,13 +48,13 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--espace-2);
   margin: 0;
   color: var(--ink);
-  font-size: clamp(26px, 2.4vw, 32px);
-  font-weight: 650;
-  line-height: 1.1;
-  letter-spacing: -0.04em;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
 }
 
 .compteurTitre {
@@ -78,7 +78,7 @@
   max-width: 66ch;
   margin: 0;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -99,13 +99,11 @@
   gap: 7px;
   height: 36px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: var(--rayon);
   font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease,
-    color var(--ui-motion-fast, 150ms) ease, transform var(--ui-motion-fast, 150ms) ease;
 }
 
 .boutonPrimaire {
@@ -118,7 +116,6 @@
 .boutonPrimaire:hover:not(:disabled) {
   background: var(--primary-vif);
   color: var(--sur-accent);
-  transform: translateY(-1px);
 }
 
 .boutonSecondaire {
@@ -160,22 +157,19 @@
   gap: 12px;
 }
 
-/* Le nombre d'indicateurs depend du role (un a cinq). Une grille `auto-fit`
-   laissait une carte orpheline et un trou sur la derniere rangee des qu'ils
-   ne tenaient plus sur une ligne : en rangee flexible, la derniere rangee se
-   partage la largeur. */
+/* La grille s'adapte au nombre d'indicateurs sans etirer un element seul sur
+   toute la derniere rangee. */
 .kpiGridAuto {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 12px;
 }
 
 .kpiGridAuto > * {
-  flex: 1 1 180px;
+  min-width: 0;
 }
 
 .kpiCard {
-  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -186,26 +180,10 @@
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
-  transition: border-color var(--ui-motion-fast, 150ms) ease, transform var(--ui-motion-fast, 150ms) ease;
-}
-
-.kpiCard::after {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 42%, transparent), transparent 65%);
-  content: "";
-  opacity: 0;
-  transition: opacity var(--ui-motion-fast, 150ms) ease;
 }
 
 .kpiCard:hover {
   border-color: color-mix(in srgb, var(--primary) 28%, var(--carte-border));
-  transform: translateY(-1px);
-}
-
-.kpiCard:hover::after {
-  opacity: 1;
 }
 
 .kpiIcone {
@@ -261,16 +239,14 @@
 
 .kpiEntete {
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .kpiValeur {
   color: var(--ink);
-  font-size: 28px;
-  font-weight: 650;
+  font-size: 24px;
+  font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
@@ -300,8 +276,8 @@
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px 22px;
-  padding: 17px 20px;
+  gap: var(--espace-3) var(--espace-5);
+  padding: var(--espace-4) var(--espace-5);
   border-bottom: 1px solid var(--line);
   background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 44%, transparent), transparent);
 }
@@ -339,9 +315,9 @@
 .panneauCorps {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--espace-4);
   min-width: 0;
-  padding: 20px;
+  padding: var(--espace-5);
 }
 
 .panneauCorpsSansPadding {
@@ -354,8 +330,8 @@
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px;
+  gap: var(--espace-3);
+  padding: var(--espace-4);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: color-mix(in srgb, var(--surface-2) 54%, var(--carte));
@@ -385,7 +361,7 @@
    un element etranger a la barre. */
 .groupeFiltre select {
   min-width: 160px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 32px 0 11px;
   border: 1px solid var(--line);
   border-radius: var(--rayon);
@@ -393,6 +369,17 @@
   color: var(--ink);
   font-size: 13px;
   cursor: pointer;
+}
+
+.groupeFiltre select:hover {
+  border-color: var(--line-fort);
+  background-color: var(--surface-3);
+}
+
+.groupeFiltre select:focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .groupeFiltre select option {
@@ -405,20 +392,19 @@
 .grilleCartes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+  gap: var(--espace-3);
 }
 
 .carte {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--espace-2);
   min-width: 0;
-  padding: 17px;
+  padding: var(--espace-4);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
-  transition: border-color var(--ui-motion-fast, 150ms) ease;
 }
 
 .carte:hover {
@@ -435,7 +421,7 @@
 .carteTitre {
   margin: 0;
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -449,8 +435,8 @@
 
 .carteValeur {
   color: var(--ink);
-  font-size: 22px;
-  font-weight: 650;
+  font-size: 20px;
+  font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -475,7 +461,7 @@
 .carteStats strong {
   display: block;
   color: var(--ink);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -495,7 +481,7 @@
   }
 
   .titreBloc h2 {
-    font-size: 23px;
+    font-size: 24px;
   }
 
   .actionsEntete {
@@ -505,6 +491,7 @@
   .actionsEntete > button,
   .actionsEntete > a {
     flex: 1 1 auto;
+    min-height: var(--cible-tactile);
   }
 
   .kpiGrid {
@@ -512,13 +499,8 @@
   }
 
   .kpiGridAuto {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
     gap: 8px;
-  }
-
-  .kpiGridAuto > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
   }
 
   .kpiCard {
@@ -545,6 +527,12 @@
 
   .panneauEntete,
   .panneauCorps {
-    padding: 14px;
+    padding: var(--espace-3);
+  }
+
+  .panneauActions > *,
+  .barreFiltres button,
+  .groupeFiltre select {
+    min-height: var(--cible-tactile);
   }
 }

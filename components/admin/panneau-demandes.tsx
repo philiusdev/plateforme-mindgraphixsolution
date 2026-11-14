@@ -99,6 +99,8 @@ export function PanneauDemandes({
   openLeads = null,
   openTickets = null,
   chargement = false,
+  erreurDevis,
+  erreurTickets,
   recherche = "",
   archiveDevis = "actifs",
   archiveTickets = "actifs",
@@ -120,6 +122,8 @@ export function PanneauDemandes({
   vueInitiale = "tout",
   selectionRecherche = null,
   onEffacerSelectionRecherche,
+  onReessayerDevis,
+  onReessayerTickets,
 }: {
   role: NiveauAdministration;
   devis?: Lead[];
@@ -131,6 +135,8 @@ export function PanneauDemandes({
   openTickets?: number | null;
   /** Premiere lecture des deux files : aucune ne s'annonce encore. */
   chargement?: boolean;
+  erreurDevis?: string;
+  erreurTickets?: string;
   recherche?: string;
   archiveDevis?: FiltreArchive;
   archiveTickets?: FiltreArchive;
@@ -157,6 +163,8 @@ export function PanneauDemandes({
   vueInitiale?: "tout" | "demandes" | "tickets";
   selectionRecherche?: SelectionDemandesRecherche | null;
   onEffacerSelectionRecherche?: () => void;
+  onReessayerDevis: () => void;
+  onReessayerTickets: () => void;
 }) {
   const texte = recherche.trim().toLocaleLowerCase("fr-FR");
   const peutGererSupport = roleAutorisePermission(role, "support.manage");
@@ -171,6 +179,7 @@ export function PanneauDemandes({
   }
   const [rechercheEspaces, setRechercheEspaces] = useState("");
   const [pageEspaces, setPageEspaces] = useState(1);
+  const [tentativeEspaces, setTentativeEspaces] = useState(0);
   const [resultatEspaces, setResultatEspaces] = useState<{
     cle: string;
     page: PageEspacesSelection;
@@ -293,7 +302,7 @@ export function PanneauDemandes({
     })();
 
     return () => controleur.abort();
-  }, [cleEspaces, pageEspaces, rechercheEspaces]);
+  }, [cleEspaces, pageEspaces, rechercheEspaces, tentativeEspaces]);
 
   const espacesDestinataires = new Map<string, Pick<ClientTenant, "id" | "name">>();
   for (const espace of espaces) {
@@ -315,7 +324,7 @@ export function PanneauDemandes({
     confirmer({
       titre: `Supprimer la demande de ${devis.name} ?`,
       description: "La demande et son suivi seront définitivement supprimés. Archivez-la plutôt pour conserver une trace.",
-      libelleConfirmer: "Supprimer",
+      libelleConfirmer: `Supprimer la demande de ${devis.name}`,
       ton: "rouge",
       action: () => onSupprimerDevis(devis),
     });
@@ -325,7 +334,7 @@ export function PanneauDemandes({
     confirmer({
       titre: `Supprimer le ticket « ${ticket.subject} » ?`,
       description: "Le ticket et son suivi seront définitivement supprimés. Archivez-le plutôt pour conserver une trace.",
-      libelleConfirmer: "Supprimer",
+      libelleConfirmer: `Supprimer le ticket « ${ticket.subject} »`,
       ton: "rouge",
       action: () => onSupprimerTicket(ticket),
     });
@@ -433,7 +442,7 @@ export function PanneauDemandes({
         />
       </GrilleKpi>
       <BarreFiltres>
-        <div style={{ flex: "1 1 260px" }} data-champ-recherche="demandes">
+        <div style={{ flex: "1 1 var(--ui-card-min-width)", minWidth: 0 }} data-champ-recherche="demandes">
           <ChampRecherche
             valeur={recherche}
             onChange={(valeur) => onRecherche(bornerRecherche(valeur))}
@@ -513,7 +522,17 @@ export function PanneauDemandes({
                   }}
                 />
                 {erreurEspaces ? (
-                  <p className="notice error" role="alert">{erreurEspaces}</p>
+                  <div className="notice error" role="alert">
+                    <p>{erreurEspaces}</p>
+                    <Bouton
+                      variante="secondary"
+                      onClick={() => {
+                        setResultatEspaces(null);
+                        setTentativeEspaces((courante) => courante + 1);
+                      }}>
+                      Réessayer la lecture des espaces
+                    </Bouton>
+                  </div>
                 ) : espacesSelection ? (
                   <p className="muted" role="status">
                     {compter(espacesSelection.pagination.total, "espace actif", "espaces actifs")}
@@ -539,6 +558,14 @@ export function PanneauDemandes({
               </div>
             </>
           }>
+        {erreurDevis ? (
+          <div className="notice error" role="alert">
+            <p>{erreurDevis}</p>
+            <Bouton variante="secondary" desactive={busy || chargement} onClick={onReessayerDevis}>
+              Réessayer la lecture
+            </Bouton>
+          </div>
+        ) : null}
         {devisAffiches.map((devis) => (
           <div className="record" key={devis.id}>
             <div className="record-title">
@@ -644,7 +671,7 @@ export function PanneauDemandes({
           </div>
         ))}
 
-        {!chargement && !devisAffiches.length && (
+        {!chargement && !erreurDevis && !devisAffiches.length && (
           <EtatVide
             titre={
               devis.length
@@ -709,6 +736,14 @@ export function PanneauDemandes({
             </button>
           </>
         }>
+        {erreurTickets ? (
+          <div className="notice error" role="alert">
+            <p>{erreurTickets}</p>
+            <Bouton variante="secondary" desactive={busy || chargement} onClick={onReessayerTickets}>
+              Réessayer la lecture
+            </Bouton>
+          </div>
+        ) : null}
         <div className={styles.filtresBoite} aria-label="Filtres des tickets affichés">
           <label className={styles.champ}>
             <span>Archives</span>
@@ -890,7 +925,7 @@ export function PanneauDemandes({
           </div>
         ))}
 
-        {!chargement && !ticketsAffiches.length && (
+        {!chargement && !erreurTickets && !ticketsAffiches.length && (
           <EtatVide
             titre={
               tickets.length

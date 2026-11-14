@@ -4,24 +4,22 @@ import test from "node:test";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-test("la connexion exige le code e-mail puis le code personnel, sans demander un code e-mail aux actions courantes", async () => {
+test("la connexion utilise le lien magique puis le code personnel", async () => {
   const styles = await lire("../app/globals.css");
   assert.match(styles, /main\.auth-shell\s*\{[\s\S]*?width:\s*100vw;[\s\S]*?max-width:\s*none;[\s\S]*?margin-inline:\s*calc\(50% - 50vw\)/);
 
   const session = await lire("../app/api/admin/session/route.ts");
   assert.match(session, /security_phrase_required: true/);
   assert.match(session, /security_phrase_configured: codePersonnelConfigure/);
-  assert.match(session, /if \(demandeStepUp\)[\s\S]*?step_up_confirmed: true/);
-  assert.match(session, /sessionActuelle\.user\?\.email\?\.trim\(\)\.toLowerCase\(\) !== email/);
+  assert.doesNotMatch(session, /step_up|demandeStepUp|step_up_confirmed/);
   assert.match(session, /credential_version/);
+  assert.match(session, /verifyOtp\(\{ token_hash: tokenHash, type: "magiclink" \}\)/);
+  assert.doesNotMatch(session, /otpRequest|charge\.email|charge\.token\s|type: "email"/);
 
   const formulaire = await lire("../components/admin-login-form.tsx");
-  assert.match(formulaire, /security_phrase_required\?: boolean/);
-  assert.match(formulaire, /security_phrase_configured\?: boolean/);
-  assert.match(formulaire, /<AdminLoginSecurityForm/);
-  assert.match(formulaire, /setupRequired=\{codePersonnelAConfigurer\}/);
-  assert.match(formulaire, /auth-login-code-kicker">ÉTAPE 1 · E-MAIL/);
-  assert.match(formulaire, /variante="standard"[\s\S]*?legende="Code reçu par e-mail"/);
+  assert.match(formulaire, /auth-login-step--email-link/);
+  assert.match(formulaire, /Un lien sécurisé a été envoyé/);
+  assert.doesNotMatch(formulaire, /AdminLoginSecurityForm|CodeSegmente|Vérifier le code|token:/);
 
   const interfaceCode = await lire("../components/admin-login-security-form.tsx");
   const codeSegmente = await lire("../components/admin/code-segmente.tsx");
@@ -29,9 +27,15 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(codeSegmente, /<span className=\{styles\.cases\}>\{cases\}<\/span>/);
   assert.match(codeSegmente, /className=\{styles\.saisie\}/);
   assert.match(interfaceCode, /Cliquez dans les cases ci-dessus et tapez votre code/);
-  assert.match(interfaceCode, /Vérification e-mail confirmée\. Entrez votre code personnel pour continuer/);
+  assert.match(interfaceCode, /Lien de connexion confirmé\. Entrez votre code personnel pour continuer/);
   assert.doesNotMatch(interfaceCode, /code maître/);
-  assert.match(interfaceCode, /Votre code personnel est obligatoire après le code e-mail à chaque connexion/);
+  assert.match(interfaceCode, /Votre code personnel est obligatoire après le lien de connexion à chaque connexion/);
+
+  const lien = await lire("../supabase/templates/magic_link.html");
+  const confirmation = await lire("../supabase/templates/confirmation.html");
+  assert.match(lien, /\{\{ \.ConfirmationURL \}\}/);
+  assert.doesNotMatch(lien, /\{\{ \.Token \}\}|saisissez le code/i);
+  assert.doesNotMatch(confirmation, /\{\{ \.Token \}\}|saisissez le code/i);
 
   const callback = await lire("../app/connexion/termine/page.tsx");
   assert.match(callback, /security_phrase_required === true/);
@@ -41,6 +45,8 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
 
   const secondFacteur = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
   assert.match(secondFacteur, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
+  assert.match(secondFacteur, /const \{ data: session, error: erreurSession \} = await supabase\.auth\.getUser\(\)/);
+  assert.doesNotMatch(secondFacteur, /corps\.data\.purpose/);
   assert.match(secondFacteur, /\.eq\("admin_email", email\)/);
   assert.match(secondFacteur, /if \(!codePersonnelConfigure\)/);
   assert.match(secondFacteur, /confirmation !== phrase/);
@@ -55,7 +61,7 @@ test("la connexion exige le code e-mail puis le code personnel, sans demander un
   assert.match(secondFacteur, /reponseSucces\(email\)/);
 });
 
-test("le centre garde un fond noir pur et des accents orange adoucis", async () => {
+test("la console garde un accent orange et des jetons neutres accessibles", async () => {
   const styles = await lire("../components/admin/reauthentification.module.css");
   assert.doesNotMatch(styles, /#ff9a42/i);
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
@@ -63,11 +69,12 @@ test("le centre garde un fond noir pur et des accents orange adoucis", async () 
   const global = await lire("../app/globals.css");
   assert.match(global, /--primary:\s*#a85f3e/i);
   assert.match(global, /--primary-vif:\s*#945236/i);
+  assert.match(global, /--primary-texte:\s*#e3a181/i);
   assert.match(global, /--primary:\s*#87482f/i);
   assert.match(global, /--warning:\s*#d9a64e/i);
-  assert.match(global, /--fond:\s*#050505/i);
+  assert.match(global, /--fond:\s*#0b0c0e/i);
   assert.match(global, /--halo-page:\s*transparent/i);
-  assert.match(global, /--halo-page:\s*rgba\(135,\s*72,\s*47,/i);
+  assert.match(global, /\[data-theme="light"\][\s\S]*?--halo-page:\s*transparent/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
   assert.match(cockpit, /--hud-cyan:\s*#a85f3e/i);
@@ -85,11 +92,10 @@ test("le centre garde un fond noir pur et des accents orange adoucis", async () 
   assert.doesNotMatch(vues, /56,\s*189,\s*248/i);
 
   const editeur = await lire("../components/admin/editeur-code.module.css");
-  assert.match(editeur, /--primary:\s*#a85f3e/i);
-  assert.match(editeur, /--primary:\s*#87482f/i);
+  assert.doesNotMatch(editeur, /--(?:primary|surface|ink):\s*#/i);
+  assert.match(editeur, /background:\s*var\(--surface\)/);
   assert.match(cockpit, /--hud-cyan:\s*#ff7900/i);
   assert.match(cockpit, /security-matrix-fall/);
-  assert.match(cockpit, /security-circuit-flow/);
 
   const cases = await lire("../components/admin/code-segmente.module.css");
   assert.match(cases, /--terminal-orange:\s*#ff7900/);
@@ -111,19 +117,20 @@ test("le centre garde un fond noir pur et des accents orange adoucis", async () 
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security::before[\s\S]*?background:\s*radial-gradient/);
 });
 
-test("l’écran de connexion utilise le terminal Matrix orange sans changer son formulaire", async () => {
+test("l’écran de connexion conserve le formulaire sans animation en arrière-plan", async () => {
   const connexion = await lire("../app/connexion/page.tsx");
   const formulaire = await lire("../components/admin-login-form.tsx");
   const secondFacteur = await lire("../components/admin-login-security-form.tsx");
+  const styles = await lire("../app/cockpit-design.css");
   assert.match(connexion, /className="auth-shell auth-shell--security"/);
-  assert.match(connexion, /<SecurityMatrix\s*\/>/);
+  assert.doesNotMatch(connexion, /SecurityMatrix/);
   assert.match(connexion, /<AdminLoginForm\s*\/>/);
-  assert.match(formulaire, /afficherMatrice=\{false\}/);
-  assert.match(formulaire, /modeConnexion/);
-  assert.match(secondFacteur, /afficherMatrice\?: boolean/);
-  assert.match(secondFacteur, /afficherMatrice && <SecurityMatrix\s*\/>/);
+  assert.doesNotMatch(formulaire, /modeConnexion/);
+  assert.doesNotMatch(formulaire, /afficherMatrice/);
+  assert.doesNotMatch(secondFacteur, /SecurityMatrix|afficherMatrice/);
+  assert.match(styles, /main\.auth-shell\.auth-shell--security::after,[\s\S]*?display:\s*none;/);
   assert.match(secondFacteur, /MGS · CODE CONFIDENTIEL/);
-  assert.match(secondFacteur, /ÉTAPE 2 · AUTHENTIFICATEUR/);
+  assert.match(secondFacteur, /ÉTAPE 2 · CODE PERSONNEL/);
   assert.match(secondFacteur, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
   assert.match(secondFacteur, /"Code requis à chaque connexion · 3 erreurs verrouillent l’accès\."/);
   assert.match(secondFacteur, /const statutTerminal = modeConnexion\s+\?\s+phrase\.length === 8 \? "CODE PRÊT" : "EN ATTENTE"/);
@@ -133,28 +140,27 @@ test("l’écran de connexion utilise le terminal Matrix orange sans changer son
   assert.match(callback, /<AdminLoginSecurityForm[\s\S]*?modeConnexion/);
 });
 
-test("les étapes de connexion distinguent le code e-mail du terminal confidentiel", async () => {
+test("les étapes de connexion distinguent le lien magique du terminal confidentiel", async () => {
   const formulaire = await lire("../components/admin-login-form.tsx");
   const codePersonnel = await lire("../components/admin-login-security-form.tsx");
   const cockpit = await lire("../app/cockpit-design.css");
 
   assert.match(formulaire, /auth-login-step--email/);
-  assert.match(formulaire, /auth-login-step--email-code/);
-  assert.match(formulaire, /auth-login-code-count/);
+  assert.match(formulaire, /auth-login-step--email-link/);
   assert.match(formulaire, /auth-login-code-kicker">ÉTAPE 1 · E-MAIL/);
-  assert.match(formulaire, /variante="standard"[\s\S]*?legende="Code reçu par e-mail"/);
+  assert.doesNotMatch(formulaire, /auth-login-code-count|auth-login-code-field|one-time-code/);
   assert.doesNotMatch(formulaire, /variante="matrix"/);
   assert.match(formulaire, /auth-login-restart/);
   assert.match(codePersonnel, /auth-login-step--security/);
   assert.match(codePersonnel, /auth-login-terminal/);
-  assert.match(codePersonnel, /ÉTAPE 2 · AUTHENTIFICATEUR/);
+  assert.match(codePersonnel, /ÉTAPE 2 · CODE PERSONNEL/);
   assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
   assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}\s+legende="Confirmez votre code personnel"/);
 
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card::before,[\s\S]*?display: none;/);
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,[\s\S]*?background: transparent;[\s\S]*?box-shadow: none;/);
-  assert.match(cockpit, /\.auth-login-step--email-code\s*\{[\s\S]*?border-left:/);
-  assert.match(cockpit, /auth-login-code-field[\s\S]*?grid-column:\s*1\s*\/\s*-1/);
+  assert.match(cockpit, /\.auth-login-step--email-link\s*\{/);
+  assert.doesNotMatch(cockpit, /auth-login-code-field|auth-login-code-count|auth-login-step--email-code/);
   assert.match(cockpit, /auth-login-step--security \.auth-login-terminal/);
 });
 
@@ -212,19 +218,24 @@ test("le propriétaire évite le verrouillage permanent mais reste protégé par
   assert.match(reauth, /!proprietaire[\s\S]*etatApresEchec\.failed_attempts >= 3/);
 });
 
-test("un autre administrateur autorisé peut débloquer un compte verrouillé", async () => {
+test("un autre administrateur autorisé peut remplacer le code et débloquer le compte", async () => {
   const routeDeblocage = await lire("../app/api/admin/security-phrase/unlock/route.ts");
   assert.match(routeDeblocage, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
   assert.match(routeDeblocage, /exigerReauthentification\(request, autorisation\.email\)/);
   assert.match(routeDeblocage, /deverrouiller_compte_admin/);
   assert.match(routeDeblocage, /action: "compte_administrateur_deverrouille"/);
+  const routeReset = await lire("../app/api/admin/security-phrase/reset/route.ts");
+  assert.match(routeReset, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
+  assert.match(routeReset, /exigerCodePersonnel\(request, autorisation\.email\)/);
+  assert.match(routeReset, /deverrouiller_compte_admin/);
+  assert.match(routeReset, /phrase_securite_reinitialisee_par_administrateur/);
 
   const journal = await lire("../components/admin-journal.tsx");
   assert.match(journal, /compte_administrateur_verrouille: "Compte administrateur verrouillé"/);
   assert.match(journal, /compte_administrateur_deverrouille: "Compte administrateur déverrouillé"/);
 });
 
-test("les autres administrateurs reçoivent une alerte et peuvent débloquer le compte", async () => {
+test("les autres administrateurs reçoivent une alerte et peuvent restaurer le compte", async () => {
   const notifications = await lire("../app/api/admin/notifications/route.ts");
   assert.match(notifications, /admin_security_events/);
   assert.match(notifications, /category: "security"/);
@@ -234,8 +245,8 @@ test("les autres administrateurs reçoivent une alerte et peuvent débloquer le 
   const interfaceNotifications = await lire("../components/admin/centre-notifications.tsx");
   assert.match(interfaceNotifications, /"security"/);
   const registre = await lire("../components/admin-registre.tsx");
-  assert.match(registre, /\/api\/admin\/security-phrase\/unlock/);
-  assert.match(registre, /Débloquer/);
+  assert.match(registre, /\/api\/admin\/security-phrase\/reset/);
+  assert.match(registre, /Réinitialiser et débloquer/);
   assert.match(registre, /failed_attempts/);
 });
 

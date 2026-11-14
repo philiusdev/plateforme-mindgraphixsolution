@@ -4,10 +4,7 @@ import {
   CODE_PHRASE_SECURITE_A_CONFIGURER,
   CODE_PHRASE_SECURITE_INCORRECTE,
   CODE_PHRASE_SECURITE_REQUISE,
-  CODE_REAUTHENTIFICATION_REQUISE,
-  MESSAGE_REAUTHENTIFICATION_REQUISE,
 } from "./admin-step-up-partage.ts";
-import { reauthentificationRecente } from "./admin-step-up.ts";
 import {
   ADMIN_PROPRIETAIRE_EMAIL,
   phraseSecuriteValide,
@@ -24,52 +21,17 @@ import { journaliserAction } from "./admin-journal.ts";
 import { getAdminClient } from "./supabase-admin.ts";
 
 /**
- * Le refus commun des routes qui exigent une confirmation recente.
+ * Garde du code personnel : `null` si le code est valide, sinon le refus prêt
+ * à renvoyer.
  *
- * ---------------------------------------------------------------------------
- * POURQUOI UN SEUL POINT D'ECRITURE
- * ---------------------------------------------------------------------------
- * `reauthentificationRecente()` repond a une question binaire ; la route doit
- * ensuite construire un refus que le navigateur sait reconnaitre. Ce refus est
- * un contrat : statut `428`, code `AUTH_RECENTE_REQUISE`, aucun cache. Le
- * client s'en sert pour ouvrir la demande de code et rejouer la requete. Une
- * route qui recopierait ce JSON pourrait oublier le code ou le `no-store`, et
- * le parcours echouerait silencieusement — l'administrateur verrait « action
- * non effectuee » sans savoir qu'un code suffisait.
- *
- * Le module est volontairement separe de `admin-step-up.ts` : la signature du
- * cookie et sa verification restent pures, importables par les tests Node, alors
- * que ce fichier depend de `next/server`.
- */
-
-/** Refus `428 Precondition Required` qui declenche la confirmation cote client. */
-export function reponseReauthentificationRequise(): NextResponse {
-  return NextResponse.json(
-    {
-      error: MESSAGE_REAUTHENTIFICATION_REQUISE,
-      code: CODE_REAUTHENTIFICATION_REQUISE,
-    },
-    { status: 428, headers: { "cache-control": "no-store, private" } },
-  );
-}
-
-/**
- * Garde de reauthentification : `null` si le cookie est valide, sinon la
- * reponse prete a renvoyer.
- *
- * L'appel se place APRES `requirePlatformPermission`, jamais avant : le refus
+ * L'appel se place APRÈS `requirePlatformPermission`, jamais avant : le refus
  * doit dire « confirme ton identite » a quelqu'un dont la session est deja
  * reconnue, et un visiteur sans session doit continuer a recevoir `401`.
  */
 async function exigerCodeSecurite(
   request: Request,
   email: string,
-  confirmationEmailRequise: boolean,
 ): Promise<NextResponse | null> {
-  if (confirmationEmailRequise && !reauthentificationRecente(request, email)) {
-    return reponseReauthentificationRequise();
-  }
-
   let admin: ReturnType<typeof getAdminClient>;
   try {
     admin = getAdminClient();
@@ -86,8 +48,7 @@ async function exigerCodeSecurite(
     admin
       .from("admin_security_phrases")
       .select("admin_email,salt,phrase_hash,credential_version")
-      .eq("admin_email", adresse)
-      .maybeSingle(),
+      .eq("admin_email", adresse),
     admin
       .from("admin_security_attempts")
       .select("locked_until,locked_at")
@@ -101,7 +62,8 @@ async function exigerCodeSecurite(
       { status: 503, headers: { "cache-control": "no-store, private" } },
     );
   }
-  const codePersonnel = codes?.credential_version === 2 ? codes : null;
+  const codesValides = (codes ?? []).filter((code) => code.credential_version === 2);
+  const codePersonnel = codesValides.find((code) => code.admin_email === adresse);
   if (!codePersonnel) {
     return NextResponse.json(
       { error: "Choisissez votre code de sécurité personnel de 8 caractères pour continuer.", code: CODE_PHRASE_SECURITE_A_CONFIGURER },
@@ -124,19 +86,16 @@ async function exigerCodeSecurite(
   const phraseEncodee = request.headers.get("x-admin-security-phrase")?.trim() ?? "";
   if (!phraseEncodee) {
     return NextResponse.json(
-      {
-        error: confirmationEmailRequise
-          ? "Saisissez votre code personnel (8 caractères)."
-          : "Saisissez votre code personnel (8 caractères).",
-        code: CODE_PHRASE_SECURITE_REQUISE,
-      },
+      { error: "Saisissez votre code personnel (8 caractères).", code: CODE_PHRASE_SECURITE_REQUISE },
       { status: 428, headers: { "cache-control": "no-store, private" } },
     );
   }
 
-  const limite = await consommerLimiteConnexion("verification", request, adresse);
-  if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
-  if (limite === "limitee") return reponseLimiteConnexion();
+  if (proprietaire) {
+    const limite = await consommerLimiteConnexion("verification", request, adresse);
+    if (limite === "indisponible") return reponseLimiteConnexionIndisponible();
+    if (limite === "limitee") return reponseLimiteConnexion();
+  }
 
   let phrase: string;
   try {
@@ -180,10 +139,9 @@ async function exigerCodeSecurite(
       );
     }
     if (
-      !proprietaire &&
-      (typeof verrouCree === "string" ||
+      (!proprietaire && (typeof verrouCree === "string" ||
         etatApresEchec.locked_at ||
-        etatApresEchec.failed_attempts >= 3)
+        etatApresEchec.failed_attempts >= 3))
     ) {
       await journaliserAction(admin, adresse, {
         action: "compte_administrateur_verrouille",
@@ -220,16 +178,19 @@ async function exigerCodeSecurite(
       { status: 423, headers: { "cache-control": "no-store, private" } },
     );
   }
-  await reinitialiserLimiteConnexion("verification", adresse);
+  if (proprietaire) await reinitialiserLimiteConnexion("verification", adresse);
   return null;
 }
 
 /** Une action courante exige le code de sécurité, sans renvoyer un code e-mail. */
 export function exigerCodePersonnel(request: Request, email: string): Promise<NextResponse | null> {
-  return exigerCodeSecurite(request, email, false);
+  return exigerCodeSecurite(request, email);
 }
 
-/** Une action critique exige le code e-mail récent puis le code de sécurité. */
+/**
+ * Garde historique conservée pour les routes existantes : les actions qu'elle
+ * protégeait exigent maintenant le même code personnel que toutes les autres.
+ */
 export function exigerReauthentification(request: Request, email: string): Promise<NextResponse | null> {
-  return exigerCodeSecurite(request, email, true);
+  return exigerCodeSecurite(request, email);
 }

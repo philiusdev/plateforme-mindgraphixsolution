@@ -4,18 +4,15 @@ import { useState } from "react";
 
 import styles from "./admin/reauthentification.module.css";
 import { CodeSegmente } from "./admin/code-segmente";
-import { SecurityMatrix } from "./admin/security-matrix";
 import { Bouton, ChargementConsole } from "@/components/ui";
 
 export function AdminLoginSecurityForm({
   onSuccess,
   setupRequired = false,
-  afficherMatrice = true,
   modeConnexion = false,
 }: {
   onSuccess: () => void;
   setupRequired?: boolean;
-  afficherMatrice?: boolean;
   modeConnexion?: boolean;
 }) {
   const [phrase, setPhrase] = useState("");
@@ -67,8 +64,8 @@ export function AdminLoginSecurityForm({
       ? "Choisissez et confirmez un code de 8 caractères."
       : "Code requis à chaque connexion · 3 erreurs verrouillent l’accès."
     : setupRequired
-      ? "Choisissez un code personnel de 8 caractères et confirmez-le. Il sera demandé après le code e-mail à chaque connexion."
-      : "Votre code personnel est obligatoire après le code e-mail à chaque connexion. Après 3 erreurs, le compte est verrouillé jusqu’au déblocage par un autre administrateur.";
+      ? "Choisissez un code personnel de 8 caractères et confirmez-le. Il sera demandé après le lien de connexion à chaque connexion."
+      : "Votre code personnel est obligatoire après le lien de connexion à chaque connexion. Après 3 erreurs, le compte est verrouillé jusqu’au déblocage par un autre administrateur.";
   const libelleAction = modeConnexion
     ? setupRequired ? "Enregistrer et continuer" : "Continuer"
     : setupRequired ? "Créer mon code et ouvrir MGS Center" : "Vérifier le code et ouvrir MGS Center";
@@ -76,7 +73,6 @@ export function AdminLoginSecurityForm({
   if (occupe) {
     return (
       <div className="auth-security-form">
-        {afficherMatrice && <SecurityMatrix />}
         <ChargementConsole
           variante="compact"
           titre={setupRequired ? "Enregistrement de votre code" : "Vérification de votre accès"}
@@ -96,10 +92,9 @@ export function AdminLoginSecurityForm({
     <form
       className={`stack auth-security-form${modeConnexion ? " auth-login-step auth-login-step--security" : ""}`}
       onSubmit={verifier}>
-      {afficherMatrice && <SecurityMatrix />}
       {!modeConnexion && (
         <p className={styles.instruction}>
-          Vérification e-mail confirmée. Entrez votre code personnel pour continuer.
+          Lien de connexion confirmé. Entrez votre code personnel pour continuer.
         </p>
       )}
       {modeConnexion && (
@@ -111,8 +106,8 @@ export function AdminLoginSecurityForm({
             </svg>
           </span>
           <span className="auth-login-header-copy">
-            <span className="auth-login-code-kicker">ÉTAPE 2 · AUTHENTIFICATEUR</span>
-            <strong className="auth-login-step-title">Code confidentiel</strong>
+            <span className="auth-login-code-kicker">ÉTAPE 2 · CODE PERSONNEL</span>
+            <strong className="auth-login-step-title">Code personnel</strong>
           </span>
           <span className="auth-login-step-progress" aria-label="Étape 2 sur 2">
             <i />

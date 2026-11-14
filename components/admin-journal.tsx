@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import {
   Badge,
+  Bouton,
   Drawer,
   EtatVide,
   Pagination,
@@ -815,17 +816,17 @@ export function AdminJournal() {
           }}>
           Effacer
         </button>
-        <button
+        <Bouton
+          variante="ghost"
           type="button"
-          className="ui-bouton-fantome"
-          disabled={chargement}
+          chargement={chargement}
           onClick={() => {
             setErreurLecture(null);
             setReponse(null);
             setTentative((courante) => courante + 1);
           }}>
           {chargement ? "Actualisation…" : "Actualiser"}
-        </button>
+        </Bouton>
       </form>
       </PanneauConsole>
 

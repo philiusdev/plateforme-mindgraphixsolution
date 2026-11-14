@@ -1,32 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import dynamic from "next/dynamic";
 
-import { Badge, Bouton, Drawer } from "@/components/ui";
-import { calculerRotationJeton } from "@/lib/provider-token-rotation";
+import { Badge, Bouton, ChargementConsole, Drawer } from "@/components/ui";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
-import type { AdaptateurSource, EntreeSource } from "./edition-sources";
+import { EditeurSource, type AdaptateurSource, type EntreeSource } from "./edition-sources";
 import { ExplorateurDepotGitHub, HistoriqueDeploiementsVercel, type ProjetVercel } from "./inventaire-fournisseurs";
 import { fetchAvecReauthentification } from "./reauthentification";
 import styles from "./comptes-fournisseurs.module.css";
 
-const EditeurSource = dynamic(
-  () => import("./edition-sources").then((module) => module.EditeurSource),
-  { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
-);
-
 /**
  * Comptes GitHub et Vercel personnels, leurs depots et les projets locaux.
  *
- * Trois origines coexistent dans le Centre et ne doivent jamais se confondre :
- * la plateforme MGS (filet bleu, voir l'inventaire), le compte de
- * l'administrateur connecte (vert), les comptes que d'autres administrateurs
- * partagent (violet) ; un dossier local disponible sur ce poste est signale en
- * orange. Les jetons ne transitent que du formulaire vers le serveur : aucune
- * reponse ne les renvoie.
+ * Les libelles distinguent les origines de compte sans dependre de la couleur :
+ * plateforme MGS, compte personnel, compte partage ou dossier local. Les jetons
+ * ne transitent que du formulaire vers le serveur : aucune reponse ne les renvoie.
  */
 
 type Fournisseur = "github" | "vercel";
@@ -42,7 +32,6 @@ type Compte = {
   token_apercu: string;
   shared: boolean;
   connected_at: string;
-  verified_at: string | null;
   mine: boolean;
   unique: boolean;
   desactive: boolean;
@@ -123,24 +112,6 @@ function dateCourte(valeur: string | null): string {
     : "—";
 }
 
-function ResumeRotationJeton({ verifieLe }: { verifieLe: string | null }) {
-  const rotation = calculerRotationJeton(verifieLe);
-  if (rotation.statut === "inconnue") {
-    return <><Badge>Inconnue</Badge> Remplacez le jeton pour démarrer le suivi.</>;
-  }
-  if (rotation.statut === "expiree") {
-    if (rotation.joursRestants === 0) {
-      return <><Badge ton="rouge">À renouveler</Badge> Échéance aujourd’hui.</>;
-    }
-    const jours = Math.abs(rotation.joursRestants);
-    return <><Badge ton="rouge">À renouveler</Badge> Échue depuis {compter(jours, "jour", "jours")}.</>;
-  }
-  if (rotation.statut === "bientot") {
-    return <><Badge ton="orange">Bientôt</Badge> À renouveler avant le {dateCourte(rotation.echeance)}.</>;
-  }
-  return <>Échéance le {dateCourte(rotation.echeance)} ({compter(rotation.joursRestants, "jour", "jours")} restants).</>;
-}
-
 function libelleOrigine(compte: Compte): string {
   if (compte.unique) return `Compte unique de la plateforme (${compte.admin_email})`;
   return compte.mine ? "Mon compte" : `Partagé par ${compte.admin_email}`;
@@ -156,7 +127,7 @@ function BadgeOrigine({ compte }: { compte: Compte }) {
 
 /**
  * Reglage du proprietaire : comptes individuels, ou un compte GitHub et un
- * compte Vercel uniques pour toutes les publications et tous les deploiements.
+ * compte Vercel uniques pour toutes les operations sur les sites.
  */
 function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChange: () => void }) {
   const [mode, setMode] = useState(etat.mode.mode);
@@ -175,7 +146,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
   async function enregistrer(event: FormEvent) {
     event.preventDefault();
     const avertissement = mode === "unique"
-      ? "Activer le compte unique désactive les comptes GitHub et Vercel personnels de tous les autres administrateurs. Continuer ?"
+      ? "Activer le compte unique désactive les comptes personnels des autres administrateurs et l’utilise pour les opérations sur tous les sites existants et futurs. Vérifiez ses accès aux dépôts et projets déjà liés. Continuer ?"
       : "Revenir aux comptes individuels réactive les comptes personnels de chaque administrateur. Continuer ?";
     if (!window.confirm(avertissement)) return;
     setOccupe(true);
@@ -199,7 +170,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
       <p>
         <strong>{etat.mode.mode === "unique" ? "Compte unique activé." : "Comptes individuels."}</strong>{" "}
         {etat.mode.mode === "unique"
-          ? `Toutes les publications passent par GitHub ${nomCompte(etat.mode.compte_github_id, "github")} et Vercel ${nomCompte(etat.mode.compte_vercel_id, "vercel")}. Les comptes personnels des administrateurs sont désactivés ; les sites déjà hébergés chez eux restent gérables.`
+          ? `Toutes les opérations sur les sites passent par GitHub ${nomCompte(etat.mode.compte_github_id, "github")} et Vercel ${nomCompte(etat.mode.compte_vercel_id, "vercel")}. Les comptes personnels des administrateurs sont désactivés. Un site non accessible au compte central affichera une erreur et ne basculera pas vers un compte individuel.`
           : "Chaque administrateur publie et déploie sur ses propres comptes connectés, ou sur ceux de la plateforme."}
       </p>
       {etat.peut_gerer_mode && (
@@ -210,7 +181,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
           </label>
           <label className={styles.caseACocher}>
             <input type="radio" name="mode-publication" checked={mode === "unique"} onChange={() => setMode("unique")} />
-            Un compte GitHub et Vercel unique pour tous les déploiements et publications
+            Un compte GitHub et Vercel unique pour tous les sites et opérations
           </label>
           {mode === "unique" && (
             <div className={styles.choixUniques}>
@@ -261,6 +232,12 @@ function CarteCompte({
   const [formulaire, setFormulaire] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+
+  function basculerFormulaire() {
+    const ouvrir = !formulaire;
+    if (ouvrir) setPartage(compte?.shared ?? true);
+    setFormulaire(ouvrir);
+  }
 
   async function connecter(event: FormEvent) {
     event.preventDefault();
@@ -336,7 +313,6 @@ function CarteCompte({
           )}
           <div><dt>Jeton</dt><dd><code>{compte.token_apercu}</code> · chiffré côté serveur</dd></div>
           <div><dt>Connecté le</dt><dd>{dateCourte(compte.connected_at)}</dd></div>
-          <div><dt>Rotation du jeton</dt><dd><ResumeRotationJeton verifieLe={compte.verified_at} /></dd></div>
           <div><dt>Partage</dt><dd>{compte.shared ? "Visible et modifiable par les administrateurs autorisés" : "Privé"}</dd></div>
           {compte.sites_lies ? <div><dt>Sites hébergés</dt><dd>{compte.sites_lies}</dd></div> : null}
         </dl>
@@ -366,13 +342,14 @@ function CarteCompte({
               </button>
             </>
           )}
-          <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => setFormulaire((valeur) => !valeur)}>
+          <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={basculerFormulaire}>
             {formulaire ? "Annuler" : compte ? "Remplacer le jeton" : `Connecter ${NOM_FOURNISSEUR[provider]}`}
           </button>
         </div>
       )}
       {peutConnecter && formulaire && (
         <form className={styles.formulaire} onSubmit={(event) => void connecter(event)}>
+          {compte && <small className="muted">Lors du remplacement, le réglage de partage actuel est conservé.</small>}
           <a
             className={styles.lienJeton}
             href={provider === "github"
@@ -418,6 +395,134 @@ function CarteCompte({
         </form>
       )}
     </article>
+  );
+}
+
+export function ParametresComptesPersonnels({
+  afficherGithub,
+  afficherVercel,
+}: {
+  afficherGithub: boolean;
+  afficherVercel: boolean;
+}) {
+  const [etat, setEtat] = useState<EtatComptes | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+
+  function recharger() {
+    setEtat(null);
+    setErreur(null);
+    setRevision((valeur) => valeur + 1);
+  }
+
+  useEffect(() => {
+    let actif = true;
+    void lire<EtatComptes>("/api/admin/development/comptes", "Les comptes personnels sont indisponibles.")
+      .then((resultat) => {
+        if (!actif) return;
+        setEtat(resultat);
+      })
+      .catch((cause: unknown) => {
+        if (actif) setErreur(cause instanceof Error ? cause.message : "Les comptes personnels sont indisponibles.");
+      });
+    return () => {
+      actif = false;
+    };
+  }, [revision]);
+
+  const fournisseurs = (["github", "vercel"] as const).filter((provider) =>
+    provider === "github" ? afficherGithub : afficherVercel,
+  );
+  const resumeConnexions = !etat
+    ? erreur ? "Connexions indisponibles" : "Chargement des connexions…"
+    : fournisseurs.map((provider) => {
+      const compte = etat.comptes.find((entree) => entree.mine && entree.provider === provider);
+      return `${NOM_FOURNISSEUR[provider]} : ${compte ? `@${compte.account_login}` : "non connecté"}`;
+    }).join(" · ");
+
+  return (
+    <details className={styles.configurationDetails}>
+      <summary>
+        <span>
+          <strong>Connexions et paramètres</strong>
+          <small>{resumeConnexions}</small>
+        </span>
+        <span className={styles.configurationAction}>Gérer les comptes</span>
+      </summary>
+      <PanneauConsole
+        titre="Connexions personnelles"
+        description="Reliez vos propres comptes GitHub et Vercel. Les jetons restent chiffrés côté serveur et ne sont jamais réaffichés."
+        actions={
+          <button type="button" className="ui-bouton-fantome" onClick={recharger}>
+            Actualiser
+          </button>
+        }>
+        {erreur && <p className="notice warning" role="alert">{erreur}</p>}
+        {!etat && !erreur && (
+          <ChargementConsole variante="ligne" titre="Chargement des connexions personnelles" />
+        )}
+        {etat && (
+          <div className={styles.cartes}>
+            {fournisseurs.map((provider) => (
+              <CarteCompte
+                key={provider}
+                provider={provider}
+                etat={etat}
+                compte={etat.comptes.find((compte) => compte.mine && compte.provider === provider)}
+                onChange={recharger}
+              />
+            ))}
+            {fournisseurs.length === 0 && (
+              <p className="muted">Votre rôle ne permet pas de gérer les connexions GitHub ou Vercel.</p>
+            )}
+          </div>
+        )}
+      </PanneauConsole>
+    </details>
+  );
+}
+
+export function ConfigurationPublication() {
+  const [etat, setEtat] = useState<EtatComptes | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+
+  function recharger() {
+    setEtat(null);
+    setErreur(null);
+    setRevision((valeur) => valeur + 1);
+  }
+
+  useEffect(() => {
+    let actif = true;
+    void lire<EtatComptes>("/api/admin/development/comptes", "La configuration des comptes est indisponible.")
+      .then((resultat) => {
+        if (!actif) return;
+        setEtat(resultat);
+      })
+      .catch((cause: unknown) => {
+        if (actif) setErreur(cause instanceof Error ? cause.message : "La configuration des comptes est indisponible.");
+      });
+    return () => {
+      actif = false;
+    };
+  }, [revision]);
+
+  return (
+    <PanneauConsole
+      titre="Publication et déploiement"
+      description="Choisissez les comptes qui publieront les projets de la plateforme. Ce réglage global est réservé aux responsables de la plateforme."
+      actions={
+        <button type="button" className="ui-bouton-fantome" onClick={recharger}>
+          Actualiser
+        </button>
+      }>
+      {erreur && <p className="notice error" role="alert">{erreur}</p>}
+      {!etat && !erreur && (
+        <ChargementConsole variante="ligne" titre="Chargement des paramètres de publication" />
+      )}
+      {etat && <ReglageModePublication key={JSON.stringify(etat.mode)} etat={etat} onChange={recharger} />}
+    </PanneauConsole>
   );
 }
 
@@ -672,13 +777,38 @@ function RessourcesCompte({
           {compte.provider === "github" ? compter(depots.length, "dépôt chargé", "dépôts chargés") : compter(projets.length, "projet chargé", "projets chargés")}
         </span>
       </div>
-      {erreur && <p className="notice warning" role="status">{erreur}</p>}
-      {chargement && <p className="notice" role="status">Lecture du compte {NOM_FOURNISSEUR[compte.provider]}…</p>}
+      {erreur && (
+        <div className="notice warning" role="alert">
+          <p>{erreur}</p>
+          {depots.length > 0 || projets.length > 0
+            ? <p>Les dernières ressources chargées restent affichées.</p>
+            : null}
+          <Bouton
+            variante="secondary"
+            chargement={chargement}
+            onClick={() => void charger(suite)}>
+            {chargement ? "Nouvelle tentative…" : "Réessayer les ressources"}
+          </Bouton>
+        </div>
+      )}
+      {chargement && (
+        <ChargementConsole
+          variante="ligne"
+          titre={`Lecture du compte ${NOM_FOURNISSEUR[compte.provider]}`}
+        />
+      )}
       {compte.provider === "github" && depots.length > 0 && (
         <div className="table-wrap">
           <table>
+            <caption className="visually-hidden">Dépôts GitHub disponibles pour ce compte</caption>
             <thead>
-              <tr><th>Dépôt</th><th>Accès</th><th>Branche</th><th>Dernière activité</th><th>Actions</th></tr>
+              <tr>
+                <th scope="col">Dépôt</th>
+                <th scope="col">Accès</th>
+                <th scope="col">Branche</th>
+                <th scope="col">Dernière activité</th>
+                <th scope="col">Actions</th>
+              </tr>
             </thead>
             <tbody>
               {depots.filter((depot) => depot.full_name.toLowerCase().includes(terme)).map((depot) => {
@@ -722,8 +852,15 @@ function RessourcesCompte({
       {compte.provider === "vercel" && projets.length > 0 && (
         <div className="table-wrap">
           <table>
+            <caption className="visually-hidden">Projets Vercel disponibles pour ce compte</caption>
             <thead>
-              <tr><th>Projet</th><th>Framework</th><th>Dépôt lié</th><th>Mise à jour</th><th>Actions</th></tr>
+              <tr>
+                <th scope="col">Projet</th>
+                <th scope="col">Framework</th>
+                <th scope="col">Dépôt lié</th>
+                <th scope="col">Mise à jour</th>
+                <th scope="col">Actions</th>
+              </tr>
             </thead>
             <tbody>
               {projets.filter((projet) => `${projet.name} ${projet.github_repository ?? ""}`.toLowerCase().includes(terme)).map((projet) => (
@@ -747,10 +884,20 @@ function RessourcesCompte({
         </div>
       )}
       {!chargement && !erreur && depots.length === 0 && projets.length === 0 && (
-        <p className="muted">Aucune ressource accessible avec ce compte.</p>
+        <p className="muted">
+          {compte.provider === "github"
+            ? suite !== null
+              ? "Aucun dépôt lié sur cette page. Chargez la suite pour rechercher les dépôts associés."
+              : "Aucun dépôt de ce compte n’est associé à un site. Ouvrez le site concerné, puis choisissez « Ajouter un dépôt » dans son éditeur de code."
+            : "Aucun projet Vercel accessible avec ce compte."}
+        </p>
       )}
+      {!chargement && !erreur && compte.provider === "github" && depots.length > 0 &&
+        depots.filter((depot) => depot.full_name.toLowerCase().includes(terme)).length === 0 && (
+          <p className="muted">Aucun dépôt lié ne correspond à ce filtre.</p>
+        )}
       {suite !== null && (
-        <Bouton variante="secondary" desactive={chargement} onClick={() => void charger(suite)}>
+        <Bouton variante="secondary" chargement={chargement} onClick={() => void charger(suite)}>
           {chargement ? "Chargement…" : "Charger la suite"}
         </Bouton>
       )}
@@ -803,10 +950,17 @@ export function ComptesFournisseurs({
   const [etat, setEtat] = useState<EtatComptes | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [chargement, setChargement] = useState(true);
   const [compteChoisi, setCompteChoisi] = useState<string | null>(null);
   const [local, setLocal] = useState<EtatLocal | null>(null);
   const [projetLocal, setProjetLocal] = useState<string | null>(null);
   const [emplacementEditeurLocal, setEmplacementEditeurLocal] = useState<"comptes" | "projets-locaux">("projets-locaux");
+
+  function recharger() {
+    setErreur(null);
+    setChargement(true);
+    setRevision((value) => value + 1);
+  }
 
   useEffect(() => {
     let actif = true;
@@ -818,6 +972,9 @@ export function ComptesFournisseurs({
       })
       .catch((cause: unknown) => {
         if (actif) setErreur(cause instanceof Error ? cause.message : "Les comptes personnels sont indisponibles.");
+      })
+      .finally(() => {
+        if (actif) setChargement(false);
       });
     void fetch("/api/admin/development/local", { cache: "no-store" })
       .then(async (response) => {
@@ -844,15 +1001,6 @@ export function ComptesFournisseurs({
     fournisseurs.includes(compte.provider) && !compte.desactive,
   );
   const compteActif = comptesVisibles.find((compte) => compte.id === compteChoisi) ?? comptesVisibles[0] ?? null;
-  const comptesPersonnels = fournisseurs.map((provider) => ({
-    provider,
-    compte: etat?.comptes.find((compte) => compte.mine && compte.provider === provider),
-  }));
-  const resumeConnexions = !etat
-    ? erreur ? "Connexions indisponibles" : "Chargement des connexions…"
-    : comptesPersonnels.map(({ provider, compte }) =>
-      `${NOM_FOURNISSEUR[provider]} : ${compte ? `@${compte.account_login}` : "non connecté"}`,
-    ).join(" · ");
   const projetsLocaux = local?.active ? local.projets : [];
   // Memorise : un nouvel adaptateur a chaque rendu relancerait la lecture du
   // dossier en boucle dans l'editeur.
@@ -864,45 +1012,27 @@ export function ComptesFournisseurs({
 
   return (
     <section className={styles.comptes} aria-label="Comptes personnels des administrateurs">
-      <details className={styles.configurationDetails}>
-        <summary>
-          <span>
-            <strong>Connexions et paramètres</strong>
-            <small>{resumeConnexions}</small>
-          </span>
-          <span className={styles.configurationAction}>Gérer les comptes</span>
-        </summary>
-        <PanneauConsole
-          id="mes-comptes"
-          titre="Mes comptes GitHub et Vercel"
-          description="Chaque administrateur relie ses propres comptes. Les jetons sont vérifiés, chiffrés et gardés côté serveur ; seul un aperçu reste visible."
-          actions={
-            <button type="button" className="ui-bouton-fantome" onClick={() => setRevision((valeur) => valeur + 1)}>
-              Actualiser
-            </button>
-          }>
-          {erreur && <p className="notice warning" role="status">{erreur}</p>}
-          {etat && <ReglageModePublication key={JSON.stringify(etat.mode)} etat={etat} onChange={() => setRevision((valeur) => valeur + 1)} />}
-          {etat && (
-            <div className={styles.cartes}>
-              {fournisseurs.map((provider) => (
-                <CarteCompte
-                  key={provider}
-                  provider={provider}
-                  etat={etat}
-                  compte={etat.comptes.find((compte) => compte.mine && compte.provider === provider)}
-                  onChange={() => setRevision((valeur) => valeur + 1)}
-                />
-              ))}
-            </div>
-          )}
-        </PanneauConsole>
-      </details>
-
       <PanneauConsole
         id="depots-administrateurs"
         titre="Dépôts et projets des administrateurs"
-        description="Vos ressources personnelles et celles que d’autres administrateurs partagent. Les modifications partent sur une branche de collaboration, jamais sur la branche par défaut.">
+        description="Vos ressources personnelles et celles que d’autres administrateurs partagent. Les modifications partent sur une branche de collaboration, jamais sur la branche par défaut."
+        actions={
+          <Bouton variante="ghost" type="button" desactive={chargement} onClick={recharger}>
+            {chargement ? "Actualisation…" : "Actualiser"}
+          </Bouton>
+        }>
+        {erreur && (
+          <div className="notice error" role="alert">
+            <p>{erreur}</p>
+            {etat ? <p>Les dernières ressources chargées restent affichées.</p> : null}
+            <Bouton variante="secondary" type="button" desactive={chargement} onClick={recharger}>
+              Réessayer les ressources
+            </Bouton>
+          </div>
+        )}
+        {chargement && !etat ? (
+          <ChargementConsole variante="ligne" titre="Chargement des comptes et projets" />
+        ) : null}
         <ul className={styles.legende} aria-label="Légende des origines">
           <li><span className={styles.pastillePlateforme} aria-hidden="true" />Plateforme MGS</li>
           <li><span className={styles.pastilleMoi} aria-hidden="true" />Mon compte</li>
@@ -914,13 +1044,12 @@ export function ComptesFournisseurs({
           <p className="muted">Aucun compte personnel connecté ou partagé pour le moment.</p>
         )}
         {comptesVisibles.length > 0 && (
-          <div className={styles.selecteur} role="tablist" aria-label="Comptes">
+          <div className={styles.selecteur} role="group" aria-label="Comptes">
             {comptesVisibles.map((compte) => (
               <button
                 key={compte.id}
                 type="button"
-                role="tab"
-                aria-selected={compteActif?.id === compte.id}
+                aria-pressed={compteActif?.id === compte.id}
                 className={`${styles.ongletCompte} ${compte.unique ? styles.ongletUnique : compte.mine ? styles.ongletMoi : styles.ongletPartage} ${compteActif?.id === compte.id ? styles.ongletActif : ""}`}
                 onClick={() => setCompteChoisi(compte.id)}>
                 {NOM_FOURNISSEUR[compte.provider]} · @{compte.team_slug ?? compte.account_login}
@@ -964,8 +1093,15 @@ export function ComptesFournisseurs({
               <p className="muted">Racine : <code>{local.racine}</code></p>
               <div className="table-wrap">
                 <table>
+                  <caption className="visually-hidden">Projets locaux détectés sur ce poste</caption>
                   <thead>
-                    <tr><th>Projet</th><th>Branche</th><th>Dépôt d’origine</th><th>Fichiers modifiés</th><th>Actions</th></tr>
+                    <tr>
+                      <th scope="col">Projet</th>
+                      <th scope="col">Branche</th>
+                      <th scope="col">Dépôt d’origine</th>
+                      <th scope="col">Fichiers modifiés</th>
+                      <th scope="col">Actions</th>
+                    </tr>
                   </thead>
                   <tbody>
                     {local.projets.map((projet) => (

@@ -289,7 +289,8 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
           <Bouton
             variante="secondary"
             type="button"
-            disabled={chargement || ecriture}
+            chargement={chargement}
+            disabled={ecriture}
             onClick={() => void relire()}
           >
             {chargement ? "Actualisation…" : "Actualiser"}
@@ -433,7 +434,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             </fieldset>
           </div>
           <div className="actions">
-            <Bouton type="submit" disabled={ecriture}>{ecriture ? "Enregistrement…" : "Enregistrer le forfait"}</Bouton>
+            <Bouton type="submit" chargement={ecriture}>{ecriture ? "Enregistrement…" : "Enregistrer le forfait"}</Bouton>
             <Bouton variante="text" type="button" disabled={ecriture} onClick={() => setFormulaire(null)}>
               Annuler
             </Bouton>

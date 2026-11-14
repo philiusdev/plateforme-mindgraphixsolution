@@ -173,13 +173,13 @@ export function tonDeploiement(status: string): Ton {
 export function tonSupabase(etat: SupabaseEtat | null | undefined, erreur: string | null): Ton {
   if (erreur) return "rouge";
   if (!etat) return "neutre";
-  if (etat.error) return "orange";
-  return etat.configured ? "vert" : "neutre";
+  if (!etat.configured) return "neutre";
+  return etat.error ? "orange" : "vert";
 }
 
 export function libelleSupabase(etat: SupabaseEtat | null | undefined, erreur: string | null): string {
   if (erreur) return "Indisponible";
   if (!etat) return "Inconnu";
-  if (etat.error) return "Partiel";
-  return etat.configured ? "Connecté" : "Non configuré";
+  if (!etat.configured) return "Non configuré";
+  return etat.error ? "Partiel" : "Connecté";
 }

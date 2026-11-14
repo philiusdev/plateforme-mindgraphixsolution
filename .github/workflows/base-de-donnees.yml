@@ -30,6 +30,11 @@ on:
         required: true
         type: boolean
         default: false
+      reparer_migration_site_suspension:
+        description: "Réparer l’entrée 202611130001 si elle est enregistrée alors que son schéma manque."
+        required: true
+        type: boolean
+        default: false
       configurer_smtp_production:
         description: "J’autorise le changement SMTP de production et les tests d’envoi associés."
         required: true
@@ -93,10 +98,15 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          REPARER_MIGRATION_SITE_SUSPENSION: ${{ inputs.reparer_migration_site_suspension }}
         run: |
           set -euo pipefail
 
           supabase link --project-ref "$PROJECT_REF" --password "$DB_PASSWORD"
+          supabase migration list --linked
+          if [ "$REPARER_MIGRATION_SITE_SUSPENSION" = "true" ]; then
+            supabase migration repair 202611130001 --status reverted --linked --yes
+          fi
 
           # On applique toujours, sans decider au prealable s'il y a quelque
           # chose a faire.
@@ -182,6 +192,44 @@ jobs:
             where n.nspname = 'public'
               and (p.proname like 'mgs\_%' or p.proname like 'my\_mgs\_%');
           select 'politiques RLS : ' || count(*) from pg_policies where schemaname = 'public' and tablename like 'mgs\_%';
+          do $$
+          declare
+            missing_columns text;
+          begin
+            select string_agg(expected.column_name, ', ')
+              into missing_columns
+              from (values
+                ('archive_vercel_project_paused_before'),
+                ('archive_vercel_pause_state_saved'),
+                ('archive_suspension_reason'),
+                ('archive_public_access_verified')
+              ) as expected(column_name)
+              where not exists (
+                select 1 from information_schema.columns c
+                where c.table_schema = 'public'
+                  and c.table_name = 'sites'
+                  and c.column_name = expected.column_name
+              );
+            if missing_columns is not null then
+              raise exception 'Missing site suspension columns: %', missing_columns;
+            end if;
+            if not exists (
+              select 1 from pg_constraint
+              where conrelid = 'public.sites'::regclass
+                and conname = 'sites_archive_vercel_pause_saved_check'
+            ) then
+              raise exception 'Missing site suspension constraint.';
+            end if;
+          end $$;
+          select 'colonnes suspension : ' || count(*) from information_schema.columns
+            where table_schema = 'public'
+              and table_name = 'sites'
+              and column_name in (
+                'archive_vercel_project_paused_before',
+                'archive_vercel_pause_state_saved',
+                'archive_suspension_reason',
+                'archive_public_access_verified'
+              );
           SQL
           {
             echo "### Verification"

@@ -21,7 +21,6 @@ import styles from "./editeur-code.module.css";
 import {
   demanderCreationCodeSecurite,
   demanderPhraseSecurite,
-  demanderReauthentification,
   encoderPhraseSecurite,
   fetchAvecReauthentification,
 } from "./reauthentification";
@@ -115,6 +114,17 @@ type Integrations = {
     error: string | null;
   };
 };
+type CompteGitHubChoix = {
+  id: string;
+  account_login: string;
+  account_name: string | null;
+};
+type DepotGitHubChoix = {
+  full_name: string;
+  name: string;
+  private: boolean;
+  archived: boolean;
+};
 
 type ReponseErreur = {
   error?: string;
@@ -148,6 +158,12 @@ type PropositionIA = {
   fichiersLus: string[];
   avertissements: string[];
 };
+type AnnulationIA = {
+  branch: string;
+  ongletActifAvant: string | null;
+  avant: { path: string; onglet: OngletFichier | null }[];
+  apres: OngletFichier[];
+};
 type MessageIA = {
   role: "user" | "assistant";
   content: string;
@@ -165,7 +181,7 @@ type OngletPanneau = "assistant" | "github" | "vercel";
  */
 const RACINE_DEPLOYEE = "templates/next-generic";
 const ONGLET_MAX = 10;
-const FICHIERS_ENREGISTREMENT_MAX = 5;
+const FICHIERS_ENREGISTREMENT_MAX = 10;
 const RESULTATS_RECHERCHE_MAX = 60;
 const suivreHydratation = () => () => {};
 const hydratationCoteClient = () => true;
@@ -336,6 +352,22 @@ export function EditeurCode({
     hydratationCoteServeur,
   );
   const [integrations, setIntegrations] = useState<Integrations | null>(null);
+  const [dialogueDepotOuvert, setDialogueDepotOuvert] = useState(false);
+  const [comptesGitHub, setComptesGitHub] = useState<CompteGitHubChoix[]>([]);
+  const [compteGitHubSelectionne, setCompteGitHubSelectionne] = useState("");
+  const [depotsGitHub, setDepotsGitHub] = useState<DepotGitHubChoix[]>([]);
+  const [depotGitHubSelectionne, setDepotGitHubSelectionne] = useState("");
+  const [liaisonGitHub, setLiaisonGitHub] = useState<{
+    github_repository: string | null;
+    compte_github_id: string | null;
+  } | null>(null);
+  const [pageDepotsGitHub, setPageDepotsGitHub] = useState(1);
+  const [pageSuivanteDepotsGitHub, setPageSuivanteDepotsGitHub] = useState<number | null>(null);
+  const [chargementComptesGitHub, setChargementComptesGitHub] = useState(false);
+  const [chargementDepotsGitHub, setChargementDepotsGitHub] = useState(false);
+  const [liaisonDepotGitHub, setLiaisonDepotGitHub] = useState(false);
+  const [erreurChoixDepotGitHub, setErreurChoixDepotGitHub] = useState<string | null>(null);
+  const [succesChoixDepotGitHub, setSuccesChoixDepotGitHub] = useState<string | null>(null);
   const [branche, setBranche] = useState<string | null>(null);
   const [chemin, setChemin] = useState(RACINE_DEPLOYEE);
   const [contenu, setContenu] = useState<ContenuDepot | null>(null);
@@ -354,6 +386,7 @@ export function EditeurCode({
   const [resultatActif, setResultatActif] = useState(0);
   const [dialogueNouveauFichier, setDialogueNouveauFichier] = useState(false);
   const [cheminNouveauFichier, setCheminNouveauFichier] = useState("");
+  const [fichierSourceDuplique, setFichierSourceDuplique] = useState<OngletFichier | null>(null);
   const [positionCurseur, setPositionCurseur] = useState({ ligne: 1, colonne: 1 });
   const [largeurExplorateur, setLargeurExplorateur] = useState(280);
   const [taillePolice, setTaillePolice] = useState(13);
@@ -372,14 +405,14 @@ export function EditeurCode({
   const [assistantOuvert, setAssistantOuvert] = useState(false);
   const [fournisseursIA, setFournisseursIA] = useState<FournisseurIA[]>([]);
   const [fournisseurIA, setFournisseurIA] = useState("");
-  const [clesIA, setClesIA] = useState<Partial<Record<FournisseurIA["id"], string>>>({});
   const [erreurConfigurationIA, setErreurConfigurationIA] = useState<string | null>(null);
   const [instructionIA, setInstructionIA] = useState("");
   const [generationIA, setGenerationIA] = useState(false);
   const [propositionIA, setPropositionIA] = useState<PropositionIA | null>(null);
+  const [annulationIA, setAnnulationIA] = useState<AnnulationIA | null>(null);
   const [messagesIA, setMessagesIA] = useState<MessageIA[]>([]);
   const [ongletPanneau, setOngletPanneau] = useState<OngletPanneau>("assistant");
-  const [porteeIA, setPorteeIA] = useState<"selection" | "repository">("selection");
+  const [porteeIA, setPorteeIA] = useState<"selection" | "repository">("repository");
   const [largeurPanneau, setLargeurPanneau] = useState(390);
   const [accesEcriturePret, setAccesEcriturePret] = useState(!canEdit && !canMerge);
   const [preparationAccesEcriture, setPreparationAccesEcriture] = useState(canEdit || canMerge);
@@ -402,6 +435,15 @@ export function EditeurCode({
   const ouverturesFichierRef = useRef(new Map<string, AbortController>());
   const generationBrancheRef = useRef(0);
   const phraseSecuriteRef = useRef<string | null>(null);
+  const ongletsRef = useRef(onglets);
+  const brancheRef = useRef(branche);
+
+  useEffect(() => {
+    ongletsRef.current = onglets;
+  }, [onglets]);
+  useEffect(() => {
+    brancheRef.current = branche;
+  }, [branche]);
 
   const preparerAccesEcriture = useCallback(async () => {
     phraseSecuriteRef.current = null;
@@ -422,8 +464,6 @@ export function EditeurCode({
       if (statut.personalConfigured) {
         phrase = await demanderPhraseSecurite();
       } else {
-        const confirme = await demanderReauthentification();
-        if (!confirme) throw new Error("Confirmez votre identité pour configurer le code de sécurité de l’éditeur.");
         phrase = await demanderCreationCodeSecurite();
         if (phrase) {
           const configuration = await fetch("/api/admin/security-phrase", {
@@ -525,6 +565,11 @@ export function EditeurCode({
         return;
       }
       if (event.key === "Escape") {
+        if (dialogueDepotOuvert) {
+          setDialogueDepotOuvert(false);
+          event.stopPropagation();
+          return;
+        }
         if (paletteOuverte) {
           setPaletteOuverte(false);
           event.stopPropagation();
@@ -532,6 +577,7 @@ export function EditeurCode({
         }
         if (dialogueNouveauFichier) {
           setDialogueNouveauFichier(false);
+          setFichierSourceDuplique(null);
           event.stopPropagation();
           return;
         }
@@ -545,7 +591,7 @@ export function EditeurCode({
       document.body.style.overflow = previous;
       if (focusAvantOuvertureRef.current?.isConnected) focusAvantOuvertureRef.current.focus();
     };
-  }, [dialogueNouveauFichier, onClose, paletteOuverte, portailDisponible]);
+  }, [dialogueDepotOuvert, dialogueNouveauFichier, onClose, paletteOuverte, portailDisponible]);
 
   useEffect(() => {
     if (!portailDisponible || (!canEdit && !canMerge)) return;
@@ -587,6 +633,205 @@ export function EditeurCode({
     }
     return payload as Integrations;
   }, [site.id]);
+
+  async function ouvrirAjoutDepot() {
+    setDialogueDepotOuvert(true);
+    setChargementComptesGitHub(true);
+    setErreurChoixDepotGitHub(null);
+    setSuccesChoixDepotGitHub(null);
+    setDepotsGitHub([]);
+    setDepotGitHubSelectionne("");
+    setPageDepotsGitHub(1);
+    setLiaisonGitHub(null);
+    setComptesGitHub([]);
+    setCompteGitHubSelectionne("");
+    try {
+      const [reponseComptes, reponseLiaison] = await Promise.all([
+        fetch("/api/admin/development/comptes", {
+          cache: "no-store",
+          credentials: "same-origin",
+        }),
+        fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/github-repository`, {
+          cache: "no-store",
+          credentials: "same-origin",
+        }),
+      ]);
+      const comptesPayload = await lireJson<{ comptes?: {
+        id: string;
+        provider: string;
+        account_login: string;
+        account_name: string | null;
+        desactive?: boolean;
+      }[] }>(reponseComptes);
+      const liaisonPayload = await lireJson<{
+        github_repository?: string | null;
+        compte_github_id?: string | null;
+      }>(reponseLiaison);
+      if (!reponseComptes.ok) {
+        throw new Error(messageErreur(comptesPayload, "Les comptes GitHub accessibles ne peuvent pas être chargés."));
+      }
+      if (!("comptes" in comptesPayload)) {
+        throw new Error("La liste des comptes GitHub est illisible.");
+      }
+      if (!reponseLiaison.ok) {
+        throw new Error(messageErreur(liaisonPayload, "Le rattachement GitHub du site ne peut pas être vérifié."));
+      }
+      if (!("github_repository" in liaisonPayload) || !("compte_github_id" in liaisonPayload)) {
+        throw new Error("Le rattachement GitHub du site est illisible.");
+      }
+      const disponibles = (Array.isArray(comptesPayload.comptes) ? comptesPayload.comptes : [])
+        .filter((compte) =>
+          compte.provider === "github" &&
+          !compte.desactive &&
+          typeof compte.id === "string" &&
+          typeof compte.account_login === "string",
+        )
+        .map((compte) => ({
+          id: compte.id,
+          account_login: compte.account_login,
+          account_name: typeof compte.account_name === "string" ? compte.account_name : null,
+        }));
+      setComptesGitHub(disponibles);
+      setLiaisonGitHub({
+        github_repository: typeof liaisonPayload.github_repository === "string"
+          ? liaisonPayload.github_repository
+          : null,
+        compte_github_id: typeof liaisonPayload.compte_github_id === "string"
+          ? liaisonPayload.compte_github_id
+          : null,
+      });
+      setCompteGitHubSelectionne(
+        disponibles.find((compte) => compte.id === liaisonPayload.compte_github_id)?.id ??
+          disponibles[0]?.id ??
+          "",
+      );
+    } catch (cause) {
+      setErreurChoixDepotGitHub(cause instanceof Error
+        ? cause.message
+        : "Les comptes GitHub accessibles ne peuvent pas être chargés.");
+    } finally {
+      setChargementComptesGitHub(false);
+    }
+  }
+
+  async function lierDepotSelectionne() {
+    const depot = depotsGitHub.find((item) => item.full_name === depotGitHubSelectionne);
+    if (!depot || !compteGitHubSelectionne || !liaisonGitHub || !accesEcriturePret) return;
+    const remplace = Boolean(liaisonGitHub.github_repository || liaisonGitHub.compte_github_id) && (
+      liaisonGitHub.github_repository?.toLowerCase() !== depot.full_name.toLowerCase() ||
+      liaisonGitHub.compte_github_id !== compteGitHubSelectionne
+    );
+    if (
+      remplace &&
+      !window.confirm(`Remplacer le dépôt associé à « ${site.name} » par « ${depot.full_name} » ? Le projet Vercel ne sera pas modifié.`)
+    ) return;
+    setLiaisonDepotGitHub(true);
+    setErreurChoixDepotGitHub(null);
+    try {
+      const response = await fetchEditeurSecurise(
+        `/api/admin/sites/${encodeURIComponent(site.id)}/github-repository`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            repository: depot.full_name,
+            compte_id: compteGitHubSelectionne,
+            expected_repository: liaisonGitHub.github_repository,
+            expected_compte_id: liaisonGitHub.compte_github_id,
+            confirm_switch: remplace,
+          }),
+        },
+      );
+      const payload = await lireJson<{ github_repository?: string }>(response);
+      if (!response.ok || !("github_repository" in payload) || payload.github_repository !== depot.full_name) {
+        throw new Error(messageErreur(payload, "Le dépôt n’a pas pu être enregistré sur le site."));
+      }
+      annulerOuverturesFichier();
+      setOnglets([]);
+      setOngletActif(null);
+      setContenu(null);
+      setChemin(RACINE_DEPLOYEE);
+      setFichiersDepot([]);
+      setDossiersDeveloppes(new Set([RACINE_DEPLOYEE, `${RACINE_DEPLOYEE}/app`]));
+      setLiaisonGitHub({
+        github_repository: payload.github_repository,
+        compte_github_id: compteGitHubSelectionne,
+      });
+      setSuccesChoixDepotGitHub(`Le dépôt ${payload.github_repository} est maintenant associé à ce site.`);
+      setDialogueDepotOuvert(false);
+      try {
+        const donnees = await chargerIntegrations();
+        setIntegrations(donnees);
+        const developpement = (donnees.github.repository?.branches ?? [])
+          .map((item) => item.name)
+          .filter((nom) => brancheDeveloppementValide(site.id, nom));
+        setBranche(developpement[0] ?? donnees.github.repository?.default_branch ?? null);
+      } catch {
+        setErreur("Le dépôt est associé, mais les fichiers de l’éditeur n’ont pas pu être rechargés. Fermez puis rouvrez l’éditeur.");
+      }
+    } catch (cause) {
+      setErreurChoixDepotGitHub(cause instanceof Error
+        ? cause.message
+        : "Le dépôt n’a pas pu être enregistré sur le site.");
+    } finally {
+      setLiaisonDepotGitHub(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!dialogueDepotOuvert || !compteGitHubSelectionne) return;
+    const controleur = new AbortController();
+    const url = new URL("/api/admin/development/providers", window.location.origin);
+    url.searchParams.set("provider", "github");
+    url.searchParams.set("compte_id", compteGitHubSelectionne);
+    url.searchParams.set("github_page", String(pageDepotsGitHub));
+    url.searchParams.set("inclure_non_lies", "true");
+    void (async () => {
+      setChargementDepotsGitHub(true);
+      setDepotsGitHub([]);
+      setDepotGitHubSelectionne("");
+      setErreurChoixDepotGitHub(null);
+      try {
+        const response = await fetch(url, {
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controleur.signal,
+        });
+        const payload = await lireJson<{
+          github?: {
+            items?: DepotGitHubChoix[];
+            next_page?: number | null;
+            error?: string | null;
+          };
+        }>(response);
+        if (!response.ok) {
+          throw new Error(messageErreur(payload, "Les dépôts de ce compte ne peuvent pas être chargés."));
+        }
+        if (!("github" in payload)) throw new Error("La réponse des dépôts GitHub est illisible.");
+        const items = Array.isArray(payload.github?.items) ? payload.github.items.filter((item) =>
+          item &&
+          typeof item.full_name === "string" &&
+          typeof item.name === "string",
+        ) : [];
+        if (controleur.signal.aborted) return;
+        setDepotsGitHub(items);
+        setDepotGitHubSelectionne("");
+        setPageSuivanteDepotsGitHub(
+          typeof payload.github?.next_page === "number" ? payload.github.next_page : null,
+        );
+        if (payload.github?.error) setErreurChoixDepotGitHub(payload.github.error);
+      } catch (cause) {
+        if (controleur.signal.aborted) return;
+        setErreurChoixDepotGitHub(cause instanceof Error
+          ? cause.message
+          : "Les dépôts de ce compte ne peuvent pas être chargés.");
+      } finally {
+        if (!controleur.signal.aborted) setChargementDepotsGitHub(false);
+      }
+    })();
+    return () => controleur.abort();
+  }, [compteGitHubSelectionne, dialogueDepotOuvert, pageDepotsGitHub]);
 
   useEffect(() => {
     const controleur = new AbortController();
@@ -936,9 +1181,129 @@ export function EditeurCode({
       return;
     }
     const prefixe = chemin ? `${chemin}/` : "";
+    setFichierSourceDuplique(null);
     setCheminNouveauFichier(`${prefixe}nouveau-fichier.tsx`);
     setErreur(null);
     setDialogueNouveauFichier(true);
+  }
+
+  function ouvrirDialogueDupliquerFichier() {
+    if (!peutModifier || !fichierOuvert || fichierOuvert.secretsMasked > 0) return;
+    if (onglets.length >= ONGLET_MAX) {
+      setErreur(`Fermez un onglet avant d’en ouvrir un autre (maximum : ${ONGLET_MAX} fichiers).`);
+      return;
+    }
+    const separateur = fichierOuvert.path.lastIndexOf("/");
+    const dossier = separateur >= 0 ? `${fichierOuvert.path.slice(0, separateur + 1)}` : "";
+    const nom = fichierOuvert.path.slice(separateur + 1);
+    const point = nom.lastIndexOf(".");
+    const base = point > 0 ? nom.slice(0, point) : nom;
+    const extension = point > 0 ? nom.slice(point) : "";
+    let cible: string | null = null;
+    for (let numero = 1; numero <= 1_000; numero += 1) {
+      const suffixe = numero === 1 ? "-copie" : `-copie-${numero}`;
+      const candidate = `${dossier}${base}${suffixe}${extension}`;
+      if (candidate.length > 1_500) break;
+      if (!fichiersDepot.includes(candidate) && !onglets.some((onglet) => onglet.path === candidate)) {
+        cible = candidate;
+        break;
+      }
+    }
+    if (!cible) {
+      setErreur("Impossible de trouver un nom disponible pour la copie de ce fichier.");
+      return;
+    }
+    setFichierSourceDuplique(fichierOuvert);
+    setCheminNouveauFichier(cible);
+    setErreur(null);
+    setDialogueNouveauFichier(true);
+  }
+
+  async function deplacerOuRenommerFichier() {
+    if (!peutModifier || !fichierOuvert || !branche || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie) {
+      setErreur("Enregistrez ou annulez les modifications avant de déplacer ce fichier.");
+      return;
+    }
+    const cible = window.prompt("Nouveau nom ou chemin du fichier", fichierOuvert.path)?.trim().replace(/^\/+/, "");
+    if (!cible || cible === fichierOuvert.path) return;
+    if (!window.confirm(`Déplacer ${fichierOuvert.path} vers ${cible} sur la branche ${branche} ?`)) return;
+    setErreur(null);
+    setSucces(null);
+    setEnregistrement(true);
+    try {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "rename_file",
+          branch: branche,
+          source_path: fichierOuvert.path,
+          target_path: cible,
+          source_sha: fichierOuvert.sha,
+        }),
+      });
+      const payload = await lireJson<{ target_path?: string; commit_url?: string }>(response);
+      if (!response.ok || !payload || !("target_path" in payload) || payload.target_path !== cible) {
+        throw new Error(messageErreur(payload, "Le fichier n’a pas pu être déplacé."));
+      }
+      const ancienChemin = fichierOuvert.path;
+      setOnglets((actuels) => actuels.map((onglet) =>
+        onglet.path === ancienChemin ? { ...onglet, path: cible } : onglet,
+      ));
+      setOngletActif(cible);
+      setChemin(parentDe(cible));
+      setContenu(null);
+      setSucces(`Fichier déplacé vers ${cible} sur ${branche}.`);
+      setHeureDernierCommit(Date.now());
+      setSurveillanceApercu(true);
+      setVersion((valeur) => valeur + 1);
+      setIntegrations(await chargerIntegrations());
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être déplacé.");
+    } finally {
+      setEnregistrement(false);
+    }
+  }
+
+  async function supprimerFichier() {
+    if (!peutModifier || !fichierOuvert || !branche || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie) {
+      setErreur("Enregistrez ou annulez les modifications avant de supprimer ce fichier.");
+      return;
+    }
+    if (!window.confirm(`Supprimer définitivement ${fichierOuvert.path} de la branche ${branche} ? Cette action créera un commit.`)) return;
+    setErreur(null);
+    setSucces(null);
+    setEnregistrement(true);
+    try {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete_file",
+          branch: branche,
+          source_path: fichierOuvert.path,
+          source_sha: fichierOuvert.sha,
+        }),
+      });
+      const payload = await lireJson<{ source_path?: string }>(response);
+      if (!response.ok || !payload || !("source_path" in payload) || payload.source_path !== fichierOuvert.path) {
+        throw new Error(messageErreur(payload, "Le fichier n’a pas pu être supprimé."));
+      }
+      const cheminSupprime = fichierOuvert.path;
+      setOnglets((actuels) => actuels.filter((onglet) => onglet.path !== cheminSupprime));
+      setOngletActif(null);
+      setSucces(`Fichier ${cheminSupprime} supprimé de la branche ${branche}.`);
+      setHeureDernierCommit(Date.now());
+      setSurveillanceApercu(true);
+      setVersion((valeur) => valeur + 1);
+      setIntegrations(await chargerIntegrations());
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être supprimé.");
+    } finally {
+      setEnregistrement(false);
+    }
   }
 
   function creerFichier(event: React.FormEvent<HTMLFormElement>) {
@@ -971,7 +1336,7 @@ export function EditeurCode({
     setSucces(null);
     const nouvelOnglet: OngletFichier = {
       path: cible,
-      content: "",
+      content: fichierSourceDuplique?.content ?? "",
       originalContent: "",
       sha: null,
       nouveau: true,
@@ -982,6 +1347,7 @@ export function EditeurCode({
     setMessageCommit(`MGS · création de ${nomCourt(cible)}`);
     setChemin(parentDe(cible));
     setDialogueNouveauFichier(false);
+    setFichierSourceDuplique(null);
   }
 
   async function creerBranche() {
@@ -1595,7 +1961,7 @@ export function EditeurCode({
       !peutModifier ||
       !instructionIA.trim() ||
       !fournisseurSelectionne ||
-      (!fournisseurSelectionne.configured && !clesIA[fournisseurSelectionne.id]?.trim()) ||
+      !fournisseurSelectionne.configured ||
       generationIA
     ) return;
     if (porteeIA === "selection" && fichiersContexte.length === 0) {
@@ -1618,9 +1984,6 @@ export function EditeurCode({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           provider: fournisseurIA,
-          ...(!fournisseurSelectionne.configured
-            ? { apiKey: clesIA[fournisseurSelectionne.id]?.trim() }
-            : {}),
           branch: brancheDemandee,
           instruction,
           history: historique,
@@ -1698,6 +2061,19 @@ export function EditeurCode({
         return onglet.originalContent !== edit.original;
       })),
   );
+  const annulationIAValide = Boolean(
+    annulationIA &&
+    annulationIA.branch === branche &&
+    annulationIA.apres.every((attendu) => {
+      const actuel = onglets.find((onglet) => onglet.path === attendu.path);
+      return actuel &&
+        actuel.content === attendu.content &&
+        actuel.originalContent === attendu.originalContent &&
+        actuel.sha === attendu.sha &&
+        actuel.nouveau === attendu.nouveau &&
+        actuel.secretsMasked === attendu.secretsMasked;
+    }),
+  );
 
   async function ouvrirOngletPourEdit(edit: EditIA, brancheCible: string): Promise<OngletFichier | null> {
     const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
@@ -1731,32 +2107,49 @@ export function EditeurCode({
     return null;
   }
 
-  async function appliquerEditsIA(edits: EditIA[]) {
-    if (!peutModifier || !edits.length) return;
+  async function appliquerEditsIA(edits: EditIA[]): Promise<boolean> {
+    if (!peutModifier || !edits.length) return false;
+    const ongletsAvant = ongletsRef.current;
+    const brancheAvant = brancheRef.current;
+    if (!brancheAvant) return false;
     const prepares: OngletFichier[] = [];
     const echecs: string[] = [];
     for (const edit of edits) {
-      const existant = onglets.find((onglet) => onglet.path === edit.path);
+      const existant = ongletsAvant.find((onglet) => onglet.path === edit.path);
       if (existant) {
         prepares.push({ ...existant, content: edit.content });
         continue;
       }
-      const nouvel = await ouvrirOngletPourEdit(edit, branche ?? "");
+      const nouvel = await ouvrirOngletPourEdit(edit, brancheAvant);
       if (nouvel) prepares.push(nouvel);
       else echecs.push(edit.path);
     }
+    if (ongletsRef.current !== ongletsAvant || brancheRef.current !== brancheAvant) {
+      setErreur("Le brouillon a changé pendant la préparation. Vérifiez-le puis générez une nouvelle proposition.");
+      return false;
+    }
     if (!prepares.length) {
       setErreur("Aucune modification n’a pu être appliquée.");
-      return;
+      return false;
     }
-    if (new Set([...onglets.map((onglet) => onglet.path), ...prepares.map((onglet) => onglet.path)]).size > ONGLET_MAX) {
+    if (new Set([...ongletsAvant.map((onglet) => onglet.path), ...prepares.map((onglet) => onglet.path)]).size > ONGLET_MAX) {
       setErreur(`Fermez des onglets : l’application dépasserait la limite de ${ONGLET_MAX} fichiers ouverts.`);
-      return;
+      return false;
     }
+    const avant = prepares.map((onglet) => ({
+      path: onglet.path,
+      onglet: ongletsAvant.find((actuel) => actuel.path === onglet.path) ?? null,
+    }));
     setOnglets((actuels) => {
       const index = new Map(actuels.map((onglet) => [onglet.path, onglet]));
       for (const onglet of prepares) index.set(onglet.path, onglet);
       return [...index.values()];
+    });
+    setAnnulationIA({
+      branch: brancheAvant,
+      ongletActifAvant: ongletActif,
+      avant,
+      apres: prepares,
     });
     setOngletActif(prepares[0].path);
     setSucces(
@@ -1765,16 +2158,36 @@ export function EditeurCode({
     if (echecs.length) {
       setErreur(`Fichiers non appliqués : ${echecs.join(", ")}.`);
     }
+    return true;
   }
 
   async function appliquerPropositionIA() {
     if (!propositionIA || propositionPerimee || !peutModifier) return;
-    await appliquerEditsIA(propositionIA.edits);
+    if (!(await appliquerEditsIA(propositionIA.edits))) return;
     setPropositionIA(null);
     setMessagesIA((actuels) => [...actuels, {
       role: "assistant",
       content: "Modifications appliquées au brouillon. Enregistrez-les, puis ouvrez une pull request pour les proposer en production.",
     }]);
+  }
+
+  function annulerDernierLotIA() {
+    if (!annulationIA || !annulationIAValide) return;
+    const restaurer = new Map(onglets.map((onglet) => [onglet.path, onglet]));
+    for (const entree of annulationIA.avant) {
+      if (entree.onglet) restaurer.set(entree.path, entree.onglet);
+      else restaurer.delete(entree.path);
+    }
+    const ongletsRestaures = [...restaurer.values()];
+    setOnglets(ongletsRestaures);
+    setOngletActif(
+      annulationIA.ongletActifAvant && restaurer.has(annulationIA.ongletActifAvant)
+        ? annulationIA.ongletActifAvant
+        : ongletsRestaures[0]?.path ?? null,
+    );
+    setAnnulationIA(null);
+    setErreur(null);
+    setSucces("Lot IA annulé dans le brouillon. Rien n’a été enregistré sur GitHub.");
   }
 
   const filAriane = chemin ? chemin.split("/") : [];
@@ -1796,6 +2209,27 @@ export function EditeurCode({
             </p>
           </div>
           <div className={styles.actionsEntete}>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => void ouvrirAjoutDepot()}
+                disabled={!accesEcriturePret || preparationAccesEcriture}
+                title={!accesEcriturePret ? "Confirmez votre code de sécurité pour rattacher un dépôt." : undefined}>
+                Ajouter un dépôt
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                className={styles.assistantBoutonEntete}
+                aria-expanded={assistantOuvert}
+                aria-controls="assistant-code-panel"
+                onClick={() => setAssistantOuvert((ouvert) => !ouvert)}
+                disabled={!peutModifier}
+                title={!peutModifier ? "Choisissez une branche de développement et confirmez votre code de sécurité." : "Analyser et modifier plusieurs fichiers du dépôt"}>
+                Assistant IA
+              </button>
+            )}
             {integrations?.github.repository && (
               <span>{integrations.github.repository.name}</span>
             )}
@@ -1876,6 +2310,9 @@ export function EditeurCode({
                 : "Aucun aperçu Vercel détecté pour cette branche"}
           </span>
         </div>
+        {succesChoixDepotGitHub && (
+          <p className={styles.succesDepot} role="status">{succesChoixDepotGitHub}</p>
+        )}
 
         {(canEdit || canMerge) && !accesEcriturePret && (
           <div className={styles.messages}>
@@ -1986,7 +2423,7 @@ export function EditeurCode({
           />
 
           <section className={styles.editeur} aria-label="Éditeur de fichier">
-            <div className={styles.onglets} role="tablist" aria-label="Fichiers ouverts">
+            <div className={styles.onglets} role="group" aria-label="Fichiers ouverts">
               {onglets.map((onglet) => {
                 const sale = onglet.nouveau || onglet.content !== onglet.originalContent;
                 return (
@@ -1996,8 +2433,7 @@ export function EditeurCode({
                     key={onglet.path}>
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={onglet.path === ongletActif}
+                      aria-pressed={onglet.path === ongletActif}
                       onClick={() => setOngletActif(onglet.path)}
                       title={onglet.path}>
                       {sale && <span className={styles.indicateurModifie} aria-label="Modifications non enregistrées">●</span>}
@@ -2032,15 +2468,6 @@ export function EditeurCode({
                     <button
                       type="button"
                       className={styles.boutonRecherche}
-                      aria-expanded={assistantOuvert}
-                      onClick={() => setAssistantOuvert((ouvert) => !ouvert)}
-                      disabled={!peutModifier || fichierOuvert.secretsMasked > 0}
-                      title="Demander une proposition de code à Claude ou Google Gemini">
-                      Assistant IA
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.boutonRecherche}
                       onClick={() => {
                         if (vueEditeurRef.current) undo(vueEditeurRef.current);
                       }}
@@ -2065,6 +2492,32 @@ export function EditeurCode({
                       disabled={!fichierModifie || enregistrement || enregistrementTout}
                       title="Restaurer le contenu d’origine sans l’enregistrer">
                       Annuler les modifications
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={ouvrirDialogueDupliquerFichier}
+                      disabled={!peutModifier || fichierOuvert.secretsMasked > 0}
+                      title={fichierOuvert.secretsMasked > 0
+                        ? "Un fichier contenant une valeur masquée ne peut pas être dupliqué."
+                        : "Créer un brouillon à partir du contenu actuel de ce fichier"}>
+                      Dupliquer
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={() => void deplacerOuRenommerFichier()}
+                      disabled={!peutModifier || enregistrement || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie}
+                      title="Renommer ou déplacer le fichier ouvert sur la branche de développement">
+                      Renommer / déplacer
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.boutonRecherche}
+                      onClick={() => void supprimerFichier()}
+                      disabled={!peutModifier || enregistrement || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie}
+                      title="Supprimer le fichier ouvert de la branche de développement après confirmation">
+                      Supprimer
                     </button>
                     <button
                       type="button"
@@ -2201,7 +2654,7 @@ export function EditeurCode({
                   : <ChargementConsole variante="mini" titre="Chargement de l’espace de travail" />}
                 <ul>
                   <li><kbd>Ctrl</kbd>+<kbd>S</kbd> : enregistrer le fichier ouvert</li>
-                  <li><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd> : enregistrer tous les fichiers modifiés (5 maximum)</li>
+                  <li><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd> : enregistrer tous les fichiers modifiés (10 maximum)</li>
                   <li><kbd>Ctrl</kbd>+<kbd>P</kbd> : ouvrir rapidement un fichier du dépôt</li>
                   <li><kbd>Ctrl</kbd>+<kbd>G</kbd> : aller à une ligne ou une colonne</li>
                   <li><kbd>Ctrl</kbd>+<kbd>Tab</kbd> : fichier suivant · avec <kbd>Maj</kbd> : précédent</li>
@@ -2231,28 +2684,28 @@ export function EditeurCode({
                 onPointerMove={deplacerSeparateurPanneau}
                 onKeyDown={ajusterPanneau}
               />
-              <aside className={styles.panneauLateral} aria-label="Panneau latéral de l’éditeur">
+              <aside
+                id="assistant-code-panel"
+                className={styles.panneauLateral}
+                aria-label="Panneau latéral de l’éditeur">
                 <div className={styles.panneauOnglets} role="tablist" aria-label="Sections du panneau latéral">
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={ongletPanneau === "assistant"}
+                    aria-pressed={ongletPanneau === "assistant"}
                     data-actif={ongletPanneau === "assistant" ? "true" : undefined}
                     onClick={() => setOngletPanneau("assistant")}>
                     Assistant
                   </button>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={ongletPanneau === "github"}
+                    aria-pressed={ongletPanneau === "github"}
                     data-actif={ongletPanneau === "github" ? "true" : undefined}
                     onClick={() => setOngletPanneau("github")}>
                     Pull requests
                   </button>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={ongletPanneau === "vercel"}
+                    aria-pressed={ongletPanneau === "vercel"}
                     data-actif={ongletPanneau === "vercel" ? "true" : undefined}
                     onClick={() => setOngletPanneau("vercel")}>
                     Déploiements
@@ -2273,12 +2726,27 @@ export function EditeurCode({
                         <div>
                           <strong>Assistant IA</strong>
                           <p>
-                            Par défaut, le fichier ouvert et votre instruction seront envoyés au fournisseur choisi.
-                            Activez « Lire tout le dépôt » pour que l’assistant explore les fichiers avec ses outils de lecture.
-                            La proposition reste en aperçu jusqu’à votre confirmation.
+                            Par défaut, l’assistant peut explorer tout le dépôt et proposer des changements sur plusieurs fichiers.
+                            Chaque lot est limité à 10 fichiers; vérifiez l’aperçu avant de l’appliquer au brouillon.
                           </p>
                         </div>
                       </div>
+                      {annulationIA && (
+                        <div className={styles.assistantActionsCourtes}>
+                          <button
+                            type="button"
+                            className={styles.boutonRecherche}
+                            onClick={annulerDernierLotIA}
+                            disabled={!annulationIAValide}>
+                            Annuler le dernier lot IA
+                          </button>
+                          {!annulationIAValide && (
+                            <span className={styles.assistantIndisponible} role="status">
+                              Annulation désactivée : la branche ou les fichiers appliqués ont changé ou été enregistrés.
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {fournisseursIA.length > 0 ? (
                         <>
                           <label className={styles.assistantChamp}>
@@ -2292,37 +2760,26 @@ export function EditeurCode({
                               {fournisseursIA.map((fournisseur) => (
                                 <option key={fournisseur.id} value={fournisseur.id}>
                                   {fournisseur.label} · {fournisseur.model}
-                                  {fournisseur.configured ? " (configuré)" : " (clé requise)"}
+                                  {fournisseur.configured ? " (configuré)" : " (non configuré côté serveur)"}
                                 </option>
                               ))}
                             </select>
                           </label>
                           {fournisseurActifIA && !fournisseurActifIA.configured ? (
-                            <label className={styles.assistantChamp}>
-                              <span>Clé API {fournisseurActifIA.label}</span>
-                              <input
-                                type="password"
-                                autoComplete="off"
-                                spellCheck={false}
-                                value={clesIA[fournisseurActifIA.id] ?? ""}
-                                onChange={(event) => setClesIA((actuelles) => ({
-                                  ...actuelles,
-                                  [fournisseurActifIA.id]: event.target.value,
-                                }))}
-                                maxLength={500}
-                                placeholder="Collez votre clé API ici"
-                              />
-                            </label>
+                            <p className={styles.assistantIndisponible} role="status">
+                              Configurez la clé de {fournisseurActifIA.label} dans les variables serveur
+                              (MGS_ANTHROPIC_API_KEY ou MGS_GEMINI_API_KEY), puis rechargez l’éditeur.
+                            </p>
                           ) : null}
                           <div className={styles.contexteIA}>
-                            <span>{compter(onglets.length, "fichier joint", "fichiers joints")}</span>
+                            <span>{compter(onglets.length, "fichier ouvert en contexte", "fichiers ouverts en contexte")}</span>
                             <label className={styles.caseDepot}>
                               <input
                                 type="checkbox"
                                 checked={porteeIA === "repository"}
                                 onChange={(event) => setPorteeIA(event.target.checked ? "repository" : "selection")}
                               />
-                              Lire tout le dépôt
+                              Analyser tout le dépôt
                             </label>
                           </div>
                           {onglets.length > 0 && (
@@ -2444,8 +2901,8 @@ export function EditeurCode({
                           </label>
                           <div className={styles.assistantActions}>
                             <span>
-                              La clé saisie reste en mémoire jusqu’à la fermeture de l’éditeur; elle n’est ni
-                              enregistrée ni journalisée. Les fichiers, l’historique et l’instruction sont envoyés à{" "}
+                              Aucune clé API ne peut être saisie dans le navigateur. Les fichiers, l’historique et
+                              l’instruction sont envoyés à{" "}
                               {fournisseurActifIA?.label ?? "ce fournisseur"}, selon ses conditions et tarifs.
                               Les fichiers contenant des secrets sont refusés. <kbd>Ctrl</kbd>+<kbd>Entrée</kbd> pour envoyer.
                             </span>
@@ -2455,8 +2912,7 @@ export function EditeurCode({
                               disabled={
                                 !peutModifier ||
                                 !instructionIA.trim() ||
-                                !fournisseurActifIA ||
-                                (!fournisseurActifIA.configured && !clesIA[fournisseurActifIA.id]?.trim()) ||
+                                !fournisseurActifIA?.configured ||
                                 generationIA ||
                                 (porteeIA === "selection" && onglets.filter((onglet) => onglet.secretsMasked === 0).length === 0)
                               }>
@@ -2610,7 +3066,10 @@ export function EditeurCode({
       </div>
       {dialogueNouveauFichier && (
         <div className={styles.voileDialogue} onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setDialogueNouveauFichier(false);
+          if (event.target === event.currentTarget) {
+            setDialogueNouveauFichier(false);
+            setFichierSourceDuplique(null);
+          }
         }}>
           <section
             className={styles.dialogue}
@@ -2618,7 +3077,7 @@ export function EditeurCode({
             aria-modal="true"
             aria-labelledby="titre-nouveau-fichier">
             <form onSubmit={creerFichier}>
-              <h3 id="titre-nouveau-fichier">Nouveau fichier</h3>
+              <h3 id="titre-nouveau-fichier">{fichierSourceDuplique ? "Dupliquer un fichier" : "Nouveau fichier"}</h3>
               <label htmlFor="chemin-nouveau-fichier">Nom ou chemin du fichier</label>
               <input
                 ref={nouveauFichierRef}
@@ -2631,12 +3090,114 @@ export function EditeurCode({
                 autoComplete="off"
                 spellCheck={false}
               />
-              <p>Le fichier sera ajouté comme brouillon sur la branche de développement.</p>
+              <p>
+                {fichierSourceDuplique
+                  ? "Le contenu actuel sera copié dans un nouveau brouillon; le fichier source ne sera pas modifié."
+                  : "Le fichier sera ajouté comme brouillon sur la branche de développement."}
+              </p>
               <div className={styles.actionsDialogue}>
-                <button type="button" onClick={() => setDialogueNouveauFichier(false)}>Annuler</button>
-                <button type="submit" disabled={!cheminNouveauFichier.trim()}>Créer le fichier</button>
+                <button type="button" onClick={() => {
+                  setDialogueNouveauFichier(false);
+                  setFichierSourceDuplique(null);
+                }}>Annuler</button>
+                <button type="submit" disabled={!cheminNouveauFichier.trim()}>
+                  {fichierSourceDuplique ? "Créer la copie" : "Créer le fichier"}
+                </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {dialogueDepotOuvert && (
+        <div className={styles.voileDialogue} onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !liaisonDepotGitHub) setDialogueDepotOuvert(false);
+        }}>
+          <section
+            className={styles.dialogue}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titre-ajout-depot">
+            <h3 id="titre-ajout-depot">Ajouter un dépôt GitHub</h3>
+            <p>
+              Sélectionnez un compte connecté visible et un dépôt auquel il a accès. Aucun dépôt ni compte ne sera créé.
+              Le projet Vercel associé au site ne sera pas modifié.
+            </p>
+            {chargementComptesGitHub ? (
+              <p role="status">Chargement des comptes GitHub accessibles…</p>
+            ) : comptesGitHub.length === 0 ? (
+              <p>Aucun compte GitHub connecté ou partagé n’est accessible. Ajoutez ou faites partager un compte depuis la gestion des comptes fournisseurs.</p>
+            ) : (
+              <>
+                <label htmlFor="compte-github-choix">Compte GitHub</label>
+                <select
+                  id="compte-github-choix"
+                  value={compteGitHubSelectionne}
+                  onChange={(event) => {
+                    setCompteGitHubSelectionne(event.target.value);
+                    setPageDepotsGitHub(1);
+                  }}
+                  disabled={chargementDepotsGitHub || liaisonDepotGitHub}>
+                  {comptesGitHub.map((compte) => (
+                    <option key={compte.id} value={compte.id}>
+                      {compte.account_name || compte.account_login} · @{compte.account_login}
+                    </option>
+                  ))}
+                </select>
+                {chargementDepotsGitHub ? (
+                  <p role="status">Chargement des dépôts accessibles…</p>
+                ) : depotsGitHub.length === 0 ? (
+                  <p>Aucun dépôt accessible n’a été détecté pour ce compte.</p>
+                ) : (
+                  <>
+                    <label htmlFor="depot-github-choix">Dépôt existant</label>
+                    <select
+                      id="depot-github-choix"
+                      value={depotGitHubSelectionne}
+                      onChange={(event) => setDepotGitHubSelectionne(event.target.value)}
+                      disabled={liaisonDepotGitHub}>
+                      <option value="">Choisir un dépôt…</option>
+                      {depotsGitHub.map((depot) => (
+                        <option key={depot.full_name} value={depot.full_name}>
+                          {depot.full_name}{depot.private ? " · privé" : " · public"}{depot.archived ? " · archivé" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {pageSuivanteDepotsGitHub !== null && (
+                      <button
+                        type="button"
+                        className={styles.pageSuivanteDepot}
+                        onClick={() => setPageDepotsGitHub(pageSuivanteDepotsGitHub)}
+                        disabled={chargementDepotsGitHub || liaisonDepotGitHub}>
+                        Charger la page suivante des dépôts
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {erreurChoixDepotGitHub && <p className={styles.erreurDepot} role="alert">{erreurChoixDepotGitHub}</p>}
+            <div className={styles.actionsDialogue}>
+              <button
+                type="button"
+                onClick={() => setDialogueDepotOuvert(false)}
+                disabled={liaisonDepotGitHub}>
+                Annuler
+              </button>
+              {comptesGitHub.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void lierDepotSelectionne()}
+                  disabled={
+                    !depotGitHubSelectionne ||
+                    !liaisonGitHub ||
+                    liaisonDepotGitHub ||
+                    chargementDepotsGitHub ||
+                    !accesEcriturePret
+                  }>
+                  {liaisonDepotGitHub ? "Vérification et rattachement…" : "Ajouter le dépôt"}
+                </button>
+              )}
+            </div>
           </section>
         </div>
       )}

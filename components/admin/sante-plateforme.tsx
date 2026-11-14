@@ -302,10 +302,17 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
         </div>
       </div>
 
-      {erreur && !sante && (
-        <p className={styles.erreur} role="alert">
-          {erreur}
-        </p>
+      {erreur && (
+        <div className={styles.erreur} role="alert">
+          <div>
+            <strong>Actualisation impossible</strong>
+            <p>{erreur}</p>
+            {sante ? <span>La dernière mesure réussie reste affichée.</span> : null}
+          </div>
+          <Bouton type="button" variante="secondary" onClick={sonder} disabled={chargement || chargementSites}>
+            Réessayer la sonde
+          </Bouton>
+        </div>
       )}
 
       {sante && (
@@ -319,16 +326,19 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
           </div>
 
           <ul className={styles.controles} aria-label="Contrôles de santé">
-            {sante.verifications.map((v) => (
-              <li key={v.nom} className={styles.controle}>
-                <span className={`${styles.pastille} ${styles["pastille_" + COULEUR_SEVERITE[v.severite]]}`} aria-hidden="true" />
-                <div className={styles.controleCorps}>
-                  <strong>{v.nom}</strong>
-                  {v.detail && <span className={styles.detail}>{v.detail}</span>}
-                </div>
-                <span className={styles.etat}>{v.ok ? "OK" : "Échec"}</span>
-              </li>
-            ))}
+            {sante.verifications.map((v) => {
+              const ton = v.ok ? "vert" : COULEUR_SEVERITE[v.severite];
+              return (
+                <li key={v.nom} className={styles.controle}>
+                  <span className={`${styles.pastille} ${styles["pastille_" + ton]}`} aria-hidden="true" />
+                  <div className={styles.controleCorps}>
+                    <strong>{v.nom}</strong>
+                    {v.detail && <span className={styles.detail}>{v.detail}</span>}
+                  </div>
+                  <span className={styles.etat}>{v.ok ? "OK" : "Échec"}</span>
+                </li>
+              );
+            })}
           </ul>
 
           {sante.sites && (
@@ -364,7 +374,18 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
           )}
         </div>
 
-        {erreurDiagnosticsSites && <p className={styles.erreur} role="alert">{erreurDiagnosticsSites}</p>}
+        {erreurDiagnosticsSites && (
+          <div className={styles.erreur} role="alert">
+            <div>
+              <strong>Actualisation des diagnostics impossible</strong>
+              <p>{erreurDiagnosticsSites}</p>
+              {diagnosticsSites ? <span>Les résultats précédents restent affichés.</span> : null}
+            </div>
+            <Bouton type="button" variante="secondary" onClick={sonder} disabled={chargement || chargementSites}>
+              Réessayer les diagnostics
+            </Bouton>
+          </div>
+        )}
         {chargementSites && !diagnosticsSites && (
           <ChargementConsole
             variante="ligne"
