@@ -97,6 +97,7 @@ jobs:
           set -euo pipefail
 
           supabase link --project-ref "$PROJECT_REF" --password "$DB_PASSWORD"
+          supabase migration list --linked
 
           # On applique toujours, sans decider au prealable s'il y a quelque
           # chose a faire.
