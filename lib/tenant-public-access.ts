@@ -11,6 +11,10 @@ import {
   retablirProtectionProjetVercel,
   type AccesVercel,
 } from "@/lib/vercel-protection";
+import {
+  verifierUrlPubliqueAccessible,
+  verifierUrlPubliqueSuspendue,
+} from "@/lib/site-public-verification";
 import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { appliquerParLots } from "@/lib/parallele-borne";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -440,6 +444,23 @@ export async function changerStatutTenantPublic(
         : `${changement} L’état Vercel est incertain ; les protections sauvegardées sont conservées pour permettre une nouvelle tentative.`);
     }
 
+    const verifications = await appliquerParLots(cibles, CONCURRENCE_PROJETS_VERCEL, async (site) =>
+      site.url?.trim() ? verifierUrlPubliqueSuspendue(site.url) : null,
+    );
+    const echecVerification = verifications.find((resultat) =>
+      resultat.status === "rejected" || (resultat.value !== null && !resultat.value.verifie),
+    );
+    if (echecVerification) {
+      const rollback = await annulerModifications(groupes, (groupe) => groupe.protectionAvant);
+      const nettoyage = rollback ? await effacerProtections(admin, tenantId, cibles) : false;
+      const detail = echecVerification.status === "rejected"
+        ? "La vérification publique a échoué."
+        : echecVerification.value?.detail ?? "La vérification publique a échoué.";
+      return erreur(503, rollback && nettoyage
+        ? `${detail} L’espace reste actif et les protections précédentes ont été rétablies.`
+        : `${detail} L’état Vercel ou les protections sauvegardées doivent être vérifiés avant une nouvelle action.`);
+    }
+
     if (statutAvant === "active") {
       const miseAJour = await changerStatutEnBase(admin, tenantId, "active", "suspended");
       if (!miseAJour.ok) {
@@ -486,7 +507,26 @@ export async function changerStatutTenantPublic(
       ? `${erreursRestauration[0]} L’espace reste suspendu et les protections publiques ont été rétablies.`
       : `${erreursRestauration[0]} L’état Vercel est incertain ; vérifiez les projets avant de réessayer.`);
   }
-
+  const sitesPublicsAVerifier = cibles.filter(
+    (site): site is SiteTenant & { url: string } => !site.archived_at && Boolean(site.url?.trim()),
+  );
+  const verifications = await appliquerParLots(
+    sitesPublicsAVerifier,
+    CONCURRENCE_PROJETS_VERCEL,
+    async (site) => verifierUrlPubliqueAccessible(site.url),
+  );
+  const echecVerification = verifications.find((resultat) =>
+    resultat.status === "rejected" || !resultat.value.verifie,
+  );
+  if (echecVerification) {
+    const rollback = await annulerModifications(groupes, PROTECTION_VERCEL_TOUT);
+    const detail = echecVerification.status === "rejected"
+      ? "La vérification publique a échoué."
+      : echecVerification.value.detail;
+    return erreur(503, rollback
+      ? `${detail} L’espace reste suspendu et les protections publiques ont été rétablies.`
+      : `${detail} L’état Vercel est incertain ; vérifiez les projets avant de réessayer.`);
+  }
   const miseAJour = await changerStatutEnBase(admin, tenantId, "suspended", "active");
   if (!miseAJour.ok) {
     const rollback = await annulerModifications(groupes, PROTECTION_VERCEL_TOUT);

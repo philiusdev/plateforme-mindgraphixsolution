@@ -32,6 +32,7 @@ export function Confirmation({
   libelleConfirmer = "Confirmer",
   ton = "neutre",
   saisieRequise,
+  options,
   enCours = false,
   onConfirmer,
   onAnnuler,
@@ -42,19 +43,38 @@ export function Confirmation({
   libelleConfirmer?: string;
   ton?: Ton;
   saisieRequise?: { libelle: string; valeur: string };
+  options?: { id: string; libelle: string; coche?: boolean; groupe?: string }[];
   enCours?: boolean;
-  onConfirmer: () => void;
+  onConfirmer: (options?: Record<string, boolean>) => void;
   onAnnuler: () => void;
 }): ReactElement | null {
   const idTitre = useId();
   const idDescription = useId();
   const idSaisie = useId();
   const refBoite = useRef<HTMLDivElement>(null);
+  const [etatOptions, setEtatOptions] = useState<{
+    demande: typeof options;
+    valeurs: Record<string, boolean>;
+  }>({ demande: undefined, valeurs: {} });
   const [etatSaisie, setEtatSaisie] = useState<{ demande: typeof saisieRequise; valeur: string }>({
     demande: undefined,
     valeur: "",
   });
   const saisie = ouvert && etatSaisie.demande === saisieRequise ? etatSaisie.valeur : "";
+
+  const valeursInitiales = Object.fromEntries((options ?? []).map((option) => [option.id, option.coche === true]));
+  const valeursOptions = etatOptions.demande === options ? etatOptions.valeurs : valeursInitiales;
+
+  function changerOption(id: string, coche: boolean) {
+    const option = options?.find((entree) => entree.id === id);
+    const nouvelles = { ...valeursOptions, [id]: coche };
+    if (coche && option?.groupe) {
+      for (const entree of options ?? []) {
+        if (entree.id !== id && entree.groupe === option.groupe) nouvelles[entree.id] = false;
+      }
+    }
+    setEtatOptions({ demande: options, valeurs: nouvelles });
+  }
 
   // Le declencheur est capture a l'ouverture, pas fourni par le parent : il
   // n'existe pas encore quand le composant est monte.
@@ -146,6 +166,21 @@ export function Confirmation({
             />
           </label>
         ) : null}
+        {options?.length ? (
+          <fieldset className="ui-boite-options" disabled={enCours}>
+            <legend>Options de l’opération</legend>
+            {options.map((option) => (
+              <label key={option.id} className="ui-boite-option">
+                <input
+                  type="checkbox"
+                  checked={valeursOptions[option.id] === true}
+                  onChange={(evenement) => changerOption(option.id, evenement.target.checked)}
+                />
+                <span>{option.libelle}</span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
         <div className="ui-boite-actions">
           <button type="button" className="ui-bouton-fantome" onClick={onAnnuler} disabled={enCours}>
             Annuler
@@ -153,7 +188,7 @@ export function Confirmation({
           <button
             type="button"
             className={ton === "rouge" ? "ui-bouton-danger" : "ui-bouton"}
-            onClick={onConfirmer}
+            onClick={() => onConfirmer(valeursOptions)}
             disabled={enCours || (saisieRequise !== undefined && saisie !== saisieRequise.valeur)}
             aria-busy={enCours || undefined}>
             {libelleConfirmer}

@@ -340,6 +340,106 @@ async function ecrireVariablesVercel(
   }
 }
 
+function contenuMiddlewareSuspension(fonction: "middleware" | "proxy"): string {
+  return `import { NextResponse, type NextRequest } from "next/server";
+
+const PAGE_SUSPENDUE = \`<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Site temporairement suspendu</title>
+    <style>
+      :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f7f8fa; color: #17191c; }
+      * { box-sizing: border-box; }
+      body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; }
+      main { width: min(100%, 520px); padding: 36px; border: 1px solid #e4e6e9; border-radius: 8px; background: #fff; }
+      h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; font-weight: 600; }
+      p { margin: 0; color: #5f6670; font-size: 14px; line-height: 1.6; }
+      @media (prefers-color-scheme: dark) {
+        :root { color-scheme: dark; background: #111315; color: #f3f4f6; }
+        main { border-color: #2a2d31; background: #181a1d; }
+        p { color: #a6abb3; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Site temporairement suspendu</h1>
+      <p>Ce site est temporairement suspendu. Veuillez contacter MindGraphix Solution.</p>
+    </main>
+  </body>
+</html>\`;
+
+export function ${fonction}(_request: NextRequest) {
+  if (process.env.SITE_SUSPENDED !== "true") return NextResponse.next();
+  return new Response(PAGE_SUSPENDUE, {
+    status: 503,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Retry-After": "3600",
+    },
+  });
+}
+
+export const config = { matcher: ["/:path*"] };
+`;
+}
+
+async function assurerMiddlewareSuspension(
+  owner: string,
+  repo: string,
+  branche: string,
+  token: string,
+): Promise<void> {
+  type ContenuGitHub = { content?: string; encoding?: string };
+  const packagePath = `/repos/${owner}/${repo}/contents/templates/next-generic/package.json?ref=${encodeURIComponent(branche)}`;
+  const manifeste = await githubRequest<ContenuGitHub>(packagePath, token);
+  if (manifeste.encoding !== "base64" || typeof manifeste.content !== "string") {
+    throw new Error("Le modèle Next.js n’a pas confirmé son manifeste.");
+  }
+  let versionNext: string | undefined;
+  try {
+    const packageJson = JSON.parse(Buffer.from(manifeste.content, "base64").toString("utf8")) as {
+      dependencies?: { next?: unknown };
+      devDependencies?: { next?: unknown };
+    };
+    const version = packageJson.dependencies?.next ?? packageJson.devDependencies?.next;
+    versionNext = typeof version === "string" ? version : undefined;
+  } catch {
+    throw new Error("La version Next.js du modèle ne peut pas être vérifiée.");
+  }
+  const major = versionNext?.match(/\d+/)?.[0];
+  if (!major) throw new Error("La version Next.js du modèle ne peut pas être vérifiée.");
+  const fonction = Number(major) >= 16 ? "proxy" : "middleware";
+  const chemin = `templates/next-generic/${fonction === "proxy" ? "proxy.ts" : "middleware.ts"}`;
+  const cheminEncode = chemin.split("/").map(encodeURIComponent).join("/");
+  const cheminApi = `/repos/${owner}/${repo}/contents/${cheminEncode}?ref=${encodeURIComponent(branche)}`;
+  const existant = await githubRequestOptionnel<ContenuGitHub>(cheminApi, token);
+  if (existant) {
+    if (existant.encoding !== "base64" || typeof existant.content !== "string") {
+      throw new Error("Le middleware existant du modèle ne peut pas être vérifié.");
+    }
+    const contenu = Buffer.from(existant.content, "base64").toString("utf8");
+    if (contenu.includes("SITE_SUSPENDED") && contenu.includes("503")) return;
+    throw new Error("Le modèle contient déjà un middleware incompatible avec la suspension automatique.");
+  }
+
+  await githubRequest(
+    `/repos/${owner}/${repo}/contents/${cheminEncode}`,
+    token,
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        message: "Add reversible site suspension response",
+        content: Buffer.from(contenuMiddlewareSuspension(fonction), "utf8").toString("base64"),
+        branch: branche,
+      }),
+    },
+  );
+}
+
 async function verifierModeleConnecteur(owner: string, repo: string, token: string) {
   type EntreeGitHub = { name: string; type: "dir" | "file" };
   const [
@@ -910,6 +1010,9 @@ export async function creerProjet(
           : "main",
       };
     }
+    if (!projetExistant) {
+      await assurerMiddlewareSuspension(config.githubOwner, repoName, depot.default_branch, config.githubToken);
+    }
     if (!depotEnregistre) {
       const { data: depotEnregistre, error: erreurDepot } = await admin
         .from("sites")
@@ -937,6 +1040,10 @@ export async function creerProjet(
       { key: "MGS_SITE_KEY", value: entrees.site_key, type: "encrypted", target: ["production"] },
       { key: "MGS_SITE_SECRET", value: entrees.site_secret, type: "encrypted", target: ["production"] },
       { key: "MGS_SITE_ADMIN_EMAILS", value: entrees.admin_email, type: "encrypted", target: ["production"] },
+    ];
+    const variablesNouveauProjet = [
+      ...environmentVariables,
+      { key: "SITE_SUSPENDED", value: "false", type: "plain", target: targets },
     ];
     let project: { id?: string; name?: string };
     let lienExistant = false;
@@ -973,7 +1080,7 @@ export async function creerProjet(
             framework: "nextjs",
             rootDirectory: "templates/next-generic",
             gitRepository: { type: "github", repo: githubRepository },
-            environmentVariables,
+            environmentVariables: variablesNouveauProjet,
           }),
         },
       );

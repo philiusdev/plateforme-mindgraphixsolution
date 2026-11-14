@@ -71,6 +71,21 @@ test("les changements de compte et de mode ont step-up et limitation atomique", 
   assert.match(mode, /verifierLimiteFournisseur\([\s\S]{0,100}"provider_account_mutation"/);
 });
 
+test("le mode compte unique utilise les comptes centraux aussi pour les sites existants", () => {
+  const lib = lire("../lib/comptes-fournisseurs.ts");
+  const interfaceComptes = lire("../components/admin/comptes-fournisseurs.tsx");
+  const jetonsSite = lib.slice(lib.indexOf("export async function jetonsSite"));
+  const blocUnique = jetonsSite.slice(0, jetonsSite.indexOf("const { data: site"));
+
+  assert.match(blocUnique, /if \(mode\.mode === "unique"\)/);
+  assert.match(blocUnique, /compteAvecJeton\(mode\.compte_github_id, "github"\)/);
+  assert.match(blocUnique, /compteAvecJeton\(mode\.compte_vercel_id, "vercel"\)/);
+  assert.match(blocUnique, /return resultat;/);
+  assert.match(blocUnique, /resultat\.vercelTeamId = compte\.compte\.team_id/);
+  assert.match(interfaceComptes, /opérations sur tous les sites existants et futurs/);
+  assert.match(interfaceComptes, /ne basculera pas vers un compte individuel/);
+});
+
 test("remplacer un jeton conserve le réglage de partage existant", () => {
   assert.match(comptesUi, /function basculerFormulaire\(\) \{\s*const ouvrir = !formulaire;\s*if \(ouvrir\) setPartage\(compte\?\.shared \?\? true\);\s*setFormulaire\(ouvrir\);\s*\}/);
   assert.match(comptesUi, /le réglage de partage actuel est conservé/);

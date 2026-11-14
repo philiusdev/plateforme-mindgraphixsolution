@@ -45,7 +45,7 @@ test("archiver puis restaurer conserve une transition reversible et idempotente"
 test("une mise à jour de base échouée distingue le rétablissement Vercel réussi de son échec", () => {
   assert.match(
     routeArchive,
-    /const retablie = await retablirProtectionApresEchec\([\s\S]{0,260}if \(retablie\)[\s\S]{0,260}Vercel n’a pas pu rétablir l’état précédent \(\$\{retablie\}\)/,
+    /if \(projectId && token && \(protectionVercelModifiee \|\| pauseVercelModifiee\)\)[\s\S]{0,500}retablirProtectionApresEchec/,
   );
 });
 
@@ -63,7 +63,12 @@ test("l'ecriture exige un site rattache au tenant joint et la permission sites.m
   assert.match(routeArchive, /tenant:tenants!inner\(id,status\)/);
   assert.match(routeArchive, /\.eq\("tenant_id", tenantId\)/);
   assert.match(routeArchive, /journaliserAction/);
-  assert.match(routeArchive, /action === "archiver" && site\.url && !projectId[\s\S]{0,250}status: 409/);
+  assert.match(routeArchive, /if \(site\.url && !projectId\)[\s\S]{0,250}status: 409/);
+  assert.match(routeArchive, /reglerPauseVercel\(projectId, token, true\)/);
+  assert.match(routeArchive, /reglerPauseVercel\(projectId, token, false\)/);
+  assert.match(routeArchive, /verifierUrlPubliqueSuspendue\(site\.url\)/);
+  assert.match(routeArchive, /verifierUrlPubliqueAccessible\(site\.url\)/);
+  assert.match(routeArchive, /archive_suspension_reason/);
   assert.doesNotMatch(routeArchive, /\.delete\(/);
 });
 
@@ -85,7 +90,7 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(routeSuppression, /accès au projet et à l’équipe associée/);
   assert.match(routeSuppression, /error instanceof ErreurSuppressionRessource[\s\S]{0,100}messageEchecSuppression\(error\)/);
   assert.match(routeSuppression, /messageEchecSuppression\(error\)/);
-  assert.match(routeSuppression, /État partiel possible : le site reste archivé, mais des ressources externes peuvent déjà avoir été supprimées/);
+  assert.match(routeSuppression, /État partiel possible : vérifiez GitHub et Vercel avant de réessayer/);
   assert.match(routeSuppression, /État partiel possible : les sites restent archivés, mais des ressources externes peuvent déjà avoir été supprimées/);
   assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v7\/deployments`\)/);
   assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v13\/deployments\//);
@@ -145,14 +150,14 @@ test("un site archive peut être supprimé sans supprimer les autres projets du 
   assert.match(migrationSuppressionSite, /and archived_at is not null/);
   assert.match(migrationSuppressionSite, /on function public\.supprimer_site_archive_definitivement\(uuid\)\s+to service_role/);
   assert.match(panneauSites, /Supprimer le site définitivement/);
-  assert.match(panneauSites, /onSupprimerSite\(site, site\.name\)/);
-  assert.match(ficheSite, /onSupprimerSite\(site, site\.name\)/);
+  assert.match(panneauSites, /onSupprimerSite\(site, site\.name, lireOptionsSuppressionSite/);
+  assert.match(ficheSite, /onSupprimerSite\(site, site\.name, lireOptionsSuppressionSite/);
   assert.match(routeSuppression, /conserver_projet_vercel: z\.boolean\(\)\.optional\(\)\.default\(false\)/);
-  assert.match(routeSuppression, /cible\.vercel_project_id && !projetPartage && !conserverProjetVercel/);
+  assert.match(routeSuppression, /cible\.vercel_project_id && !projetPartage && projetVercelASupprimer/);
   assert.match(routeSuppression, /projet_vercel_conserve: conserverProjetVercel && Boolean\(cible\.vercel_project_id\)/);
-  assert.match(dashboard, /conserver_projet_vercel: conserverVercel/);
+  assert.match(dashboard, /conserver_projet_vercel: !options\.supprimer_projet_vercel/);
   assert.match(ficheSite, /Supprimer la fiche et le dépôt, conserver Vercel/);
-  assert.match(ficheSite, /onSupprimerSite\(site, site\.name, true\)/);
+  assert.match(ficheSite, /lireOptionsSuppressionSite\(options, true\)/);
   assert.match(ficheSite, /l’URL publique peut rester en ligne/);
 });
 
@@ -239,4 +244,17 @@ test("la date horodatée d'archivage utilise le formateur adapté", () => {
 test("réessayer Archives relit les sites et expose un diagnostic de rendu", () => {
   assert.match(dashboard, /<PanneauOnglet id=\{onglet\} occupe=\{rafraichit\} onReessayer=\{\(\) => void lire\(\["sites"\]\)\}>/);
   assert.match(boundary, /<details>[\s\S]*Détails de l’erreur[\s\S]*this\.state\.erreur\.message\.slice\(0, 240\)/);
+});
+
+test("une restauration sans état de pause sauvegardé ne met pas le projet en pause", () => {
+  assert.match(
+    routeArchive,
+    /if \(pauseStateSauvegarde\) \{\s*try \{\s*await reglerPauseVercel\(projectId, token, true\)/,
+  );
+});
+
+test("la vérification publique confirmée est conservée et affichée séparément de la protection", () => {
+  assert.match(routeArchive, /archive_public_access_verified: Boolean\(site\.url\)/);
+  assert.match(routeAdmin, /public_access_verified: Boolean\(site\.archived_at && site\.archive_public_access_verified\)/);
+  assert.match(affichage, /site\.public_access_verified\) return <Badge ton="orange">Suspendu · public bloqué vérifié/);
 });

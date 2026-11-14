@@ -478,6 +478,7 @@ type LigneSite = {
   deployment_updated_at: string | null;
   archived_at: string | null;
   archive_vercel_protection_saved: boolean;
+  archive_public_access_verified: boolean;
   tenant: { name: string; slug: string } | { name: string; slug: string }[] | null;
 };
 
@@ -704,7 +705,7 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     .from("sites")
     .select(
       "id,name,url,site_type,domain_expires_at,last_seen_at,template_version,probed_at,reachable," +
-      "github_repository,vercel_project_id,deployment_status,deployment_updated_at,archived_at,archive_vercel_protection_saved,tenant:tenants(name,slug)",
+      "github_repository,vercel_project_id,deployment_status,deployment_updated_at,archived_at,archive_vercel_protection_saved,archive_public_access_verified,tenant:tenants(name,slug)",
       { count: "exact" },
     );
   requete = filtres.archive === "actifs"
@@ -788,6 +789,7 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
     // obligeraient l'ecran a recomposer cette distinction.
     archived_at: site.archived_at ?? null,
     public_access_disabled: Boolean(site.archived_at && site.archive_vercel_protection_saved),
+    public_access_verified: Boolean(site.archived_at && site.archive_public_access_verified),
     deploiement: site.github_repository || site.vercel_project_id
       ? {
           github_repository: site.github_repository ?? null,

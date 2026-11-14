@@ -1789,6 +1789,11 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
    d'alerte : l'alerte, c'est la confirmation d'un ton « rouge ». */
 .ui-voile:has(.ui-bouton-danger) .ui-boite-titre { color: var(--danger); }
 .ui-boite-description { margin: 0; line-height: 1.6; }
+.ui-boite-options { display: grid; gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.ui-boite-options legend { padding: 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.ui-boite-option { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); font-size: 13px; line-height: 1.45; cursor: pointer; }
+.ui-boite-option input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--primary); }
+.ui-boite-option:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
 .ui-boite-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 6px; }
 .ui-boite-actions > button {
   min-width: 0;

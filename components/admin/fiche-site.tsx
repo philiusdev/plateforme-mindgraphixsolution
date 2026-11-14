@@ -10,7 +10,12 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { compter, displayDate, nombre } from "./affichage";
 import type { Site, Tab } from "./contrat";
-import type { DemandeConfirmation } from "./etats";
+import {
+  lireOptionsSuppressionSite,
+  optionsConfirmationSuppressionSite,
+  type DemandeConfirmation,
+  type OptionsSuppressionSite,
+} from "./etats";
 import { JournauxDeploiement, type CibleLogs } from "./panneau-developpement";
 import {
   dateDeploiement,
@@ -36,6 +41,7 @@ type DonneesFiche = {
     name: string;
     archived_at: string | null;
     public_access_disabled: boolean;
+    public_access_verified: boolean;
     tenant: { name: string; slug: string; status: string } | null;
     url: string | null;
     domain: string | null;
@@ -111,7 +117,7 @@ export function FicheSite({
   confirmer: (demande: DemandeConfirmation) => void;
   onRenouvelerCles: (site: Site) => Promise<boolean>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
-  onSupprimerSite: (site: Site, confirmation: string, conserverVercel?: boolean) => Promise<boolean>;
+  onSupprimerSite: (site: Site, confirmation: string, options?: OptionsSuppressionSite) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
 }) {
   const [section, setSection] = useState<Section>("overview");
@@ -209,7 +215,9 @@ export function FicheSite({
   const urlSite = urlHttpExterne(detail?.url);
   const statutSite = detail?.archived_at
     ? detail.public_access_disabled
-      ? "Protection Vercel enregistrée · URL publique à vérifier"
+      ? detail.public_access_verified
+        ? "Suspendu · URL publique bloquée et vérifiée"
+        : "Protection Vercel enregistrée · URL publique à vérifier"
       : detail.url || detail.development?.vercel_project_id
         ? "Ancienne archive · accès public à vérifier"
         : "Désactivé · aucun déploiement public relié"
@@ -317,7 +325,7 @@ export function FicheSite({
               <div><dt>Adresse publique</dt><dd>
                 {detail.archived_at
                   ? detail.url
-                    ? <>{urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">Vérifier l’URL publique</a> : detail.url} · {detail.public_access_disabled ? "protection Vercel enregistrée, accès à vérifier" : "accès public à vérifier"}</>
+                    ? <>{urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">Vérifier l’URL publique</a> : detail.url} · {detail.public_access_verified ? "blocage public vérifié" : detail.public_access_disabled ? "protection Vercel enregistrée, accès à vérifier" : "accès public à vérifier"}</>
                     : "Non renseignée"
                   : urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a> : detail.url ?? "Non renseignée"}
               </dd></div>
@@ -377,15 +385,16 @@ export function FicheSite({
                       confirmer({
                         titre: `Supprimer définitivement « ${site.name} » ?`,
                         description:
-                          "Ce site, ses tickets et ses autres données de plateforme seront supprimés. Son dépôt GitHub et son projet Vercel seront aussi supprimés s’ils ne sont pas partagés avec un autre site. L’espace client et ses autres projets resteront.",
+                          "La suppression est définitive ; archivez le site à la place pour une désactivation réversible. Choisissez les ressources à supprimer ou à conserver. Les ressources partagées avec un autre site ne seront jamais supprimées.",
                         libelleConfirmer: "Supprimer le site définitivement",
                         ton: "rouge",
+                        options: optionsConfirmationSuppressionSite(),
                         saisieRequise: {
                           libelle: `Saisissez le nom exact du site : ${site.name}`,
                           valeur: site.name,
                         },
-                        action: async () => {
-                          if (await onSupprimerSite(site, site.name)) onClose();
+                        action: async (options) => {
+                          if (await onSupprimerSite(site, site.name, lireOptionsSuppressionSite(options))) onClose();
                         },
                       });
                     }}>
@@ -404,12 +413,13 @@ export function FicheSite({
                           "La fiche et les données de plateforme seront supprimées. Le dépôt GitHub sera supprimé s’il n’est pas partagé. Le projet et les déploiements Vercel ne seront ni vérifiés ni modifiés : l’URL publique peut rester en ligne, mais le dépôt supprimé ne pourra plus alimenter de nouveaux déploiements.",
                         libelleConfirmer: "Supprimer en conservant Vercel",
                         ton: "rouge",
+                        options: optionsConfirmationSuppressionSite(true),
                         saisieRequise: {
                           libelle: `Saisissez le nom exact du site : ${site.name}`,
                           valeur: site.name,
                         },
-                        action: async () => {
-                          if (await onSupprimerSite(site, site.name, true)) onClose();
+                        action: async (options) => {
+                          if (await onSupprimerSite(site, site.name, lireOptionsSuppressionSite(options, true))) onClose();
                         },
                       });
                     }}>
