@@ -81,3 +81,11 @@ test("les modifications Vercel sont limitées aux rôles autorisés et vérifié
 test("l’archive d’une demande ne coupe pas le site client", () => {
   assert.match(demande, /sans la supprimer ni désactiver le site client/);
 });
+
+test("la sonde publique épingle l'IPv4 sans casser autoSelectFamily", () => {
+  // Node >= 20 appelle le callback `lookup` avec `all: true` (autoSelectFamily) :
+  // un callback mono-adresse faisait echouer la requete en ERR_INVALID_IP_ADDRESS
+  // et annulait chaque suspension ou réactivation.
+  assert.match(verificationPublique, /options\?\.all\) callback\(null, \[\{ address: adresse, family: 4 \}\]\)/);
+  assert.match(verificationPublique, /else callback\(null, adresse, 4\)/);
+});
