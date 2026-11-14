@@ -52,7 +52,7 @@ test("la politique de fermeture protège tous les déploiements et permet le ret
   assert.match(migrationPause, /archive_vercel_pause_state_saved boolean not null default false/);
   assert.match(migrationPause, /archive_suspension_reason text/);
   assert.match(migrationPause, /check \(not archive_vercel_pause_state_saved or archived_at is not null\)/);
-  assert.match(route, /public_access_verified: Boolean\(site\.url \? true : projectId\)/);
+  assert.match(route, /archive_public_access_verified: Boolean\(site\.url\)/);
   assert.match(dashboard, /suspendu et vérifié/);
   assert.match(verificationPublique, /lookupDns\(hostname, \{ all: true, family: 4, verbatim: true \}\)/);
   assert.match(verificationPublique, /adresseIpv4Publique/);
