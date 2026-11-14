@@ -6,6 +6,10 @@ const routeProvision = readFileSync(
   new URL("../app/api/admin/sites/provision/route.ts", import.meta.url),
   "utf8",
 );
+const routeProviders = readFileSync(
+  new URL("../app/api/admin/development/providers/route.ts", import.meta.url),
+  "utf8",
+);
 const routeDeploy = readFileSync(
   new URL("../app/api/admin/sites/deploy/route.ts", import.meta.url),
   "utf8",
@@ -171,6 +175,25 @@ test("un dépôt GitHub existant peut devenir un nouveau client sans être modif
   assert.notEqual(verificationDepot, -1);
   assert.notEqual(creationClient, -1);
   assert.ok(verificationDepot < creationClient, "le dépôt doit être vérifié avant de créer le client");
+});
+
+test("le dépôt se choisit depuis une liste GitHub recherchable et paginée", () => {
+  assert.match(interfaceProvision, /inclure_non_lies: "true"/);
+  assert.match(interfaceProvision, /provider: "github"/);
+  assert.match(interfaceProvision, /github_page: String\(pageDepotGitHub\)/);
+  assert.match(interfaceProvision, /type="search"[\s\S]{0,180}rechercheDepotGitHub/);
+  assert.match(interfaceProvision, /disabled=\{depot\.site_associe\}/);
+  assert.match(interfaceProvision, /setPageDepotGitHub\(pageSuivanteDepotGitHub\)/);
+  assert.match(interfaceProvision, /aria-pressed=\{selectionne\}/);
+  assert.match(stylesCockpit, /main\.dashboard select,\s*dialog select \{[\s\S]{0,600}appearance: none/);
+  assert.match(stylesCockpit, /main\.dashboard select:focus-visible/);
+  assert.match(stylesCockpit, /@media \(max-width: 700px\)[\s\S]{0,180}min-height: var\(--cible-tactile\)/);
+  assert.match(stylesCockpit, /main\.dashboard :is\(button, \[role="tab"\], \[role="option"\]\)\[aria-pressed="true"\]/);
+  assert.match(stylesCockpit, /main\.dashboard input\[type="radio"\]/);
+  assert.match(stylesProvision, /\.optionDepotActive/);
+  assert.match(routeProviders, /parsed\.data\.inclure_non_lies[\s\S]{0,220}"github\.manage"/);
+  assert.match(routeProviders, /parsed\.data\.inclure_non_lies \? undefined : compte\?\.id/);
+  assert.match(routeProviders, /jetonCompte\(parsed\.data\.compte_id, authorization\.email, parsed\.data\.provider\)/);
 });
 
 test("le callback central transmet les liens d’invitation et de confirmation au site", () => {

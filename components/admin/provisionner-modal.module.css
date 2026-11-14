@@ -178,6 +178,14 @@
   font-weight: 400;
 }
 
+.selecteurNatif {
+  display: block;
+}
+
+.champ .selecteurNatif select {
+  width: 100%;
+}
+
 .champ small {
   color: var(--muted);
   font-size: 12px;
@@ -232,8 +240,10 @@
 
 .filtreModeleActif {
   border-color: color-mix(in srgb, var(--primary) 55%, var(--line-fort));
-  background: color-mix(in srgb, var(--primary) 9%, var(--surface));
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
   color: var(--ink);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
 .type {
@@ -263,8 +273,9 @@
 
 .typeActif,
 .type.typeActif:hover {
-  border-color: color-mix(in srgb, var(--primary) 42%, var(--line-fort));
-  background: color-mix(in srgb, var(--primary) 5%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--primary) 64%, var(--line-fort));
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 .typeIcone {
@@ -324,6 +335,159 @@
   border-color: var(--primary);
   background: var(--primary);
   color: var(--sur-accent);
+}
+
+/* ---------- Sélection de dépôt GitHub ---------- */
+
+.pickerDepot {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+.depotSelectionne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2) var(--espace-3);
+  min-height: var(--cible-tactile);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, var(--line));
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+
+.depotSelectionne > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.depotSelectionne code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.depotSelectionne button,
+.boutonReessayer,
+.chargerDepots {
+  min-height: 32px;
+  padding: var(--espace-1) var(--espace-2);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: border-color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease, color var(--ui-motion-fast) ease;
+}
+
+.depotSelectionne button:hover,
+.boutonReessayer:hover,
+.chargerDepots:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.depotSelectionne button:focus-visible,
+.boutonReessayer:focus-visible,
+.chargerDepots:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.listeDepots {
+  display: grid;
+  gap: var(--espace-2);
+  max-height: 280px;
+  margin: 0;
+  padding: 2px;
+  overflow: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+
+.optionDepot {
+  display: flex;
+  width: 100%;
+  min-height: var(--cible-tactile);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease;
+}
+
+.optionDepot:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+}
+
+.optionDepot:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.optionDepot:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.optionDepotActive,
+.optionDepot.optionDepotActive:hover {
+  border-color: color-mix(in srgb, var(--primary) 64%, var(--line-fort));
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.optionDepotTexte {
+  display: grid;
+  min-width: 0;
+  gap: var(--espace-1);
+}
+
+.optionDepotTexte strong {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.optionDepotTexte small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.optionDepotEtat {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.optionDepotActive .optionDepotEtat {
+  color: var(--primary-texte);
+}
+
+.chargerDepots {
+  justify-self: center;
+  min-height: var(--cible-tactile);
+  padding-inline: var(--espace-4);
+}
+
+.chargerDepots:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 /* ---------- Ressources ---------- */
