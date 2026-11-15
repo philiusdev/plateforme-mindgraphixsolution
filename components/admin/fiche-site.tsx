@@ -221,6 +221,28 @@ export function FicheSite({
   const vercelProjectIdPourOperations = detail?.development?.vercel_project_id ?? null;
   const [actionDeploymentId, setActionDeploymentId] = useState<string | null>(null);
   const [erreurDeployment, setErreurDeployment] = useState<string | null>(null);
+  const [rafraichissementArmed, setRafraichissementArmed] = useState(0);
+
+  /**
+   * Après une opération de déploiement, on réactualise la vue d'intégrations
+   * plusieurs fois automatiquement (la READY met quelques instants à
+   * apparaître chez Vercel) : 4 relances à 15 s, sans boucle infinie.
+   */
+  useEffect(() => {
+    if (rafraichissementArmed === 0) return;
+    let compte = 0;
+    const intervalle = window.setInterval(() => {
+      compte += 1;
+      if (compte > 4) {
+        window.clearInterval(intervalle);
+        return;
+      }
+      setTentativeIntegrations((valeur) => valeur + 1);
+    }, 15_000);
+    return () => window.clearInterval(intervalle);
+  }, [rafraichissementArmed]);
+
+  const armerRafraichissement = () => setRafraichissementArmed((valeur) => valeur + 1);
 
   /** Rétablir la production sur un déploiement READY — résout un incident en secondes, sans rebuild. */
   const demanderRetablissementDeploiement = (deploiement: Deployment) => {
@@ -249,6 +271,7 @@ export function FicheSite({
             throw new Error(typeof corps?.error === "string" ? corps.error : "Le rétablissement a échoué.");
           }
           setTentativeIntegrations((valeur) => valeur + 1);
+          armerRafraichissement();
         } catch (cause) {
           setErreurDeployment(cause instanceof Error ? cause.message : "Le rétablissement a échoué.");
         } finally {
@@ -285,6 +308,7 @@ export function FicheSite({
             throw new Error(typeof corps?.error === "string" ? corps.error : "L’annulation a échoué.");
           }
           setTentativeIntegrations((valeur) => valeur + 1);
+          armerRafraichissement();
         } catch (cause) {
           setErreurDeployment(cause instanceof Error ? cause.message : "L’annulation a échoué.");
         } finally {
@@ -868,7 +892,7 @@ export function FicheSite({
                     secretsManage: permissions?.secrets_manage === true,
                   }}
                   confirmer={confirmer}
-                  onOperationsChange={() => setTentativeIntegrations((valeur) => valeur + 1)}
+                  onOperationsChange={() => { setTentativeIntegrations((valeur) => valeur + 1); armerRafraichissement(); }}
                 />
               ) : null}
 
