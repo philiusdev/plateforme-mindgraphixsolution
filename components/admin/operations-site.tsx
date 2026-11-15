@@ -9,22 +9,22 @@ import { fetchAvecReauthentification } from "./reauthentification";
 import styles from "./operations-site.module.css";
 
 /**
- * Opérations d'hébergement d'un site, depuis sa fiche.
+ * Operations d'hebergement d'un site, depuis sa fiche.
  *
  * Trois gestes qui vivent aujourd'hui uniquement dans le tableau de bord
- * Vercel, transposés ici avec les mêmes garde-fous que le reste de la
+ * Vercel, transposes ici avec les memes garde-fous que le reste de la
  * console :
  *
- *   1. Redéploiement de production — reconstruit le dernier déploiement
- *      READY tel quel. Le code n'est jamais touché depuis la console.
- *   2. Variables d'environnement — les valeurs ne sont JAMAIS affichées ;
- *      elles transitent une seule fois vers Vercel, chiffrées au repos.
- *   3. Domaines personnalisés — ajout (avec challenge TXT affiché),
- *      vérification et retrait. Le DNS n'est jamais modifié par MGS.
+ *   1. Redeploiement de production — reconstruit le dernier deploiement
+ *      READY tel quel. Le code n'est jamais touche depuis la console.
+ *   2. Variables d'environnement — les valeurs ne sont JAMAIS affichees ;
+ *      elles transitent une seule fois vers Vercel, chiffrees au repos.
+ *   3. Domaines personnalises — ajout (avec challenge TXT affiche),
+ *      verification et retrait. Le DNS n'est jamais modifie par MGS.
  *
- * Les écritures sensibles passent par fetchAvecReauthentification : le code
- * personnel est demandé la première fois, puis renvoyé silencieusement comme
- * pour l'éditeur de code.
+ * Les ecritures sensibles passent par fetchAvecReauthentification : le code
+ * personnel est demande la premiere fois, puis renvoye silencieusement comme
+ * pour l'editeur de code.
  */
 
 export type PermissionsOperations = {
@@ -55,7 +55,7 @@ type DefiDomaine = { type: string | null; domain: string | null; value: string |
 
 /**
  * Le parent monte ce composant avec `key={site.id}` : changer de site remonte
- * l’arbre et réinitialise naturellement les listes (aucune fuite d’une fiche à
+ * l’arbre et reinitialise naturellement les listes (aucune fuite d’une fiche a
  * l’autre).
  */
 type Props = {
@@ -84,7 +84,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  /* ---------------- Redéploiement ---------------- */
+  /* ---------------- Redeploiement ---------------- */
   const [redeploiementEnCours, setRedeploiementEnCours] = useState(false);
   const [dernierRedeploiement, setDernierRedeploiement] = useState<{ id: string; readyState: string | null } | null>(null);
 
@@ -400,7 +400,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
       {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
       {info ? <p className="notice success" role="status">{info}</p> : null}
 
-      {/* ------------ Redéploiement ------------ */}
+      {/* ------------ Redeploiement ------------ */}
       <section className={styles.bloc} aria-labelledby="ops-redeploiement">
         <h4 id="ops-redeploiement" className={styles.titreBloc}>Redéployer en production</h4>
         <p className={styles.noteBloc}>

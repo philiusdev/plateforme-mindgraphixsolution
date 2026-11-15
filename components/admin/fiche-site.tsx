@@ -217,16 +217,16 @@ export function FicheSite({
   }, [site, section, donnees?.permissions.development, tentativeIntegrations]);
 
   const detail = donnees?.site;
-  /** Les opérations n'ont de sens que si la plateforme connaît le projet Vercel du site. */
+  /** Les operations n'ont de sens que si la plateforme connait le projet Vercel du site. */
   const vercelProjectIdPourOperations = detail?.development?.vercel_project_id ?? null;
   const [actionDeploymentId, setActionDeploymentId] = useState<string | null>(null);
   const [erreurDeployment, setErreurDeployment] = useState<string | null>(null);
   const [rafraichissementArmed, setRafraichissementArmed] = useState(0);
 
   /**
-   * Après une opération de déploiement, on réactualise la vue d'intégrations
-   * plusieurs fois automatiquement (la READY met quelques instants à
-   * apparaître chez Vercel) : 4 relances à 15 s, sans boucle infinie.
+   * Apres une operation de deploiement, on reactualise la vue d'integrations
+   * plusieurs fois automatiquement (la READY met quelques instants a
+   * apparaitre chez Vercel) : 4 relances a 15 s, sans boucle infinie.
    */
   useEffect(() => {
     if (rafraichissementArmed === 0) return;
@@ -244,14 +244,15 @@ export function FicheSite({
 
   const armerRafraichissement = () => setRafraichissementArmed((valeur) => valeur + 1);
 
-  /** Rétablir la production sur un déploiement READY — résout un incident en secondes, sans rebuild. */
+  /** Retablir la production sur un deploiement READY — resout un incident en secondes, sans rebuild. */
   const demanderRetablissementDeploiement = (deploiement: Deployment) => {
     if (!site) return;
     const suffixe = deploiement.id.slice(-6);
+    const reference = [deploiement.branch, deploiement.commit].filter(Boolean).join(" · ") || "branche/commit inconnus";
     confirmer({
       titre: `Rétablir la production sur le déploiement …${suffixe} ?`,
       description:
-        `Vercel pointera immédiatement le trafic de production de « ${site.name} » sur ce déploiement READY. Aucun rebuild n’est déclenché : les alias changent, la version actuellement servie reste conservée dans l’historique. Erreur de manipulation possible dans les secondes qui suivent — vérifiez l’URL publique ensuite.`,
+        `Vercel pointera immédiatement le trafic de production de « ${site.name} » sur ce déploiement : ${reference}. Aucun rebuild n’est déclenché : les alias changent, la version actuellement servie reste conservée dans l’historique. Erreur de manipulation possible dans les secondes qui suivent — vérifiez l’URL publique ensuite.`,
       libelleConfirmer: "Rétablir cette version",
       ton: "rouge",
       saisieRequise: {
@@ -281,7 +282,7 @@ export function FicheSite({
     });
   };
 
-  /** Annule un déploiement en cours — irréversible, le build ne reprendra pas. */
+  /** Annule un deploiement en cours — irreversible, le build ne reprendra pas. */
   const demanderAnnulationDeploiement = (deploiement: Deployment) => {
     if (!site) return;
     const suffixe = deploiement.id.slice(-6);

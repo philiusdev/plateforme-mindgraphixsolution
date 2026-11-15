@@ -14,17 +14,17 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Redéploiement de production d'un site client, depuis la console.
+ * Redeploiement de production d'un site client, depuis la console.
  *
- * Le redéploiement reconstruit EXACTEMENT le dernier déploiement de
+ * Le redeploiement reconstruit EXACTEMENT le dernier deploiement de
  * production READY de ce site, avec la configuration courante du projet :
  * c'est ce que le bouton « Redeploy » du tableau de bord Vercel fait, et c'est
- * le seul geste sûr quand la cause d'un échec est en amont (variable
- * d'environnement qui vient de changer, dépendance externe, cache).
+ * le seul geste sur quand la cause d'un echec est en amont (variable
+ * d'environnement qui vient de changer, dependance externe, cache).
  *
- * Il ne publie PAS un nouveau code : un commit reste la seule façon de
- * changer ce qui est construit. Vercel déduplique les déploiements identiques ;
- * `forceNew=1` force une construction réelle.
+ * Il ne publie PAS un nouveau code : un commit reste la seule facon de
+ * changer ce qui est construit. Vercel deduplique les deploiements identiques ;
+ * `forceNew=1` force une construction reelle.
  */
 
 export const maxDuration = 60;

@@ -16,11 +16,11 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Mise à jour et suppression d'une variable d'environnement d'un site.
+ * Mise a jour et suppression d'une variable d'environnement d'un site.
  *
- * Même double gate que la création : `sites.credentials.manage` +
- * `secrets.manage`, plus le code personnel. Une variable remplacée redevient
- * chiffrée côté Vercel ; la suppression est définitive côté hébergeur.
+ * Meme double gate que la creation : `sites.credentials.manage` +
+ * `secrets.manage`, plus le code personnel. Une variable remplacee redevient
+ * chiffree cote Vercel ; la suppression est definitive cote hebergeur.
  */
 
 export const maxDuration = 60;
@@ -54,7 +54,7 @@ async function gardeEtSite(request: Request, params: { siteId: string; varId: st
   return { authorization, site: chargement.site, jetons: chargement.jetons };
 }
 
-/** PATCH — remplace la valeur, la clé ou les cibles d'une variable. */
+/** PATCH — remplace la valeur, la cle ou les cibles d'une variable. */
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ siteId: string; varId: string }> },
@@ -101,7 +101,7 @@ export async function PATCH(
   }
 }
 
-/** DELETE — retire la variable du projet (définitif côté hébergeur). */
+/** DELETE — retire la variable du projet (definitif cote hebergeur). */
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ siteId: string; varId: string }> },

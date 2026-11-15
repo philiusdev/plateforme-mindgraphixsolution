@@ -96,7 +96,7 @@ function urlGitHub(valeur: unknown, owner: string, repo: string, numero: number)
       const url = new URL(valeur);
       if (url.protocol === "https:" && url.hostname === "github.com") return url.toString();
     } catch {
-      // Le lien fourni par l'API reste non fiable; construire un lien sûr ci-dessous.
+      // Le lien fourni par l'API reste non fiable; construire un lien sur ci-dessous.
     }
   }
   return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull/${numero}`;
@@ -108,7 +108,7 @@ function urlCommitGitHub(valeur: unknown, owner: string, repo: string, sha: stri
       const url = new URL(valeur);
       if (url.protocol === "https:" && url.hostname === "github.com") return url.toString();
     } catch {
-      // Le lien fourni par l'API reste non fiable; construire un lien sûr ci-dessous.
+      // Le lien fourni par l'API reste non fiable; construire un lien sur ci-dessous.
     }
   }
   return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commit/${encodeURIComponent(sha)}`;
@@ -355,10 +355,10 @@ export async function GET(request: Request) {
         };
 
         /**
-         * État CI des PR ouvertes : check-runs + vérification combinée des
+         * Etat CI des PR ouvertes : check-runs + verification combinee des
          * commit statuses. Informatif, jamais bloquant : une erreur GitHub
-         * sur cette étape laisse `ci: null` sans faire échouer la lecture
-         * des intégrations. Borné à 5 PR pour limiter les appels.
+         * sur cette etape laisse `ci: null` sans faire echouer la lecture
+         * des integrations. Borne a 5 PR pour limiter les appels.
          */
         const prsPourCi = github.repository.pull_requests
           .filter((pull) => pull.head_sha !== null)

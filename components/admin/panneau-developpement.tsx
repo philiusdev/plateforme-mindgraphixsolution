@@ -215,7 +215,7 @@ export function JournauxDeploiement({ cible, onClose }: { cible: CibleLogs; onCl
   );
 }
 
-/** Les métriques d'une page, calculées une seule fois pour l'en-tête. */
+/** Les metriques d'une page, calculees une seule fois pour l'en-tete. */
 function resumeDeveloppement(rows: IntegrationRow[]) {
   const repositories = rows.filter((row) => row.site.deploiement?.github_repository);
   const projetsVercel = rows.filter((row) => row.site.deploiement?.vercel_project_id);
@@ -399,8 +399,8 @@ export function PanneauDeveloppement({
 
   /**
    * Suppression d'une branche ou fermeture d'une PR via la route git.
-   * La branche par défaut est refusée côté serveur ; la PR se ferme sans être
-   * fusionnée (la fusion reste subordonnée à `production.deploy`).
+   * La branche par defaut est refusee cote serveur ; la PR se ferme sans etre
+   * fusionnee (la fusion reste subordonnee a `production.deploy`).
    */
   function agirSurGit(
     site: Site,

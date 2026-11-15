@@ -20,13 +20,13 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * Variables d'environnement d'un site client, depuis la console.
  *
  * La valeur d'une variable ne quitte JAMAIS ce serveur : la liste renvoie
- * uniquement la clé, les cibles, le type et les horodatages. La création
- * transmet la valeur à Vercel une seule fois, en `encrypted` — Vercel la
- * chiffre ; aucune réponse ne la redonne.
+ * uniquement la cle, les cibles, le type et les horodatages. La creation
+ * transmet la valeur a Vercel une seule fois, en `encrypted` — Vercel la
+ * chiffre ; aucune reponse ne la redonne.
  *
- * La lecture est ouverte à `vercel.view`. L'écriture (création) est double
- * gatée sur `sites.credentials.manage` + `secrets.manage` — comme la
- * rotation des identifiants du site — plus le code personnel de sécurité.
+ * La lecture est ouverte a `vercel.view`. L'ecriture (creation) est double
+ * gatee sur `sites.credentials.manage` + `secrets.manage` — comme la
+ * rotation des identifiants du site — plus le code personnel de securite.
  */
 
 export const maxDuration = 60;
@@ -79,7 +79,7 @@ export async function GET(
   }
 }
 
-/** POST — crée une variable chiffrée. */
+/** POST — cree une variable chiffree. */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ siteId: string }> },

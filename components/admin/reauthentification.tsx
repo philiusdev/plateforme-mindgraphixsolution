@@ -24,7 +24,7 @@ import { CodeSegmente } from "./code-segmente";
  * appelants peuvent invoquer sans connaitre l'arbre React ; un seul dialogue
  * est monte, et il repond a tous.
  *
- * Aucun jeton de session n'est lu ni stocké par le navigateur.
+ * Aucun jeton de session n'est lu ni stocke par le navigateur.
  */
 
 type ModePhrase = "saisir" | "creer" | "modifier";
@@ -177,7 +177,7 @@ export async function fetchAvecReauthentification(
   return reponse ?? fetch(entree, { ...init, headers });
 }
 
-/** Phrase personnelle demandée après le code e-mail, ou à la première action protégée. */
+/** Phrase personnelle demandee apres le code e-mail, ou a la premiere action protegee. */
 export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?: boolean }) {
   const portailDisponible = useSyncExternalStore(
     suivreHydratation,

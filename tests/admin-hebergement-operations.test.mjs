@@ -22,13 +22,13 @@ const baseDeDonneesWorkflow = lire("../.github/workflows/base-de-donnees.yml");
 test("les valeurs des variables d'environnement ne quittent jamais le serveur", () => {
   assert.match(vercelOps, /delete entree\.value/);
   assert.match(vercelOps, /type: "encrypted"/);
-  // La réponse de création Vercel a la forme { created: { id }, failed: [] } ;
+  // La reponse de creation Vercel a la forme { created: { id }, failed: [] } ;
   // l'identifiant est lu au bon endroit et `failed` non vide est un refus.
   assert.match(vercelOps, /corps\.created/);
   assert.match(vercelOps, /corps\.failed/);
-  // Aucun retour de l'API ne doit porter une clé « value » côté lecture.
+  // Aucun retour de l'API ne doit porter une cle « value » cote lecture.
   assert.doesNotMatch(vercelOps, /return\s*\{[^}]*\bvalue\b/);
-  // La valeur ne part jamais dans un log (ni à la création ni au remplacement).
+  // La valeur ne part jamais dans un log (ni a la creation ni au remplacement).
   assert.doesNotMatch(vercelOps, /console\.(log|info|debug|error)\([^)]*(coros|vars?|value)/i);
 });
 
@@ -43,7 +43,7 @@ test("le redéploiement exige le droit Vercel, le code personnel et journalise",
   assert.match(redeploy, /journaliserAction/);
   assert.match(redeploy, /site_redeploie_production/);
   assert.match(vercelOps, /AbortSignal\.timeout/);
-  // Redéploiement de la dernière production READY, jamais d’une tête de branche arbitraire.
+  // Redeploiement de la derniere production READY, jamais d’une tete de branche arbitraire.
   assert.match(vercelOps, /deploymentId/);
   assert.match(vercelOps, /forceNew", "1"/);
   assert.match(vercelOps, /target: "production"/);
@@ -78,7 +78,7 @@ test("les domaines se listent sans code personnel mais s’écrivent avec", () =
   assert.match(domaine, /domaine_projet_retire/);
   assert.match(verificationDomaine, /vercel\.view/);
   assert.match(verificationDomaine, /domaine_projet_verifie/);
-  // Le DNS n’est jamais modifié par l’API : seul Vercel est appelé.
+  // Le DNS n’est jamais modifie par l’API : seul Vercel est appele.
   assert.doesNotMatch(domaines, /registrar|dns_update|update_dns/i);
   assert.doesNotMatch(domaine, /registrar|dns_update|update_dns/i);
 });
@@ -94,15 +94,15 @@ test("la branche par défaut ne peut pas être supprimée depuis la console", ()
 });
 
 test("les workflows de production ne partent que du dépôt maître, sous propriétaire", () => {
-  // GET : état des runs, accessible en lecture Développement.
+  // GET : etat des runs, accessible en lecture Developpement.
   assert.match(baseDeDonnees, /requirePlatformPermission\(request, "development\.view"\)/);
-  // POST : lancement réservé à production.deploy + code personnel.
+  // POST : lancement reserve a production.deploy + code personnel.
   assert.match(baseDeDonnees, /requirePlatformPermission\(request, "production\.deploy"\)/);
   assert.match(baseDeDonnees, /exigerReauthentification\(request, authorization\.email\)/);
   assert.match(baseDeDonnees, /appliquer_migrations_production: true/);
   assert.match(baseDeDonnees, /journaliserAction/);
   assert.match(baseDeDonnees, /workflow_dispatch|dispatches/);
-  // Jamais de mot de passe Supabase relayé depuis le serveur.
+  // Jamais de mot de passe Supabase relaye depuis le serveur.
   assert.doesNotMatch(baseDeDonnees, /SUPABASE_DB_PASSWORD/);
 });
 
@@ -113,7 +113,7 @@ test("le workflow de sauvegarde est en lecture seule et à confirmation explicit
   assert.match(sauvegarde, /pg_dump --format=custom/);
   assert.match(sauvegarde, /actions\/upload-artifact@/);
   assert.match(sauvegarde, /retention-days: 30/);
-  // Aucun write basculé de schéma ou d’accès Supabase.
+  // Aucun write bascule de schema ou d’acces Supabase.
   assert.doesNotMatch(sauvegarde, /supabase db push|db push --linked/);
   assert.match(baseDeDonneesWorkflow, /workflow_dispatch/);
   assert.match(baseDeDonneesWorkflow, /appliquer_migrations_production == true/);
@@ -126,9 +126,9 @@ test("rétablir la production exige le propriétaire, vérifie le projet et jour
   assert.match(promote, /target !== "production"/);
   assert.match(promote, /readyState !== "READY"/);
   assert.match(promote, /production_retablie_sur_deploiement/);
-  // Le deploymentId doit être un identifiant Vercel bien formé.
+  // Le deploymentId doit etre un identifiant Vercel bien forme.
   assert.match(promote, /\^dpl_\[A-Za-z0-9\]/);
-  // L'opération ne déclenche jamais de rebuild : elle repinte uniquement les alias.
+  // L'operation ne declenche jamais de rebuild : elle repinte uniquement les alias.
   assert.match(vercelOps, /promote\/\{deploiement\}/);
 });
 

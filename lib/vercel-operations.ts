@@ -1,27 +1,27 @@
 import type { AccesVercel } from "@/lib/vercel-protection";
 
 /**
- * Client serveur pour les opérations d'exploitation des projets Vercel.
+ * Client serveur pour les operations d'exploitation des projets Vercel.
  *
  * ---------------------------------------------------------------------------
  * CE MODULE FAIT, ET POURQUOI
  * ---------------------------------------------------------------------------
- * La console sait lire un projet (état, protection) mais pas le piloter :
- * redéployer, gérer les variables d'environnement, attacher un domaine. Ces
+ * La console sait lire un projet (etat, protection) mais pas le piloter :
+ * redeployer, gerer les variables d'environnement, attacher un domaine. Ces
  * gestes existaient uniquement dans le tableau de bord Vercel ; la plateforme
- * dépendait donc encore de Vercel pour un tiers de sa boucle d'exploitation.
+ * dependait donc encore de Vercel pour un tiers de sa boucle d'exploitation.
  *
- * Les règles non négociables de ce module :
+ * Les regles non negociables de ce module :
  *   1. Les VALEURS des variables d'environnement ne sortent jamais. Les
  *      fonctions qui listent les variables suppriment `value` avant tout
- *      retour, et aucune réponse n'inclut la valeur en clair. Une valeur
- *      sensible reste entre la tête de la personne qui l'écrit et Vercel.
- *   2. Toute écriture exige un `AccesVercel` résolu pour CE site (compte
+ *      retour, et aucune reponse n'inclut la valeur en clair. Une valeur
+ *      sensible reste entre la tete de la personne qui l'ecrit et Vercel.
+ *   2. Toute ecriture exige un `AccesVercel` resolu pour CE site (compte
  *      personnel du client ou jeton plateforme), jamais un jeton global
  *      « parce que c'est plus simple ».
- *   3. Les réponses externes ne sont pas relayées telles quelles : chaque
+ *   3. Les reponses externes ne sont pas relayees telles quelles : chaque
  *      fonction modelise ce dont la console a besoin, et rien d'autre.
- *   4. Les erreurs Vercel deviennent une `ErreurVercel` francisée, avec le
+ *   4. Les erreurs Vercel deviennent une `ErreurVercel` francisee, avec le
  *      statut HTTP d'origine quand il est exploitable par la route.
  */
 
@@ -97,7 +97,7 @@ async function appelerVercel<T>(
 }
 
 /* =========================================================================
-   Projet et redéploiement
+   Projet et redeploiement
    ========================================================================= */
 
 type ProjetVercel = { name?: unknown };
@@ -126,9 +126,9 @@ export type DeploiementProdReussi = {
 };
 
 /**
- * Le dernier déploiement de production READY. C'est la source du
- * redéploiement : on reconstruit EXACTEMENT le même code, avec la
- * configuration courante du projet, plutôt que la tête de branche.
+ * Le dernier deploiement de production READY. C'est la source du
+ * redeploiement : on reconstruit EXACTEMENT le meme code, avec la
+ * configuration courante du projet, plutot que la tete de branche.
  */
 export async function lireDernierDeploiementProduction(
   projectId: string,
@@ -187,7 +187,7 @@ export async function redeploiementProduction(
 }
 
 /* =========================================================================
-   Variables d'environnement — valeurs jamais renvoyées
+   Variables d'environnement — valeurs jamais renvoyees
    ========================================================================= */
 
 export const CIBLES_ENV = ["production", "preview", "development"] as const;
@@ -238,10 +238,10 @@ export async function lireVariablesEnvironnement(
 export const CLE_ENV_ECART = /^[A-Za-z_][A-Za-z0-9_.-]{0,199}$/;
 
 /**
- * Réponse réelle de Vercel pour la création : `{ created: {...}, failed: [...] }`.
- * La réponse contient le CHIFFRÉ de la valeur — il n’est ni relayé, ni journalisé.
- * `failed` non vide signifie que la cible a été refusée (ex. clé déjà présente) :
- * la création échouée est signalée telle quelle.
+ * Reponse reelle de Vercel pour la creation : `{ created: {...}, failed: [...] }`.
+ * La reponse contient le CHIFFRE de la valeur — il n’est ni relaye, ni journalise.
+ * `failed` non vide signifie que la cible a ete refusee (ex. cle deja presente) :
+ * la creation echouee est signalee telle quelle.
  */
 export async function creerVariableEnvironnement(
   projectId: string,
@@ -263,7 +263,7 @@ export async function creerVariableEnvironnement(
       key: entree.key,
       value: entree.value,
       target: entree.target,
-      /** `encrypted` : Vercel chiffre au repos ; la valeur ne peut pas être relue via l’API. */
+      /** `encrypted` : Vercel chiffre au repos ; la valeur ne peut pas etre relue via l’API. */
       type: "encrypted",
     },
   });
@@ -303,7 +303,7 @@ export async function mettreAJourVariableEnvironnement(
   if (entree.key !== undefined) coros.key = entree.key;
   if (entree.value !== undefined) coros.value = entree.value;
   if (entree.target !== undefined) coros.target = entree.target;
-  /** `type` n’est PAS renvoyé : la valeur remplace, le type chiffré de la variable existante est conservé. */
+  /** `type` n’est PAS renvoye : la valeur remplace, le type chiffre de la variable existante est conserve. */
   await appelerVercel<Record<string, unknown>>(finale, jetons, { method: "PATCH", coros });
 }
 
@@ -423,13 +423,13 @@ export async function supprimerDomaineProjet(
   await appelerVercel<Record<string, unknown>>(finale, jetons, { method: "DELETE" });
 }
 
-/** 409 : la variable existe déjà pour cette cible. Le message guide vers « Remplacer ». */
+/** 409 : la variable existe deja pour cette cible. Le message guide vers « Remplacer ». */
 export function estConflitVercel(erreur: unknown): boolean {
   return erreur instanceof ErreurVercel && erreur.statut === 409;
 }
 
 /* =========================================================================
-   Promotion et annulation de déploiements
+   Promotion et annulation de deploiements
    ========================================================================= */
 
 export type DeploiementLus = {
@@ -449,7 +449,7 @@ export async function lireDeploiement(
     throw erreur;
   });
   if (!corps) return null;
-  /** Le projet Vercel du déploiement n'est PAS relayé à l'appelant : seuls les champs utiles sortent. */
+  /** Le projet Vercel du deploiement n'est PAS relaye a l'appelant : seuls les champs utiles sortent. */
   return {
     id: typeof corps.id === "string" ? corps.id : deploymentId,
     projectId: typeof corps.projectId === "string" ? corps.projectId : null,
@@ -459,10 +459,10 @@ export async function lireDeploiement(
 }
 
 /**
- * Pointe le trafic de production sur un déploiement existant — ce que fait le
- * bouton « Promote to Production » de Vercel. AUCUN rebuild n'est déclenché.
- * Le déploiement visé doit appartenir AU MÊME projet et être une READY de
- * production : un promote croisé projet/équipe ciblerait le mauvais projet.
+ * Pointe le trafic de production sur un deploiement existant — ce que fait le
+ * bouton « Promote to Production » de Vercel. AUCUN rebuild n'est declenche.
+ * Le deploiement vise doit appartenir AU MEME projet et etre une READY de
+ * production : un promote croise projet/equipe ciblerait le mauvais projet.
  */
 export async function promouvoirDeploiementProduction(
   projectId: string,
@@ -473,7 +473,7 @@ export async function promouvoirDeploiementProduction(
   await appelerVercel<Record<string, unknown>>(url, jetons, { method: "POST" });
 }
 
-/** Annule un déploiement en cours. 400 si Vercel le considère terminé. */
+/** Annule un deploiement en cours. 400 si Vercel le considere termine. */
 export async function annulerDeploiement(
   deploymentId: string,
   jetons: AccesVercel,

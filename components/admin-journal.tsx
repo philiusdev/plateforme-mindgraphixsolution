@@ -203,6 +203,19 @@ const LIBELLES_ACTION: Record<string, string> = {
   phrase_securite_configuree: "Phrase de sécurité configurée",
   phrase_securite_modifiee: "Phrase de sécurité modifiée",
   phrase_securite_reinitialisee: "Phrase de sécurité réinitialisée",
+  site_redeploie_production: "Site redéployé en production",
+  production_retablie_sur_deploiement: "Production rétablie sur une version",
+  deploiement_annule: "Déploiement annulé",
+  variable_env_creee: "Variable d’environnement créée",
+  variable_env_modifiee: "Variable d’environnement modifiée",
+  variable_env_supprimee: "Variable d’environnement supprimée",
+  domaine_projet_ajoute: "Domaine ajouté au projet Vercel",
+  domaine_projet_retire: "Domaine retiré du projet Vercel",
+  domaine_projet_verifie: "Domaine vérifié par Vercel",
+  branche_developpement_supprimee: "Branche supprimée",
+  pull_request_fermee: "Pull request fermée",
+  migrations_production_lancees: "Migrations de production lancées",
+  sauvegarde_production_lancee: "Sauvegarde complète lancée",
 };
 
 /** Cibles en francais, pour la colonne « cible ». */
@@ -230,6 +243,7 @@ const LIBELLES_CIBLE: Record<string, string> = {
   "storage.agency-showcase": "médias de la vitrine",
   agency_contracts: "contrats",
   platform_admins: "administrateurs de la plateforme",
+  base_de_donnees: "base de données",
 };
 
 /** Champs dont la valeur est un etat technique, traduit pour un lecteur humain. */

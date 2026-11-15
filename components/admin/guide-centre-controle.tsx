@@ -12,7 +12,7 @@ import styles from "./guide-centre-controle.module.css";
 type Destination = { id: Tab; label: string; group: string };
 
 /* =========================================================================
-   Classement de maîtrise — uniquement local à cet appareil.
+   Classement de maitrise — uniquement local a cet appareil.
    ========================================================================= */
 
 const CLE_MAITRISE = "mgs-guide-maitrise-v1";

@@ -13,11 +13,11 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Domaines personnalisés d'un site client.
+ * Domaines personnalises d'un site client.
  *
- * Attacher un domaine change le routage public du site ; détacher le retire
- * de Vercel sans toucher au DNS. La vérification (POST .../verification)
- * relance le contrôle des enregistrements exigés par Vercel.
+ * Attacher un domaine change le routage public du site ; detacher le retire
+ * de Vercel sans toucher au DNS. La verification (POST .../verification)
+ * relance le controle des enregistrements exiges par Vercel.
  *
  * GET  — liste (`vercel.view`).
  * POST — ajout d'un domaine (`sites.manage` + code personnel).
