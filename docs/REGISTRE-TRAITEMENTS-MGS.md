@@ -25,6 +25,7 @@ ni autorisation, ni avis juridique.
 | Formulaire public anti-abus | Adresse IP transformée en empreinte SHA-256, date, résultat du contrôle, endpoint | Limiter les envois abusifs | Vercel; Supabase | La route de maintenance demande une purge au-delà de 30 jours; son état réel doit rester surveillé |
 | Comptes et accès client | E-mail, identifiant Auth, nom facultatif à l’inscription, appartenance aux espaces, rôle, confirmation du compte et session | Créer et fournir les espaces client MGS | Vercel; Supabase Auth et base; SMTP de Supabase, puis transport Gmail SMTP si le Send Email Hook est activé et configuré | Pas de durée maximale ni de purge générale vérifiée |
 | Administration et traçabilité | E-mail de l’administrateur, opération, cible, valeurs avant/après et détails de mutation | Sécuriser et retracer les actions d’administration | Vercel; Supabase | Le journal d’audit n’a pas de purge automatique actuellement |
+| Sauvegarde logique complète (snapshot à la demande) | Dump complet de la base, incluant comptes, demandes, journaux et données d’administration | Restauration en cas de perte ou d’erreur lors d’opérations majeures (migrations, bascules) | Artifact GitHub Actions (dépôt privé `plateforme-mindgraphixsolution`) | Artifact conservé 30 jours puis supprimé automatiquement; téléchargeable uniquement par les personnes avec accès en lecture au dépôt |
 
 Les opérations réelles en base, les champs des schémas clients et les journaux
 des fournisseurs doivent être rapprochés de cet inventaire avant dépôt à la CIL.

@@ -76,7 +76,7 @@ jobs:
           echo "Taille : $(du -h sauvegarde-production.dump | cut -f1)"
 
       - name: Publier l'artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b449e9d9d524c2a6a2d30752e # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sauvegarde-production-${{ github.run_id }}
           path: |
