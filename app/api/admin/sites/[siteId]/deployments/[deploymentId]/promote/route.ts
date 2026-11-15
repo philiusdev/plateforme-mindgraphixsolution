@@ -92,7 +92,9 @@ export async function POST(
   } catch (erreur) {
     if (erreur instanceof ErreurVercel) {
       console.error("[mgs-promote] Vercel a refusé.", { statut: erreur.statut, message: erreur.message });
-      return reponse({ error: erreur.message }, 502);
+      // 409 = déjà la version en production (Vercel en fournit la raison) ; 410 = déploiement disparu.
+      const statut = erreur.statut === 409 || erreur.statut === 410 || erreur.statut === 404 ? erreur.statut : 502;
+      return reponse({ error: erreur.message }, statut);
     }
     console.error("[mgs-promote] Rétablissement impossible.", erreur);
     return reponse({ error: "Le rétablissement de la production a échoué." }, 503);
