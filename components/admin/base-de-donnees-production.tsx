@@ -59,6 +59,7 @@ export function BaseDeDonneesProduction({
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
   const [actionEnCours, setActionEnCours] = useState<"migrations" | "sauvegarde" | null>(null);
+  const [relancePolling, setRelancePolling] = useState(0);
 
   const lireRuns = useCallback(async () => {
     setChargement(true);
@@ -85,6 +86,25 @@ export function BaseDeDonneesProduction({
     const id = window.setTimeout(() => void lireRuns(), 0);
     return () => window.clearTimeout(id);
   }, [lireRuns]);
+
+  /**
+   * Après un lancement réussi, la carte suit l'exécution du workflow :
+   * 6 lectures espacées de 5 s (30 s au total), jusqu'à ce que le run
+   * apparaisse comme terminé — ou que le budget de 30 s soit épuisé.
+   */
+  useEffect(() => {
+    if (relancePolling === 0) return;
+    let compte = 0;
+    const intervalle = window.setInterval(() => {
+      compte += 1;
+      if (compte > 6) {
+        window.clearInterval(intervalle);
+        return;
+      }
+      void lireRuns();
+    }, 5_000);
+    return () => window.clearInterval(intervalle);
+  }, [relancePolling, lireRuns]);
 
   const lancer = (action: "appliquer_migrations" | "sauvegarde_complete") => {
     const estMigrations = action === "appliquer_migrations";
@@ -118,7 +138,8 @@ export function BaseDeDonneesProduction({
           if (!reponse.ok) {
             throw new Error(corps && typeof corps.error === "string" ? corps.error : "Le lancement a échoué.");
           }
-          window.setTimeout(() => void lireRuns(), 2000);
+          // Le workflow vient d'être déclenché : l'état va bientôt changer.
+          setRelancePolling((valeur) => valeur + 1);
         } catch (cause) {
           setErreur(cause instanceof Error ? cause.message : "Le lancement a échoué.");
         } finally {

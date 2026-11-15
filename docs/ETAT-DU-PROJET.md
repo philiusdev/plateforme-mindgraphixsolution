@@ -22,7 +22,7 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 > du compte personnel (création/remplacement/suppression d'une variable, redéploiement READY ;
 > état restauré). Correctif de fond découvert et corrigé pendant la vérification : la réponse
 > de création d'une variable Vercel range l'identifiant sous `created.id`, pas à la racine.
-> Production déployée (READY, CI verte) ; `/api/health` répond `ok`.
+> Puis, la carte « Base de données de production » annonce la portée réelle du jeton GitHub serveur (en-tête `x-oauth-scopes`) — un jeton sans portée `workflow` est signalé avant le premier clic, avec la marche à suivre. Après un lancement, la carte suit l'exécution du workflow en direct (6 lectures espacées de 5 s). Rétablir/Annuler vérifiés en conditions réelles sur un projet jetable du compte personnel. Production déployée (READY, CI verte) ; `/api/health` répond `ok`.
 
 > **Contrôle de production du 22 octobre 2026 à 10:42 UTC : sonde opérationnelle,
 > parcours de lancement confirmés.** Après autorisation,
