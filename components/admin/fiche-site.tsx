@@ -9,6 +9,7 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { compter, displayDate, nombre } from "./affichage";
+import { OperationsSite } from "./operations-site";
 import type { Site, Tab } from "./contrat";
 import {
   lireOptionsSuppressionSite,
@@ -64,6 +65,11 @@ type DonneesFiche = {
     development: boolean;
     development_edit: boolean;
     production_deploy: boolean;
+    vercel_view: boolean;
+    vercel_deploy: boolean;
+    sites_manage: boolean;
+    secrets_manage: boolean;
+    github_manage: boolean;
   };
   tickets: { id: string; subject: string; status: string; priority: string; assigned_to: string | null; created_at: string }[] | null;
   invoices: {
@@ -209,6 +215,8 @@ export function FicheSite({
   }, [site, section, donnees?.permissions.development, tentativeIntegrations]);
 
   const detail = donnees?.site;
+  /** Les opérations n'ont de sens que si la plateforme connaît le projet Vercel du site. */
+  const vercelProjectIdPourOperations = detail?.development?.vercel_project_id ?? null;
   const permissions = donnees?.permissions;
   const integrationsDuSite =
     donneesIntegrations && donneesIntegrations.siteId === site?.id ? donneesIntegrations.valeur : null;
@@ -746,6 +754,21 @@ export function FicheSite({
                     )}
                   </article>
                 </div>
+              ) : null}
+
+              {site ? (
+                <OperationsSite
+                  key={site.id}
+                  site={{ id: site.id, name: site.name }}
+                  vercelProjectId={vercelProjectIdPourOperations}
+                  permissions={{
+                    vercelDeploy: permissions?.vercel_deploy === true,
+                    sitesManage: permissions?.sites_manage === true,
+                    secretsManage: permissions?.secrets_manage === true,
+                  }}
+                  confirmer={confirmer}
+                  onOperationsChange={() => setTentativeIntegrations((valeur) => valeur + 1)}
+                />
               ) : null}
 
               {detail.development?.github_repository ? (

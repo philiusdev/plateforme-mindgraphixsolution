@@ -452,3 +452,45 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.detailGitLigne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
+.detailGitActions {
+  display: inline-flex;
+  gap: var(--ui-space-1);
+  flex: none;
+}
+
+.boutonActionDanger,
+.boutonActionNeutre {
+  min-height: calc(var(--ui-target) - 10px);
+  padding: 0 var(--ui-space-2);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line));
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+  font-size: var(--ui-text-small);
+}
+
+.boutonActionNeutre {
+  border-color: var(--line-fort);
+  color: var(--muted);
+}
+.boutonActionNeutre:hover { color: var(--ink); background: var(--surface-2); }
+
+.boutonActionDanger:hover { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
+
+.boutonActionDanger:disabled,
+.boutonActionNeutre:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.gitErreur {
+  margin: var(--ui-space-2) 0 0;
+  color: var(--danger);
+  font-size: var(--ui-text-small);
+}

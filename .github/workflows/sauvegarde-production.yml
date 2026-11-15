@@ -1,0 +1,86 @@
+name: Sauvegarde production (snapshot)
+
+# Snapshot logique complet, a la demande : pg_dump au format custom, telechargeable
+# depuis l'onglet Actions du depot, 30 jours. Aucune ecriture sur la base ; la
+# lecture complete prend le dump en lecture seule.
+#
+# Pourquoi un workflow : le runner GitHub a acces reseau a la base et dispose de
+# pg_dump, alors que la console (Vercel Functions) ne peut pas executer ce genre
+# d'operateur. La creation du snapshot exige la confirmation manuelle explicite.
+#
+# Note de confidentialite : l'artifact contient TOUTES les donnees de production
+# (comptes, commandes, tickets, journaux). Il n'est telechargeable que par les
+# personnes ayant acces en lecture au depot prive, pendant 30 jours.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmer:
+        description: "J'autorise la création d'un snapshot complet de production (artifact téléchargeable 30 jours)."
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sauvegarde:
+    name: Sauvegarde logique complète
+    if: inputs.confirmer == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+
+    steps:
+      - name: Vérifier la configuration
+        env:
+          EXPECTED_REF: cfzkeffycmwcigznmjgj
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_PASSWORD" ]; then
+            echo "::error::Secret SUPABASE_DB_PASSWORD manquant."
+            exit 1
+          fi
+          if [ -z "$PROJECT_REF" ]; then
+            echo "::error::Variable SUPABASE_PROJECT_REF absente."
+            exit 1
+          fi
+          if [ "$PROJECT_REF" != "$EXPECTED_REF" ]; then
+            echo "::error::Le projet ciblé ($PROJECT_REF) n'est pas le projet commun attendu ($EXPECTED_REF). Abandon."
+            exit 1
+          fi
+          command -v pg_dump >/dev/null || {
+            echo "::error::pg_dump est introuvable sur le runner."
+            exit 1
+          }
+          echo "Cible : $PROJECT_REF"
+
+      - name: Créer le snapshot
+        env:
+          PGHOST: db.${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGSSLMODE: require
+        run: |
+          set -euo pipefail
+          pg_dump --format=custom --no-owner --file=sauvegarde-production.dump
+          sha256sum sauvegarde-production.dump | tee sauvegarde-production.dump.sha256
+          echo "Taille : $(du -h sauvegarde-production.dump | cut -f1)"
+
+      - name: Publier l'artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b449e9d9d524c2a6a2d30752e # v4.6.2
+        with:
+          name: sauvegarde-production-${{ github.run_id }}
+          path: |
+            sauvegarde-production.dump
+            sauvegarde-production.dump.sha256
+          retention-days: 30
+          if-no-files-found: error
