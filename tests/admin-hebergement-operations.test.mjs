@@ -104,6 +104,9 @@ test("les workflows de production ne partent que du dépôt maître, sous propri
   assert.match(baseDeDonnees, /workflow_dispatch|dispatches/);
   // Jamais de mot de passe Supabase relaye depuis le serveur.
   assert.doesNotMatch(baseDeDonnees, /SUPABASE_DB_PASSWORD/);
+  // La portee « workflow » du jeton est exposee pour le diagnostic cote console.
+  assert.match(baseDeDonnees, /x-oauth-scopes/);
+  assert.match(baseDeDonnees, /portee_workflow/);
 });
 
 test("le workflow de sauvegarde est en lecture seule et à confirmation explicite", () => {
