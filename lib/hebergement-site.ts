@@ -4,11 +4,11 @@ import { getAdminClient } from "@/lib/supabase-admin";
 import { jetonsSite, type JetonsSite } from "@/lib/comptes-fournisseurs";
 
 /**
- * Chargement partagé d'un site et de ses jetons fournisseurs pour les
- * opérations d'hébergement (variables d'environnement, domaines, redéploiement).
+ * Chargement partage d'un site et de ses jetons fournisseurs pour les
+ * operations d'hebergement (variables d'environnement, domaines, redeploiement).
  *
- * La lecture du site et la résolution des jetons ne disent rien, et c'est
- * voulu : c'est la route qui décide quelle permission y est rattachée.
+ * La lecture du site et la resolution des jetons ne disent rien, et c'est
+ * voulu : c'est la route qui decide quelle permission y est rattachee.
  */
 
 export type SiteRelie = {

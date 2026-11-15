@@ -8,20 +8,20 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Actions git ciblées sur le dépôt d'un site client : suppression d'une
+ * Actions git ciblees sur le depot d'un site client : suppression d'une
  * branche et fermeture d'une pull request.
  *
- * Ce module ne réplique pas le parcours complet (édition, fusion : voir
+ * Ce module ne replique pas le parcours complet (edition, fusion : voir
  * /api/admin/sites/[siteId]/code). Il comble les deux gestes manquants pour
- * nettoyer un dépôt de client sans ouvrir GitHub :
+ * nettoyer un depot de client sans ouvrir GitHub :
  *
- *   - `delete_branch` : retire la branche du serveur. La branche par défaut
- *     est REFUSÉE, quelle que soit la permission. Une erreur de saisie ne
+ *   - `delete_branch` : retire la branche du serveur. La branche par defaut
+ *     est REFUSEE, quelle que soit la permission. Une erreur de saisie ne
  *     peut donc pas effacer la ligne de production. Un commit orphelinement
- *     supprimé reste récupérable ~90 jours côté GitHub, mais rien ne le
+ *     supprime reste recuperable ~90 jours cote GitHub, mais rien ne le
  *     garantit : la console exige le code personnel.
  *   - `close_pull_request` : ferme une PR sans la fusionner. La fusion
- *     reste sous `production.deploy` via l'éditeur de code.
+ *     reste sous `production.deploy` via l'editeur de code.
  */
 
 export const maxDuration = 60;
@@ -109,7 +109,7 @@ export async function POST(
   if (corps.data.action === "delete_branch") {
     const branch = corps.data.branch;
 
-    /** La branche par défaut du dépôt est refusée, sans exception. */
+    /** La branche par defaut du depot est refusee, sans exception. */
     const reponseRepo = await github(base, token).catch(() => null);
     if (!reponseRepo || !reponseRepo.ok) {
       return reponse({ error: "Le dépôt GitHub est introuvable ou inaccessible avec le jeton configuré." }, 502);
@@ -123,7 +123,7 @@ export async function POST(
       return reponse({ error: `La branche par défaut « ${defaultBranch} » ne peut pas être supprimée depuis la console.` }, 403);
     }
 
-    /** Vérifie l'existence avant de supprimer : l'API refs répond 204 même pour une ref absente — le journal ne doit pas enregistrer de faux succès. */
+    /** Verifie l'existence avant de supprimer : l'API refs repond 204 meme pour une ref absente — le journal ne doit pas enregistrer de faux succes. */
     const reponseExistence = await github(
       `${base}/git/ref/heads/${encodeURIComponent(branch).replace(/%2F/g, "/")}`,
       token,

@@ -13,17 +13,17 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Rétablir la production sur un déploiement existant d'un site.
+ * Retablir la production sur un deploiement existant d'un site.
  *
- * C'est l'équivalent du bouton « Promote to Production » de Vercel : AUCUN
- * rebuild n'est déclenché, Vercel repinte les alias de production vers le
- * déploiement choisi. C'est l'outil de rollback : une version passée READY
- * redevient immédiatement la version servie.
+ * C'est l'equivalent du bouton « Promote to Production » de Vercel : AUCUN
+ * rebuild n'est declenche, Vercel repinte les alias de production vers le
+ * deploiement choisi. C'est l'outil de rollback : une version passee READY
+ * redevient immediatement la version servie.
  *
- * Garde-fous : `production.deploy` (propriétaire), code personnel, et la
- * vérification que le déploiement visé appartient bien AU MÊME projet, est une
- * READY de PRODUCTION — jamais un déploiement d'un autre projet ou d'une autre
- * cible. Le delta exact à rétablir est journalisé.
+ * Garde-fous : `production.deploy` (proprietaire), code personnel, et la
+ * verification que le deploiement vise appartient bien AU MEME projet, est une
+ * READY de PRODUCTION — jamais un deploiement d'un autre projet ou d'une autre
+ * cible. Le delta exact a retablir est journalise.
  */
 
 export const maxDuration = 60;

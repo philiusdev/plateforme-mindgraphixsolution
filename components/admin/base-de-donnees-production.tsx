@@ -7,16 +7,16 @@ import type { DemandeConfirmation } from "./etats";
 import styles from "./base-de-donnees-production.module.css";
 
 /**
- * Base de données de production, pilotée depuis le centre de contrôle.
+ * Base de donnees de production, pilotee depuis le centre de controle.
  *
- * Aucune écriture SQL ne part du serveur de la console : les deux gestes
- * lancent un workflow GitHub du dépôt de la plateforme, avec confirmation
- * manuelle dans le workflow lui-même. La carte affiche l'état des derniers
- * runs pour que l'opérateur vérifie le résultat plutôt que de faire confiance
+ * Aucune ecriture SQL ne part du serveur de la console : les deux gestes
+ * lancent un workflow GitHub du depot de la plateforme, avec confirmation
+ * manuelle dans le workflow lui-meme. La carte affiche l'etat des derniers
+ * runs pour que l'operateur verifie le resultat plutot que de faire confiance
  * au clic.
  *
- * Le franchissement du portillon est réservé au propriétaire (permission
- * `production.deploy`), sous code personnel, et journalisé.
+ * Le franchissement du portillon est reserve au proprietaire (permission
+ * `production.deploy`), sous code personnel, et journalise.
  */
 
 type RunWorkflow = {
@@ -80,7 +80,7 @@ export function BaseDeDonneesProduction({
   }, []);
 
   useEffect(() => {
-    /** Le chargement démarre hors de la passe de rendu de l'effet (react-hooks/set-state-in-effect). */
+    /** Le chargement demarre hors de la passe de rendu de l'effet (react-hooks/set-state-in-effect). */
     const id = window.setTimeout(() => void lireRuns(), 0);
     return () => window.clearTimeout(id);
   }, [lireRuns]);

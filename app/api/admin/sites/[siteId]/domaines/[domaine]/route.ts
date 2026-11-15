@@ -12,11 +12,11 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Retrait d'un domaine personnalisé d'un site.
+ * Retrait d'un domaine personnalise d'un site.
  *
- * Le DNS n'est pas touché : le domaine cesse de pointer vers ce projet, ce
- * qui est réversible. Le code personnel est exigé, comme pour les autres
- * opérations de routage public.
+ * Le DNS n'est pas touche : le domaine cesse de pointer vers ce projet, ce
+ * qui est reversible. Le code personnel est exige, comme pour les autres
+ * operations de routage public.
  */
 
 export const maxDuration = 60;

@@ -11,9 +11,9 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Relance la vérification d'un domaine personnalisé : Vercel re-contrôle les
- * enregistrements DNS ou le challenge TXT. Opération idempotente, lecture +
- * contrôle — ouverte à `vercel.view`.
+ * Relance la verification d'un domaine personnalise : Vercel re-controle les
+ * enregistrements DNS ou le challenge TXT. Operation idempotente, lecture +
+ * controle — ouverte a `vercel.view`.
  */
 
 export const maxDuration = 60;

@@ -9,25 +9,25 @@ import { getAdminClient } from "@/lib/supabase-admin";
 /**
  * Pilotage de la base de production, depuis la console.
  *
- * Deux opérations, toutes les deux dispatch a workflow du dépôt de la
+ * Deux operations, toutes les deux dispatch a workflow du depot de la
  * plateforme — jamais un SQL direct depuis le serveur :
  *
- *   - `appliquer_migrations` : lance le workflow « Base de données MGS » avec
+ *   - `appliquer_migrations` : lance le workflow « Base de donnees MGS » avec
  *     `appliquer_migrations_production=true`. C'est le SEUL chemin admis pour
  *     appliquer une migration en production.
  *   - `sauvegarde_complete` : lance le workflow « Sauvegarde production »
- *     (pg_dump, artifact téléchargeable 30 jours).
+ *     (pg_dump, artifact telechargeable 30 jours).
  *
- * Toutes les deux sont réservées au rôle propriétaire, sous code personnel,
- * et journalisent leur lancement. Le GET expose l'état des derniers runs pour
- * que la console affiche la preuve plutôt que de faire confiance au dispatch.
+ * Toutes les deux sont reservees au role proprietaire, sous code personnel,
+ * et journalisent leur lancement. Le GET expose l'etat des derniers runs pour
+ * que la console affiche la preuve plutot que de faire confiance au dispatch.
  */
 
 export const maxDuration = 60;
 
 const DELAI_GITHUB_MS = 8_000;
 
-/** Dépôt de la plateforme. `MGS_REPO_PLATEFORME` permet de le surcharger. */
+/** Depot de la plateforme. `MGS_REPO_PLATEFORME` permet de le surcharger. */
 function depotPlateforme(): { owner: string; repo: string } {
   const brut = process.env.MGS_REPO_PLATEFORME?.trim() ?? "philiusdev/plateforme-mindgraphixsolution";
   const [owner, repo] = brut.split("/");
@@ -120,7 +120,7 @@ async function derniersRuns(fichier: string, token: string): Promise<RunWorkflow
   });
 }
 
-/** GET — état des derniers runs des deux workflows. */
+/** GET — etat des derniers runs des deux workflows. */
 export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "development.view");
   if ("response" in authorization) return authorization.response;
@@ -142,7 +142,7 @@ export async function GET(request: Request) {
   });
 }
 
-/** POST — déclenche un workflow de production (propriétaire + code personnel). */
+/** POST — declenche un workflow de production (proprietaire + code personnel). */
 export async function POST(request: Request) {
   const authorization = await requirePlatformPermission(request, "production.deploy");
   if ("response" in authorization) return authorization.response;

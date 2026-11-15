@@ -1,23 +1,23 @@
 /**
- * Rollup de l'état CI d'un commit GitHub, pour l'affichage dans la vue détail
- * d'un site (la vue GitHub du panneau Développement).
+ * Rollup de l'etat CI d'un commit GitHub, pour l'affichage dans la vue detail
+ * d'un site (la vue GitHub du panneau Developpement).
  *
  * ---------------------------------------------------------------------------
  * POURQUOI UNE FONCTION PURE
  * ---------------------------------------------------------------------------
  * La route « sites/integrations » interroge l'API GitHub (check-runs et la
- * vérification combinée des statuses) et doit répondre à une seule question :
- * « cette pull request est-elle fusionnable ? » Inférer cela depuis deux
+ * verification combinee des statuses) et doit repondre a une seule question :
+ * « cette pull request est-elle fusionnable ? » Inferer cela depuis deux
  * sources brutes directement dans le composant serait fragile et non testable ;
- * la règle tient en une fonction pure, couverte par la suite de tests.
+ * la regle tient en une fonction pure, couverte par la suite de tests.
  *
  * Les verdicts sont ceux de GitHub :
  *   - check-runs « queued »/« in_progress »/« waiting » → en cours ;
- *   - conclusion failure/cancelled/timed_out/action_required/stale → échec ;
- *   - success/neutral/skipped → ok (une CI skippée n'est pas un échec) ;
- *   - commit statuses : pending → en cours ; success → ok ; failure/error → échec.
+ *   - conclusion failure/cancelled/timed_out/action_required/stale → echec ;
+ *   - success/neutral/skipped → ok (une CI skippee n'est pas un echec) ;
+ *   - commit statuses : pending → en cours ; success → ok ; failure/error → echec.
  * Si AUCUNE source ne rapporte rien (projet sans CI), le verdict est « aucune »,
- * ce qui est différent d'« en cours » indéfiniment.
+ * ce qui est different d'« en cours » indefiniment.
  */
 
 export type EtatCi = "reussie" | "en_cours" | "echec" | "aucune";
@@ -44,7 +44,7 @@ export function agregerCi(
     if (conclusion === "failure" || conclusion === "cancelled" || conclusion === "timed_out" || conclusion === "action_required" || conclusion === "stale") {
       echecs += 1;
     } else {
-      // success, neutral, skipped, skipped… ou valeur inconnue post-completion : jamais un échec.
+      // success, neutral, skipped, skipped… ou valeur inconnue post-completion : jamais un echec.
       ok += 1;
     }
   }

@@ -13,12 +13,12 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Annule un déploiement en cours d'un site (mise en file, initialisation ou
- * construction). L'action est IRREVERSIBLE : le build est stoppé, il ne peut
- * pas être repris — il faudra un nouveau push ou un redéploiement.
+ * Annule un deploiement en cours d'un site (mise en file, initialisation ou
+ * construction). L'action est IRREVERSIBLE : le build est stoppe, il ne peut
+ * pas etre repris — il faudra un nouveau push ou un redeploiement.
  *
- * Le vérification du projet est identique à celle du rétablissement : l'appel
- * vise le projet du site, jamais un déploiement arbitraire.
+ * Le verification du projet est identique a celle du retablissement : l'appel
+ * vise le projet du site, jamais un deploiement arbitraire.
  */
 
 export const maxDuration = 60;
