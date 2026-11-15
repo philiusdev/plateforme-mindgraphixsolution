@@ -96,6 +96,8 @@ jobs:
           -- Test d'authenticité anon: aucune donnée sensible exposée
           select 'anon sees nothing: ' || case when count(*) = 0 then 'OK' else 'EXPOSE' end from royal_shop.orders where false;
           SQL
+          echo "=== SONDE PRODUCTION (lecture seule) ==="
+          cat "$RUNNER_TEMP/sonde.txt"
           {
             echo "### Sonde production"
             echo '```'
