@@ -92,6 +92,10 @@ jobs:
           select 'rpc my_mgs_orders_page: ' || case when count(*) = 1 then 'present' else 'MANQUANTE' end from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'my_mgs_orders_page';
           -- ===== Tenant memberships =====
           select 'tenant_memberships par role: ' || role || ' -> ' || count(*) from public.tenant_memberships group by role order by role;
+          -- ===== Cohérence comptes Auth <-> profils (lecture seule) =====
+          select 'faso_mode.profiles avec email Auth correspondant: ' || count(*) from faso_mode.profiles p where exists (select 1 from auth.users u where lower(u.email) = lower(p.email));
+          select 'royal_shop.profiles avec email Auth correspondant: ' || count(*) from royal_shop.profiles p where exists (select 1 from auth.users u where lower(u.email) = lower(p.email));
+          select 'faso_mode.profiles avec phone Auth correspondant: ' || count(*) from faso_mode.profiles p where exists (select 1 from auth.users u where u.phone = p.phone);
           select 'Liste tenants: ' || slug from public.tenants order by slug;
           -- Test d'authenticité anon: aucune donnée sensible exposée
           select 'anon sees nothing: ' || case when count(*) = 0 then 'OK' else 'EXPOSE' end from royal_shop.orders where false;
