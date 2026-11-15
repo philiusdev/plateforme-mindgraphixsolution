@@ -12,6 +12,8 @@ const envVar = lire("../app/api/admin/sites/[siteId]/env/[varId]/route.ts");
 const domaines = lire("../app/api/admin/sites/[siteId]/domaines/route.ts");
 const domaine = lire("../app/api/admin/sites/[siteId]/domaines/[domaine]/route.ts");
 const verificationDomaine = lire("../app/api/admin/sites/[siteId]/domaines/[domaine]/verification/route.ts");
+const promote = lire("../app/api/admin/sites/[siteId]/deployments/[deploymentId]/promote/route.ts");
+const annulation = lire("../app/api/admin/sites/[siteId]/deployments/[deploymentId]/cancel/route.ts");
 const git = lire("../app/api/admin/sites/[siteId]/git/route.ts");
 const baseDeDonnees = lire("../app/api/admin/development/base-de-donnees/route.ts");
 const sauvegarde = lire("../.github/workflows/sauvegarde-production.yml");
@@ -115,4 +117,27 @@ test("le workflow de sauvegarde est en lecture seule et à confirmation explicit
   assert.doesNotMatch(sauvegarde, /supabase db push|db push --linked/);
   assert.match(baseDeDonneesWorkflow, /workflow_dispatch/);
   assert.match(baseDeDonneesWorkflow, /appliquer_migrations_production == true/);
+});
+
+test("rétablir la production exige le propriétaire, vérifie le projet et journalise", () => {
+  assert.match(promote, /requirePlatformPermission\(request, "production\.deploy"\)/);
+  assert.match(promote, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(promote, /deploiement\.projectId !== site\.vercelProjectId/);
+  assert.match(promote, /target !== "production"/);
+  assert.match(promote, /readyState !== "READY"/);
+  assert.match(promote, /production_retablie_sur_deploiement/);
+  // Le deploymentId doit être un identifiant Vercel bien formé.
+  assert.match(promote, /\^dpl_\[A-Za-z0-9\]/);
+  // L'opération ne déclenche jamais de rebuild : elle repinte uniquement les alias.
+  assert.match(vercelOps, /promote\/\{deploiement\}/);
+});
+
+test("annuler un déploiement en cours ne vise jamais un déploiement d’un autre projet", () => {
+  assert.match(annulation, /requirePlatformPermission\(request, "vercel\.deploy"\)/);
+  assert.match(annulation, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(annulation, /deploiement\.projectId !== site\.vercelProjectId/);
+  assert.match(annulation, /deploiement_annule/);
+  assert.match(annulation, /\^dpl_\[A-Za-z0-9\]/);
+  assert.match(vercelOps, /deployments\/\{varId\}\/cancel/);
+  assert.match(vercelOps, /method: "PATCH"/);
 });

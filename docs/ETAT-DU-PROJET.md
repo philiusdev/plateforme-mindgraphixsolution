@@ -4,6 +4,26 @@ Référence pour savoir ce qui est en place, ce qui ne l'est pas, et où aller
 ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 `.env.local`, jamais dans ce dépôt.
 
+> **État du 15 novembre 2026 : la console pilote désormais tout ce que Vercel et GitHub permettent, sans quitter le centre de contrôle.**
+> La fiche de chaque site porte les opérations d'hébergement : redéploiement de production
+> (reconstruction exacte du dernier déploiement READY via `POST /v13/deployments?forceNew=1`),
+> rétablissement d'une version précédente (alias de production vers un déploiement READY
+> existant — aucun rebuild), annulation d'un déploiement en cours, variables d'environnement
+> (valeurs chiffrées chez Vercel, jamais affichées, écriture en `encrypted` uniquement),
+> domaines personnalisés (ajout avec challenge TXT affiché, vérification, retrait sans toucher
+> au DNS). La vue Développement porte la carte « Base de données de production » : elle lance
+> uniquement les workflows protégés `Base de donnees MGS` (migrations) et le nouveau
+> `Sauvegarde production (snapshot)` — pg_dump complet publié en artifact privé du dépôt,
+> 30 jours ; aucun SQL n'est relayé depuis le serveur de la console. Les branches GitHub non
+> fusionnées peuvent être supprimées (branche par défaut refusée par le serveur) et les PR
+> fermées sans fusion depuis la vue détail GitHub. Garde-fous identiques aux actions critiques
+> existantes : permission de rôle + code personnel, saisie requise pour les opérations
+> destructives, journalisation systématique. Vérification réelle conduite sur un projet jetable
+> du compte personnel (création/remplacement/suppression d'une variable, redéploiement READY ;
+> état restauré). Correctif de fond découvert et corrigé pendant la vérification : la réponse
+> de création d'une variable Vercel range l'identifiant sous `created.id`, pas à la racine.
+> Production déployée (READY, CI verte) ; `/api/health` répond `ok`.
+
 > **Contrôle de production du 22 octobre 2026 à 10:42 UTC : sonde opérationnelle,
 > parcours de lancement confirmés.** Après autorisation,
 > le workflow protégé `Base de données MGS` a appliqué les migrations et réussi

@@ -10,6 +10,7 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { compter, displayDate, nombre } from "./affichage";
 import { OperationsSite } from "./operations-site";
+import { fetchAvecReauthentification } from "./reauthentification";
 import type { Site, Tab } from "./contrat";
 import {
   lireOptionsSuppressionSite,
@@ -26,6 +27,7 @@ import {
   statutLisible,
   tonDeploiement,
   tonSupabase,
+  type Deployment,
   type Integrations,
 } from "./integrations";
 import styles from "./fiche-site.module.css";
@@ -217,6 +219,80 @@ export function FicheSite({
   const detail = donnees?.site;
   /** Les opérations n'ont de sens que si la plateforme connaît le projet Vercel du site. */
   const vercelProjectIdPourOperations = detail?.development?.vercel_project_id ?? null;
+  const [actionDeploymentId, setActionDeploymentId] = useState<string | null>(null);
+  const [erreurDeployment, setErreurDeployment] = useState<string | null>(null);
+
+  /** Rétablir la production sur un déploiement READY — résout un incident en secondes, sans rebuild. */
+  const demanderRetablissementDeploiement = (deploiement: Deployment) => {
+    if (!site) return;
+    const suffixe = deploiement.id.slice(-6);
+    confirmer({
+      titre: `Rétablir la production sur le déploiement …${suffixe} ?`,
+      description:
+        `Vercel pointera immédiatement le trafic de production de « ${site.name} » sur ce déploiement READY. Aucun rebuild n’est déclenché : les alias changent, la version actuellement servie reste conservée dans l’historique. Erreur de manipulation possible dans les secondes qui suivent — vérifiez l’URL publique ensuite.`,
+      libelleConfirmer: "Rétablir cette version",
+      ton: "rouge",
+      saisieRequise: {
+        libelle: `Saisissez le nom exact du site : ${site.name}`,
+        valeur: site.name,
+      },
+      action: async () => {
+        setActionDeploymentId(deploiement.id);
+        setErreurDeployment(null);
+        try {
+          const reponse = await fetchAvecReauthentification(
+            `/api/admin/sites/${encodeURIComponent(site.id)}/deployments/${encodeURIComponent(deploiement.id)}/promote`,
+            { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+          );
+          const corps = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
+          if (!reponse.ok) {
+            throw new Error(typeof corps?.error === "string" ? corps.error : "Le rétablissement a échoué.");
+          }
+          setTentativeIntegrations((valeur) => valeur + 1);
+        } catch (cause) {
+          setErreurDeployment(cause instanceof Error ? cause.message : "Le rétablissement a échoué.");
+        } finally {
+          setActionDeploymentId(null);
+        }
+      },
+    });
+  };
+
+  /** Annule un déploiement en cours — irréversible, le build ne reprendra pas. */
+  const demanderAnnulationDeploiement = (deploiement: Deployment) => {
+    if (!site) return;
+    const suffixe = deploiement.id.slice(-6);
+    confirmer({
+      titre: `Annuler le déploiement …${suffixe} ?`,
+      description:
+        `La construction (ou la mise en file) de ce déploiement de « ${site.name} » sera stoppée. L’annulation est IRREVERSIBLE : le déploiement ne reprendra pas et devra être relancé. La production actuelle n’est pas touchée.`,
+      libelleConfirmer: "Annuler le déploiement",
+      ton: "rouge",
+      saisieRequise: {
+        libelle: `Saisissez les 6 derniers caractères de l’identifiant : ${suffixe}`,
+        valeur: suffixe,
+      },
+      action: async () => {
+        setActionDeploymentId(deploiement.id);
+        setErreurDeployment(null);
+        try {
+          const reponse = await fetchAvecReauthentification(
+            `/api/admin/sites/${encodeURIComponent(site.id)}/deployments/${encodeURIComponent(deploiement.id)}/cancel`,
+            { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+          );
+          const corps = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
+          if (!reponse.ok) {
+            throw new Error(typeof corps?.error === "string" ? corps.error : "L’annulation a échoué.");
+          }
+          setTentativeIntegrations((valeur) => valeur + 1);
+        } catch (cause) {
+          setErreurDeployment(cause instanceof Error ? cause.message : "L’annulation a échoué.");
+        } finally {
+          setActionDeploymentId(null);
+        }
+      },
+    });
+  };
   const permissions = donnees?.permissions;
   const integrationsDuSite =
     donneesIntegrations && donneesIntegrations.siteId === site?.id ? donneesIntegrations.valeur : null;
@@ -700,19 +776,44 @@ export function FicheSite({
                               {" · "}
                               {dateDeploiement(deploiement.created_at)}
                             </small>
-                            <button
-                              type="button"
-                              className="ui-bouton-fantome"
-                              aria-haspopup="dialog"
-                              disabled={!site}
-                              onClick={() => {
-                                if (site) setCibleLogs({ site, deployment: deploiement });
-                              }}>
-                              Lire les logs
-                            </button>
+                            <div className={styles.deploiementActions}>
+                              <button
+                                type="button"
+                                className="ui-bouton-fantome"
+                                aria-haspopup="dialog"
+                                disabled={!site}
+                                onClick={() => {
+                                  if (site) setCibleLogs({ site, deployment: deploiement });
+                                }}>
+                                Lire les logs
+                              </button>
+                              {deploiement.target === "production" && deploiement.status.toUpperCase() === "READY" && permissions?.production_deploy === true && (
+                                <button
+                                  type="button"
+                                  className="ui-bouton-fantome"
+                                  disabled={actionDeploymentId !== null}
+                                  title="Repinte les alias de production vers ce déploiement — sans rebuild"
+                                  onClick={() => demanderRetablissementDeploiement(deploiement)}>
+                                  {actionDeploymentId === deploiement.id ? "Rétablissement…" : "Rétablir"}
+                                </button>
+                              )}
+                              {["QUEUED", "INITIALIZING", "BUILDING"].includes(deploiement.status.toUpperCase()) && permissions?.vercel_deploy === true && (
+                                <button
+                                  type="button"
+                                  className="ui-bouton-fantome"
+                                  disabled={actionDeploymentId !== null}
+                                  title="Stoppe ce déploiement — irréversible"
+                                  onClick={() => demanderAnnulationDeploiement(deploiement)}>
+                                  {actionDeploymentId === deploiement.id ? "Annulation…" : "Annuler"}
+                                </button>
+                              )}
+                            </div>
                           </li>
                         ))}
                       </ul>
+                      {erreurDeployment ? (
+                        <p className="notice error" role="alert">{erreurDeployment}</p>
+                      ) : null}
                       {cibleLogs && (
                         <JournauxDeploiement
                           cible={cibleLogs}

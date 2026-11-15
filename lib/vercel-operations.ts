@@ -46,7 +46,14 @@ function urlProjet(chemins: string, projectId: string, teamId: string | undefine
 }
 
 function urlAvecElement(chemins: string, projectId: string, element: string, teamId: string | undefined): URL {
-  return urlProjet(chemins.replace("{varId}", encodeURIComponent(element)).replace("{domaine}", encodeURIComponent(element)), projectId, teamId);
+  return urlProjet(
+    chemins
+      .replace("{varId}", encodeURIComponent(element))
+      .replace("{domaine}", encodeURIComponent(element))
+      .replace("{deploiement}", encodeURIComponent(element)),
+    projectId,
+    teamId,
+  );
 }
 
 async function appelerVercel<T>(
@@ -419,4 +426,59 @@ export async function supprimerDomaineProjet(
 /** 409 : la variable existe déjà pour cette cible. Le message guide vers « Remplacer ». */
 export function estConflitVercel(erreur: unknown): boolean {
   return erreur instanceof ErreurVercel && erreur.statut === 409;
+}
+
+/* =========================================================================
+   Promotion et annulation de déploiements
+   ========================================================================= */
+
+export type DeploiementLus = {
+  id: string;
+  projectId: string | null;
+  target: string | null;
+  readyState: string | null;
+};
+
+export async function lireDeploiement(
+  deploymentId: string,
+  jetons: AccesVercel,
+): Promise<DeploiementLus | null> {
+  const url = urlAvecElement("/v13/deployments/{varId}", "", deploymentId, jetons.teamId);
+  const corps = await appelerVercel<Record<string, unknown>>(url, jetons).catch((erreur: unknown) => {
+    if (erreur instanceof ErreurVercel && erreur.statut === 404) return null;
+    throw erreur;
+  });
+  if (!corps) return null;
+  /** Le projet Vercel du déploiement n'est PAS relayé à l'appelant : seuls les champs utiles sortent. */
+  return {
+    id: typeof corps.id === "string" ? corps.id : deploymentId,
+    projectId: typeof corps.projectId === "string" ? corps.projectId : null,
+    target: typeof corps.target === "string" ? corps.target : null,
+    readyState: typeof corps.readyState === "string" ? corps.readyState : null,
+  };
+}
+
+/**
+ * Pointe le trafic de production sur un déploiement existant — ce que fait le
+ * bouton « Promote to Production » de Vercel. AUCUN rebuild n'est déclenché.
+ * Le déploiement visé doit appartenir AU MÊME projet et être une READY de
+ * production : un promote croisé projet/équipe ciblerait le mauvais projet.
+ */
+export async function promouvoirDeploiementProduction(
+  projectId: string,
+  deploymentId: string,
+  jetons: AccesVercel,
+): Promise<void> {
+  const url = urlAvecElement("/v10/projects/{projectId}/promote/{deploiement}", projectId, deploymentId, jetons.teamId);
+  await appelerVercel<Record<string, unknown>>(url, jetons, { method: "POST" });
+}
+
+/** Annule un déploiement en cours. 400 si Vercel le considère terminé. */
+export async function annulerDeploiement(
+  deploymentId: string,
+  jetons: AccesVercel,
+): Promise<{ readyState: string | null }> {
+  const url = urlAvecElement("/v12/deployments/{varId}/cancel", "", deploymentId, jetons.teamId);
+  const corps = await appelerVercel<Record<string, unknown>>(url, jetons, { method: "PATCH" });
+  return { readyState: typeof corps.readyState === "string" ? corps.readyState : null };
 }
