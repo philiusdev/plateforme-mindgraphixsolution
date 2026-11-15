@@ -82,6 +82,30 @@ async function github(url: string, token: string, init?: { method?: string; coro
   });
 }
 
+/**
+ * Lit la portée `workflow` du jeton serveur. GitHub renvoie l'en-tête
+ * `x-oauth-scopes` sur chaque appel authentifié (jetons classiques et OAuth) ;
+ * un jeton « fine-grained » n'en porte pas — l'état devient inconnu (`null`),
+ * jamais une fausse alerte. C'est l'unique façon de savoir si le bouton
+ * « Appliquer les migrations » pourra aboutir sans attendre le refus 403.
+ */
+async function lirePorteeWorkflow(token: string): Promise<boolean | null> {
+  const { owner, repo } = depotPlateforme();
+  const reponseEssai = await github(
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(WORKFLOWS.migrations.fichier)}/runs?per_page=1`,
+    token,
+  ).catch(() => null);
+  if (!reponseEssai) return null;
+  const entete = reponseEssai.headers.get("x-oauth-scopes");
+  if (entete === null || entete === undefined) {
+    // Jeton authentifié sans en-tête de portée : c'est un fine-grained PAT ou une
+    // GitHub App — les dispatches fonctionnent par permission, non par portée.
+    return null;
+  }
+  const portees = entete.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean);
+  return portees.includes("workflow");
+}
+
 type RunWorkflow = {
   id: number;
   statut: string | null;
@@ -130,15 +154,17 @@ export async function GET(request: Request) {
     return reponse({ error: "Le jeton GitHub serveur n’est pas configuré ; l’état des workflows est indisponible." }, 503);
   }
 
-  const [migrations, sauvegarde] = await Promise.all([
+  const [migrations, sauvegarde, porteeWorkflow] = await Promise.all([
     derniersRuns(WORKFLOWS.migrations.fichier, token),
     derniersRuns(WORKFLOWS.sauvegarde.fichier, token),
+    lirePorteeWorkflow(token),
   ]);
 
   return reponse({
     depot: `${depotPlateforme().owner}/${depotPlateforme().repo}`,
     migrations,
     sauvegarde,
+    github: { configure: true, portee_workflow: porteeWorkflow },
   });
 }
 

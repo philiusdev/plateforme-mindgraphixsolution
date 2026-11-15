@@ -33,6 +33,7 @@ type EtatRuns = {
   depot: string;
   migrations: RunWorkflow[];
   sauvegarde: RunWorkflow[];
+  github?: { configure: boolean; portee_workflow: boolean | null };
 };
 
 const FORMAT_DATE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
@@ -146,6 +147,19 @@ export function BaseDeDonneesProduction({
       </div>
 
       {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
+
+      {etat?.github?.portee_workflow === false ? (
+        <p className="notice warning" role="status">
+          Le jeton GitHub serveur (MGS_GITHUB_TOKEN) n’a pas la portée <code>workflow</code> :
+          les lancements de workflows échoueront. Ajoutez-la dans Vercel — projet plateforme →
+          Settings → Environment Variables → MGS_GITHUB_TOKEN — ou créez un jeton dédié avec cette portée.
+        </p>
+      ) : etat?.github?.portee_workflow === null ? (
+        <p className="notice warning" role="status">
+          La portée du jeton GitHub ne peut pas être lue (jeton fine-grained ou GitHub App).
+          Les lancements fonctionneront si le jeton autorise l’action sur le dépôt ; en cas d’échec, utilisez le message d’erreur affiché.
+        </p>
+      ) : null}
 
       <div className={styles.grille}>
         <article className={styles.carte}>
