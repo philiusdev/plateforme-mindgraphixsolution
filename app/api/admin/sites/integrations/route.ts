@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { jetonsSite } from "@/lib/comptes-fournisseurs";
+import { agregerCi } from "@/lib/github-ci";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -184,6 +185,7 @@ export async function GET(request: Request) {
       head_branch: string;
       base_branch: string;
       head_sha: string | null;
+      ci: "reussie" | "en_cours" | "echec" | "aucune" | null;
     }[];
   }, repository_configured: Boolean(repository), error: null as string | null };
   const vercel = { configured: Boolean(config.vercelToken), project_id: site.vercel_project_id, deployments: [] as {
@@ -346,10 +348,50 @@ export async function GET(request: Request) {
                   head_sha: typeof pull.head?.sha === "string" && /^[a-f0-9]{40}$/i.test(pull.head.sha)
                     ? pull.head.sha
                     : null,
+                  ci: null,
                 }]
               : [],
           ) : [],
         };
+
+        /**
+         * État CI des PR ouvertes : check-runs + vérification combinée des
+         * commit statuses. Informatif, jamais bloquant : une erreur GitHub
+         * sur cette étape laisse `ci: null` sans faire échouer la lecture
+         * des intégrations. Borné à 5 PR pour limiter les appels.
+         */
+        const prsPourCi = github.repository.pull_requests
+          .filter((pull) => pull.head_sha !== null)
+          .slice(0, 5);
+        if (prsPourCi.length > 0) {
+          const ciParSha = new Map<string, "reussie" | "en_cours" | "echec" | "aucune" | null>();
+          const resultats = await Promise.all(prsPourCi.map(async (pull) => {
+            try {
+              const [checks, combined] = await Promise.all([
+                githubJson<{ check_runs?: { status?: unknown; conclusion?: unknown }[] }>(
+                  `${base}/commits/${pull.head_sha}/check-runs?per_page=50`,
+                  config.githubToken!,
+                ),
+                githubJson<{ statuses?: { state?: unknown }[] }>(
+                  `${base}/commits/${pull.head_sha}/status`,
+                  config.githubToken!,
+                ),
+              ]);
+              const etat = agregerCi(
+                Array.isArray(checks.check_runs) ? checks.check_runs : [],
+                Array.isArray(combined.statuses) ? combined.statuses : [],
+              );
+              return [pull.head_sha as string, etat as "reussie" | "en_cours" | "echec" | "aucune"] as const;
+            } catch {
+              return [pull.head_sha as string, null] as const;
+            }
+          }));
+          for (const [sha, etat] of resultats) ciParSha.set(sha, etat);
+          github.repository.pull_requests = github.repository.pull_requests.map((pull) => ({
+            ...pull,
+            ci: pull.head_sha ? ciParSha.get(pull.head_sha) ?? null : null,
+          }));
+        }
       } catch (error) {
         console.error("[mgs-integrations] Lecture GitHub impossible.", error);
         github.error = "GitHub ne peut pas fournir l’état de ce dépôt.";

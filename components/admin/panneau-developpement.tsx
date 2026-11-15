@@ -18,6 +18,7 @@ import { BaseDeDonneesProduction } from "./base-de-donnees-production";
 import { ComptesFournisseurs } from "./comptes-fournisseurs";
 import { EditeurCode } from "./editeur-code";
 import { fetchAvecReauthentification } from "./reauthentification";
+import { LIBELLES_CI, tonCi } from "@/lib/github-ci";
 import { InventaireFournisseurs } from "./inventaire-fournisseurs";
 import { ProvisionnerSite } from "./provisionner-site";
 import {
@@ -1178,6 +1179,9 @@ export function PanneauDeveloppement({
                               <strong>
                                 #{pull.number} · {pull.title}
                               </strong>
+                              {pull.ci ? (
+                                <Badge ton={tonCi(pull.ci)}>{LIBELLES_CI[pull.ci]}</Badge>
+                              ) : null}
                               <small>
                                 {pull.head_branch} → {pull.base_branch}
                                 {pull.draft ? " · brouillon" : ""}
