@@ -125,6 +125,86 @@
   scrollbar-gutter: stable;
 }
 
+.selecteurPeriode {
+  display: grid;
+  gap: var(--ui-space-1);
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 500;
+}
+
+.selecteurPeriode select {
+  min-height: var(--ui-target);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.selecteurPeriode select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.topBoutiques {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0 0 var(--ui-space-3);
+  padding: 0;
+  list-style: none;
+  counter-reset: top-boutique;
+}
+
+.topBoutiques li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "rang nom montant"
+    "rang detail montant";
+  align-items: center;
+  column-gap: var(--ui-space-3);
+  row-gap: var(--ui-space-1);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.topBoutiquesRang {
+  grid-area: rang;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.topBoutiquesNom {
+  grid-area: nom;
+  overflow-wrap: anywhere;
+}
+
+.topBoutiquesNom small {
+  color: var(--muted);
+}
+
+.topBoutiquesMontant {
+  grid-area: montant;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.topBoutiquesDetail {
+  grid-area: detail;
+  color: var(--muted);
+}
+
 @media (max-width: 640px) {
   .controles {
     width: 100%;
@@ -143,6 +223,26 @@
   .recherche {
     width: 100%;
     min-width: 0;
+  }
+
+  .selecteurPeriode {
+    width: 100%;
+  }
+
+  .selecteurPeriode select {
+    width: 100%;
+  }
+
+  .topBoutiques li {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "rang nom"
+      "rang detail"
+      "rang montant";
+  }
+
+  .topBoutiquesMontant {
+    white-space: normal;
   }
 
 }
