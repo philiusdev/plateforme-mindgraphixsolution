@@ -38,6 +38,8 @@ type Compte = {
   token_apercu: string;
   shared: boolean;
   connected_at: string;
+  verified_at: string | null;
+  updated_at: string;
   mine: boolean;
   unique: boolean;
   desactive: boolean;
@@ -226,11 +228,13 @@ function CarteCompte({
   compte,
   etat,
   onChange,
+  onCompteEnregistre,
 }: {
   provider: Fournisseur;
   compte: Compte | undefined;
   etat: EtatComptes;
   onChange: () => void;
+  onCompteEnregistre: (compte: Compte) => void;
 }) {
   const [token, setToken] = useState("");
   const [teamId, setTeamId] = useState("");
@@ -238,6 +242,12 @@ function CarteCompte({
   const [formulaire, setFormulaire] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [avertissement, setAvertissement] = useState<string | null>(null);
+  const [verification, setVerification] = useState<null | {
+    enCours: boolean;
+    ton: "succes" | "erreur";
+    message: string;
+  }>(null);
 
   function basculerFormulaire() {
     const ouvrir = !formulaire;
@@ -249,8 +259,9 @@ function CarteCompte({
     event.preventDefault();
     setOccupe(true);
     setErreur(null);
+    setAvertissement(null);
     try {
-      await ecrire("/api/admin/development/comptes", "POST", {
+      const resultat = await ecrire<{ compte: Compte; avertissement?: string | null }>("/api/admin/development/comptes", "POST", {
         provider,
         token: token.trim(),
         ...(provider === "vercel" && teamId.trim() ? { team_id: teamId.trim() } : {}),
@@ -258,11 +269,53 @@ function CarteCompte({
       }, "La connexion du compte a échoué.");
       setToken("");
       setFormulaire(false);
-      onChange();
+      setAvertissement(typeof resultat.avertissement === "string" ? resultat.avertissement : null);
+      onCompteEnregistre(resultat.compte);
     } catch (cause) {
       setErreur(cause instanceof Error ? cause.message : "La connexion du compte a échoué.");
     } finally {
       setOccupe(false);
+    }
+  }
+
+  async function verifierMaintenant() {
+    setVerification({ enCours: true, ton: "succes", message: "Vérification en cours auprès du fournisseur…" });
+    try {
+      const response = await fetch("/api/admin/development/comptes/verifier", {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider }),
+      });
+      const payload = await response.json().catch(() => null) as {
+        etat?: unknown;
+        message?: unknown;
+        compte?: Compte;
+        error?: unknown;
+      } | null;
+      const etat = typeof payload?.etat === "string" ? payload.etat : null;
+      if (response.ok && etat === "verifie" && payload?.compte) {
+        setVerification({ enCours: false, ton: "succes", message: "Jeton valide : le fournisseur confirme l’accès. La date de vérification a été mise à jour." });
+        onCompteEnregistre(payload.compte);
+        return;
+      }
+      if (etat === "invalide") {
+        const message = typeof payload?.message === "string"
+          ? payload.message
+          : "Le fournisseur refuse ce jeton. Remplacez-le par un jeton valide.";
+        setVerification({ enCours: false, ton: "erreur", message: `${message} Remplacez le jeton pour rétablir l’accès.` });
+        return;
+      }
+      const erreurPayload = typeof payload?.error === "string" ? payload.error : null;
+      const message = typeof payload?.message === "string" && payload.message
+        ? payload.message
+        : erreurPayload
+          ? erreurPayload
+          : "La vérification est indisponible. Réessayez dans quelques instants.";
+      setVerification({ enCours: false, ton: "erreur", message });
+    } catch {
+      setVerification({ enCours: false, ton: "erreur", message: "La vérification est indisponible. Réessayez dans quelques instants." });
     }
   }
 
@@ -282,10 +335,10 @@ function CarteCompte({
 
   async function deconnecter() {
     if (!compte) return;
-    const avertissement = compte.sites_lies
+    const avertissementDeconnexion = compte.sites_lies
       ? ` ${compter(compte.sites_lies, "site est hébergé", "sites sont hébergés")} sur ce compte : le Centre ne pourra plus les lire ni les modifier tant qu’il n’est pas reconnecté.`
       : "";
-    if (!window.confirm(`Déconnecter votre compte ${NOM_FOURNISSEUR[provider]} ?${avertissement}`)) return;
+    if (!window.confirm(`Déconnecter votre compte ${NOM_FOURNISSEUR[provider]} ?${avertissementDeconnexion}`)) return;
     setOccupe(true);
     setErreur(null);
     try {
@@ -316,16 +369,23 @@ function CarteCompte({
           {provider === "vercel" && (
             <div><dt>Équipe</dt><dd>{compte.team_slug ?? "Compte personnel (sans équipe)"}</dd></div>
           )}
-          <div><dt>Jeton</dt><dd><code>{compte.token_apercu}</code> · chiffré côté serveur</dd></div>
-          <div><dt>Connecté le</dt><dd>{dateCourte(compte.connected_at)}</dd></div>
+          <div><dt>Jeton</dt><dd><code>{compte.token_apercu}</code> · chiffré côté serveur (jamais affiché)</dd></div>
+          <div><dt>Enregistré le</dt><dd>{dateCourte(compte.connected_at)}</dd></div>
+          <div><dt>Vérifié le</dt><dd>{compte.verified_at ? dateCourte(compte.verified_at) : "jamais"}</dd></div>
           <div><dt>Partage</dt><dd>{compte.shared ? "Visible et modifiable par les administrateurs autorisés" : "Privé"}</dd></div>
           {compte.sites_lies ? <div><dt>Sites hébergés</dt><dd>{compte.sites_lies}</dd></div> : null}
         </dl>
       ) : (
         <p className="muted">
-          {provider === "github"
+          Aucun jeton enregistré. {provider === "github"
             ? "Reliez votre compte pour afficher vos dépôts et publier vos nouveaux projets chez vous."
             : "Reliez votre compte pour afficher vos projets et y déployer vos nouveaux sites."}
+        </p>
+      )}
+      {avertissement && <p className="notice warning" role="alert">{avertissement}</p>}
+      {verification && (
+        <p className={verification.ton === "erreur" ? "notice error" : "notice"} role={verification.ton === "erreur" ? "alert" : "status"}>
+          {verification.message}
         </p>
       )}
       {erreur && <p className="notice error" role="alert">{erreur}</p>}
@@ -339,6 +399,9 @@ function CarteCompte({
         <div className={styles.actionsCarte}>
           {compte && (
             <>
+              <button type="button" className="ui-bouton-fantome" disabled={occupe || verification?.enCours} onClick={() => void verifierMaintenant()}>
+                {verification?.enCours ? "Vérification…" : "Vérifier maintenant"}
+              </button>
               <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => void basculerPartage()}>
                 {compte.shared ? "Ne plus partager" : "Partager avec les administrateurs"}
               </button>
@@ -420,6 +483,29 @@ export function ParametresComptesPersonnels({
     setRevision((valeur) => valeur + 1);
   }
 
+  // Fusion locale apres une connexion ou une reverification : la carte n'est
+  // pas redemarree, les alertes restent lisibles et `sites_lies` est conserve.
+  function fusionnerCompte(compte: Compte) {
+    setEtat((actuel) => {
+      if (!actuel) return actuel;
+      const precedent = actuel.comptes.find((ligne) => ligne.mine && ligne.provider === compte.provider);
+      const fusionne: Compte = {
+        ...compte,
+        mine: true,
+        unique: precedent?.unique ?? false,
+        desactive: precedent?.desactive ?? false,
+        sites_lies: precedent?.sites_lies ?? null,
+      };
+      return {
+        ...actuel,
+        comptes: [
+          ...actuel.comptes.filter((ligne) => !(ligne.mine && ligne.provider === compte.provider)),
+          fusionne,
+        ],
+      };
+    });
+  }
+
   useEffect(() => {
     let actif = true;
     void lire<EtatComptes>("/api/admin/development/comptes", "Les comptes personnels sont indisponibles.")
@@ -462,7 +548,14 @@ export function ParametresComptesPersonnels({
             Actualiser
           </button>
         }>
-        {erreur && <p className="notice warning" role="alert">{erreur}</p>}
+        {erreur && (
+          <div className="notice warning" role="alert">
+            <p>{erreur}</p>
+            <button type="button" className="ui-bouton-fantome" onClick={recharger}>
+              Réessayer
+            </button>
+          </div>
+        )}
         {!etat && !erreur && (
           <ChargementConsole variante="ligne" titre="Chargement des connexions personnelles" />
         )}
@@ -475,6 +568,7 @@ export function ParametresComptesPersonnels({
                 etat={etat}
                 compte={etat.comptes.find((compte) => compte.mine && compte.provider === provider)}
                 onChange={recharger}
+                onCompteEnregistre={fusionnerCompte}
               />
             ))}
             {fournisseurs.length === 0 && (

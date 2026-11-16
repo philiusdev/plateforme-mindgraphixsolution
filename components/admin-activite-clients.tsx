@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Badge, Bouton, ChargementConsole, EtatVide, Pagination, type Ton } from "@/components/ui";
+import { Badge, Bouton, EtatVide, Pagination, Squelette, type Ton } from "@/components/ui";
 import styles from "./admin-activite-clients.module.css";
 import { exporterListeCsv } from "./admin/export-csv";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
@@ -43,8 +43,29 @@ type Statistiques = {
   actions: number;
   clients: number;
   commandes: number;
+  achats: number;
   montant: number;
+  panier_moyen: number;
   boutiques_actives: number;
+};
+type Periode = { jours: number; debut: string; fin: string; appliquee: boolean };
+type LigneAgregatEspace = {
+  tenant_id: string;
+  slug: string;
+  name: string;
+  actions: number;
+  achats: number;
+  montant: number;
+  derniere_activite: string | null;
+};
+type AgregatEspace = {
+  lignes: LigneAgregatEspace[];
+  total_espaces: number;
+  tronquee: boolean;
+  achats: number;
+  montant: number;
+  actions: number;
+  panier_moyen: number;
 };
 type Resultat = {
   type: "actions" | "achats";
@@ -54,9 +75,20 @@ type Resultat = {
   boutiquesPagination: { page: number; taille: number; total: number; pages: number };
   retention_jours?: number;
   statistiques: Statistiques;
+  periode: Periode;
+  agregatAutorise: boolean;
+  agregatIndisponible: boolean;
+  agregat: AgregatEspace | null;
+  achatsPeriodeAppliquee: boolean;
 };
 
 const TAILLE_DEFAUT = 20;
+const PERIODE_PAR_DEFAUT = 30;
+const OPTIONS_PERIODE = [
+  { valeur: 7, libelle: "7 derniers jours" },
+  { valeur: 30, libelle: "30 derniers jours" },
+  { valeur: 90, libelle: "90 derniers jours (maximum)" },
+] as const;
 
 const LIBELLES_STATUT_COMMANDE: Record<string, { libelle: string; ton: Ton }> = {
   awaiting_payment: { libelle: "En attente de paiement", ton: "orange" },
@@ -169,13 +201,83 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
     || typeof pagination.total_exact !== "boolean"
     || typeof paginationBoutiques.page !== "number" || typeof paginationBoutiques.taille !== "number"
     || typeof paginationBoutiques.total !== "number" || typeof paginationBoutiques.pages !== "number"
-    || typeof statistiquesBrutes.periode_jours !== "number"
+  ) return null;
+
+  const periodeBrute = enveloppe.periode;
+  if (!periodeBrute || typeof periodeBrute !== "object" || Array.isArray(periodeBrute)) return null;
+  const periodeObj = periodeBrute as Record<string, unknown>;
+  if (
+    typeof periodeObj.jours !== "number" || !Number.isFinite(periodeObj.jours) || periodeObj.jours < 1
+    || typeof periodeObj.debut !== "string" || Number.isNaN(Date.parse(periodeObj.debut))
+    || typeof periodeObj.fin !== "string" || Number.isNaN(Date.parse(periodeObj.fin))
+    || typeof periodeObj.appliquee !== "boolean"
+  ) return null;
+
+  if (typeof statistiquesBrutes.periode_jours !== "number"
     || typeof statistiquesBrutes.actions !== "number"
     || typeof statistiquesBrutes.clients !== "number"
     || typeof statistiquesBrutes.commandes !== "number"
     || typeof statistiquesBrutes.montant !== "number"
     || typeof statistiquesBrutes.boutiques_actives !== "number"
   ) return null;
+  const achatsStats = typeof statistiquesBrutes.achats === "number" && Number.isFinite(statistiquesBrutes.achats)
+    ? Math.max(0, Math.floor(statistiquesBrutes.achats))
+    : Math.max(0, Math.floor(statistiquesBrutes.commandes));
+  const montantStats = Math.round(statistiquesBrutes.montant);
+  const panierMoyen = typeof statistiquesBrutes.panier_moyen === "number" && Number.isFinite(statistiquesBrutes.panier_moyen)
+    ? Math.round(statistiquesBrutes.panier_moyen)
+    : achatsStats > 0 ? Math.round(montantStats / achatsStats) : 0;
+
+  const agregatAutorise = typeof enveloppe.agregat_autorise === "boolean" ? enveloppe.agregat_autorise : false;
+  const agregatIndisponible = enveloppe.agregat_indisponible === true;
+  let agregat: AgregatEspace | null = null;
+  if (agregatIndisponible || !agregatAutorise) {
+    if (enveloppe.agregat !== undefined) return null; // etat incoherent : rien ne s'affiche
+  } else if (enveloppe.agregat !== undefined) {
+    const brutAgregat = enveloppe.agregat;
+    if (!brutAgregat || typeof brutAgregat !== "object" || Array.isArray(brutAgregat)) return null;
+    const objetAgregat = brutAgregat as Record<string, unknown>;
+    if (!Array.isArray(objetAgregat.lignes)
+      || typeof objetAgregat.achats !== "number"
+      || typeof objetAgregat.montant !== "number"
+      || typeof objetAgregat.actions !== "number"
+      || typeof objetAgregat.panier_moyen !== "number"
+      || typeof objetAgregat.total_espaces !== "number"
+      || typeof objetAgregat.tronquee !== "boolean"
+    ) return null;
+    const lignesAgregees: LigneAgregatEspace[] = [];
+    for (const brutLigne of objetAgregat.lignes) {
+      if (!brutLigne || typeof brutLigne !== "object" || Array.isArray(brutLigne)) return null;
+      const ligne = brutLigne as Record<string, unknown>;
+      if (
+        typeof ligne.tenant_id !== "string" || typeof ligne.slug !== "string" || typeof ligne.name !== "string"
+        || typeof ligne.actions !== "number" || typeof ligne.achats !== "number" || typeof ligne.montant !== "number"
+        || (ligne.derniere_activite !== null && typeof ligne.derniere_activite !== "string")
+      ) return null;
+      lignesAgregees.push({
+        tenant_id: ligne.tenant_id,
+        slug: ligne.slug,
+        name: ligne.name,
+        actions: Math.max(0, Math.floor(ligne.actions)),
+        achats: Math.max(0, Math.floor(ligne.achats)),
+        montant: Math.round(ligne.montant),
+        derniere_activite: typeof ligne.derniere_activite === "string" ? ligne.derniere_activite : null,
+      });
+    }
+    agregat = {
+      lignes: lignesAgregees,
+      total_espaces: Math.max(0, Math.floor(objetAgregat.total_espaces)),
+      tronquee: objetAgregat.tronquee,
+      achats: Math.max(0, Math.floor(objetAgregat.achats)),
+      montant: Math.round(objetAgregat.montant),
+      actions: Math.max(0, Math.floor(objetAgregat.actions)),
+      panier_moyen: Math.round(objetAgregat.panier_moyen),
+    };
+  }
+
+  const achatsPeriodeAppliquee = typeof enveloppe.achats_periode_appliquee === "boolean"
+    ? enveloppe.achats_periode_appliquee
+    : true;
 
   return {
     type,
@@ -188,13 +290,25 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
       pages: paginationBoutiques.pages,
     },
     statistiques: {
-      periode_jours: statistiquesBrutes.periode_jours,
+      periode_jours: periodeObj.jours,
       actions: statistiquesBrutes.actions,
       clients: statistiquesBrutes.clients,
-      commandes: statistiquesBrutes.commandes,
-      montant: statistiquesBrutes.montant,
+      commandes: achatsStats,
+      achats: achatsStats,
+      montant: montantStats,
+      panier_moyen: panierMoyen,
       boutiques_actives: statistiquesBrutes.boutiques_actives,
     },
+    periode: {
+      jours: periodeObj.jours,
+      debut: periodeObj.debut,
+      fin: periodeObj.fin,
+      appliquee: periodeObj.appliquee,
+    },
+    agregatAutorise,
+    agregatIndisponible,
+    agregat,
+    achatsPeriodeAppliquee,
     pagination: {
       page: pagination.page,
       taille: pagination.taille,
@@ -213,8 +327,16 @@ function dateLisible(valeur: string) {
     : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
+/** Montant affiche en entier de francs : jamais de decimale, jamais de float. */
 function montantLisible(valeur: number) {
-  return `${valeur.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} FCFA`;
+  return `${Math.round(valeur).toLocaleString("fr-FR", { maximumFractionDigits: 0 })} FCFA`;
+}
+
+function datePeriodeLisible(valeur: string) {
+  const date = new Date(valeur);
+  return Number.isNaN(date.getTime())
+    ? valeur
+    : new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(date);
 }
 
 function libelleAction(ligne: Activite) {
@@ -256,7 +378,7 @@ function texteDetail(ligne: Activite) {
   const commande = details.commande;
   const parties = [
     article ? `${article}${typeof quantite === "string" || typeof quantite === "number" ? ` × ${quantite}` : ""}` : null,
-    typeof montant === "string" && montant ? `${Number(montant).toLocaleString("fr-FR")} FCFA` : null,
+    typeof montant === "string" && montant && Number.isFinite(Number(montant)) ? `${Math.round(Number(montant)).toLocaleString("fr-FR")} FCFA` : null,
     typeof avant === "string" && avant && typeof apres === "string" && apres && avant !== apres
       ? `${avant} → ${apres}`
       : typeof apres === "string" && apres ? `Statut : ${apres}` : null,
@@ -317,12 +439,13 @@ export function AdminActiviteClients() {
   const [recherche, setRecherche] = useState("");
   const [page, setPage] = useState(1);
   const [taille, setTaille] = useState(TAILLE_DEFAUT);
+  const [periodeJours, setPeriodeJours] = useState(PERIODE_PAR_DEFAUT);
   const [revision, setRevision] = useState(0);
   const [reponse, setReponse] = useState<{ cle: string; resultat: Resultat } | null>(null);
   const [erreur, setErreur] = useState<{ cle: string; message: string } | null>(null);
   const sequence = useRef(0);
   const rechercheEnCours = saisie.trim() !== recherche;
-  const cleRequete = `${type}|${tenantId}|${recherche}|${page}|${taille}|${rechercheBoutique}|${pageBoutiques}|${revision}`;
+  const cleRequete = `${type}|${tenantId}|${recherche}|${page}|${taille}|${periodeJours}|${rechercheBoutique}|${pageBoutiques}|${revision}`;
   const resultat = !rechercheEnCours && reponse?.cle === cleRequete ? reponse.resultat : null;
   const erreurActuelle = !rechercheEnCours && erreur?.cle === cleRequete ? erreur.message : "";
   const charge = resultat === null && erreurActuelle === "";
@@ -330,11 +453,12 @@ export function AdminActiviteClients() {
   useEffect(() => {
     const numero = ++sequence.current;
     const arret = new AbortController();
-    const cle = `${type}|${tenantId}|${recherche}|${page}|${taille}|${rechercheBoutique}|${pageBoutiques}|${revision}`;
+    const cle = `${type}|${tenantId}|${recherche}|${page}|${taille}|${periodeJours}|${rechercheBoutique}|${pageBoutiques}|${revision}`;
     const parametres = new URLSearchParams({
       type,
       page: String(page),
       taille: String(taille),
+      periode_jours: String(periodeJours),
       boutiques_q: rechercheBoutique,
       boutiques_page: String(pageBoutiques),
     });
@@ -380,7 +504,7 @@ export function AdminActiviteClients() {
       arret.abort();
       if (numero === sequence.current) sequence.current += 1;
     };
-  }, [type, tenantId, recherche, page, taille, rechercheBoutique, pageBoutiques, revision]);
+  }, [type, tenantId, recherche, page, taille, periodeJours, rechercheBoutique, pageBoutiques, revision]);
 
   useEffect(() => {
     const minuterie = window.setTimeout(() => {
@@ -403,6 +527,12 @@ export function AdminActiviteClients() {
     setPage(1);
   }
 
+  function changerPeriode(nouvellePeriode: number) {
+    if (!OPTIONS_PERIODE.some((option) => option.valeur === nouvellePeriode)) return;
+    setPeriodeJours(nouvellePeriode);
+    setPage(1);
+  }
+
   function effacerRechercheActivite() {
     setSaisie("");
     setRecherche("");
@@ -419,8 +549,29 @@ export function AdminActiviteClients() {
       />
       <GrilleKpi auto>
         <KpiConsole
+          icone="boutique"
+          ton="vert"
+          libelle="Achats"
+          valeur={resultat ? resultat.statistiques.achats.toLocaleString("fr-FR") : "—"}
+          note={resultat ? `${resultat.statistiques.periode_jours} derniers jours` : "lecture en cours"}
+        />
+        <KpiConsole
+          icone="facture"
+          ton="orange"
+          libelle="Montant total des achats"
+          valeur={resultat ? montantLisible(resultat.statistiques.montant) : "—"}
+          note={resultat ? `du ${datePeriodeLisible(resultat.periode.debut)} au ${datePeriodeLisible(resultat.periode.fin)}` : "lecture en cours"}
+        />
+        <KpiConsole
           icone="activite"
           ton="bleu"
+          libelle="Panier moyen"
+          valeur={resultat ? montantLisible(resultat.statistiques.panier_moyen) : "—"}
+          note={resultat ? `${resultat.statistiques.achats.toLocaleString("fr-FR")} achat(s) sur la période` : "lecture en cours"}
+        />
+        <KpiConsole
+          icone="journal"
+          ton="neutre"
           libelle="Actions enregistrées"
           valeur={resultat ? resultat.statistiques.actions.toLocaleString("fr-FR") : "—"}
           note={resultat ? `${resultat.statistiques.periode_jours} derniers jours` : "lecture en cours"}
@@ -431,20 +582,6 @@ export function AdminActiviteClients() {
           libelle="Clients identifiés"
           valeur={resultat ? resultat.statistiques.clients.toLocaleString("fr-FR") : "—"}
           note="sur la période"
-        />
-        <KpiConsole
-          icone="boutique"
-          ton="orange"
-          libelle="Commandes créées"
-          valeur={resultat ? resultat.statistiques.commandes.toLocaleString("fr-FR") : "—"}
-          note="tous statuts confondus"
-        />
-        <KpiConsole
-          icone="facture"
-          ton="neutre"
-          libelle="Montant des commandes"
-          valeur={resultat ? montantLisible(resultat.statistiques.montant) : "—"}
-          note="créées sur la période"
         />
         <KpiConsole
           icone="espaces"
@@ -489,6 +626,17 @@ export function AdminActiviteClients() {
             Toutes les actions
           </button>
         </div>
+        <label className={styles.selecteurPeriode}>
+          Période
+          <select
+            value={periodeJours}
+            onChange={(evenement) => changerPeriode(Number(evenement.target.value))}
+            disabled={charge && !resultat}>
+            {OPTIONS_PERIODE.map((option) => (
+              <option key={option.valeur} value={option.valeur}>{option.libelle}</option>
+            ))}
+          </select>
+        </label>
         <div className={`toolbar ${styles.barreRecherches}`}>
           <label className={styles.rechercheBoutique}>
             Rechercher une boutique par nom ou identifiant
@@ -580,23 +728,35 @@ export function AdminActiviteClients() {
 
       {resultat ? (
         <p className="muted">
-          Chiffres sur les {resultat.statistiques.periode_jours} derniers jours
+          Indicateurs du {datePeriodeLisible(resultat.periode.debut)} au {datePeriodeLisible(resultat.periode.fin)}
+          {" "}({resultat.periode.jours} derniers jours)
           {tenantId ? " pour la boutique sélectionnée." : " pour toutes les boutiques."} Commandes et
           montants incluent toutes les commandes créées sur la période, quel que soit leur statut de
           paiement ou de livraison.
+          {!resultat.periode.appliquee ? (
+            <>{" "}La migration 202611160006 n’est pas appliquée sur cette base : les indicateurs
+            couvrent la période historique de 90 jours, pas les {periodeJours} jours choisis.</>
+          ) : null}
+          {!resultat.achatsPeriodeAppliquee ? (
+            <>{" "}L’historique des achats n’est pas borné par la période : la migration 202611160006
+            est requise côté base.</>
+          ) : null}
         </p>
       ) : null}
 
-      {erreurActuelle ? <p className="notice error" role="alert">{erreurActuelle}</p> : null}
+      {erreurActuelle ? (
+        <div className="notice error" role="alert">
+          <p>{erreurActuelle}</p>
+          <Bouton variante="secondary" type="button" onClick={() => setRevision((valeur) => valeur + 1)}>
+            Réessayer
+          </Bouton>
+        </div>
+      ) : null}
       {charge ? (
-        <ChargementConsole
-          variante="ligne"
+        <Squelette
+          lignes={8}
+          colonnes={type === "achats" ? 6 : 5}
           titre={rechercheEnCours ? "Mise à jour des résultats" : "Chargement de l’activité"}
-          description={
-            rechercheEnCours
-              ? "Application des filtres sur les commandes et les clients…"
-              : "Lecture des commandes et des clients de la période…"
-          }
         />
       ) : null}
 
@@ -641,11 +801,11 @@ export function AdminActiviteClients() {
           </div>
         ) : (
           <EtatVide
-            titre={recherche ? "Aucun achat ne correspond à cette recherche." : "Aucun achat trouvé."}
+            titre={recherche ? "Aucun achat ne correspond à cette recherche." : "Aucune activité sur cette période."}
             description={
               tenantId
                 ? "Aucune commande visible pour cette boutique sur la période sélectionnée."
-                : "Les commandes visibles proviennent du backend MGS partagé."
+                : "Aucune commande visible sur la période sélectionnée. Les commandes visibles proviennent du backend MGS partagé."
             }>
             {recherche ? (
               <button type="button" className="text-button" onClick={effacerRechercheActivite}>
@@ -694,7 +854,7 @@ export function AdminActiviteClients() {
             titre={
               recherche
                 ? "Aucune action ne correspond à cette recherche."
-                : "Aucune action enregistrée sur la période."
+                : "Aucune activité sur cette période."
             }
             description={
               recherche
@@ -728,6 +888,100 @@ export function AdminActiviteClients() {
             totalApproximatif={!resultat.pagination.total_exact}
           />
         </div>
+      ) : null}
+    </PanneauConsole>
+
+    <PanneauConsole
+      titre="Activité agrégée par espace"
+      description="Achats, montant total et dernière activité par espace client sur la période. Lecture seule : aucune action n’est possible depuis cette section.">
+      {resultat && !resultat.agregatAutorise ? (
+        <p className="muted">
+          Cette section est réservée aux rôles support et supérieurs. Votre rôle ne permet pas de la consulter.
+        </p>
+      ) : null}
+
+      {resultat && resultat.agregatAutorise && resultat.agregatIndisponible ? (
+        <div className="notice warning" role="alert">
+          <p>L’activité agrégée par espace est momentanément indisponible.</p>
+          <Bouton variante="secondary" type="button" onClick={() => setRevision((valeur) => valeur + 1)}>
+            Réessayer
+          </Bouton>
+        </div>
+      ) : null}
+
+      {resultat && resultat.agregat ? (
+        <>
+          {resultat.agregat.tronquee ? (
+            <p className="muted">
+              Les {resultat.agregat.lignes.length} premiers espaces sont affichés, triés par montant,
+              sur {resultat.agregat.total_espaces.toLocaleString("fr-FR")} ayant une activité sur la période.
+            </p>
+          ) : null}
+          {resultat.agregat.lignes.length ? (
+            <>
+              <div className="panel-subsection">
+                <h3>Top boutiques sur la période</h3>
+              </div>
+              <ol className={styles.topBoutiques} aria-label="Top boutiques sur la période">
+                {resultat.agregat.lignes.slice(0, 5).map((ligne, rang) => (
+                  <li key={ligne.tenant_id}>
+                    <span className={styles.topBoutiquesRang}>{rang + 1}</span>
+                    <span className={styles.topBoutiquesNom}>
+                      <strong>{ligne.name}</strong> <small>{ligne.slug}</small>
+                    </span>
+                    <span className={styles.topBoutiquesMontant}>{montantLisible(ligne.montant)}</span>
+                    <small className={styles.topBoutiquesDetail}>
+                      {ligne.achats.toLocaleString("fr-FR")} achat(s) · {ligne.actions.toLocaleString("fr-FR")} action(s)
+                    </small>
+                  </li>
+                ))}
+              </ol>
+              <div className={`table-wrap ${styles.tableau}`}>
+                <table>
+                  <caption className="visually-hidden">Activité agrégée par espace client, en lecture seule</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Espace</th>
+                      <th scope="col">Achats</th>
+                      <th scope="col">Montant</th>
+                      <th scope="col">Dernière activité</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {resultat.agregat.lignes.map((ligne) => (
+                      <tr key={ligne.tenant_id}>
+                        <td>
+                          <strong>{ligne.name}</strong> <small className={styles.contact}>{ligne.slug}</small>
+                        </td>
+                        <td>{ligne.achats.toLocaleString("fr-FR")}</td>
+                        <td>{montantLisible(ligne.montant)}</td>
+                        <td>{ligne.derniere_activite ? dateLisible(ligne.derniere_activite) : "Aucune activité sur la période"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row">Total affiché</th>
+                      <td>{resultat.agregat.achats.toLocaleString("fr-FR")}</td>
+                      <td>{montantLisible(resultat.agregat.montant)}</td>
+                      <td>{resultat.agregat.actions.toLocaleString("fr-FR")} action(s)</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <p className="muted">
+                {resultat.agregat.achats.toLocaleString("fr-FR")} achat(s) · {montantLisible(resultat.agregat.montant)} ·
+                panier moyen {montantLisible(resultat.agregat.panier_moyen)}, sur les
+                {" "}{resultat.periode.jours} derniers jours. Lecture seule.
+              </p>
+            </>
+          ) : (
+            <EtatVide
+              titre="Aucune activité sur cette période."
+              description="Aucun espace client n’a enregistré d’activité sur la période sélectionnée."
+            />
+          )}
+        </>
       ) : null}
     </PanneauConsole>
     </section>
