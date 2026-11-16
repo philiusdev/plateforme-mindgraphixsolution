@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { authenticateSite } from "@/lib/site-auth";
+import { verifierLimiteAdmin, PROFIL_STRICT } from "@/lib/rate-limit-admin-http";
 import { verifierEtActiver2FA } from "@/lib/auth/two-factor";
 
 const schema = z.object({
@@ -18,6 +19,11 @@ export async function POST(request: Request) {
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { supabase, siteId } = auth;
+  // Un code TOTP fait six chiffres : sans compteur d'essais, un client
+  // bavard couvre l'espace des codes. Limite stricte avec blocage
+  // progressif, par site et par IP.
+  const limite = verifierLimiteAdmin(PROFIL_STRICT, "v1-2fa-verification", request, `site:${siteId}`);
+  if (limite) return limite;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Code invalide.", champs: parsed.error.issues }, { status: 400 });
