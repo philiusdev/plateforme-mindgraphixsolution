@@ -9,6 +9,7 @@ name: Surveillance des sites suspendus
 on:
   schedule:
     - cron: "*/30 * * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
