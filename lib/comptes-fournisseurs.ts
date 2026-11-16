@@ -209,7 +209,7 @@ export async function lireComptesVisibles(email: string, mode: ModeComptes): Pro
   const marquer = (compte: CompteFournisseurPublic): CompteVisible => ({
     ...comptePublic(compte),
     unique: estCompteUnique(mode, compte.id),
-    desactive: mode.mode === "unique" && !estCompteUnique(mode, compte.id),
+    desactive: false,
   });
   const uniques = ((autres.data ?? []) as CompteFournisseurPublic[]).map(marquer);
   const personnels = ((miens.data ?? []) as CompteFournisseurPublic[])
@@ -245,9 +245,6 @@ export async function jetonCompte(
   } catch {
     return { erreur: "Le mode de publication de la plateforme est illisible.", status: 503 };
   }
-  if (compte && mode.mode === "unique" && !estCompteUnique(mode, compte.id)) {
-    return { erreur: MESSAGE_COMPTES_DESACTIVES, status: 403 };
-  }
   if (!compte || (compte.admin_email !== demandeur && !compte.shared && !estCompteUnique(mode, compte.id))) {
     return { erreur: "Ce compte n’existe pas ou n’est pas partagé avec vous.", status: 404 };
   }
@@ -282,6 +279,58 @@ function jetonsPlateforme(): JetonsSite {
   };
 }
 
+
+/**
+ * Les jetons des comptes liés au site, s'il en existe. `null` quand le site
+ * est créé sur la plateforme (aucun compte lié), ce qui fait remonter au
+ * repli unique / plateforme.
+ */
+async function jetonsSiteLies(
+  admin: ReturnType<typeof getAdminClient>,
+  siteId: string,
+): Promise<JetonsSite | null> {
+  const { data: site, error } = await admin
+    .from("sites")
+    .select("compte_github_id,compte_vercel_id")
+    .eq("id", siteId)
+    .maybeSingle();
+  if (error?.code === "42703") return null;
+  if (error) {
+    return { ...jetonsPlateforme(), githubToken: undefined, vercelToken: undefined, erreur: "Les comptes de ce site sont illisibles." };
+  }
+  const idGithub = typeof site?.compte_github_id === "string" ? site.compte_github_id : null;
+  const idVercel = typeof site?.compte_vercel_id === "string" ? site.compte_vercel_id : null;
+  if (!idGithub && !idVercel) return null;
+
+  const { data: lignes, error: erreurComptes } = await admin
+    .from("admin_provider_accounts")
+    .select(`${COLONNES_COMPTE_PUBLIC},token_chiffre`)
+    .in("id", [idGithub, idVercel].filter((id): id is string => Boolean(id)));
+  if (erreurComptes) {
+    return { ...jetonsPlateforme(), githubToken: undefined, vercelToken: undefined, erreur: "Les comptes de ce site sont illisibles." };
+  }
+  const comptes = (lignes ?? []) as CompteAvecJeton[];
+  const plateforme = jetonsPlateforme();
+  const resultat: JetonsSite = { ...plateforme, erreur: null };
+  const erreurs: string[] = [];
+
+  if (idGithub) {
+    const compte = comptes.find((ligne) => ligne.id === idGithub && ligne.provider === "github");
+    resultat.githubToken = compte ? dechiffrerJeton(compte.token_chiffre) ?? undefined : undefined;
+    resultat.compteGithub = compte ? comptePublic(compte) : null;
+    if (!resultat.githubToken) erreurs.push("Le compte GitHub personnel qui héberge ce site n’est plus disponible.");
+  }
+  if (idVercel) {
+    const compte = comptes.find((ligne) => ligne.id === idVercel && ligne.provider === "vercel");
+    resultat.vercelToken = compte ? dechiffrerJeton(compte.token_chiffre) ?? undefined : undefined;
+    resultat.vercelTeamId = compte?.team_id ?? undefined;
+    resultat.compteVercel = compte ? comptePublic(compte) : null;
+    if (!resultat.vercelToken) erreurs.push("Le compte Vercel personnel qui héberge ce site n’est plus disponible.");
+  }
+  resultat.erreur = erreurs.length ? erreurs.join(" ") : null;
+  return resultat;
+}
+
 /**
  * Les jetons a utiliser pour un site. En mode unique, les comptes centraux
  * choisis servent aussi aux sites existants. En mode individuel, on conserve
@@ -305,6 +354,12 @@ export async function jetonsSite(siteId: string): Promise<JetonsSite> {
   }
 
   if (mode.mode === "unique") {
+    // Précédence identique au mode individuel : comptes liés au site
+    // d'abord (les sites restent chez leur propriétaire), puis le compte
+    // unique de l'entreprise (nouvelles créations et projets non rattachés),
+    // puis les jetons serveur de la plateforme.
+    const sitePerso = await jetonsSiteLies(admin, siteId);
+    if (sitePerso) return sitePerso;
     const resultat = jetonsPlateforme();
     const erreurs: string[] = [];
 
@@ -336,46 +391,8 @@ export async function jetonsSite(siteId: string): Promise<JetonsSite> {
     return resultat;
   }
 
-  const { data: site, error } = await admin
-    .from("sites")
-    .select("compte_github_id,compte_vercel_id")
-    .eq("id", siteId)
-    .maybeSingle();
-  if (error?.code === "42703") return jetonsPlateforme();
-  if (error) {
-    return { ...jetonsPlateforme(), githubToken: undefined, vercelToken: undefined, erreur: "Les comptes de ce site sont illisibles." };
-  }
-  const idGithub = typeof site?.compte_github_id === "string" ? site.compte_github_id : null;
-  const idVercel = typeof site?.compte_vercel_id === "string" ? site.compte_vercel_id : null;
-  if (!idGithub && !idVercel) return jetonsPlateforme();
-
-  const { data: lignes, error: erreurComptes } = await admin
-    .from("admin_provider_accounts")
-    .select(`${COLONNES_COMPTE_PUBLIC},token_chiffre`)
-    .in("id", [idGithub, idVercel].filter((id): id is string => Boolean(id)));
-  if (erreurComptes) {
-    return { ...jetonsPlateforme(), githubToken: undefined, vercelToken: undefined, erreur: "Les comptes de ce site sont illisibles." };
-  }
-  const comptes = (lignes ?? []) as CompteAvecJeton[];
-  const plateforme = jetonsPlateforme();
-  const resultat: JetonsSite = { ...plateforme, erreur: null };
-  const erreurs: string[] = [];
-
-  if (idGithub) {
-    const compte = comptes.find((ligne) => ligne.id === idGithub && ligne.provider === "github");
-    resultat.githubToken = compte ? dechiffrerJeton(compte.token_chiffre) ?? undefined : undefined;
-    resultat.compteGithub = compte ? comptePublic(compte) : null;
-    if (!resultat.githubToken) erreurs.push("Le compte GitHub personnel qui héberge ce site n’est plus disponible.");
-  }
-  if (idVercel) {
-    const compte = comptes.find((ligne) => ligne.id === idVercel && ligne.provider === "vercel");
-    resultat.vercelToken = compte ? dechiffrerJeton(compte.token_chiffre) ?? undefined : undefined;
-    resultat.vercelTeamId = compte?.team_id ?? undefined;
-    resultat.compteVercel = compte ? comptePublic(compte) : null;
-    if (!resultat.vercelToken) erreurs.push("Le compte Vercel personnel qui héberge ce site n’est plus disponible.");
-  }
-  resultat.erreur = erreurs.length ? erreurs.join(" ") : null;
-  return resultat;
+  const sitePerso = await jetonsSiteLies(admin, siteId);
+  return sitePerso ?? jetonsPlateforme();
 }
 
 export type ConfigurationPersonnelle = {
