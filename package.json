@@ -10,6 +10,7 @@
     "test:source-safety": "node --experimental-strip-types --test tests/github-source-safety.test.mjs",
     "test:jobs": "node --experimental-strip-types --test tests/jobs-queue.test.mjs",
     "test:site-multi-file-commit": "node --experimental-strip-types --test services/site-multi-file-commit.test.mjs",
+    "test:e2e": "playwright test --config=tests/e2e/playwright.config.ts",
     "migrations:verifier": "node scripts/verifier-migrations.mjs",
     "site:credential": "node scripts/create-site-credential.mjs",
     "test:site-runner": "node --experimental-strip-types --test services/site-runner/*.test.mjs",
@@ -38,6 +39,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

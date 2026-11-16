@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, EtatVide, Pagination, Squelette } from "@/components/ui";
 
 import styles from "./admin-securite.module.css";
+import { AdminSecuriteTotp } from "./admin-securite-totp";
 import { displayDate, nombre } from "./admin/affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
@@ -225,6 +226,12 @@ export function AdminSecurite({
           </button>
         </div>
       )}
+
+      <PanneauConsole
+        titre="Double authentification (2FA)"
+        description="Second facteur TOTP (Google Authenticator, Authy) pour les administrateurs. Facultative tant que TOTP_ADMIN_POLICY=required n’est pas posée sur le serveur ; la connexion n’exige rien pour l’instant. L’activation est enregistrée côté serveur, le secret n’est jamais réaffiché après enrôlement.">
+        <AdminSecuriteTotp />
+      </PanneauConsole>
 
       {donnees ? (
         <>
