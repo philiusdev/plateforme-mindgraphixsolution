@@ -76,14 +76,14 @@ test("le mode compte unique utilise les comptes centraux aussi pour les sites ex
   const lib = lire("../lib/comptes-fournisseurs.ts");
   const interfaceComptes = lire("../components/admin/comptes-fournisseurs.tsx");
   const jetonsSite = lib.slice(lib.indexOf("export async function jetonsSite"));
-  const blocUnique = jetonsSite.slice(0, jetonsSite.indexOf("const { data: site"));
 
-  assert.match(blocUnique, /if \(mode\.mode === "unique"\)/);
-  assert.match(blocUnique, /compteAvecJeton\(mode\.compte_github_id, "github"\)/);
-  assert.match(blocUnique, /compteAvecJeton\(mode\.compte_vercel_id, "vercel"\)/);
-  assert.match(blocUnique, /return resultat;/);
-  assert.match(blocUnique, /resultat\.vercelTeamId = compte\.compte\.team_id/);
-  assert.match(interfaceComptes, /opérations sur tous les sites existants et futurs/);
+  assert.match(jetonsSite, /if \(mode\.mode === "unique"\)/);
+  assert.match(jetonsSite, /const sitePerso = await jetonsSiteLies\(admin, siteId\);/);
+  assert.match(jetonsSite, /if \(sitePerso\) return sitePerso;/);
+  assert.match(jetonsSite, /compteAvecJeton\(mode\.compte_github_id, "github"\)/);
+  assert.match(jetonsSite, /compteAvecJeton\(mode\.compte_vercel_id, "vercel"\)/);
+  assert.match(jetonsSite, /resultat\.vercelTeamId = compte\.compte\.team_id/);
+  assert.match(interfaceComptes, /Nouvelles créations et projets non rattachés/);
   assert.match(interfaceComptes, /ne basculera pas vers un compte individuel/);
 });
 
