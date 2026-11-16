@@ -43,6 +43,24 @@ export function instantaneAuditTicket(ticket: {
 }
 
 /**
+ * Instantane d'audit d'une demande de devis vitrine.
+ *
+ * Le nom et le message du demandeur sont des donnees personnelles : le
+ * journal ne conserve que l'etat du dossier, comme pour le ticket. La
+ * suppression d'une demande laisse donc dans le registre l'etat dans lequel
+ * elle est partie, sans recopier son contenu.
+ */
+export function instantaneAuditDemande(demande: {
+  status?: unknown;
+  archived_at?: unknown;
+}) {
+  return {
+    status: demande.status,
+    archived_at: demande.archived_at,
+  };
+}
+
+/**
  * La suppression d'une demande suit la meme porte que le reste du support :
  * il faut `support.manage`. Une demande convertie ou transferee porte la trace
  * d'un dossier agence, donc l'archivage remplace la suppression pour tout le

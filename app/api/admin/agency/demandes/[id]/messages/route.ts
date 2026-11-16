@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { chargerDemandeAgent, exigerEspaceAdmin } from "@/lib/agency-requests";
+import { journaliserAccesDonnees } from "@/lib/admin-journal";
 import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import type { PermissionAdministration } from "@/lib/permissions-administration";
 
@@ -47,6 +48,15 @@ async function contexteAuthentifie(
 export async function GET(request: NextRequest, contexte: Contexte) {
   const acces = await contexteAuthentifie(request, contexte, "agency.view");
   if ("reponse" in acces) return acces.reponse;
+
+  // Lecture de donnees personnelles : la trace part avant la lecture, elle
+  // ne porte ni contenu ni identite, seulement qui / quoi / quelle cible.
+  await journaliserAccesDonnees(acces.agent.supabase, acces.agent.email, {
+    categorie: "messages",
+    cible: "agency_request_messages",
+    cibleId: acces.id,
+    perimetre: "detail",
+  });
 
   const { data, error } = await acces.agent.supabase
     .from("agency_request_messages")

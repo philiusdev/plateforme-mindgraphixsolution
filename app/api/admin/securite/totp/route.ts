@@ -21,6 +21,7 @@ import {
 } from "@/lib/admin-totp-recovery";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { verifierLimiteAdmin, PROFIL_STRICT } from "@/lib/rate-limit-admin-http";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -242,6 +243,14 @@ export async function POST(request: Request) {
     return reponse("Requête invalide.", 400);
   }
   const corps = parsed.data;
+
+  // La verification d'un code TOTP a six chiffres est le seul point ou ce
+  // fichier compare un secret court : elle porte une limite stricte, distincte
+  // du debit modere de la console, avec blocage progressif par compte et par IP.
+  if (corps.mode === "verify") {
+    const limite = verifierLimiteAdmin(PROFIL_STRICT, "admin-totp-verification", request, authorization.email);
+    if (limite) return limite;
+  }
 
   let admin: ReturnType<typeof getAdminClient>;
   try {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { journaliserAccesDonnees } from "@/lib/admin-journal";
 import { serialiserLigneCsv } from "@/lib/admin-csv";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -99,6 +100,14 @@ export async function GET(request: Request) {
 
   const { tenant_id: tenantId, recherche } = parsed.data;
   const admin = getAdminClient();
+  // Export de donnees personnelles : trace minimale (qui / quoi / cible),
+  // jamais le contenu ni les adresses exportees.
+  await journaliserAccesDonnees(admin, authorization.email, {
+    categorie: "membres",
+    cible: "tenant_memberships",
+    cibleId: tenantId,
+    perimetre: "export",
+  });
   const { data: tenant, error: erreurTenant } = await admin
     .from("tenants")
     .select("id,name")

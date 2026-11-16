@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { encaisserFacture, exigerEspaceAdmin } from "@/lib/agency-facturation";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
-import { journaliserAction } from "@/lib/admin-journal";
+import { journaliserAction, journaliserAccesDonnees } from "@/lib/admin-journal";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -21,6 +21,13 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 
   const { id } = await context.params;
   const admin = getAdminClient();
+  // Lecture d'une donnee de facturation personnelle : trace minimale.
+  await journaliserAccesDonnees(admin, acces.agent.email, {
+    categorie: "factures",
+    cible: "payment_proofs",
+    cibleId: id,
+    perimetre: "detail",
+  });
   const { data: preuve, error } = await admin
     .from("payment_proofs")
     .select("file_path,mime_type,tenant_id,file_name")

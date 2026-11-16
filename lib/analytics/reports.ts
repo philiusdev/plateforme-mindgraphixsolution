@@ -5,6 +5,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { serialiserLigneCsv } from "../admin-csv.ts";
+
 /** Rapport d'activité synthétique. */
 export type RapportActivite = {
   periode: { debut: string; fin: string };
@@ -108,23 +110,26 @@ export async function genererRapportActivite(
 
 /**
  * Exporte un rapport au format CSV.
+ *
+ * Chaque cellule passe par le neutraliseur commun : un statut ou une
+ * etiquette commencant par `= + - @` ne devient pas une formule.
  */
 export function exporterRapportCSV(rapport: RapportActivite): string {
   const lignes: string[] = [];
-  lignes.push("Métrique,Valeur");
-  lignes.push(`Période début,${rapport.periode.debut}`);
-  lignes.push(`Période fin,${rapport.periode.fin}`);
-  lignes.push(`Demandes totales,${rapport.demandes.total}`);
+  lignes.push(serialiserLigneCsv(["Métrique", "Valeur"]));
+  lignes.push(serialiserLigneCsv(["Période début", rapport.periode.debut]));
+  lignes.push(serialiserLigneCsv(["Période fin", rapport.periode.fin]));
+  lignes.push(serialiserLigneCsv(["Demandes totales", rapport.demandes.total]));
   for (const [statut, count] of Object.entries(rapport.demandes.parStatut)) {
-    lignes.push(`Demandes - ${statut},${count}`);
+    lignes.push(serialiserLigneCsv([`Demandes - ${statut}`, count]));
   }
-  lignes.push(`Devis envoyés,${rapport.devis.envoyes}`);
-  lignes.push(`Devis acceptés,${rapport.devis.acceptes}`);
-  lignes.push(`Devis refusés,${rapport.devis.refuses}`);
-  lignes.push(`Taux de conversion (%),${rapport.devis.tauxConversion}`);
-  lignes.push(`Paiements totaux (XOF),${rapport.paiements.totalMontant}`);
-  lignes.push(`Nombre de paiements,${rapport.paiements.count}`);
-  lignes.push(`Abonnements actifs,${rapport.abonnements.actifs}`);
-  lignes.push(`Abonnements expirés,${rapport.abonnements.expires}`);
-  return lignes.join("\n");
+  lignes.push(serialiserLigneCsv(["Devis envoyés", rapport.devis.envoyes]));
+  lignes.push(serialiserLigneCsv(["Devis acceptés", rapport.devis.acceptes]));
+  lignes.push(serialiserLigneCsv(["Devis refusés", rapport.devis.refuses]));
+  lignes.push(serialiserLigneCsv(["Taux de conversion (%)", rapport.devis.tauxConversion]));
+  lignes.push(serialiserLigneCsv(["Paiements totaux (XOF)", rapport.paiements.totalMontant]));
+  lignes.push(serialiserLigneCsv(["Nombre de paiements", rapport.paiements.count]));
+  lignes.push(serialiserLigneCsv(["Abonnements actifs", rapport.abonnements.actifs]));
+  lignes.push(serialiserLigneCsv(["Abonnements expirés", rapport.abonnements.expires]));
+  return "\uFEFF" + `${lignes.join("\r\n")}`;
 }
