@@ -306,24 +306,27 @@ async function sonterTablesSchema(
 
 /** Cache bref : la sonde est coûteuse (sondes HTTP), pas faite pour être lue à chaque requête. */
 const CACHE_SANTE_MS = 60_000;
-type EntreeCache = { genere_at: number; reponse: ReturnType<typeof NextResponse.json> };
+type EntreeCache = { genere_at: number; corps: unknown; init: ResponseInit };
 let cacheSante: EntreeCache | null = null;
 
-// Helper : cache le corps de la réponse (sauf cas "hs"). Renvoie la Response.
+// Helper : cache le corps de la réponse (sauf cas "hs"). Renvoie une Response
+// NEUVE a chaque appel — un objet Response deja emis ne peut pas etre rejoue
+// en serverless (corps consomme, stream bloque). Le cache retient la charge,
+// pas l'objet de reponse.
 function retourner(corps: unknown, init: ResponseInit): NextResponse {
   const reponse = NextResponse.json(corps, init);
   // Ne pas cache une veritable panne (status "hs" → ne cache pas).
   if (typeof corps === "object" && corps !== null && "status" in corps && (corps as { status?: string }).status === "hs") {
     return reponse;
   }
-  cacheSante = { genere_at: Date.now(), reponse };
+  cacheSante = { genere_at: Date.now(), corps, init };
   return reponse;
 }
 
 export async function GET() {
   const depart = Date.now();
   if (cacheSante && Date.now() - cacheSante.genere_at < CACHE_SANTE_MS) {
-    return cacheSante.reponse;
+    return NextResponse.json(cacheSante.corps, cacheSante.init);
   }
   if (!configurationSondeComplete()) {
     const verifications: Verification[] = [{
