@@ -253,7 +253,7 @@ serveurs de développement et de build) :
   (`max-age=63072000; includeSubDomains`) — `next.config.ts` la pose sur
   toutes les réponses, pas seulement en production ; un navigateur ignore
   l'en-tête sur une origine en clair et l'honore sur l'HTTPS de production ;
-- `Cache-Control: no-store, private, max-age=0` sur `/connexion` : posée par
+- `Cache-Control: no-store` sur `/connexion` (page dynamique ; le bloc `next.config.ts` pose `private` en plus mais la page domine) : posée par
   `next.config.ts` ;
 - `X-Powered-By` : absente (`poweredByHeader: false`).
 

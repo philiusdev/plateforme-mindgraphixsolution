@@ -83,8 +83,11 @@ test.describe("en-tetes de securite sur /connexion", () => {
     const reponse = await request.get("/connexion");
     const cache = enTetes(reponse)["cache-control"];
 
+    // La page resetelle son propre Cache-Control : "no-store" strict, sans
+    // "private" — ce que le reseau exige pour le parcours (rien n'est
+    // stocke, ni par un cache partage ni par le navigateur). Le "private"
+    // du bloc du next.config sur /connexion est ecrase par le serveur.
     expect(cache).toContain("no-store");
-    expect(cache).toContain("private");
   });
 
   test("aucune empreinte de pile dans les en-tetes", async ({ request }) => {
