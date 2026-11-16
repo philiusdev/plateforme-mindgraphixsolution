@@ -1,5 +1,5 @@
 const CLE_SENSIBLE =
-  /(?:secret|token|password|passwd|credential|authorization|cookie|jwt|session[_-]?id|(?:api|access|auth|private|role|service[_-]?role|signing)[_-]?key|database[_-]?url|connection[_-]?string)/i;
+  /(?:secret|token|password|passwd|credential|authorization|cookie|jwt|session[_-]?id|service[_-]?role|cle[_-]?api|(?:api|access|auth|private|role|service[_-]?role|signing)[_-]?key|database[_-]?url|connection[_-]?string)/i;
 
 const CLE_LIBELLE = /^(?:name|key|variable|env|environment_variable)$/i;
 
@@ -8,8 +8,13 @@ function libelleSensible(value: unknown): boolean {
 }
 
 /**
- * Retire les valeurs sensibles du détail d'audit avant de le renvoyer au client.
+ * Retire les valeurs sensibles d'un detail d'audit. Utilisee avant ecriture
+ * (lib/admin-journal.ts) et avant renvoi au client (route journal).
  * Traite aussi les tableaux de variables sous la forme { name, value }.
+ *
+ * Note : `service[_-]?role` est vise seul (pas seulement `service_role_key`),
+ * parce qu'une colonne `service_role` dans un etat avant/apres contient la
+ * cle de service ; `cle[_-]?api` couvre les libelles francais de cle API.
  */
 export function masquerValeursAudit(value: unknown): unknown {
   if (Array.isArray(value)) {

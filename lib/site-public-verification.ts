@@ -93,7 +93,13 @@ async function requeterUrlPublique(url: URL): Promise<ReponsePublique> {
   });
 }
 
-function redirectionVersProtectionVercel(location: string | null, base: URL): boolean {
+/**
+ * Vrai si une redirection 3xx mene a la protection Vercel (sso-api). Une
+ * reponse de ce type prouve que le site est toujours protege, pas qu'il
+ * sert a nouveau. Exportee pour les routes qui sondent les sites suspendus :
+ * une seule definition de cette regle.
+ */
+export function redirectionVersProtectionVercel(location: string | null, base: URL): boolean {
   if (!location) return false;
   try {
     const url = new URL(location, base);
