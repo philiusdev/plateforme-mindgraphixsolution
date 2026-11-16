@@ -62,10 +62,19 @@ export type ResultatTotpConnexion =
   | { statut: "code_invalide" }
   /** Code soumis, verifie contre le secret stocke (fenetre +/- 1 periode). */
   | { statut: "code_valide" }
-  /** Table absente (migration 202611090001 non appliquee) : personne n'a pu s'enroler. */
+  /**
+   * Table absente (migration 202611090001 non appliquee) : personne n'a pu s'enroler. */
   | { statut: "schema_absent" }
   /** Lecture ou dechiffrement impossible : on ferme la porte. */
-  | { statut: "indisponible" };
+  | {
+      statut: "indisponible";
+      /**
+       * Diagnostic interne : jamais renvoye au client, seulement pour que les
+       * journaux serveur disent si la cle serveur est le probleme (`cle`),
+       * la lecture de la base (`lecture`), ou autre chose (`autre`).
+       */
+      detail: "cle" | "lecture" | "autre";
+    };
 
 const CODES_SCHEMA_ABSENT = new Set(["42P01", "PGRST205"]);
 
@@ -75,6 +84,11 @@ const CODES_SCHEMA_ABSENT = new Set(["42P01", "PGRST205"]);
  *
  * `codeSoumis` peut etre absent (premier appel) ou mal forme : ce sont deux
  * reponses distinctes, et aucune ne touche le secret.
+ *
+ * `indisponible` distingue en `detail` — pour les journaux serveur, jamais
+ * pour le client — une cle serveur absente ou differente (`cle`, ligne
+ * alteree incluse) d'une lecture de base en faute (`lecture`) ou d'un
+ * retour illisible (`autre`).
  */
 export async function verifierTotpConnexion(
   admin: ClientAdminTotp,
@@ -96,7 +110,7 @@ export async function verifierTotpConnexion(
       ? String((erreur as { code?: unknown }).code ?? "")
       : "";
     console.error("[mgs-admin-totp-connexion] Lecture du second facteur impossible.", code || "inconnue");
-    return { statut: "indisponible" };
+    return { statut: "indisponible", detail: "lecture" };
   }
 
   const { data, error } = reponse;
@@ -105,7 +119,11 @@ export async function verifierTotpConnexion(
       return { statut: "schema_absent" };
     }
     console.error("[mgs-admin-totp-connexion] Lecture du second facteur impossible.", error.code ?? "inconnue");
-    return { statut: "indisponible" };
+    return { statut: "indisponible", detail: "lecture" };
+  }
+  if (data !== null && (typeof data !== "object" || Array.isArray(data))) {
+    console.error("[mgs-admin-totp-connexion] Retour de lecture illisible.");
+    return { statut: "indisponible", detail: "autre" };
   }
 
   const ligne = data as {
@@ -128,8 +146,8 @@ export async function verifierTotpConnexion(
   });
   if (!secret) {
     // Cle absente, modifiee, ou ligne alteree : jamais un « pass-through ».
-    console.error("[mgs-admin-totp-connexion] Second facteur illisible (cle absente ou ligne alteree).");
-    return { statut: "indisponible" };
+    console.error("[mgs-admin-totp-connexion] Second facteur illisible (cle absente, differente ou ligne alteree).");
+    return { statut: "indisponible", detail: "cle" };
   }
   return verifierCodeTotp(secret, code) ? { statut: "code_valide" } : { statut: "code_invalide" };
 }
