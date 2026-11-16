@@ -27,7 +27,7 @@ import {
  *       des controles, limite de debit, note de presence.
  *
  *   (b) cle API produit — `x-api-key: mgs_api_...` (migration 202611160003,
- *       grace de rotation 202611160005). La cle est resolue depuis la table
+ *       grace de rotation 202611160007). La cle est resolue depuis la table
  *       `api_keys` : c'est ELLE qui porte le site et le tenant, jamais une
  *       donnee de la requete. Un site A ne peut pas obtenir l'identite d'un
  *       espace B avec sa propre cle, ni l'inverse.

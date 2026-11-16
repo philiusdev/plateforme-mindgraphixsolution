@@ -359,7 +359,7 @@ async function listerCles(
 /**
  * Note le dernier usage d'une cle (best effort, silencieux en echec).
  *
- * Depuis 202611160005, l'appel passe par la fonction `noter_usage_cle_api` :
+ * Depuis 202611160007, l'appel passe par la fonction `noter_usage_cle_api` :
  * un seul UPDATE atomique qui pose `last_used_at` et incremente
  * `last_usage_request_count`, limite aux cles encore utilisables (actives,
  * ou remplacees en grace, jamais revoquees). Aucune donnee de requete — pas

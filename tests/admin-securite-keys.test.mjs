@@ -106,5 +106,5 @@ test("les deux routes restent en no-store et ne journalisent pas de lecture", as
 
 test("la sonde sante attend la nouvelle migration", async () => {
   const sonde = await lire("../app/api/health/route.ts");
-  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160005"/);
+  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160007"/);
 });

@@ -2,7 +2,7 @@
 
 Mode d'emploi des routes `/api/v1/*` : en-têtes requis, authentification des
 sites, et gestion des clés API `mgs_api_…` (migrations `202611160003`,
-`202611160004` et `202611160005`).
+`202611160004` et `202611160007`).
 
 ## 1. Les deux portes d'entrée des routes v1
 
@@ -77,7 +77,7 @@ route facturation n'a été touchée.
   rotation). Plus aucune route ne la re-renvoie ensuite.
 - **Dernier usage** : `marquerCleApiUtilisee()` pose `last_used_at` et
   incrémente `last_usage_request_count` en un seul UPDATE atomique
-  (`noter_usage_cle_api`, migration `202611160005`). Note sur les noms : le
+  (`noter_usage_cle_api`, migration `202611160007`). Note sur les noms : le
   compteur s'appelle **`last_usage_request_count`** en base (migration
   `202611160004`) — c'est le compteur désigné « last_request_count » dans
   certains libellés ; il n'en existe pas deux.
@@ -225,7 +225,7 @@ limite de requêtes · `503` service indisponible.
   `x-api-key`.
 - `AGENTS.md` décrit la voie legacy : c'est volontaire, le contrat partagé
   reste ici ; la documentation globale n'a pas été modifiée.
-- La migration `202611160005_api_keys_rotation_grace.sql` est **écrite mais
+- La migration `202611160007_api_keys_rotation_grace.sql` est **écrite mais
   non appliquée** (aucune migration n'est appliquée sur cette branche) ; le
   code fonctionne aussi sans elle, mais la grâce et `noter_usage_cle_api`
   n'existeront qu'une fois la migration passée en base — sinon les notes
@@ -249,14 +249,14 @@ pas l'être dans ce cadre.
 | Scoping site A / site B | **PROUVÉ** (tests factices) | Clé A acceptée pour A, jamais B ; `listerClesSite` ne renvoie rien de B ; routes v1 filtrent `.eq("site_id", …)` — vérification par clients factices, **pas** par une base réelle (NON PROUVÉ en intégration) |
 | Refus 401 sans fuite + journalisation | **PROUVÉ** (tests factices) | 401 identique pour inconnue/révoquée ; `cle_api_refusee` journalisée avec motif seul ; assertions : ni clé, ni préfixe, ni empreinte dans le journal |
 | Compteur d'usage réel, sans user-agent | **PROUVÉ** (tests factices) | `marquerCleApiUtilisee` → `noter_usage_cle_api` (un UPDATE atomique) ; aucune donnée de requête persistée ; lecture via `listerClesApi` |
-| Grace de rotation (défaut 24 h, configurable, bornée) | **PROUVÉ** (tests factices + SQL écrit) | `rotaterCleApi(graceHeures)` ; `evaluerCleApiUtilisable` — grâce en cours acceptée, délai écoulé refusée (`grace_expiree`) ; `MGS_API_KEY_ROTATION_GRACE_HEURES` bornée [0, 720] ; migration `202611160005` **écrite, non appliquée** |
+| Grace de rotation (défaut 24 h, configurable, bornée) | **PROUVÉ** (tests factices + SQL écrit) | `rotaterCleApi(graceHeures)` ; `evaluerCleApiUtilisable` — grâce en cours acceptée, délai écoulé refusée (`grace_expiree`) ; `MGS_API_KEY_ROTATION_GRACE_HEURES` bornée [0, 720] ; migration `202611160007` **écrite, non appliquée** |
 | Nouvelle clé rendue une seule fois | **PROUVÉ** | Seules les réponses de création la portent (`POST /api/v1/api-keys`, `/api/v1/sites/keys/rotate`, `/api/v1/admin/keys/rotate`) ; la console ne l'affiche nulle part ; test fuzz « apparaître une fois » |
 | Fuzz : aucun secret dans les réponses JSON | **PROUVÉ** (tests factices) | 5 clés générées ; listes admin/site, révocation : ni jeton ni empreinte ; la rotation ne contient la clé qu'une fois |
 | Révocation idempotente | **PROUVÉ** | Deux révocations → `200 dejaRevoquee` (lib + route admin) ; pas de 500 |
 | Écran admin : états réels, Révoquer, Rotation, compteur, 30 jours | **PROUVÉ** (statique) / **NON PROUVÉ** (E2E) | Composant livré + route `DELETE /api/admin/securite/cles-api/[id]` livrée ; tests source (états, badge « Jamais utilisée », bandeau 30 j, aucune valeur de secret rendue) ; **aucune vérification en navigateur** |
 | Alerte 30 jours, pas de suppression auto | **PROUVÉ** (tests factices) | `evaluerInactiviteCleApi` (seuil 30 j, sans fausse alerte) ; la console n'affiche que des badges/bandeaux |
 | Connexion, code confidentiel, `site_credentials`, 2FA, suspension | **PROUVÉ** (non régression) | Chemin legacy strictement préservé (mêmes messages, même ordre) ; suite de tests du dépôt ; aucune route facturation touchée |
-| Migration `202611160005` | **PROUVÉ** (écriture) / **NON PROUVÉ** (application) | Fichier idempotent écrit et relu ; `npm run migrations:verifier` à jour (constante `202611160005`) ; **jamais exécuté** |
+| Migration `202611160007` | **PROUVÉ** (écriture) / **NON PROUVÉ** (application) | Fichier idempotent écrit et relu ; `npm run migrations:verifier` à jour (constante `202611160007`) ; **jamais exécuté** |
 | Déploiement / production | **BLOQUÉ** | Aucune migration appliquée sur la branche ; activation réelle exige l'application de la migration par l'équipe d'exploitation |
 
 Ce qui n'est **pas** fait volontairement : refonte du dépôt legacy

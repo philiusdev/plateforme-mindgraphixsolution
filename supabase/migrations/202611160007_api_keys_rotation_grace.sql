@@ -1,6 +1,6 @@
 -- Cles API des sites : grace courte apres rotation.
 --
--- 202611160005_api_keys_rotation_grace.sql
+-- 202611160007_api_keys_rotation_grace.sql
 --
 -- Additif et idempotent. Rien n'est supprime, rien n'est renomme ; seule la
 -- fonction `rotater_cle_api_site` change de contrat (son ancienne signature a
@@ -58,7 +58,7 @@ comment on column public.api_keys.grace_until is
 
 -- Le compteur d'usage, en une seule instruction, pour les cles reellement
 -- utilisables. La note d'usage (`last_used_at` + compteur) passe par cette
--- fonction depuis 202611160005 : une cle remplacee en grace est encore
+-- fonction depuis 202611160007 : une cle remplacee en grace est encore
 -- utilisable, donc ses appels doivent se compter ; une cle revoquee ne compte
 -- plus rien, meme pendant une grace residuelle.
 create or replace function public.noter_usage_cle_api(
