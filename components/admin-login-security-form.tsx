@@ -17,6 +17,8 @@ export function AdminLoginSecurityForm({
 }) {
   const [phrase, setPhrase] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [totpRequis, setTotpRequis] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
   const [visible, setVisible] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -34,16 +36,28 @@ export function AdminLoginSecurityForm({
         body: JSON.stringify({
           phrase,
           ...(setupRequired ? { confirmation } : {}),
+          ...(totpCode ? { totp_code: totpCode } : {}),
         }),
       });
-      const result = await response.json().catch(() => null) as { error?: unknown } | null;
+      const result = await response.json().catch(() => null) as
+        | { error?: unknown; code?: unknown; requires_totp?: unknown }
+        | null;
       if (!response.ok) {
         const message = typeof result?.error === "string"
           ? result.error
           : "La vérification du code de sécurité a échoué.";
         setErreur(message);
         if (response.status === 423) setVerrouille(true);
-        if (response.status === 403) setPhrase("");
+        if (response.status === 403) {
+          if (result?.code === "TOTP_CODE_INCORRECT") setTotpCode("");
+          else setPhrase("");
+        }
+        return;
+      }
+      if (result?.requires_totp === true) {
+        // Le code personnel est accepte ; la 2FA est exigee avant l'ouverture.
+        setTotpRequis(true);
+        setErreur(null);
         return;
       }
       onSuccess();
@@ -167,11 +181,28 @@ export function AdminLoginSecurityForm({
           masque={!visible}
         />
       )}
+      {totpRequis && (
+        <CodeSegmente
+          variante={modeConnexion ? "matrix" : "standard"}
+          longueur={6}
+          numerique
+          valeur={totpCode}
+          onChange={(valeur) => {
+            setTotpCode(valeur);
+            if (erreur) setErreur(null);
+          }}
+          legende="Code de l’application d’authentification"
+          label="Saisissez le code à 6 chiffres de votre application d’authentification"
+          autoComplete="one-time-code"
+          autoFocus
+          desactive={occupe || verrouille}
+        />
+      )}
       <p className={`${styles.noteSecurite}${modeConnexion ? " auth-login-note" : ""}`}>{noteSecurite}</p>
       <button
         className={`${styles.boutonAutoriser}${modeConnexion ? " auth-login-submit" : ""}`}
         type="submit"
-        disabled={occupe || verrouille || phrase.length !== 8 || (setupRequired && confirmation !== phrase)}>
+        disabled={occupe || verrouille || phrase.length !== 8 || (setupRequired && confirmation !== phrase) || (totpRequis && totpCode.length !== 6)}>
         <span className={styles.boutonLed} aria-hidden="true" />
         {verrouille ? "Accès verrouillé" : libelleAction}
         {!verrouille && <span aria-hidden="true">↗</span>}

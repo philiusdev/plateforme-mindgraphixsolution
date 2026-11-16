@@ -28,6 +28,10 @@
   width: 100%;
 }
 
+.champ[data-longueur="6"] .cases {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
 .cases > span {
   position: relative;
   display: grid;

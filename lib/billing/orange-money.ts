@@ -195,17 +195,7 @@ export class PrestataireOrangeMoney implements Prestataire {
    * fournir le secret correspondant.
    */
   verifierNotification(corpsBrut: string, signature: string | null): boolean {
-    const conf = configuration();
-    if (!conf || !signature || corpsBrut.length === 0) return false;
-
-    const calculee = crypto
-      .createHmac("sha256", conf.secretNotification)
-      .update(corpsBrut, "utf8")
-      .digest("hex");
-    const recue = signature.trim();
-    if (signaturesEgales(calculee, recue)) return true;
-    // Certains portails envoient la meme valeur en base64.
-    return signaturesEgales(Buffer.from(calculee, "hex").toString("base64"), recue);
+    return verifyingOrangeMoneySignature(corpsBrut, signature);
   }
 }
 
@@ -279,4 +269,276 @@ function lireChamps(corpsBrut: string): Map<string, string> {
 
   for (const [cle, valeur] of new URLSearchParams(texte)) champs.set(cle, valeur);
   return champs;
+}
+
+/**
+ * Verifie la signature d'une notification Orange Money, sans dependre de la
+ * classe. C'est la forme reutilisable de `PrestataireOrangeMoney.verifierNotification`
+ * (les deux passent par ici : une seule formule, pas deux qui divergent).
+ *
+ * Fail-closed : sans `ORANGE_MONEY_SCHEMA_SIGNATURE=hmac_sha256`, aucune
+ * formule n'est acceptee — le schema des notifications Orange n'est pas
+ * public, et une formule devinee ne prouve rien. Seule la comparaison HMAC
+ * hexadecimal (ou base64, certains portails la renvoient ainsi) est acceptee.
+ */
+export function verifyingOrangeMoneySignature(corpsBrut: string, signature: string | null): boolean {
+  const conf = configuration();
+  if (!conf || !signature || corpsBrut.length === 0) return false;
+
+  const calculee = crypto
+    .createHmac("sha256", conf.secretNotification)
+    .update(corpsBrut, "utf8")
+    .digest("hex");
+  const recue = signature.trim();
+  if (signaturesEgales(calculee, recue)) return true;
+  // Certains portails envoient la meme valeur en base64.
+  return signaturesEgales(Buffer.from(calculee, "hex").toString("base64"), recue);
+}
+
+/**
+ * Endpoint checkout « wave-like » d'Orange Money (le meme parcours que Wave,
+ * selon le contrat signe avec Orange Burkina ou un agregateur agree).
+ *
+ * AVERTISSEMENT assume : cet endpoint n'a pas encore ete eprouve sur un compte
+ * reel — Orange ne publie pas l'API de checkout sous ce nom, et les
+ * identifiants ne s'obtiennent qu'avec un contrat. L'implementation est
+ * complete et de meme structure que la reference Wave, mais NON TESTEE
+ * reellement : a valider sur un compte partenaire avant toute mise en
+ * service. `ORANGE_MONEY_API_KEY` porte le jeton porteur de ce parcours
+ * (a ne pas confondre avec le parcours historique de redirection,
+ * ORANGE_MONEY_MERCHANT_KEY / ORANGE_MONEY_PAIEMENT_PATH).
+ */
+const CHECKOUT_BASE_PAR_DEFAUT = "https://api.orangemoney.com";
+const CHECKOUT_PATH_PAR_DEFAUT = "/v1/checkout/sessions";
+const DELAI_CHECKOUT_PAR_DEFAUT_MS = 15_000;
+
+export interface ConfigurationCheckoutOrangeMoney {
+  cle: string;
+  base: string;
+  chemin: string;
+  diviseur: number;
+  delaiMs: number;
+}
+
+export function configurationCheckoutOrangeMoney(): ConfigurationCheckoutOrangeMoney | null {
+  const cle = secret("ORANGE_MONEY_API_KEY");
+  if (!cle) return null;
+  return {
+    cle,
+    base: valeur("ORANGE_MONEY_CHECKOUT_BASE_URL", CHECKOUT_BASE_PAR_DEFAUT).replace(/\/+$/, ""),
+    chemin: valeur("ORANGE_MONEY_CHECKOUT_PATH", CHECKOUT_PATH_PAR_DEFAUT).replace(/\/+$/, ""),
+    diviseur: nombre("ORANGE_MONEY_DIVISEUR_MONTANT", 100),
+    delaiMs: nombre("ORANGE_MONEY_DELAI_MS", DELAI_CHECKOUT_PAR_DEFAUT_MS),
+  };
+}
+
+/** Ce qu'on lit dans une session Orange Money, une fois le voile levee. */
+export type ResultatSessionOrangeMoney = {
+  id: string;
+  payUrl: string | null;
+  paymentStatus: string | null;
+  checkoutStatus: string | null;
+  montantCents: number | null;
+  devise: string | null;
+  clientReference: string | null;
+  clientReferenceId: string | null;
+  whenCompleted: string | null;
+  payee: boolean;
+};
+
+/** Referances acceptees dans un chemin d'API : evite toute injection de trajet. */
+const REFERENCE_SESSION_SURE = /^[A-Za-z0-9_-]{1,80}$/;
+
+/**
+ * Lit le payload d'une session Orange Money (reponse de creation ou de
+ * relecture). Accepte l'objet JSON ou sa serialisation textuelle.
+ *
+ * Schema NON PUBLIC : les noms de champs suivent les conventions de l'endpoint
+ * wave-like (`id`, `pay_url`, `payment_status`, `checkout_status`, `amount`,
+ * `currency`, `client_reference[_id]`, `when_completed`), lus de facon tolerante
+ * (`status`/`state` sont acceptes en secours). Ce qui n'est pas reconnu
+ * renvoie `null` : un payload illisible ne devient jamais un paiement reussi.
+ * `payee` exige un marqueur de succes explicite — faute d'un contrat signe
+ * documentant la formule, c'est la posture fail-closed.
+ */
+export function analyserSessionOrangeMoney(payload: unknown): ResultatSessionOrangeMoney | null {
+  let objet: unknown = payload;
+  if (typeof objet === "string") {
+    try {
+      objet = JSON.parse(objet) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  const session = objet as {
+    id?: unknown;
+    pay_url?: unknown;
+    wave_launch_url?: unknown;
+    launch_url?: unknown;
+    redirect_url?: unknown;
+    payment_status?: unknown;
+    checkout_status?: unknown;
+    status?: unknown;
+    state?: unknown;
+    amount?: unknown;
+    currency?: unknown;
+    client_reference?: unknown;
+    client_reference_id?: unknown;
+    order_id?: unknown;
+    when_completed?: unknown;
+  } | null;
+  if (!session || typeof session !== "object") return null;
+
+  const id = typeof session.id === "string" && session.id ? session.id : null;
+  if (!id) return null;
+
+  const payUrl =
+    premiereChaineBrute(session.pay_url) ??
+    premiereChaineBrute(session.wave_launch_url) ??
+    premiereChaineBrute(session.launch_url) ??
+    premiereChaineBrute(session.redirect_url);
+
+  const paymentStatus = premiereChaine(session.payment_status, session.status, session.state);
+  const checkoutStatus = premiereChaine(session.checkout_status);
+
+  const diviseur = nombre("ORANGE_MONEY_DIVISEUR_MONTANT", 100);
+  const montantBrut = Number(session.amount);
+  const montantCents = Number.isFinite(montantBrut) ? Math.round(montantBrut * diviseur) : null;
+  const deviseBrute = premiereChaineBrute(session.currency);
+  const devise = deviseBrute ? deviseBrute.toUpperCase() : null;
+  const clientReference =
+    premiereChaineBrute(session.client_reference) ?? premiereChaineBrute(session.order_id);
+  const clientReferenceId = premiereChaineBrute(session.client_reference_id);
+  const whenCompletedBrute = premiereChaineBrute(session.when_completed);
+  const whenCompleted = dateUtilisable(whenCompletedBrute);
+
+  const payee =
+    estStatutSuccesOrange(paymentStatus) &&
+    (checkoutStatus === null || estStatutSuccesOrange(checkoutStatus));
+
+  return {
+    id,
+    payUrl,
+    paymentStatus,
+    checkoutStatus,
+    montantCents,
+    devise,
+    clientReference,
+    clientReferenceId,
+    whenCompleted,
+    payee,
+  };
+}
+
+function premiereChaineBrute(valeur: unknown): string | null {
+  return typeof valeur === "string" && valeur.trim() ? valeur.trim() : null;
+}
+
+function premiereChaine(...valeurs: unknown[]): string | null {
+  for (const valeur of valeurs) {
+    if (typeof valeur === "string" && valeur.trim()) return valeur.trim().toLowerCase();
+  }
+  return null;
+}
+
+function estStatutSuccesOrange(statut: string | null): boolean {
+  return statut !== null && ["succeeded", "success", "paid", "completed", "complete"].includes(statut);
+}
+
+/** Une date illisible ne doit jamais devenir une date de reglement. */
+function dateUtilisable(valeur: string | null): string | null {
+  if (!valeur) return null;
+  const instant = Date.parse(valeur);
+  return Number.isFinite(instant) ? new Date(instant).toISOString() : null;
+}
+
+/**
+ * Ce que renvoie `recupererSessionOrangeMoney` : un etat exploitable sans
+ * exception, jamais un « payee » devine.
+ */
+export type ConfirmationSessionOrangeMoney = {
+  /** false si ORANGE_MONEY_API_KEY est absente : aucune requete n'a ete faite. */
+  configure: boolean;
+  /** true si Orange a repondu avec une session lisible. */
+  trouvee: boolean;
+  /** true uniquement si Orange dit que l'argent est entre (fail-closed, voir analyserSessionOrangeMoney). */
+  payee: boolean;
+  session: ResultatSessionOrangeMoney | null;
+  motif?: string;
+};
+
+/**
+ * Relit une session Orange Money par son identifiant (`GET {base}{chemin}/{id}`)
+ * pour confirmer un paiement cote serveur, en complement — jamais en
+ * remplacement — de la notification signee.
+ *
+ * NON TESTE REELLEMENT : le contrat partenaire est necessaire pour verifier
+ * l'adresse exacte, l'authentification et la formule. Cette fonction est en
+ * LECTURE SEULE : elle ne modifie aucune facture. Seul le chemin
+ * `/api/v1/billing/notification` solde une facture, sur signature verifiee.
+ */
+export async function recupererSessionOrangeMoney(sessionId: string): Promise<ConfirmationSessionOrangeMoney> {
+  const conf = configurationCheckoutOrangeMoney();
+  if (!conf) {
+    return {
+      configure: false,
+      trouvee: false,
+      payee: false,
+      session: null,
+      motif: "Orange Money n'est pas configure : ORANGE_MONEY_API_KEY manque.",
+    };
+  }
+  const id = sessionId.trim();
+  if (!REFERENCE_SESSION_SURE.test(id)) {
+    return { configure: true, trouvee: false, payee: false, session: null, motif: "Identifiant de session Orange Money invalide." };
+  }
+
+  const url = `${conf.base}${conf.chemin}/${encodeURIComponent(id)}`;
+
+  const controleur = new AbortController();
+  const minuterie = setTimeout(() => controleur.abort(), conf.delaiMs);
+  try {
+    const reponse = await fetch(url, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${conf.cle}` },
+      signal: controleur.signal,
+    });
+    const texte = await reponse.text();
+    if (!reponse.ok) {
+      console.warn("[mgs-billing] Orange Money a refuse la relecture de session.", { code: reponse.status });
+      return {
+        configure: true,
+        trouvee: false,
+        payee: false,
+        session: null,
+        motif:
+          reponse.status === 401 || reponse.status === 403
+            ? "Orange Money a refuse la cle d'API. Verifiez ORANGE_MONEY_API_KEY."
+            : `Orange Money a repondu ${reponse.status} a la relecture de session. Le paiement n'est pas confirme.`,
+      };
+    }
+    const session = analyserSessionOrangeMoney(texte);
+    if (!session) {
+      return {
+        configure: true,
+        trouvee: false,
+        payee: false,
+        session: null,
+        motif: "Reponse d'Orange Money illisible : le paiement n'est pas confirme.",
+      };
+    }
+    return { configure: true, trouvee: true, payee: session.payee, session };
+  } catch (erreur) {
+    // Panne reseau ou delai depasse : on ne confirme rien.
+    console.error("[mgs-billing] Relecture de session Orange Money impossible.", erreur);
+    return {
+      configure: true,
+      trouvee: false,
+      payee: false,
+      session: null,
+      motif: "Orange Money injoignable pour relire la session. Le paiement n'est pas confirme.",
+    };
+  } finally {
+    clearTimeout(minuterie);
+  }
 }

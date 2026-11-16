@@ -1,0 +1,68 @@
+.racine {
+  display: grid;
+  gap: 14px;
+}
+
+.siteNom {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.confirmation {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.confirmationTitre {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.champNom {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.champNom input {
+  max-width: 360px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.caseACocher {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.caseACocher input {
+  margin-top: 3px;
+}
+
+.actionsLigne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

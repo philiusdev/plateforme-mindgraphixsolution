@@ -48,10 +48,11 @@ un conteneur sur la machine) :
 PLAYWRIGHT_PORT=3100 npm run test:e2e   # serveur d'aperçu sur 3100, baseURL alignée
 ```
 
-Le script `test:e2e` pointe explicitement sur `tests/e2e/playwright.config.ts` :
-sans ce chemin, `playwright test` depuis la racine ignorerait le fichier de
-configuration (il récupérerait par défaut toutes les `*.test.mjs` du dépôt
-comme des tests Playwright).
+`playwright.config.ts`, à la racine, réexporte la configuration de
+`tests/e2e/playwright.config.ts` : c'est ce qui rend `npx playwright test
+--list` utilisable depuis la racine (la configuration réelle vit dans
+`tests/e2e/`, comme la convention du dépôt l'exige). Lancer `npm run test:e2e`
+reste la voie recommandée.
 
 ## Un vert veut dire quoi ? Un rouge veut dire quoi ?
 
@@ -114,7 +115,7 @@ Vérifié localement (novembre 2026) :
 | --- | --- |
 | « port 3000 is already used » | Un autre service écoute ; utiliser `PLAYWRIGHT_PORT=3100` (ci-dessus) |
 | Spec 401 `skipped` « Supabase non configuré » | Le serveur n'a pas de configuration Supabase ; la locale `.env.local` ou les placeholders CI la fournissent |
-| `playwright test` « too many tests found » depuis la racine | Utiliser `npm run test:e2e`, pas `npx playwright test` nu |
+| `playwright test` « too many tests found » depuis la racine | Vous avez supprimé le `playwright.config.ts` racine ; le restaurer (il réexporte `tests/e2e/playwright.config.ts`) |
 | Premier chargement lent (`waiting on http://localhost:3000`) | Normal en `next dev` (compilation à la demande) : le `webServer` attend jusqu'à 180 s ; la suite, elle, dispose de 60 s par test et d'un retry |
 | Chromium manquant (« executable doesn't exist ») | `npx playwright install chromium` |
 
@@ -126,4 +127,5 @@ tests/e2e/
   connexion.spec.ts        page /connexion : titre, formulaire, bouton, erreurs anti-énumération (réseau simulé), spec « compte de test »
   403-503-specs.spec.ts    refus API sans session : 401 (GET journal), 403 (origine absente)
   protecion-config.ts      helpers partagés + variables PLAYWRIGHT_LOGIN_* (aucun secret dans le dépôt)
+playwright.config.ts       racine : réexport pour `npx playwright test` (testDir = tests/e2e)
 ```

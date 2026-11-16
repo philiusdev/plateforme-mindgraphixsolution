@@ -1,5 +1,8 @@
 # Sécurité du centre de contrôle
 
+> **Vérifié le 2026-11-16 contre le commit `76664ae`** (branche
+> `refonte-centre-controle`, fusionnée dans `master` via PR #86).
+
 Ce document décrit les défenses du centre de contrôle, ce qu'elles couvrent
 réellement, et les travaux qui restent. Il ne remplace pas
 [`DEPLOIEMENT-ET-SECRETS.md`](DEPLOIEMENT-ET-SECRETS.md) pour la rotation des
@@ -27,12 +30,13 @@ plateforme entière. Les défenses ci-dessous partent de ce constat.
 | CSRF / site tiers | `Origin` obligatoire sur toute mutation de `/api/admin`, vérifié deux fois (proxy et garde) | `lib/admin-origines.ts`, `proxy.ts` |
 | Compte non administrateur | registre `platform_admins` comme seule source de vérité, refus fermé si le registre est illisible | `lib/platform-admin-auth.ts` |
 | Rôle trop large | permissions explicites par action, pas de hiérarchie implicite | `lib/permissions-administration.ts` |
-| Rejeu d'une session volée sur une action critique | confirmation par code e-mail de 5 minutes | `lib/admin-step-up.ts` |
+| Rejeu d'une session volée sur une action critique | confirmation par code personnel de 8 caractères (haché scrypt, jamais envoyé par e-mail), à chaque action sensible | `lib/admin-step-up-http.ts`, `lib/admin-step-up-partage.ts`, `lib/admin-security-phrase.ts` |
+| Code personnel volé ou deviné | 2FA TOTP disponible en enrôlement (non exigée à la connexion) ; verrouillage après 3 codes incorrects pour les comptes non propriétaires | `lib/admin-totp.ts`, `app/api/admin/securite/totp/route.ts`, `lib/admin-step-up-http.ts` |
 | Injection de script | CSP à nonce par requête, sans `unsafe-inline` pour les scripts | `lib/csp.ts`, `proxy.ts` |
 | Escalade persistante | le registre des administrateurs exige cette confirmation | `app/api/admin/registre/route.ts` |
 | Fuite de secret | inventaire sans valeur, fichiers `.env`/credentials refusés, motifs masqués | `lib/secret-inventory.ts`, `lib/github-source-safety.ts` |
 | Traçabilité | journal d'audit pour les écritures, y compris devis, factures et encaissements | `lib/admin-journal.ts` |
-| Force brute sur le code à 8 chiffres | 5 essais par adresse et 20 par IP sur 15 minutes, compteur en base, remis à zéro après une preuve réussie | `lib/admin-rate-limit.ts`, `supabase/migrations/202611010001_*` |
+| Force brute sur le code personnel (8 caractères) | 5 essais par adresse et par action et 20 par IP sur 15 minutes, compteur en base, remis à zéro après une preuve réussie (adresse seulement, pas l'IP) ; 3 codes personnels incorrects verrouillent un compte non propriétaire | `lib/admin-rate-limit.ts`, `lib/admin-step-up-http.ts`, `supabase/migrations/202611010001_*` |
 | Énumération des administrateurs | réponse identique pour une adresse connue et inconnue ; le registre n'est lu qu'après vérification du code ou du lien | `app/api/admin/connexion/route.ts`, `app/api/admin/session/route.ts` |
 | Réponse de console conservée sur un poste partagé | `Cache-Control: no-store` sur toutes les routes `/api/admin` et `/connexion`, `Clear-Site-Data` à la déconnexion | `next.config.ts`, `app/api/admin/deconnexion/route.ts` |
 | Lecture d'une réponse de console par un autre site | `Cross-Origin-Resource-Policy: same-origin` | `next.config.ts` |
@@ -75,10 +79,13 @@ serverless.
   remet pas le compteur à zéro — sinon l'attaquant le remettrait lui-même à
   chaque envoi. Seule une vérification de code ou de lien réussie efface les
   essais de l'adresse.
-- **Panne du compteur, pas panne de connexion.** Si la table ou la fonction
-  manque, la connexion continue et l'incident est journalisé sans adresse :
-  refuser tout le monde à cause d'un compteur secondaire serait pire que le
-  risque couvert.
+- **Panne du compteur, refus temporaire (fail-closed), pas panne de
+  connexion silencieuse.** Si la table, la fonction ou la configuration
+  manque, les routes refusent la tentative avec un `503`
+  (`Retry-After: 60`, « La vérification anti-tentatives est temporairement
+  indisponible ») et l'incident est journalisé sans adresse : un compteur qui
+  ne peut pas garantir la limite refuse, plutôt que de prétendre l'avoir
+  appliquée (`lib/admin-rate-limit.ts`, `reponseLimiteConnexionIndisponible()`).
 
 ### Comptes GitHub et Vercel personnels, édition locale
 
@@ -113,12 +120,17 @@ administrateur, et l'édition directe des dépôts déjà présents sur le poste
 ## 3. Confirmation récente (« step-up »)
 
 Une session valide ne suffit pas pour les actions qui engagent un client, un
-secret ou un accès durable. Le serveur exige un cookie signé, posé uniquement
-lors d'une connexion **par code reçu par e-mail**, et valable **cinq minutes**.
+secret ou un accès durable. Le serveur exige le **code personnel de
+l'administrateur** : 8 caractères ASCII imprimables, haché scrypt (N = 16384,
+r = 8, p = 1, sel de 16 octets) dans `admin_security_phrases`
+(`credential_version = 2`), transmis en base64url dans l'en-tête
+`x-admin-security-phrase`, jamais envoyé par e-mail et jamais stocké côté
+navigateur. Il n'y a ni cookie signé ni délai de cinq minutes : chaque requête
+sensible porte son propre code.
 
 | Action | Route | Statut sans confirmation |
 | --- | --- | --- |
-| Ajouter, retirer ou changer le rôle d'un administrateur | `POST/DELETE/PATCH /api/admin/registre` | `428 AUTH_RECENTE_REQUISE` |
+| Ajouter, retirer ou changer le rôle d'un administrateur | `POST/DELETE/PATCH /api/admin/registre` | `428 PHRASE_SECURITE_REQUISE` |
 | Archiver ou restaurer un site | `POST /api/admin/sites/archive` | `428` |
 | Créer une branche, commiter, ouvrir une pull request | `POST/PUT /api/admin/sites/:id/code` | `428` |
 | Renouveler les identifiants d'un site | `POST /api/admin/sites/credential` | `428` |
@@ -126,24 +138,44 @@ lors d'une connexion **par code reçu par e-mail**, et valable **cinq minutes**.
 | Déployer un site | `POST /api/admin/sites/deploy` | `428` |
 | Émettre la facture d'un contrat | `POST /api/admin/agency/contrats/:id/facture` | `428` |
 | Encaisser une facture de prestation | `PATCH /api/admin/agency/factures/:id` | `428` |
+| Vérifier, rejeter ou enregistrer une preuve de paiement | `POST /api/admin/agency/facturation/preuves/:id`, `POST /api/admin/agency/facturation/preuves/comptoir` | `428` |
 | Changer un abonnement, encaisser ou régler l'accès | `POST/PATCH /api/admin` (`billing_*`) | `428` |
 | Créer, retarifer ou retirer une formule | `PATCH /api/admin/agency/formules` | `428` |
 | Chiffrer, envoyer ou décider un devis | `POST /api/admin/agency/devis`, `PATCH/POST /api/admin/agency/devis/:id` | `428` |
 | Chiffrer une demande, l'accepter ou enregistrer un règlement | `PATCH /api/admin/agency/requests`, `PATCH /api/admin/agency/requests/:id` | `428` |
 
-Le refus est un contrat unique : statut `428`, code `AUTH_RECENTE_REQUISE`,
-`cache-control: no-store`. Le navigateur le reconnaît, ouvre le dialogue de
-confirmation (`components/admin/reauthentification.tsx`), envoie le code par
-`/api/admin/connexion`, le fait vérifier par `/api/admin/session`, puis rejoue
-la requête initiale. Aucun jeton n'est lu ni stocké par le navigateur.
+Cette liste n'est pas exhaustive : de nombreuses autres routes mutantes
+(vitrine, comptes fournisseurs, développement, suivi, notifications,
+conversion de leads) exigent le même code personnel ; la source est
+`exigerCodePersonnel` / `exigerReauthentification` (`lib/admin-step-up-http.ts`).
+
+Le refus est un contrat unique : statut `428`, code
+`PHRASE_SECURITE_REQUISE` (ou `PHRASE_SECURITE_A_CONFIGURER` à la première
+action), `cache-control: no-store, private`. Le navigateur le reconnaît, ouvre
+le dialogue de code personnel (`components/admin/reauthentification.tsx`),
+envoie l'en-tête `x-admin-security-phrase` (base64url du code saisi) et rejoue
+la requête initiale ; la vérification est faite côté serveur par la garde
+(`exigerCodeSecurite`). Aucun jeton n'est lu ni stocké par le navigateur ; le
+dialogue n'appelle aucune route d'envoi ni de vérification par e-mail.
+
+Échecs et verrouillage : trois codes personnels incorrects verrouillent un
+compte **non propriétaire** (`COMPTE_ADMIN_VERROUILLE`, `423`, journalisé
+`compte_administrateur_verrouille`) ; un autre administrateur doit le
+débloquer (`/api/admin/security-phrase/unlock`). Le propriétaire est exempté
+du verrouillage mais reste soumis au limiteur (action `verification`). Les
+compteurs d'échecs sont remis à zéro après une vérification réussie
+(`reinitialiser_echecs_code_securite_admin` / `reinitialiserLimiteConnexion`).
+Le code est comparé en temps constant ; la persistance utilise `scrypt` et un
+sel unique par code.
 
 Ce que cette garde ne fait pas :
 
 - elle ne remplace pas la CSP : entre deux confirmations, une injection de
   script agit avec la session de l'administrateur (voir §4) ;
 - elle ne protège pas les actions encore hors périmètre (voir §6) ;
-- elle ne vérifie pas la force du code : c'est Supabase Auth qui le borne et le
-  limite dans le temps.
+- elle ne distingue pas un poste de confiance d'un autre : la 2FA TOTP est
+  livrée et déployée pour l'enrôlement, mais n'est **pas exigée à la
+  connexion** (voir `docs/2FA-ADMIN.md`).
 
 ## 4. Politique de sécurité du contenu (CSP)
 
@@ -181,7 +213,8 @@ npx tsc --noEmit
 node --experimental-strip-types --test tests/admin-step-up.test.mjs \
   tests/admin-rate-limit.test.mjs tests/admin-session-idle.test.mjs \
   tests/admin-site-code.test.mjs tests/csp-nonce.test.mjs \
-  tests/admin-money-audit.test.mjs tests/secret-inventory.test.mjs
+  tests/admin-money-audit.test.mjs tests/secret-inventory.test.mjs \
+  tests/admin-totp.test.mjs
 ```
 
 `tests/admin-step-up.test.mjs` garde trois propriétés : le refus reste un
@@ -197,9 +230,18 @@ d'une réponse de console après déconnexion.
 `tests/admin-session-idle.test.mjs` vérifie qu'une preuve d'activité ne peut
 être ni prolongée ni réutilisée avec une autre adresse, que la garde et l'écran
 appliquent la même échéance, et que la déconnexion l'efface.
+`tests/admin-totp.test.mjs` verrouille les vecteurs RFC 6238 (SHA-1, 6 chiffres,
+30 s), la fenêtre de dérive ± 1 période, le rejet des codes mal formés, le
+chiffrement AES-256-GCM (clé serveur absente ⇒ pas d'activation ; clé fautive
+⇒ secret illisible sans lever d'exception) et la normalisation des codes.
+Vérifié le 2026-11-16 : ces huit fichiers passent (105 tests).
 
 ## 6. Travaux restants, par ordre d'impact
 
-1. **2FA ou clé d'accès.** Le lien magique et le code à 8 chiffres protègent
-   l'entrée ; ils ne distinguent pas un poste de confiance d'un autre. WebAuthn
-   réduirait la fenêtre de phishing.
+1. **Exiger la 2FA à la connexion (phase 2, non branchée).** La 2FA TOTP est
+   livrée et déployée pour l'enrôlement (voir `docs/2FA-ADMIN.md`), mais la
+   connexion n'exige rien : `TOTP_ADMIN_POLICY` absente ⇒ `optional`, et les
+   routes de connexion (`/api/admin/session`,
+   `/api/admin/security-phrase/verify-login`) ne lisent pas le second facteur
+   dans le dépôt commité au 2026-11-16. WebAuthn réduirait encore la fenêtre
+   de phishing, après que la phase 2 aura été livrée et relue.
