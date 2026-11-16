@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { evaluerAncienneteCleApi, listerClesApi } from "@/lib/api-keys";
+import {
+  evaluerAncienneteCleApi,
+  evaluerInactiviteCleApi,
+  listerClesApi,
+} from "@/lib/api-keys";
 import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -10,10 +14,12 @@ const ENTETES = { "Cache-Control": "no-store, private" } as const;
  * GET /api/admin/securite/cles-api
  *
  * Liste les cles API des sites pour la console (owner et administrateur
- * uniquement) : site concerne, etat, dernier usage, compteur d'appels et
- * anciennete de la cle. Aucune empreinte n'est renvoyee — le prefixe public
+ * uniquement) : site concerne, etat reel (active / remplacee / revoquee),
+ * dernier usage, compteur d'appels, anciennete et indicateur « sans usage
+ * depuis 30 jours ». Aucune empreinte n'est renvoyee — le prefixe public
  * suffit a reconnaitre une cle, la lecture n'est pas journalisee (un GET
- * n'ecrit pas dans le journal d'audit).
+ * n'ecrit pas dans le journal d'audit). L'alerte 30 jours est un
+ * indicateur d'exploitation : rien n'expire ni ne se revoque tout seul.
  */
 export async function GET(request: Request) {
   const autorisation = await requirePlatformAdmin(request, "administrator");
@@ -41,8 +47,13 @@ export async function GET(request: Request) {
   }
 
   const maintenant = Date.now();
-  return NextResponse.json({
-    cles: cles.map((cle) => ({
+  const lignes = cles.map((cle) => {
+    const inactivite = evaluerInactiviteCleApi(cle.lastUsedAt, cle.createdAt, maintenant);
+    // L'alerte ne porte que sur les cles encore engagees (actives) : une cle
+    // remplacee en grace est en transition, une cle revoquee sans usage est
+    // un dossier clos, pas un probleme de configuration.
+    const alerteInactivite = cle.statut === "active" && inactivite.inactive;
+    return {
       id: cle.id,
       siteId: cle.siteId,
       tenantId: cle.tenantId,
@@ -50,13 +61,23 @@ export async function GET(request: Request) {
       label: cle.label,
       prefixe: cle.prefixe,
       active: cle.active,
-      statut: cle.active ? "active" : "revoquee",
+      statut: cle.statut,
       lastUsedAt: cle.lastUsedAt,
       compteurUtilisation: cle.compteurUtilisation,
       createdAt: cle.createdAt,
       revokedAt: cle.revokedAt,
+      replacedAt: cle.replacedAt,
+      graceUntil: cle.graceUntil,
+      jamaisUtilisee: cle.lastUsedAt === null,
+      alerteInactivite,
+      joursSansUsage: inactivite.joursSansUsage,
       anciennete: evaluerAncienneteCleApi(cle.createdAt, maintenant),
-    })),
-    portee: "Les clés sont listées avec leur préfixe public uniquement ; aucune empreinte n’est sélectionnée ni renvoyée.",
+    };
+  });
+
+  return NextResponse.json({
+    cles: lignes,
+    clesSansUsage30Jours: lignes.filter((ligne) => ligne.alerteInactivite).length,
+    portee: "Les clés sont listées avec leur préfixe public uniquement ; aucune empreinte n’est sélectionnée ni renvoyée. L’alerte 30 jours est un indicateur, jamais une suppression ou une révocation automatique.",
   }, { headers: ENTETES });
 }
