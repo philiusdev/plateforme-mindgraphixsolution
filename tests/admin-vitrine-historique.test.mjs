@@ -85,9 +85,13 @@ test("versionDepuisLigne convertit l'identifiant et calcule les sections", () =>
   );
 });
 
-test("le GET exige agency.view et ne renvoie ni avant ni apres", () => {
+test("le GET exige agency.view, ne renvoie ni document complet ni contenu brut", () => {
   assert.match(route, /requirePlatformPermission\(request, "agency\.view"\)/);
   const get = route.slice(route.indexOf("export async function GET"), route.indexOf("export async function POST"));
+  // Source de verite : la table des versions bornees aux 50 dernieres ; repli
+  // journal d'audit tant que la migration 202611160005 n'est pas appliquee.
+  assert.match(get, /agency_site_content_versions/);
+  assert.match(get, /select\("id,published_at,published_by,sections"\)/);
   assert.match(get, /\.eq\("action", ACTION_HISTORIQUE_VITRINE\)/);
   assert.match(get, /\.order\("at", \{ ascending: false \}\)/);
   assert.match(get, /\.order\("id", \{ ascending: false \}\)/);
@@ -102,20 +106,22 @@ test("le GET exige agency.view et ne renvoie ni avant ni apres", () => {
 test("le POST exige agency.manage et refuse une version absente", () => {
   assert.match(route, /requirePlatformPermission\(request, "agency\.manage"\)/);
   const post = route.slice(route.indexOf("export async function POST"));
-  assert.match(post, /ligne\.action !== ACTION_HISTORIQUE_VITRINE/);
+  assert.match(post, /ligneJournal\.action === ACTION_HISTORIQUE_VITRINE/);
   assert.match(post, /Cette version n’est plus disponible\./);
   assert.match(post, /responseIndisponible\("Cette version n’est plus disponible\.", 404\)/);
 });
 
-test("la restauration fusionne le snapshot, borne sa taille et journalise l'action", () => {
+test("la restauration fusionne le snapshot, borne sa taille, journalise et ecrit DANS LE BROUILLON", () => {
   const post = route.slice(route.indexOf("export async function POST"));
   assert.match(post, /Buffer\.byteLength\(JSON\.stringify\(snapshot\), "utf8"\) > TAILLE_SNAPSHOT_MAX/);
-  assert.match(route, /const TAILLE_SNAPSHOT_MAX = 250_000/);
+  assert.match(route, /const TAILLE_SNAPSHOT_MAX = TAILLE_CONTENU_MAX/);
   assert.match(post, /fusionnerProfond\(avant\.content, snapshot\)/);
-  assert.match(post, /update\(\{ content: contenu, updated_by: autorisation\.email\.trim\(\) \}\)/);
+  // Jamais d'ecriture de la version publiee : la restauration vise le brouillon.
+  assert.doesNotMatch(post, /update\(\{\s*content:/);
+  assert.match(post, /draft_content: brouillon/);
   assert.match(
     post,
-    /journaliserAction\(supabase, autorisation\.email\.trim\(\), \{[\s\S]*?action: ACTION_RESTAURATION_VITRINE[\s\S]*?cible: "agency_site_content"[\s\S]*?cible_id: "true"[\s\S]*?avant: avant\.content[\s\S]*?apres: contenu[\s\S]*?detail: \{ version_id: id \}/,
+    /journaliserAction\(supabase, autorisation\.email\.trim\(\), \{[\s\S]*?action: ACTION_RESTAURATION_VITRINE[\s\S]*?cible: "agency_site_content"[\s\S]*?cible_id: "true"[\s\S]*?avant: avant\.content[\s\S]*?apres: brouillon[\s\S]*?detail: \{ version_id: id, cible: "brouillon" \}/,
   );
-  assert.match(post, /return NextResponse\.json\(\{ ok: true, content: contenu, updated_at: new Date\(\)\.toISOString\(\) \}\)/);
+  assert.match(post, /cible: "brouillon"/);
 });
