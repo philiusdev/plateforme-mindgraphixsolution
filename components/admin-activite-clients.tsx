@@ -734,11 +734,11 @@ export function AdminActiviteClients() {
           montants incluent toutes les commandes créées sur la période, quel que soit leur statut de
           paiement ou de livraison.
           {!resultat.periode.appliquee ? (
-            <>{" "}La migration 202611160005 n’est pas appliquée sur cette base : les indicateurs
+            <>{" "}La migration 202611160006 n’est pas appliquée sur cette base : les indicateurs
             couvrent la période historique de 90 jours, pas les {periodeJours} jours choisis.</>
           ) : null}
           {!resultat.achatsPeriodeAppliquee ? (
-            <>{" "}L’historique des achats n’est pas borné par la période : la migration 202611160005
+            <>{" "}L’historique des achats n’est pas borné par la période : la migration 202611160006
             est requise côté base.</>
           ) : null}
         </p>
