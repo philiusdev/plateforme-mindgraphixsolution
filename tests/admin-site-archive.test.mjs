@@ -42,11 +42,14 @@ test("archiver puis restaurer conserve une transition reversible et idempotente"
   );
 });
 
-test("une mise à jour de base échouée distingue le rétablissement Vercel réussi de son échec", () => {
-  assert.match(
-    routeArchive,
-    /if \(projectId && token && \(protectionVercelModifiee \|\| pauseVercelModifiee \|\| coucheCPosee\)\)[\s\S]{0,800}retablirProtectionApresEchec/,
-  );
+test("une base en echec conserve les blocages Vercel et enregistre la suspension partielle", () => {
+  // Contrat "suspension_partielle" : on ne defait jamais les blocages appliques
+  // sans demande explicite, l'operation reste reprenable, le journal garde la trace.
+  assert.match(routeArchive, /journaliserEtape\(admin, operation\.id, "base", "failed"/);
+  assert.match(routeArchive, /terminerOperation\(admin, operation\.id, "failed", \{ verification \}\)/);
+  assert.match(routeArchive, /Rien n’a été défait côté Vercel/);
+  assert.match(routeArchive, /site_archive_echec/);
+  assert.doesNotMatch(routeArchive, /retablirProtectionApresEchec\(projectId, token, pauseAvant\)/);
 });
 
 test("un site archive ne peut pas s'authentifier et un site restaure le peut", () => {
