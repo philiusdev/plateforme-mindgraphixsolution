@@ -52,3 +52,14 @@ jobs:
           supabase/functions/auth-send-email/sendgrid_test.ts
           supabase/functions/auth-send-email/templates_test.ts
       - run: npm run build
+      # E2E de structure, apres le build pour que le serveur soit pret : aucune
+      # connexion reelle n'est tentee. Les placeholders ci-dessous ne sont pas
+      # des secrets — ils rendent la garde admin deterministe (401) sur un
+      # runner vierge sans .env. Les specs liees a un compte de test se
+      # degradent en vert (« compte de test absent ») tant que les secrets
+      # PLAYWRIGHT_LOGIN_EMAIL / PLAYWRIGHT_LOGIN_PASSWORD ne sont pas
+      # configures ; la branche master n'en depend donc pas.
+      - run: npx playwright install --with-deps chromium && npm run test:e2e
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-cle-anonyme-pour-e2e
