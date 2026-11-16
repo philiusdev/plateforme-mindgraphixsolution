@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration attendue du depot : 202611130001
+ * Derniere migration attendue du depot : 202611160003
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611160002";
+const DERNIERE_MIGRATION_ATTENDUE = "202611160003";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -112,6 +112,13 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611160002";
  * Le compteur limite les appels inventaire, depots, deploiements, journaux,
  * modifications de comptes et edition collaborative.
  *   admin_provider_accounts, admin_provider_mode, admin_provider_rate_limit_events
+ *
+ * Cles API des sites (202611160003). `api_keys` est ecrite par
+ * POST /api/v1/sites/keys/rotate (rotation atomique) et lue par
+ * GET /api/v1/sites/keys : absente, la gestion des cles de l'API v1 tombe en
+ * panne silencieuse — la rotation repond 503 et la console n'affiche plus
+ * rien.
+ *   api_keys
  */
 const TABLE_SANTE = [
   "tenants",
@@ -147,6 +154,7 @@ const TABLE_SANTE = [
   "membres_cache",
   "customer_activity",
   "vercel_deployment_events",
+  "api_keys",
 ] as const;
 
 /**

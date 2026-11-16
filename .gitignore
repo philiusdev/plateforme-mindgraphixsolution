@@ -26,3 +26,7 @@ next-env.d.ts
 # Vercel et CLI Supabase : configuration locale, liee a un projet precis.
 .vercel/
 supabase/.temp/
+
+# Artifacts Playwright : rapports et resultats de la suite E2E, regeneres a chaque lancement.
+test-results/
+playwright-report/
