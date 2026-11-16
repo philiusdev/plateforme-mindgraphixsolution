@@ -11,6 +11,7 @@ import { journaliserAction } from "@/lib/admin-journal";
 import { TYPES_SITE } from "@/lib/agency-shared-contract";
 import { addBillingInterval } from "@/lib/billing/dates";
 import {
+  instantaneAuditDemande,
   instantaneAuditTicket,
   roleAutoriseAttributionTicket,
   STATUTS_TICKET_SUPPRIMABLES_PAR_SUPPORT,
@@ -352,8 +353,11 @@ const triSite = z.enum(TRIS_SITES, { error: "Tri des sites inconnu." });
 const triTenant = z.enum(TRIS_TENANTS, { error: "Tri des espaces inconnu." });
 const sensTri = z.enum(["asc", "desc"], { error: "Sens de tri inconnu." });
 
+/** Recherche bornee : un fragment de nom, pas un paragraphe. */
+const filtreRecherche = z.string().trim().max(RECHERCHE_MAX, "Recherche trop longue.").optional();
+
 const filtresSites = pagination.extend({
-  q: z.string().trim().max(RECHERCHE_MAX, "Recherche trop longue.").optional(),
+  q: filtreRecherche,
   archive: z.enum(["actifs", "archives", "tous"], { error: "Filtre d’archivage inconnu." }).default("actifs"),
   statut: z
     .enum(["joignable", "injoignable", "inconnu", "actif", "sans-visite", "jamais-appele"], {
@@ -365,7 +369,7 @@ const filtresSites = pagination.extend({
 });
 
 const filtresTenants = pagination.extend({
-  q: z.string().trim().max(RECHERCHE_MAX, "Recherche trop longue.").optional(),
+  q: filtreRecherche,
   statut: z.enum(["active", "suspended"], { error: "État d’espace inconnu." }).optional(),
   tri: triTenant.default("name"),
   sens: sensTri.default("asc"),
@@ -406,15 +410,39 @@ const filtreArchive = z.enum(["actifs", "archives", "tous"], {
   error: "Filtre d’archivage inconnu.",
 });
 
+/**
+ * Statuts d'une demande de devis vitrine, tels que `updateSchema` les accepte.
+ * Un filtre d'une autre valeur est refuse plutot que lu comme vide.
+ */
+const STATUTS_DEVIS = ["nouveau", "contacte", "termine", "converti", "transfere_agence"] as const;
+const STATUTS_TICKET = ["ouvert", "en_cours", "resolu"] as const;
+const PRIORITES_TICKET = ["urgent", "high", "normal", "low"] as const;
+
+/**
+ * Responsable de ticket : une adresse de `platform_admins`, ou le marqueur
+ * des tickets non attribues. Le marqueur est delimite par des doubles
+ * soulignes pour ne pouvoir entrer en collision avec aucune adresse.
+ */
+const responsableTicket = z.union([
+  z.literal("__non_attribue__"),
+  z.string().trim().toLowerCase().email("Responsable de ticket invalide.").max(254),
+], { error: "Responsable de ticket invalide." });
+
 const paginationDemandes = z.object({
   leads_page: z.coerce.number().int().min(1).max(PAGE_MAX).default(1),
   leads_taille: z.coerce.number().int().min(1).max(TAILLE_PAGE_MAX).default(TAILLE_PAGE_PAR_DEFAUT),
   leads_archive: filtreArchive.default("actifs"),
   leads_id: z.string().uuid("Identifiant de demande invalide.").optional(),
+  leads_q: filtreRecherche,
+  leads_statut: z.enum(STATUTS_DEVIS, { error: "Statut de demande inconnu." }).optional(),
   tickets_page: z.coerce.number().int().min(1).max(PAGE_MAX).default(1),
   tickets_taille: z.coerce.number().int().min(1).max(TAILLE_PAGE_MAX).default(TAILLE_PAGE_PAR_DEFAUT),
   tickets_archive: filtreArchive.default("actifs"),
   tickets_id: z.string().uuid("Identifiant de ticket invalide.").optional(),
+  tickets_q: filtreRecherche,
+  tickets_statut: z.enum(STATUTS_TICKET, { error: "Statut de ticket inconnu." }).optional(),
+  tickets_priorite: z.enum(PRIORITES_TICKET, { error: "Priorité de ticket inconnue." }).optional(),
+  tickets_responsable: responsableTicket.optional(),
 });
 
 type FiltresSites = z.infer<typeof filtresSites>;
@@ -892,7 +920,15 @@ async function lireMesures(supabase: SupabaseClient<any, any, any>): Promise<Mes
   };
 }
 
-/** Une page de devis, avec son compte exact pour parcourir toute la file. */
+/**
+ * Une page de devis, avec son compte exact pour parcourir toute la file.
+ *
+ * La recherche porte sur TOUTE la file, et non sur la page affichee : un
+ * motif encadre de jokers ne sert aucun index B-tree, donc la base balaie
+ * la colonne, comme pour les boutiques. Le plafond de taille borne le
+ * resultat et le travail du navigateur. `leads_statut`, lui, sert l'index
+ * `leads_status_created_at_idx`.
+ */
 async function lireLeads(
   supabase: SupabaseClient<any, any, any>,
   filtres: FiltresDemandes,
@@ -904,6 +940,15 @@ async function lireLeads(
   if (filtres.leads_archive === "actifs") requete = requete.is("archived_at", null);
   else if (filtres.leads_archive === "archives") requete = requete.not("archived_at", "is", null);
   if (filtres.leads_id) requete = requete.eq("id", filtres.leads_id);
+  if (filtres.leads_statut) requete = requete.eq("status", filtres.leads_statut);
+  if (filtres.leads_q) {
+    // Les coordonnees du demandeur sont le seul endroit ou l'operateur peut
+    // reconnaitre une relance : chercher « quelle demande vient de cette
+    // adresse » est la question que se pose un agent quand un client le
+    // relance. Le message est dans la recherche pour la meme raison.
+    const motif = `%${echapperRecherche(filtres.leads_q)}%`;
+    requete = requete.or(`name.ilike.${motif},email.ilike.${motif},phone.ilike.${motif},message.ilike.${motif}`);
+  }
   const { data, error, count } = await requete
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
@@ -950,6 +995,11 @@ type LigneTicket = {
  * la page des sites : les deux listes sont paginees, un ticket peut concerner
  * une boutique qui n'est pas sur la page courante, et il resterait alors sans
  * nom — ou porterait celui d'une autre.
+ *
+ * L'ordre sert le tri de la file : statut non resolu d'abord, puis priorite,
+ * puis anciennete. `tickets_actifs_queue_idx` couvre exactement cet ordre sur
+ * les tickets actifs, et `tickets_status_created_at_idx` l'ordre par statut ;
+ * les archives se trient en memoire, bornees par la page.
  */
 async function lireTickets(
   supabase: SupabaseClient<any, any, any>,
@@ -962,6 +1012,21 @@ async function lireTickets(
   if (filtres.tickets_archive === "actifs") requete = requete.is("archived_at", null);
   else if (filtres.tickets_archive === "archives") requete = requete.not("archived_at", "is", null);
   if (filtres.tickets_id) requete = requete.eq("id", filtres.tickets_id);
+  if (filtres.tickets_statut) requete = requete.eq("status", filtres.tickets_statut);
+  if (filtres.tickets_priorite) requete = requete.eq("priority", filtres.tickets_priorite);
+  if (filtres.tickets_responsable === "__non_attribue__") {
+    requete = requete.is("assigned_to", null);
+  } else if (filtres.tickets_responsable) {
+    requete = requete.eq("assigned_to", filtres.tickets_responsable);
+  }
+  if (filtres.tickets_q) {
+    // Le nom de la boutique ne peut pas entrer dans ce `or` : c'est une
+    // colonne d'une autre table. Chercher « de quelle boutique parle ce
+    // ticket » passe donc par le sujet, le message et les coordonnees du
+    // demandeur — c'est presque toujours ainsi que l'operateur le reconnait.
+    const motif = `%${echapperRecherche(filtres.tickets_q)}%`;
+    requete = requete.or(`subject.ilike.${motif},message.ilike.${motif},requester_name.ilike.${motif},requester_email.ilike.${motif}`);
+  }
   const { data, error, count } = await requete
     .order("status_rank", { ascending: true })
     .order("priority_rank", { ascending: true })
@@ -1319,10 +1384,16 @@ export async function GET(request: Request) {
       leads_taille: parametre(url, "leads_taille"),
       leads_archive: parametre(url, "leads_archive"),
       leads_id: parametre(url, "leads_id"),
+      leads_q: parametre(url, "leads_q"),
+      leads_statut: parametre(url, "leads_statut"),
       tickets_page: parametre(url, "tickets_page"),
       tickets_taille: parametre(url, "tickets_taille"),
       tickets_archive: parametre(url, "tickets_archive"),
       tickets_id: parametre(url, "tickets_id"),
+      tickets_q: parametre(url, "tickets_q"),
+      tickets_statut: parametre(url, "tickets_statut"),
+      tickets_priorite: parametre(url, "tickets_priorite"),
+      tickets_responsable: parametre(url, "tickets_responsable"),
     });
     if (!filtresDemandes.success) {
       return NextResponse.json({ error: messageErreur(filtresDemandes.error, "Pagination des demandes invalide.") }, { status: 400, headers: { "Cache-Control": "no-store, private" } });
@@ -1900,8 +1971,9 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Enregistrement introuvable." }, { status: 404, headers: { "Cache-Control": "no-store, private" } });
   }
 
-  // Les tickets contiennent les coordonnees du demandeur; leur instantane
-  // d'audit ne conserve que les champs de statut et de tri.
+  // Les demandes de devis et les tickets contiennent les coordonnees du
+  // demandeur; leur instantane d'audit ne conserve que les champs de
+  // statut, de tri et d'archivage — jamais le message ni l'identite.
   await journaliserAction(supabase, authorization.email, {
     action: kind === "site" && expirationExplicite
         ? "site_expiration_domaine_modifiee"
@@ -1920,9 +1992,13 @@ export async function PATCH(request: Request) {
     cible_id: id,
     avant: kind === "ticket"
       ? instantaneAuditTicket(avant)
+      : kind === "lead"
+        ? instantaneAuditDemande(avant)
       : avant,
     apres: kind === "ticket"
       ? instantaneAuditTicket(apres)
+      : kind === "lead"
+        ? instantaneAuditDemande(apres)
       : apres,
     detail: null,
   });
@@ -2495,7 +2571,9 @@ export async function DELETE(request: Request) {
     cible_id: id,
     avant: kind === "ticket" && supprime?.[0]
       ? instantaneAuditTicket(supprime[0])
-      : supprime?.[0] ?? null,
+      : kind === "lead" && supprime?.[0]
+        ? instantaneAuditDemande(supprime[0])
+        : supprime?.[0] ?? null,
     apres: null,
     detail: null,
   });
