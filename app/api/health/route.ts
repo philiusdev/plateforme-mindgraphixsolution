@@ -288,8 +288,27 @@ async function sonterTablesSchema(
   return { absentes, messages };
 }
 
+/** Cache bref : la sonde est coûteuse (sondes HTTP), pas faite pour être lue à chaque requête. */
+const CACHE_SANTE_MS = 60_000;
+type EntreeCache = { genere_at: number; reponse: ReturnType<typeof NextResponse.json> };
+let cacheSante: EntreeCache | null = null;
+
+// Helper : cache le corps de la réponse (sauf cas "hs"). Renvoie la Response.
+function retourner(corps: unknown, init: ResponseInit): NextResponse {
+  const reponse = NextResponse.json(corps, init);
+  // Ne pas cache une veritable panne (status "hs" → ne cache pas).
+  if (typeof corps === "object" && corps !== null && "status" in corps && (corps as { status?: string }).status === "hs") {
+    return reponse;
+  }
+  cacheSante = { genere_at: Date.now(), reponse };
+  return reponse;
+}
+
 export async function GET() {
   const depart = Date.now();
+  if (cacheSante && Date.now() - cacheSante.genere_at < CACHE_SANTE_MS) {
+    return cacheSante.reponse;
+  }
   if (!configurationSondeComplete()) {
     const verifications: Verification[] = [{
       nom: "configuration serveur",
@@ -301,7 +320,7 @@ export async function GET() {
       inactives: null,
       fenetreActiviteMinutes: FENETRE_ACTIVITE_MINUTES,
     };
-    return NextResponse.json(
+    return retourner(
       {
         status: "hs",
         resume: resumeSante("hs", verifications, mesuresVides),
@@ -335,7 +354,7 @@ export async function GET() {
   // reponse ne depende pas du moment ou la panne est survenue : un client qui
   // lit `sites.total` ne doit pas decouvrir un `undefined` au pire moment.
   if (!baseJoignable) {
-    return NextResponse.json(
+    return retourner(
       {
         status: "hs",
         resume: resumeSante("hs", verifications, mesuresVides),
@@ -667,7 +686,7 @@ export async function GET() {
 
   const statut = statutSante(verifications);
 
-  return NextResponse.json(
+  return retourner(
     {
       status: statut,
       resume: resumeSante(statut, verifications, {
