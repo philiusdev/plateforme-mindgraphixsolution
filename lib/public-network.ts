@@ -84,7 +84,9 @@ export function nomHoteEstLocal(nomHote: string): boolean {
     hote === "local" ||
     hote.endsWith(".local") ||
     hote === "internal" ||
-    hote.endsWith(".internal");
+    hote.endsWith(".internal") ||
+    hote === "localdomain" ||
+    hote.endsWith(".localdomain");
 }
 
 export function urlEstTestable(brute: string | null | undefined): boolean {

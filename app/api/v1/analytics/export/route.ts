@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { authenticateSite } from "@/lib/site-auth";
+import { serialiserLigneCsv } from "@/lib/admin-csv";
 
 /**
  * Export des données brutes au format JSON ou CSV.
@@ -33,13 +34,13 @@ export async function GET(request: Request) {
   }
 
   if (format === "csv") {
-    const lignes = [colonnes];
+    const lignes = [serialiserLigneCsv(colonnes.split(","))];
     for (const row of data ?? []) {
       lignes.push(
-        `${row.id},${row.type},${row.site_id ?? ""},${row.tenant_id ?? ""},${row.created_at}`,
+        serialiserLigneCsv([row.id, row.type, row.site_id ?? "", row.tenant_id ?? "", row.created_at]),
       );
     }
-    return new NextResponse(lignes.join("\n"), {
+    return new NextResponse("\uFEFF" + `${lignes.join("\r\n")}`, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": "attachment; filename=evenements_analytics.csv",

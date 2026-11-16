@@ -15,7 +15,10 @@ test("le centre de contrôle utilise le diagnostic universel, filtre et actualis
   assert.match(dashboard, /Ouvrir le site/);
   assert.match(dashboard, /recontrolerSite\(site\.site_id\)/);
   assert.match(dashboard, /Exporter la sélection en CSV/);
-  assert.ok(dashboard.includes("const sur = /^[\\t\\r ]*[=+\\-@]/.test(value)"));
+  // L'export passe par le neutraliseur partage (lib/admin-csv), pas par une copie inline.
+  assert.match(dashboard, /import \{ serialiserCsv \} from "@\/lib\/admin-csv"/);
+  assert.match(dashboard, /serialiserCsv\(/);
+  assert.doesNotMatch(dashboard, /const sur = /);
   assert.doesNotMatch(dashboard, /royal-shop\/readiness|Royal Shop/);
 });
 

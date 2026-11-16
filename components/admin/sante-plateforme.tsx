@@ -9,6 +9,7 @@ import styles from "./sante-plateforme.module.css";
 
 import type { StatutSante, Verification } from "@/lib/health-severite";
 import { urlHttpExterne } from "@/lib/http-url";
+import { serialiserCsv } from "@/lib/admin-csv";
 
 type Sante = {
   status: StatutSante;
@@ -244,10 +245,6 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
     { ok: 0, degrade: 0, indisponible: 0, inconnu: 0 },
   );
   const exporterCsv = useCallback(() => {
-    const cellule = (value: string) => {
-      const sur = /^[\t\r ]*[=+\-@]/.test(value) ? `'${value}` : value;
-      return `"${sur.replaceAll('"', '""')}"`;
-    };
     const lignes = [
       ["Site", "Type", "Statut", "URL", "Durée (ms)", "Contrôles"],
       ...diagnosticsFiltres.map((site) => [
@@ -259,7 +256,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
         site.controles.map((controle) => `${controle.nom}: ${controle.detail}`).join(" | "),
       ]),
     ];
-    const contenu = `\uFEFF${lignes.map((ligne) => ligne.map(cellule).join(";")).join("\r\n")}`;
+    const contenu = serialiserCsv(lignes[0], lignes.slice(1));
     const blob = new Blob([contenu], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const lien = document.createElement("a");

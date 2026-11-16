@@ -58,6 +58,9 @@ const nextConfig: NextConfig = {
           // Interdit l'indexation : la plateforme est un back-office, et ses
           // pages de detail ne doivent pas apparaitre dans un moteur.
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          // Refuse les fichiers de politique inter-domaine (Flash/Acrobat,
+          // historique mais sans le moindre effet de bord ici).
+          { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
         ],
       },
       {

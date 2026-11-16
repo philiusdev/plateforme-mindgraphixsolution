@@ -30,6 +30,8 @@ import {
   verifierVerrouillageAdmin,
 } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission, type PermissionAdministration } from "@/lib/permissions-administration";
+import { verifierLimiteAdmin, PROFIL_MODEREE } from "@/lib/rate-limit-admin-http";
+import { filtrerDemandesSelonPortee } from "@/lib/agency-portee";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { creerClientServeur } from "@/lib/supabase/server";
 
@@ -404,6 +406,8 @@ export async function exigerEspaceAdmin(
     }
     const reponseVerrouillage = await verifierVerrouillageAdmin(session.email);
     if (reponseVerrouillage) return { agent: null, reponse: reponseVerrouillage };
+    const reponseDebit = verifierLimiteAdmin(PROFIL_MODEREE, "agence-console", request, session.email);
+    if (reponseDebit) return { agent: null, reponse: reponseDebit };
     return { agent: { ...base, portee: null }, reponse: null };
   }
 
@@ -433,6 +437,9 @@ export async function exigerEspaceAdmin(
 
   const reponseVerrouillage = await verifierVerrouillageAdmin(session.email);
   if (reponseVerrouillage) return { agent: null, reponse: reponseVerrouillage };
+
+  const reponseDebit = verifierLimiteAdmin(PROFIL_MODEREE, "agence-console", request, session.email);
+  if (reponseDebit) return { agent: null, reponse: reponseDebit };
 
   return { agent: { ...base, portee }, reponse: null };
 }
@@ -808,9 +815,7 @@ async function chargerDemandes(
   }
 
   const lignes = (data ?? []) as unknown as LigneDemande[];
-  const visibles = agent.portee
-    ? lignes.filter((demande) => agent.portee?.includes(demande.tenant_id))
-    : lignes;
+  const visibles = filtrerDemandesSelonPortee(lignes, agent.portee ?? null);
   return {
     ok: true,
     demandes: visibles,

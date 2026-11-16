@@ -10,10 +10,11 @@
  * libelle contenant `=cmd|...` s'ouvre comme une formule et la console devient
  * un vecteur d'injection de tableur.
  */
+
 const FORMULE_CSV = /^[\u0000-\u0020]*[=+\-@]/;
 const CONTROLE_EN_TETE = /^[\u0000-\u001F]/;
 
-function celluleCsv(value: unknown): string {
+export function celluleCsv(value: unknown): string {
   let texte = value === null || value === undefined ? "" : String(value);
   if (FORMULE_CSV.test(texte) || CONTROLE_EN_TETE.test(texte)) texte = `'${texte}`;
   return `"${texte.replaceAll('"', '""')}"`;
@@ -27,7 +28,7 @@ export function serialiserCsv(
   entetes: readonly string[],
   lignes: readonly (readonly unknown[])[],
 ): string {
-  return `\uFEFF${[entetes, ...lignes]
+  return "\uFEFF" + `${[entetes, ...lignes]
     .map(serialiserLigneCsv)
     .join("\r\n")}`;
 }
