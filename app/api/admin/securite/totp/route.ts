@@ -11,6 +11,15 @@ import {
   normaliserSecretTotp,
   verifierCodeTotp,
 } from "@/lib/admin-totp";
+import {
+  NOMBRE_CODES_RECUPERATION,
+  empreintesCodesRecuperation,
+  enregistrerCodesRecuperation,
+  genererCodesRecuperation,
+  lireSyntheseRecuperation,
+  type ClientAdminRecuperation,
+} from "@/lib/admin-totp-recovery";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -46,6 +55,16 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * `platform_admins.manage` rendrait la self-service impossible.
  *
  * ---------------------------------------------------------------------------
+ * CODES DE RECUPERATION
+ * ---------------------------------------------------------------------------
+ * L'activation genere dix codes a usage unique (migration 202611160010),
+ * affiches UNE seule fois dans la reponse `verify` : l'enrolement n'est
+ * jamais acheve sans que la personne ait recu sa sortie de secours. Les
+ * codes substituent le second facteur a la connexion, jamais le code
+ * personnel, et une regeneration revoque l'ancien lot dans la meme
+ * transaction. La regeneration exige le code personnel du titulaire.
+ *
+ * ---------------------------------------------------------------------------
  * LE SECRET
  * ---------------------------------------------------------------------------
  * Le secret n'est renvoyé qu'UNE fois, en réponse à `enroll`, pour affichage
@@ -68,6 +87,9 @@ const TAILLE_CORPS_MAX = 8 * 1024;
 const MESSAGE_CLE_ABSENTE =
   "MGS_COMPTES_FOURNISSEURS_CLE n’est pas configurée côté serveur : la double authentification ne peut pas être enregistrée.";
 
+const MESSAGE_RECUPERATION_INCOMPLETE =
+  "La migration 202611160010 (codes de récupération) n’est pas appliquée sur ce déploiement : la double authentification ne peut pas être enregistrée sans sortie de secours.";
+
 const enrollSchema = z.object({ mode: z.literal("enroll") }).strict();
 
 const verifySchema = z.object({
@@ -86,7 +108,13 @@ const disableSchema = z.object({
   confirmation: z.literal(true),
 }).strict();
 
-const corpsSchema = z.discriminatedUnion("mode", [enrollSchema, verifySchema, disableSchema]);
+const regenerateSchema = z.object({
+  mode: z.literal("recovery_regenerate"),
+  // Confirmation explicite : la regeneration revoque le lot precedent.
+  confirmation: z.literal(true),
+}).strict();
+
+const corpsSchema = z.discriminatedUnion("mode", [enrollSchema, verifySchema, disableSchema, regenerateSchema]);
 
 function reponse(message: string, status: number, code?: string) {
   return NextResponse.json({ error: message, ...(code ? { code } : {}) }, { status, headers: ENTETES });
@@ -105,6 +133,29 @@ type LigneAuthenticateur = {
   verified: boolean;
   updated_at: string;
 };
+
+/** Le client d'administration vu par le module de récupération. */
+function clientRecuperation(admin: ReturnType<typeof getAdminClient>): ClientAdminRecuperation {
+  return admin as unknown as ClientAdminRecuperation;
+}
+
+/** Suppression best-effort des codes d'un compte ; jamais bloquante. */
+async function purgerCodesRecuperation(
+  admin: ReturnType<typeof getAdminClient>,
+  email: string,
+): Promise<boolean> {
+  try {
+    const { error } = await admin.from("admin_recovery_codes").delete().eq("admin_email", email);
+    if (error) {
+      console.error("[mgs-admin-totp] Purge des codes de recuperation impossible.", error.code);
+      return false;
+    }
+    return true;
+  } catch {
+    console.error("[mgs-admin-totp] Purge des codes de recuperation impossible.");
+    return false;
+  }
+}
 
 async function lireAuthenticateur(
   admin: ReturnType<typeof getAdminClient>,
@@ -146,6 +197,7 @@ export async function GET(request: Request) {
     console.error("[mgs-admin-totp] Lecture des authentificateurs impossible.", erreur.code);
     return reponseSchemaAbsent(erreur);
   }
+  const synthese = await lireSyntheseRecuperation(clientRecuperation(admin), authorization.email);
 
   return NextResponse.json({
     disponible,
@@ -155,6 +207,12 @@ export async function GET(request: Request) {
       verifie: Boolean(ligne?.verified),
       depuis: ligne?.updated_at ?? null,
     },
+    // Jamais les codes eux-memes : uniquement quand ils ont ete generes et
+    // combien il en reste. `null` quand le deploiement ne livre pas encore
+    // la migration 202611160010.
+    recuperation: synthese === "indisponible"
+      ? null
+      : { generes_le: synthese.generes_le, restants: synthese.restants, total: synthese.total },
     est_proprietaire: authorization.role === "owner",
     peut_gerer_autres: authorization.role === "owner" || authorization.role === "administrator",
   }, { headers: ENTETES });
@@ -283,6 +341,20 @@ export async function POST(request: Request) {
       return reponse(MESSAGE_CLE_ABSENTE, 503, "TOTP_NON_CONFIGURE");
     }
 
+    // La 2FA ne s'active jamais sans sa sortie de secours : les codes sont
+    // generes et enregistres AVANT l'authentificateur. Si le stockage echoue,
+    // rien n'est persiste — jamais une 2FA verifiable sans recours.
+    const codesRecuperation = genererCodesRecuperation();
+    const generesLe = new Date().toISOString();
+    const stockage = await enregistrerCodesRecuperation(
+      clientRecuperation(admin),
+      authorization.email,
+      empreintesCodesRecuperation(codesRecuperation),
+    );
+    if (stockage !== "ok") {
+      return reponse(MESSAGE_RECUPERATION_INCOMPLETE, 503, "SCHEMA_RECUPERATION_INCOMPLET");
+    }
+
     const maintenant = new Date().toISOString();
     const { error: erreurEcriture } = await admin
       .from("admin_authenticators")
@@ -294,6 +366,9 @@ export async function POST(request: Request) {
       }, { onConflict: "admin_email" });
     if (erreurEcriture) {
       console.error("[mgs-admin-totp] Enregistrement des authentificateurs impossible.", erreurEcriture.code);
+      // Aucun authentificateur : les codes enregistres sont retires pour ne
+      // pas laisser de sortie de secours rattachee a une 2FA inactive.
+      await purgerCodesRecuperation(admin, authorization.email);
       return reponseSchemaAbsent(erreurEcriture);
     }
     await journaliserAction(admin, authorization.email, {
@@ -302,10 +377,64 @@ export async function POST(request: Request) {
       cible_id: authorization.email,
       avant: ligne ? { verified: false } : null,
       apres: { verified: true },
-      detail: { politique: politiqueTotp() },
+      detail: { politique: politiqueTotp(), codes_recuperation_generes: NOMBRE_CODES_RECUPERATION },
     });
-    // La réponse ne renvoie jamais le secret : l'enrôlement est terminé.
-    return NextResponse.json({ active: true, verifie_a: maintenant }, { headers: ENTETES });
+    // Les codes partent UNE fois au navigateur : la reponse ne les renvoie
+    // plus jamais ensuite. Sans les codes, la personne repartirait sans
+    // aucune sortie de secours — la reponse ne separe jamais les deux.
+    return NextResponse.json({
+      active: true,
+      verifie_a: maintenant,
+      codes_recuperation: codesRecuperation,
+      generes_le: generesLe,
+    }, { headers: ENTETES });
+  }
+
+  // --------------------------------------------- RECOVERY_REGENERATE
+  if (corps.mode === "recovery_regenerate") {
+    // La lecture est faite avant la re-authentification : inutile de demander
+    // le code personnel pour un refus 409.
+    const { ligne, erreur } = await lireAuthenticateur(admin, authorization.email);
+    if (erreur) {
+      console.error("[mgs-admin-totp] Lecture des authentificateurs impossible.", erreur.code);
+      return reponseSchemaAbsent(erreur);
+    }
+    if (!ligne?.verified) {
+      return reponse(
+        "La double authentification doit être activée avant de générer des codes de récupération.",
+        409,
+        "RECUPERATION_REQUIERT_2FA",
+      );
+    }
+    // Regenerer supprime la sortie de secours precedente : c'est une ecriture
+    // sensible, confirmee par le code personnel de l'appelant.
+    const confirmation = await exigerReauthentification(request, authorization.email);
+    if (confirmation) return confirmation;
+    const codesRecuperation = genererCodesRecuperation();
+    const generesLe = new Date().toISOString();
+    const stockage = await enregistrerCodesRecuperation(
+      clientRecuperation(admin),
+      authorization.email,
+      empreintesCodesRecuperation(codesRecuperation),
+    );
+    if (stockage !== "ok") {
+      return reponse(MESSAGE_RECUPERATION_INCOMPLETE, 503, "SCHEMA_RECUPERATION_INCOMPLET");
+    }
+    await journaliserAction(admin, authorization.email, {
+      action: "totp_recuperation_regenere",
+      cible: "admin_recovery_codes",
+      cible_id: authorization.email,
+      // Jamais les codes : la trace dit combien, pas lesquels. L'ancien lot
+      // a ete revoque dans la meme transaction.
+      avant: null,
+      apres: { total: NOMBRE_CODES_RECUPERATION },
+      detail: { raison: "regeneration_manuelle" },
+    });
+    return NextResponse.json({
+      codes_recuperation: codesRecuperation,
+      generes_le: generesLe,
+      restants: NOMBRE_CODES_RECUPERATION,
+    }, { headers: ENTETES });
   }
 
   // ------------------------------------------------------------- DISABLE
@@ -363,6 +492,8 @@ export async function POST(request: Request) {
     console.error("[mgs-admin-totp] Suppression des authentificateurs impossible.", erreurSuppression.code);
     return reponseSchemaAbsent(erreurSuppression);
   }
+  // La 2FA disparait : ses codes de secours n'ont plus d'usage legitime.
+  const recuperationPurgee = await purgerCodesRecuperation(admin, cible);
   await journaliserAction(admin, authorization.email, {
     action: "totp_desactive",
     cible: "admin_authenticators",
@@ -372,6 +503,7 @@ export async function POST(request: Request) {
     detail: {
       desactive_par_soi: pourSoi,
       desactive_par_proprietaire: estProprietaire,
+      recuperation_purge: recuperationPurgee,
     },
   });
   return NextResponse.json({ desactive: true, cible }, { headers: ENTETES });

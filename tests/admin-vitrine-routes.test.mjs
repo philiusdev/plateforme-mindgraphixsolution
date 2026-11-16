@@ -36,9 +36,9 @@ test("les migrations de la vitrine creent le brouillon et la table des versions,
   assert.match(migration, /agency_site_content_versions \(published_at desc/i);
   assert.match(migration, /revoke all on public\.agency_site_content_versions from anon, authenticated/i);
   assert.match(migration, /agency_site_content_draft_object/);
-  // DERNIERE_MIGRATION_ATTENDUE doit nommer cette derniere migration livree.
+  // DERNIERE_MIGRATION_ATTENDUE doit nommer la derniere migration livree.
   const sonde = await lire("../app/api/health/route.ts");
-  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160009"/);
+  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160010"/);
   assert.match(sonde, /"agency_site_content_versions"/);
 });
 
@@ -49,7 +49,7 @@ test("la migration est la derniere livree et migrations:verifier la reconnait", 
     .map((nom) => nom.slice(0, 12))
     .sort();
 
-  assert.equal(versions[versions.length - 1], "202611160009");
+  assert.equal(versions[versions.length - 1], "202611160010");
 });
 
 test("les operations d'ecriture exigent le role agency.manage ; la lecture agency.view", async () => {

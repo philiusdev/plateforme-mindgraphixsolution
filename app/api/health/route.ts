@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration attendue du depot : 202611160009
+ * Derniere migration attendue du depot : 202611160010
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611160009";
+const DERNIERE_MIGRATION_ATTENDUE = "202611160010";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -127,6 +127,12 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611160009";
  * le signale. Le brouillon, lui, vit dans des colonnes de l'unique ligne de
  * `agency_site_content` deja surveillee.
  *   agency_site_content_versions
+ *
+ * Codes de recuperation du second facteur (202611160010). Sans
+ * `admin_recovery_codes`, un administrateur qui perd son second facteur n'a
+ * aucun recours legitime : cette table est la difference entre « procedure
+ * en dix minutes » et « intervention en base ».
+ *   admin_recovery_codes
  */
 const TABLE_SANTE = [
   "tenants",
@@ -164,6 +170,7 @@ const TABLE_SANTE = [
   "vercel_deployment_events",
   "api_keys",
   "agency_site_content_versions",
+  "admin_recovery_codes",
 ] as const;
 
 /**
