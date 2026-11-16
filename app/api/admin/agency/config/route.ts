@@ -20,6 +20,7 @@ import {
   texteSaisi,
 } from "@/lib/agency-validation";
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { journaliserAction } from "@/lib/admin-journal";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -252,64 +253,6 @@ const ECRITURE_ABSENTE =
  * ========================================================================= */
 
 /** Une ligne du journal : ce que l'appelant sait et la base ne peut pas deviner. */
-type TraceAudit = {
-  /** Verbe francais, accentue : c'est une valeur lue par un humain. */
-  action: string;
-  /** Table concernee, ou domaine quand l'ecriture porte sur plusieurs tables. */
-  cible: string;
-  /** Identifiant de la cible, en texte : la ligne unique vaut « true ». */
-  cible_id?: string | null;
-  avant?: unknown;
-  apres?: unknown;
-  detail?: unknown;
-};
-
-/**
- * Ecrit une ligne du journal d'administration, sans jamais faire echouer l'appel.
- *
- * L'echec du journal ne doit pas transformer une ecriture reussie en echec :
- * l'administrateur qui reclique apres un 503 creerait une seconde prestation,
- * une seconde offre, un second ordre. La trace perdue se rattrape ; l'ecriture
- * en double, non. L'echec part donc dans le journal du serveur, ou il est au
- * moins lu, et l'appelant est rendu avec la reponse de son ecriture.
- *
- * `acteur` est l'adresse de l'administrateur telle que
- * `requirePlatformAdmin` l'a rendue : c'est la question « qui », pas « quel
- * jeton ». Une adresse vide ne serait pas acceptee par la fonction, qui leve
- * une exception ; elle est donc refusee ici, avant l'appel.
- *
- * Cette porte est locale a ce fichier tant qu'un module partage de `lib/`
- * n'existe pas : `/api/admin` en aura besoin aussi, et le jour ou il
- * l'ecrira il faudra mutualiser, sinon deux portes d'ecriture du meme
- * journal finiront par diverger.
- */
-async function journaliserAction(
-  supabase: ReturnType<typeof getAdminClient>,
-  acteur: string,
-  trace: TraceAudit,
-): Promise<void> {
-  if (!acteur.trim()) {
-    console.error("[mgs-agence-config] Trace d'audit sans acteur identifiable.", trace.action);
-    return;
-  }
-  const { error } = await supabase.rpc("journaliser_action", {
-    p_acteur: acteur,
-    p_action: trace.action,
-    p_cible: trace.cible,
-    p_cible_id: trace.cible_id ?? null,
-    p_avant: trace.avant ?? null,
-    p_apres: trace.apres ?? null,
-    p_detail: trace.detail ?? null,
-  });
-  if (error) {
-    console.error("[mgs-agence-config] Trace d'audit non écrite.", {
-      action: trace.action,
-      cible: trace.cible,
-      code: error.code,
-      detail: error.message,
-    });
-  }
-}
 
 /* ========================================================================= *
  * Validation

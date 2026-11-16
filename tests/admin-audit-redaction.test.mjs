@@ -18,6 +18,17 @@ test("masque les champs secrets à tous les niveaux sans effacer les autres donn
   );
 });
 
+test("masque les cles service_role et cle API, en cle nue et en paire { name, value }", () => {
+  assert.deepEqual(
+    masquerValeursAudit({ service_role: "clair", SERVICE_ROLE: "clair", cle_api: "clair", "cle-api": "clair" }),
+    { service_role: "[valeur masquée]", SERVICE_ROLE: "[valeur masquée]", cle_api: "[valeur masquée]", "cle-api": "[valeur masquée]" },
+  );
+  assert.deepEqual(
+    masquerValeursAudit([{ name: "SERVICE_ROLE", value: "clair" }]),
+    [{ name: "SERVICE_ROLE", value: "[valeur masquée]" }],
+  );
+});
+
 test("masque aussi les valeurs de variables identifiées par leur nom", () => {
   assert.deepEqual(
     masquerValeursAudit([

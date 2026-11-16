@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { masquerValeursAudit } from "./admin-audit-redaction.ts";
+
 /**
  * Journal des modifications d'etat de la console d'administration.
  *
@@ -35,6 +37,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * celle de l'ecriture reussie.
  *
  * ---------------------------------------------------------------------------
+ * RIEN N'EST PERSISTE EN CLAIR
+ * ---------------------------------------------------------------------------
+ * Le masquage `masquerValeursAudit` etait applique a la relecture uniquement :
+ * un mot de passe ou un jeton dans `detail` dormait en clair dans la
+ * table jusqu'au premier ecran qui l'affichait. Il est desormais applique a
+ * l'ECRITURE, ici, avant l'appel RPC : ce qui entre dans `admin_audit_log`
+ * sort deja expurgee, quelle que soit la porte de lecture. Voir
+ * `masquerValeurAudit` pour la regle appliquee aux valeurs non-objets.
+ *
+ * ---------------------------------------------------------------------------
  * CE QUI N'Y FIGURE PAS
  * ---------------------------------------------------------------------------
  * Des lectures. Une trace ne dit rien d'un `GET`, et un journal rempli de
@@ -56,6 +68,32 @@ export type EntreeAudit = {
   /** Precision libre : nom du site renomme, periode facturee, code du service. */
   detail?: Record<string, unknown> | null;
 };
+
+/**
+ * Masque une valeur d'audit AVANT persistence.
+ *
+ * Regles, dans l'ordre :
+ *   - `null` et `undefined` restent une absence (creation ou suppression) :
+ *     l'information est utile, elle n'est pas un secret.
+ *   - les nombres et booleens passent tels quels : ils ne portent pas de jeton.
+ *   - les objets et tableaux passent dans `masquerValeursAudit` : masquage
+ *     recursif par cle (secret, token, password, ...) et paires
+ *     { name/key/variable + valeur }.
+ *   - toute autre primitive - typiquement une chaine nue - devient
+ *     "[valeur non masquable]" : sans cle a inspecter, rien ne prouve que la
+ *     chaine n'EST pas le secret (un jeton JWT est une chaine). Regle la plus
+ *     sure : on refuse de persister ce qu'on ne sait pas inspecter.
+ *
+ * Les chaines imbriquees dans un objet passent sous `masquerValeursAudit`
+ * comme a la relecture ; le refus ne porte que sur le niveau racine, la ou
+ * une valeur nue ne peut rien etre d'autre que le secret lui-meme.
+ */
+export function masquerValeurAudit(value: unknown): unknown {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number" || typeof value === "boolean") return value;
+  if (typeof value === "object") return masquerValeursAudit(value);
+  return "[valeur non masquable]";
+}
 
 /**
  * Ecrit une ligne du journal d'administration, sans jamais faire echouer
@@ -83,9 +121,9 @@ export async function journaliserAction(
       p_action: entree.action,
       p_cible: entree.cible,
       p_cible_id: entree.cible_id ?? null,
-      p_avant: entree.avant ?? null,
-      p_apres: entree.apres ?? null,
-      p_detail: entree.detail ?? null,
+      p_avant: masquerValeurAudit(entree.avant),
+      p_apres: masquerValeurAudit(entree.apres),
+      p_detail: masquerValeurAudit(entree.detail),
     });
     if (error) {
       console.error("[mgs-admin] Journalisation impossible.", { action: entree.action, erreur: error.message });
