@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { masquerValeursAudit } from "@/lib/admin-audit-redaction";
+import {
+  PAGE_MAX_JOURNAL,
+  assainirFuitesAudit,
+  borneBasseJour,
+  echapperRechercheLike,
+  lendemainDe,
+  schemaFiltresJournal,
+} from "@/lib/admin-journal-lecture";
 
 /**
  * Lecture du journal d'administration : qui a fait quoi, quand, et ce que cela
@@ -29,8 +36,9 @@ import { masquerValeursAudit } from "@/lib/admin-audit-redaction";
  * ---------------------------------------------------------------------------
  * CETTE ROUTE NE LIT QUE, ET NE PEUT PAS ECRIRE
  * ---------------------------------------------------------------------------
- * Elle n'exporte que `GET`. Aucun `POST`, aucun `PATCH`, aucun `DELETE` : la
- * seule porte d'ecriture du journal est `journaliser_action()`, en base, et
+ * Elle n'exporte qu'une methode utile : `GET`. Les autres (`POST`, `PUT`,
+ * `PATCH`, `DELETE`) renvoient un 405 explicite avec `Allow: GET` : la seule
+ * porte d'ecriture du journal est `journaliser_action()`, en base, et
  * elle n'accepte qu'un acteur, une action et une cible. Une route qui permettrait
  * d'ecrire dans le journal depuis la console pourrait etre appelee pour
  * fabriquer des traces — c'est-a-dire des alibis.
@@ -49,80 +57,24 @@ import { masquerValeursAudit } from "@/lib/admin-audit-redaction";
  */
 
 /**
- * Bornes de pagination.
+ * Bornes et schema de filtrage : `lib/admin-journal-lecture.ts`.
  *
- * Reprises telles quelles de `app/api/admin/agency/requests/route.ts` : meme
- * modele, memes bornes. Vingt lignes par page suffisent a un ecran de console,
- * cent est le maximum qu'un appel accepte, et la page ne peut pas depasser dix
- * mille — au-dela, le navigateur demande une page que la base ne rendra pas
- * assez vite pour etre utile.
- */
-const PAGE_MAX = 10_000;
-const TAILLE_PAGE_MAX = 100;
-const TAILLE_PAGE_PAR_DEFAUT = 20;
-
-/**
- * Longueur maximale d'un filtre texte.
+ * Vingt lignes par page suffisent a un ecran de console, cent est le maximum
+ * qu'un appel accepte, et la page ne peut pas depasser mille. Au-dela, la
+ * requete `offset` parcourt un index pour rien et l'annonce de `pages` n'a
+ * plus de sens : la page demandee est refusee (400), jamais plafonnee en
+ * silence.
  *
- * `acteur` et `cible` sont des valeurs d'une liste fermee dans la pratique —
- * une adresse, un nom de table — et cent vingt suffiraient. `action` est un
- * fragment, parce que les verbes sont des phrases libres (`creer une
- * prestation`) et que l'operateur doit pouvoir en taper trois lettres. La
- * borne est celle des autres listes de la console, pour une seule raison : elle
- * interdit qu'un collage parte dans une requete.
+ * Pagination keyset (curseur `at,id`) : REPORTEE, et voici pourquoi. Le
+ * composant consomme un contrat numerote (`page`, `pages`, `total`, boutons
+ * « page N ») ; un keyset n'a pas de numero de page stable et ne peut pas
+ * produire de total. Le faire proprement imposerait un nouveau parametre
+ * `curseur`, la suppression de `pages` et `total`, et une refonte de l'ecran —
+ * pour un gain d'offset nul dans l'usage reel : le journal se consulte par
+ * periodes, et `at` est indexe. Le contrat offset reste, borne par
+ * `PAGE_MAX_JOURNAL`. Si un jour le journal exige le keyset, il faudra
+ * changer le contrat ET le composant ensemble, pas l'un sans l'autre.
  */
-const FILTRE_MAX = 120;
-
-const schemaFiltres = z
-  .object({
-    id: z.coerce
-      .number({ error: "Identifiant invalide." })
-      .int("Identifiant invalide.")
-      .min(1, "Identifiant invalide.")
-      .max(Number.MAX_SAFE_INTEGER, "Identifiant invalide.")
-      .optional(),
-    acteur: z
-      .string({ error: "Acteur invalide." })
-      .trim()
-      .toLowerCase()
-      .max(FILTRE_MAX, "Acteur : 120 caractères au maximum.")
-      .optional(),
-    cible: z.string({ error: "Cible invalide." }).trim().max(FILTRE_MAX, "Cible : 120 caractères au maximum.").optional(),
-    action: z.string({ error: "Action invalide." }).trim().max(FILTRE_MAX, "Action : 120 caractères au maximum.").optional(),
-    // Date seule, en UTC : voir `lendemainDe` pour pourquoi la periode est
-    // bornee en UTC et non dans le fuseau de celui qui lit.
-    depuis: z
-      .string({ error: "Date de début invalide." })
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début invalide : utilisez le format AAAA-MM-JJ.")
-      .optional(),
-    jusqua: z
-      .string({ error: "Date de fin invalide." })
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide : utilisez le format AAAA-MM-JJ.")
-      .optional(),
-    page: z.coerce
-      .number({ error: "Page invalide." })
-      .int("Page invalide.")
-      .min(1, "Page invalide.")
-      .max(PAGE_MAX, "Page invalide.")
-      .default(1),
-    taille: z.coerce
-      .number({ error: "Taille de page invalide." })
-      .int("Taille de page invalide.")
-      .min(1, "Taille de page invalide.")
-      .max(TAILLE_PAGE_MAX, `${TAILLE_PAGE_MAX} entrées au maximum par page.`)
-      .default(TAILLE_PAGE_PAR_DEFAUT),
-  })
-  .refine((filtres) => !filtres.depuis || !filtres.jusqua || filtres.depuis <= filtres.jusqua, {
-    error: "La période commence après sa fin.",
-    path: ["depuis"],
-  });
-
-/** Le lendemain d'une date, en `AAAA-MM-JJ`, sans passer par une locale. */
-function lendemainDe(date: string): string {
-  const jour = new Date(`${date}T00:00:00.000Z`);
-  jour.setUTCDate(jour.getUTCDate() + 1);
-  return jour.toISOString().slice(0, 10);
-}
 
 /** Parametre d'URL non vide, ou `undefined` pour « rien demande ». */
 function parametre(url: URL, cle: string): string | undefined {
@@ -140,19 +92,23 @@ function parametre(url: URL, cle: string): string | undefined {
  *     journees en comptant la derniere deux fois.
  *
  * Le journal n'a pas de fuseau : `at` est ce que Postgres a ecrit. Les bornes
- * sont donc posees ici, au meme endroit que la requete qu'elles servent, pour
- * que l'ecran et la base ne puissent pas diverger.
+ * (`borneBasseJour`, `lendemainDe`) vivent dans `lib/admin-journal-lecture.ts`,
+ * aupres du schema qui valide les dates : l'ecran affiche en Africa/Ouagadougou,
+ * mais la requete est posee en UTC des deux cotes.
  */
-function borneBasse(date: string): string {
-  return `${date}T00:00:00.000Z`;
-}
-
 function objetAudit(valeur: unknown): Record<string, unknown> | null {
   return valeur && typeof valeur === "object" && !Array.isArray(valeur)
     ? valeur as Record<string, unknown>
     : null;
 }
 
+/**
+ * Le nom lisible d'une cible, tire de ce que l'evenement a enregistre.
+ *
+ * Une valeur egale a la sentinelle de masquage est ignoree : la prendre pour
+ * un nom afficherait « [valeur masquée] » en toutes lettres dans la colonne
+ * « cible », ce qui n'est pas une information.
+ */
 function nomDansAudit(...valeurs: unknown[]): string | null {
   const cles = ["site_name", "tenant_name", "name", "title", "subject", "number", "email", "slug", "code", "url", "path"];
   for (const valeur of valeurs) {
@@ -160,7 +116,7 @@ function nomDansAudit(...valeurs: unknown[]): string | null {
     if (!objet) continue;
     for (const cle of cles) {
       const nom = objet[cle];
-      if (typeof nom === "string" && nom.trim()) return nom.trim();
+      if (typeof nom === "string" && nom.trim() && nom.trim() !== "[valeur masquée]") return nom.trim();
     }
   }
   return null;
@@ -177,11 +133,12 @@ export async function GET(request: Request) {
   if ("response" in authorization) return authorization.response;
 
   const url = new URL(request.url);
-  const parsed = schemaFiltres.safeParse({
+  const parsed = schemaFiltresJournal.safeParse({
     id: parametre(url, "id"),
     acteur: parametre(url, "acteur"),
     cible: parametre(url, "cible"),
     action: parametre(url, "action"),
+    q: parametre(url, "q"),
     depuis: parametre(url, "depuis"),
     jusqua: parametre(url, "jusqua"),
     page: parametre(url, "page"),
@@ -231,15 +188,36 @@ export async function GET(request: Request) {
   // `action` est un fragment, pas une valeur : les verbes sont des phrases
   // libres (« creer une prestation », `reglement_abonnement_modifie`), donc
   // aucun operateur ne peut deviner la valeur exacte. La colonne n'a pas
-  // d'index — le poser se ferait par migration, hors de ce lot — et le cout
-  // suit la PERIODE demandee, parce que `at` est indexe et borne le parcours
-  // avant que le filtre ne s'applique. D'ou la consequence assumee : un filtre
-  // sur `action` sans borne de dates est la seule requete de cette route qui
-  // peut devenir couteuse, et l'ecran en propose la periode.
-  if (filtres.action) requete = requete.ilike("action", `%${echapperAction(filtres.action)}%`);
+  // d'index — le poser se ferait par migration (pg_trgm + GIN), hors de ce
+  // lot et non appliquee — et le cout suit la PERIODE demandee, parce que
+  // `at` est indexe et borne le parcours avant que le filtre ne s'applique.
+  // D'ou la consequence assumee : un filtre sur `action` sans borne de dates
+  // est la seule requete de cette route qui peut devenir couteuse, et l'ecran
+  // en propose la periode.
+  if (filtres.action) {
+    requete = requete.ilike("action", `%${echapperRechercheLike(filtres.action)}%`);
+  }
 
-  if (filtres.depuis) requete = requete.gte("at", borneBasse(filtres.depuis));
-  if (filtres.jusqua) requete = requete.lt("at", borneBasse(lendemainDe(filtres.jusqua)));
+  // Recherche libre sur `action`, `cible` et `acteur` : un `or=` unique,
+  // construit cote serveur — jamais de filtrage cote client, jamais de
+  // chargement massif dans le navigateur. La requete s'appuie sur les
+  // colonnes existantes et leurs index `at desc` ; comme pour `action`,
+  // les `ilike` en `%...%` ne peuvent pas utiliser les index btree
+  // `(acteur, at desc)` et `(cible, at desc)` — seul un trigramme le
+  // pourrait, et il serait pose par migration, hors de ce lot. La recherche
+  // libre se combine donc de preference avec une periode : c'est la borne de
+  // `at` qui limite le parcours. Le motif est neutralise par
+  // `echapperRechercheLike` (jokers LIKE et caracteres structurels d'un
+  // `or=`), la chaine entiere voyage, rien n'est interpole tel quel.
+  if (filtres.q) {
+    const motif = `%${echapperRechercheLike(filtres.q)}%`;
+    requete = requete.or(
+      `action.ilike.${motif},cible.ilike.${motif},acteur.ilike.${motif}`,
+    );
+  }
+
+  if (filtres.depuis) requete = requete.gte("at", borneBasseJour(filtres.depuis));
+  if (filtres.jusqua) requete = requete.lt("at", borneBasseJour(lendemainDe(filtres.jusqua)));
 
   const { data, error, count } = await requete
     // Antechronologique : ce qu'on cherche d'abord, c'est « qu'a-t-on fait ces
@@ -331,18 +309,22 @@ export async function GET(request: Request) {
         nomsCibles.set(cle, nomDocument ? `${nomDocument} · ${nomTenant}` : nomTenant);
       }
     }
-    for (const entree of entreesBrutes) {
-      if (entree.cible !== "tenant_membership" || !entree.cible_id) continue;
-      const nomMembre = nomsCibles.get(`tenant_membership:${entree.cible_id}`);
-      const tenantId = objetAudit(entree.detail)?.tenant_id ??
-        objetAudit(entree.apres)?.tenant_id ??
-        objetAudit(entree.avant)?.tenant_id;
-      const nomTenant = typeof tenantId === "string" ? nomsTenants.get(tenantId) : null;
-      if (nomMembre && nomTenant) {
-        nomsCibles.set(`tenant_membership:${entree.cible_id}`, `${nomMembre} · ${nomTenant}`);
-      } else if (nomTenant) {
-        nomsCibles.set(`tenant_membership:${entree.cible_id}`, `Membre · ${nomTenant}`);
-      }
+  }
+
+  // Suffixe nommant l'espace pour les appartenances : « nom du membre · espace ».
+  // Hors de la boucle principale (et non niche dedans) : elle y etait, en
+  // O(n^2), et masquait la lecture de cette regle.
+  for (const entree of entreesBrutes) {
+    if (entree.cible !== "tenant_membership" || !entree.cible_id) continue;
+    const nomMembre = nomsCibles.get(`tenant_membership:${entree.cible_id}`);
+    const tenantId = objetAudit(entree.detail)?.tenant_id ??
+      objetAudit(entree.apres)?.tenant_id ??
+      objetAudit(entree.avant)?.tenant_id;
+    const nomTenant = typeof tenantId === "string" ? nomsTenants.get(tenantId) : null;
+    if (nomMembre && nomTenant) {
+      nomsCibles.set(`tenant_membership:${entree.cible_id}`, `${nomMembre} · ${nomTenant}`);
+    } else if (nomTenant) {
+      nomsCibles.set(`tenant_membership:${entree.cible_id}`, `Membre · ${nomTenant}`);
     }
   }
 
@@ -435,13 +417,13 @@ export async function GET(request: Request) {
   // « au moins N » vaut mieux qu'inventer un total que personne n'a compte.
   const total = count ?? entrees.length;
   // Le nombre de pages est plafonne a la borne acceptee par `page`, parce que
-  // `pages` est ce que l'ecran propose de parcourir : une annonce de 4 000 pages
-  // quand la route refuse la page 10 001 menerait a un 400 sur un clic
-  // parfaitement normal. Plafonner donne une fin de parcours au lieu d'une
-  // erreur, et le journal est de toute facon consulte par periodes.
-  const pages = Math.min(PAGE_MAX, Math.max(1, Math.ceil(total / filtres.taille)));
+  // `pages` est ce que l'ecran propose de parcourir : annoncer des pages au-dela
+  // de `PAGE_MAX_JOURNAL` menerait a un 400 sur un clic parfaitement normal.
+  // Plafonner donne une fin de parcours au lieu d'une erreur, et le journal est
+  // de toute facon consulte par periodes.
+  const pages = Math.min(PAGE_MAX_JOURNAL, Math.max(1, Math.ceil(total / filtres.taille)));
 
-  return NextResponse.json({
+  const charge = {
     entrees,
     pagination: {
       page: filtres.page,
@@ -466,37 +448,67 @@ export async function GET(request: Request) {
       // se purge pas, et c'est un cout qu'on refuse de payer a chaque page
       // consultee.
       total_exact: false,
-      ...(filtres.id !== undefined || filtres.acteur || filtres.cible || filtres.action || filtres.depuis || filtres.jusqua
+      ...(filtres.id !== undefined || filtres.acteur || filtres.cible || filtres.action || filtres.q || filtres.depuis || filtres.jusqua
         ? {
             filtre: {
               id: filtres.id ?? null,
               acteur: filtres.acteur ?? null,
               cible: filtres.cible ?? null,
               action: filtres.action ?? null,
+              q: filtres.q ?? null,
               depuis: filtres.depuis ?? null,
               jusqua: filtres.jusqua ?? null,
             },
           }
         : {}),
     },
-  });
+  };
+
+  // Verification de la charge utile AVANT qu'elle ne sorte : le masquage par
+  // cle a eu lieu a l'ecriture puis par entree plus haut. Cette passe attrape
+  // ce qui aurait survecu — une cle sensible dont la valeur n'est pas la
+  // sentinelle, ou un secret technique nu sous une cle neutre (un JWT colle
+  // dans une note) — et le remplace par la sentinelle. Le client ne recoit
+  // jamais le chemin du champ trouve : il saurait ainsi ou se trouvait le
+  // secret, ce qui n'est pas a lui de savoir. Seul le serveur le sait, donc
+  // le seul a pouvoir enqueter.
+  const assaini = assainirFuitesAudit(charge);
+  if (assaini.fuites.length > 0) {
+    console.error("[mgs-admin] Champ technique sensible masque a la lecture du journal.", {
+      id: filtres.id ?? null,
+      fuites: assaini.fuites,
+    });
+  }
+  return NextResponse.json(assaini.valeur);
 }
 
 /**
- * Un fragment de libelle d'action, rendu inoffensif.
+ * 405 — le journal ne repond a aucune methode d'ecriture.
  *
- * Meme famille de caracteres que `echapperRecherche` de `app/api/admin/route.ts`,
- * meme regle : `%` et `_` sont des jokers de LIKE et sont echappes, les autres
- * sont remplaces. Ici on ne passe par aucun `or=` — le filtre est un `.ilike`
- * seul — donc seuls les jokers comptent, et `,` `(` `)` n'auraient rien a
- * neutraliser.
- *
- * Il n'y a pas de duplication a signaler de ce cote : la duplication du lot est
- * celle de `echapperRecherche` lui-meme, dans `app/api/admin/recherche`, qui
- * la recopie de `app/api/admin/route.ts`. Cette fonction est specifique a ce
- * filtre et ne doit pas l'etre : si elle reutilisait celle des trois autres, une
- * correction sur les jokers devrait etre faite quatre fois.
+ * Le fichier n'exporte que `GET` : Next.js renvoie deja 405 pour le reste.
+ * Ces exports rendent le refus EXPLICITE et testable — avec `Allow: GET` —
+ * plutot que de laisser a Next le soin de le produire en implicite. Une
+ * lecture qui accepterait une ecriture serait une fabrique d'alibis.
  */
-function echapperAction(valeur: string): string {
-  return valeur.replace(/[%_\\]/g, (caractere) => `\\${caractere}`);
+function reponseLectureSeule(): NextResponse {
+  return NextResponse.json(
+    { error: "Le journal est en lecture seule : seule la méthode GET est acceptée." },
+    { status: 405, headers: { Allow: "GET" } },
+  );
+}
+
+export function POST() {
+  return reponseLectureSeule();
+}
+
+export function PUT() {
+  return reponseLectureSeule();
+}
+
+export function PATCH() {
+  return reponseLectureSeule();
+}
+
+export function DELETE() {
+  return reponseLectureSeule();
 }
