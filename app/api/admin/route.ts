@@ -213,9 +213,11 @@ function clientTenant(schema: string) {
  *   4. UN TRI CONCATENE A LA CHAINE. Une valeur de tri venue de l'URL est
  *      refusee par une liste blanche et n'atteint jamais la requete : le
  *      `order()` recoit une colonne d'une liste fermee, jamais une chaine.
- *   5. LE SEPTIEME ALLER-RETOUR DU BANDEAU. Les sept mesures du bandeau
- *      passent par `mesures_plateforme(p_seuil)`, en une requete, sur des
- *      colonnes indexees. Le seuil vient toujours de `FENETRE_ACTIVITE_MS` :
+ *   5. LE SEPTIEME ALLER-RETOUR DU BANDEAU. Les sept mesures du RPC
+ *      `mesures_plateforme(p_seuil)`, en une requete, sur des
+ *      colonnes indexees — plus `failed_operations`, lue a part : la migration
+ *      qui porte la fonction n'a pas a connaitre le cycle de vie des sites.
+ *      Le seuil vient toujours de `FENETRE_ACTIVITE_MS` :
  *      la fenetre d'activite s'ecrit a un seul endroit dans le depot.
  *
  * Ce qui reste hors de portee de cette route, et non par oubli : le tri des
@@ -435,12 +437,20 @@ type Pagination = { page: number; taille: number; total: number; pages: number }
 type EnveloppeLignes<T> = { lignes: T[]; pagination: Pagination; erreur?: string };
 
 /**
- * Les sept mesures du bandeau.
+ * Les huit mesures du bandeau.
  *
  * Chacune est un `count(*)` sur la table entiere, jamais la longueur d'un
  * tableau. Une mesure illisible vaut `null` et non `0` : un zero de
  * remplacement ferait croire a une plateforme vide, alors qu'on n'en sait rien.
  * C'est le meme parti pris que la route de sante.
+ *
+ * `failed_operations` compte les operations de cycle de vie des sites
+ * (`site_operations`, migration 202611160001) en echec ou partielles, creees
+ * sur les 30 derniers jours — la fenetre dans laquelle elles restent
+ * actionnables. Elle est lue independamment de `mesures_plateforme` : la
+ * migration qui porte cette fonction n'a pas a connaitre le cycle de vie des
+ * sites, et un `site_operations` absent ou illisible ne doit pas vider les
+ * sept autres mesures.
  */
 type Mesures = {
   active_tenants: number | null;
@@ -450,6 +460,7 @@ type Mesures = {
   idle_sites: number | null;
   open_leads: number | null;
   open_tickets: number | null;
+  failed_operations: number | null;
 };
 
 type LigneTenant = { id: string; slug: string; name: string; status: string; created_at: string };
@@ -803,7 +814,7 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
 }
 
 /**
- * Les sept mesures du bandeau, en un aller-retour.
+ * Les huit mesures du bandeau, en un aller-retour — plus une lecture independante des operations echouees.
  *
  * ---------------------------------------------------------------------------
  * POURQUOI UNE FONCTION SQL, ALORS QUE SEPT `count(*)` ETAIENT HONNETES
@@ -853,12 +864,42 @@ async function lireSites(supabase: SupabaseClient<any, any, any>, filtres: Filtr
  * fonction elle-meme est indisponible, donc la migration 202610020001 n'est pas
  * encore appliquee. C'est le cas qu'on doit survivre, parce qu'un tableau de
  * bord qui ne s'ouvre pas tant qu'une migration n'est pas posee est pire qu'un
- * tableau de bord a sept tirets. Le journal le signale ; les sept valeurs
- * restent `null`, ce que l'ecran sait rendre par un tiret.
+ * tableau de bord a sept tirets. Le journal le signale ; les valeurs du RPC
+ * restent `null`, ce que l'ecran sait rendre par un tiret. `failed_operations`
+ * est lue independamment : son echec ne vide pas les sept autres.
  */
+/** Fenetre des operations echouees encore actionnables pour l'operateur. */
+const FENETRE_OPERATIONS_ECHOUEES_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Les operations de cycle de vie en echec ou partielles, recentes.
+ *
+ * `null` quand la lecture echoue (table absente avant la migration
+ * 202611160001, ou incident) : l'ecran devra afficher un tiret, jamais zero.
+ * Aucune ligne n'est lue — un `count(*)` exact suffit.
+ */
+async function lireOperationsEchouees(
+  supabase: SupabaseClient<any, any, any>,
+): Promise<number | null> {
+  const seuil = new Date(Date.now() - FENETRE_OPERATIONS_ECHOUEES_MS).toISOString();
+  const { count, error } = await supabase
+    .from("site_operations")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["failed", "partial"])
+    .gte("created_at", seuil);
+  if (error) {
+    console.error("[mgs-admin] Opérations échouées illisibles.", error.message);
+    return null;
+  }
+  return count ?? 0;
+}
+
 async function lireMesures(supabase: SupabaseClient<any, any, any>): Promise<Mesures> {
   const seuilActivite = new Date(Date.now() - FENETRE_ACTIVITE_MS).toISOString();
-  const { data, error } = await supabase.rpc("mesures_plateforme", { p_seuil: seuilActivite });
+  const [{ data, error }, operationsEchouees] = await Promise.all([
+    supabase.rpc("mesures_plateforme", { p_seuil: seuilActivite }),
+    lireOperationsEchouees(supabase),
+  ]);
   if (error) {
     console.error("[mgs-admin] Mesures indisponibles.", error.message);
     return {
@@ -869,6 +910,7 @@ async function lireMesures(supabase: SupabaseClient<any, any, any>): Promise<Mes
       idle_sites: null,
       open_leads: null,
       open_tickets: null,
+      failed_operations: operationsEchouees,
     };
   }
 
@@ -889,6 +931,7 @@ async function lireMesures(supabase: SupabaseClient<any, any, any>): Promise<Mes
     idle_sites: mesure("idle_sites"),
     open_leads: mesure("open_leads"),
     open_tickets: mesure("open_tickets"),
+    failed_operations: operationsEchouees,
   };
 }
 
