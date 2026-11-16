@@ -152,8 +152,8 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
   async function enregistrer(event: FormEvent) {
     event.preventDefault();
     const avertissement = mode === "unique"
-      ? "Activer le compte unique désactive les comptes personnels des autres administrateurs et l’utilise pour les opérations sur tous les sites existants et futurs. Vérifiez ses accès aux dépôts et projets déjà liés. Continuer ?"
-      : "Revenir aux comptes individuels réactive les comptes personnels de chaque administrateur. Continuer ?";
+      ? "Activer le compte unique fait de ce compte le compte de l’entreprise : il servira pour les nouvelles créations et pour les projets non rattachés à un compte personnel. Les autres administrateurs garderont l’usage de leurs comptes personnels pour leurs propres projets. Continuer ?"
+      : "Revenir aux comptes individuels fait que chaque administrateur publie uniquement avec son propre compte (ou les jetons serveur de la plateforme). Continuer ?";
     if (!window.confirm(avertissement)) return;
     setOccupe(true);
     setErreur(null);
@@ -176,7 +176,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
       <p>
         <strong>{etat.mode.mode === "unique" ? "Compte unique activé." : "Comptes individuels."}</strong>{" "}
         {etat.mode.mode === "unique"
-          ? `Toutes les opérations sur les sites passent par GitHub ${nomCompte(etat.mode.compte_github_id, "github")} et Vercel ${nomCompte(etat.mode.compte_vercel_id, "vercel")}. Les comptes personnels des administrateurs sont désactivés. Un site non accessible au compte central affichera une erreur et ne basculera pas vers un compte individuel.`
+          ? `Nouvelles créations et projets non rattachés : GitHub ${nomCompte(etat.mode.compte_github_id, "github")} et Vercel ${nomCompte(etat.mode.compte_vercel_id, "vercel")}. Les comptes personnels des administrateurs restent utilisables pour leurs propres sites. Un site non accessible au compte unique affichera une erreur et ne basculera pas vers un compte individuel.`
           : "Chaque administrateur publie et déploie sur ses propres comptes connectés, ou sur ceux de la plateforme."}
       </p>
       {etat.peut_gerer_mode && (
@@ -298,8 +298,7 @@ function CarteCompte({
     }
   }
 
-  const bloqueParModeUnique = etat.mode.mode === "unique" && !etat.peut_gerer_mode;
-  const peutConnecter = etat.peut_connecter && etat.chiffrement_disponible && !bloqueParModeUnique;
+  const peutConnecter = etat.peut_connecter && etat.chiffrement_disponible;
 
   return (
     <article className={`${styles.carte} ${compte ? styles.carteConnectee : ""}`}>
@@ -330,8 +329,8 @@ function CarteCompte({
         </p>
       )}
       {erreur && <p className="notice error" role="alert">{erreur}</p>}
-      {bloqueParModeUnique && (
-        <p className="muted">Le propriétaire a activé le compte unique : les comptes personnels ne se connectent plus.</p>
+      {etat.peut_gerer_mode && etat.mode?.mode === "unique" && (
+        <p className="muted">Compte unique activé : il servira pour les nouvelles créations, les projets non rattachés utilisent les jetons serveur de la plateforme.</p>
       )}
       {etat.peut_connecter && !etat.chiffrement_disponible && (
         <p className="notice warning">MGS_COMPTES_FOURNISSEURS_CLE manque côté serveur : la connexion est désactivée.</p>

@@ -189,14 +189,19 @@ test("un nouveau projet suit les comptes personnels de son administrateur", () =
   assert.match(deploy, /configurationPersonnelleSite\(parsedReprise\.data\.site_id\)/);
 });
 
-test("le mode compte unique coupe les comptes des autres et se decide par le proprietaire seul", () => {
+test("le mode compte unique sert pour les nouvelles creations et laisse les comptes personnels actifs", () => {
   const lib = lireSource("../lib/comptes-fournisseurs.ts");
   const mode = lireSource("../app/api/admin/development/comptes/mode/route.ts");
   const comptes = lireSource("../app/api/admin/development/comptes/route.ts");
   const migration = lireSource("../supabase/migrations/202611070001_comptes_fournisseurs_admin.sql");
 
-  assert.match(lib, /mode\.mode === "unique" && !estCompteUnique\(mode, compte\.id\)\) \{\n\s+return \{ erreur: MESSAGE_COMPTES_DESACTIVES, status: 403 \}/);
+  // Le compte unique de l'entreprise sert pour les NOUVEAUTES (provisionnement) :
+  // configurationPublication ignore les choix personnels en mode unique.
   assert.match(lib, /if \(mode\.mode === "unique"\) \{\n\s+if \(!mode\.compte_github_id\) return \{ mode, personnelle: null \};/);
+  // Existants d'abord, puis le compte unique, puis les jetons serveur :
+  // les administrateurs personnels restent actifs pour leurs propres sites.
+  assert.match(lib, /const sitePerso = await jetonsSiteLies\(admin, siteId\);/);
+  assert.doesNotMatch(lib, /mode\.mode === "unique" && !estCompteUnique\(mode, compte\.id\)\) \{\n\s+return \{ erreur: MESSAGE_COMPTES_DESACTIVES/);
   assert.match(mode, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
   assert.match(mode, /exigerReauthentification\(request, authorization\.email\)/);
   assert.match(comptes, /mode\.mode === "unique" && !roleAutorisePermission\(authorization\.role, "platform_admins\.manage"\)/);
