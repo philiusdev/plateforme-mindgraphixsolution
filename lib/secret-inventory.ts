@@ -65,6 +65,7 @@ const VARIABLES: {
   { nom: "MGS_SITE_SECRET_ALTERNATES", service: "Identifiants des sites", nature: "secret" },
   { nom: "MGS_SMS_PROVIDEUR", service: "SMS", nature: "configuration" },
   { nom: "ORANGE_MONEY_API_KEY", service: "Orange Money", nature: "secret" },
+  { nom: "TOTP_ADMIN_POLICY", service: "Sécurité · 2FA", nature: "configuration" },
 ] as const;
 
 export function inventorierVariables(
