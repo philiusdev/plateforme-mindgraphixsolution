@@ -82,7 +82,8 @@ test("le mode compte unique utilise les comptes centraux aussi pour les sites ex
   assert.match(jetonsSite, /if \(sitePerso\) return sitePerso;/);
   assert.match(jetonsSite, /compteAvecJeton\(mode\.compte_github_id, "github"\)/);
   assert.match(jetonsSite, /compteAvecJeton\(mode\.compte_vercel_id, "vercel"\)/);
-  assert.match(jetonsSite, /resultat\.vercelTeamId = compte\.compte\.team_id/);
+  assert.match(jetonsSite, /Promise\.allSettled/);
+  assert.match(jetonsSite, /resultat\.vercelTeamId = lectureVercel\.value\.compte\.team_id/);
   assert.match(interfaceComptes, /Nouvelles créations et projets non rattachés/);
   assert.match(interfaceComptes, /ne basculera pas vers un compte individuel/);
 });

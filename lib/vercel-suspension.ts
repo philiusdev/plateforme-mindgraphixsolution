@@ -15,7 +15,15 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
 const VERCEL_API = "https://api.vercel.com";
-const DELAI_MS = 8_000;
+/**
+ * Delai d'attente des appels a l'API Vercel (8 s en production).
+ *
+ * Surchargeable par MGS_VERCEL_DELAI_MS pour les tests : le test de panne de
+ * l'agent e2e a besoin d'une expiration rapide et deterministe, independante
+ * du noeud d'execution. Jamais definie en production : la valeur par defaut
+ * est celle de la specification, et une valeur invalide est ignoree.
+ */
+const DELAI_MS = Number(process.env.MGS_VERCEL_DELAI_MS ?? 8_000) || 8_000;
 const DEPLOIEMENTS_INVENTAIRE_MAX = 8;
 const ATTENTE_ETAT_MS = 5_000;
 const ATTENTE_DEADLINE_MS = 5 * 60_000;

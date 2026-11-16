@@ -12,21 +12,23 @@ test("la liste admin exige le niveau administrateur et n'expose aucun hash", asy
   assert.match(route, /siteName/);
   assert.match(route, /lastUsedAt/);
   assert.match(route, /compteurUtilisation/);
-  assert.match(route, /statut: cle\.active \? "active" : "revoquee"/);
+  assert.match(route, /statut: cle\.statut/);
   assert.doesNotMatch(route, /key_hash/);
 });
 
 test("l'API liste ne selectionne jamais le hash et porte le compteur", async () => {
   const source = await lire("../lib/api-keys.ts");
-  const debutListe = source.indexOf("export async function listerClesApi");
-  assert.ok(debutListe !== -1, "listerClesApi introuvable");
+  const debutListe = source.indexOf("async function listerCles(");
+  assert.ok(debutListe !== -1, "listerCles introuvable");
   const finListe = source.indexOf("\n}", debutListe);
   const corps = source.slice(debutListe, finListe);
   const selection = corps.match(/\.select\(\s*"([^"]+)"/);
-  assert.ok(selection, "select introuvable dans listerClesApi");
+  assert.ok(selection, "select introuvable dans listerCles");
   assert.doesNotMatch(selection[1], /key_hash/);
   assert.match(selection[1], /last_usage_request_count/);
   assert.match(selection[1], /last_used_at/);
+  assert.match(selection[1], /replaced_at/);
+  assert.match(selection[1], /grace_until/);
 });
 
 test("la rotation admin exige la double confirmation et lit la cle avant toute ecriture", async () => {
@@ -62,7 +64,7 @@ test("la rotation admin est journalisee sur la cle revoquee et la nouvelle cle",
   assert.match(route, /nouvelle_cle_id/);
 });
 
-test("la console affiche le prefixe public, le compteur et un avertissement de rotation", async () => {
+test("le panneau affiche les etats reels, le compteur, la revocation et un avertissement de rotation", async () => {
   const composant = await lire("../components/admin-securite-keys.tsx");
   assert.match(composant, /Rotationner maintenant/);
   assert.match(composant, /rotating-wanted/);
@@ -71,6 +73,14 @@ test("la console affiche le prefixe public, le compteur et un avertissement de r
   assert.match(composant, /lastUsedAt/);
   assert.match(composant, /anciennete\.statut === "ancienne"/);
   assert.match(composant, /cle\.prefixe/);
+  assert.match(composant, /Révoquer/);
+  assert.match(composant, /cles-api\/\$\{encodeURIComponent\(cible\.id\)\}/);
+  assert.match(composant, /alerteInactivite/);
+  assert.match(composant, /Jamais utilisée/);
+  assert.match(composant, /"remplacee"/);
+  assert.match(composant, /cle\.statut === "remplacee"/);
+  assert.match(composant, /cle\.statut === "revoquee"/);
+  assert.match(composant, /aucune clé n’est supprimée ni révoquée automatiquement|Aucune clé n’est/);
   assert.doesNotMatch(composant, /cle\.key_hash|cle\.key\b|keyHash|resultat\.cle\.key/);
 });
 
@@ -96,5 +106,5 @@ test("les deux routes restent en no-store et ne journalisent pas de lecture", as
 
 test("la sonde sante attend la nouvelle migration", async () => {
   const sonde = await lire("../app/api/health/route.ts");
-  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160004"/);
+  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160009"/);
 });

@@ -60,6 +60,20 @@
   margin-top: 3px;
 }
 
+.etatGroupe {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.actionsColonne {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .actionsLigne {
   display: flex;
   align-items: center;

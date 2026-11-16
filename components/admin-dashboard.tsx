@@ -4,15 +4,11 @@ import { Bouton, FilAriane } from "@/components/ui";
 import { ChargementConsole, Confirmation, EtatVide, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "./admin-dashboard.module.css";
-import { AdminAgencyPanel } from "./admin-agency";
 import { AccueilConsole } from "./admin/accueil";
-import { AdminVitrine } from "./admin-vitrine";
-import { AdminJournal } from "./admin-journal";
-import { AdminActiviteClients } from "./admin-activite-clients";
-import { AdminSecurite } from "./admin-securite";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { GuideCentreControle } from "./admin/guide-centre-controle";
 import { AideRaccourcis } from "./admin/aide-raccourcis";
@@ -76,13 +72,6 @@ import { lienOnglet } from "./admin/liens";
 import { comportementDefilement } from "./admin/motion";
 import { useEnLigne } from "./admin/reseau";
 import { compteursOnglets, NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
-import { PanneauAdmins } from "./admin/registre-admins";
-import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
-import { PanneauCommerce } from "./admin/panneau-commerce";
-import { PanneauDemandes, type SelectionDemandesRecherche } from "./admin/panneau-demandes";
-import { PanneauFacturation } from "./admin/panneau-facturation";
-import { PanneauDeveloppement } from "./admin/panneau-developpement";
-import { OngletsPlateforme } from "./admin/onglets-plateforme";
 import {
   demanderCreationCodeSecurite,
   demanderModificationPhraseSecurite,
@@ -90,8 +79,77 @@ import {
   encoderPhraseSecurite,
   fetchAvecReauthentification,
 } from "./admin/reauthentification";
-import { PanneauSites, type IdentifiantsRenouveles, type ProjetCree } from "./admin/tableau-sites";
 import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
+
+import type { SelectionDemandesRecherche } from "./admin/panneau-demandes";
+import type { BrouillonAnnonce } from "./admin/panneau-annonces";
+import type { IdentifiantsRenouveles, ProjetCree } from "./admin/tableau-sites";
+
+/**
+ * Chargement a la demande des panneaux d'onglets.
+ *
+ * La console chargeait le code de ses douze onglets des l'ouverture — le
+ * module des preuves, le contenu vitrine, les formulaires de facturation, le
+ * module developpement — alors qu'un administrateur en ouvre rarement plus de
+ * deux. Chaque panneau n'est desormais telecharge qu'au premier affichage de
+ * son onglet ; le premier rendu ne paye que l'accueil et la coquille. Les
+ * panneaux restent des composants client de bout en bout : `ssr: false` est
+ * le meme choix que pour l'editeur CodeMirror. Le repli est volontairement
+ * discret : un spinner, pas un ecran de chargement.
+ */
+const chargementPanneau = () => <ChargementConsole variante="panneau" titre="Ouverture de l’onglet…" />;
+const PanneauSites = dynamic(
+  () => import("./admin/tableau-sites").then((module) => module.PanneauSites),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauDeveloppement = dynamic(
+  () => import("./admin/panneau-developpement").then((module) => module.PanneauDeveloppement),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauCommerce = dynamic(
+  () => import("./admin/panneau-commerce").then((module) => module.PanneauCommerce),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauDemandes = dynamic(
+  () => import("./admin/panneau-demandes").then((module) => module.PanneauDemandes),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauFacturation = dynamic(
+  () => import("./admin/panneau-facturation").then((module) => module.PanneauFacturation),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauAdmins = dynamic(
+  () => import("./admin/registre-admins").then((module) => module.PanneauAdmins),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauAnnonces = dynamic(
+  () => import("./admin/panneau-annonces").then((module) => module.PanneauAnnonces),
+  { ssr: false, loading: chargementPanneau },
+);
+const OngletsPlateforme = dynamic(
+  () => import("./admin/onglets-plateforme").then((module) => module.OngletsPlateforme),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminAgencyPanel = dynamic(
+  () => import("./admin-agency").then((module) => module.AdminAgencyPanel),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminVitrine = dynamic(
+  () => import("./admin-vitrine").then((module) => module.AdminVitrine),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminJournal = dynamic(
+  () => import("./admin-journal").then((module) => module.AdminJournal),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminActiviteClients = dynamic(
+  () => import("./admin-activite-clients").then((module) => module.AdminActiviteClients),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminSecurite = dynamic(
+  () => import("./admin-securite").then((module) => module.AdminSecurite),
+  { ssr: false, loading: chargementPanneau },
+);
 
 // Ces re-exports gardent l'import unique pour les rares appelants qui cherchaient
 // ces types ici. `AgencySettings` a disparu : l'identite de l'agence n'est plus
@@ -2352,13 +2410,41 @@ export function AdminDashboard() {
               );
               return true;
             }}
-            onRetire={(membre) =>
-              ecrireSimple(
-                "DELETE",
-                { kind: "site_admin", tenant_id: membre.tenant_id, user_id: membre.user_id },
+            onInvite={async (tenantId, email, role) => {
+              const resultat = await ecrire(
+                "POST",
+                { tenant_id: tenantId, email, role },
                 sectionsDe({ kind: "site_admin" }),
-                `${membre.email ?? "Cette personne"} a été retirée de l’espace.`,
-              )
+                "/api/admin/membres/inviter",
+              );
+              if (!resultat.ok) return false;
+
+              const expiration =
+                typeof resultat.corps?.expire_le === "string"
+                  ? new Date(resultat.corps.expire_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
+                  : null;
+              ajouter(
+                "vert",
+                `Invitation envoyée à ${email}. Le lien est à usage unique${expiration ? ` et valable jusqu’au ${expiration}` : ""} ; l’accès sera créé quand la personne l’ouvrira.`,
+              );
+              return true;
+            }}
+            onRetire={(membre) =>
+              ecrire(
+                "POST",
+                { tenant_id: membre.tenant_id, user_id: membre.user_id },
+                sectionsDe({ kind: "site_admin" }),
+                "/api/admin/membres/retirer",
+              ).then((resultat) => {
+                if (!resultat.ok) return false;
+                ajouter(
+                  resultat.rafraichie ? "vert" : "orange",
+                  resultat.rafraichie
+                    ? `${membre.email ?? "Cette personne"} a été retirée de l’espace.`
+                    : `${membre.email ?? "Cette personne"} a été retirée de l’espace. L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+                );
+                return true;
+              })
             }
             confirmer={demander}
           />
