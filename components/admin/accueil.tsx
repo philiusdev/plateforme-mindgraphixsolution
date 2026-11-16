@@ -12,6 +12,11 @@ import {
 } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
+import {
+  jetonsASurveiller,
+  nomFournisseur,
+  type JetonASurveiller,
+} from "@/lib/anciennete-jetons";
 
 import styles from "./accueil.module.css";
 import type { Facturation } from "../admin-billing";
@@ -36,6 +41,43 @@ type EntreeJournal = {
   action: string;
   cible: string;
 };
+
+/** La forme minimale lue par la cloche et la vue d'ensemble pour les jetons GitHub et Vercel. */
+type CompteJetonLecture = {
+  provider: string;
+  account_login: string;
+  verified_at: string | null;
+};
+
+/**
+ * Les comptes fournisseurs renvoyes par `/api/admin/development/comptes`,
+ * relus avant tout usage.
+ *
+ * Aucun secret dans cette reponse : provider, login, verified_at et apercu.
+ * Meme une reponse partielle ne plante pas l'ecran — chaque compte illisible
+ * est ignore, la reponse comme tout-ou-rien reste l'enveloppe.
+ */
+function lireComptesJetons(valeur: unknown): CompteJetonLecture[] {
+  if (!valeur || typeof valeur !== "object") {
+    throw new Error("Les comptes fournisseurs ont renvoyé une réponse illisible.");
+  }
+  const comptes = (valeur as { comptes?: unknown }).comptes;
+  if (!Array.isArray(comptes)) {
+    throw new Error("Les comptes fournisseurs ont renvoyé une réponse illisible.");
+  }
+  const lignes: CompteJetonLecture[] = [];
+  for (const compte of comptes) {
+    if (!compte || typeof compte !== "object") continue;
+    const ligne = compte as Record<string, unknown>;
+    if (typeof ligne.provider !== "string" || typeof ligne.account_login !== "string") continue;
+    lignes.push({
+      provider: ligne.provider,
+      account_login: ligne.account_login,
+      verified_at: typeof ligne.verified_at === "string" ? ligne.verified_at : null,
+    });
+  }
+  return lignes;
+}
 
 type LigneTraitement = {
   id: string;
@@ -127,9 +169,16 @@ export function AccueilConsole({
   const acces = (id: Tab) => destinations.some((destination) => destination.id === id);
   const voirJournal = acces("journal");
   const voirVitrine = acces("vitrine");
+  // La vue d'ensemble annonce l'age des jetons uniquement pour les roles qui
+  // voient la page des comptes fournisseurs : le compte du bandeau et le lien
+  // menent a ce que le role a le droit de lire, rien de plus.
+  const voirJetons = acces("development") && roleAutorisePermission(role, "development.view");
   const [entrees, setEntrees] = useState<EntreeJournal[] | null>(null);
   const [erreurJournal, setErreurJournal] = useState(false);
   const [nouvelEssai, setNouvelEssai] = useState(0);
+  const [jetonsSurveilles, setJetonsSurveilles] = useState<JetonASurveiller<CompteJetonLecture>[] | null>(null);
+  const [jetonsIndisponibles, setJetonsIndisponibles] = useState(false);
+  const [jetonsEssai, setJetonsEssai] = useState(0);
 
   useEffect(() => {
     if (!voirJournal) return;
@@ -156,6 +205,35 @@ export function AccueilConsole({
     };
   }, [voirJournal, nouvelEssai]);
 
+  useEffect(() => {
+    if (!voirJetons) return;
+    const controleur = new AbortController();
+    let actif = true;
+
+    void fetch("/api/admin/development/comptes", { signal: controleur.signal })
+      .then(async (reponse) => {
+        if (!reponse.ok) throw new Error("Lecture indisponible.");
+        return lireComptesJetons(await reponse.json());
+      })
+      .then((comptes) => {
+        if (actif) {
+          setJetonsSurveilles(jetonsASurveiller(comptes));
+          setJetonsIndisponibles(false);
+        }
+      })
+      .catch((erreur: unknown) => {
+        if (actif && !(erreur instanceof DOMException && erreur.name === "AbortError")) {
+          setJetonsSurveilles(null);
+          setJetonsIndisponibles(true);
+        }
+      });
+
+    return () => {
+      actif = false;
+      controleur.abort();
+    };
+  }, [voirJetons, jetonsEssai]);
+
   const activite: EntreeTimeline[] = (entrees ?? []).map((entree) => ({
     id: entree.id,
     titre: humaniser(entree.action),
@@ -168,11 +246,21 @@ export function AccueilConsole({
   const sitesTotal = voirSites ? mesures?.total_sites ?? null : null;
   const sitesInjoignables = voirSites ? mesures?.unreachable_sites ?? null : null;
   const sitesInactifs = voirSites ? mesures?.idle_sites ?? null : null;
+  const operationsEchouees = voirSites ? mesures?.failed_operations ?? null : null;
   const demandesOuvertes = voirSupport ? mesures?.open_leads ?? null : null;
   const ticketsOuverts = voirSupport ? mesures?.open_tickets ?? null : null;
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
+  // Les jetons fournisseurs : echeance a 90 jours depuis la derniere verification reussie.
+  const jetonsDepasses = (jetonsSurveilles ?? []).filter((jeton) => jeton.anciennete.statut === "depassee");
+  const jetonsProches = (jetonsSurveilles ?? []).filter((jeton) => jeton.anciennete.statut === "proche");
+  const jetonsInconnus = (jetonsSurveilles ?? []).filter((jeton) => jeton.anciennete.statut === "inconnue");
+  const jetonsARenouveler = [...jetonsDepasses, ...jetonsProches];
+  const nomsJetons = (liste: JetonASurveiller<CompteJetonLecture>[]) => {
+    const noms = liste.slice(0, 2).map((jeton) => `@${jeton.account_login} (${nomFournisseur(jeton.provider)})`).join(", ");
+    return liste.length > 2 ? `${noms} et ${liste.length - 2} autres` : noms;
+  };
   // La valeur d'un indicateur est un nombre : « Non configuré » ecrit au corps
   // du chiffre debordait sur deux lignes et se lisait comme une alerte. L'etat
   // de la facturation passe dans la note, sous un « — ».
@@ -181,6 +269,8 @@ export function AccueilConsole({
   const mesuresDisponibles = mesuresEtatPlateformeDisponibles(mesures, voirSites, voirSupport);
   const enAttention =
     (voirSites && (sitesInjoignables ?? 0) > 0) ||
+    (voirSites && (operationsEchouees ?? 0) > 0) ||
+    (voirJetons && jetonsDepasses.length > 0) ||
     (voirSupport && ((ticketsOuverts ?? 0) > 0 || (demandesOuvertes ?? 0) > 0));
   const etatPlateforme = !mesuresDisponibles ? "inconnu" : enAttention ? "attention" : "stable";
   const resumePlateforme = !mesuresDisponibles
@@ -189,11 +279,15 @@ export function AccueilConsole({
       : "L’état de la plateforme ne peut pas être établi : certaines mesures nécessaires sont indisponibles."
     : sitesInjoignables !== null && sitesInjoignables > 0
       ? `${compter(sitesInjoignables, "site injoignable", "sites injoignables")} à examiner.`
-      : voirSupport && ((ticketsOuverts ?? 0) > 0 || (demandesOuvertes ?? 0) > 0)
-        ? `Les sites répondent. ${compter(demandesOuvertes, "demande", "demandes")} et ${compter(ticketsOuverts, "ticket", "tickets")} restent ouverts.`
-        : voirSites
-          ? "Tous les sites mesurés répondent."
-          : "Aucune alerte mesurée pour le moment.";
+      : voirJetons && jetonsDepasses.length > 0
+        ? `${compter(jetonsDepasses.length, "jeton fournisseur expiré", "jetons fournisseurs expirés")} : la rotation est requise.`
+        : operationsEchouees !== null && operationsEchouees > 0
+          ? `${compter(operationsEchouees, "opération de site échouée", "opérations de sites échouées")} : à reprendre.`
+          : voirSupport && ((ticketsOuverts ?? 0) > 0 || (demandesOuvertes ?? 0) > 0)
+            ? `Les sites répondent. ${compter(demandesOuvertes, "demande", "demandes")} et ${compter(ticketsOuverts, "ticket", "tickets")} restent ouverts.`
+            : voirSites
+              ? "Tous les sites mesurés répondent."
+              : "Aucune alerte mesurée pour le moment.";
 
   const lignesTraitement: LigneTraitement[] = [];
   if (voirSites && sitesInjoignables === null) {
@@ -220,6 +314,31 @@ export function AccueilConsole({
       action: {
         libelle: "Examiner les sites",
         onClick: () => (onFiltrerSites ? onFiltrerSites("injoignable") : onNaviguer("sites")),
+      },
+    });
+  }
+  if (voirSites && operationsEchouees === null) {
+    lignesTraitement.push({
+      id: "operations-indisponibles",
+      ton: "neutre",
+      icone: "alerte",
+      texte: "La mesure des opérations est indisponible.",
+      detail: "Le journal des opérations des sites n’a pas pu être lu.",
+      action: { libelle: "Réessayer", onClick: onReessayer, desactive: actualisation },
+    });
+  }
+  if (voirSites && operationsEchouees !== null && operationsEchouees > 0) {
+    lignesTraitement.push({
+      id: "operations-echouees",
+      ton: "rouge",
+      icone: "alerte",
+      texte: compter(operationsEchouees, "opération échouée", "opérations échouées"),
+      detail:
+        "Une opération de site a échoué ou n’a réussi que partiellement (30 derniers jours). "
+        + "La cloche mène à la fiche concernée.",
+      action: {
+        libelle: "Voir les sites",
+        onClick: () => onNaviguer("sites"),
       },
     });
   }
@@ -279,6 +398,53 @@ export function AccueilConsole({
       action: {
         libelle: "Voir les demandes",
         onClick: () => (onOuvrirSupport ? onOuvrirSupport("demandes") : onNaviguer("support")),
+      },
+    });
+  }
+  if (voirJetons && jetonsIndisponibles) {
+    lignesTraitement.push({
+      id: "jetons-indisponibles",
+      ton: "neutre",
+      icone: "securite",
+      texte: "La vérification des jetons GitHub et Vercel est indisponible.",
+      detail: "Les comptes fournisseurs n’ont pas pu être relus.",
+      action: { libelle: "Réessayer", onClick: () => setJetonsEssai((valeur) => valeur + 1) },
+    });
+  }
+  if (voirJetons && jetonsARenouveler.length > 0) {
+    lignesTraitement.push({
+      id: "jetons-expirants",
+      ton: jetonsDepasses.length > 0 ? "rouge" : "orange",
+      icone: "securite",
+      texte: compter(
+        jetonsARenouveler.length,
+        "jeton fournisseur à renouveler",
+        "jetons fournisseurs à renouveler",
+      ),
+      detail:
+        `${nomsJetons(jetonsARenouveler)}. `
+        + "Échéance à 90 jours depuis la dernière vérification, avertissement dans les 7 derniers jours. "
+        + "Le remplacement se fait chez le fournisseur, puis se reconnecte ici.",
+      action: {
+        libelle: "Ouvrir les comptes fournisseurs",
+        onClick: () => onNaviguer("development"),
+      },
+    });
+  }
+  if (voirJetons && jetonsInconnus.length > 0) {
+    lignesTraitement.push({
+      id: "jetons-sans-date",
+      ton: "neutre",
+      icone: "securite",
+      texte: compter(
+        jetonsInconnus.length,
+        "jeton fournisseur sans date de vérification",
+        "jetons fournisseurs sans date de vérification",
+      ),
+      detail: "Le Centre ne peut pas prouver leur âge : reconnectez le compte pour rétablir la date.",
+      action: {
+        libelle: "Ouvrir les comptes fournisseurs",
+        onClick: () => onNaviguer("development"),
       },
     });
   }
@@ -379,6 +545,21 @@ export function AccueilConsole({
             libelle="Sites injoignables"
             valeur={nombre(sitesInjoignables)}
             note={sitesInjoignables === null ? "mesure indisponible" : "au dernier test"}
+          />
+        ) : null}
+        {voirSites ? (
+          <KpiConsole
+            icone="alerte"
+            ton={
+              operationsEchouees === null
+                ? "neutre"
+                : operationsEchouees > 0
+                  ? "rouge"
+                  : "vert"
+            }
+            libelle="Opérations échouées"
+            valeur={nombre(operationsEchouees)}
+            note={operationsEchouees === null ? "mesure indisponible" : "30 derniers jours"}
           />
         ) : null}
         {voirSupport ? (

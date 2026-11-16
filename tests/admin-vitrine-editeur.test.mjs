@@ -18,6 +18,10 @@ const route = await readFile(
   new URL("../app/api/admin/agency/vitrine/route.ts", import.meta.url),
   "utf8",
 );
+const publication = await readFile(
+  new URL("../lib/vitrine-publication.ts", import.meta.url),
+  "utf8",
+);
 const routeConfig = await readFile(
   new URL("../app/api/admin/agency/config/route.ts", import.meta.url),
   "utf8",
@@ -73,9 +77,10 @@ test("une liste peut dupliquer une entree sans partager ses tableaux", () => {
 });
 
 test("les erreurs de controle bloquent la publication", () => {
+  const blocPublication = editeur.slice(editeur.indexOf('chargement={actionEnCours === "publication"}'));
   assert.match(
-    editeur,
-    /disabled=\{enregistrement \|\| !modifie \|\| rapport\.compteurs\.erreurs > 0\}/,
+    blocPublication,
+    /disabled=\{[\s\S]*?rapport\.compteurs\.erreurs > 0/,
   );
   assert.match(editeur, /La publication est bloquée par/);
 });
@@ -85,10 +90,13 @@ test("un brouillon non publie est protege a la fermeture et au rechargement", ()
   assert.match(editeur, /event\.returnValue = ""/);
   assert.match(
     editeur,
-    /confirmer\(\{\s*titre: "Abandonner le brouillon non publié \?",\s*description: "Les modifications locales seront perdues\./s,
+    /confirmer\(\{\s*titre: "Recharger le contenu \?",\s*description: "Les modifications locales non enregistrées seront perdues\./s,
   );
-  assert.match(editeur, /libelleConfirmer: "Abandonner et recharger"/);
+  assert.match(editeur, /libelleConfirmer: "Recharger"/);
   assert.match(editeur, /action: \(\) => charger\(true\)/);
+  // L'abandon explicite passe par DELETE puis rechargement de la version publiee.
+  assert.match(editeur, /method: "DELETE"/);
+  assert.match(editeur, /Abandonner les changements/);
 });
 
 test("les nouveaux ecrans ont leurs styles", () => {
@@ -109,11 +117,11 @@ test("les nouveaux ecrans ont leurs styles", () => {
   }
 });
 
-test("la route de publication accepte un bloc seo optionnel", () => {
-  assert.match(route, /seo: z\.object\(\{/);
-  assert.match(route, /keywords: z\.array\(chaine\)\.max\(20\)/);
-  assert.match(route, /noindex: z\.boolean\(\)/);
-  assert.match(route, /\}\)\.passthrough\(\)\.optional\(\)/);
+test("la validation de publication accepte un bloc seo optionnel", () => {
+  assert.match(publication, /seo: z\.object\(\{/);
+  assert.match(publication, /keywords: z\.array\(chaine\)\.max\(20\)/);
+  assert.match(publication, /noindex: z\.boolean\(\)/);
+  assert.match(publication, /\}\)\.passthrough\(\)\.optional\(\)/);
 });
 
 test("le lien public de la vitrine partage la valeur Site web de Mon agence", () => {

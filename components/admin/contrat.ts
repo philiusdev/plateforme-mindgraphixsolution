@@ -122,16 +122,21 @@ export type Membre = {
 export type Commerce = { tenant_id: string; slug: string; name: string; products: number; orders: number };
 
 /**
- * Les sept mesures du bandeau.
+ * Les huit mesures du bandeau.
  *
  * Chacune est un `count(*)` fait par la base sur la table entiere. Une mesure
  * illisible vaut `null` — donc « — » a l'ecran — et jamais zero : un zero de
  * remplacement ferait croire a une plateforme vide.
+ *
+ * `failed_operations` couvre les operations de cycle de vie des sites
+ * (`site_operations`) en echec ou partielles sur les 30 derniers jours ; elle
+ * est filtree par `sites.view`, comme la joignabilite.
  */
 export type Mesures = {
   active_tenants: number | null; total_sites: number | null; live_sites: number | null;
   unreachable_sites: number | null; idle_sites: number | null;
   open_leads: number | null; open_tickets: number | null;
+  failed_operations: number | null;
 };
 
 /* ========================================================================= *
