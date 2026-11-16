@@ -294,7 +294,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
             onClick={sonder}
             disabled={chargement || chargementSites}
             aria-busy={chargement || chargementSites}>
-            {chargement || chargementSites ? "Sonde en cours…" : "Resonder"}
+            {chargement || chargementSites ? "Sonde en cours…" : "Sonder à nouveau"}
           </Bouton>
         </div>
       </div>
