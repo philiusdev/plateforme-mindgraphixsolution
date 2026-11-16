@@ -112,7 +112,11 @@ test("les workflows de production ne partent que du dépôt maître, sous propri
 test("le workflow de sauvegarde est en lecture seule et à confirmation explicite", () => {
   assert.match(sauvegarde, /workflow_dispatch/);
   assert.match(sauvegarde, /confirmer:/);
-  assert.match(sauvegarde, /if: inputs\.confirmer == true/);
+  // La planification nocturne (cron 03:17 UTC) s'exécute sans confirmation ;
+  // la création manuelle exige ta validation explicite.
+  assert.match(sauvegarde, /if: github\.event_name == 'schedule' \|\| inputs\.confirmer == true/);
+  assert.match(sauvegarde, /schedule:/);
+  assert.match(sauvegarde, /17 3 \* \* \*/);
   assert.match(sauvegarde, /pg_dump --format=custom/);
   assert.match(sauvegarde, /actions\/upload-artifact@/);
   assert.match(sauvegarde, /retention-days: 30/);
