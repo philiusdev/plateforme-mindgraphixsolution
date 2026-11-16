@@ -19,7 +19,7 @@ test("les boutiques de l'activité client sont recherchées et paginées côté 
   assert.match(route, /boutiques_q: z\.string\(\)\.trim\(\)\.max\(120/);
   assert.match(route, /boutiques_page: z\.coerce\.number\(\)\.int\(\)\.min\(1\)/);
   assert.match(route, /\.or\(`name\.ilike\.\$\{motif\},slug\.ilike\.\$\{motif\}`\)/);
-  assert.match(route, /\.range\(debut, debut \+ tailleBoutiques - 1\)/);
+  assert.match(route, /\.range\(debut, debut \+ TAILLE_BOUTIQUES - 1\)/);
   assert.match(route, /boutiques_pagination:/);
   assert.doesNotMatch(route, /from\("tenants"\)\.select\("id,slug,name"\)\.order\("name"\)/);
   assert.doesNotMatch(route, /statistiques\.data\.boutiques/);
