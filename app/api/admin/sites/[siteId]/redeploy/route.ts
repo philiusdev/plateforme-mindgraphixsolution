@@ -55,11 +55,25 @@ export async function POST(
   const acces = { token: chargement.jetons.vercelToken as string, teamId: chargement.jetons.vercelTeamId };
 
   try {
-    const nomProjet = await lireNomProjetVercel(site.vercelProjectId, acces);
+    // Les deux lectures sont independantes (meme projet, aucun lien entre
+    // elles) : elles partent ensemble. `allSettled`, jamais `all` — une
+    // lecture en echec ne doit pas masquer l'autre, et chaque erreur garde son
+    // message propre (404 introuvable / 409 rien a redeployer).
+    const [resultatNom, resultatDernier] = await Promise.allSettled([
+      lireNomProjetVercel(site.vercelProjectId, acces),
+      lireDernierDeploiementProduction(site.vercelProjectId, acces),
+    ]);
+    if (resultatNom.status === "rejected") {
+      throw resultatNom.reason;
+    }
+    const nomProjet = resultatNom.value;
     if (!nomProjet) {
       return reponse({ error: "Le projet Vercel relié est introuvable ou inaccessible." }, 404);
     }
-    const dernier = await lireDernierDeploiementProduction(site.vercelProjectId, acces);
+    if (resultatDernier.status === "rejected") {
+      throw resultatDernier.reason;
+    }
+    const dernier = resultatDernier.value;
     if (!dernier) {
       return reponse({
         error: "Aucun déploiement de production READY n’a été trouvé pour ce projet ; rien à redéployer.",

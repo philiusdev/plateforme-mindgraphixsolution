@@ -409,14 +409,24 @@ async function creerSauvegardeAvantSuppression(
       ["agency_quotes", "tenant_id", tenantId],
       ["agency_invoices", "tenant_id", tenantId],
     ];
-    for (const [table, colonne, valeur] of tables) {
-      if (!valeur) { compteurs[table] = null; continue; }
-      try {
-        const { count } = await admin.from(table).select("id", { count: "exact", head: true }).eq(colonne, valeur);
-        compteurs[table] = count ?? 0;
-      } catch {
-        compteurs[table] = null; // table absente ou illisible : on journalise, on ne bloque pas la suppression
-      }
+    // Sept comptages independants : ils partent ensemble. Chaque comptage
+    // garde sa tolerance (une table absente devient `null`, pas une erreur),
+    // donc Promise.allSettled ne peut pas echouer ; `compteurs` garde
+    // l'ordre des tables declarees.
+    const compteursTables = await Promise.allSettled(
+      tables.map(async ([table, colonne, valeur]) => {
+        if (!valeur) return null;
+        try {
+          const { count } = await admin.from(table).select("id", { count: "exact", head: true }).eq(colonne, valeur);
+          return count ?? 0;
+        } catch {
+          return null; // table absente ou illisible : on journalise, on ne bloque pas la suppression
+        }
+      }),
+    );
+    for (const [index, [table]] of tables.entries()) {
+      const resultat = compteursTables[index];
+      compteurs[table] = resultat?.status === "fulfilled" ? resultat.value : null;
     }
 
     const charge = {
