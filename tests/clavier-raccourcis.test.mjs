@@ -97,3 +97,33 @@ test("les raccourcis de navigation et de recherche respectent saisie et modales"
   assert.match(sourceRaccourcis, /querySelector\('\[role="dialog"\]\[aria-modal="true"\], dialog\[open\]'\)/);
   assert.match(sourceOnglets, /evenement\.ctrlKey \|\| evenement\.metaKey \|\| evenement\.shiftKey/);
 });
+
+test("aucun raccourci inconnu : les predicats refusent toute touche sans rapport", () => {
+  const sansModificateur = { ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+  for (const key of ["a", "z", "q", "1", "?", "F5", "Enter", "Escape", "Tab", "ArrowLeft", "Backspace", " "]) {
+    assert.equal(estToucheActualiser({ key, ...sansModificateur }), key === "r" || key === "R");
+    assert.equal(estToucheSon({ key, ...sansModificateur }), key === "m" || key === "M");
+    assert.equal(estTouchePleinEcran({ key, ...sansModificateur }), key === "f" || key === "F");
+    assert.equal(estTouchePalette({ key, ctrlKey: true, metaKey: false, altKey: false, shiftKey: true }), key === "k" || key === "K");
+    assert.equal(estToucheAide({ key, ctrlKey: false, metaKey: false, altKey: false }), key === "?");
+  }
+  // Un doigt de travers avec Ctrl ou Maj ne bascule rien.
+  assert.equal(estToucheActualiser({ key: "r", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false }), false);
+  assert.equal(estToucheSon({ key: "m", ctrlKey: false, metaKey: false, altKey: false, shiftKey: true }), false);
+  assert.equal(estTouchePleinEcran({ key: "f", ctrlKey: false, metaKey: false, altKey: false, shiftKey: true }), false);
+  assert.equal(estToucheAide({ key: "?", ctrlKey: true, metaKey: false, altKey: false }), false);
+});
+
+test("onglets : un role restreint ne declenche le raccourci Alt+chiffre que sur ses onglets visibles", () => {
+  // La liste des onglets visibles est la verite du raccourci : la fonction
+  // positionRaccourciOnglet ne borne rien — c'est la liste qui tranche.
+  const visibles = [{ id: "home" }, { id: "journal" }, { id: "guide" }];
+  for (const [code, attendu] of [["Digit1", 0], ["Digit2", 1], ["Digit3", 2]]) {
+    const position = positionRaccourciOnglet(code);
+    assert.equal(visibles[position]?.id, visibles[attendu].id);
+  }
+  // Le quatrieme chiffre ne vise aucune destination pour ce role : le
+  // raccourci n'y fait rien, plutot que de sauter sur un onglet masque.
+  const position = positionRaccourciOnglet("Digit4");
+  assert.equal(visibles[position], undefined);
+});
