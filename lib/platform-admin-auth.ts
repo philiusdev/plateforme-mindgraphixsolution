@@ -27,6 +27,7 @@ import {
 } from "@/lib/permissions-administration";
 import { roleDepuisRegistre } from "@/lib/roles-administration";
 import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
+import { verifierLimiteAdmin, PROFIL_MODEREE } from "@/lib/rate-limit-admin-http";
 
 /**
  * La porte unique de l'administration de la plateforme : qui a le droit
@@ -450,6 +451,14 @@ export async function requirePlatformAdmin(
 
   const reponseVerrouillage = await verifierVerrouillageAdmin(emailConnecte);
   if (reponseVerrouillage) return { response: reponseVerrouillage };
+
+  // Limite moderee sur toute la console : les routes de connexion et de code
+  // personnel portent la leur, plus stricte ; celle-ci absorbe les rafales
+  // sur les ecrans et couvre toute route admin ajoutee demain sans avoir a
+  // s'en souvenir. Le refus intervient apres les verifications d'acces : il
+  // ne concerne que des requetes qui seraient autrement admises.
+  const reponseDebit = verifierLimiteAdmin(PROFIL_MODEREE, "admin-console", request, emailConnecte);
+  if (reponseDebit) return { response: reponseDebit };
 
   return { email: session.email.trim().toLowerCase(), role };
 }

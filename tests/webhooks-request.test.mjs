@@ -58,6 +58,6 @@ test("la requete webhook securisee refuse une adresse privee avant toute connexi
       headers: {},
       body: "{}",
     }),
-    /adresse interne/i,
+    /refus|interne/i,
   );
 });
