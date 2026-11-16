@@ -25,11 +25,6 @@ import {
 import { envoyerEmail, type EmailJobPayload } from "./handlers/email";
 import { envoyerSMS, type SmsJobPayload } from "./handlers/sms";
 import { deliverWebhook, type WebhookJobPayload } from "./handlers/webhook";
-import {
-  diffuserNotification,
-  type NotificationJobPayload,
-} from "./handlers/notification";
-
 export type { Job, JobPriority, JobStatus, JobType } from "./queue";
 
 /** Configuration du worker. */
@@ -153,18 +148,6 @@ export async function traiterJob(
         break;
       }
 
-      case "notification.push": {
-        const reponse = await diffuserNotification(
-          supabase,
-          job.payload as unknown as NotificationJobPayload,
-          job.siteId,
-        );
-        if (!reponse.success) {
-          throw new Error(reponse.error ?? "Diffusion de notification impossible.");
-        }
-        resultat = { statut: "envoye", destinataires: reponse.count };
-        break;
-      }
 
       case "backup.create":
         resultat = await executerSauvegarde(supabase, job.payload, job.id);

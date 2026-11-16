@@ -75,15 +75,17 @@ export async function executerWorkflow(
   supabase: SupabaseClient,
   workflow: Workflow,
   donnees: Record<string, unknown>,
-): Promise<{ creees: number; erreurs: string[] }> {
+): Promise<{ creees: number; erreurs: string[]; ignorees: string[] }> {
   let creees = 0;
   const erreurs: string[] = [];
+  const ignorees: string[] = [];
 
   const siteId = typeof donnees.siteId === "string" ? donnees.siteId : null;
   if (workflow.siteId && workflow.siteId !== siteId) {
     return {
       creees: 0,
       erreurs: ["workflow: portee site absente ou differente."],
+      ignorees: [],
     };
   }
 
@@ -102,8 +104,15 @@ export async function executerWorkflow(
         continue;
       }
 
+      const typeJob = actionToJobType(action);
+      if (!typeJob) {
+        // Aucun canal reel : on n'enfile pas un job qui ferait semblant.
+        ignorees.push(`${action}: aucun canal reel configure; action ignoree`);
+        continue;
+      }
+
       const job: JobCreate = {
-        type: actionToJobType(action),
+        type: typeJob,
         payload,
         priority: "normale",
         siteId,
@@ -122,7 +131,7 @@ export async function executerWorkflow(
     }
   }
 
-  return { creees, erreurs };
+  return { creees, erreurs, ignorees };
 }
 
 /** Construit le payload attendu par le handler de chaque action. */
@@ -176,17 +185,7 @@ function payloadPourAction(
     };
   }
 
-  const agenceId = texte(donnees.tenantId) ?? texte(donnees.agenceId);
-  return {
-    type: `workflow.${workflow.declencheur}`,
-    cible: siteId ? "site" : agenceId ? "agence" : "tous",
-    donnees: {
-      workflowId: workflow.id,
-      declencheur: workflow.declencheur,
-      ...donnees,
-    },
-    metadata: { siteId: siteId ?? undefined, agenceId },
-  };
+  return null;
 }
 
 function texte(valeur: unknown): string | undefined {
@@ -201,67 +200,17 @@ function echapperHtml(valeur: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** Convertit un type d'action en type de job. */
-function actionToJobType(action: TypeAction): JobType {
+/**
+ * Convertit un type d'action en type de job.
+ * null = action sans canal reel sur cet hebergement : on ne fait pas semblant
+ * d'avoir agi. L'alerte existe deja dans l'ecran Notifications de la console
+ * (calcule a l'ouverture : factures echues, abonnements, comptes verrouilles).
+ */
+function actionToJobType(action: TypeAction): JobType | null {
   switch (action) {
     case "envoyer_email": return "email.send";
     case "envoyer_sms": return "sms.send";
     case "envoyer_webhook": return "webhook.deliver";
-    case "creer_ticket": return "notification.push";
-    case "notifier_admin": return "notification.push";
-    default: return "notification.push";
+    default: return null;
   }
-}
-
-/**
- * Prépare les workflows par défaut de MGS.
- */
-export function preparerWorkflowsParDefaut(): void {
-  enregistrerWorkflow({
-    id: "relance_facture_7j",
-    nom: "Relance facture impayée (7 jours)",
-    description: "Alerte l'administration quand une facture est impayée depuis 7 jours.",
-    declencheur: "facture_impayee_7j",
-    actions: ["notifier_admin", "creer_ticket"],
-    parametres: { template: "relance_facture_7j" },
-    actif: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  });
-
-  enregistrerWorkflow({
-    id: "relance_facture_30j",
-    nom: "Relance facture impayée (30 jours)",
-    description: "Alerte l'administration et ouvre un ticket quand une facture est impayée depuis 30 jours.",
-    declencheur: "facture_impayee_30j",
-    actions: ["notifier_admin", "creer_ticket"],
-    parametres: { template: "mise_en_demeure" },
-    actif: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  });
-
-  enregistrerWorkflow({
-    id: "abonnement_bientot_expire",
-    nom: "Abonnement expirant dans 7 jours",
-    description: "Alerte l'administration quand un abonnement expire dans 7 jours.",
-    declencheur: "abonnement_expirant_7j",
-    actions: ["notifier_admin"],
-    parametres: { template: "abonnement_expirant" },
-    actif: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  });
-
-  enregistrerWorkflow({
-    id: "nouvelle_demande_client",
-    nom: "Nouvelle demande client",
-    description: "Notifie l'administration quand un client crée une demande.",
-    declencheur: "nouvelle_demande",
-    actions: ["notifier_admin"],
-    parametres: { template: "nouvelle_demande" },
-    actif: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  });
 }

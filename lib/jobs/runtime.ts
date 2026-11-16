@@ -6,7 +6,6 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { preparerWorkflowsParDefaut } from "@/lib/workflow/engine";
 import {
   verifierAbonnementsExpirants,
   verifierFacturesImpayees,
@@ -64,7 +63,6 @@ export async function entretenirFile(
 export async function verifierReglesMetier(
   supabase: SupabaseClient,
 ): Promise<{ erreurs: string[] }> {
-  preparerWorkflowsParDefaut();
   const erreurs: string[] = [];
 
   try {

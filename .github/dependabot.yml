@@ -1,0 +1,18 @@
+# Dependabot — plateforme-mindgraphixsolution (philiusdev/plateforme-mindgraphixsolution)
+# PRs hebdomadaires, jamais d'auto-merge : chaque PR est revue et mergee a la main.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies

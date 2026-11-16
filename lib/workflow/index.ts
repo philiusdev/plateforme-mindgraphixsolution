@@ -2,7 +2,6 @@ export {
   enregistrerWorkflow,
   getWorkflowsParDeclencheur,
   executerWorkflow,
-  preparerWorkflowsParDefaut,
   type Workflow,
   type TypeDeclencheur,
   type TypeAction,

@@ -33,6 +33,8 @@ export function Confirmation({
   ton = "neutre",
   saisieRequise,
   options,
+  selectMotif,
+  apercu,
   enCours = false,
   onConfirmer,
   onAnnuler,
@@ -44,13 +46,17 @@ export function Confirmation({
   ton?: Ton;
   saisieRequise?: { libelle: string; valeur: string };
   options?: { id: string; libelle: string; coche?: boolean; groupe?: string }[];
+  selectMotif?: { libelle: string; options: { id: string; libelle: string }[]; libelleCommentaire?: string };
+  apercu?: { libelle: string; lignes: (string | null)[]; enChargement?: boolean };
   enCours?: boolean;
-  onConfirmer: (options?: Record<string, boolean>) => void;
+  onConfirmer: (options?: Record<string, boolean>, motif?: string, commentaire?: string) => void;
   onAnnuler: () => void;
 }): ReactElement | null {
   const idTitre = useId();
   const idDescription = useId();
   const idSaisie = useId();
+  const idMotif = useId();
+  const idCommentaire = useId();
   const refBoite = useRef<HTMLDivElement>(null);
   const [etatOptions, setEtatOptions] = useState<{
     demande: typeof options;
@@ -60,6 +66,16 @@ export function Confirmation({
     demande: undefined,
     valeur: "",
   });
+  const [etatMotif, setEtatMotif] = useState<{ demande: typeof selectMotif; valeur: string }>({
+    demande: undefined,
+    valeur: "",
+  });
+  const [commentaire, setCommentaire] = useState<{ demande: typeof selectMotif; valeur: string }>({
+    demande: undefined,
+    valeur: "",
+  });
+  const motif = ouvert && etatMotif.demande === selectMotif ? etatMotif.valeur : "";
+  const commentaireActif = ouvert && commentaire.demande === selectMotif ? commentaire.valeur : "";
   const saisie = ouvert && etatSaisie.demande === saisieRequise ? etatSaisie.valeur : "";
 
   const valeursInitiales = Object.fromEntries((options ?? []).map((option) => [option.id, option.coche === true]));
@@ -154,6 +170,50 @@ export function Confirmation({
             {description}
           </p>
         ) : null}
+        {apercu ? (
+          <div className="ui-boite-options" aria-label={apercu.libelle}>
+            <p className="muted" style={{ margin: "0 0 0.25rem" }}>{apercu.libelle}</p>
+            <ul style={{ margin: 0, paddingLeft: "1.1rem" }}>
+              {apercu.enChargement ? (
+                <li className="muted">Chargement de l’inventaire…</li>
+              ) : apercu.lignes.length === 0 ? (
+                <li className="muted">Aucune URL publique trouvée pour ce site.</li>
+              ) : (
+                apercu.lignes.slice(0, 25).map((ligne) => (
+                  <li key={ligne} style={{ fontFamily: "monospace", fontSize: "0.85em" }}>{ligne}</li>
+                ))
+              )}
+            </ul>
+          </div>
+        ) : null}
+        {selectMotif ? (
+          <label className="ui-boite-description" htmlFor={idMotif}>
+            <span>{selectMotif.libelle}</span>
+            <select
+              id={idMotif}
+              value={motif}
+              disabled={enCours}
+              onChange={(evenement) => setEtatMotif({ demande: selectMotif, valeur: evenement.target.value })}>
+              <option value="">Choisir…</option>
+              {selectMotif.options.map((option) => (
+                <option key={option.id} value={option.id}>{option.libelle}</option>
+              ))}
+            </select>
+            {selectMotif.libelleCommentaire !== undefined ? (
+              <>
+                <span style={{ marginTop: "0.5rem" }}>{selectMotif.libelleCommentaire}</span>
+                <input
+                  id={idCommentaire}
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={300}
+                  value={commentaireActif}
+                  onChange={(evenement) => setCommentaire({ demande: selectMotif, valeur: evenement.target.value })}
+                />
+              </>
+            ) : null}
+          </label>
+        ) : null}
         {saisieRequise ? (
           <label className="ui-boite-description" htmlFor={idSaisie}>
             <span>{saisieRequise.libelle}</span>
@@ -188,8 +248,12 @@ export function Confirmation({
           <button
             type="button"
             className={ton === "rouge" ? "ui-bouton-danger" : "ui-bouton"}
-            onClick={() => onConfirmer(valeursOptions)}
-            disabled={enCours || (saisieRequise !== undefined && saisie !== saisieRequise.valeur)}
+            onClick={() => onConfirmer(valeursOptions, motif || undefined, commentaireActif || undefined)}
+            disabled={
+              enCours
+              || (saisieRequise !== undefined && saisie !== saisieRequise.valeur)
+              || (selectMotif !== undefined && motif === "")
+            }
             aria-busy={enCours || undefined}>
             {libelleConfirmer}
           </button>
