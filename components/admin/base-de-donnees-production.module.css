@@ -63,7 +63,7 @@
 }
 
 .run a {
-  color: var(--primary);
+  color: var(--primary-texte);
   text-decoration: none;
 }
 .run a:hover { text-decoration: underline; }

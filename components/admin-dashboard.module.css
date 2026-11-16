@@ -301,7 +301,7 @@
 }
 
 .navigationConsole :global(.tabs button.active) .iconeOnglet {
-  color: var(--primary);
+  color: var(--primary-texte);
   opacity: 1;
 }
 
@@ -1526,7 +1526,7 @@
 
 .assistantProposition summary {
   cursor: pointer;
-  color: var(--primary);
+  color: var(--primary-texte);
 }
 
 .assistantProposition .codeDepot {
@@ -1909,7 +1909,7 @@
 
   .boutonSections[aria-expanded="true"] {
     border-color: var(--primary);
-    color: var(--primary);
+    color: var(--primary-texte);
   }
 
   .boutonSections .compteurOnglet {

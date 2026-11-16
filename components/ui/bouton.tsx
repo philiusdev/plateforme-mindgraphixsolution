@@ -64,9 +64,11 @@ export function Bouton(props: BoutonProps): ReactElement {
     text: "text-button",
   };
   const classeTaille = taille !== "default" ? `ui-bouton--${taille}` : undefined;
+  const classeIconeSeule = icone && !contenu ? "ui-bouton--icone" : undefined;
   const classes = [
     classeVariante[variante],
     classeTaille,
+    classeIconeSeule,
     danger ? "danger" : undefined,
     className,
   ].filter(Boolean).join(" ");

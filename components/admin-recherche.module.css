@@ -116,7 +116,7 @@
   border: 1px dashed var(--line-fort);
   border-radius: var(--rayon);
   background: transparent;
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -126,7 +126,7 @@
 
 .plus:hover {
   border-color: var(--primary);
-  color: var(--primary-vif);
+  color: var(--primary-texte);
 }
 
 .aide {
