@@ -1302,26 +1302,35 @@ export function AdminDashboard() {
   );
 
   const changerArchiveSite = useCallback(
-    async (site: Site, action: "archiver" | "restaurer"): Promise<boolean> => {
+    async (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string): Promise<boolean> => {
+      const corps: Record<string, unknown> = { site_id: site.id, action };
+      if (action === "archiver") {
+        corps.raison = motif;
+        corps.commentaire = commentaire;
+      }
       const reponse = await ecrire(
         "POST",
-        { site_id: site.id, action },
+        corps,
         SECTIONS_PAR_KIND.site,
         "/api/admin/sites/archive",
       );
 
       if (!reponse.ok) return false;
+      const verification = Array.isArray(reponse.corps?.verification) ? (reponse.corps?.verification as unknown[]).length : null;
+      const resumeUrls = verification !== null ? ` ${verification} URL(s) vérifiée(s) bloquée(s).` : "";
       const succes = action === "archiver"
         ? reponse.corps?.public_access_verified === true
           ? site.url
-            ? `« ${site.name} » suspendu et vérifié : l’URL publique a été sondée après l’application de la protection Vercel.`
-            : `« ${site.name} » suspendu et vérifié auprès de Vercel ; aucune URL publique n’est enregistrée pour une sonde HTTP.`
+            ? `« ${site.name} » suspendu et vérifié : chaque URL publique a été sondée après l’application des couches de blocage.${resumeUrls}`
+            : `« ${site.name} » suspendu et vérifié auprès de Vercel ; aucune URL publique n’est enregistrée pour une sonde HTTP.${resumeUrls}`
           : `« ${site.name} » archivé ; aucun projet ou URL public n’était relié.`
-        : site.public_access_disabled
-          ? site.url
-            ? `« ${site.name} » réactivé et vérifié : l’URL publique répond de nouveau.`
-            : `« ${site.name} » réactivé ; l’état Vercel a été restauré et confirmé.`
-          : `« ${site.name} » réactivé. Ses ressources et son historique sont conservés.`;
+        : action === "reprendre"
+          ? `« ${site.name} » : la suspension a été reprise et chaque URL revérifiée.${resumeUrls}`
+          : site.public_access_disabled
+            ? site.url
+              ? `« ${site.name} » réactivé et vérifié : l’URL publique répond de nouveau.`
+              : `« ${site.name} » réactivé ; l’état Vercel a été restauré et confirmé.`
+            : `« ${site.name} » réactivé. Ses ressources et son historique sont conservés.`;
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
         reponse.rafraichie
@@ -2339,10 +2348,12 @@ export function AdminDashboard() {
         description={demande?.description}
         saisieRequise={demande?.saisieRequise}
         options={demande?.options}
+        selectMotif={demande?.selectMotif}
+        apercu={demande?.apercu}
         libelleConfirmer={demande?.libelleConfirmer}
         ton={demande?.ton}
         enCours={enCours}
-        onConfirmer={(options) => void confirmer(options)}
+        onConfirmer={(options, motif, commentaire) => void confirmer(options, motif, commentaire)}
         onAnnuler={fermer}
       />
 

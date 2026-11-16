@@ -320,8 +320,13 @@ export function AdminRecherche({
     // non ici : poser un etat depuis le corps de l'effet declenche un rendu de
     // plus a chaque frappe.
     if (terme.length < TERME_MIN) return;
-    void rafraichir(terme);
+    // 250 ms sans frappe avant la requete : une requete par frappe saturait
+    // la route et le reseau sur connexion lente.
+    const minuteur = setTimeout(() => {
+      void rafraichir(terme);
+    }, 250);
     return () => {
+      clearTimeout(minuteur);
       arretEnCours.current?.abort();
     };
   }, [rafraichir, terme]);

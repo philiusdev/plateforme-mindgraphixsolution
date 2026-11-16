@@ -13,6 +13,7 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { configurationPersonnelleSite, type ConfigurationPersonnelle } from "@/lib/comptes-fournisseurs";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { renouvelerIdentifiantsSite } from "@/lib/site-credentials";
+import { lireSiteSuspended } from "@/lib/vercel-suspension";
 
 /**
  * Creation immediate : le provisionneur vient de creer le site et possede donc
@@ -348,6 +349,7 @@ const PAGE_SUSPENDUE = \`<!doctype html>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
     <title>Site temporairement suspendu</title>
     <style>
       :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f7f8fa; color: #17191c; }
@@ -379,6 +381,7 @@ export function ${fonction}(_request: NextRequest) {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store, no-cache, must-revalidate",
       "Retry-After": "3600",
+      "X-Robots-Tag": "noindex, nofollow",
     },
   });
 }
@@ -1063,6 +1066,22 @@ export async function creerProjet(
             body: JSON.stringify({ gitRepository: { type: "github", repo: githubRepository } }),
           },
         );
+      }
+      // Le projet relie doit lui aussi disposer du garde-fou SITE_SUSPENDED :
+      // on le pose uniquement s'il est absent, jamais en ecrasant un vrai true.
+      let siteSuspendedExistant: string | null = null;
+      try {
+        siteSuspendedExistant = await lireSiteSuspended(projetExistant.id, {
+          token: config.vercelToken,
+          teamId: config.vercelTeamId,
+        });
+      } catch {
+        siteSuspendedExistant = null;
+      }
+      if (siteSuspendedExistant === null) {
+        await ecrireVariablesVercel(config, projetExistant.id, [
+          { key: "SITE_SUSPENDED", value: "false", type: "plain", target: targets },
+        ]);
       }
       await ecrireVariablesVercel(config, projetExistant.id, environmentVariables);
     } else {

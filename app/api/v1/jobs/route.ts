@@ -26,7 +26,6 @@ const TYPES_JOB = [
   "email.send",
   "sms.send",
   "webhook.deliver",
-  "notification.push",
   "backup.create",
   "report.generate",
   "workflow.execute",

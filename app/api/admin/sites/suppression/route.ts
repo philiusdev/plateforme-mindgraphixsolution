@@ -6,6 +6,9 @@ import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { jetonsSite } from "@/lib/comptes-fournisseurs";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { siteEstProtege } from "@/lib/site-critical";
+
+export const maxDuration = 300;
 
 const schema = z.object({
   site_id: z.string().uuid(),
@@ -30,8 +33,10 @@ type RessourceSite = {
   id: string;
   name: string;
   archived_at: string | null;
+  tenant_id: string | null;
   github_repository: string | null;
   vercel_project_id: string | null;
+  protected: boolean | null;
 };
 
 type IdentifiantsFournisseur = { token: string; teamId: string | null };
@@ -244,6 +249,216 @@ async function archiverDepotGitHub(
   }
 }
 
+async function lireProjetVercelDetail(
+  projectId: string,
+  token: string,
+  teamId: string | null,
+): Promise<{
+  id: string;
+  name: string | null;
+  framework: string | null;
+  nodeVersion: string | null;
+  paused: boolean | null;
+  ssoProtection: unknown;
+  createdAt: number | null;
+} | null> {
+  const response = await fetch(urlProjetVercel(projectId, teamId), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+  });
+  if (response.status === 404 || response.status === 410) {
+    await response.body?.cancel();
+    return null;
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    if (response.status === 401 || response.status === 403 || response.status === 429) {
+      throw new ErreurSuppressionRessource("Vercel", "projet", response.status);
+    }
+    throw new Error("Le projet Vercel n’a pas pu être vérifié.");
+  }
+  const project = await response.json().catch(() => null) as {
+    id?: unknown;
+    name?: unknown;
+    framework?: unknown;
+    nodeVersion?: unknown;
+    paused?: unknown;
+    ssoProtection?: unknown;
+    createdAt?: unknown;
+  } | null;
+  if (!project || project.id !== projectId) {
+    throw new Error("Le projet Vercel retourné ne correspond pas au site.");
+  }
+  return {
+    id: projectId,
+    name: typeof project.name === "string" ? project.name : null,
+    framework: typeof project.framework === "string" ? project.framework : null,
+    nodeVersion: typeof project.nodeVersion === "string" ? project.nodeVersion : null,
+    paused: typeof project.paused === "boolean" ? project.paused : null,
+    ssoProtection: project.ssoProtection ?? null,
+    createdAt: typeof project.createdAt === "number" ? project.createdAt : null,
+  };
+}
+
+/** Noms et cibles des variables d environnement, jamais les valeurs. */
+async function lireNomsVariablesProjet(
+  projectId: string,
+  token: string,
+  teamId: string | null,
+): Promise<{ key: string; type: string | null; target: unknown }[]> {
+  const url = new URL(`${API_VERCEL}/v10/projects/${encodeURIComponent(projectId)}/env`);
+  if (teamId) url.searchParams.set("teamId", teamId);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    return [];
+  }
+  const payload = await response.json().catch(() => null) as { envs?: { key?: unknown; type?: unknown; target?: unknown }[] } | null;
+  if (!Array.isArray(payload?.envs)) return [];
+  return payload.envs
+    .filter((entree): entree is { key: string } & typeof entree => typeof entree.key === "string")
+    .map((entree) => ({
+      key: entree.key,
+      type: typeof entree.type === "string" ? entree.type : null,
+      target: entree.target ?? null,
+    }));
+}
+
+/**
+ * Refus systematique de toute suppression touchant un projet protege
+ * (plateforme, vitrine, projet marque protected en base, ou reference de la
+ * variable MGS_PROTECTED_PROJECTS). Fail-closed : illisible = refus.
+ */
+async function verifierProtectionAvantSuppression(
+  admin: AdminClient,
+  sites: { id: string; vercel_project_id: string | null; protected?: boolean | null; name?: string }[],
+): Promise<string | null> {
+  for (const site of sites) {
+    if (site.protected === true) {
+      return `Le site « ${site.name ?? site.id} » est marqué protégé en base : suspension et suppression refusées.`;
+    }
+    if (!site.vercel_project_id) continue;
+    const identifiants = await lireIdentifiantsFournisseurSite(site.id, "vercel").catch(() => null);
+    if (!identifiants) {
+      return "La vérification de la protection Vercel est impossible (jeton du site absent) ; rien n’a été modifié.";
+    }
+    let protege: boolean;
+    try {
+      const projet = await lireProjetVercelDetail(site.vercel_project_id, identifiants.token, identifiants.teamId);
+      protege = await siteEstProtege(admin, { protected: null, url: null }, projet?.name ?? null);
+    } catch (error) {
+      const diagnostic = error instanceof ErreurSuppressionRessource
+        ? `Vercel HTTP ${error.status ?? "inconnu"}`
+        : error instanceof Error ? error.message : "erreur Vercel";
+      return `La vérification de la protection du projet est impossible (${diagnostic}) ; rien n’a été modifié.`;
+    }
+    if (protege) {
+      return "Le projet Vercel est protégé (plateforme ou vitrine MindGraphix). Suspension et suppression refusées.";
+    }
+  }
+  return null;
+}
+
+/**
+ * Export prealable a toute suppression definitive. Embarque les lignes du
+ * site et du tenant, la configuration Vercel assainie (framework, node,
+ * paused, ssoProtection), les noms des variables (jamais les valeurs), les
+ * depots relies et des compteurs des donnees liees. Si l'insertion echoue,
+ * l'appelant doit s'arreter : rien n'est supprime sans sauvegarde.
+ */
+async function creerSauvegardeAvantSuppression(
+  admin: AdminClient,
+  sites: { id: string; name: string; tenant_id: string; github_repository: string | null; vercel_project_id: string | null; protected?: boolean | null }[],
+  tenantId: string,
+  auteur: string,
+): Promise<string | null> {
+  try {
+    const fullSites = await admin.from("sites").select("*").in("id", sites.map((site) => site.id));
+    const tenant = await admin.from("tenants").select("*").eq("id", tenantId).maybeSingle();
+    const projets: unknown[] = [];
+    for (const site of sites) {
+      if (!site.vercel_project_id) continue;
+      const identifiants = await lireIdentifiantsFournisseurSite(site.id, "vercel").catch(() => null);
+      if (!identifiants) {
+        projets.push({ project_id: site.vercel_project_id, erreur_jeton: true });
+        continue;
+      }
+      const [projet, variables] = await Promise.all([
+        lireProjetVercelDetail(site.vercel_project_id, identifiants.token, identifiants.teamId).catch(() => null),
+        lireNomsVariablesProjet(site.vercel_project_id, identifiants.token, identifiants.teamId).catch(() => []),
+      ]);
+      projets.push({ project_id: site.vercel_project_id, projet, variables });
+    }
+    const credentials = await admin
+      .from("site_credentials")
+      .select("key_id,created_at,revoked_at")
+      .in("site_id", sites.map((site) => site.id));
+
+    const compteurs: Record<string, number | null> = {};
+    const tables: [string, "site_id" | "tenant_id", string][] = [
+      ["tickets", "site_id", sites[0]?.id ?? ""],
+      ["leads", "site_id", sites[0]?.id ?? ""],
+      ["customer_activity", "site_id", sites[0]?.id ?? ""],
+      ["factures", "site_id", sites[0]?.id ?? ""],
+      ["agency_requests", "tenant_id", tenantId],
+      ["agency_quotes", "tenant_id", tenantId],
+      ["agency_invoices", "tenant_id", tenantId],
+    ];
+    for (const [table, colonne, valeur] of tables) {
+      if (!valeur) { compteurs[table] = null; continue; }
+      try {
+        const { count } = await admin.from(table).select("id", { count: "exact", head: true }).eq(colonne, valeur);
+        compteurs[table] = count ?? 0;
+      } catch {
+        compteurs[table] = null; // table absente ou illisible : on journalise, on ne bloque pas la suppression
+      }
+    }
+
+    const charge = {
+      sites: fullSites.data ?? sites,
+      tenant: tenant.data ?? null,
+      projets_vercel: projets,
+      depots_github: sites.map((site) => site.github_repository).filter(Boolean),
+      credentials_cles: credentials.data ?? [],
+      compteurs,
+      exporte_le: new Date().toISOString(),
+    };
+    let payload = JSON.stringify(charge);
+    if (payload.length > 4_000_000) {
+      charge.compteurs = {};
+      charge.credentials_cles = [];
+      payload = JSON.stringify({ ...charge, tronque: true });
+    }
+    const { data, error } = await admin
+      .from("site_deletion_backups")
+      .insert({
+        site_id: sites[0]?.id ?? tenantId,
+        site_name: sites[0]?.name ?? tenant.data?.name ?? "espace",
+        tenant_id: tenantId,
+        payload: charge,
+        created_by: auteur,
+      })
+      .select("id")
+      .single();
+    if (error || !data) {
+      console.error("[mgs-admin-suppression] Sauvegarde prealable impossible.", error?.message);
+      return null;
+    }
+    return String((data as { id: string }).id);
+  } catch (error) {
+    console.error(
+      "[mgs-admin-suppression] Sauvegarde prealable impossible.",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
+
 async function supprimerProjetVercel(
   projectId: string,
   token: string,
@@ -259,6 +474,23 @@ async function supprimerProjetVercel(
   if (!response.ok && response.status !== 404 && response.status !== 410) {
     throw new ErreurSuppressionRessource("Vercel", "projet", response.status);
   }
+  // Verification : le projet doit renvoyer 404/410 apres suppression. Un
+  // projet encore present apres DELETE est un echec, pas un succes : on
+  // arrete ici pour ne pas effacer la base en croyant le projet parti.
+  for (let essai = 0; essai < 4; essai += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    const relance = await fetch(urlProjetVercel(projectId, teamId), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+    });
+    if (relance.status === 404 || relance.status === 410) {
+      await relance.body?.cancel();
+      return;
+    }
+    await relance.body?.cancel();
+  }
+  throw new ErreurSuppressionRessource("Vercel", "projet", 409);
 }
 
 async function lireDeploiementsVercel(
@@ -403,7 +635,7 @@ export async function POST(request: Request) {
   const admin = getAdminClient();
   const { data: cible, error: erreurCible } = await admin
     .from("sites")
-    .select("id,tenant_id,name,archived_at,github_repository,vercel_project_id,tenant:tenants!inner(id,name,slug)")
+    .select("id,tenant_id,name,archived_at,github_repository,vercel_project_id,protected,tenant:tenants!inner(id,name,slug)")
     .eq("id", corps.data.site_id)
     .maybeSingle();
   if (erreurCible) {
@@ -434,6 +666,39 @@ export async function POST(request: Request) {
     if (typeof cible.name !== "string" || corps.data.confirmation !== cible.name) {
       return reponseErreur("Le nom du site ne correspond pas.", 400);
     }
+
+    // Protection des projets critiques, puis sauvegarde prealable complete.
+    // Aucune de ces deux etapes ne reussit = rien n'est supprime.
+    let motifProtection: string | null = null;
+    try {
+      motifProtection = await verifierProtectionAvantSuppression(admin, [{
+        id: cible.id,
+        name: cible.name,
+        vercel_project_id: cible.vercel_project_id,
+        protected: (cible as { protected?: boolean | null }).protected ?? null,
+      }]);
+    } catch (error) {
+      console.error("[mgs-admin-suppression] Vérification de protection impossible.", error);
+      return reponseErreur("La vérification de la protection du projet est impossible ; rien n’a été modifié.", 503);
+    }
+    if (motifProtection) return reponseErreur(motifProtection, 409);
+    const sauvegardeIdSite = await creerSauvegardeAvantSuppression(admin, [{
+      id: cible.id,
+      name: cible.name,
+      tenant_id: cible.tenant_id,
+      github_repository: cible.github_repository,
+      vercel_project_id: cible.vercel_project_id,
+      protected: (cible as { protected?: boolean | null }).protected ?? null,
+    }], cible.tenant_id, authorization.email);
+    if (!sauvegardeIdSite) {
+      return reponseErreur("La sauvegarde préalable a échoué ; rien n’a été supprimé.", 503);
+    }
+    await journaliserAction(admin, authorization.email, {
+      action: "site_suppression_sauvegarde",
+      cible: "sites",
+      cible_id: cible.id,
+      detail: { backup_id: sauvegardeIdSite, tenant_id: cible.tenant_id },
+    });
 
     const etapes: EtapeSuppression[] = [
       { id: "verification", libelle: "Vérification des ressources", statut: "en_cours" },
@@ -711,6 +976,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
+      sauvegarde_id: sauvegardeIdSite,
       site_supprime: supprimerDonnees,
       donnees_plateforme_conservees: !supprimerDonnees,
       depot_github_action: depotPartage ? "conserve_partage" : actionDepotGithub,
@@ -733,7 +999,7 @@ export async function POST(request: Request) {
 
   const { data: ressourcesBrutes, error: erreurRessources, count } = await admin
     .from("sites")
-    .select("id,name,archived_at,github_repository,vercel_project_id", { count: "exact" })
+    .select("id,name,tenant_id,archived_at,github_repository,vercel_project_id,protected", { count: "exact" })
     .eq("tenant_id", cible.tenant_id)
     .order("id", { ascending: true })
     .limit(MAX_SITES_CLIENT);
@@ -752,6 +1018,48 @@ export async function POST(request: Request) {
       409,
     );
   }
+
+  // Protection des projets critiques, puis sauvegarde prealable complete de
+  // l'espace et de tous ses sites. Aucune des deux etapes ne reussit = rien
+  // n'est supprime.
+  let motifProtectionEspace: string | null = null;
+  try {
+    motifProtectionEspace = await verifierProtectionAvantSuppression(
+      admin,
+      sites.map((site) => ({
+        id: site.id,
+        name: site.name,
+        vercel_project_id: site.vercel_project_id,
+        protected: site.protected ?? null,
+      })),
+    );
+  } catch (error) {
+    console.error("[mgs-admin-suppression] Vérification de protection impossible.", error);
+    return reponseErreur("La vérification de la protection des projets est impossible ; rien n’a été modifié.", 503);
+  }
+  if (motifProtectionEspace) return reponseErreur(motifProtectionEspace, 409);
+  const sauvegardeIdEspace = await creerSauvegardeAvantSuppression(
+    admin,
+    sites.map((site) => ({
+      id: site.id,
+      name: site.name,
+      tenant_id: cible.tenant_id as string,
+      github_repository: site.github_repository,
+      vercel_project_id: site.vercel_project_id,
+      protected: site.protected ?? null,
+    })),
+    cible.tenant_id,
+    authorization.email,
+  );
+  if (!sauvegardeIdEspace) {
+    return reponseErreur("La sauvegarde préalable a échoué ; rien n’a été supprimé.", 503);
+  }
+  await journaliserAction(admin, authorization.email, {
+    action: "site_suppression_sauvegarde",
+    cible: "tenants",
+    cible_id: cible.tenant_id,
+    detail: { backup_id: sauvegardeIdEspace, tenant_id: cible.tenant_id, sites: sites.length },
+  });
 
   const depotsUniques = new Map<string, {
     site_id: string;
@@ -948,6 +1256,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
+    sauvegarde_id: sauvegardeIdEspace,
     sites_supprimes: sites.length,
     depots_github_supprimes: depotsExistants.length,
     projets_vercel_supprimes: projetsExistants.length,
