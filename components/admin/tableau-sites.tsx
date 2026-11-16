@@ -12,6 +12,13 @@ import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 
 import styles from "./panneau-sites.module.css";
 import { badgeExpirationDomaine, displayDate, displayDateSeule, etatSiteBadge, Horodatage } from "./affichage";
+import {
+  inventaireSuspension,
+  LIBELLE_APERCU_SUSPENSION,
+  LIBELLE_COMMENTAIRE_SUSPENSION,
+  LIBELLE_MOTIF_SUSPENSION,
+  MOTIFS_SUSPENSION,
+} from "./suspension";
 import { exporterListeCsv } from "./export-csv";
 import {
   bornerRecherche,
@@ -88,7 +95,7 @@ export type PropsPanneauSites = {
   onTypeSite: (site: Site, type: Site["site_type"]) => void;
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
-  onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
   onSupprimerSite: (site: Site, confirmation: string, options?: OptionsSuppressionSite) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
   onStatutEspace: (espace: Tenant, statut: string) => void;
@@ -452,11 +459,11 @@ export function PanneauSites({
     }
   }
 
-  async function changerArchivage(site: Site, action: "archiver" | "restaurer") {
+  async function changerArchivage(site: Site, action: "archiver" | "restaurer", motif?: string, commentaire?: string) {
     if (actionEnCours) return;
     setActionEnCours(site.id);
     try {
-      if (await onChangerArchive(site, action)) {
+      if (await onChangerArchive(site, action, motif, commentaire)) {
         setMenuOuvertId(null);
         setIdentifiantsRenouveles(null);
         setProjetCree(null);
@@ -469,22 +476,39 @@ export function PanneauSites({
   function confirmerArchivage(site: Site) {
     const action = site.archived_at ? "restaurer" : "archiver";
     const urlPubliqueSansProjet = Boolean(site.url && !site.deploiement?.vercel_project_id);
-    confirmer({
-      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Réactiver « ${site.name} » ?`,
-      description:
-        action === "archiver"
-          ? urlPubliqueSansProjet
+    if (action === "archiver") {
+      // L'inventaire s'affiche avant confirmation : l'agent voit les URL
+      // qui seront bloquees, puis verifiees par requete HTTP reelle.
+      void (async () => {
+        const inventaire = await inventaireSuspension(site.id);
+        confirmer({
+          titre: `Archiver « ${site.name} » ?`,
+          description: urlPubliqueSansProjet
             ? "Ce site a une adresse publique sans projet Vercel relié. La demande sera refusée : reliez son projet avant de suspendre son accès public."
             : site.deploiement?.vercel_project_id
-              ? "La protection Vercel sera appliquée et relue pour le projet, et ses appels aux API de la plateforme seront refusés. Vérifiez ensuite l’URL publique dans une fenêtre privée : la console confirme le réglage Vercel, pas le résultat HTTP du domaine. Le dépôt, le projet et les données restent conservés."
-              : "Le site sera archivé et ses appels à la plateforme seront refusés. Aucun projet ou URL publique n’est relié. Son historique et ses données restent conservés."
-          : site.public_access_disabled
-            ? "Le site sortira des archives et la protection Vercel précédente sera rétablie. Vérifiez ensuite l’URL publique dans une fenêtre privée. Le dépôt, le projet et les données sont conservés."
-            : site.url || site.deploiement?.vercel_project_id
-              ? "Cette ancienne archive n’a pas enregistré de protection Vercel. L’accès à la plateforme sera rétabli ; vérifiez l’URL publique après réactivation."
-              : "Le site sortira des archives. Ses ressources et son historique sont conservés.",
-      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Réactiver le site",
-      action: () => changerArchivage(site, action),
+              ? "La protection Vercel sera appliquée et relue pour le projet ; ses appels aux API de la plateforme seront refusés ; la variable SITE_SUSPENDED prendra le relais si une URL résiste. Chaque URL listée sera ensuite vérifiée par requête HTTP réelle. Le dépôt, le projet et les données restent conservés."
+              : "Le site sera archivé et ses appels à la plateforme seront refusés. Aucun projet ou URL publique n’est relié. Son historique et ses données restent conservés.",
+          libelleConfirmer: "Archiver le site",
+          selectMotif: {
+            libelle: LIBELLE_MOTIF_SUSPENSION,
+            libelleCommentaire: LIBELLE_COMMENTAIRE_SUSPENSION,
+            options: [...MOTIFS_SUSPENSION],
+          },
+          apercu: { libelle: LIBELLE_APERCU_SUSPENSION, lignes: inventaire.lignes, enChargement: false },
+          action: (_options, motif, commentaire) => changerArchivage(site, "archiver", motif, commentaire),
+        });
+      })();
+      return;
+    }
+    confirmer({
+      titre: `Réactiver « ${site.name} » ?`,
+      description: site.public_access_disabled
+        ? "Le site sortira des archives et la protection Vercel précédente sera rétablie. L’URL publique sera vérifiée par requête HTTP réelle. Le dépôt, le projet et les données sont conservés."
+        : site.url || site.deploiement?.vercel_project_id
+          ? "Cette ancienne archive n’a pas enregistré de protection Vercel. L’accès à la plateforme sera rétabli ; vérifiez l’URL publique après réactivation."
+          : "Le site sortira des archives. Ses ressources et son historique sont conservés.",
+      libelleConfirmer: "Réactiver le site",
+      action: () => changerArchivage(site, "restaurer"),
     });
   }
 

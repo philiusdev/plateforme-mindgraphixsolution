@@ -35,11 +35,11 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run migrations:verifier
-      - run: npm run test:admin
-      - run: npm run test:source-safety
-      - run: npm run test:jobs
-      - run: npm run test:site-multi-file-commit
-      - run: npm run test:site-runner
+      # Suite complete : tests/ + services/ (multi-file-commit, site-runner,
+      # site-code-agent). Une seule etape pour couvrir tout le depot.
+      - run: node --experimental-strip-types --test "tests/*.test.mjs" "services/*.test.mjs" "services/site-runner/*.test.mjs"
+      # Seul test:* hors de la suite ci-dessus (invocation sans --experimental-strip-types).
+      - run: npm run test:supabase-backup
       - run: >-
           deno check --no-npm --frozen
           supabase/functions/auth-send-email/smtp.ts

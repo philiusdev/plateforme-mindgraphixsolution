@@ -42,11 +42,14 @@ test("archiver puis restaurer conserve une transition reversible et idempotente"
   );
 });
 
-test("une mise à jour de base échouée distingue le rétablissement Vercel réussi de son échec", () => {
-  assert.match(
-    routeArchive,
-    /if \(projectId && token && \(protectionVercelModifiee \|\| pauseVercelModifiee\)\)[\s\S]{0,500}retablirProtectionApresEchec/,
-  );
+test("une base en echec conserve les blocages Vercel et enregistre la suspension partielle", () => {
+  // Contrat "suspension_partielle" : on ne defait jamais les blocages appliques
+  // sans demande explicite, l'operation reste reprenable, le journal garde la trace.
+  assert.match(routeArchive, /journaliserEtape\(admin, operation\.id, "base", "failed"/);
+  assert.match(routeArchive, /terminerOperation\(admin, operation\.id, "failed", \{ verification \}\)/);
+  assert.match(routeArchive, /Rien n’a été défait côté Vercel/);
+  assert.match(routeArchive, /site_archive_echec/);
+  assert.doesNotMatch(routeArchive, /retablirProtectionApresEchec\(projectId, token, pauseAvant\)/);
 });
 
 test("un site archive ne peut pas s'authentifier et un site restaure le peut", () => {
@@ -66,7 +69,8 @@ test("l'ecriture exige un site rattache au tenant joint et la permission sites.m
   assert.match(routeArchive, /if \(site\.url && !projectId\)[\s\S]{0,250}status: 409/);
   assert.match(routeArchive, /reglerPauseVercel\(projectId, token, true\)/);
   assert.match(routeArchive, /reglerPauseVercel\(projectId, token, false\)/);
-  assert.match(routeArchive, /verifierUrlPubliqueSuspendue\(site\.url\)/);
+  assert.match(routeArchive, /verifierUrlsPubliquesBloquees\(/);
+  assert.match(routeArchive, /prendreEmpreintes\(/);
   assert.match(routeArchive, /verifierUrlPubliqueAccessible\(site\.url\)/);
   assert.match(routeArchive, /archive_suspension_reason/);
   assert.doesNotMatch(routeArchive, /\.delete\(/);
@@ -219,7 +223,7 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   assert.match(routeAdmin, /filtres\.archive === "actifs"[\s\S]{0,180}\.is\("archived_at", null\)[\s\S]{0,100}\.not\("archived_at", "is", null\)/);
   assert.match(dashboard, /else if \(liste === "sites"\) \{\s*\/\/ Un filtre peut être changé pendant la première lecture des sites\.[\s\S]{0,180}sections\.add\("sites"\)/);
   assert.match(panneauSites, /Rechercher un site/);
-  assert.match(panneauSites, /onChangerArchive\(site, action\)/);
+  assert.match(panneauSites, /onChangerArchive\(site, action, motif, commentaire\)/);
   assert.match(panneauSites, /Réactiver le site/);
   assert.match(panneauSites, /site\.archived_at && peutModifierSites/);
   assert.match(panneauSites, /Protection Vercel enregistrée · URL à vérifier/);
@@ -249,12 +253,12 @@ test("réessayer Archives relit les sites et expose un diagnostic de rendu", () 
 test("une restauration sans état de pause sauvegardé ne met pas le projet en pause", () => {
   assert.match(
     routeArchive,
-    /if \(pauseStateSauvegarde\) \{\s*try \{\s*await reglerPauseVercel\(projectId, token, true\)/,
+    /if \(site\.archive_vercel_pause_state_saved\) \{\s*try \{\s*await reglerPauseVercel\(projectId, token, true\)/,
   );
 });
 
 test("la vérification publique confirmée est conservée et affichée séparément de la protection", () => {
-  assert.match(routeArchive, /archive_public_access_verified: Boolean\(site\.url\)/);
+  assert.match(routeArchive, /archive_public_access_verified: toutesBloquees/);
   assert.match(routeAdmin, /public_access_verified: Boolean\(site\.archived_at && site\.archive_public_access_verified\)/);
   assert.match(affichage, /site\.public_access_verified\) return <Badge ton="orange">Suspendu · public bloqué vérifié/);
 });

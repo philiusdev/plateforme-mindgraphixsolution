@@ -93,7 +93,13 @@ async function requeterUrlPublique(url: URL): Promise<ReponsePublique> {
   });
 }
 
-function redirectionVersProtectionVercel(location: string | null, base: URL): boolean {
+/**
+ * Vrai si une redirection 3xx mene a la protection Vercel (sso-api). Une
+ * reponse de ce type prouve que le site est toujours protege, pas qu'il
+ * sert a nouveau. Exportee pour les routes qui sondent les sites suspendus :
+ * une seule definition de cette regle.
+ */
+export function redirectionVersProtectionVercel(location: string | null, base: URL): boolean {
   if (!location) return false;
   try {
     const url = new URL(location, base);
@@ -184,4 +190,202 @@ export async function verifierUrlPubliqueAccessible(value: string): Promise<Resu
           : "L’URL publique n’a pas pu être vérifiée.",
     };
   }
+}
+
+/* ======================================================================== *
+ *  Inventaire et verification par URL (Phase suspension MGS)
+ * ======================================================================== */
+
+import { createHash } from "node:crypto";
+
+const CORPS_MAX_OCTETS = 256 * 1024;
+const REESSAI_INTERVALLE_MS = 5_000;
+const REESSAI_DEADLINE_MS = 90_000;
+
+export type EmpreinteReference = { hash: string; titre: string | null };
+
+export type ResultatUrlBloquee = {
+  url: string;
+  source: string;
+  code: number | null;
+  /** "oui" = bloquee, "non" = encore joignable, "deja_hs" = injoignable avant suspension. */
+  bloquee: "oui" | "non" | "deja_hs";
+  methode: string;
+  verifie_a: string;
+};
+
+type ReponseAvecCorps = { status: number; location: string | null; corps: string | null };
+
+/** Lecture bornee a 256 Kio ; le corps n'est conserve que pour les 2xx (empreinte). */
+async function requeterUrlPubliqueAvecCorps(url: URL): Promise<ReponseAvecCorps> {
+  validerUrlPublique(url);
+  const adresse = await resoudreIpv4Publique(url.hostname);
+  const client = url.protocol === "https:" ? requestHttps : requestHttp;
+  return new Promise((resolve, reject) => {
+    const requete = client(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || undefined,
+        path: `${url.pathname}${url.search}`,
+        method: "GET",
+        headers: { "Cache-Control": "no-cache, no-store", Pragma: "no-cache" },
+        lookup: (_hostname, options, callback) => {
+          if (options?.all) callback(null, [{ address: adresse, family: 4 }]);
+          else callback(null, adresse, 4);
+        },
+        timeout: DELAI_VERIFICATION_MS,
+      },
+      (reponse) => {
+        const status = reponse.statusCode ?? 0;
+        const location = typeof reponse.headers.location === "string" ? reponse.headers.location : null;
+        const est2xx = status >= 200 && status < 300;
+        if (!est2xx) {
+          reponse.destroy();
+          resolve({ status, location, corps: null });
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let total = 0;
+        const vider = () => resolve({ status, location, corps: Buffer.concat(chunks).toString("utf8") });
+        reponse.on("data", (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > CORPS_MAX_OCTETS) {
+            reponse.destroy();
+            vider();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        reponse.once("end", vider);
+        reponse.once("error", vider);
+      },
+    );
+    requete.once("timeout", () => requete.destroy(new Error("TimeoutError")));
+    requete.once("error", reject);
+    requete.end();
+  });
+}
+
+function extraireTitre(html: string | null): string | null {
+  if (!html) return null;
+  const match = /<title[^>]*>([^<]{0,300})<\/title>/i.exec(html);
+  return match ? match[1].trim().toLowerCase() : null;
+}
+
+export function empreinteCorps(corps: string): string {
+  return createHash("sha256").update(corps).digest("hex");
+}
+
+/** Mesure de reference avant toute modification : empreinte + titre par URL. */
+export async function prendreEmpreintes(
+  urls: string[],
+): Promise<Map<string, EmpreinteReference | null>> {
+  const references = new Map<string, EmpreinteReference | null>();
+  const concurrence = 4;
+  let index = 0;
+  async function ouvrier() {
+    while (index < urls.length) {
+      const url = urls[index];
+      index += 1;
+      let empreinte: EmpreinteReference | null = null;
+      try {
+        const reponse = await requeterUrlPubliqueAvecCorps(new URL(url));
+        if (reponse.corps !== null) {
+          empreinte = { hash: empreinteCorps(reponse.corps), titre: extraireTitre(reponse.corps) };
+        }
+      } catch {
+        empreinte = null;
+      }
+      references.set(url, empreinte);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrence, urls.length) }, ouvrier));
+  return references;
+}
+
+function bloqueSelonReference(
+  reponse: ReponseAvecCorps,
+  reference: EmpreinteReference | null | undefined,
+  probe: URL,
+): boolean {
+  if (reponse.status >= 300 && reponse.status < 400) {
+    return redirectionVersProtectionVercel(reponse.location, probe);
+  }
+  if (reponse.status < 200 || reponse.status >= 300) return true;
+  // 2xx : le site est encore visible si le contenu n'a pas change. Sans
+  // reference exploitable (site deja hors ligne), on ne peut pas conclure.
+  if (reference && reponse.corps !== null) {
+    if (empreinteCorps(reponse.corps) !== reference.hash) return true;
+  }
+  return false;
+}
+
+/**
+ * Verifie que chaque URL de l'inventaire est bloquee. Relance toutes les 5
+ * secondes pendant au plus 90 secondes (propagation) avant de conclure.
+ * Une URL deja hors ligne AVANT la suspension (empreinte nulle) est comptee
+ * comme bloquee avec la mention "deja_hs", sans faire echouer l'operation.
+ */
+export async function verifierUrlsPubliquesBloquees(
+  urls: { url: string; source: string }[],
+  references: Map<string, EmpreinteReference | null>,
+): Promise<{ toutesBloquees: boolean; resultats: ResultatUrlBloquee[] }> {
+  let resultats = await sonderToutes(urls, references);
+  const deadline = Date.now() + REESSAI_DEADLINE_MS;
+  while (Date.now() < deadline && resultats.some((resultat) => resultat.bloquee === "non")) {
+    await new Promise((resolve) => setTimeout(resolve, REESSAI_INTERVALLE_MS));
+    resultats = await sonderToutes(urls, references);
+  }
+  return {
+    toutesBloquees: resultats.every((resultat) => resultat.bloquee !== "non"),
+    resultats,
+  };
+}
+
+async function sonderToutes(
+  cibles: { url: string; source: string }[],
+  empreintes: Map<string, EmpreinteReference | null>,
+): Promise<ResultatUrlBloquee[]> {
+  const sortie: ResultatUrlBloquee[] = new Array(cibles.length);
+  const concurrence = 4;
+  let index = 0;
+  async function ouvrier() {
+    while (index < cibles.length) {
+      const cible = cibles[index];
+      index += 1;
+      const position = index - 1;
+      const verifieA = new Date().toISOString();
+      const reference = empreintes.get(cible.url);
+      try {
+        const probe = new URL(cible.url);
+        const reponse = await requeterUrlPubliqueAvecCorps(probe);
+        const bloque = bloqueSelonReference(reponse, reference, probe);
+        const dejaHorsLigne = bloque && reference === null;
+        sortie[position] = {
+          url: cible.url,
+          source: cible.source,
+          code: reponse.status,
+          bloquee: bloque ? (dejaHorsLigne ? "deja_hs" : "oui") : "non",
+          methode: bloque
+            ? dejaHorsLigne
+              ? "injoignable avant suspension"
+              : "blocage confirme par requete HTTP"
+            : "reponse 2xx avec le contenu du site",
+          verifie_a: verifieA,
+        };
+      } catch {
+        sortie[position] = {
+          url: cible.url,
+          source: cible.source,
+          code: null,
+          bloquee: "deja_hs",
+          methode: "injoignable (DNS, timeout ou TLS)",
+          verifie_a: verifieA,
+        };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrence, cibles.length) }, ouvrier));
+  return sortie;
 }

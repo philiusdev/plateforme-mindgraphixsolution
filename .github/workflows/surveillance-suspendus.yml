@@ -1,0 +1,39 @@
+name: Surveillance des sites suspendus
+
+# Les sites suspendus ne sont plus sondes par /api/health : cette tache
+# planifiee les re-sonde toutes les 30 minutes et echoue si la reponse n'est
+# pas 2xx. Lecture seule + appel API authentifie : le workflow n'ecrit
+# rien, ne pousse rien et ne passe aucun secret aux pull requests (il ne
+# tourne que sur master).
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  surveillance:
+    name: Sonder les sites suspendus
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Appeler /api/internal/site-suspendus
+        run: |
+          set -euo pipefail
+
+          CODE=$(curl -sS -o "$RUNNER_TEMP/site-suspendus.json" -w '%{http_code}' \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ vars.MGS_PLATFORM_URL || 'https://plateforme-mindgraphixsolution.vercel.app' }}/api/internal/site-suspendus")
+
+          if [ "$CODE" -lt 200 ] || [ "$CODE" -ge 300 ]; then
+            echo "::error::La surveillance des sites suspendus a repondu HTTP $CODE."
+            cat "$RUNNER_TEMP/site-suspendus.json"
+            exit 1
+          fi
+          printf 'sites_verifies/redevenus_joignables/archives : '
+          cat "$RUNNER_TEMP/site-suspendus.json"
+          echo

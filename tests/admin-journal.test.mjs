@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { masquerValeurAudit } from "../lib/admin-journal.ts";
+
 const route = readFileSync(
   new URL("../app/api/admin/journal/route.ts", import.meta.url),
+  "utf8",
+);
+const sourceJournal = readFileSync(
+  new URL("../lib/admin-journal.ts", import.meta.url),
   "utf8",
 );
 const journal = readFileSync(
@@ -36,6 +42,39 @@ test("l’export contient les horodatages exacts et les états expurgés", () =>
   assert.match(route, /avant: masquerValeursAudit\(entree\.avant\)/);
   assert.match(route, /apres: masquerValeursAudit\(entree\.apres\)/);
   assert.match(route, /detail: masquerValeursAudit\(entree\.detail\)/);
+});
+
+test("le chemin d'ecriture masque avant la persistance", () => {
+  // Masquage effectif sur ce qui part dans la RPC : cles sensibles a tous
+  // les niveaux, paires { name, value }, et refus de persister une chaine nue.
+  assert.deepEqual(
+    masquerValeurAudit({ password: "clair", nested: { access_token: "clair", garde: "visible" } }),
+    { password: "[valeur masquée]", nested: { access_token: "[valeur masquée]", garde: "visible" } },
+  );
+  assert.deepEqual(
+    masquerValeurAudit({ variables: [{ name: "SUPABASE_SERVICE_ROLE_KEY", value: "clair" }] }),
+    { variables: [{ name: "SUPABASE_SERVICE_ROLE_KEY", value: "[valeur masquée]" }] },
+  );
+  assert.equal(masquerValeurAudit("Bearer jeton-nu"), "[valeur non masquable]");
+  assert.equal(masquerValeurAudit(1234), 1234);
+  assert.equal(masquerValeurAudit(false), false);
+  assert.equal(masquerValeurAudit(null), null);
+  assert.equal(masquerValeurAudit(undefined), null);
+
+  // Et la source l'applique bien a la construction des parametres RPC,
+  // donc avant l'ecriture en base — jamais apres.
+  assert.match(sourceJournal, /import \{ masquerValeursAudit \} from "\.\/admin-audit-redaction\.ts"/);
+  assert.match(sourceJournal, /const \{ error \} = await supabase\.rpc\("journaliser_action", \{/);
+  assert.match(sourceJournal, /p_avant: masquerValeurAudit\(entree\.avant\)/);
+  assert.match(sourceJournal, /p_apres: masquerValeurAudit\(entree\.apres\)/);
+  assert.match(sourceJournal, /p_detail: masquerValeurAudit\(entree\.detail\)/);
+  assert.doesNotMatch(sourceJournal, /p_avant: entree\.avant \?\? null/);
+  assert.doesNotMatch(sourceJournal, /p_apres: entree\.apres \?\? null/);
+  assert.doesNotMatch(sourceJournal, /p_detail: entree\.detail \?\? null/);
+  const rpc = sourceJournal.indexOf('supabase.rpc("journaliser_action"');
+  for (const parametre of ["p_avant: masquerValeurAudit", "p_apres: masquerValeurAudit", "p_detail: masquerValeurAudit"]) {
+    assert.ok(sourceJournal.indexOf(parametre) > rpc, `${parametre} doit faire partie de l'appel RPC`);
+  }
 });
 
 test("les événements ciblant un site résolvent et affichent son nom", () => {
