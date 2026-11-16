@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration attendue du depot : 202611160004
+ * Derniere migration attendue du depot : 202611160005
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611160004";
+const DERNIERE_MIGRATION_ATTENDUE = "202611160005";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -119,6 +119,14 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611160004";
  * panne silencieuse — la rotation repond 503 et la console n'affiche plus
  * rien.
  *   api_keys
+ *
+ * Vitrine, brouillon et versions (202611160005). `agency_site_content_versions`
+ * est ecrite a chaque publication et lue par GET .../vitrine/historique pour
+ * restaurer une version : absente, la promesse « chaque publication laisse une
+ * version restaurable » devient fausse sans que la publication elle-meme ne
+ * le signale. Le brouillon, lui, vit dans des colonnes de l'unique ligne de
+ * `agency_site_content` deja surveillee.
+ *   agency_site_content_versions
  */
 const TABLE_SANTE = [
   "tenants",
@@ -155,6 +163,7 @@ const TABLE_SANTE = [
   "customer_activity",
   "vercel_deployment_events",
   "api_keys",
+  "agency_site_content_versions",
 ] as const;
 
 /**
