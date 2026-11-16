@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { verifierOrigineMutation, reponseOrigineRefusee } from "@/lib/admin-origines";
+import { verifierTotpConnexion, type ClientAdminTotp } from "@/lib/admin-totp-connexion";
 import {
   consommerLimiteConnexion,
   empreinteIpRequete,
@@ -32,6 +33,8 @@ import { getAdminClient } from "@/lib/supabase-admin";
 const schema = z.object({
   phrase: z.string().max(512).optional(),
   confirmation: z.string().max(512).optional(),
+  // Second facteur TOTP, exige seulement si la 2FA du compte est verifiee.
+  totp_code: z.string().trim().max(16).optional(),
 });
 
 function erreur(message: string, status: number, code?: string) {
@@ -52,6 +55,74 @@ function reponseSucces(email: string) {
   });
   reponse.cookies.set(NOM_COOKIE_ACTIVITE, activite, optionsCookieActivite());
   return reponse;
+}
+
+/**
+ * Decide si la session peut etre activee au regard du second facteur.
+ *
+ * Un compte sans 2FA active franchit cette etape sans rien changer. Un compte
+ * avec 2FA verifiee recoit `{ requires_totp: true, pending_totp: <email> }` au
+ * premier appel : aucun cookie d'activite n'est pose et la session reste
+ * « en attente de 2FA ». L'appel suivant doit renvoyer le code personnel ET
+ * `totp_code` pour franchir la porte. Un code faux est journalise et refuse.
+ *
+ * Retourne `{ activation: true }` quand la porte est franchie ; l'appelant
+ * pose alors le cookie d'activite et journalise la connexion.
+ */
+async function finaliserAvecTotp(
+  admin: ReturnType<typeof getAdminClient>,
+  email: string,
+  totpCode?: string,
+): Promise<{ activation: true } | { activation: false; response: NextResponse }> {
+  const etat = await verifierTotpConnexion(admin as unknown as ClientAdminTotp, email, totpCode ?? null);
+
+  if (etat.statut === "indisponible") {
+    return {
+      activation: false,
+      response: erreur("La double authentification est temporairement indisponible.", 503, "TOTP_INDISPONIBLE"),
+    };
+  }
+  if (etat.statut === "schema_absent") {
+    // La table ne peut pas contenir de 2FA si elle n'existe pas : pass-through.
+    console.error("[mgs-admin-login-security] admin_authenticators absente : second facteur ignore.");
+    return { activation: true };
+  }
+  if (etat.statut === "sans_code") {
+    // « En attente de 2FA » : aucun cookie d'activite n'est pose ailleurs.
+    return {
+      activation: false,
+      response: NextResponse.json(
+        { requires_totp: true, pending_totp: email },
+        { status: 200, headers: { "cache-control": "no-store, private" } },
+      ),
+    };
+  }
+  if (etat.statut === "code_invalide") {
+    await journaliserAction(admin, email, {
+      action: "totp_verification_login_echec",
+      cible: "admin_authenticators",
+      cible_id: email,
+      avant: null,
+      apres: null,
+      detail: { etape: "connexion" },
+    });
+    return {
+      activation: false,
+      response: erreur("Code de double authentification incorrect.", 403, "TOTP_CODE_INCORRECT"),
+    };
+  }
+  if (etat.statut === "code_valide") {
+    await journaliserAction(admin, email, {
+      action: "totp_verification_login_succes",
+      cible: "admin_authenticators",
+      cible_id: email,
+      avant: null,
+      apres: null,
+      detail: { etape: "connexion" },
+    });
+  }
+  // "non_requis" et "code_valide" : la porte est franche.
+  return { activation: true };
 }
 
 async function journaliserConnexion(
@@ -191,6 +262,8 @@ export async function POST(request: Request) {
       apres: { code_securite_configure: true },
       detail: { origine: "premiere_connexion" },
     });
+    const etape = await finaliserAvecTotp(admin, email, corps.data.totp_code);
+    if (!etape.activation) return etape.response;
     await reinitialiserLimiteConnexion("verification", email);
     const reponse = reponseSucces(email);
     if (reponse.ok) await journaliserConnexion(admin, email, request);
@@ -260,6 +333,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const etape = await finaliserAvecTotp(admin, email, corps.data.totp_code);
+  if (!etape.activation) return etape.response;
   await reinitialiserLimiteConnexion("verification", email);
   const reponse = reponseSucces(email);
   if (reponse.ok) await journaliserConnexion(admin, email, request);

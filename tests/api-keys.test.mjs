@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  AGE_AVERTISSEMENT_CLE_API_JOURS,
+  AGE_CONSEILLEE_ROTATION_CLE_API_JOURS,
+  evaluerAncienneteCleApi,
   genererCleApi,
   hacherCleApi,
   listerClesApi,
@@ -15,6 +18,10 @@ import {
 
 const migrationSql = readFileSync(
   new URL("../supabase/migrations/202611160003_api_keys.sql", import.meta.url),
+  "utf8",
+);
+const migrationSuiviUsageSql = readFileSync(
+  new URL("../supabase/migrations/202611160004_api_keys_last_used_et_rotation.sql", import.meta.url),
   "utf8",
 );
 
@@ -118,6 +125,19 @@ function creerFauxClient({ siteExistant = true, nomSite = "Boutique Test" } = {}
     if (nom === "rotater_cle_api_site") {
       return Promise.resolve(imiterRotation(etat, args, { siteExistant, nomSite }));
     }
+    if (nom === "incrementer_compteur_cle_api") {
+      // Recopie le comportement SQL de incrementer_compteur_cle_api : un
+      // seul UPDATE atomique, limite aux cles actives.
+      const pKeyId = args?.p_key_id;
+      if (pKeyId) {
+        for (const ligne of etat.lignes) {
+          if (ligne.id === pKeyId && ligne.active) {
+            ligne.last_usage_request_count = (ligne.last_usage_request_count ?? 0) + 1;
+          }
+        }
+      }
+      return Promise.resolve({ data: null, error: null });
+    }
     return Promise.resolve({ data: null, error: { message: `rpc non simule : ${nom}` } });
   }
 
@@ -150,6 +170,7 @@ function imiterRotation(etat, args, { siteExistant, nomSite }) {
     key_hash: args.p_key_hash,
     active: true,
     last_used_at: null,
+    last_usage_request_count: 0,
     created_at: new Date().toISOString(),
     revoked_at: null,
     site: { name: nomSite },
@@ -319,10 +340,83 @@ test("marquerCleApiUtilisee ne touche que la cle active", async () => {
   const resultatAncienne = await marquerCleApiUtilisee(client, premiere.cle.id);
   assert.equal(resultatAncienne.ok, true);
   assert.equal(etat.lignes[0].last_used_at, null);
+  assert.equal(etat.lignes[0].last_usage_request_count, 0);
 
   const resultatActive = await marquerCleApiUtilisee(client, seconde.cle.id);
   assert.equal(resultatActive.ok, true);
   assert.ok(etat.lignes[1].last_used_at);
+  assert.equal(etat.lignes[1].last_usage_request_count, 1);
+
+  // Le compteur s'incremente atomiquement, appel apres appel.
+  await marquerCleApiUtilisee(client, seconde.cle.id);
+  assert.equal(etat.lignes[1].last_usage_request_count, 2);
+});
+
+test("l'echec de l'increment n'annule pas la note d'usage", async () => {
+  const { client, etat } = creerFauxClient();
+
+  const premiere = await rotaterCleApi(client, { siteId: SITE_ID, tenantId: TENANT_ID });
+  assert.equal(premiere.ok, true);
+  if (!premiere.ok) return;
+
+  // Migration 202611160004 non appliquee : la fonction n'existe pas encore.
+  const rpcOriginal = client.rpc;
+  client.rpc = (nom, args) => nom === "incrementer_compteur_cle_api"
+    ? Promise.resolve({ data: null, error: { message: "function not found", code: "PGRST202" } })
+    : rpcOriginal(nom, args);
+
+  const resultat = await marquerCleApiUtilisee(client, premiere.cle.id);
+  assert.equal(resultat.ok, true);
+  assert.ok(etat.lignes[0].last_used_at, "la note d'usage doit etre posee meme sans la fonction");
+  assert.equal(etat.lignes[0].last_usage_request_count, 0);
+});
+
+test("listerClesApi remonte le compteur d'appels, jamais le hash", async () => {
+  const { client } = creerFauxClient();
+
+  const cle = await rotaterCleApi(client, { siteId: SITE_ID, tenantId: TENANT_ID });
+  assert.equal(cle.ok, true);
+  if (!cle.ok) return;
+  await marquerCleApiUtilisee(client, cle.cle.id);
+  await marquerCleApiUtilisee(client, cle.cle.id);
+
+  const { cles, error } = await listerClesApi(client);
+  assert.equal(error, undefined);
+  assert.equal(cles.length, 1);
+  assert.equal(cles[0].compteurUtilisation, 2);
+  assert.equal("key_hash" in cles[0], false);
+});
+
+test("evaluerAncienneteCleApi signale une cle trop ancienne sans fausse alerte", () => {
+  const maintenant = Date.parse("2026-11-16T00:00:00.000Z");
+
+  assert.equal(AGE_AVERTISSEMENT_CLE_API_JOURS, 60);
+  assert.equal(AGE_CONSEILLEE_ROTATION_CLE_API_JOURS, 90);
+
+  // Recente : moins de 60 jours.
+  const recente = evaluerAncienneteCleApi("2026-11-10T00:00:00.000Z", maintenant);
+  assert.equal(recente.statut, "recente");
+  assert.equal(recente.joursDepuisCreation, 6);
+
+  // Avertissement : 60 jours ou plus, moins de 90.
+  const avertissement = evaluerAncienneteCleApi("2026-09-10T00:00:00.000Z", maintenant);
+  assert.equal(avertissement.statut, "avertissement");
+  assert.equal(avertissement.joursDepuisCreation, 67);
+
+  // Trop ancienne : 90 jours ou plus.
+  const ancienne = evaluerAncienneteCleApi("2026-08-01T00:00:00.000Z", maintenant);
+  assert.equal(ancienne.statut, "ancienne");
+  assert.equal(ancienne.joursDepuisCreation, 107);
+
+  // Inconnue : une date illisible ne produit jamais de fausse alerte.
+  assert.deepEqual(evaluerAncienneteCleApi(null, maintenant), { statut: "inconnue", joursDepuisCreation: null });
+  assert.deepEqual(evaluerAncienneteCleApi("pas-une-date", maintenant), { statut: "inconnue", joursDepuisCreation: null });
+
+  // Futur ou jour J : jamais negatif.
+  assert.deepEqual(
+    evaluerAncienneteCleApi("2027-01-01T00:00:00.000Z", maintenant),
+    { statut: "recente", joursDepuisCreation: 0 },
+  );
 });
 
 test("la migration 202611160003 pose les invariants attendus", () => {
@@ -337,4 +431,19 @@ test("la migration 202611160003 pose les invariants attendus", () => {
   assert.match(migrationSql, /create or replace function public\.rotater_cle_api_site/);
   assert.match(migrationSql, /security definer/);
   assert.match(migrationSql, /revoke all on function public\.rotater_cle_api_site\(uuid, uuid, text, text, text\)/);
+});
+
+test("la migration 202611160004 est additive, idempotente et notre usage du compteur", () => {
+  assert.match(
+    migrationSuiviUsageSql,
+    /alter table public\.api_keys\s+add column if not exists last_usage_request_count integer not null default 0/,
+  );
+  assert.match(migrationSuiviUsageSql, /create or replace function public\.incrementer_compteur_cle_api\(/);
+  assert.match(migrationSuiviUsageSql, /security definer/);
+  assert.match(migrationSuiviUsageSql, /set search_path = ''/);
+  assert.match(migrationSuiviUsageSql, /revoke all on function public\.incrementer_compteur_cle_api\(uuid\)/);
+  assert.match(migrationSuiviUsageSql, /grant execute on function public\.incrementer_compteur_cle_api\(uuid\)\s+to service_role/);
+  assert.match(migrationSuiviUsageSql, /where id = p_key_id\s+and active/i);
+  // Additif : rien n'est supprime, rien n'est modifie.
+  assert.doesNotMatch(migrationSuiviUsageSql, /drop\s+table|drop\s+column|alter\s+table\s+public\.api_keys\s+(alter|rename|drop)/i);
 });
