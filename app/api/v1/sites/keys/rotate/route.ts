@@ -16,10 +16,12 @@ const SANS_CACHE = { "Cache-Control": "no-store, private" } as const;
  * POST /api/v1/sites/keys/rotate
  *
  * Rotation atomique de la cle API du site authentifie : l'ancienne cle
- * active (si elle existe) est revoquee dans la MEME transaction que
- * l'insertion de la nouvelle (fonction SQL rotater_cle_api_site, migration
- * 202611160003). La cle en clair n'est renvoyee qu'ici, une seule fois :
- * la base n'en garde que l'empreinte SHA-256.
+ * active (si elle existe) est marquee remplacee dans la MEME transaction
+ * que l'insertion de la nouvelle (fonction SQL rotater_cle_api_site,
+ * migration 202611160003 et 202611160007). L'ancienne reste utilisable
+ * pendant une grace courte (MGS_API_KEY_ROTATION_GRACE_HEURES, 24 heures
+ * par defaut), puis elle est refusee. La cle en clair n'est renvoyee
+ * qu'ici, une seule fois : la base n'en garde que l'empreinte SHA-256.
  */
 export async function POST(request: Request) {
   try {
@@ -63,7 +65,8 @@ export async function POST(request: Request) {
         prefixe: resultat.cle.prefixe,
         label: resultat.cle.label,
         createdAt: resultat.cle.createdAt,
-        message: "Clé API renouvelée. L’ancienne clé est révoquée ; conservez la nouvelle, elle ne sera plus affichée.",
+        graceAncienneCleJusquA: resultat.cle.graceJusquA,
+        message: "Clé API renouvelée. L’ancienne clé entre en grâce (utilisable jusqu’à graceAncienneCleJusquA) puis sera refusée ; conservez la nouvelle, elle ne sera plus affichée.",
       },
       { headers: SANS_CACHE },
     );
