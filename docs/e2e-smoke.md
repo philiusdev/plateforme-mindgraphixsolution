@@ -291,3 +291,36 @@ tests/echec-vercel.test.mjs    Vercel 500 (1re étape suspension) → 503 rien d
 tests/echec-github.test.mjs    GitHub 403 sur dispatch/suivi/annulation du workflow → erreur propagée
 playwright.config.ts       racine : réexport pour `npx playwright test` (testDir = tests/e2e)
 ```
+
+## E2E avec authentification complète (connexion locale uniquement)
+
+Spec `connexion-locale.spec.ts` — parcours admin complet contre une instance
+Supabase locale **jetable** (jamais la production) :
+
+1. `/connexion` — demande d'un lien de connexion pour le compte de test ;
+2. le mail est capturé par Mailpit local ;
+3. clic sur le lien → vérification → "Étape 2" ;
+4. création du code confidentiel (premier accès) ;
+5. redirection vers `/` — Vue d'ensemble visible.
+
+Le test se marque **skip** sans `E2E_LOCAL=1` et/ou sans instance locale ; il
+n'exécute jamais d'authentification réelle contre le projet lié ni la production.
+
+### Mise en place
+
+    cp -a <repo> /tmp/mgs-e2e
+    cd /tmp/mgs-e2e
+    # config.toml : project_id "mgs-e2e-isole", ports api=54421, db=54422,
+    #               studio=54423, inbucket=54424, smtp_port=54425
+    supabase start
+    # supabase status -> URL, ANON_KEY, SERVICE_ROLE_KEY locaux
+    docker exec supabase_dev_mgs-e2e-isole psql -U postgres -d postgres \
+      -c "insert into public.platform_admins(email,role) values ('proprietaire-e2e@example.local','owner')"
+    PORT=3100 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54421 \
+      NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY> \
+      SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> \
+      npx next build --webpack && npx next start -p 3100
+    cd /home/philiusdev/Projects/plateforme-mindgraphixsolution
+    E2E_LOCAL=1 PLAYWRIGHT_PORT=3100 PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 \
+      npx playwright test connexion-locale --reporter=list
+    # nettoyage après coup : supabase stop && rm -rf /tmp/mgs-e2e
