@@ -14,13 +14,16 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import {
   declencherWorkflowSite,
   trouverExecutionWorkflow,
   annulerExecutionWorkflow,
 } from "../services/site-runner/github-actions.ts";
+const gardeBoucle = setInterval(() => undefined, 30_000);
+after(() => clearInterval(gardeBoucle));
+
 
 const INPUTS_TEST = {
   request_id: "123e4567-e89b-42d3-a456-426614174001",

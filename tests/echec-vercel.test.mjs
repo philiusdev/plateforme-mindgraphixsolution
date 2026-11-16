@@ -22,10 +22,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 process.env.MGS_VERCEL_DELAI_MS = "100";
+
+// Node 22 : un `AbortSignal.timeout()` ne retient PAS la boucle (timer unref).
+// Si un mock aussi se contente d'attendre l'abort, le processus considère la
+// boucle finie et le test part en « cancelledByParent » — c'est la cause de
+// l'echec en CI. Cette garde garde la boucle active pendant tout le fichier ;
+// vide, elle coute moins d'une milliseconde par appel.
+const gardeBoucle = setInterval(() => undefined, 30_000);
+after(() => clearInterval(gardeBoucle));
 
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const { register } = await import("node:module");

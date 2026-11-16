@@ -15,12 +15,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const { register } = await import("node:module");
 register(pathToFileURL(path.resolve(ici, "echec", "loader.mjs")).href);
+const gardeBoucle = setInterval(() => undefined, 30_000);
+after(() => clearInterval(gardeBoucle));
 
 const { creerFauxSupabase } = await import("./echec/faux-supabase.mjs");
 const routeJournalSource = readFileSync(
