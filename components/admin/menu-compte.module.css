@@ -4,8 +4,8 @@
 
 .bouton {
   display: inline-grid;
-  width: 32px;
-  height: 32px;
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
   place-items: center;
   padding: 0;
   border: 1px solid transparent;
@@ -170,11 +170,6 @@
 }
 
 @media (max-width: 760px) {
-  .bouton {
-    width: var(--cible-tactile);
-    height: var(--cible-tactile);
-  }
-
   .panneau {
     position: fixed;
     top: 127px;

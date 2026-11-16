@@ -85,7 +85,7 @@
   border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--line));
   border-radius: var(--rayon);
   background: color-mix(in srgb, var(--primary) 12%, var(--surface));
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: var(--ui-text-section-heading);
   font-weight: 600;
 }
@@ -145,7 +145,7 @@
   padding-inline: var(--ui-space-2);
   border: 1px solid var(--carte-border);
   border-radius: var(--ui-radius);
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: var(--ui-text-small);
   font-weight: 650;
   text-decoration: none;
@@ -321,7 +321,7 @@
 
 .lienIntegration {
   overflow: hidden;
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: var(--ui-text-label);
   font-weight: 650;
   text-decoration: none;
@@ -348,7 +348,7 @@
 }
 
 .detailIntegration a:hover {
-  color: var(--primary);
+  color: var(--primary-texte);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -391,7 +391,7 @@
 }
 
 .integrationListe a:hover {
-  color: var(--primary);
+  color: var(--primary-texte);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

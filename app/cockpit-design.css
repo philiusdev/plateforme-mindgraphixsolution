@@ -1941,7 +1941,7 @@ body [class*="_compteur"] {
 }
 
 .ui-chargement--mini .ui-chargement-titre {
-  color: var(--primary-vif);
+  color: var(--primary-texte);
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
 }
@@ -1952,7 +1952,7 @@ body [class*="_compteur"] {
 }
 
 .ui-chargement-detail {
-  color: var(--primary-vif);
+  color: var(--primary-texte);
   font-family: var(--font-mono);
   letter-spacing: 0.2em;
 }

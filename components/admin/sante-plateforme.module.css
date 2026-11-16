@@ -258,7 +258,7 @@
   align-items: center;
   width: fit-content;
   min-height: var(--ui-target);
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: var(--ui-text-small);
   font-weight: 650;
   text-decoration: none;
@@ -281,7 +281,7 @@
 }
 .actionSite:hover:not(:disabled) {
   border-color: var(--line-fort);
-  color: var(--primary);
+  color: var(--primary-texte);
 }
 .actionSite:focus-visible {
   outline: 2px solid var(--ui-focus-ring);
@@ -301,7 +301,7 @@
 }
 
 .mesures strong {
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: var(--ui-text-section-heading);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
