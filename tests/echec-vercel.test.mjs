@@ -25,6 +25,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+process.env.MGS_VERCEL_DELAI_MS = "100";
+
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const { register } = await import("node:module");
 register(pathToFileURL(path.resolve(ici, "echec", "loader.mjs")).href);
@@ -159,6 +161,8 @@ test("listerDeploiementsProjet : HTTP 500 remonte une erreur au lieu d'une liste
 test("delai Vercel borne : la requete n'est pas indefinie (abort a 8 s)", { timeout: 15_000 }, async () => {
   const debut = Date.now();
   const original = globalThis.fetch;
+  // MGS_VERCEL_DELAI_MS est pose en haut du fichier (100 ms) pour rendre
+  // le test de panne rapide et deterministe, quel que soit le noeud.
   globalThis.fetch = (_input, init = {}) =>
     new Promise((_resolve, rejet) => {
       // Le fetch real respecte le signal d'abandon : ce double fait la meme
@@ -183,7 +187,9 @@ test("delai Vercel borne : la requete n'est pas indefinie (abort a 8 s)", { time
 
 test("le delai Vercel de la suspension et de la route reste sous les 10 s", () => {
   const suspension = readFileSync(new URL("../lib/vercel-suspension.ts", import.meta.url), "utf8");
-  assert.match(suspension, /const DELAI_MS = 8_000;/);
+  // Le delai par defaut reste 8 s en production ; la surcharge MGS_VERCEL_DELAI_MS
+  // n'existe que pour les tests (verifie avec le commentaire associe).
+  assert.match(suspension, /MGS_VERCEL_DELAI_MS \?\? 8_000/);
   assert.match(suspension, /AbortSignal\.timeout\(DELAI_MS\)/);
   assert.match(routeArchiveSource, /const DELAI_VERCEL_MS = 8_000;/);
   const timeoutsRoute = routeArchiveSource.match(/AbortSignal\.timeout\(DELAI_VERCEL_MS\)/g) ?? [];
