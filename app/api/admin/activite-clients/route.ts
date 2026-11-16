@@ -32,7 +32,7 @@ import { RANG_DES_NIVEAUX } from "@/lib/niveaux-administration";
  * ---------------------------------------------------------------------------
  * Les indicateurs et les listes sont bornes a la periode demandee
  * (`periode_jours`, 30 par defaut, 90 au maximum — la retention des activites
- * est de 90 jours). Sans migration 202611160005 appliquee, les statistiques
+ * est de 90 jours). Sans migration 202611160006 appliquee, les statistiques
  * se degrade au comportement historique (90 jours, sans filtrage de la
  * periode) plutot que de refuser la page : la reponse porte alors
  * `periode.appliquee = false` et `achats_periode_appliquee = false`, ce que
@@ -202,14 +202,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "La liste des boutiques est momentanément indisponible." }, { status: 503 });
   }
 
-  // Degradation propre quand la migration 202611160005 n'est pas encore
+  // Degradation propre quand la migration 202611160006 n'est pas encore
   // appliquee : la signature historique (periode figee a 90 jours) sert de
   // secours, et `periode.appliquee` vaut false — jamais une fausse precision.
   let statistiquesBrutes: unknown = resultatStatistiques.data;
   let statistiquesErreur = resultatStatistiques.error;
   let periodeAppliquee = true;
   if (statistiquesErreur && estFonctionAbsente(statistiquesErreur)) {
-    console.warn("[mgs-admin] Statistiques sur la periode indisponibles : migration 202611160005 absente, secours sur 90 jours.", {
+    console.warn("[mgs-admin] Statistiques sur la periode indisponibles : migration 202611160006 absente, secours sur 90 jours.", {
       email,
       role,
     });
@@ -276,7 +276,7 @@ export async function GET(request: Request) {
     if (resultatAgregat.error) {
       agregatIndisponible = true;
       if (estFonctionAbsente(resultatAgregat.error)) {
-        console.warn("[mgs-admin] Agregat par espace indisponible : migration 202611160005 absente.", {
+        console.warn("[mgs-admin] Agregat par espace indisponible : migration 202611160006 absente.", {
           email,
           role,
         });
@@ -333,7 +333,7 @@ export async function GET(request: Request) {
 
   if (filtres.type === "achats") {
     // Achats bornes par la periode ; secours historique (sans filtre) si la
-    // migration 202611160005 n'est pas encore appliquee.
+    // migration 202611160006 n'est pas encore appliquee.
     let resultatAchats = await supabase.rpc("rechercher_achats_clients_admin", {
       p_tenant_id: filtres.tenant_id ?? null,
       p_page: filtres.page,
@@ -343,7 +343,7 @@ export async function GET(request: Request) {
     });
     let achatsPeriodeAppliquee = true;
     if (resultatAchats.error && estFonctionAbsente(resultatAchats.error)) {
-      console.warn("[mgs-admin] Achats sur la periode indisponibles : migration 202611160005 absente, secours sur tout l'historique.", {
+      console.warn("[mgs-admin] Achats sur la periode indisponibles : migration 202611160006 absente, secours sur tout l'historique.", {
         email,
         role,
       });
