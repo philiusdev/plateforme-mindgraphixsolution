@@ -11,6 +11,8 @@ import {
   optionsCookieActivite,
 } from "@/lib/admin-session-idle";
 import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
+import { journaliserAction } from "@/lib/admin-journal";
+import { verifierTotpConnexion, type ClientAdminTotp } from "@/lib/admin-totp-connexion";
 import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -38,6 +40,9 @@ export async function POST(request: Request) {
   const refreshToken = typeof charge.refresh_token === "string" ? charge.refresh_token : "";
   const tokenHash = typeof charge.token_hash === "string" ? charge.token_hash.trim() : "";
   const tokenType = charge.type;
+  // Second facteur optionnel accepte ici ; le verrou reel est pose par
+  // `/api/admin/security-phrase/verify-login`, qui pose le cookie d'activite.
+  const totpCode = typeof charge.totp_code === "string" ? charge.totp_code.trim() : "";
   const hashRequest = Boolean(tokenHash || tokenType);
   if (hashRequest && (tokenHash.length < 32 || tokenHash.length > 256 || tokenType !== "magiclink")) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
@@ -156,6 +161,49 @@ export async function POST(request: Request) {
     await reinitialiserLimiteConnexion("session", adresseConnectee);
   }
 
+  // Second facteur : si ce compte a une 2FA verifiee, la session n'ouvre rien
+  // tant que le code TOTP n'a pas ete soumis et valide. Cette route ne pose
+  // jamais le cookie d'activite ; le verrou decideur est verify-login. Ici on
+  // verifie un eventuel code transmis et on annonce l'etape au navigateur.
+  const etatTotp = await verifierTotpConnexion(admin as unknown as ClientAdminTotp, adresseConnectee, totpCode || null);
+  if (etatTotp.statut === "indisponible") {
+    await supabase.auth.signOut({ scope: "local" });
+    return NextResponse.json(
+      { error: "La double authentification est temporairement indisponible.", code: "TOTP_INDISPONIBLE" },
+      { status: 503, headers: { "Cache-Control": "no-store, private" } },
+    );
+  }
+  if (etatTotp.statut === "code_invalide") {
+    await supabase.auth.signOut({ scope: "local" });
+    await journaliserAction(admin, adresseConnectee, {
+      action: "totp_verification_login_echec",
+      cible: "admin_authenticators",
+      cible_id: adresseConnectee,
+      avant: null,
+      apres: null,
+      detail: { etape: "connexion", origine: "session" },
+    });
+    return NextResponse.json(
+      { error: "Code de double authentification incorrect.", code: "TOTP_CODE_INCORRECT" },
+      { status: 403, headers: { "Cache-Control": "no-store, private" } },
+    );
+  }
+  if (etatTotp.statut === "code_valide") {
+    await journaliserAction(admin, adresseConnectee, {
+      action: "totp_verification_login_succes",
+      cible: "admin_authenticators",
+      cible_id: adresseConnectee,
+      avant: null,
+      apres: null,
+      detail: { etape: "connexion", origine: "session" },
+    });
+  }
+  if (etatTotp.statut === "schema_absent") {
+    // La table ne peut pas contenir de 2FA si elle n'existe pas : pass-through.
+    console.error("[mgs-admin] admin_authenticators absente : second facteur ignore.");
+  }
+  const enAttenteDeTotp = etatTotp.statut === "sans_code";
+
   const codePersonnelConfigure = (codes ?? []).some((ligne) =>
     ligne.admin_email === adresseConnectee && ligne.credential_version === 2,
   );
@@ -167,7 +215,14 @@ export async function POST(request: Request) {
   }
 
   const reponse = NextResponse.json(
-    { ok: true, security_phrase_required: true, security_phrase_configured: codePersonnelConfigure },
+    {
+      ok: true,
+      security_phrase_required: true,
+      security_phrase_configured: codePersonnelConfigure,
+      // Informatif : verify-login exige de toute facon totp_code si la 2FA est
+      // active ; ce drapeau permet au navigateur d'annoncer l'etape.
+      ...(enAttenteDeTotp ? { requires_totp: true, pending_totp: adresseConnectee } : {}),
+    },
     { headers: { "Cache-Control": "no-store, private" } },
   );
   reponse.cookies.set(NOM_COOKIE_ACTIVITE, "", { ...optionsCookieActivite(), maxAge: 0 });

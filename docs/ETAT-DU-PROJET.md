@@ -4,6 +4,50 @@ Référence pour savoir ce qui est en place, ce qui ne l'est pas, et où aller
 ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 `.env.local`, jamais dans ce dépôt.
 
+> **État du 16 novembre 2026 : synchronisation de ce document avec le dépôt.**
+> **Dernier état vérifié : 2026-11-16.** Changements depuis la dernière mise
+> à jour (2026-11-15) :
+>
+> - la 2FA TOTP (RFC 6238) est livrée pour les administrateurs de la
+>   plateforme (enrôlement, activation, désactivation ; migration
+>   `202611090001_configurer_authentificateurs_admin.sql` ; routes
+>   `/api/admin/securite/totp`) : **livrée et déployée, mais non exigée à la
+>   connexion** ;
+> - les clés API v1 (`mgs_api_…`, migration
+>   `202611160003_api_keys.sql`, routes `/api/v1/sites/keys/*`, rotation
+>   atomique, révocation idempotente) sont livrées ; elles ne sont pas
+>   branchées sur `authenticateSite()` dans le dépôt commité ;
+> - les preuves de paiement (photo/PDF) sont livrées (migration
+>   `202611160002_preuves_de_paiement.sql` ; magic bytes, SHA-256, taille
+>   bornée ; validation/rejet par un administrateur contre son relevé) ;
+> - la migration `202611150001_rattraper_commandes_faso_mode_historiques.sql`,
+>   appliquée en production le 15 novembre, a été reportée dans le dépôt le
+>   16 novembre (commit `60ae34c`) ;
+> - en mode « compte unique », les sites déjà rattachés à un compte personnel
+>   **restent sur ce compte** ; seuls les nouveaux projets et les sites non
+>   rattachés passent par le compte unique (commit `ff8dcef`) ;
+> - la CI est verte sur `master` (PR #86, `08a40ef`, qui fusionne la branche
+>   `refonte-centre-controle`) — constaté par l'équipe, non re-vérifiable
+>   depuis ce poste ; la sonde `/api/health` répond `ok`.
+>
+> Chiffres au 2026-11-16 : **121 migrations** commitées au commit `76664ae`
+> (`git ls-files supabase/migrations | wc -l` ; `DERNIERE_MIGRATION_ATTENDUE
+> = 202611160003` dans `app/api/health/route.ts` au même commit) ;
+> `npm run migrations:verifier` exécuté le 2026-11-16 sur l’arbre de
+> travail : accord constaté — mais l’arbre inclut du travail non mergé
+> (122 fichiers / `202611160004`) : à re-vérifier au merge ; la
+> suite de tests du dépôt (`tests/*.test.mjs`, `services/*.test.mjs`,
+> `services/site-runner/*.test.mjs`) compte **557 tests** au commit
+> `76664ae` (556 passants, 1 ignoré lors de la vérification —
+> `tests/contrat-partage.test.mjs`, saut conditionnel volontaire : ce dépôt
+> n'est pas un site client ; `npm run test:supabase-backup` en ajoute 5) ;
+> le dépôt à l'état courant (arbre de travail + ajouts en cours) en compte
+> davantage (594 mesurés le 2026-11-16) : à re-compter au merge. L'arbre de
+> travail contient des modifications **non commitées** au 2026-11-16
+> (branchement de la 2FA à la connexion, usage des clés API côté serveur et
+> écran d'administration, parcours de paiement) : elles ne sont pas décrites
+> ici et ne font pas foi.
+>
 > **État du 15 novembre 2026 : la console pilote désormais tout ce que Vercel et GitHub permettent, sans quitter le centre de contrôle.**
 > La fiche de chaque site porte les opérations d'hébergement : redéploiement de production
 > (reconstruction exacte du dernier déploiement READY via `POST /v13/deployments?forceNew=1`),
@@ -50,10 +94,12 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 > Vitrine MGS et Royal Shop : lint et builds de production réussis. Plateforme
 > MGS : lint, build et vérification d’inventaire des 79 migrations réussis ;
 > tests de validation réseau passants. Le code de ces vérifications ne remplace
-> pas les parcours authentifiés ci-dessus.
+> pas les parcours authentifiés ci-dessus. (Inventaire au 22 octobre 2026 ;
+> au 2026-11-16, le dépôt en compte **121**.)
 
 > **Contrôles locaux du 19 octobre 2026 :** lint, TypeScript, build de
-> production, inventaire des migrations et 87 tests Node réussis. Les deux
+> production, inventaire des migrations et 87 tests Node réussis (au
+> 19 octobre 2026 ; au 2026-11-16, la suite en compte **557**). Les deux
 > régressions SQL des rôles et des tickets réussissent dans une copie locale
 > jetable après rejeu des migrations nécessaires. Ce résultat ne valide ni la
 > base distante ni un déploiement en production.
@@ -66,9 +112,9 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 - La recherche globale n’interroge et ne retourne que les familles autorisées par le rôle ; son champ et ses raccourcis sont masqués aux rôles sans `global_search.view`. Le raccourci Ctrl/Cmd+K ouvre la recherche globale, et `/` vise la recherche locale ou globale.
 - Une fiche site centralisée est ajoutée dans le tableau des sites : aperçu, santé mesurée, domaine (expiration non suivie), factures de l’espace, tickets du site, cycle des identifiants sans secret et état des intégrations. Chaque section est filtrée par permission serveur ; les détails GitHub/Vercel ne sont pas renvoyés aux rôles sans `development.view`.
 - Le journal d’administration masque les champs sensibles des états avant réponse API ; les erreurs de lecture affichent une action de réessai plutôt qu’un journal vide. Les migrations de notifications ont été appliquées ; leur rendu et leurs actions restent à contrôler dans une session administrateur.
-- L’éditeur de code, son terminal intégré, son assistant de code et ses routes d’édition GitHub ont été retirés. Le tableau et la fiche d’un site conservent le suivi GitHub/Vercel et des déploiements en lecture seule ; leur disponibilité réelle n’a pas été vérifiée dans une session administrateur et dépend des variables serveur indiquées ci-dessous.
-- La facturation peut exporter en CSV la page d’impayés actuellement affichée (et non la totalité du registre). Les preuves liées aux commandes des boutiques ne sont pas des preuves des factures de la plateforme ; l’encaissement manuel reste une déclaration d’administrateur. Le code de paiement automatisé ne prend en charge que Wave et Orange Money, si configurés ; Moov Money n’est pas intégré.
-- Les intégrations GitHub/Vercel non configurées restent indiquées comme telles. Aucun bouton d’éditeur, de terminal ou d’assistant de code n’est proposé.
+- L’éditeur de code est de nouveau en place : `components/admin/editeur-code.tsx`, chargé à la demande via `next/dynamic` (`ssr: false`) depuis la fiche d’un site et le panneau Développement. Son assistant de code agentique est livré (`app/api/admin/sites/[siteId]/assistant/route.ts` : outils de lecture seule exécutés côté serveur, propositions que l’éditeur applique en brouillon, jamais de publication), ainsi que les routes d’édition GitHub (`app/api/admin/sites/[siteId]/code/route.ts` : écriture sur branche de développement puis ouverture de pull request, écriture soumise au code personnel). Aucun terminal intégré ni exécution de code n’existe dans l’éditeur, par conception. Le tableau et la fiche d’un site conservent le suivi GitHub/Vercel et des déploiements ; leur disponibilité réelle n’a pas été vérifiée dans une session administrateur et dépend des variables serveur indiquées ci-dessous.
+- La facturation peut exporter en CSV la page d’impayés actuellement affichée (et non la totalité du registre). Les preuves liées aux commandes des boutiques ne sont pas des preuves des factures de la plateforme ; l’encaissement manuel reste une déclaration d’administrateur. Le code de paiement automatisé ne prend en charge que Wave et Orange Money, si configurés ; Moov Money n’est pas intégré. Les preuves de paiement (photo/PDF) sont livrées depuis le 2026-11-16 (migration `202611160002_preuves_de_paiement.sql`) : capture par le client depuis son espace ou enregistrement à l’agence (« comptoir »), vérification serveur (magic bytes, hash SHA-256, taille bornée, anti-doublon), validation ou rejet par un administrateur contre son relevé ; en cas de validation, la facture concernée est marquée payée (règles métier existantes), chaque acte journalisé.
+- Les intégrations GitHub/Vercel non configurées restent indiquées comme telles. L’éditeur, son assistant et les routes d’édition sont proposés sous permission serveur et code personnel ; aucun terminal ni exécution de code n’est proposé.
 - Les tâches restantes concernent surtout les parcours authentifiés et le contrôle fonctionnel en production ; l’état de la sonde et les migrations sont désormais validés.
 
 ## Variables d’environnement nécessaires
@@ -104,9 +150,11 @@ Les variables ci-dessous sont des noms uniquement. Les jetons et clés doivent r
 
 ## Déploiements antérieurs (état actuel à confirmer)
 
-Le tableau suivant conserve les dernières informations consignées avant la
-présente vérification. Leur état en production n’a pas été contrôlé ; les lignes
-ne certifient donc pas une disponibilité actuelle.
+Le tableau suivant est figé sur l'état d'octobre 2026. Il conserve les
+dernières informations consignées avant les vérifications d'octobre. Leur
+état en production n'a pas été contrôlé ; les lignes ne certifient donc pas
+une disponibilité actuelle. Pour l'état courant, voir la section
+« Phase État réel fin novembre 2026 » en fin de document.
 
 | Système | Où | État |
 |---|---|---|
@@ -200,8 +248,24 @@ L’interface de notifications reste à vérifier dans une session administrateu
 ne pas déduire son fonctionnement de la seule santé du schéma. À la date de
 cet audit, les alertes couvraient les tickets urgents ou élevés, les factures
 échues et les déploiements en échec. Le travail local ajoute désormais le suivi
-des échéances de domaines et les alertes sur les sites injoignables. La migration
-`202610230001` doit être appliquée avant d’activer les échéances en production.
+des échéances de domaines et les alertes sur les sites injoignables.
+
+**État au 2026-11-16.** L’inventaire commité compte **121 migrations** (de
+`202609251000` à `202611160003`) ; au commit `76664ae`, `DERNIERE_MIGRATION_ATTENDUE
+= 202611160003` (`app/api/health/route.ts`) est cohérent avec cet inventaire.
+`npm run migrations:verifier`, exécuté le 2026-11-16 sur l’arbre de travail
+(qui inclut du travail non mergé : 122 fichiers / `202611160004`), confirme
+l’accord — à re-vérifier après chaque merge. La migration
+`202611150001_rattraper_commandes_faso_mode_historiques.sql` a été appliquée en
+production le 15 novembre 2026 depuis la copie de réconciliation puis reportée
+dans le dépôt le 16 novembre (commit `60ae34c`) : la production n’est plus en
+avance sur le dépôt. Dérivé de la sonde (`/api/health`, `ok`, qui compare la
+dernière migration en base à `202611160003`), les migrations `202610230001` et
+antérieures sont appliquées en production ; l’échéance des domaines est donc
+activable. Ceci est une déduction de la sonde, pas une lecture directe :
+l’écran « Suivi des échéances » reste à contrôler en session administrateur.
+(La version antérieure de cette section exigeait l’application de
+`202610230001` avant activation ; elle est dépassée.)
 
 La base locale `fasomode-supabase-test` présentait un décalage : son registre
 annonçait `202610180008`, mais la contrainte des rôles acceptait encore les
@@ -499,6 +563,7 @@ Restent en suspens, sans être des pannes :
 | Gmail | envoi d'email **en cours**, via le SMTP du projet | mot de passe d'application, dans les secrets |
 | Resend | envoi d'email **cible**, en attente d'un domaine vérifié | `RESEND_API_KEY` |
 | Vercel | hébergement | lié par projet, pas de secret ici |
+| Wave / Orange Money | facturation automatisée (code livré, **credentials absentes à ce jour**) | `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `ORANGE_MONEY_MERCHANT_KEY`, `ORANGE_MONEY_CLIENT_SECRET`, … |
 
 ## TODO — demandes du 2 octobre 2026
 
@@ -609,3 +674,41 @@ l’utilisateur a confirmé un échange complet avec des comptes de test.
   Faso Mode, espace client/offres et messagerie confirmés par l’utilisateur.
 - [x] Redéployer la plateforme et les sites connectés pour activer en production
   le droit de formation.
+
+## Phase État réel fin novembre 2026
+
+Synchronisation honnête avec le dépôt et la production au **2026-11-16**.
+Chaque ligne porte un statut et ce que l’utilisateur doit faire. « PROUVÉ »
+signifie : constaté par une vérification consignée ici (locale) ou rapportée
+par l’équipe (production) ; « NON PROUVÉ » signifie : aucune preuve consignée
+à ce jour ; « dépend du plan » signifie : la limitation vient de l’offre
+GitHub du dépôt privé, pas du code. Ce qui n’est pas listé ici n’est pas pour
+autant vérifié.
+
+### PROUVÉ
+
+| Élément | Statut | Ce que l’utilisateur doit faire |
+| --- | --- | --- |
+| Déploiement production prêt/à jour ; `/api/health` répond `ok` (migrations alignées, trois sites mesurés, aucun injoignable) | PROUVÉ — rapporté pour le 2026-11-16 ; non re-vérifiable depuis ce poste | Aucune action si la sonde reste `ok` ; garder le workflow de sonde comme surveillance |
+| CI `master` verte (PR #86, `08a40ef`, fusion de `refonte-centre-controle`) | PROUVÉ — constaté par l’équipe ; non re-vérifiable depuis ce poste | Maintenir la CI bloquante avant toute fusion ; revérifier sur `master` après chaque merge |
+| 121 migrations commitées (`202609251000` … `202611160003`) au commit `76664ae` | PROUVÉ — `git ls-files … \| wc -l` = 121 ; `npm run migrations:verifier` exécuté le 2026-11-16 (sur l’arbre de travail, incluant du travail non mergé : 122 / `202611160004` — accord constaté) | Rejouer `npm run migrations:verifier` après chaque migration et au merge |
+| Suite de tests du dépôt : **557 tests** au commit `76664ae` (556 passants, 1 ignoré) | PROUVÉ — vérifié localement le 2026-11-16 ; le test ignoré est `tests/contrat-partage.test.mjs` (saut conditionnel volontaire : ce dépôt n’est pas un site client). L’arbre de travail en cours en compte 594 (593 passants, 1 ignoré) à la même date | Re-compter la suite après chaque merge ; lancer la parité du contrat dans un dépôt client |
+| Migration `202611150001_rattraper_commandes_faso_mode_historiques.sql` : appliquée en production le 15/11, reportée dans le dépôt le 16/11 (commit `60ae34c`) | PROUVÉ — commit et message de l’équipe | Aucune |
+| 2FA TOTP livrée et déployée (enrôlement/activation/désactivation) ; clés API v1 livrées ; preuves de paiement livrées | PROUVÉ — commits `76664ae`, `84267b3` ; déployées avec `master` | S’enrôler si souhaité (Console → Accès API → Double authentification) ; voir `docs/2FA-ADMIN.md` |
+
+### NON PROUVÉ
+
+| Élément | Statut | Ce que l’utilisateur doit faire |
+| --- | --- | --- |
+| E2E authentifié (Playwright, `tests/e2e/`, `docs/e2e-smoke.md`) | NON PROUVÉ — les specs de connexion exigent `PLAYWRIGHT_LOGIN_EMAIL` et `PLAYWRIGHT_LOGIN_PASSWORD` (absents) ; en CI elles se dégradent en « compte de test absent » au vert | Créer un compte de test dédié (rôle minimal), poser les deux secrets dans GitHub (et en local), relancer `npm run test:e2e` puis la CI ; ne considérer la preuve acquise qu’après un passage vert réel |
+| 2FA obligatoire à la connexion (phase 2) | NON PROUVÉ / NON BRANCHÉE dans le dépôt commité — `TOTP_ADMIN_POLICY` absente ⇒ `optional` ; les routes de connexion (`/api/admin/session`, `/api/admin/security-phrase/verify-login`) ne lisent pas le TOTP ; poser la variable ne ferme aucune porte. Une phase 2 est en cours dans l’arbre de travail (non commitée, non relue, non verte en CI à la date de cette section ; tests verts en local lors d’une mesure du 2026-11-16) — voir la note de synchronisation dans `docs/2FA-ADMIN.md` | Décider de livrer le chantier « exiger le second facteur à la connexion » ; faire relire ; redéployer. **Jamais avant** que le propriétaire ait activé et testé sa propre 2FA et qu’au moins un autre admin dispose d’une 2FA fonctionnelle (voir `docs/2FA-ADMIN.md` §4) |
+| Rotation automatique des clés API (`mgs_api_…`) | NON PROUVÉ — rotation manuelle uniquement (`POST /api/v1/sites/keys/rotate`) ; les clés ne sont pas branchées sur `authenticateSite()` ; `last_used_at` n’est pas alimenté par les routes ; aucune rotation planifiée (état dans le dépôt commité ; une évolution est en cours dans l’arbre de travail) | Décider du branchement et d’une éventuelle rotation planifiée ; jusque-là, rotation manuelle par le site ou la console ; suivre `docs/acces-api-v1.md` |
+| Wave / Orange Money — credentials absentes | NON PROUVÉ — `.env.example` : `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `ORANGE_MONEY_*` vides ; aucun contrat marchand confirmé dans ce dépôt ; le code refuse explicitement sans configuration (`PrestataireIncomplet`) | Ouvrir les comptes marchands (Wave Business, Orange Money), récupérer les clés, les poser dans Vercel, redéployer, exercer un paiement réel de petit montant avant d’activer le canal dans la console |
+| 2FA enroll/test réel sur compte fort (propriétaire) | NON PROUVÉ — tests unitaires verts (`tests/admin-totp.test.mjs`), mais aucun enrôlement réel avec application TOTP attesté pour le compte du propriétaire | S’enrôler depuis la console, vérifier un code à 6 chiffres, constater le badge « 2FA activée », consigner la date ici ; tester ensuite la désactivation/récupération avec un second administrateur |
+
+### CE QUI DÉPEND DU PLAN (GitHub, dépôt privé)
+
+| Élément | Statut | Ce que l’utilisateur doit faire |
+| --- | --- | --- |
+| Branch protection / rulesets — l’API répond **HTTP 403** (constaté par l’équipe ; non revérifié depuis ce poste ; limitation de l’offre du dépôt privé) ; l’environnement `Production` n’a pas de règle d’approbation configurée | Bloqué par le plan, pas par le code | Passer le dépôt sur une offre qui ouvre les rulesets (revue obligatoire, CI requise, blocage du forçage) ; sinon compenser par revue humaine obligatoire en PR + CI bloquante ; revérifier l’API après changement |
+| Secret scanning — l’API répond **HTTP 404** (constaté par l’équipe ; non revérifié depuis ce poste ; fonction non disponible sur cette offre) | Bloqué par le plan, pas par le code | Surclasser l’offre pour l’activer, ou ajouter un scanner de secrets externe en CI (p. ex. gitleaks) — décision non prise à ce jour |

@@ -65,6 +65,8 @@ export type CleApiListee = {
   createdAt: string;
   revokedAt: string | null;
   siteName: string | null;
+  /** Nombre d'appels enregistres ; 0 pour les cles jamais utilisees ou anterieures a 202611160004. */
+  compteurUtilisation: number;
 };
 
 type Client = SupabaseClient<any, any, any>;
@@ -204,7 +206,7 @@ export async function listerClesApi(
   const { data, error } = await supabase
     .from("api_keys")
     .select(
-      "id,site_id,tenant_id,label,key_id_encrypted,active,last_used_at,created_at,revoked_at,site:sites(name)",
+      "id,site_id,tenant_id,label,key_id_encrypted,active,last_used_at,created_at,revoked_at,last_usage_request_count,site:sites(name)",
     )
     .order("created_at", { ascending: false });
   if (error) {
@@ -223,6 +225,7 @@ export async function listerClesApi(
     createdAt: String(ligne.created_at),
     revokedAt: (ligne.revoked_at ?? null) as string | null,
     siteName: extraireNomSite(ligne.site),
+    compteurUtilisation: compteurLisible(ligne.last_usage_request_count),
   }));
 
   return { cles };
@@ -230,6 +233,14 @@ export async function listerClesApi(
 
 /**
  * Note le dernier usage d'une cle (best effort, silencieux en echec).
+ *
+ * Depuis 202611160004, l'appel incremente aussi le compteur
+ * `last_usage_request_count`, en une seule instruction SQL atomique
+ * (fonction `incrementer_compteur_cle_api`). Le compteur est informatif :
+ * son echec — par exemple parce que la migration n'est pas encore appliquee —
+ * est consigne au journal serveur et ne change pas le resultat renvoye,
+ * qui porte sur la note d'usage elle-meme.
+ *
  * Aucune route /api/v1 ne l'appelle encore : le branchement de
  * l'authentification par `mgs_api_...` dans la chaine des sites fera
  * l'objet d'une iteration dediee.
@@ -247,10 +258,64 @@ export async function marquerCleApiUtilisee(
     console.error("[mgs-api-keys] Note d'usage impossible.", error.message ?? error);
     return { ok: false };
   }
+  const { error: erreurCompteur } = await supabase.rpc("incrementer_compteur_cle_api", {
+    p_key_id: keyId,
+  });
+  if (erreurCompteur) {
+    console.error("[mgs-api-keys] Increment du compteur impossible.", erreurCompteur.message ?? erreurCompteur);
+  }
   return { ok: true };
 }
 
-function extraireNomSite(site: unknown): string | null {
+/**
+ * Seuils d'anciennete d'une cle API.
+ *
+ * Une cle produit vivante trop longtemps finit par circuler plus loin que son
+ * usage initial : au-dela de 90 jours sans rotation, la console signale que
+ * la rotation est conseillee ; un premier avertissement demarre a 60 jours.
+ * La decision elle-meme reste humaine et volontaire : rien n'expire ni ne se
+ * revoque automatiquement.
+ */
+export const AGE_AVERTISSEMENT_CLE_API_JOURS = 60;
+export const AGE_CONSEILLEE_ROTATION_CLE_API_JOURS = 90;
+
+const JOUR_MS = 24 * 60 * 60 * 1000;
+
+/** Anciennete d'une cle, telle que la console la lit. */
+export type AncienneteCleApi = {
+  statut: "inconnue" | "recente" | "avertissement" | "ancienne";
+  /** Jours entiers depuis la creation ; `null` quand la date est illisible. */
+  joursDepuisCreation: number | null;
+};
+
+/**
+ * Evalue l'age d'une cle API. Une date absente ou invalide ne produit jamais
+ * une fausse alerte : elle rend `inconnue`, et la console le dit.
+ */
+export function evaluerAncienneteCleApi(
+  createdAt: unknown,
+  maintenantMs: number = Date.now(),
+): AncienneteCleApi {
+  const instant = typeof createdAt === "string" ? Date.parse(createdAt) : Number.NaN;
+  if (!Number.isFinite(instant)) return { statut: "inconnue", joursDepuisCreation: null };
+  const jours = Math.max(0, Math.floor((maintenantMs - instant) / JOUR_MS));
+  if (jours >= AGE_CONSEILLEE_ROTATION_CLE_API_JOURS) {
+    return { statut: "ancienne", joursDepuisCreation: jours };
+  }
+  if (jours >= AGE_AVERTISSEMENT_CLE_API_JOURS) {
+    return { statut: "avertissement", joursDepuisCreation: jours };
+  }
+  return { statut: "recente", joursDepuisCreation: jours };
+}
+
+function compteurLisible(valeur: unknown): number {
+  const nombre = typeof valeur === "number" ? valeur : Number(valeur);
+  if (!Number.isFinite(nombre) || nombre <= 0) return 0;
+  return Math.floor(nombre);
+}
+
+/** Extrait le nom de site d'une jointure `site:sites(name)` (tableau ou objet). */
+export function extraireNomSite(site: unknown): string | null {
   if (!site || typeof site !== "object") return null;
   if (Array.isArray(site)) {
     const premier = site[0];

@@ -1,5 +1,7 @@
 # Dependabot — plateforme-mindgraphixsolution (philiusdev/plateforme-mindgraphixsolution)
 # PRs hebdomadaires, jamais d'auto-merge : chaque PR est revue et mergee a la main.
+# Les mises a jour minor/patch sont regroupees en une seule PR par semaine ;
+# les majeures restent en direct pour une revue manuelle au cas par cas.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,10 +11,27 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    groups:
+      npm-mineures-correctives:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+        patterns:
+          - "*"
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     labels:
       - dependencies
+    groups:
+      actions-mineures-correctives:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+        patterns:
+          - "*"

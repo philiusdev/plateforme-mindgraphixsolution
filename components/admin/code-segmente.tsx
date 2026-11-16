@@ -96,7 +96,7 @@ export function CodeSegmente({
   });
 
   return (
-    <label className={styles.champ} data-desactive={desactive || undefined} data-variante={variante}>
+    <label className={styles.champ} data-desactive={desactive || undefined} data-variante={variante} data-longueur={longueur}>
       {legende ? <span className={styles.legende}>{legende}</span> : null}
       <span className={styles.cases}>{cases}</span>
       <input
