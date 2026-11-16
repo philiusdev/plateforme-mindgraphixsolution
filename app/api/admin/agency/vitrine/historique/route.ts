@@ -30,7 +30,7 @@ import { estObjet, fusionnerProfond } from "@/lib/vitrine-content";
  * d'audit `admin_audit_log` reste la trace inviolable des publications, mais
  * il n'est plus la source de l'historique : le journal ne se purge pas.
  *
- * Tant que la migration 202611160005 n'est pas appliquee, le GET retombe sur
+ * Tant que la migration 202611160008 n'est pas appliquee, le GET retombe sur
  * le journal (comportement historique) et la restauration repond 503 en
  * nommant la migration : sans table de versions ni brouillon, il n'y a rien a
  * copier ni ou le copier.
@@ -54,7 +54,7 @@ const TAILLE_SNAPSHOT_MAX = TAILLE_CONTENU_MAX;
 const LIMITE_PAR_DEFAUT = 20;
 const LIMITE_MAX = 50;
 
-const MIGRATION_BROUILLON = "202611160005";
+const MIGRATION_BROUILLON = "202611160008";
 
 const schemaLimite = z.object({
   limite: z.coerce

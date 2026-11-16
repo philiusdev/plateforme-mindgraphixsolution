@@ -89,7 +89,7 @@ test("le GET exige agency.view, ne renvoie ni document complet ni contenu brut",
   assert.match(route, /requirePlatformPermission\(request, "agency\.view"\)/);
   const get = route.slice(route.indexOf("export async function GET"), route.indexOf("export async function POST"));
   // Source de verite : la table des versions bornees aux 50 dernieres ; repli
-  // journal d'audit tant que la migration 202611160005 n'est pas appliquee.
+  // journal d'audit tant que la migration 202611160008 n'est pas appliquee.
   assert.match(get, /agency_site_content_versions/);
   assert.match(get, /select\("id,published_at,published_by,sections"\)/);
   assert.match(get, /\.eq\("action", ACTION_HISTORIQUE_VITRINE\)/);

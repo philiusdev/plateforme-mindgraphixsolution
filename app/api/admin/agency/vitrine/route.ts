@@ -26,7 +26,7 @@ import { sectionsModifiees } from "@/lib/vitrine-historique";
  * `agency_site_content.content` porte la version PUBLIEE : c'est le seul
  * contenu que `/api/v1/site-content` expose au site public. Le travail en
  * cours vit dans `draft_content` (colonnes ajoutees par la migration
- * 202611160005, jamais lues par la route publique). Tant que cette migration
+ * 202611160008, jamais lues par la route publique). Tant que cette migration
  * n'est pas appliquee, la lecture publique et la publication fonctionnent
  * encore, le brouillon serveur repond 503 avec le nom de la migration, et
  * l'historique retombe sur le journal d'audit.
@@ -50,7 +50,7 @@ import { sectionsModifiees } from "@/lib/vitrine-historique";
 
 const URL_VITRINE_DEFAUT = "https://mindgraphix.vercel.app";
 
-const MIGRATION_BROUILLON = "202611160005";
+const MIGRATION_BROUILLON = "202611160008";
 
 const NOMBRE_VERSIONS_CONSERVEES = 50;
 
@@ -153,7 +153,7 @@ type LigneContenu = {
 type LectureContenu = {
   data: LigneContenu | null;
   error: { message?: string } | null;
-  /** Faux tant que la migration 202611160005 n'est pas appliquee. */
+  /** Faux tant que la migration 202611160008 n'est pas appliquee. */
   brouillonDisponible: boolean;
 };
 
@@ -405,7 +405,7 @@ export async function POST(request: Request) {
   });
 
   // Version restaurable : document complet, acteur, sections modifiees. La
-  // table n'existe qu'apres la migration 202611160005 ; l'echec est avoue, pas
+  // table n'existe qu'apres la migration 202611160008 ; l'echec est avoue, pas
   // masque.
   let historiqueConsigne = true;
   const { error: erreurVersion } = await supabase

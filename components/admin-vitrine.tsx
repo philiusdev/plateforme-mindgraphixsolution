@@ -2018,7 +2018,7 @@ function EditeurVitrine({
 
       {!brouillonDisponible ? (
         <p className="notice warning" role="status">
-          Le brouillon serveur n’est pas disponible (migration 202611160005 non appliquée) :
+          Le brouillon serveur n’est pas disponible (migration 202611160008 non appliquée) :
           l’enregistrement du brouillon est refusé et « Publier » écrase directement le site public.
         </p>
       ) : null}
@@ -2387,7 +2387,7 @@ export function AdminVitrine({
       if (resultat?.historique_consigne === false) {
         ajouter(
           "orange",
-          "Publication faite, mais la version n’a pas été consignée dans l’historique (table des versions absente ? migration 202611160005 non appliquée).",
+          "Publication faite, mais la version n’a pas été consignée dans l’historique (table des versions absente ? migration 202611160008 non appliquée).",
         );
       }
       ajouter(

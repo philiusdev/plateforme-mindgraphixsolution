@@ -38,9 +38,9 @@ import {
  * ecrire un numero qui n'a jamais ete livre declare tout le monde sain sur une
  * base qui ne l'est pas. `npm run migrations:verifier` compare les deux.
  *
- * Derniere migration attendue du depot : 202611160005
+ * Derniere migration attendue du depot : 202611160008
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611160005";
+const DERNIERE_MIGRATION_ATTENDUE = "202611160008";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
@@ -120,7 +120,7 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611160005";
  * rien.
  *   api_keys
  *
- * Vitrine, brouillon et versions (202611160005). `agency_site_content_versions`
+ * Vitrine, brouillon et versions (202611160008). `agency_site_content_versions`
  * est ecrite a chaque publication et lue par GET .../vitrine/historique pour
  * restaurer une version : absente, la promesse « chaque publication laisse une
  * version restaurable » devient fausse sans que la publication elle-meme ne
