@@ -394,7 +394,6 @@ export async function POST(request: Request) {
     let pauseStateSauvegarde = false;
     let pauseVercelModifiee = false;
     let coucheCPosee = false;
-    let siteSuspendAvant: string | null = null;
     let inventaire: { url: string; source: "site" | "domaine" | "deploiement"; hote: string }[] = [];
     let empreintes: Map<string, { hash: string; titre: string | null } | null> = new Map();
     let verification: Awaited<ReturnType<typeof verifierUrlsPubliquesBloquees>>["resultats"] = [];
@@ -508,7 +507,6 @@ export async function POST(request: Request) {
 
       // ---------- Couche C : SITE_SUSPENDED + redeployement ---------------
       if (!resultatVerification.toutesBloquees) {
-        siteSuspendAvant = await lireSiteSuspended(projectId, token).catch(() => null);
         await journaliserEtape(admin, operation.id, "site_suspended", "running", "SITE_SUSPENDED=true + redeployement");
         try {
           await poserSiteSuspended(projectId, token, "true");
@@ -569,39 +567,46 @@ export async function POST(request: Request) {
         .select("id,archived_at,archive_vercel_protection_saved,archive_vercel_project_paused_before,archive_vercel_pause_state_saved,archive_suspension_reason,archive_public_access_verified")
         .maybeSingle();
       if (miseAJourErreur || !modifie) {
-        await journaliserEtape(admin, operation.id, "base", "failed", miseAJourErreur?.message ?? "ecriture refused (etat inchange)");
-        if (projectId && token && (protectionVercelModifiee || pauseVercelModifiee || coucheCPosee)) {
-          const retablie = protectionVercelModifiee
-            ? await retablirProtectionApresEchec(projectId, token, protectionAvant)
-            : null;
-          let pauseRetablie: string | null = null;
-          if (pauseVercelModifiee) {
-            try {
-              await reglerPauseVercel(projectId, token, pauseAvant === true);
-            } catch (error) {
-              pauseRetablie = diagnosticErreurVercel(error);
-            }
-          }
-          if (coucheCPosee) {
-            await poserSiteSuspended(projectId, token, siteSuspendAvant === "true" ? "true" : "false").catch(() => undefined);
-          }
-          await terminerOperation(admin, operation.id, "failed", { verification });
+        await journaliserEtape(admin, operation.id, "base", "failed", miseAJourErreur?.message ?? "ecriture refusee (etat inchange)");
+        // Les blocages applicatifs restent en place : les defaire sans que
+        // l'administrateur ne le demande rouvrirait le site sans trace.
+        // Une seule relance de l'ecriture, ensuite l'operation est marquee
+        // echouee et le journal garde la trace pour reprise manuelle.
+        const { error: reessaiErreur } = await admin
+          .from("sites")
+          .update(valeurs)
+          .eq("id", site.id)
+          .maybeSingle();
+        await terminerOperation(admin, operation.id, "failed", { verification });
+        if (!reessaiErreur) {
+          await journaliserAction(admin, authorization.email, {
+            action: "site_archive_echec",
+            cible: "sites",
+            cible_id: site.id,
+            detail: { tenant_id: tenantId, operation_id: operation.id, diagnostic: "base ecrite au second essai", verification },
+          });
           return NextResponse.json({
-            error: `La base n’a pas confirmé l’opération et Vercel n’a pas pu rétablir l’état précédent (protection : ${retablie ?? "rétablie"}; pause : ${pauseRetablie ?? "rétablie"}). Vérifiez le projet avant toute nouvelle action.`,
-            status: "failed",
+            ok: true,
+            status: "partial",
             operation_id: operation.id,
+            archived_at: valeurs.archived_at,
+            public_access_verified: false,
             verification,
+            error: "La base n’avait pas confirmé l’opération au premier essai ; elle a été enregistrée au second. Vérifiez l’affichage dans la fiche du site.",
           }, { status: 503 });
         }
-        await terminerOperation(admin, operation.id, "failed", { verification });
+        await journaliserAction(admin, authorization.email, {
+          action: "site_archive_echec",
+          cible: "sites",
+          cible_id: site.id,
+          detail: { tenant_id: tenantId, operation_id: operation.id, diagnostic: miseAJourErreur?.message ?? "ecriture refusee", verification },
+        });
         return NextResponse.json({
-          error: miseAJourErreur
-            ? "L’état du site n’a pas pu être modifié."
-            : "L’état du site a changé. Actualisez la liste puis réessayez.",
+          error: "Vercel a appliqué les blocages mais la base n’a pas pu être mise à jour. L’affichage peut rester « actif » : vérifiez le site dans Vercel AVANT toute nouvelle action. Rien n’a été défait côté Vercel.",
           status: "failed",
           operation_id: operation.id,
           verification,
-        }, { status: miseAJourErreur ? 503 : 409 });
+        }, { status: 503 });
       }
 
       await journaliserEtape(admin, operation.id, "base", "succeeded");
@@ -662,42 +667,56 @@ export async function POST(request: Request) {
       });
     } catch (error) {
       const diagnostic = diagnosticErreurVercel(error);
+      const aApplique = pauseVercelModifiee || protectionVercelModifiee || coucheCPosee;
+      const urlEncoreAccessible = verification.filter((resultat) => resultat.bloquee === "non").map((resultat) => resultat.url);
+      const toutBloque = verification.length > 0 && verification.every((resultat) => resultat.bloquee !== "non");
+      console.error("[mgs-admin-sites] Suspension partielle ou impossible.", { diagnostic, aApplique, urlEncoreAccessible });
       if (operation) {
         await journaliserEtape(admin, operation.id, "echec", "failed", diagnostic);
-        await terminerOperation(admin, operation.id, "failed", { verification });
+        await terminerOperation(admin, operation.id, aApplique ? "partial" : "failed", { verification });
       }
-      console.error("[mgs-admin-sites] Suspension partielle ou impossible.", diagnostic);
-      let pauseRetablie: string | null = null;
-      if (pauseVercelModifiee && pauseAvant !== null) {
-        try {
-          await reglerPauseVercel(projectId, token, pauseAvant);
-        } catch (erreurPause) {
-          pauseRetablie = diagnosticErreurVercel(erreurPause);
+      const partial = aApplique
+        ? {
+            archived_at: new Date().toISOString(),
+            archive_vercel_sso_protection: protectionAvant ?? site.archive_vercel_sso_protection ?? null,
+            archive_vercel_protection_saved: protectionVercelSauvegardee,
+            archive_vercel_project_paused_before: pauseStateSauvegarde ? pauseAvant : site.archive_vercel_project_paused_before ?? null,
+            archive_vercel_pause_state_saved: pauseStateSauvegarde,
+            archive_suspension_reason: snapshotMotif || site.archive_suspension_reason || "Suspension administrative depuis le Centre de contrôle.",
+            archive_public_access_verified: toutBloque,
+          }
+        : null;
+      if (partial) {
+        // Les blocages applicatifs restent en place : les defaire sans que
+        // l'administrateur ne le demande rouvrirait le site sans trace. On
+        // enregistre l'etat partiel (archive mais non verifie) et la fiche
+        // propose « Reprendre la suspension ».
+        const { error: erreurPartial } = await admin.from("sites").update(partial).eq("id", site.id).eq("tenant_id", tenantId);
+        if (erreurPartial) {
+          console.error("[mgs-admin-sites] Écriture de la suspension partielle impossible.", erreurPartial.message);
         }
       }
-      const diagnosticRetablissement = protectionVercelSauvegardee && protectionVercelModifiee
-        ? await retablirProtectionApresEchec(projectId, token, protectionAvant)
-        : null;
-      if (coucheCPosee) {
-        await poserSiteSuspended(projectId, token, siteSuspendAvant === "true" ? "true" : "false").catch(() => undefined);
-      }
-      if (operation) {
-        await journaliserAction(admin, authorization.email, {
-          action: "site_archive_echec",
-          cible: "sites",
-          cible_id: site.id,
-          detail: { tenant_id: tenantId, operation_id: operation.id, diagnostic, verification },
-        });
-      }
-      if (diagnosticRetablissement || pauseRetablie) {
+      await journaliserAction(admin, authorization.email, {
+        action: "site_archive_echec",
+        cible: "sites",
+        cible_id: site.id,
+        detail: { tenant_id: tenantId, operation_id: operation?.id ?? null, diagnostic, applique: aApplique, verification },
+      });
+      if (aApplique) {
         return NextResponse.json({
-          error: `La suspension n’a pas été confirmée et l’état Vercel est incertain. Échec (${diagnostic}); rétablissement protection (${diagnosticRetablissement ?? "réussie"}), pause (${pauseRetablie ?? "réussie"}). Vérifiez le projet avant de réessayer.`,
-          status: "failed",
+          ok: false,
+          status: "partial",
           operation_id: operation?.id ?? null,
+          archived_at: partial?.archived_at ?? null,
+          public_access_verified: false,
+          verification,
+          error: urlEncoreAccessible.length > 0
+            ? `Suspension partielle : les blocages appliqués sont conservés, ${urlEncoreAccessible.length} URL publique${urlEncoreAccessible.length > 1 ? "s" : ""} encore accessible${urlEncoreAccessible.length > 1 ? "s" : ""} (${urlEncoreAccessible.join(", ")}). Utilisez « Reprendre la suspension » dans la fiche du site.`
+            : `Suspension partielle : les blocages appliqués sont conservés, mais la vérification n’a pas pu être confirmée (${diagnostic}). Vérifiez l’affichage, puis utilisez « Reprendre la suspension ».`,
         }, { status: 503 });
       }
       return NextResponse.json({
-        error: `${error instanceof Error ? error.message : "La suspension a échoué."} Le site n’a pas été désactivé. Diagnostic Vercel : ${diagnostic}.`,
+        error: `${error instanceof Error ? error.message : "La suspension a échoué."} Rien n’a été appliqué. Diagnostic Vercel : ${diagnostic}.`,
         status: "failed",
         operation_id: operation?.id ?? null,
       }, { status: 503 });
