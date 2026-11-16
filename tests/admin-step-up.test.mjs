@@ -196,7 +196,7 @@ test("les mutations agence, messages et vitrine exigent aussi le code de sécuri
     ["../app/api/admin/agency/demandes/[id]/messages/route.ts", /exigerCodePersonnel\(request, acces\.agent\.email\)/],
     ["../app/api/admin/agency/vitrine/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
     ["../app/api/admin/agency/vitrine/media/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
     ["../app/api/admin/agency/vitrine/medias/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
     ["../app/api/admin/leads/convert/route.ts", /exigerCodePersonnel\(request, authorization\.email\)/],
   ]);

@@ -119,6 +119,14 @@ const DERNIERE_MIGRATION_ATTENDUE = "202611160009";
  * panne silencieuse — la rotation repond 503 et la console n'affiche plus
  * rien.
  *   api_keys
+ *
+ * Vitrine, brouillon et versions (202611160008). `agency_site_content_versions`
+ * est ecrite a chaque publication et lue par GET .../vitrine/historique pour
+ * restaurer une version : absente, la promesse « chaque publication laisse une
+ * version restaurable » devient fausse sans que la publication elle-meme ne
+ * le signale. Le brouillon, lui, vit dans des colonnes de l'unique ligne de
+ * `agency_site_content` deja surveillee.
+ *   agency_site_content_versions
  */
 const TABLE_SANTE = [
   "tenants",
@@ -155,6 +163,7 @@ const TABLE_SANTE = [
   "customer_activity",
   "vercel_deployment_events",
   "api_keys",
+  "agency_site_content_versions",
 ] as const;
 
 /**
