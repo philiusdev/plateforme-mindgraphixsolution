@@ -37,6 +37,16 @@ jobs:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
 
     steps:
+      - name: Preparer la CLI Supabase
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+
+      - name: Preparer la configuration
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}" --password "${{ secrets.SUPABASE_DB_PASSWORD }}" 2>&1 | tail -5
+          test -s supabase/.temp/pooler-url || { echo "::error::URL du pooler absente apres le lien."; exit 1; }
+          echo "pooler-url present (non affiche, contient le mot de passe)."
+
       - name: Vérifier la configuration
         env:
           EXPECTED_REF: cfzkeffycmwcigznmjgj
@@ -63,15 +73,37 @@ jobs:
 
       - name: Créer le snapshot
         env:
-          PGHOST: db.${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
-          PGPORT: "5432"
-          PGUSER: postgres
-          PGDATABASE: postgres
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           PGSSLMODE: require
         run: |
           set -euo pipefail
-          pg_dump --format=custom --no-owner --file=sauvegarde-production.dump
+
+          # db.<ref>.supabase.co ne repond qu'en IPv6 : le runner n'a aucune
+          # route IPv6. On reprend le chemin de l'URL du pooler, ecrite par
+          # `supabase link` (IPv4 routable). Pas de region en dur : le pooler
+          # bouge avec le projet.
+          POOLER_URL="$(cat supabase/.temp/pooler-url)"
+          PGHOST="$(printf '%s' "$POOLER_URL" | sed -E 's#^[^@]*@([^:]*):.*#\1#')"
+          PGUSER="$(printf '%s' "$POOLER_URL" | sed -E 's#^postgresql://([^@]*)@.*#\1#')"
+          export PGHOST PGUSER; export PGDATABASE=postgres
+          v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
+          if [ -n "$v4" ]; then export PGHOSTADDR="$v4"; fi
+          echo "Pooler : $PGHOST ($PGUSER), IPv4 : ${v4:-indefinie}"
+          psql -v ON_ERROR_STOP=1 -q -c "select 1" > /dev/null || { echo "::error::La base ne repond pas via le pooler."; exit 1; }
+          echo "Base joignable via le pooler."
+
+          # pg_dump : session principale (5432) d'abord, transaction (6543) en repli.
+          for port in 5432 6543; do
+            export PGPORT="$port"
+            if pg_dump --format=custom --no-owner --file=sauvegarde-production.dump 2> /tmp/pgdump.err; then
+              echo "pg_dump reussi sur le port $port."
+              break
+            fi
+            echo "pg_dump a echoue sur le port $port :"; cat /tmp/pgdump.err; rm -f sauvegarde-production.dump
+            if [ "$port" = "6543" ]; then
+              echo "::error::pg_dump impossible sur les deux ports du pooler."; exit 1
+            fi
+          done
           sha256sum sauvegarde-production.dump | tee sauvegarde-production.dump.sha256
           echo "Taille : $(du -h sauvegarde-production.dump | cut -f1)"
 
