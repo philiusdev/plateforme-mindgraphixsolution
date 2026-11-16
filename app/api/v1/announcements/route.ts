@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { authenticateSite } from "@/lib/site-auth";
+import { filtrerAnnoncesVisibles } from "@/lib/announcement-ciblage";
+import { nettoyerHtmlAnnonce } from "@/lib/sanitize-annonce";
 
 export async function GET(request: Request) {
   const auth = await authenticateSite(request);
@@ -11,7 +13,7 @@ export async function GET(request: Request) {
   const now = new Date().toISOString();
   const { data, error } = await auth.supabase
     .from("announcements")
-    .select("id,title,body,severity,starts_at,ends_at")
+    .select("id,title,body,severity,starts_at,ends_at,target_site_ids")
     .lte("starts_at", now)
     .or(
       [
@@ -28,5 +30,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Service indisponible" }, { status: 503 });
   }
 
-  return NextResponse.json(data ?? []);
+  // Seconde barriere, apres le filtre SQL : un site non cible ne recoit
+  // jamais l'annonce, meme si la requete etait mal exprimee. Le corps passe
+  // par le filtre HTML avant envoi — le client le rend en HTML.
+  // target_site_ids n'est PAS expose : un site cible ne doit pas connaitre
+  // les identifiants des autres destinataires, qui appartiennent souvent a
+  // d'autres espaces clients.
+  const visibles = filtrerAnnoncesVisibles(data ?? [], auth.siteId, new Date(now)).map((annonce) => ({
+    id: annonce.id,
+    title: annonce.title,
+    body: nettoyerHtmlAnnonce(annonce.body),
+    severity: annonce.severity,
+    starts_at: annonce.starts_at,
+    ends_at: annonce.ends_at,
+  }));
+
+  return NextResponse.json(visibles, { headers: { "cache-control": "no-store, private" } });
 }
