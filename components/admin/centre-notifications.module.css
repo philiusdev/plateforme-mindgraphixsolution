@@ -7,8 +7,8 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: var(--ui-space-6);
-  height: var(--ui-space-6);
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
   padding: 0;
   border: 0;
   border-radius: var(--rayon);
@@ -136,14 +136,14 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: var(--ui-text-small);
   font-weight: 700;
   text-align: left;
 }
 
 .lienAction:hover {
-  color: var(--primary-vif);
+  color: var(--primary-texte);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -157,8 +157,8 @@
 .boutonIcone {
   display: inline-grid;
   place-items: center;
-  width: var(--ui-space-6);
-  height: var(--ui-space-6);
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--rayon);
@@ -477,7 +477,7 @@
 }
 
 .ligne:hover .titre {
-  color: var(--primary-vif);
+  color: var(--primary-texte);
 }
 
 .titre {
@@ -506,8 +506,8 @@
   z-index: 1;
   display: inline-grid;
   place-items: center;
-  width: var(--ui-space-6);
-  height: var(--ui-space-6);
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--puce);
@@ -524,7 +524,7 @@
 }
 
 .lienExterne {
-  color: var(--primary-vif);
+  color: var(--primary-texte);
   font-size: var(--ui-text-small);
   font-weight: 650;
   text-decoration: none;

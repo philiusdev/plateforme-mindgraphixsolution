@@ -41,7 +41,7 @@
 }
 
 .actions a {
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: var(--ui-text-small);
   font-weight: 600;
   text-decoration: none;

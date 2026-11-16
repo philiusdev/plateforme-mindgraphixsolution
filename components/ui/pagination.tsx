@@ -121,7 +121,7 @@ export function Pagination({
       <div className="ui-pagination-liste">
         <button
           type="button"
-          className="ui-pagination-btn"
+          className="ui-pagination-btn ui-pagination-btn--fleche"
           onClick={() => onPage(pageCourante - 1)}
           disabled={pageCourante <= 1}
           aria-label="Page précédente">
@@ -150,7 +150,7 @@ export function Pagination({
 
         <button
           type="button"
-          className="ui-pagination-btn"
+          className="ui-pagination-btn ui-pagination-btn--fleche"
           onClick={() => onPage(pageCourante + 1)}
           disabled={pageCourante >= pagesEffectives}
           aria-label="Page suivante">

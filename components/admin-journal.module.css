@@ -165,7 +165,7 @@
 
 .boutonDetail:hover {
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--primary-texte);
 }
 
 /* Le détail vit dans le tiroir : il ne déplace ni le tableau ni la pagination,

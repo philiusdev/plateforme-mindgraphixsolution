@@ -384,7 +384,7 @@
 
 .raccourci:hover .iconeRaccourci {
   border-color: color-mix(in srgb, var(--primary) 32%, var(--line));
-  color: var(--primary);
+  color: var(--primary-texte);
 }
 
 .iconeRaccourci svg {
@@ -418,7 +418,7 @@
 }
 
 .raccourci:hover .chevronRaccourci {
-  color: var(--primary);
+  color: var(--primary-texte);
 }
 
 /* ---------- Responsive ---------- */

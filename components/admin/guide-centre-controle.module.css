@@ -102,7 +102,7 @@
 
 .scenario h3 span {
   flex: none;
-  color: var(--primary);
+  color: var(--primary-texte);
   font-family: var(--font-mono);
   font-size: var(--ui-text-small);
 }
@@ -411,7 +411,7 @@
   height: var(--ui-space-6);
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--line));
-  color: var(--primary);
+  color: var(--primary-texte);
   font-family: var(--font-mono);
   font-weight: 800;
   font-size: var(--ui-text-small);

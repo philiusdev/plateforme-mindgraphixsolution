@@ -4,8 +4,8 @@
 
 .bouton {
   display: inline-grid;
-  width: var(--ui-space-6);
-  height: var(--ui-space-6);
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
   place-items: center;
   padding: 0;
   border: 1px solid transparent;
@@ -163,11 +163,4 @@
   font-family: var(--font-mono);
   font-size: var(--ui-text-small);
   line-height: 1.5;
-}
-
-@media (max-width: 760px) {
-  .bouton {
-    width: var(--cible-tactile);
-    height: var(--cible-tactile);
-  }
 }
