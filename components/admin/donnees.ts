@@ -17,14 +17,14 @@
  * vol par un script injecte dans la page.
  */
 
-import type { Dashboard, FiltreArchive, FiltresEspaces, FiltresSites, Section } from "./contrat";
+import type { Dashboard, FiltresDevis, FiltresEspaces, FiltresSites, FiltresTickets, Section } from "./contrat";
 
 /** Les deux listes paginees de l'ecran, dans l'etat ou elles sont envoyees. */
 export type FiltresEcran = {
   sites: FiltresSites;
   espaces: FiltresEspaces;
-  leads: { page: number; taille: number; archive: FiltreArchive };
-  tickets: { page: number; taille: number; archive: FiltreArchive };
+  leads: FiltresDevis;
+  tickets: FiltresTickets;
 };
 
 /**
@@ -34,7 +34,9 @@ export type FiltresEcran = {
  * un changement d'onglet de la meme facon qu'une recherche, et il se relit avec
  * la page qu'il decrit. Une liste triee par « Dernier appel » puis revenue a son
  * ordre par defaut au changement d'onglet serait un bug d'etat, pas un detail
- * d'affichage.
+ * d'affichage. Les parametres des deux files — `q`, `statut`, `priorite`,
+ * `attribution` — partent sur le meme principe : ils qualifient la lecture,
+ * ils survivent a la relecture des mesures et disparaissent avec « Effacer ».
  */
 export function construireParametres({ sites, espaces, leads, tickets }: FiltresEcran): URLSearchParams {
   const parametres = new URLSearchParams();
@@ -54,9 +56,15 @@ export function construireParametres({ sites, espaces, leads, tickets }: Filtres
   parametres.set("leads_page", String(leads.page));
   parametres.set("leads_taille", String(leads.taille));
   parametres.set("leads_archive", leads.archive);
+  if (leads.q) parametres.set("leads_q", leads.q);
+  if (leads.statut) parametres.set("leads_statut", leads.statut);
   parametres.set("tickets_page", String(tickets.page));
   parametres.set("tickets_taille", String(tickets.taille));
   parametres.set("tickets_archive", tickets.archive);
+  if (tickets.q) parametres.set("tickets_q", tickets.q);
+  if (tickets.statut) parametres.set("tickets_statut", tickets.statut);
+  if (tickets.priorite) parametres.set("tickets_priorite", tickets.priorite);
+  if (tickets.attribution) parametres.set("tickets_responsable", tickets.attribution);
   return parametres;
 }
 
@@ -103,15 +111,23 @@ export async function demanderSections(
 ): Promise<ReponseChargement> {
   const parametres = construireParametres(filtres);
   if (selection?.famille === "devis") {
-    parametres.set("leads_id", selection.id);
+    // La fiche exacte demandee par la recherche globale ne doit pas etre
+    // masquee par les filtres poses entre-temps sur la file.
     parametres.set("leads_page", "1");
     parametres.set("leads_taille", "1");
     parametres.set("leads_archive", "tous");
+    parametres.set("leads_id", selection.id);
+    parametres.delete("leads_q");
+    parametres.delete("leads_statut");
   } else if (selection?.famille === "tickets") {
-    parametres.set("tickets_id", selection.id);
     parametres.set("tickets_page", "1");
     parametres.set("tickets_taille", "1");
     parametres.set("tickets_archive", "tous");
+    parametres.set("tickets_id", selection.id);
+    parametres.delete("tickets_q");
+    parametres.delete("tickets_statut");
+    parametres.delete("tickets_priorite");
+    parametres.delete("tickets_responsable");
   }
   if (sections) parametres.set("sections", sections.join(","));
 
