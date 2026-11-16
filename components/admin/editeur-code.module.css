@@ -67,7 +67,7 @@
 }
 
 .actionsEntete a {
-  color: var(--primary);
+  color: var(--primary-texte);
   text-decoration: none;
 }
 
@@ -198,7 +198,7 @@
   margin-left: var(--ui-space-2);
   border: 0;
   background: transparent;
-  color: var(--primary-vif);
+  color: var(--primary-texte);
   cursor: pointer;
   font: inherit;
   text-decoration: underline;
@@ -538,7 +538,7 @@
   border: 1px solid var(--line-fort);
   border-radius: 5px;
   background: transparent;
-  color: var(--primary-vif);
+  color: var(--primary-texte);
   cursor: pointer;
   font-size: 10px;
   text-decoration: none;
@@ -675,7 +675,7 @@
 
 .iconeDossier {
   flex: 0 0 12px;
-  color: var(--primary) !important;
+  color: var(--primary-texte) !important;
 }
 
 .iconeFichier {
@@ -805,7 +805,7 @@
 }
 
 .indicateurModifie {
-  color: var(--primary);
+  color: var(--primary-texte);
   font-size: 9px;
 }
 
