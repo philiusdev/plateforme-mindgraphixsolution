@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 
 import { compter, Horodatage } from "./affichage";
 import { compterAlertes, FILTRES_ALERTES, filtrerAlertes, type FiltreAlerte } from "./alertes";
+import { lireCibleAlerte, type CibleAlerte } from "./cible-alerte";
 import { demanderPermissionNotification, emettreSon, notifierBureau } from "./son-alertes";
 import type { Tab } from "./contrat";
 import { fetchAvecReauthentification } from "./reauthentification";
@@ -22,6 +23,7 @@ type Notification = {
   tab: Tab;
   url?: string;
   read_at: string | null;
+  cible?: CibleAlerte;
 };
 
 type Preferences = {
@@ -113,10 +115,17 @@ function permissionBureauActuelle(): PermissionBureau {
 export function CentreNotifications({
   onNavigate,
   onNonLuesChange,
+  onOuvrirCible,
 }: {
   onNavigate: (tab: Tab) => void;
   /** Le compte courant, pour le titre du navigateur. */
   onNonLuesChange?: (nombre: number) => void;
+  /**
+   * L'element precis a ouvrir. Sans cette prop, ou pour une alerte sans
+   * `cible`, le lien mene a l'onglet — l'alerte est toujours cliquable, mais
+   * la profondeur passe par le parent qui seul peut cibler une fiche.
+   */
+  onOuvrirCible?: (cible: CibleAlerte) => void;
 }) {
   const { toast } = useToast();
   const [reponse, setReponse] = useState<Reponse | null>(null);
@@ -221,6 +230,9 @@ export function CentreNotifications({
         const notifications = payload.notifications.map((alerte) => ({
           ...alerte,
           severite: lireSeverite(alerte.severite),
+          // La cible est validee ici, comme la severite : une cle d'objet
+          // inventee par le serveur gagne alors un filtre, jamais une fiche.
+          cible: lireCibleAlerte(alerte.cible),
         }));
         const connues = clesConnues.current;
         if (connues) {
@@ -404,6 +416,19 @@ export function CentreNotifications({
     onNonLuesChange?.(unreadCount);
   }, [onNonLuesChange, unreadCount]);
 
+  // L'alerte designe toujours un geste : la fiche, le dossier, le ticket ou,
+  // a defaut d'element precis, l'onglet concerne. Une seule fonction pour les
+  // deux chemins d'ouverture (la ligne, le lien explicite) : ils ne peuvent
+  // pas diverger.
+  function ouvrir(notification: Notification) {
+    setOuvert(false);
+    if (notification.cible && onOuvrirCible) {
+      onOuvrirCible(notification.cible);
+      return;
+    }
+    onNavigate(notification.tab);
+  }
+
   function ligneAlerte(notification: Notification) {
     return (
       <li
@@ -417,44 +442,48 @@ export function CentreNotifications({
         <button
           className={styles.ligne}
           type="button"
-          onClick={() => {
-            setOuvert(false);
-            onNavigate(notification.tab);
-          }}>
+          onClick={() => ouvrir(notification)}>
           <span className={styles.ligneHaut}>
             <span className={styles.titre}>{notification.title}</span>
             <small className={styles.quand}><Horodatage valeur={notification.occurred_at} /></small>
           </span>
           <span className={styles.detail}>{notification.detail}</span>
         </button>
-        {notification.url || !notification.read_at ? (
-          <span className={styles.actionsAlerte}>
-            {notification.url ? (
-              <a
-                className={styles.lienExterne}
-                href={notification.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Ouvrir la pull request : ${notification.title}`}>
-                Voir la PR
-              </a>
-            ) : null}
-            {!notification.read_at ? (
-              <button
-                className={styles.boutonLu}
-                type="button"
-                disabled={operation}
-                title="Marquer comme lue"
-                aria-label={`Marquer « ${notification.title} » comme lue`}
-                onClick={(evenement) => {
-                  evenement.stopPropagation();
-                  void marquerLu([notification.key]);
-                }}>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-              </button>
-            ) : null}
-          </span>
-        ) : null}
+        <span className={styles.actionsAlerte}>
+          <button
+            className={styles.lienAction}
+            type="button"
+            aria-label={notification.cible
+              ? `Ouvrir l’élément concerné : ${notification.title}`
+              : `Ouvrir la section : ${notification.title}`}
+            onClick={() => ouvrir(notification)}>
+            {notification.cible ? "Ouvrir l’élément" : "Ouvrir"}
+          </button>
+          {notification.url ? (
+            <a
+              className={styles.lienExterne}
+              href={notification.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Ouvrir la pull request : ${notification.title}`}>
+              Voir la PR
+            </a>
+          ) : null}
+          {!notification.read_at ? (
+            <button
+              className={styles.boutonLu}
+              type="button"
+              disabled={operation}
+              title="Marquer comme lue"
+              aria-label={`Marquer « ${notification.title} » comme lue`}
+              onClick={(evenement) => {
+                evenement.stopPropagation();
+                void marquerLu([notification.key]);
+              }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            </button>
+          ) : null}
+        </span>
       </li>
     );
   }
