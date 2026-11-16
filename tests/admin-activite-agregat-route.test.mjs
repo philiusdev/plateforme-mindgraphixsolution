@@ -11,7 +11,7 @@ const composant = readFileSync(
   "utf8",
 );
 const migration = readFileSync(
-  new URL("../supabase/migrations/202611160005_activite_agregats_par_espace.sql", import.meta.url),
+  new URL("../supabase/migrations/202611160006_activite_agregats_par_espace.sql", import.meta.url),
   "utf8",
 );
 const sonde = readFileSync(
@@ -137,6 +137,6 @@ test("la section « Activité agrégée par espace » est en lecture seule et re
   assert.doesNotMatch(section, /Supprimer|Suspendre|Réactiver|Modifier/);
 });
 
-test("la sonde de sante attend la migration 202611160005", () => {
-  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160005"/);
+test("la sonde de sante attend la migration 202611160006", () => {
+  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160006"/);
 });

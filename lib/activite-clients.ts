@@ -112,7 +112,7 @@ export function roleAutoriseAgregat(role: NiveauAdministration): boolean {
 
 /**
  * Reconnais les erreurs « la fonction n'existe pas encore » : la migration
- * 202611160005 livre les parametres de periode. Tant qu'elle n'est pas
+ * 202611160006 livre les parametres de periode. Tant qu'elle n'est pas
  * appliquee, la route degrade au comportement historique plutot que de
  * refuser toute la page.
  */

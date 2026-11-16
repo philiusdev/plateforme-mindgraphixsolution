@@ -1,4 +1,4 @@
--- Migration 202611160005 : periode dans les statistiques d'activite clients et
+-- Migration 202611160006 : periode dans les statistiques d'activite clients et
 -- agregation des activites par espace.
 --
 -- JAMAIS appliquee depuis ce depot. Le projet applique ses migrations a la
