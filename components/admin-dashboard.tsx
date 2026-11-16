@@ -4,20 +4,18 @@ import { Bouton, FilAriane } from "@/components/ui";
 import { ChargementConsole, Confirmation, EtatVide, useToast } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "./admin-dashboard.module.css";
-import { AdminAgencyPanel } from "./admin-agency";
 import { AccueilConsole } from "./admin/accueil";
-import { AdminVitrine } from "./admin-vitrine";
-import { AdminJournal } from "./admin-journal";
-import { AdminActiviteClients } from "./admin-activite-clients";
-import { AdminSecurite } from "./admin-securite";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
 import { GuideCentreControle } from "./admin/guide-centre-controle";
 import { AideRaccourcis } from "./admin/aide-raccourcis";
 import { GestionnaireVues } from "./admin/vues";
-import { PaletteCommandes, type Commande } from "./admin/palette-commandes";
+import { PaletteCommandes } from "./admin/palette-commandes";
+import { lireEtatVueSites, ecrireEtatVueSites } from "./admin/etat-vue";
+import type { CibleAlerte } from "./admin/cible-alerte";
 import { CentreNotifications } from "./admin/centre-notifications";
 import { MenuCompte } from "./admin/menu-compte";
 import { MenuOptions } from "./admin/menu-options";
@@ -75,13 +73,6 @@ import { lienOnglet } from "./admin/liens";
 import { comportementDefilement } from "./admin/motion";
 import { useEnLigne } from "./admin/reseau";
 import { compteursOnglets, NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
-import { PanneauAdmins } from "./admin/registre-admins";
-import { PanneauAnnonces, type BrouillonAnnonce } from "./admin/panneau-annonces";
-import { PanneauCommerce } from "./admin/panneau-commerce";
-import { PanneauDemandes, type SelectionDemandesRecherche } from "./admin/panneau-demandes";
-import { PanneauFacturation } from "./admin/panneau-facturation";
-import { PanneauDeveloppement } from "./admin/panneau-developpement";
-import { OngletsPlateforme } from "./admin/onglets-plateforme";
 import {
   demanderCreationCodeSecurite,
   demanderModificationPhraseSecurite,
@@ -89,8 +80,77 @@ import {
   encoderPhraseSecurite,
   fetchAvecReauthentification,
 } from "./admin/reauthentification";
-import { PanneauSites, type IdentifiantsRenouveles, type ProjetCree } from "./admin/tableau-sites";
 import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
+
+import type { SelectionDemandesRecherche } from "./admin/panneau-demandes";
+import type { BrouillonAnnonce } from "./admin/panneau-annonces";
+import type { IdentifiantsRenouveles, ProjetCree } from "./admin/tableau-sites";
+
+/**
+ * Chargement a la demande des panneaux d'onglets.
+ *
+ * La console chargeait le code de ses douze onglets des l'ouverture — le
+ * module des preuves, le contenu vitrine, les formulaires de facturation, le
+ * module developpement — alors qu'un administrateur en ouvre rarement plus de
+ * deux. Chaque panneau n'est desormais telecharge qu'au premier affichage de
+ * son onglet ; le premier rendu ne paye que l'accueil et la coquille. Les
+ * panneaux restent des composants client de bout en bout : `ssr: false` est
+ * le meme choix que pour l'editeur CodeMirror. Le repli est volontairement
+ * discret : un spinner, pas un ecran de chargement.
+ */
+const chargementPanneau = () => <ChargementConsole variante="panneau" titre="Ouverture de l’onglet…" />;
+const PanneauSites = dynamic(
+  () => import("./admin/tableau-sites").then((module) => module.PanneauSites),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauDeveloppement = dynamic(
+  () => import("./admin/panneau-developpement").then((module) => module.PanneauDeveloppement),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauCommerce = dynamic(
+  () => import("./admin/panneau-commerce").then((module) => module.PanneauCommerce),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauDemandes = dynamic(
+  () => import("./admin/panneau-demandes").then((module) => module.PanneauDemandes),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauFacturation = dynamic(
+  () => import("./admin/panneau-facturation").then((module) => module.PanneauFacturation),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauAdmins = dynamic(
+  () => import("./admin/registre-admins").then((module) => module.PanneauAdmins),
+  { ssr: false, loading: chargementPanneau },
+);
+const PanneauAnnonces = dynamic(
+  () => import("./admin/panneau-annonces").then((module) => module.PanneauAnnonces),
+  { ssr: false, loading: chargementPanneau },
+);
+const OngletsPlateforme = dynamic(
+  () => import("./admin/onglets-plateforme").then((module) => module.OngletsPlateforme),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminAgencyPanel = dynamic(
+  () => import("./admin-agency").then((module) => module.AdminAgencyPanel),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminVitrine = dynamic(
+  () => import("./admin-vitrine").then((module) => module.AdminVitrine),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminJournal = dynamic(
+  () => import("./admin-journal").then((module) => module.AdminJournal),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminActiviteClients = dynamic(
+  () => import("./admin-activite-clients").then((module) => module.AdminActiviteClients),
+  { ssr: false, loading: chargementPanneau },
+);
+const AdminSecurite = dynamic(
+  () => import("./admin-securite").then((module) => module.AdminSecurite),
+  { ssr: false, loading: chargementPanneau },
+);
 
 // Ces re-exports gardent l'import unique pour les rares appelants qui cherchaient
 // ces types ici. `AgencySettings` a disparu : l'identite de l'agence n'est plus
@@ -298,7 +358,11 @@ export function AdminDashboard() {
    * par « Dernier appel » qui se remettrait par ordre de nom au passage sur un
    * autre onglet serait un bug d'etat, pas un detail d'affichage.
    */
-  const [filtresSites, setFiltresSites] = useState(FILTRES_SITES_DEFAUT);
+  const [filtresSites, setFiltresSites] = useState(() =>
+    typeof window === "undefined"
+      ? FILTRES_SITES_DEFAUT
+      : { ...FILTRES_SITES_DEFAUT, page: 1, ...lireEtatVueSites() },
+  );
   const [filtresEspaces, setFiltresEspaces] = useState(FILTRES_ESPACES_DEFAUT);
   const [siteRechercheId, setSiteRechercheId] = useState<string | null>(null);
   const [espaceRechercheId, setEspaceRechercheId] = useState<string | null>(null);
@@ -461,6 +525,65 @@ export function AdminDashboard() {
         ?.focus({ preventScroll: true });
     });
   }, []);
+  /**
+   * Ouvre le dossier vise par une recherche ou une alerte : l'onglet support
+   * sur la bonne file, filtree sur l'enregistrement unique, puis le dossier
+   * lui-meme quand il est relu.
+   */
+  function ouvrirDossier(famille: "devis" | "tickets", id: string) {
+    controleurRecherche.current?.abort();
+    const controleur = new AbortController();
+    controleurRecherche.current = controleur;
+    setVueSupport(famille === "tickets" ? "tickets" : "demandes");
+    patcherDemandes(famille === "devis" ? "leads" : "tickets", { archive: "tous", q: "" });
+    naviguerVersOnglet("support", famille === "tickets" ? "tickets" : "demandes");
+    void demanderSections(
+      filtresActuels.current,
+      [famille === "devis" ? "leads" : "tickets"],
+      controleur.signal,
+      { famille, id },
+    ).then((reponse) => {
+      if (controleur.signal.aborted) return;
+      if (!reponse.ok) {
+        if (reponse.sessionExpiree) {
+          setExpiree(true);
+          setDashboard(null);
+          return;
+        }
+        throw new Error(reponse.message);
+      }
+      if (famille === "devis") {
+        const ligne = reponse.corps.leads?.lignes.find((item) => item.id === id);
+        if (!ligne) throw new Error("Cette demande n’est plus disponible.");
+        setSelectionDemandeRecherche({ famille: "devis", ligne });
+      } else {
+        const ligne = reponse.corps.tickets?.lignes.find((item) => item.id === id);
+        if (!ligne) throw new Error("Ce ticket n’est plus disponible.");
+        setSelectionDemandeRecherche({ famille: "tickets", ligne });
+      }
+    }).catch((erreur: unknown) => {
+      if (!controleur.signal.aborted) {
+        ajouter("rouge", erreur instanceof Error ? erreur.message : "Le résultat sélectionné n’a pas pu être ouvert.");
+      }
+    });
+  }
+
+  /**
+   * Un lien direct d'alerte ouvre l'element qu'il designe : la fiche du site
+   * pour un site (la liste est filtree sur son nom et la fiche s'ouvre), le
+   * dossier pour une demande ou un ticket. Sans element precis, l'alerte
+   * mene a son onglet.
+   */
+  function ouvrirCibleAlerte(cible: CibleAlerte) {
+    if (cible.famille === "site") {
+      setSiteRechercheId(cible.id);
+      patcherSites({ saisie: cible.libelle ?? "", etat: "", archive: "tous", page: 1 });
+      naviguerVersOnglet("sites");
+      return;
+    }
+    ouvrirDossier(cible.famille === "ticket" ? "tickets" : "devis", cible.id);
+  }
+
   function ouvrirDepuisRecherche(resultat: ResultatRecherche) {
     controleurRecherche.current?.abort();
     controleurRecherche.current = null;
@@ -476,40 +599,7 @@ export function AdminDashboard() {
       patcherEspaces({ saisie: resultat.detail || resultat.titre, etat: "", page: 1 });
     }
     if (resultat.famille === "devis" || resultat.famille === "tickets") {
-      const controleur = new AbortController();
-      controleurRecherche.current = controleur;
-      setVueSupport(resultat.famille === "tickets" ? "tickets" : "demandes");
-      patcherDemandes(resultat.famille === "devis" ? "leads" : "tickets", { archive: "tous", q: "" });
-      naviguerVersOnglet(resultat.onglet, resultat.famille === "tickets" ? "tickets" : "demandes");
-      void demanderSections(
-        filtresActuels.current,
-        [resultat.famille === "devis" ? "leads" : "tickets"],
-        controleur.signal,
-        { famille: resultat.famille, id: resultat.id },
-      ).then((reponse) => {
-        if (controleur.signal.aborted) return;
-        if (!reponse.ok) {
-          if (reponse.sessionExpiree) {
-            setExpiree(true);
-            setDashboard(null);
-            return;
-          }
-          throw new Error(reponse.message);
-        }
-        if (resultat.famille === "devis") {
-          const ligne = reponse.corps.leads?.lignes.find((item) => item.id === resultat.id);
-          if (!ligne) throw new Error("Cette demande n’est plus disponible.");
-          setSelectionDemandeRecherche({ famille: "devis", ligne });
-        } else {
-          const ligne = reponse.corps.tickets?.lignes.find((item) => item.id === resultat.id);
-          if (!ligne) throw new Error("Ce ticket n’est plus disponible.");
-          setSelectionDemandeRecherche({ famille: "tickets", ligne });
-        }
-      }).catch((erreur: unknown) => {
-        if (!controleur.signal.aborted) {
-          ajouter("rouge", erreur instanceof Error ? erreur.message : "Le résultat sélectionné n’a pas pu être ouvert.");
-        }
-      });
+      ouvrirDossier(resultat.famille, resultat.id);
       return;
     }
     naviguerVersOnglet(resultat.onglet);
@@ -731,169 +821,6 @@ export function AdminDashboard() {
       setBusy(false);
     }
   }, [ajouter]);
-
-  const commandesPalette = useMemo<Commande[]>(
-    () => [
-      ...visibles.map((item) => ({
-        id: `onglet-${item.id}`,
-        label: `Ouvrir ${item.label}`,
-        groupe: "Navigation",
-        executer: () => naviguerVersOnglet(item.id),
-      })),
-      {
-        id: "action-actualiser",
-        label: "Actualiser les données",
-        groupe: "Actions",
-        raccourci: "R",
-        executer: () => void rafraichirRef.current(),
-      },
-      {
-        id: "action-copier-lien",
-        label: "Copier le lien de cette section",
-        groupe: "Actions",
-        executer: () => void copierLien(),
-      },
-      {
-        id: "action-rapport-sante",
-        label: "Télécharger le rapport d’état complet (JSON)",
-        groupe: "Actions",
-        executer: exporterRapportSante,
-      },
-      {
-        id: "action-imprimer",
-        label: "Imprimer la vue courante",
-        groupe: "Actions",
-        raccourci: "⌘P",
-        executer: () => window.print(),
-      },
-      {
-        id: "action-basculer-auto",
-        label: autoActif ? "Désactiver l'actualisation automatique" : "Activer l'actualisation automatique",
-        groupe: "Actualisation",
-        executer: () => setAutoActif((v) => !v),
-      },
-      {
-        id: "action-cadence-15s",
-        label: "Cadence de relecture : 15 secondes (Surveillance active)",
-        groupe: "Actualisation",
-        executer: () => changerIntervalleAuto(15),
-      },
-      {
-        id: "action-cadence-30s",
-        label: "Cadence de relecture : 30 secondes",
-        groupe: "Actualisation",
-        executer: () => changerIntervalleAuto(30),
-      },
-      {
-        id: "action-cadence-60s",
-        label: "Cadence de relecture : 60 secondes (Défaut)",
-        groupe: "Actualisation",
-        executer: () => changerIntervalleAuto(60),
-      },
-      {
-        id: "action-cadence-120s",
-        label: "Cadence de relecture : 2 minutes (Éco)",
-        groupe: "Actualisation",
-        executer: () => changerIntervalleAuto(120),
-      },
-      {
-        id: "action-plein-ecran",
-        label: pleinEcran ? "Quitter le plein écran" : "Passer en mode plein écran / Kiosk",
-        groupe: "Affichage",
-        raccourci: "F",
-        executer: basculerPleinEcran,
-      },
-      {
-        id: "action-bascule-son",
-        label: sonActif ? "Couper le son des alertes" : "Activer le son des alertes",
-        groupe: "Affichage",
-        raccourci: "M",
-        executer: basculerSon,
-      },
-      {
-        id: "action-bascule-theme",
-        label: theme === "dark" ? "Passer en thème clair" : "Passer en thème sombre",
-        groupe: "Affichage",
-        // L'effet du theme ecrit deja le stockage et l'attribut du document.
-        executer: () => setTheme((valeur) => (valeur === "dark" ? "light" : "dark")),
-      },
-      {
-        id: "action-bascule-densite",
-        label: densite === "confort" ? "Passer en densité compacte" : "Passer en densité confort",
-        groupe: "Affichage",
-        executer: () => setDensite((valeur) => (valeur === "confort" ? "compact" : "confort")),
-      },
-      ...(visibles.some((item) => item.id === "sites")
-        ? [
-            {
-              id: "action-filtrer-injoignables",
-              label: "Sites : afficher les sites injoignables",
-              groupe: "Navigation",
-              executer: () => filtrerSitesEtOuvrirRef.current("injoignable"),
-            },
-            {
-              id: "action-filtrer-sans-visite",
-              label: "Sites : afficher les sites sans activité récente",
-              groupe: "Navigation",
-              executer: () => filtrerSitesEtOuvrirRef.current("sans-visite"),
-            },
-          ]
-        : []),
-      ...(visibles.some((item) => item.id === "support")
-        ? [
-            {
-              id: "action-ouvrir-tickets",
-              label: "Support : ouvrir les tickets clients",
-              groupe: "Navigation",
-              executer: () => naviguerVersOnglet("support", "tickets"),
-            },
-            {
-              id: "action-ouvrir-demandes",
-              label: "Support : ouvrir les demandes de devis",
-              groupe: "Navigation",
-              executer: () => naviguerVersOnglet("support", "demandes"),
-            },
-          ]
-        : []),
-      {
-        id: "action-aide",
-        label: "Ouvrir l'aide des raccourcis",
-        groupe: "Aide",
-        raccourci: "?",
-        executer: basculerAide,
-      },
-      {
-        id: "action-retour-haut",
-        label: "Retour en haut de la page",
-        groupe: "Navigation",
-        executer: () => window.scrollTo({ top: 0, behavior: comportementDefilement() }),
-      },
-      {
-        id: "action-deconnexion",
-        label: "Se déconnecter",
-        groupe: "Session",
-        // La meme porte que le menu du compte : une seconde copie de la
-        // deconnexion avait deja diverge (messages, etat occupe).
-        executer: () => void deconnexion(),
-      },
-    ],
-    [
-      visibles,
-      naviguerVersOnglet,
-      copierLien,
-      basculerAide,
-      autoActif,
-      theme,
-      densite,
-      deconnexion,
-      exporterRapportSante,
-      changerIntervalleAuto,
-      basculerPleinEcran,
-      basculerSon,
-      pleinEcran,
-      sonActif,
-    ],
-  );
 
   /**
    * L'onglet actif voyage dans le fragment de l'adresse.
@@ -1132,6 +1059,9 @@ export function AdminDashboard() {
     const filtres = patcherFiltres(filtresSites, patch);
     filtresActuels.current = { ...filtresActuels.current, sites: filtres };
     setFiltresSites(filtres);
+    // La vue est un reglage local, pas une donnee metier : elle survit sur le
+    // poste uniquement, sans pagination — un filtre se reprend, une page non.
+    ecrireEtatVueSites(filtres);
     void relireApresFiltre("sites");
   }
 
@@ -1484,6 +1414,178 @@ export function AdminDashboard() {
   });
 
   /**
+   * Les commandes de la palette, construites a chaque rendu depuis l'etat reel
+   * (role, onglets affiches, bascules). La liste deploie exactement le jeu
+   * d'onglets visibles : un role restreint ne se voit proposer aucun raccourci
+   * vers un ecran qu'il n'a pas. Aucune commande d'action precise (suspendre
+   * un site, publier la vitrine) : la palette ne peut pas viser une cible sans
+   * ambiguite, et une action sur la mauvaise ligne serait pire que l'absence
+   * de commande.
+   */
+  const commandesPalette = useMemo(
+    () => [
+      ...visibles.map((item) => ({
+        id: `onglet-${item.id}`,
+        label: `Ouvrir ${item.label}`,
+        groupe: "Navigation",
+        executer: () => naviguerVersOnglet(item.id),
+      })),
+      {
+        id: "action-actualiser",
+        label: "Actualiser les données",
+        groupe: "Actions",
+        raccourci: "R",
+        executer: () => void rafraichirRef.current(),
+      },
+      {
+        id: "action-copier-lien",
+        label: "Copier le lien de cette section",
+        groupe: "Actions",
+        executer: () => void copierLien(),
+      },
+      {
+        id: "action-rapport-sante",
+        label: "Télécharger le rapport d’état complet (JSON)",
+        groupe: "Actions",
+        executer: exporterRapportSante,
+      },
+      {
+        id: "action-imprimer",
+        label: "Imprimer la vue courante",
+        groupe: "Actions",
+        raccourci: "⌘P",
+        executer: () => window.print(),
+      },
+      {
+        id: "action-basculer-auto",
+        label: autoActif ? "Désactiver l'actualisation automatique" : "Activer l'actualisation automatique",
+        groupe: "Actualisation",
+        executer: () => setAutoActif((v) => !v),
+      },
+      {
+        id: "action-cadence-15s",
+        label: "Cadence de relecture : 15 secondes (Surveillance active)",
+        groupe: "Actualisation",
+        executer: () => changerIntervalleAuto(15),
+      },
+      {
+        id: "action-cadence-30s",
+        label: "Cadence de relecture : 30 secondes",
+        groupe: "Actualisation",
+        executer: () => changerIntervalleAuto(30),
+      },
+      {
+        id: "action-cadence-60s",
+        label: "Cadence de relecture : 60 secondes (Défaut)",
+        groupe: "Actualisation",
+        executer: () => changerIntervalleAuto(60),
+      },
+      {
+        id: "action-cadence-120s",
+        label: "Cadence de relecture : 2 minutes (Éco)",
+        groupe: "Actualisation",
+        executer: () => changerIntervalleAuto(120),
+      },
+      {
+        id: "action-plein-ecran",
+        label: pleinEcran ? "Quitter le plein écran" : "Passer en mode plein écran / Kiosk",
+        groupe: "Affichage",
+        raccourci: "F",
+        executer: basculerPleinEcran,
+      },
+      {
+        id: "action-bascule-son",
+        label: sonActif ? "Couper le son des alertes" : "Activer le son des alertes",
+        groupe: "Affichage",
+        raccourci: "M",
+        executer: basculerSon,
+      },
+      {
+        id: "action-bascule-theme",
+        label: theme === "dark" ? "Passer en thème clair" : "Passer en thème sombre",
+        groupe: "Affichage",
+        // L'effet du theme ecrit deja le stockage et l'attribut du document.
+        executer: () => setTheme((valeur) => (valeur === "dark" ? "light" : "dark")),
+      },
+      {
+        id: "action-bascule-densite",
+        label: densite === "confort" ? "Passer en densité compacte" : "Passer en densité confort",
+        groupe: "Affichage",
+        executer: () => setDensite((valeur) => (valeur === "confort" ? "compact" : "confort")),
+      },
+      ...(visibles.some((item) => item.id === "sites")
+        ? [
+            {
+              id: "action-filtrer-injoignables",
+              label: "Sites : afficher les sites injoignables",
+              groupe: "Navigation",
+              executer: () => filtrerSitesEtOuvrirRef.current("injoignable"),
+            },
+            {
+              id: "action-filtrer-sans-visite",
+              label: "Sites : afficher les sites sans activité récente",
+              groupe: "Navigation",
+              executer: () => filtrerSitesEtOuvrirRef.current("sans-visite"),
+            },
+          ]
+        : []),
+      ...(visibles.some((item) => item.id === "support")
+        ? [
+            {
+              id: "action-ouvrir-tickets",
+              label: "Support : ouvrir les tickets clients",
+              groupe: "Navigation",
+              executer: () => naviguerVersOnglet("support", "tickets"),
+            },
+            {
+              id: "action-ouvrir-demandes",
+              label: "Support : ouvrir les demandes de devis",
+              groupe: "Navigation",
+              executer: () => naviguerVersOnglet("support", "demandes"),
+            },
+          ]
+        : []),
+      {
+        id: "action-aide",
+        label: "Ouvrir l'aide des raccourcis",
+        groupe: "Aide",
+        raccourci: "?",
+        executer: basculerAide,
+      },
+      {
+        id: "action-retour-haut",
+        label: "Retour en haut de la page",
+        groupe: "Navigation",
+        executer: () => window.scrollTo({ top: 0, behavior: comportementDefilement() }),
+      },
+      {
+        id: "action-deconnexion",
+        label: "Se déconnecter",
+        groupe: "Session",
+        // La meme porte que le menu du compte : une seconde copie de la
+        // deconnexion avait deja diverge (messages, etat occupe).
+        executer: () => void deconnexion(),
+      },
+    ],
+    [
+      visibles,
+      naviguerVersOnglet,
+      copierLien,
+      basculerAide,
+      autoActif,
+      theme,
+      densite,
+      deconnexion,
+      exporterRapportSante,
+      changerIntervalleAuto,
+      basculerPleinEcran,
+      basculerSon,
+      pleinEcran,
+      sonActif,
+    ],
+  );
+
+  /**
    * Le compte a rebours de l'actualisation automatique.
    *
    * Porte sur l'onglet ouvert, pas sur la plateforme entiere : la bascule
@@ -1815,7 +1917,11 @@ export function AdminDashboard() {
                 if (cible) naviguerVersOnglet(cible);
               }}
             />
-            <CentreNotifications onNavigate={naviguerVersOnglet} onNonLuesChange={recevoirNonLues} />
+            <CentreNotifications
+              onNavigate={naviguerVersOnglet}
+              onNonLuesChange={recevoirNonLues}
+              onOuvrirCible={ouvrirCibleAlerte}
+            />
             <MenuOptions
               theme={theme}
               densite={densite}
@@ -2331,13 +2437,41 @@ export function AdminDashboard() {
               );
               return true;
             }}
-            onRetire={(membre) =>
-              ecrireSimple(
-                "DELETE",
-                { kind: "site_admin", tenant_id: membre.tenant_id, user_id: membre.user_id },
+            onInvite={async (tenantId, email, role) => {
+              const resultat = await ecrire(
+                "POST",
+                { tenant_id: tenantId, email, role },
                 sectionsDe({ kind: "site_admin" }),
-                `${membre.email ?? "Cette personne"} a été retirée de l’espace.`,
-              )
+                "/api/admin/membres/inviter",
+              );
+              if (!resultat.ok) return false;
+
+              const expiration =
+                typeof resultat.corps?.expire_le === "string"
+                  ? new Date(resultat.corps.expire_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
+                  : null;
+              ajouter(
+                "vert",
+                `Invitation envoyée à ${email}. Le lien est à usage unique${expiration ? ` et valable jusqu’au ${expiration}` : ""} ; l’accès sera créé quand la personne l’ouvrira.`,
+              );
+              return true;
+            }}
+            onRetire={(membre) =>
+              ecrire(
+                "POST",
+                { tenant_id: membre.tenant_id, user_id: membre.user_id },
+                sectionsDe({ kind: "site_admin" }),
+                "/api/admin/membres/retirer",
+              ).then((resultat) => {
+                if (!resultat.ok) return false;
+                ajouter(
+                  resultat.rafraichie ? "vert" : "orange",
+                  resultat.rafraichie
+                    ? `${membre.email ?? "Cette personne"} a été retirée de l’espace.`
+                    : `${membre.email ?? "Cette personne"} a été retirée de l’espace. L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+                );
+                return true;
+              })
             }
             confirmer={demander}
           />
