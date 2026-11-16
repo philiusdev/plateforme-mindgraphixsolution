@@ -23,6 +23,7 @@ import {
 } from "@/lib/permissions-administration";
 import { chercherSiteAvecUrlHttps } from "@/lib/site-invitation";
 import { changerStatutTenantPublic } from "@/lib/tenant-public-access";
+import { validerUrlSortante } from "@/lib/url-securite";
 
 export const maxDuration = 60;
 
@@ -34,10 +35,12 @@ const updateSchema = z.discriminatedUnion("kind", [
     site_type: z.enum(TYPES_SITE).optional(),
     domain_expires_at: z.string().date().nullable().optional(),
     url: z.union([
-      z.string().trim().url().max(2048).refine((value) => {
-        const protocol = new URL(value).protocol;
-        return protocol === "http:" || protocol === "https:";
-      }, "L’adresse publique doit utiliser http ou https."),
+      z.string().trim().min(1).max(2048).refine((value) => {
+        // Toute adresse publique saisie ici sera sondee plus tard par la
+        // console : elle passe deja par le validateur d'hotes (https
+        // uniquement, aucun hote prive ou interne, aucun identifiant).
+        return validerUrlSortante(value).ok;
+      }, "L’adresse publique doit être une URL HTTPS publique, sans identifiants ni hôte interne."),
       z.literal(""),
     ]).optional(),
   }),

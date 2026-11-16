@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { journaliserAccesDonnees } from "@/lib/admin-journal";
 import { resoudreIdentites } from "@/lib/admin-membres-cache";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -61,6 +62,13 @@ export async function GET(request: Request) {
 
   const { tenant_id, page: pageDemandee, taille, recherche } = parsed.data;
   const supabase = getAdminClient();
+  // Lecture de donnees personnelles : qui / quoi / quelle cible, sans contenu.
+  await journaliserAccesDonnees(supabase, authorization.email, {
+    categorie: "membres",
+    cible: "tenant_memberships",
+    cibleId: tenant_id,
+    perimetre: recherche.trim() ? "recherche" : "liste",
+  });
   const { data: tenant, error: erreurTenant } = await supabase
     .from("tenants")
     .select("id")

@@ -49,8 +49,12 @@ import { masquerValeursAudit } from "./admin-audit-redaction.ts";
  * ---------------------------------------------------------------------------
  * CE QUI N'Y FIGURE PAS
  * ---------------------------------------------------------------------------
- * Des lectures. Une trace ne dit rien d'un `GET`, et un journal rempli de
- * lectures cesse d'etre lisible le jour ou l'on a besoin de le lire.
+ * Les lectures ordinaires. Une trace ne dit rien d'un `GET` quelconque, et un
+ * journal rempli de lectures cesse d'etre lisible le jour ou l'on a besoin de
+ * le lire. Les lectures de DONNEES PERSONNELLES (membres, messages, factures)
+ * font exception : `journaliserAccesDonnees` en trace le qui / quoi / quand /
+ * cible, sans le contenu, precisement pour qu'une extraction massive ne passe
+ * pas en silence.
  */
 
 /** Une ligne de journal, avant d'etre confiee a `journaliser_action`. */
@@ -131,4 +135,43 @@ export async function journaliserAction(
   } catch (erreur) {
     console.error("[mgs-admin] Journalisation impossible.", { action: entree.action, erreur });
   }
+}
+
+/** Categories de donnees personnelles couvertes par le journal d'acces. */
+export type CategorieAccesDonnees = "membres" | "messages" | "factures";
+
+/**
+ * Trace la LECTURE d'une donnee personnelle.
+ *
+ * Le journal d'actions couvre les ecritures ; la lecture d'une liste de
+ * membres, d'une conversation ou d'une facture laissait la meme porte
+ * ouverte : une extraction massive passait en silence. La trace est
+ * minimale — qui (l'acteur, comme toute ligne du journal), quoi
+ * (`acces_donnees_personnelles`), quand (l'horodatage de la ligne), quelle
+ * cible (`cible` + `cible_id`) — et volontairement muette sur le contenu :
+ * ni adresse, ni message, ni montant. `detail` ne porte que la categorie et
+ * le perimetre (`liste`, `export`, `detail`).
+ *
+ * Meme contrat que `journaliserAction` : aucun echec ne remonte a l'appelant.
+ */
+export async function journaliserAccesDonnees(
+  supabase: SupabaseClient<any, any, any>,
+  acteur: string,
+  acces: {
+    categorie: CategorieAccesDonnees;
+    /** Table ou domaine logique lu : `tenant_memberships`, `agency_request_messages`, ... */
+    cible: string;
+    /** Identifiant de l'enregistrement lu, ou null pour une liste. */
+    cibleId?: string | null;
+    perimetre: "liste" | "recherche" | "export" | "detail";
+  },
+): Promise<void> {
+  await journaliserAction(supabase, acteur, {
+    action: "acces_donnees_personnelles",
+    cible: acces.cible,
+    cible_id: acces.cibleId ?? null,
+    avant: null,
+    apres: null,
+    detail: { categorie: acces.categorie, perimetre: acces.perimetre },
+  });
 }
