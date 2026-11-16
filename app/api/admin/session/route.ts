@@ -13,6 +13,10 @@ import {
 import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
 import { journaliserAction } from "@/lib/admin-journal";
 import { verifierTotpConnexion, type ClientAdminTotp } from "@/lib/admin-totp-connexion";
+import {
+  previsualiserCodeRecuperation,
+  type ClientAdminRecuperation,
+} from "@/lib/admin-totp-recovery";
 import { emailInscritAuRegistre, MESSAGE_ACCES_REFUSE } from "@/lib/platform-admin-auth";
 import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -43,6 +47,9 @@ export async function POST(request: Request) {
   // Second facteur optionnel accepte ici ; le verrou reel est pose par
   // `/api/admin/security-phrase/verify-login`, qui pose le cookie d'activite.
   const totpCode = typeof charge.totp_code === "string" ? charge.totp_code.trim() : "";
+  // Code de recuperation : CONTROLE ici pour annoncer la reponse, jamais
+  // consomme ici — verify-login reste la seule porte qui l'epuise.
+  const recoveryCode = typeof charge.recovery_code === "string" ? charge.recovery_code.trim().slice(0, 64) : "";
   const hashRequest = Boolean(tokenHash || tokenType);
   if (hashRequest && (tokenHash.length < 32 || tokenHash.length > 256 || tokenType !== "magiclink")) {
     return NextResponse.json({ error: "Lien invalide ou expiré." }, { status: 400 });
@@ -165,9 +172,27 @@ export async function POST(request: Request) {
   // tant que le code TOTP n'a pas ete soumis et valide. Cette route ne pose
   // jamais le cookie d'activite ; le verrou decideur est verify-login. Ici on
   // verifie un eventuel code transmis et on annonce l'etape au navigateur.
-  const etatTotp = await verifierTotpConnexion(admin as unknown as ClientAdminTotp, adresseConnectee, totpCode || null);
+  //
+  // Un code de recuperation transmis est CONTROLE en lecture seulement (il ne
+  // doit pas etre epuise avant verify-login) : il se comporte ici exactement
+  // comme un code TOTP soumis, journalisation comprise.
+  const enSecoursRecuperation = Boolean(recoveryCode);
+  const etatTotp = enSecoursRecuperation
+    ? await previsualiserCodeRecuperation(
+        admin as unknown as ClientAdminRecuperation,
+        adresseConnectee,
+        recoveryCode,
+      ).then((r) =>
+        r === "valide" ? { statut: "code_valide" as const }
+        : r === "invalide" ? { statut: "code_invalide" as const }
+        : { statut: "indisponible" as const, detail: "lecture" as const })
+    : await verifierTotpConnexion(admin as unknown as ClientAdminTotp, adresseConnectee, totpCode || null);
   if (etatTotp.statut === "indisponible") {
     await supabase.auth.signOut({ scope: "local" });
+    console.error(
+      "[mgs-admin] Second facteur indisponible.",
+      "detail" in etatTotp ? etatTotp.detail : "recuperation",
+    );
     return NextResponse.json(
       { error: "La double authentification est temporairement indisponible.", code: "TOTP_INDISPONIBLE" },
       { status: 503, headers: { "Cache-Control": "no-store, private" } },
@@ -176,26 +201,30 @@ export async function POST(request: Request) {
   if (etatTotp.statut === "code_invalide") {
     await supabase.auth.signOut({ scope: "local" });
     await journaliserAction(admin, adresseConnectee, {
-      action: "totp_verification_login_echec",
-      cible: "admin_authenticators",
+      action: enSecoursRecuperation ? "totp_recovery_echec" : "totp_verification_login_echec",
+      cible: enSecoursRecuperation ? "admin_recovery_codes" : "admin_authenticators",
       cible_id: adresseConnectee,
       avant: null,
       apres: null,
       detail: { etape: "connexion", origine: "session" },
     });
     return NextResponse.json(
-      { error: "Code de double authentification incorrect.", code: "TOTP_CODE_INCORRECT" },
+      enSecoursRecuperation
+        ? { error: "Code de récupération incorrect.", code: "RECUPERATION_CODE_INCORRECT" }
+        : { error: "Code de double authentification incorrect.", code: "TOTP_CODE_INCORRECT" },
       { status: 403, headers: { "Cache-Control": "no-store, private" } },
     );
   }
   if (etatTotp.statut === "code_valide") {
     await journaliserAction(admin, adresseConnectee, {
       action: "totp_verification_login_succes",
-      cible: "admin_authenticators",
+      cible: enSecoursRecuperation ? "admin_recovery_codes" : "admin_authenticators",
       cible_id: adresseConnectee,
       avant: null,
       apres: null,
-      detail: { etape: "connexion", origine: "session" },
+      detail: enSecoursRecuperation
+        ? { etape: "connexion", origine: "session", via: "recuperation" }
+        : { etape: "connexion", origine: "session" },
     });
   }
   if (etatTotp.statut === "schema_absent") {
