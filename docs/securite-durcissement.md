@@ -4,7 +4,7 @@ Chantier « sécurité-durcissement » (branche `agents/securite-durcissement`).
 Ce document inventorie ce qui a été vérifié, ce qui a été corrigé, et ce qui
 reste non prouvé. Les statuts sont littéraux : PROUVE / NON PROUVE / BLOQUE.
 
-Date : 2026-11-16. Base : `origin/master` f2f9027.
+Date : 2026-11-16. Base : `origin/master` 0bc310d (merge dans `agents/securite-durcissement`, après fusion de `f2f9027` avec les chantiers invitations 005, activite 006, acces API 007, vitrine 008, perf 009 et resilience 010).
 
 ## 1. Limitation de débit (phase A)
 
@@ -21,7 +21,7 @@ Date : 2026-11-16. Base : `origin/master` f2f9027.
 ### 1.2 Ce qui manquait, et ce qui a été fait
 
 Aucun compteur en mémoire ne couvrait la console elle-même : une session
-valide pouvait appeler les 74 routes admin en boucle sans jamais buter sur
+valide pouvait appeler les 78 routes admin en boucle sans jamais buter sur
 une limite (hors opérations fournisseurs). Une session compromise
 (XSS résiduel, poste laissé ouvert) pouvait extraire l'annuaire client.
 
@@ -157,9 +157,9 @@ l'utilisateur.
 
 ### 4.1 Matrice (vérification route par route, toutes)
 
-74 routes admin `route.ts` : 70 passent par `requirePlatformPermission` /
+78 routes admin `route.ts` : 74 passent par `requirePlatformPermission` /
 `requirePlatformAdmin` / `exigerEspaceAdmin` (gardes avec permission
-**explicite** du catalogue `PERMISSIONS_ADMINISTRATION` — 37 permissions
+**explicite** du catalogue `PERMISSIONS_ADMINISTRATION` — 35 permissions
 inventoriées) et 4 routes publiques documentées
 (`connexion`, `session`, `deconnexion`, `security-phrase/verify-login`).
 `scripts/verifier-gardes-admin.sh` étendu : échoue aussi si le câblage de
@@ -252,15 +252,38 @@ demandes `/api/admin/agency/requests/[id]`, leads, tickets, demandes
 d'espaces) ne sont pas journalisées. Volume et pertinence à arbitrer avec le
 décideur ; la convention `journaliserAccesDonnees` est prête pour ces cas.
 
-## 6. Vérifications (sorties de commandes, 2026-11-16)
+## 6. Fusion avec origin/master
+
+Après le chantier, la branche a fusionné `origin/master` 0bc310d (PR #104).
+Un seul conflit : `lib/admin-csv.ts`. Résolution « take-max » : conservation
+de l'implémentation de master (documentation enrichie, `FORMULE_CSV`
+`[\u0000-\u0020]*` couvrant espaces ET tabulations ET retours ET **l'octet de
+contrôle**, plus `CONTROLE_EN_TETE` pour les cellules ouvrant sur un caractère
+de contrôle), à laquelle a été ré-appliquée l'exportation de `celluleCsv`
+nécessaire à `lib/search/query.ts` et aux tests. Aucune autre implémentation
+doublonne : `estIpv4Privee`/`estIpv6Privee` (morts après le branchement du
+validateur commun) ont été supprimés ; le contrat d'isolation inter-espaces
+vit dans `lib/agency-portee.ts`, testé directement.
+
+Vérifications après merge : `tsc` propre, `eslint` propre, 812/812 tests
+(skip `contrat-partage` préexistant), `verifier-gardes-admin.sh` OK (78
+routes), `migrations:verifier` OK (127 migrations, 202611160009), les 6
+fichiers à reprendre en take-max (`app/api/health/route.ts`,
+`tests/admin-rate-limit.test.mjs`, `tests/admin-securite-keys.test.mjs`,
+`tests/admin-invitation-scope.test.mjs`, `tests/admin-activite-agregat-route.test.mjs`,
+`tests/admin-vitrine-routes.test.mjs`) sont identiques à `origin/master`
+(`git diff origin/master` vide sur ces fichiers).
+
+## 7. Vérifications (sorties de commandes, 2026-11-16)
 
 - `npx tsc --noEmit` → **propre** (aucune sortie).
 - `npm run lint` → **propre** (aucune sortie, eslint 9).
-- `node --experimental-strip-types --test tests/*.test.mjs "services/*.test.mjs" "services/site-runner/*.test.mjs"` → **614 pass, 1 fail corrigé puis 615 pass** (échec initial : `tests/admin-site-health-dashboard.test.mjs` attendait la copie inline de neutralisation CSV, remplacée par le helper partagé ; le test a été mis à jour pour vérifier le helper).
-- `sh scripts/verifier-gardes-admin.sh` → **OK : aucune route admin sans garde approuvée detectée** (74 routes + câblage limitation).
-- `npm run build` → **BLOQUE** — Turbopack ne résout pas `node_modules/next/package.json` depuis le worktree (node_modules est un lien symbolique vers le dépôt principal, hors racine du worktree ; « files outside of the workspace root are not compiled »). Cause environnementale, indépendante du code de la PR : le pipeline atteint « Creating an optimized production build » puis échoue sur la résolution des dépendances. La correction est hors du périmètre (node_modules ne doit pas être modifié). `tsc` + `eslint` + 615 tests restent la preuve de compilation/qualité ici.
+- `node --experimental-strip-types --test tests/*.test.mjs "services/*.test.mjs" "services/site-runner/*.test.mjs"` → **812 pass, 0 fail** (813 tests au total, 1 skip préexistant `contrat-partage`), après merge avec `origin/master`. Avant merge : 615 pass / 0 fail.
+- `sh scripts/verifier-gardes-admin.sh` → **OK : aucune route admin sans garde approuvée detectée** (78 routes + câblage limitation).
+- `npm run migrations:verifier` → **OK** (127 migrations, jusqu'à 202611160009).
+- `npm run build` → **BLOQUE** — Turbopack ne résout pas `node_modules/next/package.json` depuis le worktree (node_modules est un lien symbolique vers le dépôt principal, hors racine du worktree ; « files outside of the workspace root are not compiled »). Cause environnementale, indépendante du code de la PR : le pipeline atteint « Creating an optimized production build » puis échoue sur la résolution des dépendances. La correction est hors du périmètre (node_modules ne doit pas être modifié). `tsc` + `eslint` + 812 tests restent la preuve de compilation/qualité ici.
 
-## 7. Limites de ce chantier
+## 8. Limites de ce chantier
 
 - **BLOQUE** : `npm run build` (voir §6).
 - **NON PROUVE** : exactitude du comptage de débit en déploiement multi-instances
@@ -280,7 +303,7 @@ décideur ; la convention `journaliserAccesDonnees` est prête pour ces cas.
   ajouts de journalisation en lecture (preuves) sans changement de logique.
 - Aucune migration, aucun `.env`, aucune fusion, aucun push sur `master`.
 
-## 8. Fichiers clés
+## 9. Fichiers clés
 
 - `lib/rate-limit-admin.ts` (nouveau) — compteur mémoire, profils, blocage progressif.
 - `lib/rate-limit-admin-http.ts` (nouveau) — pont 429/Retry-After.
