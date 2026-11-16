@@ -1,7 +1,9 @@
 // Moteur de recherche full-text avec filtres avancés pour la plateforme MGS.
 // Fournit des capacités de recherche avancées sur les entités indexées.
 
-import { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { celluleCsv } from "../admin-csv.ts";
 
 /** Effectue une recherche avancée avec filtres complexes. */
 export async function avancée(
@@ -141,9 +143,9 @@ export function exporter(
     if (results.length === 0) return "id,titre,type,score\n";
 
     const headers = Object.keys(results[0]);
-    const headerRow = headers.join(",");
+    const headerRow = headers.map(celluleCsv).join(",");
     const dataRows = results.map((row) =>
-      Object.values(row).map((val) => `"${String(val).replace(/\"/g, '\"\"')}"`).join(",")
+      Object.values(row).map((val) => celluleCsv(val)).join(",")
     );
 
     return [headerRow, ...dataRows].join("\n");

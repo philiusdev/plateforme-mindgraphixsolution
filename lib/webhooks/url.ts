@@ -1,100 +1,31 @@
 /**
- * Validation basique des URL de webhook sortants.
+ * Validation des URL de webhook sortants.
  *
- * Refuse les adresses internes et les protocoles autres que HTTP(S), y compris
- * localhost, link-local, réseaux privés et adresses de metadata cloud.
- * `fetchWebhookSecurise` complète cette validation en épinglant le socket à
- * l'adresse DNS vérifiée et en ne suivant aucune redirection.
+ * Refuse les adresses internes et n'accepte que HTTPS, y compris localhost,
+ * link-local, reseaux prives et adresses de metadata cloud — les regles
+ * communes vivent dans `lib/url-securite.ts`. `fetchWebhookSecurise` complete
+ * cette validation en epinglant le socket a l'adresse DNS verifiee et en ne
+ * suivant aucune redirection.
  */
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { requeteWebhookIpEpinglee, type AdresseWebhook } from "./request.ts";
+import { validerUrlSortante } from "../url-securite.ts";
+import { adresseEstPublique } from "../public-network.ts";
 
-const HOTES_INTERDITS = new Set([
-  "localhost",
-  "localhost.localdomain",
-  "0.0.0.0",
-  "127.0.0.1",
-  "::1",
-  "[::1]",
-  "169.254.169.254",
-  "metadata.google.internal",
-]);
-
-export function estIpv4Privee(hostname: string): boolean {
-  const parties = hostname.split(".");
-  if (parties.length !== 4 || parties.some((p) => !/^\d{1,3}$/.test(p))) {
-    return false;
-  }
-  const [a, b] = parties.map(Number);
-  if (parties.some((p) => Number(p) > 255)) return true;
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19)) ||
-    a >= 224
-  );
-}
-
-export function estIpv6Privee(hostname: string): boolean {
-  const hote = hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  if (hote === "::" || hote === "::1") return true;
-  if (hote.startsWith("fc") || hote.startsWith("fd")) return true;
-  if (hote.startsWith("fe8") || hote.startsWith("fe9") || hote.startsWith("fea") || hote.startsWith("feb")) {
-    return true;
-  }
-  if (hote.startsWith("ff")) return true;
-  if (hote.startsWith("::ffff:")) {
-    const reste = hote.slice("::ffff:".length);
-    // `new URL` normalise `::ffff:127.0.0.1` en `::ffff:7f00:1` : il faut
-    // reconstruire l'IPv4 depuis les deux groupes hexadecimaux.
-    const hex = reste.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    if (hex) {
-      const haut = Number.parseInt(hex[1], 16);
-      const bas = Number.parseInt(hex[2], 16);
-      const ipv4 = [haut >> 8, haut & 255, bas >> 8, bas & 255].join(".");
-      return estIpv4Privee(ipv4);
-    }
-    return estIpv4Privee(reste);
-  }
-  // `::` seul, `::1` et les formes IPv4-compatibles reservees.
-  if (hote.startsWith("::")) return true;
-  return false;
-}
-
-/** Retourne un message d'erreur, ou null si l'URL est acceptable. */
+/**
+ * Retourne un message d'erreur, ou null si l'URL est acceptable.
+ *
+ * HTTPS uniquement, comme le validateur commun `lib/url-securite.ts` :
+ * un webhook en clair expose la signature et le contenu au premier relais.
+ * Aucune redirection n'est suivie : `fetchWebhookSecurise` epingle le socket
+ * sur l'adresse resolue et refuse tout nouveau hote.
+ */
 export function verifierUrlWebhook(url: string): string | null {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return "URL de webhook invalide.";
-  }
-
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    return "Le webhook doit utiliser HTTP ou HTTPS.";
-  }
-
-  const hostname = parsed.hostname.toLowerCase().replace(/\.$/, "");
-  if (parsed.username || parsed.password) {
-    return "Les identifiants dans l'URL du webhook ne sont pas autorises.";
-  }
-  if (
-    HOTES_INTERDITS.has(hostname) ||
-    hostname.endsWith(".localhost") ||
-    estIpv4Privee(hostname) ||
-    estIpv6Privee(hostname)
-  ) {
-    return "L'URL du webhook ne peut pas pointer vers une adresse interne.";
-  }
-
-  return null;
+  const validation = validerUrlSortante(url);
+  if (validation.ok) return null;
+  return `L'URL du webhook est refusée : ${validation.erreur}`;
 }
 
 type ResolutionDestination =
@@ -117,7 +48,7 @@ async function resoudreDestination(url: string): Promise<ResolutionDestination> 
   const hostname = new URL(url).hostname.replace(/^\[|\]$/g, "");
   const familleLitterale = isIP(hostname);
   if (familleLitterale !== 0) {
-    if (estIpv4Privee(hostname) || estIpv6Privee(hostname)) {
+    if (!adresseEstPublique(hostname)) {
       return { adresse: null, erreur: "L'URL du webhook ne peut pas pointer vers une adresse interne." };
     }
     return {
@@ -132,11 +63,7 @@ async function resoudreDestination(url: string): Promise<ResolutionDestination> 
   if (!adresses || adresses.length === 0) {
     return { adresse: null, erreur: "Impossible de resoudre le domaine du webhook." };
   }
-  if (
-    adresses.some(({ address }) =>
-      isIP(address) === 4 ? estIpv4Privee(address) : estIpv6Privee(address),
-    )
-  ) {
+  if (adresses.some(({ address }) => !adresseEstPublique(address))) {
     return { adresse: null, erreur: "L'URL du webhook ne peut pas pointer vers une adresse interne." };
   }
 

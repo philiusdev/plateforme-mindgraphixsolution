@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { exigerEspaceAdmin } from "@/lib/agency-requests";
+import { journaliserAccesDonnees } from "@/lib/admin-journal";
 import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
@@ -22,6 +23,13 @@ export async function GET(request: Request) {
   const limite = Math.min(50, Number(url.searchParams.get("taille") ?? "20") || 20);
 
   const admin = getAdminClient();
+  // Liste de donnees de facturation personnelles : trace minimale.
+  await journaliserAccesDonnees(admin, acces.agent.email, {
+    categorie: "factures",
+    cible: "payment_proofs",
+    cibleId: null,
+    perimetre: "liste",
+  });
   let requete = admin
     .from("payment_proofs")
     .select("id,tenant_id,invoice_kind,invoice_id,invoice_number,amount_declared,transaction_ref,file_path,file_name,mime_type,file_bytes,source,status,declared_by,created_at,reviewed_at,rejection_reason")
