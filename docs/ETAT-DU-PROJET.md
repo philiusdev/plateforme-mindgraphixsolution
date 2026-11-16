@@ -1,5 +1,51 @@
 # Où en est le projet
 
+> **État du 2026-11-16, profondeur production — ajout flux direct.**
+> **État confirmé en production ce jour (après les merges #90 à #110).**
+>
+> - **L'incident 2FA owner est clos et PR 109 livré.** Ligne `admin_authenticators`
+>   créée le 2026-11-10 par l'ancienne 2FA (supprimée le jour même), chiffrée
+>   avec la clé historique. `verified = false` pose l'air rere. Journal d'`audit
+>   ` entrée id 159 (`totp_desactive_manuellement_sql`). Reconnexion puis ré-enrôlement
+>   immédiat recommandé avec les **codes de récupération** (uniques, affichés une
+>   fois — migration `202611160010_recovery_codes_admin.sql` — 2026-11-16T17:26).
+> - **Les 6 migrations en attente sont appliquées** (respawn prod 2026-11-16
+>   17:00–17:30) : invitations (005), activité par espace (006), clés API + rotation
+>   (007), vitrine brouillon+versions (008), index console (009) et codes recovery
+>   2FA (010). Vérifié via sonde /api/health (`migrations: ok`, `status: ok`).
+> - **`TOTP_ADMIN_POLICY=required` posé en prod (17h44 UTC)** — le second facteur
+>   restera exigé dès qu'un compte admin en plus de propriétaire enrolle un
+>   authentificateur ; inatteignable tant qu'aucun compte n'est enrôlé.
+> - **Production prod est READY sur `b4eb0ce` (merge #110)** après que @ #110 a
+>   corrigé le cache 60 s de `/api/health` introduit par #90 (Response consomme
+>   en serverless ; le cache retient maintenant la charge, jamais l'objet).
+>   JSON complet rétabli et vérifié.
+> - **Comptage tests master : 930 pass / 0 fail / 1 skip** préexistant.
+> - **Bug Playwright Node 22 corrigé durablement** (timer AbortSignal unref, garde
+>   boucle dans les tests de panne).
+> - **Bug E2E securite-headers** : assertion `private` expirée sur la page
+>   dynamique ; alignée.
+> - **`node_modules` rebattu OUT du dépôt** deux fois après des commits de
+>   renumérotation hatés (`git add -A`) ; les worktrees partagent maintenant une
+>   référence unique sûre.
+> - **Durcissement sécurité livré** (PR #108) : limitation de débit modérée sur
+>   `requirePlatformAdmin`, stricte TOTP/2FA, helper `lib/url-securite.ts` (HTTPS-only,
+>   hôtes privés refusés), CSV neutralisé partout, matrice d'autorisation renforcée
+>   (`docs/securite-durcissement.md`).
+> - **Journal complète (PR #94)**, **Annonces (#106)**, **Devis/Tickets (#107)**,
+>   **Comptes fournisseurs (#95)**, **Activité/Boutiques agrégé (#96)**,
+>   **Vitrine brouillon/publier/historique (#101)**, **Vue d'ensemble+Navigation
+>   (#104)**, **Accès API v1 par site (#99)**, **Performance code-splitting
+>   (#103)**, **E2E/charge (#98)**.
+>
+> **Rest restent :** sauvegarde de production toujours en échec (runner : port 5432
+> injoignable) et procédure de restauration jamais rejouée ;
+> Wave/Orange Money (flux non choisis, aucun canal actif) ;
+> PLAYWRIGHT_LOGIN_* absents (E2E authentifiés skip) ;
+> instrumentation Wave/OM dépendances TS7 (PR #89) écartée jusqu'au support
+> officiel typescript-eslint ; restauration du snapshot (EXTERNAL doctor)
+> reste hors de la console.
+
 Référence pour savoir ce qui est en place, ce qui ne l'est pas, et où aller
 ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 `.env.local`, jamais dans ce dépôt.
