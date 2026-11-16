@@ -363,24 +363,31 @@ export async function jetonsSite(siteId: string): Promise<JetonsSite> {
     const resultat = jetonsPlateforme();
     const erreurs: string[] = [];
 
+    // Les deux lectures sont independantes (une par fournisseur, meme table) :
+    // elles partent ensemble plutot que l'une apres l'autre. `allSettled`,
+    // jamais `all` — l'indisponibilite d'un compte ne doit pas emporter
+    // l'autre. La resolution se fait ensuite dans l'ordre GitHub puis Vercel,
+    // comme avant, donc les messages d'erreur gardent leur ordre.
+    const [lectureGithub, lectureVercel] = await Promise.allSettled([
+      mode.compte_github_id ? compteAvecJeton(mode.compte_github_id, "github") : Promise.resolve(null),
+      mode.compte_vercel_id ? compteAvecJeton(mode.compte_vercel_id, "vercel") : Promise.resolve(null),
+    ]);
     if (mode.compte_github_id) {
-      try {
-        const compte = await compteAvecJeton(mode.compte_github_id, "github");
-        resultat.githubToken = compte.token;
-        resultat.compteGithub = compte.compte;
-      } catch {
+      if (lectureGithub.status === "fulfilled" && lectureGithub.value) {
+        resultat.githubToken = lectureGithub.value.token;
+        resultat.compteGithub = lectureGithub.value.compte;
+      } else {
         resultat.githubToken = undefined;
         erreurs.push("Le compte GitHub unique de la plateforme n’est plus disponible. Reconnectez-le ou désignez-en un autre.");
       }
     }
 
     if (mode.compte_vercel_id) {
-      try {
-        const compte = await compteAvecJeton(mode.compte_vercel_id, "vercel");
-        resultat.vercelToken = compte.token;
-        resultat.vercelTeamId = compte.compte.team_id ?? undefined;
-        resultat.compteVercel = compte.compte;
-      } catch {
+      if (lectureVercel.status === "fulfilled" && lectureVercel.value) {
+        resultat.vercelToken = lectureVercel.value.token;
+        resultat.vercelTeamId = lectureVercel.value.compte.team_id ?? undefined;
+        resultat.compteVercel = lectureVercel.value.compte;
+      } else {
         resultat.vercelToken = undefined;
         resultat.vercelTeamId = undefined;
         erreurs.push("Le compte Vercel unique de la plateforme n’est plus disponible. Reconnectez-le ou désignez-en un autre.");
@@ -459,11 +466,20 @@ export async function configurationPublication(
   const mode = await lireModeComptes();
   if (mode.mode === "unique") {
     if (!mode.compte_github_id) return { mode, personnelle: null };
+    // Les deux lectures sont independantes : elles partent ensemble. En cas
+    // d'echec, l'erreur GitHub est relayee en premier — comme avant — parce
+    // que c'est elle qui borne la creation d'un site.
+    const [resultatGithub, resultatVercel] = await Promise.allSettled([
+      compteAvecJeton(mode.compte_github_id, "github"),
+      mode.compte_vercel_id ? compteAvecJeton(mode.compte_vercel_id, "vercel") : Promise.resolve(null),
+    ]);
+    if (resultatGithub.status === "rejected") throw resultatGithub.reason;
+    if (resultatVercel.status === "rejected") throw resultatVercel.reason;
     return {
       mode,
       personnelle: {
-        github: await compteAvecJeton(mode.compte_github_id, "github"),
-        vercel: mode.compte_vercel_id ? await compteAvecJeton(mode.compte_vercel_id, "vercel") : null,
+        github: resultatGithub.value,
+        vercel: resultatVercel.value,
       },
     };
   }
