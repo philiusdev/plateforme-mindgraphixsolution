@@ -41,6 +41,8 @@ export type CommitGitHub = {
   committed_at: string | null;
 };
 
+export type EtatCi = "reussie" | "en_cours" | "echec" | "aucune";
+
 export type PullRequestGitHub = {
   number: number;
   title: string;
@@ -49,6 +51,7 @@ export type PullRequestGitHub = {
   head_branch: string;
   base_branch: string;
   head_sha: string | null;
+  ci: EtatCi | null;
 };
 
 export type SupabaseCounts = {

@@ -15,11 +15,14 @@ import {
   KpiConsole,
   PanneauConsole,
 } from "./console-ui";
+import { BaseDeDonneesProduction } from "./base-de-donnees-production";
 import { ComptesFournisseurs } from "./comptes-fournisseurs";
 const EditeurCode = dynamic(
   () => import("./editeur-code").then((module) => module.EditeurCode),
   { ssr: false, loading: () => <p className="muted">Chargement de l’éditeur…</p> },
 );
+import { fetchAvecReauthentification } from "./reauthentification";
+import { LIBELLES_CI, tonCi } from "@/lib/github-ci";
 import { InventaireFournisseurs } from "./inventaire-fournisseurs";
 import { ProvisionnerSite } from "./provisionner-site";
 import {
@@ -216,7 +219,7 @@ export function JournauxDeploiement({ cible, onClose }: { cible: CibleLogs; onCl
   );
 }
 
-/** Les métriques d'une page, calculées une seule fois pour l'en-tête. */
+/** Les metriques d'une page, calculees une seule fois pour l'en-tete. */
 function resumeDeveloppement(rows: IntegrationRow[]) {
   const repositories = rows.filter((row) => row.site.deploiement?.github_repository);
   const projetsVercel = rows.filter((row) => row.site.deploiement?.vercel_project_id);
@@ -276,6 +279,8 @@ export function PanneauDeveloppement({
   const [modeCreationSite, setModeCreationSite] = useState<"nouveau" | "depot_existant">("nouveau");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [cibleLogs, setCibleLogs] = useState<CibleLogs | null>(null);
+  const [actionGitEnCours, setActionGitEnCours] = useState<string | null>(null);
+  const [erreurGit, setErreurGit] = useState<string | null>(null);
   const [chargementAnciens, setChargementAnciens] = useState(false);
   const [erreurAnciens, setErreurAnciens] = useState<string | null>(null);
 
@@ -396,6 +401,60 @@ export function PanneauDeveloppement({
     setRevision((value) => value + 1);
   }
 
+  /**
+   * Suppression d'une branche ou fermeture d'une PR via la route git.
+   * La branche par defaut est refusee cote serveur ; la PR se ferme sans etre
+   * fusionnee (la fusion reste subordonnee a `production.deploy`).
+   */
+  function agirSurGit(
+    site: Site,
+    demande:
+      | { type: "delete_branch"; branch: string }
+      | { type: "close_pull_request"; number: number; title: string },
+  ) {
+    const estSuppressionBranche = demande.type === "delete_branch";
+    confirmer({
+      titre: estSuppressionBranche
+        ? `Supprimer la branche « ${demande.branch} » ?`
+        : `Fermer la pull request #${demande.number} ?`,
+      description: estSuppressionBranche
+        ? "La branche disparaît du dépôt GitHub. Les commits non fusionnés peuvent devenir orphelins ; GitHub les conserve pour une récupération limitée, mais la console ne peut pas les restaurer. La branche par défaut est toujours refusée."
+        : `La pull request « ${demande.title} » sera fermée sans être fusionnée. Le code n’est pas publié ; la branche reste sur le dépôt.`,
+      libelleConfirmer: estSuppressionBranche ? "Supprimer la branche" : "Fermer la pull request",
+      ton: "rouge",
+      saisieRequise: estSuppressionBranche
+        ? { libelle: `Saisissez le nom exact de la branche : ${demande.branch}`, valeur: demande.branch }
+        : { libelle: `Saisissez #${demande.number} pour confirmer`, valeur: `#${demande.number}` },
+      action: async () => {
+        setErreurGit(null);
+        const idAction = estSuppressionBranche ? `branch:${demande.branch}` : `pr:${demande.number}`;
+        setActionGitEnCours(idAction);
+        try {
+          const corps = estSuppressionBranche
+            ? { action: "delete_branch", branch: demande.branch }
+            : { action: "close_pull_request", number: demande.number };
+          const reponse = await fetchAvecReauthentification(
+            `/api/admin/sites/${encodeURIComponent(site.id)}/git`,
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(corps),
+            },
+          );
+          const donnees = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
+          if (!reponse.ok) {
+            throw new Error(donnees && typeof donnees.error === "string" ? donnees.error : "L’action git a échoué.");
+          }
+          actualiser();
+        } catch (cause) {
+          setErreurGit(cause instanceof Error ? cause.message : "L’action git a échoué.");
+        } finally {
+          setActionGitEnCours(null);
+        }
+      },
+    });
+  }
+
   async function chargerPlusDeploiements() {
     const candidats = rows.flatMap((row) => {
       const jusqua = row.integration?.vercel.pagination.next;
@@ -510,6 +569,8 @@ export function PanneauDeveloppement({
           </>
         }
       />
+
+      <BaseDeDonneesProduction confirmer={confirmer} canProduction={canMerge} />
 
       {afficherRechercheSites && <GrilleKpi auto={vue !== "tout"}>
         <KpiConsole
@@ -1083,30 +1144,67 @@ export function PanneauDeveloppement({
                     <p className="muted">Aucune branche lisible.</p>
                   ) : (
                     <ul className={styles.detailListe}>
-                      {detailRow.integration.github.repository.branches.slice(0, 20).map((branche) => (
-                        <li key={branche.name}>
-                          <strong>{branche.name}</strong>
-                          <small>{branche.commit ?? "commit inconnu"}</small>
-                        </li>
-                      ))}
+                      {detailRow.integration.github.repository.branches.slice(0, 20).map((branche) => {
+                        const estDefault = branche.name === (detailRow.integration?.github.repository?.default_branch ?? null);
+                        const idAction = `branch:${branche.name}`;
+                        return (
+                          <li key={branche.name} className={styles.detailGitLigne}>
+                            <span>
+                              <strong>{branche.name}</strong>
+                              <small>{branche.commit ?? "commit inconnu"}</small>
+                            </span>
+                            {canEdit && !estDefault ? (
+                              <span className={styles.detailGitActions}>
+                                <button
+                                  type="button"
+                                  className={styles.boutonActionDanger}
+                                  disabled={actionGitEnCours !== null}
+                                  onClick={() => detailRow.integration?.github.repository && agirSurGit(detailRow.site, { type: "delete_branch", branch: branche.name })}>
+                                  {actionGitEnCours === idAction ? "Suppression…" : "Supprimer"}
+                                </button>
+                              </span>
+                            ) : estDefault ? <small>défaut</small> : null}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
+                  {erreurGit ? <p className={styles.gitErreur} role="alert">{erreurGit}</p> : null}
                   <h4>Pull requests ouvertes ({detailRow.integration.github.repository.pull_requests.length})</h4>
                   {detailRow.integration.github.repository.pull_requests.length === 0 ? (
                     <p className="muted">Aucune pull request ouverte.</p>
                   ) : (
                     <ul className={styles.detailListe}>
-                      {detailRow.integration.github.repository.pull_requests.map((pull) => (
-                        <li key={pull.number}>
-                          <strong>
-                            #{pull.number} · {pull.title}
-                          </strong>
-                          <small>
-                            {pull.head_branch} → {pull.base_branch}
-                            {pull.draft ? " · brouillon" : ""}
-                          </small>
-                        </li>
-                      ))}
+                      {detailRow.integration.github.repository.pull_requests.map((pull) => {
+                        const idAction = `pr:${pull.number}`;
+                        return (
+                          <li key={pull.number} className={styles.detailGitLigne}>
+                            <span>
+                              <strong>
+                                #{pull.number} · {pull.title}
+                              </strong>
+                              {pull.ci ? (
+                                <Badge ton={tonCi(pull.ci)}>{LIBELLES_CI[pull.ci]}</Badge>
+                              ) : null}
+                              <small>
+                                {pull.head_branch} → {pull.base_branch}
+                                {pull.draft ? " · brouillon" : ""}
+                              </small>
+                            </span>
+                            {canEdit ? (
+                              <span className={styles.detailGitActions}>
+                                <button
+                                  type="button"
+                                  className={styles.boutonActionNeutre}
+                                  disabled={actionGitEnCours !== null}
+                                  onClick={() => agirSurGit(detailRow.site, { type: "close_pull_request", number: pull.number, title: pull.title })}>
+                                  {actionGitEnCours === idAction ? "Fermeture…" : "Fermer la PR"}
+                                </button>
+                              </span>
+                            ) : null}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                   <h4>Derniers commits</h4>
