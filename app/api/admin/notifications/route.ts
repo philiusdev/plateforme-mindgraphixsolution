@@ -6,12 +6,29 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { formaterMontant } from "@/lib/agency-shared-contract";
-import { jetonsSite } from "@/lib/comptes-fournisseurs";
+import { jetonsSite, lireComptesVisibles, lireModeComptes } from "@/lib/comptes-fournisseurs";
+import { jetonsASurveiller, nomFournisseur } from "@/lib/anciennete-jetons";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { DUREE_VALIDITE_PROBE_MS } from "@/lib/site-availability";
 
 type OngletNotification = "support" | "billing" | "sites" | "development" | "registre";
 type CategorieNotification = "support" | "billing" | "development" | "security";
+
+/**
+ * L'element precis que designe l'alerte, quand il en existe un.
+ *
+ * La cloche menait a l'onglet ; l'operateur devait encore y retrouver la
+ * ligne. `cible` porte l'identifiant stable que le tableau de bord sait
+ * rouvrir : la fiche du site, le dossier de la demande, le ticket. Absente
+ * quand l'alerte ne designe pas une ligne (facture echue, compte
+ * verrouille) : le lien de la cloche mene alors a l'onglet concerne.
+ */
+export type CibleNotification = {
+  famille: "site" | "ticket" | "demande";
+  id: string;
+  /** Nom lisible pour la recherche filtree de l'onglet (nom du site, de la demande). */
+  libelle?: string;
+};
 
 /**
  * Ce que l'alerte demande a l'operateur : agir tout de suite (`critique`),
@@ -30,6 +47,7 @@ type Notification = {
   occurred_at: string;
   tab: OngletNotification;
   url?: string;
+  cible?: CibleNotification;
 };
 
 type Preferences = {
@@ -58,6 +76,11 @@ function migrationAbsente(code: string | undefined): boolean {
 
 /** Fenetre dans laquelle un renouvellement de domaine devient une alerte. */
 const FENETRE_RENOUVELLEMENT_MS = 30 * 24 * 60 * 60 * 1000;
+/** Fenetre des operations de site en echec encore actionnables. */
+const FENETRE_OPERATIONS_ECHOUEES_MS = 30 * 24 * 60 * 60 * 1000;
+/** Les demandes en attente les plus recentes, la cloche n'en est pas un substitut du compteur. */
+const LIMITE_DEMANDES_CIBLE = 5;
+const LIMITE_OPERATIONS_ECHOUEES = 10;
 
 /**
  * Les alertes de chaque source autorisee, et les sources qui n'ont pas repondu.
@@ -102,6 +125,37 @@ async function lireAlertes(
           detail: `${ticket.subject} · ${site?.name ?? "Site client"}`,
           occurred_at: ticket.created_at,
           tab: "support",
+          cible: { famille: "ticket", id: String(ticket.id) },
+        });
+      }
+    })());
+
+    // La file des demandes en attente : les dossiers les plus recents, pas
+    // tout le backlog — le compteur du bandeau fait le volume, la cloche
+    // mene a l'element precis. Memes criteres que `mesures_plateforme` :
+    // statut nouveau ou contacte, dossiers non archives.
+    requetes.push((async () => {
+      const { data, error } = await admin
+        .from("leads")
+        .select("id,name,created_at")
+        .in("status", ["nouveau", "contacte"])
+        .is("archived_at", null)
+        .order("created_at", { ascending: false })
+        .limit(LIMITE_DEMANDES_CIBLE);
+      if (error) {
+        indisponibles.push({ source: "demandes en attente", code: error.code });
+        return;
+      }
+      for (const demande of data ?? []) {
+        alertes.push({
+          key: `lead:${demande.id}:${demande.created_at}`,
+          category: "support",
+          severite: "attention",
+          title: "Demande de devis en attente",
+          detail: demande.name,
+          occurred_at: demande.created_at,
+          tab: "support",
+          cible: { famille: "demande", id: String(demande.id), libelle: demande.name },
         });
       }
     })());
@@ -159,6 +213,7 @@ async function lireAlertes(
           detail: site.name,
           occurred_at: site.deployment_updated_at ?? maintenant,
           tab: "sites",
+          cible: { famille: "site", id: site.id, libelle: site.name },
         });
       }
     })());
@@ -261,6 +316,7 @@ async function lireAlertes(
               occurred_at: miseAJour,
               tab: "development",
               url: `https://github.com/${encodeURIComponent(proprietaire)}/${encodeURIComponent(nomDepot)}/pull/${numero}`,
+              cible: { famille: "site", id: site.id, libelle: site.name },
             });
           }
         } catch (cause) {
@@ -328,6 +384,7 @@ async function lireAlertes(
           // en tete de liste, devant le ticket urgent arrive a l'instant.
           occurred_at: new Date(expire ? echeance : echeance - FENETRE_RENOUVELLEMENT_MS).toISOString(),
           tab: "sites",
+          cible: { famille: "site", id: site.id, libelle: site.name },
         });
       }
       for (const site of injoignables.data ?? []) {
@@ -350,6 +407,89 @@ async function lireAlertes(
             : `${site.name} · dernier test le ${testLisible}`,
           occurred_at: site.probed_at,
           tab: "sites",
+          cible: { famille: "site", id: site.id, libelle: site.name },
+        });
+      }
+    })());
+
+    // Les operations de cycle de vie qui ont echoue ou reussi a moitie :
+    // la cloche menait deja au site, elle mene maintenant a sa fiche. On ne
+    // reprend que la fenetre recente — un echec d'il y a huit mois n'est plus
+    // actionnable, il est archive dans site_operations.
+    requetes.push((async () => {
+      const seuil = new Date(Date.now() - FENETRE_OPERATIONS_ECHOUEES_MS).toISOString();
+      const { data, error } = await admin
+        .from("site_operations")
+        .select("id,site_id,type,status,created_at,site:sites(name)")
+        .in("status", ["failed", "partial"])
+        .gte("created_at", seuil)
+        .order("created_at", { ascending: false })
+        .limit(LIMITE_OPERATIONS_ECHOUEES);
+      if (error) {
+        indisponibles.push({ source: "opérations des sites", code: error.code });
+        return;
+      }
+      for (const operation of data ?? []) {
+        const site = Array.isArray(operation.site) ? operation.site[0] : operation.site;
+        const nomSite = site?.name ?? "Site supprimé";
+        const echouee = operation.status === "failed";
+        alertes.push({
+          key: `operation:${operation.id}:${operation.created_at}`,
+          category: "development",
+          severite: echouee ? "critique" : "attention",
+          title: echouee ? "Opération de site échouée" : "Opération de site partiellement réussie",
+          detail: `${nomSite} · ${operation.type}`,
+          occurred_at: operation.created_at,
+          tab: "sites",
+          cible: operation.site_id
+            ? { famille: "site", id: operation.site_id, libelle: nomSite }
+            : undefined,
+        });
+      }
+    })());
+  }
+
+  // Les jetons GitHub et Vercel des comptes visibles par ce role : echeance
+  // a 90 jours depuis verified_at, avertissement dans les 7 derniers jours,
+  // etat inconnu si la date manque. Meme visibilite que la page des comptes
+  // fournisseurs (miens + partages en mode individuel, designes en mode
+  // unique) — aucun jeton prive d'un autre administrateur ne fuit ici.
+  if (roleAutorisePermission(role, "development.view")) {
+    requetes.push((async () => {
+      try {
+        const mode = await lireModeComptes();
+        const comptes = await lireComptesVisibles(email, mode);
+        for (const compte of jetonsASurveiller(comptes)) {
+          const fournisseur = nomFournisseur(compte.provider);
+          const { anciennete } = compte;
+          const jours = anciennete.joursDepuisVerification;
+          const reste = anciennete.joursAvantEcheance;
+          const titre = anciennete.statut === "depassee"
+            ? `Jeton ${fournisseur} expiré`
+            : anciennete.statut === "proche"
+              ? `Jeton ${fournisseur} proche de l’expiration`
+              : `Jeton ${fournisseur} : date de vérification inconnue`;
+          const detail = anciennete.statut === "inconnue" || jours === null || reste === null
+            ? `@${compte.account_login} · la date de vérification est inconnue`
+            : reste >= 0
+              ? `@${compte.account_login} · vérifié il y a ${jours} j · expire dans ${reste} j`
+              : `@${compte.account_login} · vérifié il y a ${jours} j · dépassé depuis ${-reste} j`;
+          alertes.push({
+            key: `token:${compte.id}:${compte.verified_at ?? "inconnue"}`,
+            category: "development",
+            severite: anciennete.statut === "depassee" ? "critique" : anciennete.statut === "proche" ? "attention" : "info",
+            title: titre,
+            detail,
+            occurred_at: compte.verified_at && Number.isFinite(Date.parse(compte.verified_at))
+              ? new Date(Date.parse(compte.verified_at)).toISOString()
+              : maintenant,
+            tab: "development",
+          });
+        }
+      } catch (cause) {
+        indisponibles.push({
+          source: "jetons fournisseurs",
+          code: cause instanceof Error ? cause.name : "ERREUR_LECTURE",
         });
       }
     })());

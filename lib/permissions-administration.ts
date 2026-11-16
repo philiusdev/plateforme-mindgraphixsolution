@@ -86,6 +86,7 @@ export type MesuresPlateforme = {
   idle_sites: number | null;
   open_leads: number | null;
   open_tickets: number | null;
+  failed_operations: number | null;
 };
 
 const PERMISSIONS_PAR_ROLE: Record<NiveauAdministration, ReadonlySet<PermissionAdministration>> = {
@@ -174,6 +175,7 @@ export function filtrerMesuresParRole(
     idle_sites: roleAutorisePermission(role, "sites.view") ? mesures.idle_sites : null,
     open_leads: roleAutorisePermission(role, "support.view") ? mesures.open_leads : null,
     open_tickets: roleAutorisePermission(role, "support.view") ? mesures.open_tickets : null,
+    failed_operations: roleAutorisePermission(role, "sites.view") ? mesures.failed_operations : null,
   };
 }
 
