@@ -20,6 +20,11 @@ on:
         required: true
         type: boolean
         default: false
+  schedule:
+    # Dev pro : sauvegarde automatique quotidienne, matin (03:17 UTC).
+    # L'artifact conserve 30 jours ; la fenêtre de 30 jours garantit au moins
+    # une copie utilisable à tout moment. Lecture seule, écritures nulle.
+    - cron: "17 3 * * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -28,7 +33,9 @@ concurrency:
 jobs:
   sauvegarde:
     name: Sauvegarde logique complète
-    if: inputs.confirmer == true
+    # La planification de 03:17 UTC s'exécute sans confirmation ; le flux
+    # manuel exige ta validation explicite.
+    if: github.event_name == 'schedule' || inputs.confirmer == true
     runs-on: ubuntu-latest
     permissions:
       contents: read
