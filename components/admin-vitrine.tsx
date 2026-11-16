@@ -32,6 +32,7 @@ import {
   type RapportVitrine,
 } from "@/lib/vitrine-diagnostic";
 import type { VersionVitrine } from "@/lib/vitrine-historique";
+import { sectionsModifiees } from "@/lib/vitrine-historique";
 import type { MediaVitrine } from "@/lib/vitrine-medias";
 
 import { useFileMessages } from "./admin/etats";
@@ -60,14 +61,19 @@ import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
  * ---------------------------------------------------------------------------
  * CE QUE L'ECRAN NE FAIT PAS
  * ---------------------------------------------------------------------------
- *  - il ne publie pas a chaque frappe : le brouillon reste local jusqu'au clic
- *    sur « Enregistrer et publier » ;
+ *  - il ne publie pas a chaque frappe : le brouillon reste local, puis est
+ *    enregistre cote serveur (bouton « Enregistrer brouillon ») ; le site
+ *    public n'affiche la vitrine qu'apres « Publier » ;
  *  - il ne remplace pas un document par un formulaire vide : la lecture part
- *    du contenu enregistre, complete par les valeurs publiques du site ;
+ *    du brouillon enregistre (ou du publie), complete par les valeurs publiques du site ;
  *  - il ne perd pas les cles qu'il ne connait pas : la route fusionne le
  *    document saisi avec l'ancien, et le JSON avance les conserve ;
  *  - il ne pretend pas previsualiser le theme du site : l'apercu montre le
- *    contenu et sa hierarchie, pas les couleurs ni la typographie finales.
+ *    contenu et sa hierarchie, pas les couleurs ni la typographie finales ;
+ *  - il ne dit jamais « publie et verifie » sans preuve : la publication
+ *    relit la route publique cote serveur et compare le contenu ; sans cette
+ *    preuve, l'ecran affiche « Publication non verifiee » avec le delai de
+ *    propagation, jamais un faux vert.
  */
 
 const URL_VITRINE = "/api/admin/agency/vitrine";
@@ -81,8 +87,67 @@ type ReponseContenu = {
   updated_by?: unknown;
   source?: unknown;
   defaults?: unknown;
+  publie?: unknown;
+  brouillon?: unknown;
+  brouillon_disponible?: unknown;
   error?: unknown;
 };
+
+/** Verification post-publication renvoyee par la route. */
+type VerificationVitrine =
+  | { etat: "verifiee"; verifie_a: string | null }
+  | { etat: "non_verifiee"; message: string };
+
+type ReponsePublication = {
+  ok?: boolean;
+  error?: unknown;
+  details?: unknown;
+  assainissements?: unknown;
+  chemins_assainis?: unknown;
+  verification?: unknown;
+  historique_consigne?: unknown;
+  brouillon_disponible?: unknown;
+  publie?: unknown;
+};
+
+/** Erreur de validation lisible renvoyee par la route (chemin + message). */
+type ErreurValidation = { chemin: string; message: string };
+
+/** Occupations exclusives de l'editeur. */
+type ActionVitrine = "brouillon" | "publication" | "abandon" | "restauration";
+
+/**
+ * Les quatre etats de publication affiches dans la barre d'etat :
+ * a_jour (rien en attente), brouillon (travail non publie), publication
+ * (en cours, preuve en route), resultat (verification post-publication,
+ * successe ou delai de propagation).
+ */
+type EtatVitrine = "a_jour" | "brouillon" | "publication" | "resultat";
+
+/** Miroir de MESSAGE_PROPAGATION_VITRINE (lib/vitrine-publication.ts). */
+const MESSAGE_PROPAGATION_DEFAUT =
+  "La vitrine publique n’a pas encore reflété le changement (délai de propagation). Réessayez dans quelques minutes.";
+
+function analyserVerification(valeur: unknown): VerificationVitrine {
+  if (estObjet(valeur) && valeur.etat === "verifiee") {
+    return {
+      etat: "verifiee",
+      verifie_a: typeof valeur.verifie_a === "string" ? valeur.verifie_a : null,
+    };
+  }
+  if (estObjet(valeur) && valeur.etat === "non_verifiee" && typeof valeur.message === "string") {
+    return { etat: "non_verifiee", message: valeur.message };
+  }
+  return { etat: "non_verifiee", message: MESSAGE_PROPAGATION_DEFAUT };
+}
+
+function analyserDetails(valeur: unknown): ErreurValidation[] {
+  if (!Array.isArray(valeur)) return [];
+  return valeur.flatMap((entree): ErreurValidation[] =>
+    estObjet(entree) && typeof entree.chemin === "string" && typeof entree.message === "string"
+      ? [{ chemin: entree.chemin, message: entree.message }]
+      : []);
+}
 
 type ChampTexte = {
   cle: string;
@@ -678,7 +743,7 @@ function EditeurJson({
       <p className="muted">
         Le JSON brut reste disponible pour les modifications ponctuelles. Il conserve toutes les
         sections et les clés inconnues. « Appliquer » met le document dans le brouillon ; il faut
-        ensuite cliquer sur « Enregistrer et publier ».
+        ensuite cliquer sur « Enregistrer brouillon » puis « Publier ».
       </p>
       {erreur ? (
         <p className="notice warning" role="alert">
@@ -799,7 +864,7 @@ function HistoriqueVitrine({
 
   async function restaurer(version: VersionVitrine) {
     const confirmation = window.confirm(
-      `Restaurer la version du ${formaterDateHistorique(version.at)} ? Le contenu actuellement publié sera remplacé.`,
+      `Restaurer la version du ${formaterDateHistorique(version.at)} ? Son contenu sera copié dans le brouillon ; le site public reste inchangé jusqu’à votre publication.`,
     );
     if (!confirmation) return;
     setRestauration(version.id);
@@ -811,9 +876,9 @@ function HistoriqueVitrine({
   return (
     <div className="stack">
       <p className="muted">
-        Chaque publication laisse une trace dans le journal d’administration. Restaurer une version
-        remplace le contenu publié par celui de cette publication ; les clés ajoutées plus tard par
-        le site sont conservées.
+        Chaque publication laisse une version restaurable. Restaurer une version copie ce qu’elle
+        contient dans <strong>le brouillon</strong> — jamais publié directement ; le site public reste
+        inchangé jusqu’à votre publication. Les clés ajoutées plus tard par le site sont conservées.
       </p>
       <div className="actions">
         <Bouton variante="text" type="button" onClick={() => void charger()} chargement={chargement}>
@@ -1189,18 +1254,30 @@ function ApercuVitrine({ contenu }: { contenu: ContenuVitrine }) {
 function EditeurVitrine({
   contenu,
   modifie,
-  enregistrement,
-  onEnregistrer,
-  onRetablir,
+  modifications,
+  brouillonServeur,
+  brouillonDisponible,
+  actionEnCours,
+  verification,
+  erreursValidation,
+  onEnregistrerBrouillon,
+  onPublier,
+  onAbandonner,
   onRestaurerVersion,
   onMessage,
   maj,
 }: {
   contenu: ContenuVitrine;
   modifie: boolean;
-  enregistrement: boolean;
-  onEnregistrer: () => void;
-  onRetablir: () => void;
+  modifications: number | null;
+  brouillonServeur: boolean;
+  brouillonDisponible: boolean;
+  actionEnCours: ActionVitrine | null;
+  verification: VerificationVitrine | null;
+  erreursValidation: ErreurValidation[];
+  onEnregistrerBrouillon: () => void;
+  onPublier: () => void;
+  onAbandonner: () => void;
   onRestaurerVersion: (id: number) => Promise<boolean>;
   onMessage: (ton: Ton, texte: string) => void;
   maj: (chemin: readonly (string | number)[], valeur: unknown) => void;
@@ -1210,6 +1287,40 @@ function EditeurVitrine({
   const [envoi, setEnvoi] = useState(false);
   const [bibliotheque, setBibliotheque] = useState<((url: string) => void) | null>(null);
   const rapport = useMemo(() => diagnostiquerContenuVitrine(contenu), [contenu]);
+  const enregistrement = actionEnCours !== null;
+
+  // Les quatre etats de publication affiches dans la barre d'etat. Une
+  // modification locale fait repasser le badge sur « Brouillon non publie »
+  // meme si une verification vient d'etre rendue : elle ne decrit plus l'etat.
+  const etatVitrine: EtatVitrine = actionEnCours === "publication"
+    ? "publication"
+    : modifie || brouillonServeur
+      ? "brouillon"
+      : verification
+        ? "resultat"
+        : "a_jour";
+
+  const modificationsTexte = modifications === null
+    ? ""
+    : ` (${modifications} modification${modifications > 1 ? "s" : ""})`;
+
+  const BADGE_ETAT: Record<EtatVitrine, { ton: Ton; texte: string }> = {
+    a_jour: { ton: "vert", texte: "À jour" },
+    brouillon: { ton: "orange", texte: `Brouillon non publié${modificationsTexte}` },
+    publication: { ton: "bleu", texte: "Publication…" },
+    resultat: verification?.etat === "verifiee"
+      ? { ton: "vert", texte: "Publié et vérifié" }
+      : { ton: "orange", texte: "Publication non vérifiée" },
+  };
+
+  const TEXTE_ETAT: Record<EtatVitrine, string> = {
+    a_jour: "Le contenu affiché est celui qui est publié.",
+    brouillon: "Le brouillon n’est pas encore visible sur le site public.",
+    publication: "Validation, écriture puis vérification du contenu public…",
+    resultat: verification?.etat === "verifiee"
+      ? `Vérifié${verification.verifie_a ? ` à ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(verification.verifie_a))}` : ""} : le site public renvoie le contenu publié.`
+      : (verification?.etat === "non_verifiee" ? verification.message : MESSAGE_PROPAGATION_DEFAUT),
+  };
 
   function changerTexte(cle: string, valeur: string) {
     maj(["textes", cle], valeur);
@@ -1851,7 +1962,7 @@ function EditeurVitrine({
       content: (
         <HistoriqueVitrine
           onRestaurer={onRestaurerVersion}
-          enregistrement={enregistrement}
+          enregistrement={actionEnCours !== null}
         />
       ),
     },
@@ -1874,13 +1985,43 @@ function EditeurVitrine({
   return (
     <>
       <div className={styles.barreEtat}>
-        <Badge ton={modifie ? "orange" : "vert"}>{modifie ? "Modifications non publiées" : "À jour"}</Badge>
-        <span className="muted">
-          {modifie
-            ? "Le brouillon n’est pas encore visible sur le site public."
-            : "Le contenu affiché est celui qui est publié."}
-        </span>
+        <Badge ton={BADGE_ETAT[etatVitrine].ton}>{BADGE_ETAT[etatVitrine].texte}</Badge>
+        <span className="muted">{TEXTE_ETAT[etatVitrine]}</span>
       </div>
+
+      {verification ? (
+        <p
+          className={verification.etat === "verifiee" ? "notice success" : "notice warning"}
+          role="status"
+        >
+          {verification.etat === "verifiee"
+            ? "Publié et vérifié — la lecture publique renvoie bien le contenu publié."
+            : verification.message}
+        </p>
+      ) : null}
+
+      {erreursValidation.length > 0 ? (
+        <div className="notice error" role="alert">
+          <p>Le document n’est pas valide :</p>
+          <ul className={styles.listeErreurs}>
+            {erreursValidation.slice(0, 8).map((entree) => (
+              <li key={`${entree.chemin}-${entree.message}`}>
+                <code>{entree.chemin}</code> — {entree.message}
+              </li>
+            ))}
+            {erreursValidation.length > 8 ? (
+              <li>… et {erreursValidation.length - 8} autre{erreursValidation.length - 8 > 1 ? "s" : ""} erreur{erreursValidation.length - 8 > 1 ? "s" : ""}.</li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
+
+      {!brouillonDisponible ? (
+        <p className="notice warning" role="status">
+          Le brouillon serveur n’est pas disponible (migration 202611160008 non appliquée) :
+          l’enregistrement du brouillon est refusé et « Publier » écrase directement le site public.
+        </p>
+      ) : null}
 
       {rapport.compteurs.erreurs > 0 ? (
         <p className="notice error" role="alert">
@@ -1894,22 +2035,44 @@ function EditeurVitrine({
 
       <div className={styles.pied}>
         <span className="muted">
-          {modifie ? "Les modifications restent dans ce navigateur jusqu’à la publication." : "Aucune modification en attente."}
+          {modifie
+            ? "Des modifications locales ne sont pas encore enregistrées sur le serveur."
+            : brouillonServeur
+              ? "Brouillon enregistré sur le serveur, non publié."
+              : "Aucune modification en attente."}
           {rapport.compteurs.avertissements > 0
             ? ` ${rapport.compteurs.avertissements} avertissement${rapport.compteurs.avertissements === 1 ? "" : "s"} à relire.`
             : ""}
         </span>
         <div className="actions">
-          <Bouton variante="text" type="button" disabled={!modifie || enregistrement} onClick={onRetablir}>
-            Rétablir
+          <Bouton
+            variante="text"
+            type="button"
+            disabled={enregistrement || (!modifie && !brouillonServeur)}
+            onClick={onAbandonner}
+          >
+            Abandonner les changements
+          </Bouton>
+          <Bouton
+            variante="secondary"
+            type="button"
+            chargement={actionEnCours === "brouillon"}
+            disabled={enregistrement || !modifie}
+            onClick={onEnregistrerBrouillon}
+          >
+            {actionEnCours === "brouillon" ? "Enregistrement…" : "Enregistrer brouillon"}
           </Bouton>
           <Bouton
             type="button"
-            chargement={enregistrement}
-            disabled={enregistrement || !modifie || rapport.compteurs.erreurs > 0}
-            onClick={onEnregistrer}
+            chargement={actionEnCours === "publication"}
+            disabled={
+              enregistrement
+              || rapport.compteurs.erreurs > 0
+              || (!modifie && !brouillonServeur && (modifications ?? 0) === 0)
+            }
+            onClick={onPublier}
           >
-            {enregistrement ? "Publication…" : "Enregistrer et publier"}
+            {actionEnCours === "publication" ? "Publication…" : "Publier"}
           </Bouton>
         </div>
       </div>
@@ -1934,9 +2097,14 @@ export function AdminVitrine({
   const [initial, setInitial] = useState("");
   const [chargement, setChargement] = useState(true);
   const [lectureBloquee, setLectureBloquee] = useState(true);
-  const [enregistrement, setEnregistrement] = useState(false);
+  const [actionEnCours, setActionEnCours] = useState<ActionVitrine | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [source, setSource] = useState<string | null>(null);
+  const [contenuPublie, setContenuPublie] = useState<ContenuVitrine | null>(null);
+  const [brouillonServeur, setBrouillonServeur] = useState(false);
+  const [brouillonDisponible, setBrouillonDisponible] = useState(true);
+  const [verification, setVerification] = useState<VerificationVitrine | null>(null);
+  const [erreursValidation, setErreursValidation] = useState<ErreurValidation[]>([]);
   const [urlPublique, setUrlPublique] = useState<string | null>(null);
   const [chargementLien, setChargementLien] = useState(true);
   const [erreurLien, setErreurLien] = useState<string | null>(null);
@@ -1970,13 +2138,22 @@ export function AdminVitrine({
       const normalise = normaliserContenuVitrine(resultat.content);
       setContenu(normalise);
       setInitial(JSON.stringify(normalise));
+      // Base de comparaison du brouillon avec la version publiee.
+      const contenuPublieBrut = estObjet(resultat.publie) ? resultat.publie.content : undefined;
+      setContenuPublie(estObjet(contenuPublieBrut) ? normaliserContenuVitrine(contenuPublieBrut) : null);
+      setBrouillonServeur(estObjet(resultat.brouillon));
+      setBrouillonDisponible(resultat.brouillon_disponible !== false);
+      setVerification(null);
+      setErreursValidation([]);
       setLectureBloquee(false);
       setSource(
-        resultat.source === "enregistre"
-          ? resultat.defaults === true
-            ? "Contenu publié enregistré, complété par les valeurs actuelles du site"
-            : "Contenu publié enregistré"
-          : "Valeurs actuelles du site",
+        estObjet(resultat.brouillon)
+          ? "Brouillon enregistré sur le serveur (non publié)"
+          : resultat.source === "enregistre"
+            ? resultat.defaults === true
+              ? "Contenu publié enregistré, complété par les valeurs actuelles du site"
+              : "Contenu publié enregistré"
+            : "Valeurs actuelles du site",
       );
     } catch {
       setErreur("La vitrine n’a pas pu être jointe. Vérifiez la connexion puis réessayez.");
@@ -2050,6 +2227,13 @@ export function AdminVitrine({
 
   const modifie = contenu !== null && JSON.stringify(contenu) !== initial;
 
+  // Sections qui different entre le brouillon affiche et la version publiee :
+  // l'indication « Brouillon non publie (X modifications) » repose dessus.
+  const modifications = useMemo(() => {
+    if (!contenu || !contenuPublie) return null;
+    return sectionsModifiees(contenuPublie, contenu).length;
+  }, [contenu, contenuPublie]);
+
   // Un brouillon non publie ne doit pas disparaitre a la fermeture de l'onglet
   // ni a un rechargement : le navigateur demande confirmation avant de partir.
   useEffect(() => {
@@ -2069,20 +2253,24 @@ export function AdminVitrine({
     }
 
     confirmer({
-      titre: "Abandonner le brouillon non publié ?",
-      description: "Les modifications locales seront perdues. Le contenu publié sera relu depuis le serveur.",
-      libelleConfirmer: "Abandonner et recharger",
+      titre: "Recharger le contenu ?",
+      description: "Les modifications locales non enregistrées seront perdues. Le brouillon enregistré sur le serveur sera relu.",
+      libelleConfirmer: "Recharger",
       action: () => charger(true),
     });
   }
 
   function maj(chemin: readonly (string | number)[], valeur: unknown) {
     setContenu((courant) => (courant ? avecChemin(courant, chemin, valeur) : courant));
+    // Toute modification invalide la verification precedente : elle ne decrit
+    // plus le document affiche.
+    setVerification(null);
   }
 
   async function restaurerVersion(id: number): Promise<boolean> {
-    setEnregistrement(true);
+    setActionEnCours("restauration");
     setErreur(null);
+    setErreursValidation([]);
     try {
       const response = await fetchAvecReauthentification(URL_HISTORIQUE, {
         method: "POST",
@@ -2101,35 +2289,27 @@ export function AdminVitrine({
       const normalise = normaliserContenuVitrine(resultat.content);
       setContenu(normalise);
       setInitial(JSON.stringify(normalise));
-      setSource("Contenu restauré depuis l’historique");
+      setBrouillonServeur(true);
+      setVerification(null);
+      setSource("Version restaurée dans le brouillon");
       ajouter(
         "vert",
-        "La version a été restaurée et publiée. Le site public la récupérera sous 30 secondes.",
+        "Version copiée dans le brouillon. Relisez-la puis publiez pour la mettre en ligne.",
       );
       return true;
     } catch {
       setErreur("La restauration a échoué. Vérifiez la connexion avant de réessayer.");
       return false;
     } finally {
-      setEnregistrement(false);
+      setActionEnCours(null);
     }
   }
 
-  function retablir() {
-    if (!initial) return;
-    try {
-      setContenu(JSON.parse(initial) as ContenuVitrine);
-      setErreur(null);
-      ajouter("neutre", "Brouillon rétabli depuis la dernière lecture.");
-    } catch {
-      setErreur("Le brouillon initial n’est plus lisible. Rechargez le contenu.");
-    }
-  }
-
-  async function enregistrer() {
+  async function enregistrerBrouillon() {
     if (!contenu) return;
-    setEnregistrement(true);
+    setActionEnCours("brouillon");
     setErreur(null);
+    setErreursValidation([]);
     try {
       const response = await fetchAvecReauthentification(URL_VITRINE, {
         method: "PATCH",
@@ -2138,6 +2318,42 @@ export function AdminVitrine({
       });
       const resultat = await response.json().catch(() => null);
       if (!response.ok || resultat?.ok !== true) {
+        const details = analyserDetails(resultat?.details);
+        if (details.length > 0) setErreursValidation(details);
+        setErreur(
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "Le brouillon n’a pas été enregistré.",
+        );
+        return;
+      }
+      setInitial(JSON.stringify(contenu));
+      setBrouillonServeur(true);
+      setVerification(null);
+      setSource("Brouillon enregistré sur le serveur (non publié)");
+      ajouter("vert", "Brouillon enregistré. Le site public affiche toujours la version publiée.");
+    } catch {
+      setErreur("L’enregistrement du brouillon a échoué. Vérifiez la connexion avant de réessayer.");
+    } finally {
+      setActionEnCours(null);
+    }
+  }
+
+  async function publier() {
+    if (!contenu) return;
+    setActionEnCours("publication");
+    setErreur(null);
+    setErreursValidation([]);
+    try {
+      const response = await fetchAvecReauthentification(URL_VITRINE, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ content: contenu }),
+      });
+      const resultat = (await response.json().catch(() => null)) as ReponsePublication | null;
+      if (!response.ok || resultat?.ok !== true) {
+        const details = analyserDetails(resultat?.details);
+        if (details.length > 0) setErreursValidation(details);
         setErreur(
           typeof resultat?.error === "string"
             ? resultat.error
@@ -2145,14 +2361,80 @@ export function AdminVitrine({
         );
         return;
       }
-      setInitial(JSON.stringify(contenu));
+      const verif = analyserVerification(resultat?.verification);
+      setVerification(verif);
+      // Base exacte : la version qui vient d'etre publiee (corrigee des
+      // assainissements), pour que l'ecart brouillon/publie soit juste.
+      const publieBrut = estObjet(resultat?.publie) ? resultat.publie.content : undefined;
+      const publie = estObjet(publieBrut) ? normaliserContenuVitrine(publieBrut) : null;
+      if (publie) {
+        setContenu(publie);
+        setContenuPublie(publie);
+        setInitial(JSON.stringify(publie));
+      } else {
+        setInitial(JSON.stringify(contenu));
+        setContenuPublie(contenu);
+      }
+      setBrouillonServeur(false);
       setSource("Contenu publié enregistré");
-      ajouter("vert", "Le contenu est enregistré. Le site public le récupérera sous 30 secondes.");
+      const assainissements = typeof resultat?.assainissements === "number" ? resultat.assainissements : 0;
+      if (assainissements > 0) {
+        ajouter(
+          "neutre",
+          `${assainissements} champ${assainissements > 1 ? "s" : ""} assaini${assainissements > 1 ? "s" : ""} avant publication (balises ou schémas retirés).`,
+        );
+      }
+      if (resultat?.historique_consigne === false) {
+        ajouter(
+          "orange",
+          "Publication faite, mais la version n’a pas été consignée dans l’historique (table des versions absente ? migration 202611160008 non appliquée).",
+        );
+      }
+      ajouter(
+        verif.etat === "verifiee" ? "vert" : "orange",
+        verif.etat === "verifiee"
+          ? "Publié et vérifié — le site public renvoie le contenu publié."
+          : verif.message,
+      );
     } catch {
-      setErreur("L’enregistrement a échoué. Vérifiez la connexion avant de réessayer.");
+      setErreur("La publication a échoué. Vérifiez la connexion avant de réessayer.");
     } finally {
-      setEnregistrement(false);
+      setActionEnCours(null);
     }
+  }
+
+  function abandonner() {
+    confirmer({
+      titre: "Abandonner le brouillon ?",
+      description: "Le brouillon enregistré sur le serveur et les modifications locales seront supprimés. La version publiée reste inchangée et sera relue.",
+      libelleConfirmer: "Abandonner le brouillon",
+      action: () => {
+        void (async () => {
+          setActionEnCours("abandon");
+          setErreur(null);
+          setErreursValidation([]);
+          try {
+            const response = await fetchAvecReauthentification(URL_VITRINE, { method: "DELETE" });
+            const resultat = await response.json().catch(() => null);
+            if (!response.ok || resultat?.ok !== true) {
+              setErreur(
+                typeof resultat?.error === "string"
+                  ? resultat.error
+                  : "Le brouillon n’a pas pu être abandonné.",
+              );
+              return;
+            }
+            setVerification(null);
+            ajouter("neutre", "Brouillon abandonné. Le contenu affiché est la version publiée.");
+            await charger(false);
+          } catch {
+            setErreur("L’abandon du brouillon a échoué. Vérifiez la connexion avant de réessayer.");
+          } finally {
+            setActionEnCours(null);
+          }
+        })();
+      },
+    });
   }
 
   return (
@@ -2188,7 +2470,7 @@ export function AdminVitrine({
                 type="button"
                 onClick={recharger}
                 chargement={chargement}
-                disabled={enregistrement}>
+                disabled={actionEnCours !== null}>
                 {chargement ? "Lecture…" : "Recharger"}
               </Bouton>
             ) : null}
@@ -2255,16 +2537,22 @@ export function AdminVitrine({
       {contenu ? (
         <fieldset
           className={styles.editeurVerrouille}
-          disabled={lectureBloquee || chargement || enregistrement}
+          disabled={lectureBloquee || chargement || actionEnCours !== null}
           aria-describedby={lectureBloquee && erreur ? "vitrine-erreur-lecture" : undefined}
           aria-label="Éditeur du contenu de la vitrine"
         >
           <EditeurVitrine
             contenu={contenu}
             modifie={modifie}
-            enregistrement={enregistrement}
-            onEnregistrer={() => void enregistrer()}
-            onRetablir={retablir}
+            modifications={modifications}
+            brouillonServeur={brouillonServeur}
+            brouillonDisponible={brouillonDisponible}
+            actionEnCours={actionEnCours}
+            verification={verification}
+            erreursValidation={erreursValidation}
+            onEnregistrerBrouillon={() => void enregistrerBrouillon()}
+            onPublier={() => void publier()}
+            onAbandonner={abandonner}
             onRestaurerVersion={restaurerVersion}
             onMessage={ajouter}
             maj={maj}
