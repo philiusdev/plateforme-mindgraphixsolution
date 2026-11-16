@@ -4,6 +4,10 @@ import { z } from "zod";
 import { verifierOrigineMutation, reponseOrigineRefusee } from "@/lib/admin-origines";
 import { verifierTotpConnexion, type ClientAdminTotp } from "@/lib/admin-totp-connexion";
 import {
+  verifierEtConsommerCodeRecuperation,
+  type ClientAdminRecuperation,
+} from "@/lib/admin-totp-recovery";
+import {
   consommerLimiteConnexion,
   empreinteIpRequete,
   reinitialiserLimiteConnexion,
@@ -35,6 +39,9 @@ const schema = z.object({
   confirmation: z.string().max(512).optional(),
   // Second facteur TOTP, exige seulement si la 2FA du compte est verifiee.
   totp_code: z.string().trim().max(16).optional(),
+  // Code de recuperation : substitut du second facteur (jamais du code
+  // personnel), consomme a usage unique par cette route.
+  recovery_code: z.string().trim().max(64).optional(),
 });
 
 function erreur(message: string, status: number, code?: string) {
@@ -64,7 +71,10 @@ function reponseSucces(email: string) {
  * avec 2FA verifiee recoit `{ requires_totp: true, pending_totp: <email> }` au
  * premier appel : aucun cookie d'activite n'est pose et la session reste
  * « en attente de 2FA ». L'appel suivant doit renvoyer le code personnel ET
- * `totp_code` pour franchir la porte. Un code faux est journalise et refuse.
+ * `totp_code` — ou `recovery_code`, qui remplace le second facteur a usage
+ * unique et ne remplace jamais le code personnel. Un code faux est
+ * journalise et refuse ; un code de recuperation correct est consomme en
+ * une ecriture atomique et journalise comme `totp_recovery_utilise`.
  *
  * Retourne `{ activation: true }` quand la porte est franchie ; l'appelant
  * pose alors le cookie d'activite et journalise la connexion.
@@ -73,10 +83,65 @@ async function finaliserAvecTotp(
   admin: ReturnType<typeof getAdminClient>,
   email: string,
   totpCode?: string,
+  recoveryCode?: string,
 ): Promise<{ activation: true } | { activation: false; response: NextResponse }> {
+  const codeDeSecours = typeof recoveryCode === "string" ? recoveryCode.trim() : "";
+  if (codeDeSecours) {
+    // Le code de secours n'a rien a remplacer si la 2FA n'est pas verifiable :
+    // on l'interroge d'abord, SANS soumettre de code — le code de recuperation
+    // n'est consomme que si la porte l'exige vraiment.
+    const etat = await verifierTotpConnexion(admin as unknown as ClientAdminTotp, email, null);
+    if (etat.statut === "indisponible") {
+      console.error("[mgs-admin-login-security] Second facteur indisponible avant code de secours.", etat.detail);
+      return {
+        activation: false,
+        response: erreur("La double authentification est temporairement indisponible.", 503, "TOTP_INDISPONIBLE"),
+      };
+    }
+    if (etat.statut === "schema_absent" || etat.statut === "non_requis") {
+      // Aucune 2FA verifiee : le code de secours n'est pas consomme.
+      return { activation: true };
+    }
+    const resultat = await verifierEtConsommerCodeRecuperation(
+      admin as unknown as ClientAdminRecuperation,
+      email,
+      codeDeSecours,
+    );
+    if (resultat === "indisponible") {
+      return {
+        activation: false,
+        response: erreur("La double authentification est temporairement indisponible.", 503, "TOTP_INDISPONIBLE"),
+      };
+    }
+    if (resultat === "invalide") {
+      await journaliserAction(admin, email, {
+        action: "totp_recovery_echec",
+        cible: "admin_recovery_codes",
+        cible_id: email,
+        avant: null,
+        apres: null,
+        detail: { etape: "connexion" },
+      });
+      return {
+        activation: false,
+        response: erreur("Code de récupération incorrect.", 403, "RECUPERATION_CODE_INCORRECT"),
+      };
+    }
+    await journaliserAction(admin, email, {
+      action: "totp_recovery_utilise",
+      cible: "admin_recovery_codes",
+      cible_id: email,
+      avant: null,
+      apres: null,
+      detail: { etape: "connexion" },
+    });
+    return { activation: true };
+  }
+
   const etat = await verifierTotpConnexion(admin as unknown as ClientAdminTotp, email, totpCode ?? null);
 
   if (etat.statut === "indisponible") {
+    console.error("[mgs-admin-login-security] Second facteur indisponible.", etat.detail);
     return {
       activation: false,
       response: erreur("La double authentification est temporairement indisponible.", 503, "TOTP_INDISPONIBLE"),
@@ -262,7 +327,7 @@ export async function POST(request: Request) {
       apres: { code_securite_configure: true },
       detail: { origine: "premiere_connexion" },
     });
-    const etape = await finaliserAvecTotp(admin, email, corps.data.totp_code);
+    const etape = await finaliserAvecTotp(admin, email, corps.data.totp_code, corps.data.recovery_code);
     if (!etape.activation) return etape.response;
     await reinitialiserLimiteConnexion("verification", email);
     const reponse = reponseSucces(email);
@@ -333,7 +398,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const etape = await finaliserAvecTotp(admin, email, corps.data.totp_code);
+  const etape = await finaliserAvecTotp(admin, email, corps.data.totp_code, corps.data.recovery_code);
   if (!etape.activation) return etape.response;
   await reinitialiserLimiteConnexion("verification", email);
   const reponse = reponseSucces(email);

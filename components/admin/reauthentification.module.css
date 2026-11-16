@@ -168,6 +168,11 @@
   color: var(--muted);
 }
 
+.champ .codeRecuperation {
+  letter-spacing: 0.12em;
+  font-size: 16px;
+}
+
 .champ input {
   width: 100%;
   padding: 10px 12px;

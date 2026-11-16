@@ -19,6 +19,8 @@ export function AdminLoginSecurityForm({
   const [confirmation, setConfirmation] = useState("");
   const [totpRequis, setTotpRequis] = useState(false);
   const [totpCode, setTotpCode] = useState("");
+  const [utiliserRecuperation, setUtiliserRecuperation] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [visible, setVisible] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -36,7 +38,9 @@ export function AdminLoginSecurityForm({
         body: JSON.stringify({
           phrase,
           ...(setupRequired ? { confirmation } : {}),
-          ...(totpCode ? { totp_code: totpCode } : {}),
+          ...(utiliserRecuperation
+            ? recoveryCode.trim() ? { recovery_code: recoveryCode.trim() } : {}
+            : totpCode ? { totp_code: totpCode } : {}),
         }),
       });
       const result = await response.json().catch(() => null) as
@@ -50,6 +54,7 @@ export function AdminLoginSecurityForm({
         if (response.status === 423) setVerrouille(true);
         if (response.status === 403) {
           if (result?.code === "TOTP_CODE_INCORRECT") setTotpCode("");
+          else if (result?.code === "RECUPERATION_CODE_INCORRECT") setRecoveryCode("");
           else setPhrase("");
         }
         return;
@@ -181,7 +186,7 @@ export function AdminLoginSecurityForm({
           masque={!visible}
         />
       )}
-      {totpRequis && (
+      {totpRequis && !utiliserRecuperation && (
         <CodeSegmente
           variante={modeConnexion ? "matrix" : "standard"}
           longueur={6}
@@ -198,11 +203,52 @@ export function AdminLoginSecurityForm({
           desactive={occupe || verrouille}
         />
       )}
+      {totpRequis && utiliserRecuperation && (
+        <label className={styles.champ}>
+          Code de récupération (XXXX-XXXX-XXXX-XXXX)
+          <input
+            className={styles.codeRecuperation}
+            autoComplete="off"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            inputMode="text"
+            maxLength={19}
+            placeholder="XXXX-XXXX-XXXX-XXXX"
+            autoFocus
+            disabled={occupe || verrouille}
+            value={recoveryCode}
+            onChange={(evenement) => {
+              setRecoveryCode(evenement.target.value.toUpperCase().replace(/[^0-9A-F-]/g, "").slice(0, 19));
+              if (erreur) setErreur(null);
+            }}
+          />
+        </label>
+      )}
+      {totpRequis && (
+        <button
+          type="button"
+          className="ui-bouton-fantome"
+          disabled={occupe || verrouille}
+          onClick={() => {
+            setUtiliserRecuperation((valeur) => !valeur);
+            setTotpCode("");
+            setRecoveryCode("");
+            if (erreur) setErreur(null);
+          }}>
+          {utiliserRecuperation
+            ? "Utiliser le code de l’application d’authentification"
+            : "Appareil perdu ? Utiliser un code de récupération"}
+        </button>
+      )}
       <p className={`${styles.noteSecurite}${modeConnexion ? " auth-login-note" : ""}`}>{noteSecurite}</p>
       <button
         className={`${styles.boutonAutoriser}${modeConnexion ? " auth-login-submit" : ""}`}
         type="submit"
-        disabled={occupe || verrouille || phrase.length !== 8 || (setupRequired && confirmation !== phrase) || (totpRequis && totpCode.length !== 6)}>
+        disabled={occupe || verrouille || phrase.length !== 8 || (setupRequired && confirmation !== phrase)
+          || (totpRequis && (utiliserRecuperation
+            ? recoveryCode.replace(/[-\s]/g, "").length !== 16
+            : totpCode.length !== 6))}>
         <span className={styles.boutonLed} aria-hidden="true" />
         {verrouille ? "Accès verrouillé" : libelleAction}
         {!verrouille && <span aria-hidden="true">↗</span>}

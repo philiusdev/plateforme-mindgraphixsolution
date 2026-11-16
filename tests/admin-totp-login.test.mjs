@@ -128,16 +128,16 @@ test("une erreur de lecture, une panne ou une ligne alteree ferment la porte", a
   await avecCle(async () => {
     assert.deepEqual(
       await verifierTotpConnexion(clientStub({ erreur: { code: "XX001" } }), "a@example.com"),
-      { statut: "indisponible" },
+      { statut: "indisponible", detail: "lecture" },
     );
     assert.deepEqual(
       await verifierTotpConnexion(clientStub({ lever: true }), "a@example.com"),
-      { statut: "indisponible" },
+      { statut: "indisponible", detail: "lecture" },
     );
     const alteree = { secret_ciphertext: "zz", secret_iv: "12", secret_tag: "34", verified: true };
     assert.deepEqual(
       await verifierTotpConnexion(clientStub({ data: alteree }), "a@example.com", "123456"),
-      { statut: "indisponible" },
+      { statut: "indisponible", detail: "cle" },
     );
   });
 });
@@ -163,7 +163,7 @@ test("verify-login exige le second facteur avant toute activation", async () => 
   const indexReinitialisation = route.indexOf('reinitialiserLimiteConnexion("verification", email)');
   assert.ok(indexAttente > 0 && indexReinitialisation > indexAttente);
   // Le double appel reste possible : code personnel seul, puis code personnel + totp_code.
-  assert.match(route, /finaliserAvecTotp\(admin, email, corps\.data\.totp_code\)/);
+  assert.match(route, /finaliserAvecTotp\(admin, email, corps\.data\.totp_code, corps\.data\.recovery_code\)/);
 });
 
 test("la route session accepte totp_code et n'active jamais sans lui", async () => {
