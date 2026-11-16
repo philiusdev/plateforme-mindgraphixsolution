@@ -15,13 +15,17 @@ const TAILLE_CORPS_MAX = 4 * 1024;
  * Deux confirmations independantes sont exigees dans le corps (confirmation ×2) :
  *
  *   - `confirmation: true` — la case « je comprends que l'ancienne cle sera
- *     revoquee immediatement » ;
+ *     remplacee » ;
  *   - `confirmationSite` — le nom exact du site, tape a la main.
  *
  * Tant que les deux preuves ne concordent pas avec le site porteur de la cle,
  * rien n'est ecrit : une cle non identifiee ou deja revoquee ne subit aucun
- * effet. La rotation elle-meme (revocation de l'ancienne cle et insertion de
- * la nouvelle) est atomique via la fonction SQL `rotater_cle_api_site`.
+ * effet. La rotation elle-meme (remplacement de l'ancienne cle et insertion
+ * de la nouvelle) est atomique via la fonction SQL `rotater_cle_api_site`.
+ * L'ancienne cle n'est pas revoquee immediatement : elle est marquee
+ * remplacee et reste utilisable pendant une grace courte
+ * (MGS_API_KEY_ROTATION_GRACE_HEURES, 24 heures par defaut), puis refusee
+ * comme une cle revoquee.
  *
  * La nouvelle cle n'est montree nulle part : la reponse ne transporte ni le
  * secret ni son empreinte, seulement le prefixe public. Le site obtiendra
@@ -77,7 +81,7 @@ export async function POST(request: Request) {
   }
 
   // La cle visee est chargee avant toute ecriture. Introuvable ou deja
-  // revoquee : aucun effet, on repond sans rien modifier.
+  // remplacee/revoquee : aucun effet, on repond sans rien modifier.
   const { data: cle, error: erreurLecture } = await admin
     .from("api_keys")
     .select("id,site_id,tenant_id,label,key_id_encrypted,active,revoked_at,site:sites(name)")
@@ -93,7 +97,7 @@ export async function POST(request: Request) {
     return reponse("Clé API introuvable. Aucune action n’a été effectuée.", 404, "CLE_API_INTROUVABLE");
   }
   if (!cle.active || cle.revoked_at) {
-    return reponse("Cette clé est déjà révoquée. Aucune action n’a été effectuée.", 409, "CLE_API_DEJA_REVOQUEE");
+    return reponse("Cette clé n’est plus en vigueur (déjà remplacée ou révoquée). Aucune action n’a été effectuée.", 409, "CLE_API_DEJA_REVOQUEE");
   }
 
   const nomSite = extraireNomSite(cle.site);
@@ -105,8 +109,8 @@ export async function POST(request: Request) {
   const tenantId = String(cle.tenant_id);
   const prefixeAvant = typeof cle.key_id_encrypted === "string" ? cle.key_id_encrypted : null;
 
-  // Rotation atomique : l'ancienne cle active est revoquee et la nouvelle
-  // est inseree dans la meme transaction (rotater_cle_api_site).
+  // Rotation atomique : l'ancienne cle active est marquee remplacee (grace)
+  // et la nouvelle est inseree dans la meme transaction (rotater_cle_api_site).
   const resultat = await rotaterCleApi(admin, {
     siteId,
     tenantId,
@@ -124,7 +128,13 @@ export async function POST(request: Request) {
     cible: "api_keys",
     cible_id: cle.id,
     avant: { active: true, prefixe: prefixeAvant, site_id: siteId },
-    apres: { active: false, nouvelle_cle_id: resultat.cle.id, prefixe: resultat.cle.prefixe },
+    apres: {
+      active: false,
+      statut: "remplacee",
+      nouvelle_cle_id: resultat.cle.id,
+      prefixe: resultat.cle.prefixe,
+      grace_until: resultat.cle.graceJusquA,
+    },
     detail: {
       site_id: siteId,
       tenant_id: tenantId,
@@ -144,6 +154,6 @@ export async function POST(request: Request) {
       createdAt: resultat.cle.createdAt,
     },
     message:
-      "L’ancienne clé est révoquée et une nouvelle clé a été créée. La nouvelle clé n’est montrée nulle part ; le site la renouvellera avec ses identifiants (POST /api/v1/sites/keys/rotate).",
+      "L’ancienne clé est remplacée (elle reste utilisable pendant la grâce, puis sera refusée) et une nouvelle clé a été créée. La nouvelle clé n’est montrée nulle part ; le site la renouvellera avec ses identifiants (POST /api/v1/sites/keys/rotate).",
   }, { headers: ENTETES });
 }

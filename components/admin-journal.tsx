@@ -42,26 +42,35 @@ import { exporterListeCsv } from "./admin/export-csv";
  * ---------------------------------------------------------------------------
  * CE QUE LE COMPOSANT NE FAIT PAS
  * ---------------------------------------------------------------------------
- * Il n'ecrit rien dans le journal : la route n'expose que `GET`, et
- * `journaliser_action()` est la seule porte d'ecriture. Un ecran qui
- * permettrait d'ajouter une trace serait une fabrique d'alibis.
+ * Il n'ecrit rien dans le journal : la route n'expose que `GET` (les autres
+ * methodes renvoient 405), et `journaliser_action()` est la seule porte
+ * d'ecriture. Un ecran qui permettrait d'ajouter une trace serait une
+ * fabrique d'alibis.
  *
  * ---------------------------------------------------------------------------
  * LES BORNES SONT CELLES DE LA ROUTE
  * ---------------------------------------------------------------------------
- * Vingt lignes par page, cent au maximum, page jusqu'a dix mille — les memes
- * bornes que `app/api/admin/agency/requests`. Un filtre ne vide pas le journal :
+ * Vingt lignes par page, cent au maximum, page jusqu'a mille — les memes
+ * bornes que `lib/admin-journal-lecture.ts`. Un filtre ne vide pas le journal :
  * il en change la page courante, sinon un filtre pose par erreur ferait croire
- * que l'historique a disparu.
+ * que l'historique a disparu. L'affichage est au fuseau Afrique/Ouagadougou ;
+ * les bornes de la requete, elles, sont en UTC (le journal stocke `at` en UTC).
  *
  * Contrat appele, celui de `app/api/admin/journal` :
  *
- *   GET /api/admin/journal?id=&acteur=&cible=&action=&depuis=&jusqua=&page=&taille=
+ *   GET /api/admin/journal?id=&q=&acteur=&cible=&action=&depuis=&jusqua=&page=&taille=
  *      -> 400 { error }   filtre mal forme
  *      -> 503 { error }   journal illisible
  *      -> 200 { entrees, pagination: { page, taille, total, pages, tri, total_exact } }
  *      Chaque entree porte `id`, `at`, `acteur`, `action`, `cible`, `cible_id`,
  *      `avant`, `apres` et `detail`. Les lectures ne sont pas journalisees.
+ *      `q` est la recherche libre sur `action`, `cible` et `acteur`, en
+ *      `ilike` cote serveur avec neutralisation des jokers et des caracteres
+ *      structurels d'un `or=` : rien n'est filtre dans le navigateur.
+ *
+ * L'export CSV porte la PAGE AFFICHEE, jamais le journal entier :
+ * `journal-administration-page-N-AAAA-MM-JJ.csv`, BOM UTF-8, formules
+ * neutralisees (`=`, `+`, `-`, `@`, tabulation) — voir `lib/admin-csv.ts`.
  */
 
 const URL_JOURNAL = "/api/admin/journal";
@@ -94,12 +103,16 @@ type PaginationJournal = {
 
 type Filtres = {
   id: string;
+  q: string;
   acteur: string;
   cible: string;
   action: string;
   depuis: string;
   jusqua: string;
 };
+
+/** Les filtres a leur contenu initial : une seule definition, reutilisee partout. */
+const FILTRES_VIDES: Filtres = { id: "", q: "", acteur: "", cible: "", action: "", depuis: "", jusqua: "" };
 
 /**
  * Cibles connues, pour la liste de suggestions du filtre.
@@ -299,6 +312,17 @@ function libelleCible(cible: string): string {
   return LIBELLES_CIBLE[cible] ?? humaniser(cible);
 }
 
+/**
+ * Fuseau d'AFFICHAGE de tous les horodatages du journal.
+ *
+ * Le journal se stocke en UTC (`at` est un `timestamptz`, ecrit par Postgres),
+ * mais l'operateur lit l'heure d'ici : Africa/Ouagadougou, UTC+0 toute
+ * l'annee, sans heure d'ete. L'affichage et les bornes envoyees a la route
+ * sont deux decisions distinctes : la route borne en UTC, l'ecran affiche
+ * Africa/Ouagadougou.
+ */
+const FUSEAU_AFFICHAGE = "Africa/Ouagadougou";
+
 /** Une date ISO, formatee en francais ; la chaine brute si elle ne l'est pas. */
 function dateLisible(valeur: string): string {
   const date = new Date(valeur);
@@ -310,6 +334,7 @@ function dateLisible(valeur: string): string {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
+    timeZone: FUSEAU_AFFICHAGE,
     timeZoneName: "short",
   }).format(date);
 }
@@ -478,8 +503,8 @@ function lireReponse(corps: unknown): { entrees: Entree[]; pagination: Paginatio
 }
 
 export function AdminJournal() {
-  const [saisies, setSaisies] = useState<Filtres>({ id: "", acteur: "", cible: "", action: "", depuis: "", jusqua: "" });
-  const [filtres, setFiltres] = useState<Filtres>({ id: "", acteur: "", cible: "", action: "", depuis: "", jusqua: "" });
+  const [saisies, setSaisies] = useState<Filtres>(FILTRES_VIDES);
+  const [filtres, setFiltres] = useState<Filtres>(FILTRES_VIDES);
   const [page, setPage] = useState(1);
   const [taille, setTaille] = useState(TAILLE_PAR_DEFAUT);
   /**
@@ -567,6 +592,13 @@ export function AdminJournal() {
     setSaisies((courantes) => ({ ...courantes, [cle]: valeur }));
   }, []);
 
+  /** Efface la saisie ET les filtres appliques, puis repart de la premiere page. */
+  const effacerFiltres = useCallback(() => {
+    setSaisies(FILTRES_VIDES);
+    setFiltres(FILTRES_VIDES);
+    setPage(1);
+  }, []);
+
   /** Applique les filtres apres un temps d'arret : une requete par lettre serait dix requetes. */
   useEffect(() => {
     if (JSON.stringify(saisies) === JSON.stringify(filtres)) return;
@@ -591,7 +623,7 @@ export function AdminJournal() {
       [
         "ID journal",
         "Horodatage UTC exact",
-        "Horodatage local (avec fuseau)",
+        "Horodatage Ouagadougou (Afrique/Ouagadougou)",
         "Acteur",
         "Action lisible",
         "Action technique",
@@ -738,7 +770,7 @@ export function AdminJournal() {
       />
       <PanneauConsole
         titre="Filtrer le journal"
-        description="Retrouvez une trace par son identifiant exact, son auteur, sa cible, son action ou sa période. Un filtre ne supprime jamais l’historique.">
+        description="Retrouvez une trace par la recherche libre (action, cible ou auteur), par son identifiant exact, son auteur, sa cible, son action ou sa période. Un filtre ne supprime jamais l’historique.">
       <form
         className="toolbar"
         onSubmit={(evenement) => {
@@ -748,6 +780,16 @@ export function AdminJournal() {
           setFiltres(saisies);
           setPage(1);
         }}>
+        <div className={styles.champFiltre}>
+          <label htmlFor={`${idDetail}-q`}>Recherche libre</label>
+          <input
+            id={`${idDetail}-q`}
+            type="search"
+            value={saisies.q}
+            placeholder="action, cible ou qui…"
+            onChange={(evenement) => poserFiltre("q", evenement.target.value)}
+          />
+        </div>
         <div className={styles.champFiltre}>
           <label htmlFor={`${idDetail}-id`}>ID exact</label>
           <input
@@ -822,12 +864,7 @@ export function AdminJournal() {
           type="button"
           className="ui-bouton-fantome"
           disabled={!filtresActifs}
-          onClick={() => {
-            const vide: Filtres = { id: "", acteur: "", cible: "", action: "", depuis: "", jusqua: "" };
-            setSaisies(vide);
-            setFiltres(vide);
-            setPage(1);
-          }}>
+          onClick={effacerFiltres}>
           Effacer
         </button>
         <Bouton
@@ -910,13 +947,18 @@ export function AdminJournal() {
               colonnes: ["quand", "changement", "detail"],
             }}>
             <EtatVide
-              titre="Aucune entrée"
+              titre="Aucune opération"
               description={
                 filtresActifs
-                  ? "Aucun changement ne correspond à ces filtres. Effacez-les pour voir tout l’historique."
-                  : "Le journal ne contient encore aucune entrée. Il se remplit dès la première modification faite depuis la console."
-              }
-            />
+                  ? "Aucune opération ne correspond à ces filtres. Effacez-les ou élargissez la période pour revoir l’historique."
+                  : "Le journal ne contient encore aucune opération. Il se remplit dès la première modification faite depuis la console."
+              }>
+              {filtresActifs ? (
+                <button type="button" className="ui-bouton-fantome" onClick={effacerFiltres}>
+                  Effacer les filtres
+                </button>
+              ) : null}
+            </EtatVide>
           </TableauDonnees>
 
           <Drawer
@@ -930,6 +972,10 @@ export function AdminJournal() {
           </Drawer>
 
           <div className="panel-subsection">
+          <p className="muted" role="status">
+            {nombreFr(entrees.length)} élément{entrees.length > 1 ? "s" : ""} affiché{entrees.length > 1 ? "s" : ""} sur cette page
+            {" · "}{nombreFr(pagination.total)} au total{pagination.total_exact ? "" : " (estimation)"}
+          </p>
           <Pagination
             page={pagination.page}
             pages={pagination.pages}

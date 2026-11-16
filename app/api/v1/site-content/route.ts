@@ -8,6 +8,11 @@ import { getAdminClient } from "@/lib/supabase-admin";
  * Cette route est volontairement publique : chaque champ qu'elle rend est
  * destine au site vitrine. Les ecritures restent reservees a la console admin;
  * aucun autre contenu de l'agence, client ou facturation n'est expose ici.
+ *
+ * Depuis la migration 202611160008, la table porte aussi `draft_content`
+ * (travail en cours de l'editeur). Cette route ne selectionne QUE `content`
+ * et `updated_at` : le brouillon n'est jamais lisible publiquement, et toute
+ * premiere tentative de l'ajouter ici serait une fuite de contenu non publie.
  */
 export const dynamic = "force-dynamic";
 
