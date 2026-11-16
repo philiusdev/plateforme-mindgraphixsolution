@@ -509,69 +509,286 @@ async function lireJson(response: Response): Promise<Record<string, unknown> | n
   return contenu && typeof contenu === "object" ? contenu as Record<string, unknown> : null;
 }
 
-export type IdentiteFournisseur =
-  | { login: string; name: string | null; team_id: string | null; team_slug: string | null }
-  | { erreur: string };
+const DELAI_BACKOFF_MAX_SECONDES = 2;
 
-/** Le jeton est verifie chez le fournisseur avant d'etre chiffre et garde. */
+/**
+ * Delai annonce par le fournisseur en cas de limite de debit (429).
+ * `retry-after` en secondes ou en date HTTP ; borne a une heure.
+ */
+export function retryApresSecondes(response: Response): number | null {
+  const brute = response.headers.get("retry-after")?.trim();
+  if (!brute) return null;
+  const secondes = Number(brute);
+  if (Number.isFinite(secondes) && secondes >= 0) return Math.min(Math.ceil(secondes), 3600);
+  const quand = Date.parse(brute);
+  if (Number.isNaN(quand)) return null;
+  return Math.min(Math.max(0, Math.round((quand - Date.now()) / 1000)), 3600);
+}
+
+function dormir(millisecondes: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, millisecondes));
+}
+
+type AppelFournisseur =
+  | { response: Response; retryAfter: number | null }
+  | { erreurReseau: true };
+
+/**
+ * Un GET vers le fournisseur, avec une seule reprise si celui-ci annonce un
+ * delai tres court (429 + `retry-after` <= 2 s). Une limite annoncee plus
+ * lointaine n'est pas ajustee : le serveur propage le delai au client plutot
+ * que de retenir la requete.
+ */
+async function appelerFournisseur(url: string, entetes: HeadersInit): Promise<AppelFournisseur> {
+  const options: RequestInit = {
+    headers: entetes,
+    cache: "no-store",
+    signal: AbortSignal.timeout(DELAI_REQUETE_MS),
+  };
+  try {
+    const response = await fetch(url, options);
+    if (response.status !== 429) return { response, retryAfter: null };
+    const retryAfter = retryApresSecondes(response);
+    if (retryAfter !== null && retryAfter <= DELAI_BACKOFF_MAX_SECONDES) {
+      await dormir(retryAfter * 1000);
+      const seconde = await fetch(url, options);
+      return { response: seconde, retryAfter: retryApresSecondes(seconde) };
+    }
+    return { response, retryAfter };
+  } catch {
+    return { erreurReseau: true };
+  }
+}
+
+function erreurLimiteDebit(fournisseur: string, retryAfter: number | null): IdentiteFournisseur {
+  const delai = retryAfter !== null && retryAfter > 0 ? ` Réessayez dans ${retryAfter} seconde${retryAfter > 1 ? "s" : ""}.` : " Réessayez dans quelques minutes.";
+  return { erreur: `${fournisseur} limite le débit de requêtes (429).${delai}`, status: 429, retryAfter };
+}
+
+export type IdentiteFournisseur =
+  | {
+      login: string;
+      name: string | null;
+      team_id: string | null;
+      team_slug: string | null;
+      /**
+       * Alerte non bloquante : les droits du jeton n'ont pas pu etre constates
+       * (sonde en erreur). Le compte peut etre enregistre avec cette alerte
+       * affichee ; jamais un faux succes silencieux.
+       */
+      avertissement: string | null;
+    }
+  | { erreur: string; status: number; retryAfter: number | null };
+
+/**
+ * Sonde des droits en lecture seule : le Centre a besoin de lire les depots
+ * et les projets. Elle ne tente JAMAIS une ecriture d'essai. 401/403 signifie
+ * refus : le jeton n'est enregistre nulle part. Le reste (5xx, reseau) donne
+ * une alerte, pas un faux succes.
+ */
+function interpreterSondeDroits(
+  fournisseur: "GitHub" | "Vercel",
+  ressource: "dépôts" | "projets",
+  appel: AppelFournisseur,
+): { avertissement: string | null } | { erreur: string; status: number; retryAfter: number | null } {
+  if ("erreurReseau" in appel) {
+    return { avertissement: `${fournisseur} n’a pas répondu lors de la vérification des droits. Le compte est enregistré ; la première publication dira si les droits suffisent.` };
+  }
+  const { response, retryAfter } = appel;
+  if (response.status === 429) return erreurLimiteDebit(fournisseur, retryAfter);
+  if (response.status === 401 || response.status === 403) {
+    return {
+      erreur: `Ce jeton ${fournisseur} est valide mais n’autorise pas la lecture des ${ressource}. Créez un jeton avec les droits nécessaires : Metadata (lecture), Contents et Pull requests pour GitHub ; un jeton complet pour Vercel.`,
+      status: 422,
+      retryAfter: null,
+    };
+  }
+  if (!response.ok) {
+    return { avertissement: `${fournisseur} a répondu HTTP ${response.status} lors de la vérification des droits. Le compte est enregistré ; la première publication dira si les droits suffisent.` };
+  }
+  return { avertissement: null };
+}
+
+/**
+ * Le jeton est verifie chez le fournisseur avant d'etre chiffre et garde.
+ *
+ * La verification a deux etages, tous les deux en lecture seule :
+ *   1. l'identite (GET /user, ou /v2/user) ;
+ *   2. les droits (une sonde de lecture des depots ou des projets).
+ * Aucune ecriture n'est tentee. Les jetons classiques GitHub declarant des
+ * portee (x-oauth-scopes) sans repo ni public_repo sont refuses ; les jetons
+ * fins n'ont pas cet en-tete et sont couverts par la sonde.
+ */
 export async function verifierJetonFournisseur(
   provider: FournisseurCompte,
   token: string,
   teamId: string | null,
 ): Promise<IdentiteFournisseur> {
-  try {
-    if (provider === "github") {
-      const response = await fetch("https://api.github.com/user", {
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${token}`,
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(DELAI_REQUETE_MS),
-      });
-      const contenu = await lireJson(response);
-      if (!response.ok || typeof contenu?.login !== "string") {
-        return { erreur: "GitHub refuse ce jeton. Vérifiez qu’il est valide et non expiré." };
-      }
+  if (provider === "github") {
+    const entetes = {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+    const appel = await appelerFournisseur("https://api.github.com/user", entetes);
+    if ("erreurReseau" in appel) {
+      return { erreur: "GitHub ne répond pas. Réessayez dans un instant.", status: 503, retryAfter: null };
+    }
+    const { response, retryAfter } = appel;
+    if (response.status === 429) return erreurLimiteDebit("GitHub", retryAfter);
+    const contenu = await lireJson(response);
+    if (!response.ok || typeof contenu?.login !== "string") {
+      const refuse = response.status === 401 || response.status === 403;
       return {
-        login: contenu.login.slice(0, 100),
-        name: typeof contenu.name === "string" ? contenu.name.slice(0, 200) : null,
-        team_id: null,
-        team_slug: null,
+        erreur: refuse
+          ? "GitHub refuse ce jeton. Vérifiez qu’il est valide et non expiré."
+          : "GitHub ne répond pas. Réessayez dans un instant.",
+        status: refuse ? 422 : 503,
+        retryAfter: null,
       };
     }
-
-    const response = await fetch("https://api.vercel.com/v2/user", {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(DELAI_REQUETE_MS),
-    });
-    const contenu = await lireJson(response);
-    const utilisateur = contenu?.user as Record<string, unknown> | undefined;
-    if (!response.ok || typeof utilisateur?.username !== "string") {
-      return { erreur: "Vercel refuse ce jeton. Vérifiez qu’il est valide et non expiré." };
+    const porteesBrutes = response.headers.get("x-oauth-scopes");
+    const portees = porteesBrutes === null
+      ? null
+      : porteesBrutes.split(",").map((valeur) => valeur.trim()).filter(Boolean);
+    if (portees !== null && portees.length > 0 && !portees.includes("repo") && !portees.includes("public_repo")) {
+      return {
+        erreur: "Ce jeton GitHub n’a pas les droits sur les dépôts (repo ou public_repo). Créez un jeton avec Metadata (lecture), Contents et Pull requests.",
+        status: 422,
+        retryAfter: null,
+      };
     }
-    let teamSlug: string | null = null;
-    if (teamId) {
-      const equipe = await fetch(`https://api.vercel.com/v2/teams/${encodeURIComponent(teamId)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-        signal: AbortSignal.timeout(DELAI_REQUETE_MS),
-      });
-      const contenuEquipe = await lireJson(equipe);
-      if (!equipe.ok || typeof contenuEquipe?.slug !== "string") {
-        return { erreur: "Ce jeton Vercel n’a pas accès à l’équipe indiquée." };
-      }
-      teamSlug = contenuEquipe.slug.slice(0, 100);
-    }
+    const sonde = interpreterSondeDroits(
+      "GitHub",
+      "dépôts",
+      await appelerFournisseur("https://api.github.com/user/repos?per_page=1", entetes),
+    );
+    if ("erreur" in sonde) return sonde;
     return {
-      login: utilisateur.username.slice(0, 100),
-      name: typeof utilisateur.name === "string" ? utilisateur.name.slice(0, 200) : null,
-      team_id: teamId,
-      team_slug: teamSlug,
+      login: contenu.login.slice(0, 100),
+      name: typeof contenu.name === "string" ? contenu.name.slice(0, 200) : null,
+      team_id: null,
+      team_slug: null,
+      avertissement: sonde.avertissement,
     };
-  } catch {
-    return { erreur: "Le fournisseur ne répond pas. Réessayez dans un instant." };
   }
+
+  const entetes = { Authorization: `Bearer ${token}` };
+  const appel = await appelerFournisseur("https://api.vercel.com/v2/user", entetes);
+  if ("erreurReseau" in appel) {
+    return { erreur: "Vercel ne répond pas. Réessayez dans un instant.", status: 503, retryAfter: null };
+  }
+  const { response, retryAfter } = appel;
+  if (response.status === 429) return erreurLimiteDebit("Vercel", retryAfter);
+  const contenu = await lireJson(response);
+  const utilisateur = contenu?.user as Record<string, unknown> | undefined;
+  if (!response.ok || typeof utilisateur?.username !== "string") {
+    const refuse = response.status === 401 || response.status === 403;
+    return {
+      erreur: refuse
+        ? "Vercel refuse ce jeton. Vérifiez qu’il est valide et non expiré."
+        : "Vercel ne répond pas. Réessayez dans un instant.",
+      status: refuse ? 422 : 503,
+      retryAfter: null,
+    };
+  }
+  let teamSlug: string | null = null;
+  if (teamId) {
+    const appelEquipe = await appelerFournisseur(
+      `https://api.vercel.com/v2/teams/${encodeURIComponent(teamId)}`,
+      entetes,
+    );
+    if ("erreurReseau" in appelEquipe) {
+      return { erreur: "Vercel ne répond pas lors de la lecture de l’équipe. Réessayez dans un instant.", status: 503, retryAfter: null };
+    }
+    if (appelEquipe.response.status === 429) return erreurLimiteDebit("Vercel", appelEquipe.retryAfter);
+    const contenuEquipe = await lireJson(appelEquipe.response);
+    if (!appelEquipe.response.ok || typeof contenuEquipe?.slug !== "string") {
+      return { erreur: "Ce jeton Vercel n’a pas accès à l’équipe indiquée.", status: 422, retryAfter: null };
+    }
+    teamSlug = contenuEquipe.slug.slice(0, 100);
+  }
+  const urlSonde = teamId
+    ? `https://api.vercel.com/v9/projects?limit=1&teamId=${encodeURIComponent(teamId)}`
+    : "https://api.vercel.com/v9/projects?limit=1";
+  const sonde = interpreterSondeDroits(
+    "Vercel",
+    "projets",
+    await appelerFournisseur(urlSonde, entetes),
+  );
+  if ("erreur" in sonde) return sonde;
+  return {
+    login: utilisateur.username.slice(0, 100),
+    name: typeof utilisateur.name === "string" ? utilisateur.name.slice(0, 200) : null,
+    team_id: teamId,
+    team_slug: teamSlug,
+    avertissement: sonde.avertissement,
+  };
+}
+
+export type ResultatVerificationCompte =
+  | { etat: "verifie"; compte: CompteFournisseurPublic }
+  | { etat: "invalide"; compteId: string; message: string }
+  | { etat: "indisponible"; compteId: string | null; message: string; status: number; retryAfter: number | null };
+
+/**
+ * Reverification en direct d'un compte personnel : le jeton stocke est relu,
+ * dechiffre, puis controle chez le fournisseur. Le jeton ne sort jamais de ce
+ * module ; seules les colonnes publiques sont renvoyees. En cas de succes,
+ * `verified_at` est mis a jour. En cas de refus du fournisseur, rien n'est
+ * ecrit : l'appelant affiche la raison et invite a remplacer le jeton.
+ */
+export async function verifierComptePersonnel(
+  email: string,
+  provider: FournisseurCompte,
+): Promise<ResultatVerificationCompte> {
+  const admin = getAdminClient();
+  const { data, error } = await admin
+    .from("admin_provider_accounts")
+    .select(`${COLONNES_COMPTE_PUBLIC},token_chiffre`)
+    .eq("admin_email", email)
+    .eq("provider", provider)
+    .maybeSingle();
+  if (error) throw new Error("Le compte personnel est illisible.");
+  const ligne = data as CompteAvecJeton | null;
+  if (!ligne) {
+    return {
+      etat: "indisponible",
+      compteId: null,
+      message: "Aucun compte enregistré pour ce fournisseur.",
+      status: 404,
+      retryAfter: null,
+    };
+  }
+  const token = dechiffrerJeton(ligne.token_chiffre);
+  if (!token) {
+    return {
+      etat: "indisponible",
+      compteId: ligne.id,
+      message: "Le jeton de ce compte ne peut plus être déchiffré côté serveur (clé absente ou changée). Reconnectez-le.",
+      status: 409,
+      retryAfter: null,
+    };
+  }
+  const identite = await verifierJetonFournisseur(provider, token, ligne.team_id);
+  if ("erreur" in identite) {
+    if (identite.status === 429) {
+      return { etat: "indisponible", compteId: ligne.id, message: identite.erreur, status: 429, retryAfter: identite.retryAfter };
+    }
+    if (identite.status === 401 || identite.status === 403 || identite.status === 422) {
+      return { etat: "invalide", compteId: ligne.id, message: identite.erreur };
+    }
+    return { etat: "indisponible", compteId: ligne.id, message: identite.erreur, status: 503, retryAfter: null };
+  }
+  const verified_at = new Date().toISOString();
+  const { error: erreurMaj } = await admin
+    .from("admin_provider_accounts")
+    .update({ verified_at })
+    .eq("id", ligne.id);
+  if (erreurMaj) {
+    // La verification fournisseur a reussi ; seul horodatage manquerait. On
+    // renvoie l'etat verifie plutot que d'echouer un controle utile.
+    console.error("[mgs-comptes-fournisseurs] verified_at non mis à jour.", erreurMaj.code);
+  }
+  return { etat: "verifie", compte: { ...comptePublic(ligne), verified_at } };
 }

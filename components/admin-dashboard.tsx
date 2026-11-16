@@ -2362,13 +2362,41 @@ export function AdminDashboard() {
               );
               return true;
             }}
-            onRetire={(membre) =>
-              ecrireSimple(
-                "DELETE",
-                { kind: "site_admin", tenant_id: membre.tenant_id, user_id: membre.user_id },
+            onInvite={async (tenantId, email, role) => {
+              const resultat = await ecrire(
+                "POST",
+                { tenant_id: tenantId, email, role },
                 sectionsDe({ kind: "site_admin" }),
-                `${membre.email ?? "Cette personne"} a été retirée de l’espace.`,
-              )
+                "/api/admin/membres/inviter",
+              );
+              if (!resultat.ok) return false;
+
+              const expiration =
+                typeof resultat.corps?.expire_le === "string"
+                  ? new Date(resultat.corps.expire_le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
+                  : null;
+              ajouter(
+                "vert",
+                `Invitation envoyée à ${email}. Le lien est à usage unique${expiration ? ` et valable jusqu’au ${expiration}` : ""} ; l’accès sera créé quand la personne l’ouvrira.`,
+              );
+              return true;
+            }}
+            onRetire={(membre) =>
+              ecrire(
+                "POST",
+                { tenant_id: membre.tenant_id, user_id: membre.user_id },
+                sectionsDe({ kind: "site_admin" }),
+                "/api/admin/membres/retirer",
+              ).then((resultat) => {
+                if (!resultat.ok) return false;
+                ajouter(
+                  resultat.rafraichie ? "vert" : "orange",
+                  resultat.rafraichie
+                    ? `${membre.email ?? "Cette personne"} a été retirée de l’espace.`
+                    : `${membre.email ?? "Cette personne"} a été retirée de l’espace. L’affichage n’a pas pu être actualisé ; utilisez « Actualiser » pour vérifier les données.`,
+                );
+                return true;
+              })
             }
             confirmer={demander}
           />

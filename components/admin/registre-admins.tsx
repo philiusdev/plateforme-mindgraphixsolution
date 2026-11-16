@@ -63,6 +63,7 @@ export function PanneauAdmins({
   busy,
   onNomme,
   onRetire,
+  onInvite,
   confirmer,
 }: {
   espaces: Tenant[];
@@ -75,6 +76,8 @@ export function PanneauAdmins({
   /** Rend `true` quand la nomination a ete ecrite. */
   onNomme: (tenantId: string, email: string, role: Droit) => Promise<boolean>;
   onRetire: (membre: Membre) => Promise<boolean>;
+  /** Rend `true` quand l'e-mail d'invitation est parti. */
+  onInvite: (tenantId: string, email: string, role: Droit) => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
   // La saisie de nomination vit ici, et non dans l'ecran : elle est par espace,
@@ -281,9 +284,10 @@ export function PanneauAdmins({
         />
       </GrilleKpi>
       <p className="notice">
-        Le lien de connexion est envoyé automatiquement après la nomination. Le client doit
-        avoir une adresse de site HTTPS enregistrée pour recevoir son lien. Si l’envoi échoue,
-        l’accès reste attribué et un avertissement vous indique comment réessayer.
+        « Nommer » ouvre l’accès tout de suite et envoie un lien de connexion. « Inviter »
+        envoie un e-mail avec un lien à usage unique, valable 7 jours, qui crée l’accès quand
+        la personne l’ouvre. Dans les deux cas, l’espace doit avoir une adresse HTTPS
+        enregistrée. L’accès créé ne donne jamais un droit sur la plateforme.
       </p>
 
       <div className="master-detail">
@@ -371,7 +375,7 @@ export function PanneauAdmins({
               }}>
               <div className={styles.enteteNomination}>
                 <h3>Nommer une personne</h3>
-                <p>Choisissez son adresse et le niveau d’accès à cet espace.</p>
+                <p>Choisissez son adresse et le niveau d’accès à cet espace. « Nommer » ouvre l’accès tout de suite ; « Inviter » envoie un e-mail avec un lien à usage unique.</p>
               </div>
               <div className={styles.champsNomination}>
                 <label htmlFor={`email-${espaceActif.id}`}>
@@ -403,8 +407,27 @@ export function PanneauAdmins({
                     ))}
                   </select>
                 </label>
-                <button type="submit" disabled={busy}>Nommer</button>
+                <div className={styles.actionsNomination}>
+                  <button type="submit" disabled={busy}>Nommer</button>
+                  <button
+                    className="button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const adresse = (saisies[espaceActif.id] ?? "").trim();
+                      if (!adresse) return;
+                      void onInvite(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
+                        if (reussi) setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
+                      });
+                    }}>
+                    Inviter par lien à usage unique
+                  </button>
+                </div>
               </div>
+              <p className={styles.aideNomination}>
+                L’invitation envoie un e-mail avec un lien valable 7 jours, à usage unique ;
+                l’accès est créé quand la personne ouvre le lien. « Nommer » crée l’accès tout de suite.
+              </p>
             </form>
 
             {((paginationMembres?.total ?? 0) > 0 || rechercheNormalisee) && (
