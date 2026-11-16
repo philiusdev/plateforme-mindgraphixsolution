@@ -1,6 +1,24 @@
 # Où en est le projet
 
 > **État du 2026-11-16, profondeur production — ajout flux direct.**
+> **Ajout sauvegarde — 2026-11-16 soir (workflow réparé + restauration testée).**
+>
+> - La sauvegarde de production échouait depuis toujours depuis le runner : l'hôte direct
+>   `db.<ref>.supabase.co` ne répond qu'en IPv6 (« Network is unreachable »). Le fork a été
+>   corrigé par deux PRs (#115 : pooler IPv4 comme les migrations, #116 : `SUPABASE_ACCESS_TOKEN`
+>   passé au `supabase link`). Le workflow `Sauvegarde production (snapshot)` passe de nouveau.
+> - **Premier snapshot de production vérifié** (run 43959616615, artifact conservé 30 jours).
+> - **Restauration complète testée dans un container jetable** (Postgres 17 Supabase) :
+>   dump régénéré en 1 542 278 octets, 2194 entrées TOC, 508 tables, 12 schémas restitués.
+>   Comptages identiques à la production via lecture REST limitée : sites 3/3, tenants
+>   4/4, admin_authenticators 1/1, admin_audit_log 173/173, customer_activity 66/66,
+>   site_credentials 6/6, admin_recovery_codes 0/0. Les 157 erreurs de restauration
+>   sont strictement ACL (privilèges par défaut), aucune perte de données.
+> - Pour déclencher à nouveau : `gh workflow run sauvegarde-production.yml --ref master -f confirmer=true`.
+> - Résultat vérifié : la prod a une copie restaurable fonctionnelle, la première
+>   d'un dépôt qui n'en avait jamais prouvée.
+
+
 > **État confirmé en production ce jour (après les merges #90 à #110).**
 >
 > - **L'incident 2FA owner est clos et PR 109 livré.** Ligne `admin_authenticators`
