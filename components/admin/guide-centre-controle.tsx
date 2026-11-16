@@ -2,6 +2,7 @@
 
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
+import { useEffect, useState } from "react";
 import { Bouton } from "@/components/ui";
 import { LIBELLES_ROLES } from "./affichage";
 import { EnTeteConsole, PanneauConsole } from "./console-ui";
@@ -10,28 +11,67 @@ import styles from "./guide-centre-controle.module.css";
 
 type Destination = { id: Tab; label: string; group: string };
 
+/* =========================================================================
+   Classement de maitrise — uniquement local a cet appareil.
+   ========================================================================= */
+
+const CLE_MAITRISE = "mgs-guide-maitrise-v1";
+const CLE_NOTES = "mgs-guide-notes-v1";
+
+const QUESTIONS: { question: string; options: string[]; bon: number; xp: number }[] = [
+  {
+    question: "Qu'est-ce qui peut empêcher la suspension d'un site ?",
+    options: ["Une attente de paiement", "Le téléphone du commerçant", "Un code personnel indésirable"],
+    bon: 0,
+    xp: 25,
+  },
+  {
+    question: "Quand une clé API ne peut-elle pas être transmise ?",
+    options: ["Dans un ticket d'assistance", "Dans l'espace Développement", "Dans le menu de compte"],
+    bon: 0,
+    xp: 25,
+  },
+  {
+    question: "Qui doit valider un accès à la section « Accès plateforme » ?",
+    options: ["L'owner de la plateforme", "Tout le monde", "Un agent de support"],
+    bon: 0,
+    xp: 25,
+  },
+  {
+    question: "Le bouton « Mon agence » est visible uniquement pour quel(s) rôle(s) ?",
+    options: ["Les administrateurs du site", "Toute personne visitant le site", "Uniquement les clients"],
+    bon: 0,
+    xp: 25,
+  },
+];
+
 const ETAPES = [
   {
     titre: "1. Lire la situation",
     description: "Commencez par la Vue d’ensemble. Repérez les alertes, les sites injoignables et les demandes en attente.",
+    xp: 20,
   },
   {
     titre: "2. Ouvrir la bonne section",
     description: "Utilisez la navigation à gauche ou la recherche globale. Les sections et les actions visibles dépendent de votre rôle.",
+    xp: 20,
   },
   {
     titre: "3. Vérifier avant d’agir",
     description: "Contrôlez le client, le site et le statut concernés. Lisez le texte de confirmation avant toute opération sensible.",
+    xp: 20,
   },
   {
     titre: "4. Confirmer le résultat",
     description: "Attendez le message de réussite ou d’erreur. En cas de doute, actualisez la section et vérifiez le journal si votre rôle y donne accès.",
+    xp: 20,
   },
 ];
 
 const SCENARIOS = [
   {
     titre: "Relier un compte GitHub ou Vercel",
+    xp: 30,
     etapes: [
       "Ouvrez le menu de votre avatar, puis « Profil et comptes connectés ».",
       "Choisissez le fournisseur et vérifiez les droits demandés avant de créer un jeton.",
@@ -41,6 +81,7 @@ const SCENARIOS = [
   },
   {
     titre: "Un site semble indisponible",
+    xp: 30,
     etapes: [
       "Repérez l’alerte dans la Vue d’ensemble.",
       "Dans Sites, retrouvez le site et vérifiez son état et la dernière mesure disponible.",
@@ -50,6 +91,7 @@ const SCENARIOS = [
   },
   {
     titre: "Traiter un ticket",
+    xp: 30,
     etapes: [
       "Ouvrez Demandes et tickets et choisissez la file des tickets.",
       "Lisez le sujet et le message, puis recherchez dans les pages si le ticket n’est pas dans la première liste.",
@@ -59,6 +101,7 @@ const SCENARIOS = [
   },
   {
     titre: "Donner un accès à un client",
+    xp: 30,
     etapes: [
       "Confirmez l’identité de la personne et l’espace client à administrer.",
       "Dans Accès clients, choisissez cet espace, puis nommez la personne avec le rôle nécessaire.",
@@ -68,6 +111,7 @@ const SCENARIOS = [
   },
   {
     titre: "Publier une modification de la vitrine",
+    xp: 30,
     etapes: [
       "Utilisez Mon agence pour vérifier les informations et les offres; utilisez Vitrine pour les textes et sections du site public.",
       "Modifiez uniquement les champs concernés et relisez le contenu avant de publier.",
@@ -78,26 +122,22 @@ const SCENARIOS = [
 ];
 
 const RUBRIQUES: {
+  id: string;
   onglet: Tab;
   titre: string;
   resume: string;
   gestes: string[];
   vigilance?: string;
+  xp: number;
 }[] = [
-  {
-    onglet: "home",
-    titre: "Vue d’ensemble",
-    resume: "Le tableau de bord résume la santé de la plateforme et les éléments qui demandent votre attention.",
+  { id: "home", onglet: "home", titre: "Vue d’ensemble", resume: "Le tableau de bord résume la santé de la plateforme et les éléments qui demandent votre attention.", xp: 25,
     gestes: [
       "Commencez par les indicateurs et les alertes, puis ouvrez la section liée au problème.",
       "Utilisez les raccourcis proposés pour aller directement vers les sites, demandes ou tickets concernés.",
       "Un tiret indique une donnée indisponible ou non encore lue, pas nécessairement une valeur nulle.",
     ],
   },
-  {
-    onglet: "sites",
-    titre: "Sites",
-    resume: "Consultez les sites et les espaces clients, leur disponibilité et leurs paramètres opérationnels.",
+  { id: "sites", onglet: "sites", titre: "Sites", resume: "Consultez les sites et les espaces clients, leur disponibilité et leurs paramètres opérationnels.", xp: 25,
     gestes: [
       "Recherchez le site ou l’espace, puis vérifiez son statut et les informations affichées avant de le modifier.",
       "Les listes sont paginées; appliquez les filtres puis parcourez les pages pour ne pas manquer un résultat.",
@@ -105,31 +145,25 @@ const RUBRIQUES: {
     ],
     vigilance: "Suspendre un site le désactive dans la plateforme tout en conservant ses ressources; l’effet sur l’hébergement dépend de sa configuration. Vérifiez toujours le nom du site ou de l’espace ciblé.",
   },
-  {
-    onglet: "development",
-    titre: "Développement",
-    resume: "Suivez les intégrations GitHub, Vercel et Supabase, les demandes de fusion et les déploiements.",
+  { id: "development", onglet: "development", titre: "Développement", resume: "Suivez les intégrations GitHub, Vercel et Supabase, les demandes de fusion et les déploiements.", xp: 25,
     gestes: [
       "Filtrez par site ou par fournisseur, puis lisez le statut et l’horodatage avant d’intervenir.",
       "Ouvrez les détails ou les journaux d’un déploiement pour comprendre un échec plutôt que de relancer à l’aveugle.",
       "L’édition, la fusion et le déploiement dépendent de permissions distinctes; l’accès à une section ne les accorde pas automatiquement.",
+      "Le redéploiement, le rétablissement (alias sur un déploiement READY existant) et l’annulation d’un déploiement exigent le code personnel et laissent une trace dans le journal ; le rétablissement ne touche jamais le code.",
+      "Les variables d’environnement, les domaines personnalisés et les sauvegardes de la base exigent le code personnel et laissent une trace dans le journal.",
+      "« Base de données de production » lance uniquement les workflows protégés du dépôt : aucun SQL exécuté depuis la console.",
     ],
     vigilance: "Un déploiement en file d’attente n’est pas encore une mise en ligne réussie. Vérifiez son état final et ses journaux.",
   },
-  {
-    onglet: "commerce",
-    titre: "Boutiques",
-    resume: "Consultez l’activité commerciale agrégée par espace client.",
+  { id: "commerce", onglet: "commerce", titre: "Boutiques", resume: "Consultez l’activité commerciale agrégée par espace client.", xp: 25,
     gestes: [
       "Choisissez l’espace à examiner et vérifiez que les chiffres correspondent bien à cette boutique.",
       "Utilisez les filtres, la recherche et la pagination pour parcourir les données disponibles.",
       "Cette vue sert au suivi; pour les actions sur une commande, utilisez les outils métier du site concerné.",
     ],
   },
-  {
-    onglet: "admins",
-    titre: "Accès clients",
-    resume: "Gérez les personnes autorisées à accéder aux espaces clients.",
+  { id: "admins", onglet: "admins", titre: "Accès clients", resume: "Gérez les personnes autorisées à accéder aux espaces clients.", xp: 25,
     gestes: [
       "Sélectionnez le bon espace avant de nommer ou retirer une personne.",
       "Vérifiez l’adresse e-mail et le rôle choisi; le panneau confirme si l’invitation a bien été envoyée à cette adresse.",
@@ -137,10 +171,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Ces droits concernent un espace client. Ils ne donnent pas accès à l’administration de la plateforme MGS.",
   },
-  {
-    onglet: "support",
-    titre: "Demandes et tickets",
-    resume: "Traitez les demandes de devis et les tickets d’assistance depuis leurs files respectives.",
+  { id: "support", onglet: "support", titre: "Demandes et tickets", resume: "Traitez les demandes de devis et les tickets d’assistance depuis leurs files respectives.", xp: 25,
     gestes: [
       "Choisissez la file, examinez le contenu et l’historique avant de changer un statut.",
       "Pour un ticket, ajustez la priorité ou l’attribution lorsque cela facilite le suivi.",
@@ -149,10 +180,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Archiver retire un élément de la file active et permet de le restaurer. La suppression le retire définitivement.",
   },
-  {
-    onglet: "billing",
-    titre: "Facturation",
-    resume: "Consultez les abonnements, factures et paramètres de facturation des espaces.",
+  { id: "billing", onglet: "billing", titre: "Facturation", resume: "Consultez les abonnements, factures et paramètres de facturation des espaces.", xp: 25,
     gestes: [
       "Recherchez l’espace concerné et vérifiez la facture ou l’abonnement avant de modifier son état.",
       "Utilisez les filtres et les pages pour repérer les éléments à traiter.",
@@ -160,19 +188,13 @@ const RUBRIQUES: {
     ],
     vigilance: "Une action de facturation peut avoir des conséquences financières. Vérifiez le client et le document avant de confirmer.",
   },
-  {
-    onglet: "agency",
-    titre: "Mon agence",
-    resume: "Gérez les informations de l’agence et les offres présentées aux clients.",
+  { id: "agency", onglet: "agency", titre: "Mon agence", resume: "Gérez les informations de l’agence et les offres présentées aux clients.", xp: 25,
     gestes: [
       "Relisez les libellés, montants et détails avant d’enregistrer une modification.",
       "Vérifiez ensuite la présentation publiée et la cohérence avec les offres affichées sur la vitrine.",
     ],
   },
-  {
-    onglet: "vitrine",
-    titre: "Vitrine",
-    resume: "Modifiez le contenu public de la vitrine MGS par sections.",
+  { id: "vitrine", onglet: "vitrine", titre: "Vitrine", resume: "Modifiez le contenu public de la vitrine MGS par sections.", xp: 25,
     gestes: [
       "Choisissez la section à modifier; les champs correspondent aux textes et contenus du site public.",
       "Enregistrez et publiez lorsque le brouillon est prêt, puis contrôlez le résultat sur la vitrine.",
@@ -180,37 +202,25 @@ const RUBRIQUES: {
     ],
     vigilance: "L’aperçu vérifie le contenu et sa hiérarchie, pas le thème final du site. Relisez le site public après publication.",
   },
-  {
-    onglet: "announcements",
-    titre: "Annonces",
-    resume: "Publiez des communications destinées aux sites clients.",
+  { id: "announcements", onglet: "announcements", titre: "Annonces", resume: "Publiez des communications destinées aux sites clients.", xp: 25,
     gestes: [
       "Rédigez un titre et un message explicites, sélectionnez le niveau d’importance et les sites destinataires.",
       "Relisez la cible et le texte avant de publier; supprimez une annonce uniquement si elle ne doit plus être conservée.",
     ],
   },
-  {
-    onglet: "client_activity",
-    titre: "Activité clients",
-    resume: "Suivez l’activité métier des boutiques, notamment les événements et les achats disponibles.",
+  { id: "client_activity", onglet: "client_activity", titre: "Activité clients", resume: "Suivez l’activité métier des boutiques, notamment les événements et les achats disponibles.", xp: 25,
     gestes: [
       "Choisissez les achats ou toutes les actions, puis filtrez par boutique ou par recherche. Les indicateurs précisent la période couverte.",
       "Utilisez les statistiques comme un résumé; ouvrez les lignes pour vérifier le détail avant toute décision.",
     ],
   },
-  {
-    onglet: "journal",
-    titre: "Journal",
-    resume: "Consultez les opérations d’administration enregistrées pour comprendre qui a fait quoi et quand.",
+  { id: "journal", onglet: "journal", titre: "Journal", resume: "Consultez les opérations d’administration enregistrées pour comprendre qui a fait quoi et quand.", xp: 25,
     gestes: [
       "Filtrez la période et recherchez l’action ou la cible concernée.",
       "Après une modification importante, vérifiez le journal si votre rôle y donne accès.",
     ],
   },
-  {
-    onglet: "security",
-    titre: "Accès API",
-    resume: "Surveillez les appels authentifiés des sites, l’état des identifiants et les alertes de configuration.",
+  { id: "security", onglet: "security", titre: "Accès API", resume: "Surveillez les appels authentifiés des sites, l’état des identifiants et les alertes de configuration.", xp: 25,
     gestes: [
       "Choisissez une période cohérente avec l’incident que vous recherchez.",
       "Examinez les accès refusés et l’état des identifiants; cette vue ne révèle pas les secrets.",
@@ -218,10 +228,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Ne copiez jamais un secret dans un ticket, une annonce ou un message. Cette console n’affiche pas les valeurs des clés.",
   },
-  {
-    onglet: "registre",
-    titre: "Accès plateforme",
-    resume: "Gérez les comptes administrateurs et le mode de publication global de la plateforme MGS.",
+  { id: "registre", onglet: "registre", titre: "Accès plateforme", resume: "Gérez les comptes administrateurs et le mode de publication global de la plateforme MGS.", xp: 25,
     gestes: [
       "Attribuez à chaque personne le rôle le plus limité qui lui permet d’effectuer son travail.",
       "Vérifiez l’adresse et le rôle avant d’ajouter, modifier ou retirer un administrateur.",
@@ -241,6 +248,27 @@ const RACCOURCIS: { touche: string; description: string }[] = [
   { touche: "?", description: "Afficher l’aide détaillée des raccourcis clavier." },
 ];
 
+function lireMaitrise(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const brut = window.localStorage.getItem(CLE_MAITRISE);
+    if (!brut) return new Set();
+    const parsed = JSON.parse(brut);
+    return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function lireNoteParAppareil(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    return Number(window.localStorage.getItem(CLE_NOTES) ?? "0");
+  } catch {
+    return 0;
+  }
+}
+
 export function GuideCentreControle({
   destinations,
   role,
@@ -250,8 +278,49 @@ export function GuideCentreControle({
   role: NiveauAdministration;
   onNaviguer: (onglet: Tab) => void;
 }) {
+  const [maitrise, setMaitrise] = useState<Set<string>>(() => lireMaitrise());
+  const [note, setNote] = useState<number>(() => lireNoteParAppareil());
+  const [quizReponses, setQuizReponses] = useState<Record<number, number | null>>({});
+  const [quizFeedback, setQuizFeedback] = useState<Record<number, boolean | null>>({});
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(CLE_MAITRISE, JSON.stringify([...maitrise]));
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [maitrise]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(CLE_NOTES, String(note));
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [note]);
+
   const sectionsDisponibles = destinations.filter((destination) => destination.id !== "guide");
   const estDisponible = (onglet: Tab) => sectionsDisponibles.some((destination) => destination.id === onglet);
+
+  const correctReponses = Object.entries(quizFeedback).filter(([, ok]) => ok === true).length;
+  const xpEtoiles = RUBRIQUES.length * 25 + QUESTIONS.length * 25;
+  const xpAcquis = [...maitrise].length * 25 + correctReponses * 25;
+  const total = RUBRIQUES.length;
+  const completd = maitrise.size;
+
+  const toggleMaitrise = (id: string) => {
+    setMaitrise((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const correctCount = Object.entries(quizFeedback).filter(([, ok]) => ok === true).length;
+  const answerAttempted = Object.keys(quizReponses).length;
+  const quizFinish = answerAttempted === QUESTIONS.length;
 
   return (
     <div className={`console-page ${styles.conteneur}`}>
@@ -260,6 +329,47 @@ export function GuideCentreControle({
         titre="Guide du centre de contrôle"
         description="Un cours pratique pour comprendre la navigation, traiter les opérations courantes et protéger les accès de la plateforme."
       />
+
+      <section className={styles.hero} aria-labelledby="guide-progres">
+        <div className={styles.heroCorps}>
+          <div className={styles.heroTexte}>
+            <p className={styles.badgeTour}>MODE PARCOURS</p>
+            <h2 id="guide-progres" className={styles.heroTitre}>Maîtrisez le centre de contrôle à votre rythme</h2>
+            <p className={styles.heroLegende}>
+              Complétez les sections disponibles, validez les bonnes réponses du quiz, et remportez les
+              XP affichés dans le panneau de bord de votre rôle.
+            </p>
+            <div className={styles.heroActions}>
+              <Bouton
+                variante="primary"
+                onClick={() => onNaviguer(sectionsDisponibles[0]?.id ?? "home")}
+              >
+                Commencer tout de suite
+              </Bouton>
+              <Bouton
+                variante="secondary"
+                onClick={() => {
+                  maitrise.clear();
+                  setMaitrise(new Set());
+                  setQuizReponses({});
+                  setQuizFeedback({});
+                  setNote(0);
+                }}
+              >
+                Réinitialiser mon parcours
+              </Bouton>
+            </div>
+          </div>
+          <aside className={styles.jauge} aria-label="Progression du parcours">
+            <strong className={styles.jaugeLibelle}>XP de maîtrise</strong>
+            <span className={styles.jaugeAccru}>{xpAcquis} / {xpEtoiles} XP</span>
+            <div className={styles.jaugeRail} aria-hidden="true">
+              <div className={styles.jaugeRemplissage} style={{ width: `${xpEtoiles > 0 ? (xpAcquis / xpEtoiles) * 100 : 0}%` }} />
+            </div>
+            <span className={styles.jaugeCompte}>{completd}/{total} sections certifiées</span>
+          </aside>
+        </div>
+      </section>
 
       <section className={styles.intro} aria-labelledby="guide-demarrage">
         <div>
@@ -295,6 +405,7 @@ export function GuideCentreControle({
               <div>
                 <h3>{etape.titre}</h3>
                 <p>{etape.description}</p>
+                <div className={styles.etapeXP} aria-hidden="true">+{etape.xp} XP</div>
               </div>
             </article>
           ))}
@@ -312,6 +423,7 @@ export function GuideCentreControle({
               <ol>
                 {scenario.etapes.map((etape) => <li key={etape}>{etape}</li>)}
               </ol>
+              <p className={styles.situation}>+{scenario.xp} XP par scénario mené jusqu’au bout</p>
             </article>
           ))}
         </div>
@@ -336,33 +448,97 @@ export function GuideCentreControle({
 
       <PanneauConsole
         titre="Cours par section"
-        description="Repérez le bon outil, ses usages principaux et les vérifications à faire avant d’agir."
+        description="Repérez le bon outil, ses usages principaux et les vérifications à faire avant d’agir. Clic droit sur une section pour la certifier."
       >
         <div className={styles.grilleRubriques}>
-          {RUBRIQUES.map((rubrique) => (
-            <PanneauConsole
-              className={styles.rubrique}
-              key={rubrique.onglet}
-              titre={rubrique.titre}
-              description={rubrique.resume}
-            >
-              <ul>
-                {rubrique.gestes.map((geste) => <li key={geste}>{geste}</li>)}
-              </ul>
-              {rubrique.vigilance ? <p className={styles.vigilance}>{rubrique.vigilance}</p> : null}
-              {estDisponible(rubrique.onglet) ? (
-                <p className={styles.acces}>
-                  <Bouton
-                    variante="secondary"
-                    onClick={() => onNaviguer(rubrique.onglet)}
+          {RUBRIQUES.map((rubrique) => {
+            const validee = maitrise.has(rubrique.id);
+            const disponible = estDisponible(rubrique.onglet);
+            return (
+              <PanneauConsole
+                className={styles.rubrique + (validee ? ` ${styles.rubriqueValidee}` : "")}
+                key={rubrique.id}
+                titre={rubrique.titre}
+                description={rubrique.resume}
+              >
+                <ul>
+                  {rubrique.gestes.map((geste) => <li key={geste}>{geste}</li>)}
+                </ul>
+                {rubrique.vigilance ? <p className={styles.vigilance}>{rubrique.vigilance}</p> : null}
+                <div className={styles.rubriqueActions}>
+                  {disponible ? (
+                    <Bouton
+                      variante="secondary"
+                      onClick={() => onNaviguer(rubrique.onglet)}
+                    >
+                      Ouvrir {rubrique.titre}
+                    </Bouton>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={styles.boutonCertifier + (validee ? ` ${styles.boutonCertifie}` : "")}
+                    aria-pressed={validee}
+                    onClick={() => toggleMaitrise(rubrique.id)}
                   >
-                    Ouvrir {rubrique.titre}
-                  </Bouton>
-                </p>
-              ) : null}
-            </PanneauConsole>
-          ))}
+                    {validee ? "✓  Certifiée" : "+ Certifier la section (+25 XP)"}
+                  </button>
+                </div>
+              </PanneauConsole>
+            );
+          })}
         </div>
+      </PanneauConsole>
+
+      <PanneauConsole
+        titre="Quiz de certification"
+        description="Trouvez la bonne réponse pour chaque question. Les bonnes réponses rapportent 25 XP."
+      >
+        <ol className={styles.quizListe}>
+          {QUESTIONS.map((question, index) => {
+            const choisi = quizReponses[index];
+            const feedback = quizFeedback[index];
+            return (
+              <li key={question.question} className={styles.quizItem + (feedback === true ? ` ${styles.quizItemBon}` : feedback === false ? ` ${styles.quizItemMauvais}` : "")}>
+                <span className={styles.quizNumero}>{index + 1}</span>
+                <div className={styles.quizContenu}>
+                  <p className={styles.quizQuestion}>{question.question}</p>
+                  <div className={styles.quizOptions}>
+                    {question.options.map((option, i) => (
+                      <button
+                        type="button"
+                        key={option}
+                        className={styles.quizOption + (choisi === i ? ` ${styles.quizOptionSelected}` : "")}
+                        aria-pressed={choisi === i}
+                        onClick={() => {
+                          setQuizReponses((state) => ({ ...state, [index]: i }));
+                          setQuizFeedback((state) => ({ ...state, [index]: i === question.bon }));
+                        }}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                  {feedback !== undefined && feedback !== null ? (
+                    <p className={styles.quizFeedback + (feedback ? ` ${styles.quizFeedbackBon}` : ` ${styles.quizFeedbackMauvais}`)}>
+                      {feedback ? `Bonne réponse — +${question.xp} XP` : "Mauvaise réponse — réessayez ou demandez avis à une personne habilitée."}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        {quizFinish ? (
+          <div className={styles.quizBilan}>
+            <strong>Bilan : {correctCount}/{QUESTIONS.length} bonnes réponses</strong>
+            <p>
+              {correctCount === QUESTIONS.length
+                ? " Certification réussie : vous maîtrisez les règles critiques de la console."
+                : " Une ou plusieurs réponses sont fausses. Relisez les sections concernées avant d’utiliser les outils en production."}
+            </p>
+          </div>
+        ) : null}
       </PanneauConsole>
 
       <PanneauConsole
@@ -386,6 +562,36 @@ export function GuideCentreControle({
           restent sur cet appareil; utilisez « Copier le lien » pour partager l’adresse de la section ouverte.
           Les raccourcis de commande sont ignorés pendant la saisie dans un champ.
         </p>
+      </PanneauConsole>
+
+      <PanneauConsole
+        titre="Évaluer votre expérience"
+        description="Donnez votre impression du guide pour que nous l'ayons prêt à la prochaine session."
+      >
+        <div className={styles.evaluation}>
+          <div className={styles.noteRow} role="radiogroup" aria-label="Note de 1 à 5">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={note === n}
+                className={styles.noteEtoile + (n <= note ? ` ${styles.noteEtoileAcquise}` : "")}
+                onClick={() => setNote(n)}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+          <p>
+            {note === 0 && "Cliquez sur une étoile pour noter le guide."}
+            {note === 1 && "Excellent-faible : manque peut-être d'exemples concrets."}
+            {note === 2 && "Bon point de départ : plus d'action visuelle aiderait."}
+            {note === 3 && "Solide : les rubriques sont claires."}
+            {note === 4 && "Très utile : entrée rapide dans les sections importantes."}
+            {note === 5 && "Indispensable : le guide prépare à l'action dans la console."}
+          </p>
+        </div>
       </PanneauConsole>
     </div>
   );

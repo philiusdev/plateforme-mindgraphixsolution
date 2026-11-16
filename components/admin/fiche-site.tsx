@@ -16,6 +16,8 @@ import {
   LIBELLE_MOTIF_SUSPENSION,
   MOTIFS_SUSPENSION,
 } from "./suspension";
+import { OperationsSite } from "./operations-site";
+import { fetchAvecReauthentification } from "./reauthentification";
 import type { Site, Tab } from "./contrat";
 import {
   lireOptionsSuppressionSite,
@@ -32,6 +34,7 @@ import {
   statutLisible,
   tonDeploiement,
   tonSupabase,
+  type Deployment,
   type Integrations,
 } from "./integrations";
 import styles from "./fiche-site.module.css";
@@ -71,6 +74,11 @@ type DonneesFiche = {
     development: boolean;
     development_edit: boolean;
     production_deploy: boolean;
+    vercel_view: boolean;
+    vercel_deploy: boolean;
+    sites_manage: boolean;
+    secrets_manage: boolean;
+    github_manage: boolean;
   };
   tickets: { id: string; subject: string; status: string; priority: string; assigned_to: string | null; created_at: string }[] | null;
   invoices: {
@@ -216,6 +224,107 @@ export function FicheSite({
   }, [site, section, donnees?.permissions.development, tentativeIntegrations]);
 
   const detail = donnees?.site;
+  /** Les operations n'ont de sens que si la plateforme connait le projet Vercel du site. */
+  const vercelProjectIdPourOperations = detail?.development?.vercel_project_id ?? null;
+  const [actionDeploymentId, setActionDeploymentId] = useState<string | null>(null);
+  const [erreurDeployment, setErreurDeployment] = useState<string | null>(null);
+  const [rafraichissementArmed, setRafraichissementArmed] = useState(0);
+
+  /**
+   * Apres une operation de deploiement, on reactualise la vue d'integrations
+   * plusieurs fois automatiquement (la READY met quelques instants a
+   * apparaitre chez Vercel) : 4 relances a 15 s, sans boucle infinie.
+   */
+  useEffect(() => {
+    if (rafraichissementArmed === 0) return;
+    let compte = 0;
+    const intervalle = window.setInterval(() => {
+      compte += 1;
+      if (compte > 4) {
+        window.clearInterval(intervalle);
+        return;
+      }
+      setTentativeIntegrations((valeur) => valeur + 1);
+    }, 15_000);
+    return () => window.clearInterval(intervalle);
+  }, [rafraichissementArmed]);
+
+  const armerRafraichissement = () => setRafraichissementArmed((valeur) => valeur + 1);
+
+  /** Retablir la production sur un deploiement READY — resout un incident en secondes, sans rebuild. */
+  const demanderRetablissementDeploiement = (deploiement: Deployment) => {
+    if (!site) return;
+    const suffixe = deploiement.id.slice(-6);
+    const reference = [deploiement.branch, deploiement.commit].filter(Boolean).join(" · ") || "branche/commit inconnus";
+    confirmer({
+      titre: `Rétablir la production sur le déploiement …${suffixe} ?`,
+      description:
+        `Vercel pointera immédiatement le trafic de production de « ${site.name} » sur ce déploiement : ${reference}. Aucun rebuild n’est déclenché : les alias changent, la version actuellement servie reste conservée dans l’historique. Erreur de manipulation possible dans les secondes qui suivent — vérifiez l’URL publique ensuite.`,
+      libelleConfirmer: "Rétablir cette version",
+      ton: "rouge",
+      saisieRequise: {
+        libelle: `Saisissez le nom exact du site : ${site.name}`,
+        valeur: site.name,
+      },
+      action: async () => {
+        setActionDeploymentId(deploiement.id);
+        setErreurDeployment(null);
+        try {
+          const reponse = await fetchAvecReauthentification(
+            `/api/admin/sites/${encodeURIComponent(site.id)}/deployments/${encodeURIComponent(deploiement.id)}/promote`,
+            { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+          );
+          const corps = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
+          if (!reponse.ok) {
+            throw new Error(typeof corps?.error === "string" ? corps.error : "Le rétablissement a échoué.");
+          }
+          setTentativeIntegrations((valeur) => valeur + 1);
+          armerRafraichissement();
+        } catch (cause) {
+          setErreurDeployment(cause instanceof Error ? cause.message : "Le rétablissement a échoué.");
+        } finally {
+          setActionDeploymentId(null);
+        }
+      },
+    });
+  };
+
+  /** Annule un deploiement en cours — irreversible, le build ne reprendra pas. */
+  const demanderAnnulationDeploiement = (deploiement: Deployment) => {
+    if (!site) return;
+    const suffixe = deploiement.id.slice(-6);
+    confirmer({
+      titre: `Annuler le déploiement …${suffixe} ?`,
+      description:
+        `La construction (ou la mise en file) de ce déploiement de « ${site.name} » sera stoppée. L’annulation est IRREVERSIBLE : le déploiement ne reprendra pas et devra être relancé. La production actuelle n’est pas touchée.`,
+      libelleConfirmer: "Annuler le déploiement",
+      ton: "rouge",
+      saisieRequise: {
+        libelle: `Saisissez les 6 derniers caractères de l’identifiant : ${suffixe}`,
+        valeur: suffixe,
+      },
+      action: async () => {
+        setActionDeploymentId(deploiement.id);
+        setErreurDeployment(null);
+        try {
+          const reponse = await fetchAvecReauthentification(
+            `/api/admin/sites/${encodeURIComponent(site.id)}/deployments/${encodeURIComponent(deploiement.id)}/cancel`,
+            { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+          );
+          const corps = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
+          if (!reponse.ok) {
+            throw new Error(typeof corps?.error === "string" ? corps.error : "L’annulation a échoué.");
+          }
+          setTentativeIntegrations((valeur) => valeur + 1);
+          armerRafraichissement();
+        } catch (cause) {
+          setErreurDeployment(cause instanceof Error ? cause.message : "L’annulation a échoué.");
+        } finally {
+          setActionDeploymentId(null);
+        }
+      },
+    });
+  };
   const permissions = donnees?.permissions;
   const integrationsDuSite =
     donneesIntegrations && donneesIntegrations.siteId === site?.id ? donneesIntegrations.valeur : null;
@@ -736,19 +845,44 @@ export function FicheSite({
                               {" · "}
                               {dateDeploiement(deploiement.created_at)}
                             </small>
-                            <button
-                              type="button"
-                              className="ui-bouton-fantome"
-                              aria-haspopup="dialog"
-                              disabled={!site}
-                              onClick={() => {
-                                if (site) setCibleLogs({ site, deployment: deploiement });
-                              }}>
-                              Lire les logs
-                            </button>
+                            <div className={styles.deploiementActions}>
+                              <button
+                                type="button"
+                                className="ui-bouton-fantome"
+                                aria-haspopup="dialog"
+                                disabled={!site}
+                                onClick={() => {
+                                  if (site) setCibleLogs({ site, deployment: deploiement });
+                                }}>
+                                Lire les logs
+                              </button>
+                              {deploiement.target === "production" && deploiement.status.toUpperCase() === "READY" && permissions?.production_deploy === true && (
+                                <button
+                                  type="button"
+                                  className="ui-bouton-fantome"
+                                  disabled={actionDeploymentId !== null}
+                                  title="Repinte les alias de production vers ce déploiement — sans rebuild"
+                                  onClick={() => demanderRetablissementDeploiement(deploiement)}>
+                                  {actionDeploymentId === deploiement.id ? "Rétablissement…" : "Rétablir"}
+                                </button>
+                              )}
+                              {["QUEUED", "INITIALIZING", "BUILDING"].includes(deploiement.status.toUpperCase()) && permissions?.vercel_deploy === true && (
+                                <button
+                                  type="button"
+                                  className="ui-bouton-fantome"
+                                  disabled={actionDeploymentId !== null}
+                                  title="Stoppe ce déploiement — irréversible"
+                                  onClick={() => demanderAnnulationDeploiement(deploiement)}>
+                                  {actionDeploymentId === deploiement.id ? "Annulation…" : "Annuler"}
+                                </button>
+                              )}
+                            </div>
                           </li>
                         ))}
                       </ul>
+                      {erreurDeployment ? (
+                        <p className="notice error" role="alert">{erreurDeployment}</p>
+                      ) : null}
                       {cibleLogs && (
                         <JournauxDeploiement
                           cible={cibleLogs}
@@ -790,6 +924,21 @@ export function FicheSite({
                     )}
                   </article>
                 </div>
+              ) : null}
+
+              {site ? (
+                <OperationsSite
+                  key={site.id}
+                  site={{ id: site.id, name: site.name }}
+                  vercelProjectId={vercelProjectIdPourOperations}
+                  permissions={{
+                    vercelDeploy: permissions?.vercel_deploy === true,
+                    sitesManage: permissions?.sites_manage === true,
+                    secretsManage: permissions?.secrets_manage === true,
+                  }}
+                  confirmer={confirmer}
+                  onOperationsChange={() => { setTentativeIntegrations((valeur) => valeur + 1); armerRafraichissement(); }}
+                />
               ) : null}
 
               {detail.development?.github_repository ? (

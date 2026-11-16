@@ -80,6 +80,12 @@ export async function GET(
     development_edit: roleAutorisePermission(authorization.role, "development.edit") &&
       roleAutorisePermission(authorization.role, "github.manage"),
     production_deploy: roleAutorisePermission(authorization.role, "production.deploy"),
+    vercel_view: roleAutorisePermission(authorization.role, "vercel.view"),
+    vercel_deploy: roleAutorisePermission(authorization.role, "vercel.deploy"),
+    sites_manage: roleAutorisePermission(authorization.role, "sites.manage"),
+    secrets_manage: roleAutorisePermission(authorization.role, "sites.credentials.manage") &&
+      roleAutorisePermission(authorization.role, "secrets.manage"),
+    github_manage: roleAutorisePermission(authorization.role, "github.manage"),
   };
 
   const [ticketsResult, invoicesResult, credentialsResult] = await Promise.all([
