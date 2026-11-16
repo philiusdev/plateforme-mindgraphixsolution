@@ -333,7 +333,7 @@ function messageErreur(erreur: unknown): string {
 
 /**
  * Vrai quand l'erreur PostgreSQL/PostgREST signale des colonnes de brouillon
- * absentes : en pratique, la migration 202611160005 n'est pas appliquee.
+ * absentes : en pratique, la migration 202611160008 n'est pas appliquee.
  * PostgREST repond PGRST204/42703 selon le pilote ; les deux citent la colonne.
  */
 export function estErreurColonnesBrouillonAbsentes(erreur: unknown): boolean {

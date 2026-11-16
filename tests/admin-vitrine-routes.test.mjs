@@ -29,7 +29,7 @@ test("la route publique n'expose que le contenu publie, jamais le brouillon", as
 });
 
 test("les migrations de la vitrine creent le brouillon et la table des versions, idempotemment", async () => {
-  const migration = await lire("../supabase/migrations/202611160005_vitrine_brouillon_et_versions.sql");
+  const migration = await lire("../supabase/migrations/202611160008_vitrine_brouillon_et_versions.sql");
 
   assert.match(migration, /add column if not exists draft_content/i);
   assert.match(migration, /create table if not exists public\.agency_site_content_versions/i);
@@ -38,7 +38,7 @@ test("les migrations de la vitrine creent le brouillon et la table des versions,
   assert.match(migration, /agency_site_content_draft_object/);
   // DERNIERE_MIGRATION_ATTENDUE doit nommer cette migration.
   const sonde = await lire("../app/api/health/route.ts");
-  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160005"/);
+  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611160008"/);
   assert.match(sonde, /"agency_site_content_versions"/);
 });
 
@@ -49,7 +49,7 @@ test("la migration est la derniere livree et migrations:verifier la reconnait", 
     .map((nom) => nom.slice(0, 12))
     .sort();
 
-  assert.equal(versions[versions.length - 1], "202611160005");
+  assert.equal(versions[versions.length - 1], "202611160008");
 });
 
 test("les operations d'ecriture exigent le role agency.manage ; la lecture agency.view", async () => {
