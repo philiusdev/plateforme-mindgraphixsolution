@@ -1,12 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 
 import { Badge, Bouton, ChargementConsole, Drawer } from "@/components/ui";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
-import { EditeurSource, type AdaptateurSource, type EntreeSource } from "./edition-sources";
+import type { AdaptateurSource, EntreeSource } from "./edition-sources";
+
+const EditeurSource = dynamic(
+  () => import("./edition-sources").then((module) => module.EditeurSource),
+  { ssr: false, loading: () => <p className="muted">Chargement de l’éditeur…</p> },
+);
 import { ExplorateurDepotGitHub, HistoriqueDeploiementsVercel, type ProjetVercel } from "./inventaire-fournisseurs";
 import { fetchAvecReauthentification } from "./reauthentification";
 import styles from "./comptes-fournisseurs.module.css";

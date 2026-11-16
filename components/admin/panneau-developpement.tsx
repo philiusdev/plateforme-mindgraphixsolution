@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 
 import { Badge, Bouton, BoutonCopie, ChargementConsole, Drawer, Pagination } from "@/components/ui";
 
@@ -15,7 +16,10 @@ import {
   PanneauConsole,
 } from "./console-ui";
 import { ComptesFournisseurs } from "./comptes-fournisseurs";
-import { EditeurCode } from "./editeur-code";
+const EditeurCode = dynamic(
+  () => import("./editeur-code").then((module) => module.EditeurCode),
+  { ssr: false, loading: () => <p className="muted">Chargement de l’éditeur…</p> },
+);
 import { InventaireFournisseurs } from "./inventaire-fournisseurs";
 import { ProvisionnerSite } from "./provisionner-site";
 import {
@@ -250,7 +254,7 @@ export function PanneauDeveloppement({
   canMerge: boolean;
   canManageSites: boolean;
   canProvisionSites: boolean;
-  onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
   const [page, setPage] = useState(1);

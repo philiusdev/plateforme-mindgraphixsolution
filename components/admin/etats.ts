@@ -81,7 +81,11 @@ export type DemandeConfirmation = {
   ton?: Ton;
   saisieRequise?: { libelle: string; valeur: string };
   options?: { id: string; libelle: string; coche?: boolean; groupe?: string }[];
-  action: (options?: Record<string, boolean>) => unknown;
+  /** Motif fermé obligatoire pour les actions marquées « avec motif ». */
+  selectMotif?: { libelle: string; options: { id: string; libelle: string }[]; libelleCommentaire?: string };
+  /** Inventaire affiché avant confirmation (ex. URL publiques d'un site). */
+  apercu?: { libelle: string; lignes: (string | null)[]; enChargement?: boolean };
+  action: (options?: Record<string, boolean>, motif?: string, commentaire?: string) => unknown;
 };
 
 export type OptionsSuppressionSite = {
@@ -137,11 +141,15 @@ export function useConfirmation() {
   const demander = useCallback((nouvelle: DemandeConfirmation) => setDemande(nouvelle), []);
   const fermer = useCallback(() => setDemande(null), []);
 
-  const confirmer = useCallback(async (options?: Record<string, boolean>) => {
+  const confirmer = useCallback(async (
+    options?: Record<string, boolean>,
+    motif?: string,
+    commentaire?: string,
+  ) => {
     if (!demande || enCours) return;
     setEnCours(true);
     try {
-      await demande.action(options);
+      await demande.action(options, motif, commentaire);
     } catch {
       /*
        * Une action qui echoue signale deja son echec : les mutations de cet

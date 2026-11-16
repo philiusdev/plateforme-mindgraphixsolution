@@ -17,7 +17,6 @@ export type JobType =
   | "email.send"
   | "sms.send"
   | "webhook.deliver"
-  | "notification.push"
   | "backup.create"
   | "report.generate"
   | "workflow.execute";

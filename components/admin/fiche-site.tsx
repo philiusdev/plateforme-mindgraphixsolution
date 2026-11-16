@@ -9,6 +9,13 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { compter, displayDate, nombre } from "./affichage";
+import {
+  inventaireSuspension,
+  LIBELLE_APERCU_SUSPENSION,
+  LIBELLE_COMMENTAIRE_SUSPENSION,
+  LIBELLE_MOTIF_SUSPENSION,
+  MOTIFS_SUSPENSION,
+} from "./suspension";
 import type { Site, Tab } from "./contrat";
 import {
   lireOptionsSuppressionSite,
@@ -116,7 +123,7 @@ export function FicheSite({
   role: NiveauAdministration;
   confirmer: (demande: DemandeConfirmation) => void;
   onRenouvelerCles: (site: Site) => Promise<boolean>;
-  onChangerArchive: (site: Site, action: "archiver" | "restaurer") => Promise<boolean>;
+  onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
   onSupprimerSite: (site: Site, confirmation: string, options?: OptionsSuppressionSite) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
 }) {
@@ -357,25 +364,62 @@ export function FicheSite({
                   onClick={() => {
                     if (!site) return;
                     const action = detail.archived_at ? "restaurer" : "archiver";
+                    if (action === "archiver") {
+                      // Motif ferme + inventaire affiche avant confirmation.
+                      void (async () => {
+                        const inventaire = await inventaireSuspension(site.id);
+                        confirmer({
+                          titre: `Archiver « ${site.name} » ?`,
+                          description: site.url && !detail.development?.vercel_project_id
+                            ? "Aucun projet Vercel n’est relié à cette adresse publique. La demande sera refusée pour éviter de présenter le site comme suspendu alors qu’il peut rester accessible."
+                            : detail.development?.vercel_project_id
+                              ? "Les appels aux API de la plateforme seront refusés, la protection Vercel sera appliquée au projet relié et la variable SITE_SUSPENDED prendra le relais si une URL résiste. Chaque URL listée sera vérifiée par requête HTTP réelle."
+                              : "Les appels aux API de la plateforme seront refusés. Aucun projet ou domaine public n’est relié ; les données et le dépôt restent conservés.",
+                          libelleConfirmer: "Archiver le site",
+                          selectMotif: {
+                            libelle: LIBELLE_MOTIF_SUSPENSION,
+                            libelleCommentaire: LIBELLE_COMMENTAIRE_SUSPENSION,
+                            options: [...MOTIFS_SUSPENSION],
+                          },
+                          apercu: { libelle: LIBELLE_APERCU_SUSPENSION, lignes: inventaire.lignes, enChargement: false },
+                          action: async (_options, motif, commentaire) => {
+                            if (await onChangerArchive(site, "archiver", motif, commentaire)) onClose();
+                          },
+                        });
+                      })();
+                      return;
+                    }
                     confirmer({
-                      titre: action === "archiver" ? `Archiver « ${site.name} » ?` : `Réactiver « ${site.name} » ?`,
-                      description: action === "archiver"
-                        ? site.url && !detail.development?.vercel_project_id
-                          ? "Aucun projet Vercel n’est relié à cette adresse publique. La demande sera refusée pour éviter de présenter le site comme suspendu alors qu’il peut rester accessible."
-                          : detail.development?.vercel_project_id
-                            ? "Les appels aux API de la plateforme seront refusés et la protection Vercel sera appliquée au projet relié. Vérifiez ensuite l’URL publique dans une fenêtre privée."
-                            : "Les appels aux API de la plateforme seront refusés. Aucun projet ou domaine public n’est relié ; les données et le dépôt restent conservés."
-                        : detail.public_access_disabled
-                          ? "Le site sortira des archives et la protection Vercel précédente sera rétablie. Vérifiez ensuite l’URL publique."
-                          : "Le site sortira des archives et les appels à la plateforme seront rétablis. Vérifiez la configuration publique du domaine.",
-                      libelleConfirmer: action === "archiver" ? "Archiver le site" : "Réactiver le site",
+                      titre: `Réactiver « ${site.name} » ?`,
+                      description: detail.public_access_disabled
+                        ? "Le site sortira des archives et la protection Vercel précédente sera rétablie. L’URL publique sera vérifiée par requête HTTP réelle."
+                        : "Le site sortira des archives et les appels à la plateforme seront rétablis. Vérifiez la configuration publique du domaine.",
+                      libelleConfirmer: "Réactiver le site",
                       action: async () => {
-                        if (await onChangerArchive(site, action)) onClose();
+                        if (await onChangerArchive(site, "restaurer")) onClose();
                       },
                     });
                   }}>
                   {detail.archived_at ? "Réactiver le site" : "Archiver le site"}
                 </button>
+                {detail.archived_at && !detail.public_access_verified && (
+                  <button
+                    className={styles.action}
+                    type="button"
+                    onClick={() => {
+                      if (!site) return;
+                      confirmer({
+                        titre: `Reprendre la suspension de « ${site.name} » ?`,
+                        description: "Les couches de blocage seront rejouées (pause, protection SSO, SITE_SUSPENDED) et chaque URL publique sera revérifiée par requête HTTP réelle. Le motif de la suspension d'origine est conservé.",
+                        libelleConfirmer: "Reprendre la suspension",
+                        action: async () => {
+                          if (await onChangerArchive(site, "reprendre")) onClose();
+                        },
+                      });
+                    }}>
+                    Reprendre la suspension
+                  </button>
+                )}
                 {role === "owner" && detail.archived_at && (
                   <button
                     className={styles.action}
