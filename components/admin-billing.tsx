@@ -18,6 +18,7 @@ import styles from "./admin-billing.module.css";
 import { PanneauConsole } from "./admin/console-ui";
 import { AdminBillingFormules } from "./admin-billing-formules";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
+import { PanneauPreuvesPaiement } from "./admin-preuves-paiement";
 import { formaterMontant } from "@/lib/agency-shared-contract";
 import { serialiserCsv } from "@/lib/admin-csv";
 import { addCalendarMonth, dateInputValue } from "@/lib/billing/dates";
@@ -1047,6 +1048,8 @@ export function AdminBillingPanel({
       </PanneauConsole>
 
       <div className="panel-grid">
+      <PanneauPreuvesPaiement peutGerer={peutGerer} />
+
       <PanneauConsole titre="Encaissement" description={billing.situation?.message}>
         {billing.situation && !billing.situation.configure ? (
           <p className="notice">
