@@ -510,5 +510,5 @@ test("la route admin de revocation exige confirmer et journalise sans secret", a
 test("la documentation decrit le branchement x-api-key et l'etat de preuve", async () => {
   const doc = await lire("../docs/acces-api-v1.md");
   assert.match(doc, /x-api-key/);
-  assert.match(doc, /202611160005/);
+  assert.match(doc, /202611160007/);
 });

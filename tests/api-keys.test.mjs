@@ -32,7 +32,7 @@ const migrationSuiviUsageSql = readFileSync(
 
 /**
  * Client factice destine aux tests. Il recopie le comportement SQL de
- * `rotater_cle_api_site` (migration 202611160003 et 202611160005) : l'ancienne
+ * `rotater_cle_api_site` (migration 202611160003 et 202611160007) : l'ancienne
  * cle active est marquee remplacee (grace), insertion de la nouvelle, refus
  * si le site n'existe pas. Il recopie aussi `noter_usage_cle_api` : note
  * d'usage atomique, limitee aux cles utilisables (actives ou remplacees
@@ -134,7 +134,7 @@ function creerFauxClient({ siteExistant = true, nomSite = "Boutique Test" } = {}
       return Promise.resolve(imiterRotation(etat, args, { siteExistant, nomSite }));
     }
     if (nom === "noter_usage_cle_api") {
-      // Recopie le comportement SQL de noter_usage_cle_api (202611160005) : un
+      // Recopie le comportement SQL de noter_usage_cle_api (202611160007) : un
       // seul UPDATE atomique, limite aux cles utilisables.
       const cible = etat.lignes.find((ligne) => ligne.id === args?.p_key_id);
       if (cible && cleUtilisable(cible)) {
@@ -541,7 +541,7 @@ test("l'echec de la note d'usage est silencieux cote metier", async () => {
   assert.equal(premiere.ok, true);
   if (!premiere.ok) return;
 
-  // Migration 202611160005 non appliquee : la fonction n'existe pas encore.
+  // Migration 202611160007 non appliquee : la fonction n'existe pas encore.
   const rpcOriginal = client.rpc;
   client.rpc = (nom, args) => nom === "noter_usage_cle_api"
     ? Promise.resolve({ data: null, error: { message: "function not found", code: "PGRST202" } })
