@@ -1,0 +1,305 @@
+/* Mise en page de la vitrine /design-system.
+ *
+ * Aucun jeton n'est cree ici : tout consomme les variables de
+ * app/globals.css et components/ui/tokens.css. Ce fichier ne fait que
+ * disposer — grille sommaire/contenu, pastilles d'apercu, piste d'echelle.
+ */
+
+.page {
+  display: grid;
+  gap: var(--espace-5);
+  min-width: 0;
+  max-width: var(--largeur);
+  margin: 0 auto;
+  padding: var(--espace-5) var(--espace-4) var(--espace-7);
+  background: var(--fond);
+}
+
+.entete {
+  display: grid;
+  gap: var(--espace-2);
+  min-width: 0;
+  padding-bottom: var(--espace-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.titre {
+  margin: 0;
+  font-size: var(--ui-text-page-heading);
+  letter-spacing: -0.02em;
+}
+
+.entete .legende {
+  max-width: 78ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-label);
+  line-height: 1.6;
+}
+
+.entete code,
+.sectionRef,
+.varianteNom,
+.tableauJetons code,
+.tableauMetrics code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: var(--espace-5);
+  align-items: start;
+  min-width: 0;
+}
+
+/* ---------- Sommaire, colle a la gauche de la grille ---------- */
+
+.sommaire {
+  position: sticky;
+  top: var(--espace-4);
+  display: grid;
+  gap: 2px;
+  max-height: calc(100dvh - 2 * var(--espace-5));
+  overflow: auto;
+  padding: var(--espace-3);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+}
+
+.sommaireTitre {
+  margin: 0 0 var(--espace-1);
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.sommaireGroupe {
+  margin: var(--espace-2) 0 2px;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.sommaire a {
+  display: block;
+  padding: 5px var(--espace-2);
+  border-radius: var(--rayon);
+  color: var(--ink-doux);
+  font-size: var(--ui-text-label);
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.sommaire a:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* ---------- Sections ---------- */
+
+.sections {
+  display: grid;
+  gap: var(--espace-4);
+  min-width: 0;
+}
+
+.section {
+  display: grid;
+  gap: var(--espace-3);
+  min-width: 0;
+  padding: var(--espace-4) var(--espace-5);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  scroll-margin-top: var(--espace-4);
+}
+
+.section > h2 {
+  margin: 0;
+  font-size: var(--ui-text-section-heading);
+  letter-spacing: -0.02em;
+}
+
+.sectionRef {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.sousTitre {
+  margin: var(--espace-2) 0 0;
+  font-size: var(--ui-text-emphasis);
+}
+
+/* ---------- Tableaux de jetons ---------- */
+
+.tableauJetons td,
+.tableauJetons th,
+.tableauMetrics td,
+.tableauMetrics th {
+  white-space: normal;
+  vertical-align: middle;
+}
+
+.tableauJetons code,
+.tableauMetrics code {
+  color: var(--ink-doux);
+}
+
+.nuance {
+  display: inline-block;
+  width: 56px;
+  height: 36px;
+  border: 1px solid var(--carte-border);
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+.nuanceAnneau {
+  display: inline-block;
+  width: 56px;
+  height: 36px;
+  border: 1px solid var(--carte-border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 2px var(--focus);
+  vertical-align: middle;
+}
+
+.apercuOmbre {
+  display: inline-block;
+  width: 56px;
+  height: 36px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  vertical-align: middle;
+}
+
+/* ---------- Echelle d'espacement : piste + barre a l'echelle 1:1 ---------- */
+
+.pisteEspace {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: 12px;
+  border-radius: var(--puce);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.barreEspace {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.demoRayon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 48px;
+  border: 1px solid var(--line-fort);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+/* ---------- Scenes de demonstration ---------- */
+
+.scene {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-4);
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--espace-4);
+  border: 1px dashed var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.variante {
+  display: grid;
+  gap: var(--espace-2);
+  justify-items: start;
+  min-width: 0;
+}
+
+.varianteNom {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.sceneCartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--ui-card-min-width), 1fr));
+  gap: var(--espace-4);
+  min-width: 0;
+}
+
+.champConsole {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  transition:
+    border-color var(--transition) var(--ease),
+    box-shadow var(--transition) var(--ease);
+}
+
+.champConsole::placeholder {
+  color: var(--muted);
+}
+
+.champConsole:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.champInvalide {
+  border-color: var(--danger);
+}
+
+.champConsole:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.specimen {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.specimenNom {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.pileToasts {
+  display: grid;
+  gap: var(--espace-2);
+  min-width: min(100%, 340px);
+}
+
+@media (max-width: 1080px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sommaire {
+    position: static;
+    max-height: none;
+  }
+}
