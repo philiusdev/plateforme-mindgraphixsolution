@@ -147,7 +147,29 @@ export async function POST(request: Request) {
   const teamId = provider === "vercel" && parsed.data.team_id ? parsed.data.team_id : null;
   const identite = await verifierJetonFournisseur(provider, token, teamId);
   if ("erreur" in identite) {
-    return NextResponse.json({ error: identite.erreur }, { status: 422, headers: ENTETES });
+    // Le refus est journalise : qui, quand, quel fournisseur, quel resultat.
+    // Jamais la valeur du jeton, jamais son apercu complet. Un journal
+    // indisponible ne doit jamais masquer le refus au client.
+    try {
+      await journaliserAction(getAdminClient(), authorization.email, {
+        action: "compte_fournisseur_refuse",
+        cible: "admin_provider_accounts",
+        cible_id: null,
+        avant: null,
+        apres: {
+          provider,
+          resultat: identite.status === 429 ? "limite_debit_fournisseur" : "refus_fournisseur",
+        },
+      });
+    } catch (erreurJournal) {
+      console.error("[mgs-comptes-fournisseurs] Journalisation du refus impossible.", {
+        nom: erreurJournal instanceof Error ? erreurJournal.name : "erreur inconnue",
+      });
+    }
+    const entetesRefus = identite.status === 429 && identite.retryAfter !== null
+      ? { ...ENTETES, "Retry-After": String(identite.retryAfter) }
+      : ENTETES;
+    return NextResponse.json({ error: identite.erreur }, { status: identite.status, headers: entetesRefus });
   }
 
   const admin = getAdminClient();
@@ -178,9 +200,12 @@ export async function POST(request: Request) {
     cible: "admin_provider_accounts",
     cible_id: data.id,
     avant: null,
-    apres: { provider, account_login: identite.login, team_id: identite.team_id, shared },
+    apres: { provider, account_login: identite.login, team_id: identite.team_id, shared, resultat: "verifie" },
   });
-  return NextResponse.json({ compte: { ...data, mine: true } }, { status: 201, headers: ENTETES });
+  const reponse = identite.avertissement
+    ? { compte: { ...data, mine: true }, avertissement: identite.avertissement }
+    : { compte: { ...data, mine: true } };
+  return NextResponse.json(reponse, { status: 201, headers: ENTETES });
 }
 
 export async function PATCH(request: Request) {

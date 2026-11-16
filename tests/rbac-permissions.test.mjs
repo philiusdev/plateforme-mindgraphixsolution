@@ -84,6 +84,7 @@ test("les mesures du tableau de bord suivent les permissions de chaque rôle", (
     idle_sites: 1,
     open_leads: 3,
     open_tickets: 5,
+    failed_operations: 2,
   };
 
   assert.deepEqual(filtrerMesuresParRole("support", mesures), {
@@ -94,6 +95,7 @@ test("les mesures du tableau de bord suivent les permissions de chaque rôle", (
     idle_sites: 1,
     open_leads: 3,
     open_tickets: 5,
+    failed_operations: 2,
   });
   assert.deepEqual(filtrerMesuresParRole("accounting", mesures), {
     active_tenants: 12,
@@ -103,6 +105,7 @@ test("les mesures du tableau de bord suivent les permissions de chaque rôle", (
     idle_sites: null,
     open_leads: null,
     open_tickets: null,
+    failed_operations: null,
   });
   assert.deepEqual(filtrerMesuresParRole("developer", mesures), {
     active_tenants: 12,
@@ -112,6 +115,7 @@ test("les mesures du tableau de bord suivent les permissions de chaque rôle", (
     idle_sites: 1,
     open_leads: null,
     open_tickets: null,
+    failed_operations: 2,
   });
 });
 

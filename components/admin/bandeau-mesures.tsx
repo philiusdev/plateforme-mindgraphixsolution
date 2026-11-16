@@ -66,6 +66,7 @@ export function BandeauMesures({
     idle_sites: null,
     open_leads: null,
     open_tickets: null,
+    failed_operations: null,
   };
   const lues = mesures ?? vides;
 
@@ -141,7 +142,7 @@ export function mesuresIncompletes(
   const visibles = [
     ...(roleAutorisePermission(role, "clients.view") ? [mesures.active_tenants] : []),
     ...(roleAutorisePermission(role, "sites.view")
-      ? [mesures.total_sites, mesures.live_sites, mesures.unreachable_sites, mesures.idle_sites]
+      ? [mesures.total_sites, mesures.live_sites, mesures.unreachable_sites, mesures.idle_sites, mesures.failed_operations]
       : []),
     ...(roleAutorisePermission(role, "support.view") ? [mesures.open_leads, mesures.open_tickets] : []),
   ];

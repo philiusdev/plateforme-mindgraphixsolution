@@ -1,23 +1,22 @@
 /**
- * Serialisation CSV de la console, avec neutralisation des formules.
+ * Serialisation CSV partagee par les exports de la console.
  *
- * Toute cellule dont le premier caractere non blanc est `=`, `+`, `-` ou `@`
- * est precedee d'une apostrophe : un tableur qui ouvre le fichier n'execute
- * pas la cellule comme une formule. La regle vaut aussi quand la cellule
- * commence par des espaces, tabulations ou retours a la ligne — Excel et
- * LibreOffice ignorent ces caracteres avant d'evaluer.
+ * Regle unique : tout fichier telecharge commence par un BOM UTF-8 (sans lui,
+ * Excel Windows lit les accents francais comme des caracteres chinois), chaque
+ * cellule est entre guillemets, et toute cellule dont le premier caractere
+ * significatif est celui d'une formule (`= + - @`, apres les espaces,
+ * tabulations et retours chariot) ou qui commence par un caractere de
+ * controle est prefixee d'une apostrophe. Sans cela, un nom de client ou un
+ * libelle contenant `=cmd|...` s'ouvre comme une formule et la console devient
+ * un vecteur d'injection de tableur.
  */
 
-/** Espaces, tabulations, retours et caracteres de controle en tete de cellule. */
-const BLANCS_INITIAUX = /^[\s]*/;
-
-/** Caracteres qui ouvrent une formule dans les tableurs courants. */
-const DEBUTS_FORMULE = /^[=+\-@]/;
+const FORMULE_CSV = /^[\u0000-\u0020]*[=+\-@]/;
+const CONTROLE_EN_TETE = /^[\u0000-\u001F]/;
 
 export function celluleCsv(value: unknown): string {
   let texte = value === null || value === undefined ? "" : String(value);
-  const debut = BLANCS_INITIAUX.exec(texte)?.[0] ?? "";
-  if (DEBUTS_FORMULE.test(texte.slice(debut.length))) texte = `'${texte}`;
+  if (FORMULE_CSV.test(texte) || CONTROLE_EN_TETE.test(texte)) texte = `'${texte}`;
   return `"${texte.replaceAll('"', '""')}"`;
 }
 

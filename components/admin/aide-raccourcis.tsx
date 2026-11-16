@@ -92,7 +92,8 @@ export function AideRaccourcis({ ouvert, onFermer }: { ouvert: boolean; onFermer
       <p className={styles.note}>
         Les raccourcis sont ignorés pendant la saisie dans un champ. L’adresse de la console
         conserve l’onglet ouvert : le bouton « Copier le lien » la place dans le presse-papiers
-        pour ouvrir directement la même section.
+        pour ouvrir directement la même section. Le bouton « Vues enregistrées » conserve de plus
+        le filtre des sites sur cet appareil ; rien de ce qui est enregistré ne part au serveur.
       </p>
     </Drawer>
   );

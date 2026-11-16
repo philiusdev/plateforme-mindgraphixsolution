@@ -16,6 +16,8 @@
  * destines a l'administrateur sont accentues dans la route et les composants.
  */
 
+import { serialiserStable } from "./vitrine-publication.ts";
+
 /** Une version publiee, telle que l'ecran d'historique la consomme. */
 export type VersionVitrine = {
   id: number;
@@ -32,29 +34,6 @@ export const ACTION_RESTAURATION_VITRINE = "contenu_vitrine_restaure";
 
 function estObjet(valeur: unknown): valeur is Record<string, unknown> {
   return Boolean(valeur && typeof valeur === "object" && !Array.isArray(valeur));
-}
-
-/**
- * Serialisation stable d'une valeur JSON.
- *
- * `JSON.stringify` conserve l'ordre d'insertion des cles : deux documents
- * identiques mais construits dans un ordre different passeraient pour
- * differents. On trie donc les cles a chaque niveau et on ignore les valeurs
- * `undefined`, qui ne representent pas une donnee publiee.
- */
-function serialiserStable(valeur: unknown): string {
-  if (valeur === undefined) return "undefined";
-  if (valeur === null || typeof valeur !== "object") {
-    return JSON.stringify(valeur) ?? "null";
-  }
-  if (Array.isArray(valeur)) {
-    return `[${valeur.map(serialiserStable).join(",")}]`;
-  }
-  const objet = valeur as Record<string, unknown>;
-  const cles = Object.keys(objet)
-    .filter((cle) => objet[cle] !== undefined)
-    .sort();
-  return `{${cles.map((cle) => `${JSON.stringify(cle)}:${serialiserStable(objet[cle])}`).join(",")}}`;
 }
 
 /**
