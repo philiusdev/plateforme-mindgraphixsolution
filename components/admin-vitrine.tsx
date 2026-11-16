@@ -479,7 +479,7 @@ function ChampImage({
       {valeur ? (
         <div className={styles.vignette}>
           {/* eslint-disable-next-line @next/next/no-img-element -- image distante du stockage Supabase, domaine configure a l'execution */}
-          <img src={valeur} alt="" loading="lazy" />
+          <img src={valeur} alt="" loading="lazy" width={800} height={220} />
         </div>
       ) : null}
       {aide ? (
@@ -1105,7 +1105,7 @@ function BibliothequeMedias({
             <figure className={styles.media} key={media.chemin}>
               <Bouton className={styles.mediaChoix} type="button" onClick={() => onChoisir(media.url)}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- image distante du stockage Supabase */}
-                <img src={media.url} alt="" loading="lazy" />
+                <img src={media.url} alt="" loading="lazy" width={400} height={300} />
                 <span>Utiliser cette image</span>
               </Bouton>
               <figcaption>
