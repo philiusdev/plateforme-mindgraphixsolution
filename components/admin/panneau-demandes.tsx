@@ -4,8 +4,11 @@
  * ---------------------------------------------------------------------------
  * LA SITUATION, ET CE QU'ON PEUT EN FAIRE
  * ---------------------------------------------------------------------------
- * Les deux files sont paginees cote serveur avec un total exact. La recherche
- * reste un filtre local de la page affichee et son libelle le precise.
+ * Les deux files sont paginees cote serveur avec un total exact, et leurs
+ * filtres aussi : « Devis » filtre sur le statut, « Tickets » sur le statut,
+ * la priorite et le responsable, et la recherche des deux portent sur TOUTE
+ * la file (nom, coordonnees, contenu), pas sur la page affichee. Seul
+ * « Site client » reste un filtre de confort sur la page, et il le dit.
  */
 
 import { Bouton, ChampRecherche, ChargementConsole, EtatVide, Pagination, Squelette } from "@/components/ui";
@@ -31,7 +34,8 @@ import {
   ETIQUETTE_STATUT_TICKET,
   PAGE_VIDE,
   TAILLES_PAGE_DEMANDES,
-  type FiltreArchive,
+  type FiltresDevis,
+  type FiltresTickets,
   type Lead,
   type Page,
   type Ticket,
@@ -45,11 +49,14 @@ function ResumeFile({
   ouvertes,
   libelleTotal,
   chargement,
+  filtrees = false,
 }: {
   total: number;
   ouvertes: number | null;
   libelleTotal: string;
   chargement: boolean;
+  /** Les filtres de la file sont actifs : le compte ne decrit plus la file entiere. */
+  filtrees?: boolean;
 }) {
   return (
     <div className={styles.enteteFile}>
@@ -57,7 +64,8 @@ function ResumeFile({
         <Squelette lignes={1} />
       ) : (
         <p className="muted" role="status">
-          <strong>{nombre(total)}</strong> {libelleTotal} au total
+          <strong>{nombre(total)}</strong> {libelleTotal}
+          {filtrees ? " avec ces filtres" : " au total"}
           {ouvertes === null ? "." : <> ; <strong>{nombre(ouvertes)}</strong> en attente.</>}
         </p>
       )}
@@ -82,12 +90,12 @@ function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: React
 }
 
 /**
- * Les devis et les tickets, avec leur fenetre et son compte.
+ * Les devis et les tickets, chacun avec sa recherche et ses filtres.
  *
- * Le filtre porte sur ce que la fenetre contient : c'est une recherche de
- * confort (« le nom du client »), pas une recherche dans la file, et son
- * libelle le dit. Un operateur qui cherche une demande de mars ne la trouvera
- * pas ici — il le voit immediatement, plutot que de croire a une base vide.
+ * La recherche de chaque file porte sur toute la file — elle part au serveur,
+ * qui la compte comme un filtre. Seul « Site client » ne cherche pas au-dela
+ * de la page affichee, et son libelle le dit : c'est un filtre d'affichage,
+ * pas une requete.
  */
 export function PanneauDemandes({
   role,
@@ -101,12 +109,10 @@ export function PanneauDemandes({
   chargement = false,
   erreurDevis,
   erreurTickets,
-  recherche = "",
-  archiveDevis = "actifs",
-  archiveTickets = "actifs",
-  onRecherche,
-  onArchiveDevis,
-  onArchiveTickets,
+  filtresDevis,
+  filtresTickets,
+  onFiltresDevis,
+  onFiltresTickets,
   onStatutDevis,
   onStatutTicket,
   onModifierTicket,
@@ -137,12 +143,14 @@ export function PanneauDemandes({
   chargement?: boolean;
   erreurDevis?: string;
   erreurTickets?: string;
-  recherche?: string;
-  archiveDevis?: FiltreArchive;
-  archiveTickets?: FiltreArchive;
-  onRecherche: (valeur: string) => void;
-  onArchiveDevis: (archive: FiltreArchive) => void;
-  onArchiveTickets: (archive: FiltreArchive) => void;
+  /** Les filtres de la file des devis, tels que le serveur les accepte. */
+  filtresDevis: FiltresDevis;
+  /** Les filtres de la file des tickets, tels que le serveur les accepte. */
+  filtresTickets: FiltresTickets;
+  /** Un patch de filtres ramene la file concernee a la premiere page. */
+  onFiltresDevis: (patch: Partial<FiltresDevis>) => void;
+  /** Un patch de filtres ramene la file des tickets a la premiere page. */
+  onFiltresTickets: (patch: Partial<FiltresTickets>) => void;
   onStatutDevis: (devis: Lead, statut: string) => void;
   onStatutTicket: (ticket: Ticket, statut: string) => void;
   onModifierTicket: (ticket: Ticket, priority: Ticket["priority"], assignedTo: string | null) => Promise<boolean>;
@@ -166,7 +174,6 @@ export function PanneauDemandes({
   onReessayerDevis: () => void;
   onReessayerTickets: () => void;
 }) {
-  const texte = recherche.trim().toLocaleLowerCase("fr-FR");
   const peutGererSupport = roleAutorisePermission(role, "support.manage");
   const [vue, setVue] = useState<"tout" | "demandes" | "tickets">(vueInitiale);
   // Une commande « Ouvrir les tickets » recue alors que l'onglet est deja
@@ -185,44 +192,42 @@ export function PanneauDemandes({
     page: PageEspacesSelection;
     erreur: string | null;
   } | null>(null);
-  const [statutTicket, setStatutTicket] = useState("");
-  const [prioriteTicketFiltre, setPrioriteTicketFiltre] = useState("");
+  // « Site client » est le seul filtre de cette file qui porte sur la page
+  // affichee : le nom d'une boutique vit dans une autre table, et aucun
+  // identifiant d'espace n'accompagne la ligne dans cette liste. Les autres
+  // filtres partent au serveur, qui restreint avant de paginer.
   const [siteTicket, setSiteTicket] = useState("");
-  const [responsableTicket, setResponsableTicket] = useState("");
   const devisSelectionne = selectionRecherche?.famille === "devis"
     ? devis.find((ligne) => ligne.id === selectionRecherche.ligne.id) ?? selectionRecherche.ligne
     : null;
   const ticketSelectionne = selectionRecherche?.famille === "tickets"
     ? tickets.find((ligne) => ligne.id === selectionRecherche.ligne.id) ?? selectionRecherche.ligne
     : null;
+  // La ligne ouverte depuis la recherche globale est affichee meme si les
+  // filtres la cachent ou la placent sur une autre page : c'est la ligne
+  // exacte que l'operateur a demandee, le reste de la liste ne doit pas la
+  // noyer. Tout le reste vient deja du serveur, filtre et page inclus.
   const devisAffiches = [
-    ...(devisSelectionne ? [devisSelectionne] : []),
-    ...devis.filter((ligne) =>
-      ligne.id !== devisSelectionne?.id && (!texte || ligneReporte(ligne, texte)),
-    ),
+    ...(devisSelectionne && !devis.some((ligne) => ligne.id === devisSelectionne.id) ? [devisSelectionne] : []),
+    ...devis,
   ];
   const ticketsAffiches = [
-    ...(ticketSelectionne ? [ticketSelectionne] : []),
-    ...tickets.filter((ticket) =>
-      ticket.id !== ticketSelectionne?.id &&
-    (!texte || ticketReporte(ticket, texte)) &&
-    (!statutTicket || ticket.status === statutTicket) &&
-    (!prioriteTicketFiltre || ticket.priority === prioriteTicketFiltre) &&
-    (!siteTicket || ticket.site_name === siteTicket) &&
-    (!responsableTicket ||
-      (responsableTicket === "__non_attribue__" ? !ticket.assigned_to : ticket.assigned_to === responsableTicket)),
-    ),
+    ...(ticketSelectionne && !tickets.some((ticket) => ticket.id === ticketSelectionne.id) ? [ticketSelectionne] : []),
+    ...tickets.filter((ticket) => !siteTicket || ticket.site_name === siteTicket),
   ];
-  const filtresTicketsActifs = Boolean(
-    texte || statutTicket || prioriteTicketFiltre || siteTicket || responsableTicket || archiveTickets !== "actifs",
+  const filtresDevisActifs = Boolean(
+    filtresDevis.q || filtresDevis.statut || filtresDevis.archive !== "actifs",
   );
+  const filtresTicketsActifs = Boolean(
+    filtresTickets.q || filtresTickets.statut || filtresTickets.priorite
+    || filtresTickets.attribution || siteTicket || filtresTickets.archive !== "actifs",
+  );
+  const effacerFiltresDevis = () => {
+    onFiltresDevis({ q: "", statut: "", archive: "actifs" });
+  };
   const effacerFiltresTickets = () => {
-    onRecherche("");
-    setStatutTicket("");
-    setPrioriteTicketFiltre("");
+    onFiltresTickets({ q: "", statut: "", priorite: "", attribution: "", archive: "actifs" });
     setSiteTicket("");
-    setResponsableTicket("");
-    if (archiveTickets !== "actifs") onArchiveTickets("actifs");
   };
   const sitesTickets = [...new Set(tickets.map((ticket) => ticket.site_name))].sort((a, b) => a.localeCompare(b, "fr"));
   const responsablesTickets = [...new Set(tickets.flatMap((ticket) => ticket.assigned_to ? [ticket.assigned_to] : []))]
@@ -326,6 +331,10 @@ export function PanneauDemandes({
       description: "La demande et son suivi seront définitivement supprimés. Archivez-la plutôt pour conserver une trace.",
       libelleConfirmer: `Supprimer la demande de ${devis.name}`,
       ton: "rouge",
+      saisieRequise: {
+        libelle: `Saisissez le nom exact du demandeur : ${devis.name}`,
+        valeur: devis.name,
+      },
       action: () => onSupprimerDevis(devis),
     });
   }
@@ -336,6 +345,14 @@ export function PanneauDemandes({
       description: "Le ticket et son suivi seront définitivement supprimés. Archivez-le plutôt pour conserver une trace.",
       libelleConfirmer: `Supprimer le ticket « ${ticket.subject} »`,
       ton: "rouge",
+      // Seul l'identifiant est sur de pouvoir etre ressaisi : le sujet est un
+      // texte libre, parfois long, parfois ponctue au point d'etre hors de
+      // portee d'une saisie exacte. Les six derniers caracteres reprennent la
+      // casse des suppressions de deploiement.
+      saisieRequise: {
+        libelle: `Saisissez les 6 derniers caractères de l’identifiant du ticket : ${ticket.id.slice(-6)}`,
+        valeur: ticket.id.slice(-6),
+      },
       action: () => onSupprimerTicket(ticket),
     });
   }
@@ -395,8 +412,8 @@ export function PanneauDemandes({
       <EnTeteConsole
         surtitre="Console · Support"
         titre="Demandes et tickets"
-        compteur={devisPagination.total + ticketsPagination.total}
-        description="Gérez les devis et les tickets depuis un même espace. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche filtre la page affichée."
+        compteur={filtresDevisActifs || filtresTicketsActifs ? "filtrées" : devisPagination.total + ticketsPagination.total}
+        description="Gérez les devis et les tickets depuis un même espace. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche et les filtres portent sur toute la file."
       />
       {selectionRecherche ? (
         <p className="notice success" role="status">
@@ -413,14 +430,14 @@ export function PanneauDemandes({
           ton="bleu"
           libelle="Demandes de devis"
           valeur={nombre(devisPagination.total)}
-          note={openLeads === null ? "file complète" : compter(openLeads, "ouverte", "ouvertes")}
+          note={filtresDevisActifs ? "filtre actif" : openLeads === null ? "file complète" : compter(openLeads, "ouverte", "ouvertes")}
         />
         <KpiConsole
           icone="alerte"
           ton="orange"
           libelle="Tickets"
           valeur={nombre(ticketsPagination.total)}
-          note={openTickets === null ? "file complète" : compter(openTickets, "ouvert", "ouverts")}
+          note={filtresTicketsActifs ? "filtre actif" : openTickets === null ? "file complète" : compter(openTickets, "ouvert", "ouverts")}
         />
         <KpiConsole
           icone="check"
@@ -441,20 +458,14 @@ export function PanneauDemandes({
           note="demandes et tickets à traiter"
         />
       </GrilleKpi>
+      {/* La recherche vit dans chaque file, pas dans la barre du haut :
+          chacune interroge sa propre file, et un champ partage chercherait
+          partout sans dire ou. */}
       <BarreFiltres>
-        <div style={{ flex: "1 1 var(--ui-card-min-width)", minWidth: 0 }} data-champ-recherche="demandes">
-          <ChampRecherche
-            valeur={recherche}
-            onChange={(valeur) => onRecherche(bornerRecherche(valeur))}
-            libelle="Rechercher"
-            placeholder="Nom, e-mail, boutique ou contenu"
-            onClear={() => onRecherche("")}
-          />
-        </div>
         <div className="tabs" role="group" aria-label="Files affichées">
           {([
             ["tout", "Tout"],
-            ["demandes", "Demandes"],
+            ["demandes", "Devis"],
             ["tickets", "Tickets"],
           ] as const).map(([identifiant, libelle]) => (
             <button
@@ -481,25 +492,45 @@ export function PanneauDemandes({
                 total={devisPagination.total}
                 ouvertes={openLeads}
                 chargement={chargement}
+                filtrees={filtresDevisActifs}
                 libelleTotal="demandes de devis"
               />
               <p className="muted">
                 Les demandes actives sont conservées jusqu’à leur clôture. Une demande clôturée sans contrat
                 est supprimée après 24 mois sans suivi enregistré; « Converti en contrat » l’exclut de cette purge.
               </p>
-              <div className={styles.filtresBoite} aria-label="Archives des demandes de devis">
+              <div className={styles.filtresBoite} aria-label="Filtres des demandes de devis">
                 <label className={styles.champ}>
                   <span>Afficher</span>
                   <select
-                    value={archiveDevis}
+                    value={filtresDevis.archive}
                     disabled={chargement}
-                    onChange={(event) => onArchiveDevis(event.target.value as FiltreArchive)}>
+                    onChange={(event) => onFiltresDevis({ archive: event.target.value as FiltresDevis["archive"] })}>
                     <option value="actifs">Demandes actives</option>
                     <option value="archives">Demandes archivées</option>
                     <option value="tous">Toutes les demandes</option>
                   </select>
                 </label>
+                <label className={styles.champ}>
+                  <span>Statut</span>
+                  <select
+                    value={filtresDevis.statut}
+                    disabled={chargement}
+                    onChange={(event) => onFiltresDevis({ statut: event.target.value })}>
+                    <option value="">Tous les statuts</option>
+                    {STATUTS_DEVIS_OPTIONS.map(([valeur, libelle]) => (
+                      <option key={valeur} value={valeur}>{libelle}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
+              <ChampRecherche
+                valeur={filtresDevis.q}
+                onChange={(valeur) => onFiltresDevis({ q: bornerRecherche(valeur) })}
+                libelle="Rechercher dans la file des devis"
+                placeholder="Nom, e-mail, téléphone ou message"
+                onClear={() => onFiltresDevis({ q: "" })}
+              />
               <button
                 className="ui-bouton-fantome"
                 type="button"
@@ -670,35 +701,44 @@ export function PanneauDemandes({
             )}
           </div>
         ))}
+        {chargement && !devisAffiches.length ? (
+          <ChargementConsole
+            variante="ligne"
+            titre="Chargement des demandes de devis"
+            description="Lecture de la page et de ses événements auprès du serveur…"
+          />
+        ) : null}
 
         {!chargement && !erreurDevis && !devisAffiches.length && (
-          <EtatVide
-            titre={
-              devis.length
-                ? "Aucun devis ne correspond à cette recherche."
-                : archiveDevis === "archives"
-                  ? "Aucune demande archivée."
-                  : "Aucune demande de devis."
-            }
-            description={
-              devis.length
-                ? "La recherche porte sur les lignes affichées, pas sur toute la file."
-                : archiveDevis === "archives"
-                  ? "Les demandes archivées apparaissent ici, séparées des demandes actives."
-                  : undefined
-            }>
-            {devis.length ? (
-              <Bouton
-                variante="text"
-                onClick={() => onRecherche("")}>
-                Effacer la recherche
-              </Bouton>
-            ) : archiveDevis !== "actifs" ? (
-              <button className="text-button" type="button" onClick={() => onArchiveDevis("actifs")}>
+          filtresDevis.archive === "archives" && !filtresDevis.q && !filtresDevis.statut ? (
+            <EtatVide
+              titre="Aucune demande archivée."
+              description="Les demandes archivées apparaissent ici, séparées des demandes actives.">
+              <button className="text-button" type="button" onClick={() => onFiltresDevis({ archive: "actifs" })}>
                 Voir les demandes actives
               </button>
-            ) : null}
-          </EtatVide>
+            </EtatVide>
+          ) : (
+            <EtatVide
+              titre={
+                filtresDevisActifs
+                  ? "Aucun devis ne correspond à ces filtres."
+                  : "Aucune demande de devis."
+              }
+              description={
+                filtresDevisActifs
+                  ? "Les filtres portent sur toute la file, pas sur la page affichée."
+                  : undefined
+              }>
+              {filtresDevisActifs ? (
+                <Bouton
+                  variante="text"
+                  onClick={effacerFiltresDevis}>
+                  Effacer les filtres et la recherche
+                </Bouton>
+              ) : null}
+            </EtatVide>
+          )
         )}
         {!chargement && devisPagination.pages > 1 ? (
           <Pagination
@@ -724,9 +764,17 @@ export function PanneauDemandes({
               total={ticketsPagination.total}
               ouvertes={openTickets}
               chargement={chargement}
+              filtrees={filtresTicketsActifs}
               libelleTotal="tickets clients"
             />
             <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux rôles owner, administrator et support actifs.</p>
+            <ChampRecherche
+              valeur={filtresTickets.q}
+              onChange={(valeur) => onFiltresTickets({ q: bornerRecherche(valeur) })}
+              libelle="Rechercher dans la file des tickets"
+              placeholder="Objet, demandeur, e-mail ou message"
+              onClear={() => onFiltresTickets({ q: "" })}
+            />
             <button
               className="ui-bouton-fantome"
               type="button"
@@ -744,13 +792,13 @@ export function PanneauDemandes({
             </Bouton>
           </div>
         ) : null}
-        <div className={styles.filtresBoite} aria-label="Filtres des tickets affichés">
+        <div className={styles.filtresBoite} aria-label="Filtres des tickets">
           <label className={styles.champ}>
             <span>Archives</span>
             <select
-              value={archiveTickets}
+              value={filtresTickets.archive}
               disabled={chargement}
-              onChange={(event) => onArchiveTickets(event.target.value as FiltreArchive)}>
+              onChange={(event) => onFiltresTickets({ archive: event.target.value as FiltresTickets["archive"] })}>
               <option value="actifs">Tickets actifs</option>
               <option value="archives">Tickets archivés</option>
               <option value="tous">Tous les tickets</option>
@@ -758,7 +806,10 @@ export function PanneauDemandes({
           </label>
           <label className={styles.champ}>
             <span>Statut</span>
-            <select value={statutTicket} onChange={(event) => setStatutTicket(event.target.value)}>
+            <select
+              value={filtresTickets.statut}
+              disabled={chargement}
+              onChange={(event) => onFiltresTickets({ statut: event.target.value })}>
               <option value="">Tous les statuts</option>
               <option value="ouvert">Ouvert</option>
               <option value="en_cours">En cours</option>
@@ -767,7 +818,10 @@ export function PanneauDemandes({
           </label>
           <label className={styles.champ}>
             <span>Priorité</span>
-            <select value={prioriteTicketFiltre} onChange={(event) => setPrioriteTicketFiltre(event.target.value)}>
+            <select
+              value={filtresTickets.priorite}
+              disabled={chargement}
+              onChange={(event) => onFiltresTickets({ priorite: event.target.value })}>
               <option value="">Toutes les priorités</option>
               <option value="urgent">Urgente</option>
               <option value="high">Élevée</option>
@@ -784,7 +838,10 @@ export function PanneauDemandes({
           </label>
           <label className={styles.champ}>
             <span>Responsable</span>
-            <select value={responsableTicket} onChange={(event) => setResponsableTicket(event.target.value)}>
+            <select
+              value={filtresTickets.attribution}
+              disabled={chargement}
+              onChange={(event) => onFiltresTickets({ attribution: event.target.value })}>
               <option value="">Tous les responsables</option>
               <option value="__non_attribue__">Non attribué</option>
               {responsablesTickets.map((responsable) => (
@@ -795,7 +852,7 @@ export function PanneauDemandes({
         </div>
         <p className="muted" role="status">
         {ticketsAffiches.length} ticket{ticketsAffiches.length === 1 ? "" : "s"} affiché{ticketsAffiches.length === 1 ? "" : "s"} sur
-        {" "}{tickets.length} de cette page. Les filtres ne recherchent pas dans les autres pages.
+        {" "}{tickets.length} de cette page. Les filtres portent sur toute la file ; seul « Site client » filtre la page affichée.
         </p>
         {filtresTicketsActifs && (
         <Bouton
@@ -924,33 +981,41 @@ export function PanneauDemandes({
             )}
           </div>
         ))}
-
+        {chargement && !ticketsAffiches.length ? (
+          <ChargementConsole
+            variante="ligne"
+            titre="Chargement des tickets"
+            description="Lecture de la page et de ses événements auprès du serveur…"
+          />
+        ) : null}
         {!chargement && !erreurTickets && !ticketsAffiches.length && (
-          <EtatVide
-            titre={
-              tickets.length
-                ? "Aucun ticket ne correspond à ces filtres."
-                : archiveTickets === "archives"
-                  ? "Aucun ticket archivé."
-                  : "Aucun ticket client."
-            }
-            description={
-              tickets.length
-                ? "Les filtres portent sur les tickets de la page affichée."
-                : archiveTickets === "archives"
-                  ? "Les tickets archivés apparaissent ici, séparés des tickets actifs."
-                  : undefined
-            }>
-            {tickets.length && filtresTicketsActifs ? (
-              <button className="text-button" type="button" onClick={effacerFiltresTickets}>
-                Effacer les filtres et la recherche
-              </button>
-            ) : archiveTickets !== "actifs" ? (
-              <button className="text-button" type="button" onClick={() => onArchiveTickets("actifs")}>
+          filtresTickets.archive === "archives" && !filtresTickets.q && !filtresTickets.statut && !filtresTickets.priorite && !filtresTickets.attribution && !siteTicket ? (
+            <EtatVide
+              titre="Aucun ticket archivé."
+              description="Les tickets archivés apparaissent ici, séparés des tickets actifs.">
+              <button className="text-button" type="button" onClick={() => onFiltresTickets({ archive: "actifs" })}>
                 Voir les tickets actifs
               </button>
-            ) : null}
-          </EtatVide>
+            </EtatVide>
+          ) : (
+            <EtatVide
+              titre={
+                filtresTicketsActifs
+                  ? "Aucun ticket ne correspond à ces filtres."
+                  : "Aucun ticket client."
+              }
+              description={
+                filtresTicketsActifs
+                  ? "Les filtres portent sur toute la file ; seul « Site client » filtre la page affichée."
+                  : undefined
+              }>
+              {filtresTicketsActifs ? (
+                <button className="text-button" type="button" onClick={effacerFiltresTickets}>
+                  Effacer les filtres et la recherche
+                </button>
+              ) : null}
+            </EtatVide>
+          )
         )}
         {!chargement && ticketsPagination.pages > 1 ? (
           <Pagination
@@ -980,32 +1045,15 @@ const ETIQUETTE_PRIORITE_TICKET: Record<Ticket["priority"], string> = {
   low: "Basse",
 };
 
+/** Les statuts de devis proposes comme filtre, avec leur libelle francais. */
+const STATUTS_DEVIS_OPTIONS: readonly (readonly [string, string])[] = [
+  ["nouveau", ETIQUETTE_STATUT_DEVIS.nouveau],
+  ["contacte", ETIQUETTE_STATUT_DEVIS.contacte],
+  ["termine", ETIQUETTE_STATUT_DEVIS.termine],
+  ["converti", ETIQUETTE_STATUT_DEVIS.converti],
+  ["transfere_agence", ETIQUETTE_STATUT_DEVIS.transfere_agence],
+];
+
 function prioriteTicket(valeur: string): Ticket["priority"] {
   return valeur === "urgent" || valeur === "high" || valeur === "low" ? valeur : "normal";
-}
-
-/** Une demande porte sur le nom, l'adresse, le telephone et le message. */
-function ligneReporte(devis: Lead, texte: string): boolean {
-  return [devis.name, devis.email ?? "", devis.phone ?? "", devis.message, devis.status]
-    .join(" ")
-    .toLocaleLowerCase("fr-FR")
-    .includes(texte);
-}
-
-/** Un ticket porte sur son objet, sa boutique, son auteur et son message. */
-function ticketReporte(ticket: Ticket, texte: string): boolean {
-  return [
-    ticket.subject,
-    ticket.message,
-    ticket.site_name,
-    ticket.requester_name,
-    ticket.requester_email,
-    ticket.category,
-    ticket.status,
-    ticket.priority,
-    ticket.assigned_to ?? "",
-  ]
-    .join(" ")
-    .toLocaleLowerCase("fr-FR")
-    .includes(texte);
 }

@@ -476,9 +476,38 @@ export const FILTRES_ESPACES_DEFAUT: FiltresEspaces = {
 /** Ce que l'on montre des archives : rien, elles seules, ou les deux. */
 export type FiltreArchive = "actifs" | "archives" | "tous";
 
-export const FILTRES_DEMANDES_DEFAUT = {
-  leads: { page: 1, taille: TAILLE_PAGE_DEFAUT, archive: "actifs" as FiltreArchive },
-  tickets: { page: 1, taille: TAILLE_PAGE_DEFAUT, archive: "actifs" as FiltreArchive },
+/**
+ * Les filtres des deux files, dans l'etat ou le serveur les accepte.
+ *
+ * Ils vivent ensemble parce qu'ils decrivent le meme onglet : `q` est la
+ * recherche sur toute la file — nom, coordonnees, contenu — et `statut` /
+ * `priorite` / `attribution` la restreignent avant la pagination. Les
+ * chaines vides signifient « pas de filtre », jamais une valeur. Une chaine
+ * ici part telle quelle dans `construireParametres`, qui ne pose le
+ * parametre dans l'URL que si elle n'est pas vide.
+ */
+export type FiltresDevis = {
+  page: number;
+  taille: number;
+  archive: FiltreArchive;
+  q: string;
+  statut: string;
+};
+
+export type FiltresTickets = {
+  page: number;
+  taille: number;
+  archive: FiltreArchive;
+  q: string;
+  statut: string;
+  priorite: string;
+  /** Adresse d'un membre de la plateforme, `__non_attribue__`, ou vide. */
+  attribution: string;
+};
+
+export const FILTRES_DEMANDES_DEFAUT: { leads: FiltresDevis; tickets: FiltresTickets } = {
+  leads: { page: 1, taille: TAILLE_PAGE_DEFAUT, archive: "actifs", q: "", statut: "" },
+  tickets: { page: 1, taille: TAILLE_PAGE_DEFAUT, archive: "actifs", q: "", statut: "", priorite: "", attribution: "" },
 };
 
 /** Les deux listes, nommees comme elles le sont dans l'URL de l'API. */

@@ -56,7 +56,8 @@ import {
   TOUTES_SECTIONS,
   type Dashboard,
   type EtatFacturation,
-  type FiltreArchive,
+  type FiltresDevis,
+  type FiltresTickets,
   type Section,
   type Site,
   type Tab,
@@ -367,17 +368,20 @@ export function AdminDashboard() {
   const [espaceRechercheId, setEspaceRechercheId] = useState<string | null>(null);
   const [selectionDemandeRecherche, setSelectionDemandeRecherche] = useState<SelectionDemandesRecherche | null>(null);
   const controleurRecherche = useRef<AbortController | null>(null);
-  const [archiveDevis, setArchiveDevis] = useState<FiltreArchive>(FILTRES_DEMANDES_DEFAUT.leads.archive);
-  const [archiveTickets, setArchiveTickets] = useState<FiltreArchive>(FILTRES_DEMANDES_DEFAUT.tickets.archive);
+  /**
+   * Les filtres des deux files, dans un seul objet par file.
+   *
+   * Ils decrivent la meme paire de listes que les onglets affichent, donc ils
+   * vivent ensemble : changer un filtre d'une file sans toucher a l'autre
+   * passe toujours par `patcherDemandes`, jamais par une mutation directe.
+   */
+  const [filtresDemandes, setFiltresDemandes] = useState(FILTRES_DEMANDES_DEFAUT);
   const filtresActuels = useRef({
     sites: filtresSites,
     espaces: filtresEspaces,
-    leads: { ...FILTRES_DEMANDES_DEFAUT.leads, archive: archiveDevis },
-    tickets: { ...FILTRES_DEMANDES_DEFAUT.tickets, archive: archiveTickets },
+    leads: FILTRES_DEMANDES_DEFAUT.leads,
+    tickets: FILTRES_DEMANDES_DEFAUT.tickets,
   });
-
-  /** Recherche locale des lignes visibles dans les deux files paginees. */
-  const [rechercheDemandes, setRechercheDemandes] = useState("");
   const [vueSupport, setVueSupport] = useState<VueSupport>("tout");
 
   /**
@@ -530,9 +534,8 @@ export function AdminDashboard() {
     controleurRecherche.current?.abort();
     const controleur = new AbortController();
     controleurRecherche.current = controleur;
-    setRechercheDemandes("");
     setVueSupport(famille === "tickets" ? "tickets" : "demandes");
-    filtrerArchive(famille === "devis" ? "leads" : "tickets", "tous");
+    patcherDemandes(famille === "devis" ? "leads" : "tickets", { archive: "tous", q: "" });
     naviguerVersOnglet("support", famille === "tickets" ? "tickets" : "demandes");
     void demanderSections(
       filtresActuels.current,
@@ -936,12 +939,22 @@ export function AdminDashboard() {
         for (const liste of ["leads", "tickets"] as const) {
           const pagination = reponse.corps[liste]?.pagination;
           if (pagination && pagination.page > pagination.pages) {
-            filtresActuels.current[liste] = {
-              ...filtresActuels.current[liste],
-              page: bornerPage(pagination.page, pagination.pages),
-            };
+            const pageSure = bornerPage(pagination.page, pagination.pages);
+            if (liste === "leads") {
+              filtresActuels.current = { ...filtresActuels.current, leads: { ...filtresActuels.current.leads, page: pageSure } };
+            } else {
+              filtresActuels.current = { ...filtresActuels.current, tickets: { ...filtresActuels.current.tickets, page: pageSure } };
+            }
             filesARelire.push(liste);
           }
+        }
+        if (filesARelire.length) {
+          // L'etat suit la borne, sans relecture de plus : la relecture
+          // part juste apres, sur les pages ramenees.
+          setFiltresDemandes((actuels) => ({
+            leads: { ...actuels.leads, page: filtresActuels.current.leads.page },
+            tickets: { ...actuels.tickets, page: filtresActuels.current.tickets.page },
+          }));
         }
         if (filesARelire.length) void lireRef.current?.(filesARelire);
         return true;
@@ -1075,21 +1088,37 @@ export function AdminDashboard() {
     void relireApresFiltre("tenants");
   }
 
-  function pageDemandes(liste: "leads" | "tickets", page: number, taille?: number) {
-    filtresActuels.current[liste] = {
-      ...filtresActuels.current[liste],
-      page,
-      ...(taille === undefined ? {} : { taille }),
-    };
+  /**
+   * Un filtre des files support change ramene a la premiere page, jamais deux
+   * a la fois : la file concernee seulement.
+   *
+   * Le serveur filtre AVANT de paginer, donc une page 5 d'une file filtree a
+   * trois pages n'existerait pas : la ramener ici evite un ecran vide sous
+   * une pagination a la page 87 de 3, comme pour les sites et les espaces.
+   * Le patch accepte les cles des deux files ; chaque appelant ne passe que
+   * les siennes — `q`, `statut` et `archive` sont communs, `priorite` et
+   * `attribution` n'appartiennent qu'aux tickets.
+   */
+  function patcherDemandes(
+    liste: "leads" | "tickets",
+    patch: Partial<FiltresDevis & FiltresTickets>,
+  ) {
+    const toucheFiltre = Object.keys(patch).some((cle) => cle !== "page" && cle !== "taille");
+    const remiseAZero = toucheFiltre ? { page: 1 } : {};
+    if (liste === "leads") {
+      const suivant = { ...filtresActuels.current.leads, ...(patch as Partial<FiltresDevis>), ...remiseAZero };
+      filtresActuels.current = { ...filtresActuels.current, leads: suivant };
+      setFiltresDemandes((actuels) => ({ ...actuels, leads: suivant }));
+    } else {
+      const suivant = { ...filtresActuels.current.tickets, ...(patch as Partial<FiltresTickets>), ...remiseAZero };
+      filtresActuels.current = { ...filtresActuels.current, tickets: suivant };
+      setFiltresDemandes((actuels) => ({ ...actuels, tickets: suivant }));
+    }
     void lire([liste]);
   }
 
-  /** Changer d'archive ramene a la premiere page, comme tout filtre. */
-  function filtrerArchive(liste: "leads" | "tickets", archive: FiltreArchive) {
-    filtresActuels.current[liste] = { ...filtresActuels.current[liste], archive, page: 1 };
-    if (liste === "leads") setArchiveDevis(archive);
-    else setArchiveTickets(archive);
-    void lire([liste]);
+  function pageDemandes(liste: "leads" | "tickets", page: number, taille?: number) {
+    patcherDemandes(liste, { page, ...(taille === undefined ? {} : { taille }) });
   }
 
   /**
@@ -2193,8 +2222,10 @@ export function AdminDashboard() {
             erreurTickets={erreurTickets}
             onReessayerDevis={() => void lire(["leads"])}
             onReessayerTickets={() => void lire(["tickets"])}
-            recherche={rechercheDemandes}
-            onRecherche={setRechercheDemandes}
+            filtresDevis={filtresDemandes.leads}
+            filtresTickets={filtresDemandes.tickets}
+            onFiltresDevis={(patch) => patcherDemandes("leads", patch)}
+            onFiltresTickets={(patch) => patcherDemandes("tickets", patch)}
             selectionRecherche={selectionDemandeRecherche}
             onEffacerSelectionRecherche={() => setSelectionDemandeRecherche(null)}
             busy={busy}
@@ -2238,10 +2269,6 @@ export function AdminDashboard() {
               );
               return true;
             }}
-            archiveDevis={archiveDevis}
-            archiveTickets={archiveTickets}
-            onArchiveDevis={(archive) => filtrerArchive("leads", archive)}
-            onArchiveTickets={(archive) => filtrerArchive("tickets", archive)}
             onArchiverDevis={(devis, archive) =>
               ecrireSimple(
                 "PATCH",
