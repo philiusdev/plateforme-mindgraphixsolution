@@ -919,3 +919,13 @@ Sécurité : aucune donnée personnelle retournée ; toutes les valeurs sont des
 Migration `202611180002` appliquée en production via le workflow Base de données MGS (run `44181563920`). Test 950 pass / 0 fail. CI verte.
 
 Alertes automatiques : reportées à un design dédié (déclencheurs + déduplication + seuils par tenant) — non déployées à ce stade.
+
+## Ajout du 2026-11-17 (nuit) — Corrections mécaniques
+
+Après application de la présence client (PR #141), suivi des correctifs amportés par l'audit Herald :
+
+- **amp-ref-tmp.mjs** supprimé (script d'inspection des docs d'un concurrent porté par erreur), test de garde ajouté (PR #142).
+- **Imports inutilisés** supprimés dans 25 fichiers (PR #144, vérifié par CI).
+- **picomatch CVE** — accepter l'état actuel : aucun correctif publié côté amont ; devDependency en arrière-plan, non exploitable en prod (`npm audit --omit=dev` = 0).
+- **Faux positifs Herald** documentés (`docs/security/hercules-audit.md`, PR #143).
+- Tous les points « privés » étaient des regex de masquage ou de test, jamais des clés.
