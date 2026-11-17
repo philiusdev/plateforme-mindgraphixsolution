@@ -776,3 +776,81 @@ autant vérifié.
 | --- | --- | --- |
 | Branch protection / rulesets — l’API répond **HTTP 403** (constaté par l’équipe ; non revérifié depuis ce poste ; limitation de l’offre du dépôt privé) ; l’environnement `Production` n’a pas de règle d’approbation configurée | Bloqué par le plan, pas par le code | Passer le dépôt sur une offre qui ouvre les rulesets (revue obligatoire, CI requise, blocage du forçage) ; sinon compenser par revue humaine obligatoire en PR + CI bloquante ; revérifier l’API après changement |
 | Secret scanning — l’API répond **HTTP 404** (constaté par l’équipe ; non revérifié depuis ce poste ; fonction non disponible sur cette offre) | Bloqué par le plan, pas par le code | Surclasser l’offre pour l’activer, ou ajouter un scanner de secrets externe en CI (p. ex. gitleaks) — décision non prise à ce jour |
+
+## Ajout du 2026-11-17 — ce qui est constaté aujourd'hui
+
+Section factuelle, vérifiée en direct sur la production le 2026-11-17.
+Aucune ligne de cette section n'est une promesse : soit c'est mesuré, soit
+c'est explicitement non prouvé.
+
+### Nouveaux clients des boutiques, dans la console — LIVRÉ
+
+- Migration `202611170001_inscriptions_clients_admin.sql` : RPC
+  `inscriptions_clients_admin(tenant_id, page, taille, recherche, depuis)`,
+  `security definer`, réservée à `service_role` — fusion `faso_mode.profiles`
+  (`name`) et `royal_shop.profiles` (`full_name`), bornée par boutique via
+  `public.tenants` (slug → id), recherche insensible à la casse, tri date
+  décroissante, rétention/borne temporelle par `p_depuis`.
+- Migration `202611170002_inscriptions_clients_admin_fix.sql` : correction
+  `full_name` (royal_shop) — sans elle la RPC échoue `42703`.
+- Route admin `type=inscriptions` sur `/api/admin/activite-clients` et
+  onglet **« Nouveaux clients »** dans « Activité clients » (Date · Boutique ·
+  Nom · Email). 950 tests passants, `tsc` et `eslint` propres au moment du
+  merge (PR #120, #122).
+- Constaté en production (2026-11-17T13:41Z) : `POST /rest/v1/rpc/inscriptions_clients_admin`
+  → **HTTP 200, `total: 60`**, inscriptions listées, ex. Royal Shop
+  `viscous-uncut-yoyo@duck.com` (14/11), Faso Mode `philippefaizsanon@duck.com`
+  (09/11). `/api/health` : `status: ok`, `migrations: true`, sonde alignée sur
+  `202611170002`.
+
+### Site vitrine — la « finalisation bloquée » N'EST PLUS REPRODUCTIBLE
+
+Constaté le 2026-11-17 (heure locale, navigateur headless contre la
+production `mindgraphix.vercel.app`) :
+
+- `GET /auth/connexion` : 200, `x-matched-path: /auth/[etape]`, jetons de
+  chunks `immutable/` **tous servis** (`21_djtk20hdbn.js`, `turbopack-….js`,
+  CSS — HTTP 200, 9 octets pour les 404 du passé sur ce chemin n'existe plus).
+- `POST /api/session` avec des jetons invalides → **401 `Lien invalide ou
+  expiré.`** (jamais 500) et la page affiche « Ce lien n'a pas pu être utilisé. ».
+- **Parcours réel mesuré de bout en bout** : lien magique d'un compte de test
+  (`verif-magiclink-1792421554@exemple.test`, généré par `auth/v1/admin/generate_link`,
+  aucun e-mail envoyé) suivi en headless → fragment lu → `POST /api/session`
+  → cookie `sb-cfzkeffycmwcigznmjgj-auth-token` posé → redirection
+  `/espace-client`, zéro erreur console, zéro page error.
+- Conclusion : la panne « Finalisation… » venait d'un déploiement aux fichiers
+  statiques incomplets/mismatch de chemins ; la prod servie aujourd'hui est
+  saine sur le parcours d'authentification. Le lien d'authentification reste
+  à usage unique et expire — c'est le comportement documenté.
+
+### 2FA des propriétaires — TOUJOURS NON ENRÔLÉE
+
+Constaté sur `admin_authenticators` (2026-11-17) :
+
+- `philippefaizsanon@gmail.com` : ligne présente, `verified = false` (désactivée
+  d'urgence le 16/11 ; secret illisible avec l'ancienne clé, migration
+  `202611160001` remplace l'ancienne).
+- `ouattarabadior5@gmail.com` : **aucune** ligne.
+- `TOTP_ADMIN_POLICY=required` est posée mais n'a **aucun effet tant qu'aucune
+  ligne `verified = true`** n'existe (constaté dans le code, §4 de 2FA-ADMIN.md).
+
+À faire **par les opérateurs** (sur leur téléphone, application TOTP) :
+Console → *Accès API* → *Double authentification (2FA)* → « Activer la 2FA »,
+copier l'URL otpauth ou saisir la clé, vérifier un code à 6 chiffres,
+**sauvegarder les dix codes de récupération affichés une seule fois**.
+Faire d'abord le propriétaire principal, puis l'autre ; consigner les dates ici.
+
+### Paiements Wave / Orange Money — NON LANCÉS (intentionnel)
+
+Credentials absentes (`WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `ORANGE_MONEY_*`
+daans `.env.example`, vides). Le code refuse explicitement sans configuration.
+Aucune modification n'a été faite de ce côté, volontairement.
+Voir `docs/PAIEMENTS-GO-LIVE.md`.
+
+### Sauvegarder avant livrer
+
+- Migration appliquée par le workflow protégé `base-de-donnees.yml`
+  (run `44094880195`, 2026-11-17, `202611170002` appliquée, rollback documenté
+  dans la migration). Restauration complète validée sur container jetable
+  (508 tables / 12 schémas, compteurs identiques à la prod — consignée le
+  16/11).
