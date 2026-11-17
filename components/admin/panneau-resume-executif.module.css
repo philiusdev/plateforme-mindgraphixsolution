@@ -1,0 +1,66 @@
+/* Résumé exécutif — état agrégé de la plateforme, vue analyste. */
+.zone {
+  display: grid;
+  gap: var(--ui-space-4);
+  min-width: 0;
+}
+
+.panneau {
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  padding: var(--ui-space-4) var(--ui-space-5);
+}
+
+.panneau h4 {
+  margin: 0 0 var(--ui-space-3);
+  color: var(--ink);
+  font-size: var(--ui-text-section-heading);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.tableau {
+  overflow-x: auto;
+}
+
+.tableau table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-text-body);
+}
+
+.tableau th,
+.tableau td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.tableau thead th {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tableau tbody tr:last-child th,
+.tableau tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tableau tbody th[scope="row"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.total th {
+  color: var(--ink);
+}
+
+.total td {
+  color: var(--ink);
+  font-weight: 700;
+}
