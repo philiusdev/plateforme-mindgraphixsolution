@@ -1,7 +1,5 @@
 "use client";
 
-import type { ReactElement } from "react";
-
 export function Separateur({ libelle }: { libelle?: string }) {
   if (!libelle) {
     return <hr style={{ border: "none", borderTop: "1px solid var(--line)", margin: "8px 0" }} />;

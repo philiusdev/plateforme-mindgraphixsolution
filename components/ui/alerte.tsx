@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Ton } from "./tableau";
 
 export function Alerte({ ton = "neutre", titre, children }: { ton?: Ton; titre?: string; children?: ReactNode }) {

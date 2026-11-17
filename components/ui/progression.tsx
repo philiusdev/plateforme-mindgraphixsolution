@@ -1,7 +1,5 @@
 "use client";
 
-import type { ReactElement } from "react";
-
 export function Progression({ valeur, max = 100, libelle }: { valeur: number; max?: number; libelle?: string }) {
   const pct = Math.max(0, Math.min(100, (valeur / max) * 100));
   return (

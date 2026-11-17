@@ -6,7 +6,7 @@
  */
 
 import { SupabaseClient } from "@supabase/supabase-js";
-import { construireEnTetesWebhook, type WebhookDelivery } from "@/lib/webhooks/signing";
+import { construireEnTetesWebhook } from "@/lib/webhooks/signing";
 import { fetchWebhookSecurise, verifierDestinationWebhook } from "@/lib/webhooks/url";
 
 /** Payload attendu pour un job webhook.deliver */

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Badge, Bouton, Squelette, EtatVide } from "@/components/ui";
+import { Bouton, Squelette, EtatVide } from "@/components/ui";
 import { fetchAvecReauthentification } from "@/components/admin/reauthentification";
 import { useToast } from "@/components/ui";
 import styles from "./panneau-site-paiements.module.css";

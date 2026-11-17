@@ -1,5 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import { exigerEspaceAdmin, type Agent } from "./agency-requests";
 
 /**

@@ -14,7 +14,7 @@
 
 import { KpiCard } from "@/components/ui";
 
-import { nombre, ratioSitesJoignables } from "./affichage";
+import { nombre } from "./affichage";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 
 import type { Mesures, Tab } from "./contrat";
