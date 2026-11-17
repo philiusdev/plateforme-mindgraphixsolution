@@ -40,7 +40,7 @@ import {
  *
  * Derniere migration attendue du depot : 202611170002
  */
-const DERNIERE_MIGRATION_ATTENDUE = "202611170002";
+const DERNIERE_MIGRATION_ATTENDUE = "202611180001";
 
 /**
  * Tables du schema `public` dont l'absence trahit un deploiement incomplet.
