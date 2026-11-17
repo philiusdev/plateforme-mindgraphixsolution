@@ -1,7 +1,5 @@
 "use client";
 
-import type { ReactElement } from "react";
-
 export function Avatar({ nom, src, taille = 32 }: { nom: string; src?: string; taille?: number }) {
   const initiales = nom
     .split(/\s+/)

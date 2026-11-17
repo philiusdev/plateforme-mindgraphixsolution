@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export function Carte({ titre, children, action }: { titre?: string; children: ReactNode; action?: ReactNode }) {
   return (

@@ -1,7 +1,5 @@
 "use client";
 
-import type { ReactElement } from "react";
-
 export function Note({ valeur, max = 5, onChange }: { valeur: number; max?: number; onChange?: (v: number) => void }) {
   return (
     <div role="radiogroup" aria-label="Note" style={{ display: "inline-flex", gap: 2 }}>

@@ -8,7 +8,6 @@ import {
   COLONNES_PRESTATION,
 } from "@/lib/agency-shared-contract";
 import { authenticateSite } from "@/lib/site-auth";
-import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
  * Synchronisation incrémentale d'un site client avec la plateforme.

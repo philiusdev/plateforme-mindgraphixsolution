@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { listerWebhooksActifs } from "@/lib/webhooks";
-import { type SanteComposant, type SanteGlobale } from "@/lib/monitoring/health-check";
+import { type SanteGlobale } from "@/lib/monitoring/health-check";
 
 /** Statut de santé d'un composant étendu (Phase 2). */
 export type SanteComposantPhase2 = {

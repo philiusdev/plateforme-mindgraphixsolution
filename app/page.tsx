@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 
 import { AdminDashboard } from "@/components/admin-dashboard";
 import { NOM_COOKIE_ACTIVITE, activiteRecente } from "@/lib/admin-session-idle";
