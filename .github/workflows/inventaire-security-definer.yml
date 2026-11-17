@@ -59,8 +59,6 @@ jobs:
 
           psql -v ON_ERROR_STOP=1 -q <<'SQL' > "$RUNNER_TEMP/inventaire.txt"
           \pset pager off
-          \pset maxwidth 120
-          \x off
           select 'total SECURITY DEFINER (hors catalogues système): ' || count(*)
             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where p.prosecdef and n.nspname !~ '^(pg_|information_schema)';
