@@ -67,9 +67,19 @@ type AgregatEspace = {
   actions: number;
   panier_moyen: number;
 };
+type Inscription = {
+  profil_id: string;
+  email: string;
+  nom: string | null;
+  created_at: string;
+  tenant_id: string;
+  boutique_slug: string | null;
+  boutique_name: string | null;
+};
+
 type Resultat = {
-  type: "actions" | "achats";
-  lignes: (Achat | Activite)[];
+  type: "actions" | "achats" | "inscriptions";
+  lignes: (Achat | Activite | Inscription)[];
   pagination: Page;
   boutiques: Boutique[];
   boutiquesPagination: { page: number; taille: number; total: number; pages: number };
@@ -106,8 +116,12 @@ const LIBELLES_STATUT_COMMANDE: Record<string, { libelle: string; ton: Ton }> = 
   cancelled: { libelle: "Annulée", ton: "neutre" },
 };
 
-function estAchat(ligne: Achat | Activite): ligne is Achat {
+function estAchat(ligne: Achat | Activite | Inscription): ligne is Achat {
   return "commande_id" in ligne;
+}
+
+function estInscription(ligne: Achat | Activite | Inscription): ligne is Inscription {
+  return "profil_id" in ligne;
 }
 
 function statutCommande(statut: string) {
@@ -117,7 +131,7 @@ function statutCommande(statut: string) {
     : <Badge>{statut}</Badge>;
 }
 
-function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | null {
+function lireResultat(corps: unknown, type: "actions" | "achats" | "inscriptions"): Resultat | null {
   if (!corps || typeof corps !== "object") return null;
   const enveloppe = corps as Record<string, unknown>;
   if (!Array.isArray(enveloppe.lignes) || !Array.isArray(enveloppe.boutiques)
@@ -125,7 +139,7 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
     || !enveloppe.boutiques_pagination || typeof enveloppe.boutiques_pagination !== "object"
     || !enveloppe.statistiques || typeof enveloppe.statistiques !== "object") return null;
 
-  const lignes: (Achat | Activite)[] = [];
+  const lignes: (Achat | Activite | Inscription)[] = [];
   for (const brut of enveloppe.lignes) {
     if (!brut || typeof brut !== "object") return null;
     const ligne = brut as Record<string, unknown>;
@@ -154,6 +168,23 @@ function lireResultat(corps: unknown, type: "actions" | "achats"): Resultat | nu
         montant: ligne.montant,
         created_at: ligne.created_at,
         articles,
+      });
+    } else if (type === "inscriptions") {
+      if (
+        typeof ligne.profil_id !== "string" || typeof ligne.email !== "string"
+        || (ligne.nom !== null && typeof ligne.nom !== "string")
+        || typeof ligne.created_at !== "string" || typeof ligne.tenant_id !== "string"
+        || (ligne.boutique_slug !== null && typeof ligne.boutique_slug !== "string")
+        || (ligne.boutique_name !== null && typeof ligne.boutique_name !== "string")
+      ) return null;
+      lignes.push({
+        profil_id: ligne.profil_id,
+        email: ligne.email,
+        nom: typeof ligne.nom === "string" ? ligne.nom : null,
+        created_at: ligne.created_at,
+        tenant_id: ligne.tenant_id,
+        boutique_slug: typeof ligne.boutique_slug === "string" ? ligne.boutique_slug : null,
+        boutique_name: typeof ligne.boutique_name === "string" ? ligne.boutique_name : null,
       });
     } else {
       if (
@@ -429,7 +460,7 @@ function exporterActivite(resultat: Resultat) {
 }
 
 export function AdminActiviteClients() {
-  const [type, setType] = useState<"actions" | "achats">("achats");
+  const [type, setType] = useState<"actions" | "achats" | "inscriptions">("achats");
   const [tenantId, setTenantId] = useState("");
   const [boutiqueChoisie, setBoutiqueChoisie] = useState<Pick<Boutique, "id" | "name" | "slug"> | null>(null);
   const [saisieBoutique, setSaisieBoutique] = useState("");
@@ -522,7 +553,7 @@ export function AdminActiviteClients() {
     return () => window.clearTimeout(minuterie);
   }, [saisieBoutique]);
 
-  function changerType(nouveau: "actions" | "achats") {
+  function changerType(nouveau: "actions" | "achats" | "inscriptions") {
     setType(nouveau);
     setPage(1);
   }
@@ -624,6 +655,13 @@ export function AdminActiviteClients() {
             aria-pressed={type === "actions"}
             onClick={() => changerType("actions")}>
             Toutes les actions
+          </button>
+          <button
+            type="button"
+            className={type === "inscriptions" ? "active" : ""}
+            aria-pressed={type === "inscriptions"}
+            onClick={() => changerType("inscriptions")}>
+            Nouveaux clients
           </button>
         </div>
         <label className={styles.selecteurPeriode}>
@@ -755,9 +793,53 @@ export function AdminActiviteClients() {
       {charge ? (
         <Squelette
           lignes={8}
-          colonnes={type === "achats" ? 6 : 5}
+          colonnes={type === "achats" ? 6 : type === "inscriptions" ? 4 : 5}
           titre={rechercheEnCours ? "Mise à jour des résultats" : "Chargement de l’activité"}
         />
+      ) : null}
+
+      {resultat && type === "inscriptions" ? (
+        resultat.lignes.filter(estInscription).length ? (
+          <div className={`table-wrap ${styles.tableau}`}>
+            <table>
+              <caption className="visually-hidden">Nouveaux clients inscrits sur les espaces commerciaux</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date d’inscription</th>
+                  <th scope="col">Boutique</th>
+                  <th scope="col">Nom</th>
+                  <th scope="col">Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultat.lignes.filter(estInscription).map((ligne) => (
+                  <tr key={`inscription:${ligne.profil_id}`}>
+                    <td>{dateLisible(ligne.created_at)}</td>
+                    <td>{ligne.boutique_name ?? ligne.boutique_slug ?? "—"}</td>
+                    <td>{ligne.nom ?? "—"}</td>
+                    <td><code>{ligne.email}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EtatVide
+            titre={recherche ? "Aucune inscription ne correspond à cette recherche." : "Aucun nouveau client sur cette période."}
+            description={
+              recherche
+                ? "Modifiez les termes ou effacez la recherche."
+                : tenantId
+                  ? "Aucun nouveau compte client visible pour cette boutique sur la période."
+                  : "Aucun nouveau compte client visible sur la période. Les inscriptions passées sont conservées selon la rétention."
+            }>
+            {recherche ? (
+              <button type="button" className="text-button" onClick={effacerRechercheActivite}>
+                Effacer la recherche
+              </button>
+            ) : null}
+          </EtatVide>
+        )
       ) : null}
 
       {resultat && type === "achats" ? (
@@ -879,7 +961,7 @@ export function AdminActiviteClients() {
             pages={resultat.pagination.pages}
             total={resultat.pagination.total}
             taille={resultat.pagination.taille}
-            libelle={type === "achats" ? "achats" : "actions"}
+            libelle={type}
             onPage={setPage}
             onTaille={(nouvelleTaille) => {
               setTaille(nouvelleTaille);
