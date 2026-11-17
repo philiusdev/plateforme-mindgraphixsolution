@@ -18,6 +18,7 @@ import {
 } from "./suspension";
 import { OperationsSite } from "./operations-site";
 import { PanneauSitePaiements } from "./panneau-site-paiements";
+import { PanneauResumeExecutif } from "./panneau-resume-executif";
 import { fetchAvecReauthentification } from "./reauthentification";
 import type { Site, Tab } from "./contrat";
 import {
@@ -45,7 +46,7 @@ const EditeurCode = dynamic(
   { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
 );
 
-type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "technical" | "development";
+type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "synthese" | "technical" | "development";
 type DonneesFiche = {
   site: {
     id: string;
@@ -96,6 +97,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "billing", label: "Facturation" },
   { id: "tickets", label: "Tickets" },
   { id: "paiements", label: "Paiements" },
+  { id: "synthese", label: "Synthèse" },
   { id: "technical", label: "Connexion technique" },
   { id: "development", label: "Développement" },
 ];
@@ -690,6 +692,13 @@ export function FicheSite({
           <section className={styles.panneau} aria-labelledby="fiche-paiements">
             <h3 id="fiche-paiements">Moyens de paiement du magasin</h3>
             <PanneauSitePaiements siteId={detail.tenant?.slug ?? site.id} />
+          </section>
+        )}
+
+        {!chargement && !erreur && detail && site && section === "synthese" && (
+          <section className={styles.panneau} aria-labelledby="fiche-synthese">
+            <h3 id="fiche-synthese">Synthèse du client</h3>
+            <PanneauResumeExecutif boutique={detail.tenant?.slug} />
           </section>
         )}
 
