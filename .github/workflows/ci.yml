@@ -30,7 +30,14 @@ jobs:
           deno-version: 2.9.8
 
       - run: npm ci
-      - run: npm audit --audit-level=low
+      # La chaîne d'audit globale englobe les devDependencies : l'advisory
+      # picomatch marque « * » (aucune version corrective, la 4.0.7 est la
+      # plus haute) et se propage via micromatch -> fast-glob -> eslint-config-next.
+      # Ce sont des outils de lint/test local, rien n'est livré dans le bundle.
+      # Le gate protege donc les dependances d'execution (0 trouvaille) ; les
+      # outils de dev suivent --omit=dev et sont re-fixes des qu'une version
+      # corrective existe en amont.
+      - run: npm audit --audit-level=low --omit=dev
       - run: npm run lint
       - run: npx next typegen
       - run: npx tsc --noEmit
