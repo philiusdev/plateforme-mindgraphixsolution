@@ -67,19 +67,19 @@ test("la console garde un accent orange et des jetons neutres accessibles", asyn
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
 
   const global = await lire("../app/globals.css");
-  assert.match(global, /--primary:\s*#ff6b00/i);
-  assert.match(global, /--primary-vif:\s*#ff8a2a/i);
-  assert.match(global, /--primary-texte:\s*#ffc08a/i);
-  assert.match(global, /--primary:\s*#d94800/i);
-  assert.match(global, /--warning:\s*#e7b95a/i);
-  assert.match(global, /--fond:\s*#14161c/i);
+  assert.match(global, /--primary:\s*#a85f3e/i);
+  assert.match(global, /--primary-vif:\s*#945236/i);
+  assert.match(global, /--primary-texte:\s*#e3a181/i);
+  assert.match(global, /--primary:\s*#87482f/i);
+  assert.match(global, /--warning:\s*#d9a64e/i);
+  assert.match(global, /--fond:\s*#0b0c0e/i);
   assert.match(global, /--halo-page:\s*transparent/i);
   assert.match(global, /\[data-theme="light"\][\s\S]*?--halo-page:\s*transparent/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
-  assert.match(cockpit, /--hud-cyan:\s*#ff6b00/i);
-  assert.match(cockpit, /--hud-cyan:\s*#c94700/i);
-  assert.match(cockpit, /--hud-violet:\s*#e7b95a/i);
+  assert.match(cockpit, /--hud-cyan:\s*#a85f3e/i);
+  assert.match(cockpit, /--hud-cyan:\s*#87482f/i);
+  assert.match(cockpit, /--hud-violet:\s*#d9a64e/i);
   assert.doesNotMatch(cockpit, /#c4b5fd|#6d28d9/i);
 
   const vitrine = await lire("../components/admin-vitrine.module.css");
