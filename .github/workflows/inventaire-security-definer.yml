@@ -89,7 +89,7 @@ jobs:
             join pg_roles u on u.oid = p.proowner
            where p.prosecdef and n.nspname !~ '^(pg_|information_schema)'
            order by n.nspname, p.proname;
-SQL
+          SQL
 
           echo "=== INVENTAIRE SECURITY DEFINER (lecture seule) ==="
           cat "$RUNNER_TEMP/inventaire.txt"
