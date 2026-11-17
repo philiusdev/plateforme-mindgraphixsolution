@@ -359,8 +359,8 @@ const PAGE_SUSPENDUE = \`<!doctype html>
       h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; font-weight: 600; }
       p { margin: 0; color: #5f6670; font-size: 14px; line-height: 1.6; }
       @media (prefers-color-scheme: dark) {
-        :root { color-scheme: dark; background: #14161c; color: #ece4d6; }
-        main { border-color: rgba(236, 228, 214, 0.14); background: #1b1e26; }
+        :root { color-scheme: dark; background: #111315; color: #f3f4f6; }
+        main { border-color: #2a2d31; background: #181a1d; }
         p { color: #a6abb3; }
       }
     </style>

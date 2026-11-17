@@ -18,12 +18,12 @@
 
 :root {
   /* L’orange doux porte l’accent, la télémétrie, les filets et la liaison. */
-  --hud-cyan: #ff6b00;
-  --hud-cyan-vif: #ff8a2a;
-  --hud-cyan-profond: #c25700;
-  --hud-vert: #79d8a2;
-  --hud-violet: #e7b95a;
-  --hud-rouge: #ffb3aa;
+  --hud-cyan: #a85f3e;
+  --hud-cyan-vif: #c88d6d;
+  --hud-cyan-profond: #75412e;
+  --hud-vert: #86efac;
+  --hud-violet: #d9a64e;
+  --hud-rouge: #fda4af;
   /* Le cadre du viseur suit la liaison : orange quand la console parle au
      serveur, rouge quand le poste est hors ligne. */
   --hud-cadre: var(--hud-cyan);
@@ -44,9 +44,9 @@
 }
 
 [data-theme="light"] {
-  --hud-cyan: #c94700;
-  --hud-cyan-vif: #d94800;
-  --hud-cyan-profond: #8a3c00;
+  --hud-cyan: #87482f;
+  --hud-cyan-vif: #713c29;
+  --hud-cyan-profond: #d8b09a;
   --hud-vert: #15803d;
   --hud-violet: #8d5d16;
   --hud-rouge: #be123c;
@@ -295,11 +295,11 @@ main.auth-shell:has(.auth-login-step) .auth-card::after {
 main.auth-shell.auth-shell--security .auth-card h1,
 main.auth-shell:has(.auth-login-step) .auth-card h1 {
   margin: 0 0 22px;
-  color: var(--ink);
-  font: 600 clamp(28px, 5vw, 38px)/1.1 var(--font-display);
-  letter-spacing: -0.02em;
-  text-align: left;
-  text-transform: none;
+  color: #ff9d00;
+  font: 600 clamp(17px, 4vw, 21px)/1.3 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
 }
 
 .auth-login-step {
@@ -2135,12 +2135,12 @@ body [class*="_compteur"] {
 
 [data-theme="light"] main.auth-shell.auth-shell--security,
 [data-theme="light"] main.auth-shell:has(.auth-security-form) {
-  --hud-cyan: #c94700;
-  --hud-cyan-vif: #d94800;
-  --hud-cyan-profond: #8a3c00;
-  --primary: #d94800;
-  --primary-vif: #e05a00;
-  --primary-profond: #8a3c00;
+  --hud-cyan: #87482f;
+  --hud-cyan-vif: #713c29;
+  --hud-cyan-profond: #603522;
+  --primary: #87482f;
+  --primary-vif: #713c29;
+  --primary-profond: #603522;
   --sur-accent: #ffffff;
   --warning: #8d5d16;
   --sur-warning: #ffffff;
@@ -2150,7 +2150,7 @@ body [class*="_compteur"] {
 
 [data-theme="light"] main.auth-shell.auth-shell--security::before,
 [data-theme="light"] main.auth-shell:has(.auth-security-form)::before {
-  background: radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(201, 71, 0, 0.07) 100%);
+  background: radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(135, 72, 47, 0.06) 100%);
 }
 
 [data-theme="light"] main.auth-shell.auth-shell--security::after,
@@ -2166,7 +2166,7 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell:has(.auth-security-form) .auth-marque,
 [data-theme="light"] main.auth-shell.auth-shell--security .auth-card h1,
 [data-theme="light"] main.auth-shell:has(.auth-security-form) .auth-card h1 {
-  color: #d94800;
+  color: #713c29;
 }
 
 [data-theme="light"] main.auth-shell.auth-shell--security .auth-card,
@@ -2179,7 +2179,7 @@ body [class*="_compteur"] {
 }
 
 [data-theme="light"] main.auth-shell .auth-login-step--email label {
-  color: #d94800;
+  color: #713c29;
 }
 
 [data-theme="light"] main.auth-shell .auth-login-step--email input[type="email"] {
@@ -2214,7 +2214,7 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_terminalTitre"],
 [data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_compteur"],
 [data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_ecranPied"] {
-  color: #d94800;
+  color: #713c29;
 }
 
 [data-theme="light"] main.auth-shell .auth-login-step-title {
@@ -2238,7 +2238,7 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell .auth-login-step--security button.auth-login-submit {
   border-color: color-mix(in srgb, var(--hud-cyan) 54%, var(--line-fort));
   background: var(--surface);
-  color: #d94800;
+  color: #603522;
   box-shadow: 0 5px 16px -12px rgba(24, 24, 18, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
@@ -2250,7 +2250,7 @@ body [class*="_compteur"] {
 }
 
 [data-theme="light"] main.auth-shell .auth-login-restart {
-  color: #d94800;
+  color: #713c29;
 }
 
 [data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-note {
@@ -2271,7 +2271,7 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell .auth-login-step--security [data-variante="matrix"]:focus-within [class*="_cases"] > span[data-etat="remplie"] {
   border-color: var(--hud-cyan);
   background: color-mix(in srgb, var(--hud-cyan) 9%, var(--surface));
-  color: #d94800;
+  color: #603522;
   text-shadow: none;
 }
 
@@ -2480,7 +2480,7 @@ body [class*="_compteur"] {
 :root:not([data-theme="light"]) main.auth-shell .auth-card h1 {
   margin: 0 0 16px;
   color: var(--ink);
-  font: 600 clamp(28px, 5vw, 38px)/1.1 var(--font-display);
+  font: 600 20px/1.3 var(--font-sans);
   letter-spacing: -0.02em;
   text-align: left;
   text-transform: none;
