@@ -44,6 +44,7 @@ export const CHAMP_RECHERCHE_GLOBALE = "recherche-globale";
  */
 export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   home: null,
+  resume: null,
   sites: "sites",
   development: null,
   agency: null,
