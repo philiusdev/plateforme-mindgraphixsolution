@@ -137,6 +137,6 @@ test("la section « Activité agrégée par espace » est en lecture seule et re
   assert.doesNotMatch(section, /Supprimer|Suspendre|Réactiver|Modifier/);
 });
 
-test("la sonde de sante attend la derniere migration livree (202611180002)", () => {
-  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611180002"/);
+test("la sonde de sante attend la derniere migration livree (202611180003)", () => {
+  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611180003"/);
 });
