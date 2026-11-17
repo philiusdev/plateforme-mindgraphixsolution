@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function ImageLazy({ src, alt, largeur, hauteur }: { src: string; alt: string; largeur?: number; hauteur?: number }) {
   const ref = useRef<HTMLImageElement>(null);

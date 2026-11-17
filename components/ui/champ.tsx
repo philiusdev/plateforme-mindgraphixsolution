@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export function Champ({ libelle, erreur, children, aide }: { libelle: string; erreur?: string; children: ReactNode; aide?: string }) {
   return (

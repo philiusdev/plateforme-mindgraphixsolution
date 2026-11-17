@@ -3,7 +3,7 @@
 // Envoie les webhooks configurés vers les URLs des sites clients avec retry,
 // signature HMAC, et gestion des échecs.
 
-import { construireEnTetesWebhook, genererWebhookId, signerPayload } from "./signing";
+import { genererWebhookId, signerPayload } from "./signing";
 import { fetchWebhookSecurise, verifierDestinationWebhook } from "./url";
 
 /** Résultat d'une tentative de livraison. */

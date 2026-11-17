@@ -52,7 +52,6 @@ import {
   PAGE_VIDE,
   SECTIONS_PAR_KIND,
   SECTIONS_PAR_ONGLET,
-  TABS,
   TOUTES_SECTIONS,
   type Dashboard,
   type EtatFacturation,
@@ -61,7 +60,6 @@ import {
   type Section,
   type Site,
   type Tab,
-  type Tenant,
 } from "./admin/contrat";
 import { bornerPage, demanderSections } from "./admin/donnees";
 import {

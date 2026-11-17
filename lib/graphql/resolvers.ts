@@ -11,7 +11,6 @@ import {
   lireOffres,
   lireAbonnement,
   lireDemandes,
-  lireEvenements,
 } from "@/lib/agency-service-couche";
 import { getAdminClient } from "@/lib/supabase-admin";
 
