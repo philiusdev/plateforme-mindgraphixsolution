@@ -867,3 +867,42 @@ Voir `docs/PAIEMENTS-GO-LIVE.md`.
   groupes « À traiter / Déjà lues ». Comportement, ARIA et tests inchangés.
 - Le « 15 s » visible en haut à droite de la console est le compte à
   rebours de l'actualisation automatique du tableau de bord, pas un bug.
+
+## Ajout du 2026-11-17 (soir) — Moyens de paiement par-tenant dans la console
+
+Une nouvelle section **« Paiements »** est disponible dans la fiche de
+chaque site (Sites → choisir un site → onglet **Paiements**).
+
+### Comment ça fonctionne
+
+Les moyens de paiement d'une boutique cliente sont édités **dans sa propre
+base**, jamais dans une table partagée, et l'opérateur les modifie depuis le
+centre de contrôle sans accéder à la boutique :
+
+| Magasin | Format | Où sont les moyens |
+| --- | --- | --- |
+| **Royal Shop** | Table `payment_methods` | `royal_shop.payment_methods` : nom, numéro marchand, instructions USSD, actif/désactivé |
+| **Faso Mode** | JSONB `site_settings` | `faso_mode.site_settings` : colonnes `payment_methods` (liste de valeurs actives) et `payment_wallets` (numéro marchand par provider) |
+
+Le mapping `tenant → magasin` vit dans `public.site_paiements_config`
+(migration `202611180001`, appliquée le 17/11). Pour ajouter une nouvelle
+boutique (les futurs tenants), il suffit d'insérer une ligne — pas de
+déploiement de code.
+
+### Sécurité
+
+Identique au reste de la console : csrf check sur mutation, permission
+`sites.view` (lire) / `sites.manage` (écriture), service_role uniquement
+côté serveur, aucune clé en bundle, aucun secret magasin affiché en clair,
+et un événement `site_paiements_mis_a_jour` est journalisé à chaque
+changement.
+
+### Pour l'opérateur
+
+1. Sites → choisir la boutique → onglet « Paiements ».
+2. Royal Shop : éditer la liste de moyens — nom, numéro et instruction
+   USSD —, basculer « actif »/« désactivé » et enregistrer.
+3. Faso Mode : basculer Orange Money/Moov/Wave et renseigner le numéro
+   marchand de chaque wallet actif.
+4. Vérifier en production depuis la fiche du site que la sonde Royal Shop
+   répond « payments : ok ».
