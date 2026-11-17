@@ -17,6 +17,7 @@ import {
   MOTIFS_SUSPENSION,
 } from "./suspension";
 import { OperationsSite } from "./operations-site";
+import { PanneauSitePaiements } from "./panneau-site-paiements";
 import { fetchAvecReauthentification } from "./reauthentification";
 import type { Site, Tab } from "./contrat";
 import {
@@ -44,7 +45,7 @@ const EditeurCode = dynamic(
   { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
 );
 
-type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "technical" | "development";
+type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "technical" | "development";
 type DonneesFiche = {
   site: {
     id: string;
@@ -94,6 +95,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "domain", label: "Domaine" },
   { id: "billing", label: "Facturation" },
   { id: "tickets", label: "Tickets" },
+  { id: "paiements", label: "Paiements" },
   { id: "technical", label: "Connexion technique" },
   { id: "development", label: "Développement" },
 ];
@@ -682,6 +684,13 @@ export function FicheSite({
               </ul>
             </section>
           ) : <EtatVide titre="Aucun ticket enregistré pour ce site." />
+        )}
+
+        {!chargement && !erreur && detail && site && section === "paiements" && (
+          <section className={styles.panneau} aria-labelledby="fiche-paiements">
+            <h3 id="fiche-paiements">Moyens de paiement du magasin</h3>
+            <PanneauSitePaiements siteId={detail.tenant?.slug ?? site.id} />
+          </section>
         )}
 
         {!chargement && !erreur && detail && section === "technical" && (

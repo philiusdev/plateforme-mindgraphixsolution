@@ -1,0 +1,123 @@
+.zone {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+.panneau {
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  padding: var(--espace-5);
+  display: grid;
+  gap: var(--espace-4);
+}
+
+.entete {
+  display: grid;
+  gap: var(--espace-1);
+}
+
+.entete h3 {
+  font-size: var(--ui-text-section-heading);
+  color: var(--ink);
+}
+
+.liste {
+  display: grid;
+  gap: var(--espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ligne, .ligneBascule {
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  padding: var(--espace-3);
+  background: var(--surface-2);
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.ligneHaut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+}
+
+.ligneBasse {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--espace-2);
+}
+
+@media (min-width: 720px) {
+  .ligneBasse { grid-template-columns: 1fr 2fr; }
+  .ligneBascule .ligneBasse { grid-template-columns: 1fr 2fr; }
+}
+
+.suite {
+  display: grid;
+  gap: var(--espace-2);
+}
+
+.champNom, .champ {
+  width: 100%;
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--ui-text-label);
+  min-height: var(--cible-tactile);
+  box-sizing: border-box;
+}
+
+.champNom:focus, .champ:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.bascule {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  color: var(--ink-doux);
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bascule input {
+  accent-color: var(--primary);
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.boutonSupprimer {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--danger);
+  border-radius: var(--rayon);
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
+  min-width: var(--cible-tactile);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.boutonSupprimer:hover {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.pied {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espace-3);
+  border-top: 1px solid var(--line);
+  padding-top: var(--espace-3);
+}
