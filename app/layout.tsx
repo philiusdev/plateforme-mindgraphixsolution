@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Bodoni_Moda, Geist_Mono, Instrument_Serif, Montserrat } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
@@ -8,31 +8,15 @@ import "@/components/ui/tokens.css";
 import "./cockpit-design.css";
 
 /*
-  LES MEMES FAMILLES QUE LA VITRINE, LA MEME DIRECTION ARTISTIQUE.
+  UNE SEULE FAMILLE DE TRAVAIL, CELLE DE LA CONSOLE.
 
-  `Montserrat` porte l'interface — titres de panneau, tableaux, formulaires —
-  comme sur le site public ; `Bodoni Moda` porte les affichages (poste de
-  connexion) ; `Instrument Serif` couvre les accents italiques des titres ;
-  `Geist Mono` reste sur les valeurs techniques. Aucune famille payante, tout
-  passe par next/font/google sans aucun fichier local.
+  `Geist` porte l'interface entiere — titres, tableaux, formulaires — et
+  `Geist Mono` les valeurs techniques. Les anciennes familles d'affichage
+  n'ont plus d'office ici : la console est un outil, pas une page de marque.
 */
-const montserrat = Montserrat({
+const geist = Geist({
   subsets: ["latin", "latin-ext"],
   variable: "--police-sans",
-  display: "swap",
-});
-
-const bodoniModa = Bodoni_Moda({
-  subsets: ["latin", "latin-ext"],
-  variable: "--police-display",
-  display: "swap",
-});
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin", "latin-ext"],
-  variable: "--police-accent",
-  style: ["italic"],
-  weight: "400",
   display: "swap",
 });
 
@@ -45,7 +29,7 @@ const geistMono = Geist_Mono({
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#14161c",
+  themeColor: "#000000",
   colorScheme: "light dark",
 };
 
@@ -74,7 +58,7 @@ export default async function Layout({ children }: Readonly<{ children: React.Re
   return (
     <html
       lang="fr"
-      className={`${montserrat.variable} ${bodoniModa.variable} ${instrumentSerif.variable} ${geistMono.variable}`}
+      className={`${geist.variable} ${geistMono.variable}`}
       suppressHydrationWarning>
       <head>
         <script

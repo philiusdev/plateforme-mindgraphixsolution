@@ -404,7 +404,7 @@ export default async function DesignSystemPage() {
             <h2 id="titre-typographie">Typographie</h2>
             <p className={styles.sectionRef}>components/ui/tokens.css · app/globals.css</p>
             <p className="muted">
-              Montserrat porte l’interface, Bodoni Moda les affichages, Geist Mono les valeurs techniques
+              Geist porte l’interface, Geist Mono les valeurs techniques
               (<code>--font-sans</code>, <code>--font-mono</code>). L’échelle est fixe : huit pas,
               jamais de taille libre. Corps de texte par défaut à 14 px, interligne 1.55.
             </p>

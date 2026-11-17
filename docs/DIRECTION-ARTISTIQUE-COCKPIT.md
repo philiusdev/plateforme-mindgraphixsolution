@@ -64,7 +64,7 @@ Les jetons sont définis deux fois, pour le thème sombre et pour le thème clai
 
 ### Typographie
 
-- **Montserrat** pour le texte de lecture (mêmes familles que la vitrine).
+- **Geist Sans** pour le texte de lecture.
 - **Geist Mono** pour les micro-libellés, les clés de télémétrie, les chiffres,
   les codes, les états et les en-têtes de tableau.
 - Les micro-libellés sont en capitales, avec un interlignage de lettres mesuré.
