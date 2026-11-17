@@ -99,6 +99,10 @@ import type { IdentifiantsRenouveles, ProjetCree } from "./admin/tableau-sites";
  * discret : un spinner, pas un ecran de chargement.
  */
 const chargementPanneau = () => <ChargementConsole variante="panneau" titre="Ouverture de l’onglet…" />;
+const PanneauResumeExecutif = dynamic(
+  () => import("./admin/panneau-resume-executif").then((module) => module.PanneauResumeExecutif),
+  { ssr: false, loading: chargementPanneau },
+);
 const PanneauSites = dynamic(
   () => import("./admin/tableau-sites").then((module) => module.PanneauSites),
   { ssr: false, loading: chargementPanneau },
@@ -2067,6 +2071,12 @@ export function AdminDashboard() {
             onOuvrirSupport={(vue) => naviguerVersOnglet("support", vue)}
             onExporterRapport={exporterRapportSante}
           />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "resume" && (
+        <PanneauOnglet id="resume" occupe={false}>
+          <PanneauResumeExecutif />
         </PanneauOnglet>
       )}
 

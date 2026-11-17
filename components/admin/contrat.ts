@@ -241,7 +241,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 export type Tab =
   | "home" | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
-  | "plateforme" | "development" | "guide";
+  | "plateforme" | "development" | "guide" | "resume";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -252,6 +252,7 @@ export type Tab =
  */
 export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "home", label: "Vue d’ensemble", group: "Accueil" },
+  { id: "resume", label: "Synthèse", group: "Accueil" },
   { id: "sites", label: "Sites", group: "Clients et sites" },
   { id: "development", label: "Développement", group: "Clients et sites" },
   { id: "commerce", label: "Boutiques", group: "Clients et sites" },
@@ -281,6 +282,7 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
  */
 export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration>> = {
   home: "dashboard.view",
+  resume: "dashboard.view",
   sites: "sites.view",
   development: "development.view",
   support: "support.view",
@@ -312,6 +314,7 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
  */
 export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   home: [],
+  resume: [],
   sites: ["sites", "tenants"],
   development: [],
   support: ["leads", "tickets"],

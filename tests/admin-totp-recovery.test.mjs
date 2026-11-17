@@ -236,9 +236,9 @@ test("la migration 202611160010 cree la table, la verrouille et documente le ret
   assert.equal(existsSync(new URL("../supabase/migrations/202611160010_recovery_codes_admin.sql", import.meta.url)), true);
 });
 
-test("la sonde de sante attend la derniere migration livree (202611180001)", async () => {
+test("la sonde de sante attend la derniere migration livree (202611180002)", async () => {
   const sonde = await lire("../app/api/health/route.ts");
-  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611180001"/);
+  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611180002"/);
   assert.match(sonde, /admin_recovery_codes/);
 });
 
