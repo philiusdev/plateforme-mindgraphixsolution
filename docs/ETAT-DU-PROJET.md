@@ -854,3 +854,16 @@ Voir `docs/PAIEMENTS-GO-LIVE.md`.
   dans la migration). Restauration complète validée sur container jetable
   (508 tables / 12 schémas, compteurs identiques à la prod — consignée le
   16/11).
+
+## Ajout du 2026-11-17 (soir) — revert design + panneau de notifications
+
+- PR #124 (« la console parle la langue de la vitrine ») **annulée** à la demande
+  de l'opérateur : PR #125, retour intégral à la direction d'origine
+  (Geist/ancienne palette), CI verte, vérifié en production.
+- Le panneau de **notifications** a été refondu en lisibilité
+  (PR #127) : largeur 430 px, titre sur une ligne, détail tronqué à 2 lignes,
+  actions « Ouvrir l'élément · Voir la PR » sous le contenu, coche « vu » en
+  colonne à droite, repère terroir dans l'en-tête, pastille de compteur sur les
+  groupes « À traiter / Déjà lues ». Comportement, ARIA et tests inchangés.
+- Le « 15 s » visible en haut à droite de la console est le compte à
+  rebours de l'actualisation automatique du tableau de bord, pas un bug.
