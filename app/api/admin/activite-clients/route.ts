@@ -50,7 +50,7 @@ import { RANG_DES_NIVEAUX } from "@/lib/niveaux-administration";
  * reservee, et ses refus sont journalises.
  */
 const filtresSchema = z.object({
-  type: z.enum(["actions", "achats"]).default("actions"),
+  type: z.enum(["actions", "achats", "inscriptions"]).default("actions"),
   tenant_id: z.string().uuid().optional(),
   q: z.string().trim().max(120, "Recherche trop longue.").optional(),
   periode_jours: z.coerce.number().int().min(1).max(PERIODE_MAX_JOURS).default(PERIODE_PAR_DEFAUT_JOURS),
@@ -87,6 +87,23 @@ const achatSchema = z.object({
 
 const achatsReponseSchema = z.object({
   lignes: z.array(achatSchema),
+  total: z.coerce.number().int().nonnegative(),
+});
+
+const inscriptionsReponseSchema = z.object({
+  depuis: z.string().datetime(),
+  tenant_id: z.string().uuid().nullable().optional(),
+  page: z.coerce.number().int().positive(),
+  taille: z.coerce.number().int().positive(),
+  lignes: z.array(z.object({
+    profil_id: z.string().uuid(),
+    email: z.string().email(),
+    nom: z.string().nullable(),
+    created_at: z.string(),
+    tenant_id: z.string().uuid(),
+    boutique_slug: z.string().nullable(),
+    boutique_name: z.string().nullable(),
+  })),
   total: z.coerce.number().int().nonnegative(),
 });
 
@@ -330,6 +347,55 @@ export async function GET(request: Request) {
     : agregatIndisponible
       ? { agregat_indisponible: true as const }
       : {};
+
+  if (filtres.type === "inscriptions") {
+    // Nouveaux comptes clients, captes depuis les deux schemas boutiques
+    // (faso_mode + royal_shop). Bornes par la periode du contexte et par
+    // espace si l'operateur filtre sur un espace.
+    const resultatInscriptions = await supabase.rpc("inscriptions_clients_admin", {
+      p_tenant_id: filtres.tenant_id ?? null,
+      p_page: filtres.page,
+      p_taille: filtres.taille,
+      p_recherche: filtres.q ?? "",
+      p_depuis: periodeDebut,
+    });
+    if (resultatInscriptions.error) {
+      console.error("[mgs-admin] Inscriptions clients illisibles.", resultatInscriptions.error.message);
+      return NextResponse.json({ error: "Les inscriptions clients sont momentanément indisponibles." }, { status: 503 });
+    }
+    const reponse = inscriptionsReponseSchema.safeParse(resultatInscriptions.data);
+    if (!reponse.success) {
+      console.error("[mgs-admin] Inscriptions clients forme invalide.", reponse.error.issues);
+      return NextResponse.json({ error: "Les inscriptions clients ont renvoyé des données illisibles." }, { status: 503 });
+    }
+    return NextResponse.json({
+      type: filtres.type,
+      lignes: reponse.data.lignes,
+      pagination: {
+        page: filtres.page,
+        taille: filtres.taille,
+        total: reponse.data.total,
+        pages: Math.min(PAGE_MAX, Math.max(1, Math.ceil(reponse.data.total / filtres.taille))),
+        total_exact: true,
+      },
+      boutiques,
+      boutiques_pagination: {
+        page: pageBoutiques,
+        taille: TAILLE_BOUTIQUES,
+        total: totalBoutiques,
+        pages: pagesBoutiques,
+      },
+      statistiques: indicateurs,
+      periode: {
+        jours: periodeStatsJours,
+        debut: periodeDebutStats,
+        fin: periodeFin,
+        appliquee: periodeAppliquee,
+      },
+      agregat_autorise: autoriseAgregat,
+      ...agregatBlock,
+    }, { headers: entetesNoStore() });
+  }
 
   if (filtres.type === "achats") {
     // Achats bornes par la periode ; secours historique (sans filtre) si la
