@@ -44,44 +44,44 @@ export const ORDRE_GROUPES_COULEURS = [
 
 export const COULEURS: readonly JetonCouleur[] = [
   // Fonds et surfaces — la clarte des niveaux monte de fond vers surface-3.
-  { nom: "fond", groupe: GROUPE_FONDS, sombre: "#0b0c0e", clair: "#f6f7f9" },
-  { nom: "surface", groupe: GROUPE_FONDS, sombre: "#111315", clair: "#ffffff" },
-  { nom: "surface-2", groupe: GROUPE_FONDS, sombre: "#181a1d", clair: "#f3f4f6" },
-  { nom: "surface-3", groupe: GROUPE_FONDS, sombre: "#212429", clair: "#e9ebee" },
-  { nom: "carte", groupe: GROUPE_FONDS, sombre: "#111315", clair: "#ffffff", note: "identique a --surface" },
+  { nom: "fond", groupe: GROUPE_FONDS, sombre: "#14161c", clair: "#f5f1e8" },
+  { nom: "surface", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#fffdf8" },
+  { nom: "surface-2", groupe: GROUPE_FONDS, sombre: "#232733", clair: "#f1ede0" },
+  { nom: "surface-3", groupe: GROUPE_FONDS, sombre: "#2d323f", clair: "#e6e0d1" },
+  { nom: "carte", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#fffdf8", note: "identique a --surface" },
 
   // Texte — trois niveaux de contraste, encre renforcee sur fond sombre.
-  { nom: "ink", groupe: GROUPE_TEXTE, sombre: "#f3f4f6", clair: "#1a1d21" },
-  { nom: "ink-doux", groupe: GROUPE_TEXTE, sombre: "#c6c9ce", clair: "#444b54" },
-  { nom: "muted", groupe: GROUPE_TEXTE, sombre: "#a0a5ad", clair: "#616973" },
+  { nom: "ink", groupe: GROUPE_TEXTE, sombre: "#ece4d6", clair: "#211b15" },
+  { nom: "ink-doux", groupe: GROUPE_TEXTE, sombre: "#cfc8bb", clair: "#494034" },
+  { nom: "muted", groupe: GROUPE_TEXTE, sombre: "#a9a498", clair: "#6f665a" },
 
   // Filets — surfaces separees par des traits fins plutot que des ombres.
-  { nom: "line", groupe: GROUPE_FILETS, sombre: "#292d32", clair: "#e1e4e8" },
-  { nom: "line-fort", groupe: GROUPE_FILETS, sombre: "#41464d", clair: "#c7cdd4" },
-  { nom: "carte-border", groupe: GROUPE_FILETS, sombre: "#2b2f34", clair: "#e1e4e8" },
+  { nom: "line", groupe: GROUPE_FILETS, sombre: "rgba(236, 228, 214, 0.14)", clair: "#e4ddd0" },
+  { nom: "line-fort", groupe: GROUPE_FILETS, sombre: "rgba(236, 228, 214, 0.32)", clair: "#cfc3b1" },
+  { nom: "carte-border", groupe: GROUPE_FILETS, sombre: "rgba(236, 228, 214, 0.14)", clair: "#e2dacc" },
 
   // Accent — l'orange doux commun a toute la console.
-  { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#a85f3e", clair: "#87482f" },
-  { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#945236", clair: "#713c29", note: "survol des boutons principaux" },
-  { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#e3a181", clair: "#87482f", note: "accent lisible en texte" },
-  { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#75412e", clair: "#603522" },
-  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#ffffff", clair: "#ffffff", note: "encre sur fond accent" },
-  { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#c88d6d", clair: "#a85f3e", note: "information teintee accent" },
+  { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#ff6b00", clair: "#d94800", note: "accent de la vitrine" },
+  { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#ff8a2a", clair: "#e05a00", note: "survol des boutons principaux" },
+  { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#ffc08a", clair: "#a63f00", note: "accent lisible en texte" },
+  { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#c25700", clair: "#8a3c00" },
+  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#14161c", clair: "#ffffff", note: "encre sur fond accent" },
+  { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#7fb4c9", clair: "#2f7d97", note: "information teintée accent" },
 
   // Etats — tons de texte sur fond theme, avec encre dediee aux pastilles.
-  { nom: "info", groupe: GROUPE_ETATS, sombre: "#60a5fa", clair: "#1d4ed8" },
-  { nom: "success", groupe: GROUPE_ETATS, sombre: "#4ade80", clair: "#15803d" },
-  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#d9a64e", clair: "#8d5d16" },
-  { nom: "danger", groupe: GROUPE_ETATS, sombre: "#f87171", clair: "#dc2626" },
-  { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "#fca5a5", clair: "#991b1b", note: "bordure danger au survol" },
-  { nom: "neutral", groupe: GROUPE_ETATS, sombre: "#c6c9ce", clair: "#444b54", note: "alias de --ink-doux" },
-  { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#0b0c0e", clair: "#ffffff", note: "encre sur pastille verte" },
-  { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#0b0c0e", clair: "#ffffff", note: "encre sur pastille rouge" },
-  { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#0b0c0e", clair: "#111827", note: "encre sur pastille orange" },
-  { nom: "focus", groupe: GROUPE_ETATS, sombre: "#a85f3e", clair: "#87482f", note: "alias de --primary", anneau: true },
+  { nom: "info", groupe: GROUPE_ETATS, sombre: "#7fb4c9", clair: "#0e6c86" },
+  { nom: "success", groupe: GROUPE_ETATS, sombre: "#79d8a2", clair: "#15803d" },
+  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#e7b95a", clair: "#8d5d16" },
+  { nom: "danger", groupe: GROUPE_ETATS, sombre: "#ff786f", clair: "#b8362b" },
+  { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "#ffb3aa", clair: "#7c2d12", note: "bordure danger au survol" },
+  { nom: "neutral", groupe: GROUPE_ETATS, sombre: "#cfc8bb", clair: "#494034", note: "alias de --ink-doux" },
+  { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#ffffff", note: "encre sur pastille verte" },
+  { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#ffffff", note: "encre sur pastille rouge" },
+  { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#ffffff", note: "encre sur pastille orange" },
+  { nom: "focus", groupe: GROUPE_ETATS, sombre: "#ff6b00", clair: "#d94800", note: "alias de --primary", anneau: true },
 
   // Voiles et halos — decoratifs ou de superposition, sans autre information.
-  { nom: "voile", groupe: GROUPE_VOILES, sombre: "rgba(3, 4, 6, 0.68)", clair: "rgba(17, 24, 39, 0.28)", note: "superposition derriere un tiroir" },
+  { nom: "voile", groupe: GROUPE_VOILES, sombre: "rgba(3, 4, 6, 0.72)", clair: "rgba(40, 32, 18, 0.3)", note: "superposition derriere un tiroir" },
   { nom: "halo-page", groupe: GROUPE_VOILES, sombre: "transparent", clair: "transparent", note: "decor de fond, sans information" },
   { nom: "halo-violet", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor de fond, sans information ; herite en clair" },
   { nom: "halo-corail", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor de fond, sans information ; herite en clair" },
@@ -131,26 +131,26 @@ export type JetonOmbre = {
 export const OMBRES: readonly JetonOmbre[] = [
   {
     nom: "carte-ombre",
-    sombre: "0 1px 2px rgba(0, 0, 0, 0.16)",
-    clair: "0 1px 2px rgba(17, 24, 39, 0.05)",
+    sombre: "0 1px 2px rgba(0, 0, 0, 0.32)",
+    clair: "0 1px 2px rgba(54, 42, 24, 0.07)",
     note: "repos des cartes",
   },
   {
     nom: "ombre",
     sombre: "0 2px 8px rgba(0, 0, 0, 0.22)",
-    clair: "0 2px 8px rgba(17, 24, 39, 0.08)",
+    clair: "0 2px 8px rgba(54, 42, 24, 0.09)",
     note: "elevation discrete",
   },
   {
     nom: "ombre-forte",
     sombre: "0 16px 48px -24px rgba(0, 0, 0, 0.58)",
-    clair: "0 16px 48px -24px rgba(17, 24, 39, 0.24)",
+    clair: "0 16px 48px -24px rgba(54, 42, 24, 0.22)",
     note: "superpositions (tiroirs, dialogues) uniquement",
   },
   {
     nom: "lueur",
     sombre: "0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent)",
-    clair: "0 0 0 1px rgba(135, 72, 47, 0.14)",
+    clair: "0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent)",
     note: "contour lumineux accent",
   },
   {
