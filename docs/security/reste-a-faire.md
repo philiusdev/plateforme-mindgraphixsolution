@@ -13,7 +13,7 @@ Vérifications récentes : 321 tests Node réussis, lint, TypeScript, build, vé
 - [x] Démarrage Supabase sur une base locale vierge : 114 migrations appliquées après avoir rendu conditionnels les deux rattrapages de tables historiques absentes (`public.rfqs` et `public.messages`). Leur comportement est inchangé quand ces tables existent.
 - [ ] Sur une base de **test/staging** (recommandé avant prod), confirmer les écarts et préparer des migrations **numérotées, idempotentes et ciblées** dans `supabase/migrations/` (ne pas appliquer les brouillons tels quels).
 - [x] Vérification en production des sept RPC précédemment corrigées : `anon` et `authenticated` n’ont pas `EXECUTE`; `service_role` l’a conservé.
-- [ ] Compléter l’inventaire des propriétaires et privilèges d’exécution de toutes les fonctions `SECURITY DEFINER`; le contrôle récent ne portait que sur les sept RPC corrigées.
+- [x] Compléter l’inventaire des propriétaires et privilèges d’exécution de toutes les fonctions `SECURITY DEFINER` — 124 fonctions inventoriées, toutes avec `search_path` explicite ; aucun point d'incidence. Résultat complet : `docs/security/inventaire-security-definer.md` (workflow ré-jouable `Inventaire SECURITY DEFINER (audit)`).
 - [ ] Limite de couverture : `public.rfqs` et `public.messages` sont des tables historiques hors du schéma créé par les migrations du dépôt ; elles sont absentes d’une base fraîche et ne sont donc pas couvertes par l’inventaire local.
 - [ ] Si une migration réelle est ajoutée/appliquée : mettre à jour `DERNIERE_MIGRATION_ATTENDUE` dans `app/api/health/route.ts` puis exécuter `npm run migrations:verifier`.
 
