@@ -906,3 +906,16 @@ changement.
    marchand de chaque wallet actif.
 4. Vérifier en production depuis la fiche du site que la sonde Royal Shop
    répond « payments : ok ».
+
+## Ajout du 2026-11-17 (nuit) — Synthèse exécutive livrée
+
+Nouveau onglet **« Synthèse »** dans le groupe Accueil de la console (owner-only via `dashboard.view`).
+Statistiques agrégées des deux magasins : commandes, CA, panier moyen, clients distincts, ventes livrées — tableau par boutique, mise à jour à chaque chargement depuis `public.kpi_plateforme()` (service_role).
+
+Même panneau disponible en mode filtré dans la fiche du site (onglet « Synthèse ») — `?boutique=<slug>` cale la vue sur un seul magasin, utile pour aider le client à se situer par rapport à l’ensemble.
+
+Sécurité : aucune donnée personnelle retournée ; toutes les valeurs sont des agrégats service_role ; route en no-store ; journalisation désactivée pour la lecture (KPIs magasin, pas de PII).
+
+Migration `202611180002` appliquée en production via le workflow Base de données MGS (run `44181563920`). Test 950 pass / 0 fail. CI verte.
+
+Alertes automatiques : reportées à un design dédié (déclencheurs + déduplication + seuils par tenant) — non déployées à ce stade.
