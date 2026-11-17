@@ -1,0 +1,101 @@
+name: Inventaire SECURITY DEFINER (audit)
+
+# Audit lecture seule : inventorie CHAQUE fonction SECURITY DEFINER hors
+# catalogues système — schéma, nom, propriétaire, search_path, et privilèges
+# d'exécution de PUBLIC/anon/authenticated/service_role. Ne modifie rien et
+# n'imprime aucune donnée client (aucun corps de table n'est lu).
+#
+# Sortie destinée à la revue sécurité ; le workflow est re-jouable.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Vérifier la configuration
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] || { echo "::error::SUPABASE_ACCESS_TOKEN absent."; exit 1; }
+          [ -n "${SUPABASE_DB_PASSWORD:-}" ] || { echo "::error::SUPABASE_DB_PASSWORD absent."; exit 1; }
+          echo "Cible : $PROJECT_REF"
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.119.0
+
+      - name: Inventorier les fonctions SECURITY DEFINER
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" >/dev/null
+
+          POOLER_URL="$(cat supabase/.temp/pooler-url 2>/dev/null || true)"
+          if [ -z "$POOLER_URL" ]; then
+            echo "::error::URL du pooler absente."
+            exit 1
+          fi
+          export PGHOST="$(printf '%s' "$POOLER_URL" | sed -E 's#^[^@]*@([^:]*):.*#\1#')"
+          export PGUSER="$(printf '%s' "$POOLER_URL" | sed -E 's#^postgresql://([^@]*)@.*#\1#')"
+          export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+          export PGDATABASE=postgres
+          v4="$(getent ahostsv4 "$PGHOST" | awk 'NR==1{print $1}')"
+          [ -n "$v4" ] && export PGHOSTADDR="$v4"
+
+          psql -v ON_ERROR_STOP=1 -q <<'SQL' > "$RUNNER_TEMP/inventaire.txt"
+          \pset pager off
+          \pset maxwidth 120
+          \x off
+          select 'total SECURITY DEFINER (hors catalogues système): ' || count(*)
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where p.prosecdef and n.nspname !~ '^(pg_|information_schema)';
+          select 'avec search_path explicite: ' || count(*)
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where p.prosecdef and n.nspname !~ '^(pg_|information_schema)'
+             and p.proconfig::text like '%search_path%';
+          select 'sans search_path explicite: ' || count(*)
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where p.prosecdef and n.nspname !~ '^(pg_|information_schema)'
+             and (p.proconfig is null or p.proconfig::text not like '%search_path%');
+          select 'public.exec: ' || count(*)
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where p.prosecdef and n.nspname !~ '^(pg_|information_schema)'
+             and has_function_privilege('PUBLIC', p.oid, 'EXECUTE');
+          select 'anon.exec: ' || count(*)
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where p.prosecdef and n.nspname !~ '^(pg_|information_schema)'
+             and has_function_privilege('anon', p.oid, 'EXECUTE');
+          select 'authenticated.exec: ' || count(*)
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where p.prosecdef and n.nspname !~ '^(pg_|information_schema)'
+             and has_function_privilege('authenticated', p.oid, 'EXECUTE');
+          select 'schema | fonction | proprietaire | search_path | PUBLIC | anon | authenticated | service_role'
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            join pg_roles u on u.oid = p.proowner
+           where p.prosecdef and n.nspname !~ '^(pg_|information_schema)'
+           order by n.nspname, p.proname;
+SQL
+
+          echo "=== INVENTAIRE SECURITY DEFINER (lecture seule) ==="
+          cat "$RUNNER_TEMP/inventaire.txt"
+          {
+            echo "### Inventaire SECURITY DEFINER"
+            echo '```'
+            cat "$RUNNER_TEMP/inventaire.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
