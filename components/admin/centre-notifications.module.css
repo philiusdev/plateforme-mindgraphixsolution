@@ -87,15 +87,17 @@
   display: grid;
   align-content: start;
   gap: var(--ui-space-2);
-  width: min(380px, calc(100vw - 32px));
-  max-height: min(72vh, 520px);
+  width: min(430px, calc(100vw - 32px));
+  max-height: min(75vh, 560px);
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0 var(--ui-space-3) var(--ui-space-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
-  box-shadow: var(--carte-ombre);
+  box-shadow:
+    0 24px 70px -24px rgba(0, 0, 0, 0.55),
+    0 8px 24px -12px rgba(0, 0, 0, 0.35);
 }
 
 /* Le focus est pose par le code a l'ouverture : l'anneau autour du panneau
@@ -121,7 +123,21 @@
 }
 
 .entetePanneau strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
   font-size: var(--ui-text-label);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.entetePanneau strong::before {
+  content: "";
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--primary);
 }
 
 .actionsEntete {
@@ -132,20 +148,22 @@
 
 .lienAction {
   justify-self: start;
-  min-height: var(--ui-target);
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: var(--puce);
   background: none;
   color: var(--primary-texte);
   font-size: var(--ui-text-small);
-  font-weight: 700;
+  font-weight: 650;
   text-align: left;
+  cursor: pointer;
+  transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 
 .lienAction:hover {
-  color: var(--primary-texte);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--primary-vif);
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
 }
 
 .lienAction:disabled,
@@ -360,18 +378,27 @@
   display: flex;
   align-items: center;
   gap: var(--ui-space-2);
-  margin: 0 0 var(--ui-space-1);
+  margin: var(--ui-space-1) 0 var(--ui-space-1);
+  padding-inline: var(--ui-space-1);
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 650;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .titreGroupe span {
-  color: var(--ink-doux);
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 18px;
+  padding-inline: 6px;
+  border-radius: var(--puce);
+  background: color-mix(in srgb, var(--primary) 16%, var(--surface-2));
+  color: var(--primary-texte);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
+  text-transform: none;
 }
 
 .liste {
@@ -388,10 +415,21 @@
   position: relative;
   display: grid;
   grid-template-columns: var(--ui-space-6) minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
   gap: var(--ui-space-2);
   padding: var(--ui-space-2) var(--ui-space-2) var(--ui-space-2) var(--ui-space-3);
   border-radius: var(--rayon);
+}
+
+.alerte:not([data-lue]) {
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+}
+
+.corps {
+  display: grid;
+  align-content: center;
+  gap: var(--ui-space-1);
+  min-width: 0;
 }
 
 .alerte::before {
@@ -421,8 +459,8 @@
   background: var(--line-fort);
 }
 
-.alerte[data-lue] :is(.titre, .detail, .icone) {
-  opacity: 0.68;
+.alerte[data-lue] :is(.titre, .detail, .icone, .actionsAlerte) {
+  opacity: 0.55;
 }
 
 .icone {
@@ -481,10 +519,14 @@
 }
 
 .titre {
+  display: block;
   min-width: 0;
   color: var(--ink);
   font-size: var(--ui-text-label);
   font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .quand {
@@ -495,6 +537,10 @@
 }
 
 .detail {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   color: var(--ink-doux);
   font-size: var(--ui-text-small);
   line-height: 1.45;
@@ -511,8 +557,9 @@
   padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--puce);
-  background: var(--carte);
+  background: transparent;
   color: var(--muted);
+  transition: border-color var(--transition) var(--ease), color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
 
 .actionsAlerte {
@@ -520,7 +567,25 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--ui-space-2);
+  gap: var(--ui-space-2) var(--ui-space-2);
+  font-size: var(--ui-text-small);
+}
+
+.actionsAlerte .lienAction {
+  padding: 0;
+  min-height: 28px;
+}
+
+.separateur {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.colonneLu {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  align-self: center;
 }
 
 .lienExterne {

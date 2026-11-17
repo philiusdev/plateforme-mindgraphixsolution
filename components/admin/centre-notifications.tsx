@@ -439,36 +439,43 @@ export function CentreNotifications({
         <span className={styles.icone} data-categorie={notification.category} aria-hidden="true">
           <svg viewBox="0 0 24 24" focusable="false">{ICONES[notification.category]}</svg>
         </span>
-        <button
-          className={styles.ligne}
-          type="button"
-          onClick={() => ouvrir(notification)}>
-          <span className={styles.ligneHaut}>
-            <span className={styles.titre}>{notification.title}</span>
-            <small className={styles.quand}><Horodatage valeur={notification.occurred_at} /></small>
-          </span>
-          <span className={styles.detail}>{notification.detail}</span>
-        </button>
-        <span className={styles.actionsAlerte}>
+        <div className={styles.corps}>
           <button
-            className={styles.lienAction}
+            className={styles.ligne}
             type="button"
-            aria-label={notification.cible
-              ? `Ouvrir l’élément concerné : ${notification.title}`
-              : `Ouvrir la section : ${notification.title}`}
             onClick={() => ouvrir(notification)}>
-            {notification.cible ? "Ouvrir l’élément" : "Ouvrir"}
+            <span className={styles.ligneHaut}>
+              <span className={styles.titre}>{notification.title}</span>
+              <small className={styles.quand}><Horodatage valeur={notification.occurred_at} /></small>
+            </span>
+            <span className={styles.detail}>{notification.detail}</span>
           </button>
-          {notification.url ? (
-            <a
-              className={styles.lienExterne}
-              href={notification.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Ouvrir la pull request : ${notification.title}`}>
-              Voir la PR
-            </a>
-          ) : null}
+          <div className={styles.actionsAlerte}>
+            <button
+              className={styles.lienAction}
+              type="button"
+              aria-label={notification.cible
+                ? `Ouvrir l’élément concerné : ${notification.title}`
+                : `Ouvrir la section : ${notification.title}`}
+              onClick={() => ouvrir(notification)}>
+              {notification.cible ? "Ouvrir l’élément" : "Ouvrir"}
+            </button>
+            {notification.url ? (
+              <>
+                <span className={styles.separateur} aria-hidden="true">·</span>
+                <a
+                  className={styles.lienExterne}
+                  href={notification.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Ouvrir la pull request : ${notification.title}`}>
+                  Voir la PR
+                </a>
+              </>
+            ) : null}
+          </div>
+        </div>
+        <span className={styles.colonneLu}>
           {!notification.read_at ? (
             <button
               className={styles.boutonLu}
