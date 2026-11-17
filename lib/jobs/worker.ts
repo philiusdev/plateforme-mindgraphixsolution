@@ -18,9 +18,6 @@ import {
   recupererJobsBloques,
   terminerJob,
   type Job,
-  type JobPriority,
-  type JobStatus,
-  type JobType,
 } from "./queue";
 import { envoyerEmail, type EmailJobPayload } from "./handlers/email";
 import { envoyerSMS, type SmsJobPayload } from "./handlers/sms";

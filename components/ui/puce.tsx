@@ -1,7 +1,5 @@
 "use client";
 
-import type { ReactElement } from "react";
-
 export function Puce({ libelle, onRetirer }: { libelle: string; onRetirer?: () => void }) {
   return (
     <span className="ui-puce">

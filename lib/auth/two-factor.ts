@@ -5,7 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
-import { calculerCodeTOTP, genererSecretTOTP, genererURITOTP, verifierCodeTOTP } from "./totp";
+import { genererSecretTOTP, genererURITOTP, verifierCodeTOTP } from "./totp";
 
 /** Résultat d'une vérification 2FA. */
 export type Verification2FA = {

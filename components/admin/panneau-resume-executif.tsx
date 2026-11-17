@@ -6,7 +6,7 @@ import { EtatVide, Squelette } from "@/components/ui";
 
 import styles from "./panneau-resume-executif.module.css";
 import { classesConsole, GrilleKpi, KpiConsole, type NomIcone } from "./console-ui";
-import { compter, nombre } from "./affichage";
+import { nombre } from "./affichage";
 
 type Reponse = {
   actifs_5min: number;
