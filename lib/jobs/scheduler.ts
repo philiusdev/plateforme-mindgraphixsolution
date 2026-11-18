@@ -78,38 +78,54 @@ export async function verifierEtCreerJobs(
   const crees: JobCreate[] = [];
   const erreurs: string[] = [];
 
-  for (const job of listerJobsRecurrentsActifs()) {
-    const cle = cleExecution(job, maintenant);
-    if (!cle) {
-      erreurs.push(`${job.id}: expression de planification illisible (${job.cron}).`);
+  // Le registre ne porte que les jobs recurrents par defaut (deux), et leurs
+  // cles d'idempotence sont distinctes : les creations partent ensemble. La
+  // collecte des resultats se fait dans l'ordre du registre, donc `crees` et
+  // `erreurs` sont alimentes comme par la boucle sequentielle.
+  const sorties = await Promise.all(
+    listerJobsRecurrentsActifs().map(async (job) => {
+      const cle = cleExecution(job, maintenant);
+      if (!cle) {
+        return { job, cle: null as string | null, erreur: null as string | null, cree: false, echec: null as unknown };
+      }
+      try {
+        const { error, cree } = await creerJob(supabase, {
+          type: job.type,
+          payload: job.payload,
+          priority: job.priority,
+          idempotencyKey: cle,
+          meta: { jobRecurrentId: job.id },
+        });
+        return { job, cle, erreur: error, cree, echec: null as unknown };
+      } catch (echec) {
+        return { job, cle, erreur: null as string | null, cree: false, echec };
+      }
+    }),
+  );
+
+  for (const sortie of sorties) {
+    if (sortie.cle === null) {
+      erreurs.push(`${sortie.job.id}: expression de planification illisible (${sortie.job.cron}).`);
       continue;
     }
-
-    try {
-      const { error, cree } = await creerJob(supabase, {
-        type: job.type,
-        payload: job.payload,
-        priority: job.priority,
-        idempotencyKey: cle,
-        meta: { jobRecurrentId: job.id },
-      });
-      if (error) {
-        erreurs.push(`${job.id}: ${error}`);
-        continue;
-      }
-      if (!cree) continue;
-
-      crees.push({
-        type: job.type,
-        payload: job.payload,
-        priority: job.priority,
-        idempotencyKey: cle,
-      });
-      job.derniereExecution = maintenant.toISOString();
-      jobsRecurrents.set(job.id, job);
-    } catch (erreur) {
-      erreurs.push(`${job.id}: ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+    if (sortie.echec) {
+      erreurs.push(`${sortie.job.id}: ${sortie.echec instanceof Error ? sortie.echec.message : String(sortie.echec)}`);
+      continue;
     }
+    if (sortie.erreur) {
+      erreurs.push(`${sortie.job.id}: ${sortie.erreur}`);
+      continue;
+    }
+    if (!sortie.cree) continue;
+
+    crees.push({
+      type: sortie.job.type,
+      payload: sortie.job.payload,
+      priority: sortie.job.priority,
+      idempotencyKey: sortie.cle,
+    });
+    sortie.job.derniereExecution = maintenant.toISOString();
+    jobsRecurrents.set(sortie.job.id, sortie.job);
   }
 
   return { crees, erreurs };
