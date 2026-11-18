@@ -16,6 +16,7 @@ import {
   LIBELLE_MOTIF_SUSPENSION,
   MOTIFS_SUSPENSION,
 } from "./suspension";
+import { libelleTypeSite } from "./type-site";
 import { OperationsSite } from "./operations-site";
 import { PanneauSitePaiements } from "./panneau-site-paiements";
 import { PanneauResumeExecutif } from "./panneau-resume-executif";
@@ -419,7 +420,7 @@ export function FicheSite({
                   <Badge ton={tonStatutVisuel}>
                     {statutVisuel}
                   </Badge>
-                  <span className={styles.typeSite}>{detail.site_type}</span>
+                  <span className={styles.typeSite}>{libelleTypeSite(detail.site_type)}</span>
                 </div>
                 <strong>{detail.name}</strong>
                 <span>{detail.tenant?.name ?? "Espace client inconnu"}</span>
@@ -444,7 +445,7 @@ export function FicheSite({
                 </dd>
               </div>
               <div><dt>État du site</dt><dd>{statutSite}</dd></div>
-              <div><dt>Type de site</dt><dd>{detail.site_type}</dd></div>
+              <div><dt>Type de site</dt><dd>{libelleTypeSite(detail.site_type)}</dd></div>
               <div><dt>Version du modèle</dt><dd>{detail.template_version || "Non renseignée"}</dd></div>
               <div><dt>Adresse publique</dt><dd>
                 {detail.archived_at
