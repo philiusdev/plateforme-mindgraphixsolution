@@ -128,5 +128,5 @@ jobs:
           path: |
             sauvegarde-production.dump
             sauvegarde-production.dump.sha256
-          retention-days: 30
+          retention-days: 1
           if-no-files-found: error
