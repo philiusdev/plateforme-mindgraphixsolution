@@ -2,6 +2,14 @@
 
 Back-office central. Les routes `/api/v1/*` exigent `X-Site-Key` et `Authorization: Bearer ...`; le secret de service reste côté serveur.
 
+## Pour les contributeurs
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — vue synthétique et flux de la plateforme
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — branches, PR (jamais `master` direct), CI `valider`
+- [`SECURITY.md`](SECURITY.md) — signaler une faille (privé uniquement)
+- [`CHANGELOG.md`](CHANGELOG.md) — politique master-release et historique
+- [`docs/README.md`](docs/README.md) — index de toute la documentation métier et sécurité
+
 ## Documents
 
 - [`DEPLOIEMENT-ET-SECRETS.md`](docs/DEPLOIEMENT-ET-SECRETS.md) — déploiement Vercel, variables d'environnement et rotation des secrets.
