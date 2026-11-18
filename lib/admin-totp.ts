@@ -58,6 +58,7 @@ export const PERIODE_TOTP_SECONDES = 30;
 const LONGUEUR_SECRET_OCTETS = 20;
 const TAILLE_CLE = 32;
 const ALPHABET_BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const INDEX_BASE32 = new Map([...ALPHABET_BASE32].map((caractere, index) => [caractere, index]));
 
 /** Encodage Base32 (RFC 4648), sans rembourrage. */
 export function encoderBase32(octets: Uint8Array): string {
@@ -86,7 +87,7 @@ export function decoderBase32(chaine: string): Buffer | null {
   let valeur = 0;
   const octets: number[] = [];
   for (const caractere of propre) {
-    const index = ALPHABET_BASE32.indexOf(caractere);
+    const index = INDEX_BASE32.get(caractere) ?? -1;
     valeur = (valeur << 5) | index;
     bits += 5;
     if (bits >= 8) {

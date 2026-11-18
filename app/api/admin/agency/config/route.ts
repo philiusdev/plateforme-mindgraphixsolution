@@ -225,13 +225,13 @@ const BASE_ABSENTE = "La base ne permet pas encore de regler cela : la migration
  * indisponible », parce que l'action a reussir et qu'un administrateur qui
  * reclique sans rien changer ne fera que la reperdre.
  */
-const FONCTION_ABSENTE = [
+const FONCTION_ABSENTE = new Set([
   "PGRST202",
   "42883",
   "42P01",
   "PGRST204",
   "PGRST203",
-];
+]);
 
 /** Message nomme pour la seule ecriture qui depend des migrations 202610020002
  *  et 202610050001. Les deux sont nommees : appliquer l'ancienne seule laisse
@@ -1340,7 +1340,7 @@ export async function PATCH(request: Request) {
       const nom = nommerPerimetre(perimetre);
       if (erreurEcriture) {
         console.error("[mgs-agence-config] Réordonnancement refusé par la base.", erreurEcriture.message);
-        if (FONCTION_ABSENTE.includes(erreurEcriture.code ?? "")) return refus(503, ECRITURE_ABSENTE);
+        if (FONCTION_ABSENTE.has(erreurEcriture.code ?? "")) return refus(503, ECRITURE_ABSENTE);
         // Le premier appel qui echoue laisse le catalogue intact : le refus est
         // alors un echec, pas un demi-succes.
         return refus(
