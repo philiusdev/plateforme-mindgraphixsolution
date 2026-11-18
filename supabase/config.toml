@@ -9,6 +9,7 @@ additional_redirect_urls = [
   "https://plateforme-mindgraphixsolution.vercel.app/**",
   "https://friperie-app.vercel.app/**",
   "https://fasomodeofficielle.vercel.app/**",
+  "https://fasomode.vercel.app/**",
   "fasomode://auth/callback",
   "fasomode://auth/callback\\?**",
   "https://site-vitrine-mindgraphixsolution.vercel.app/**",
