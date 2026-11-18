@@ -1040,7 +1040,7 @@ export function PanneauDemandes({
   );
 }
 
-const ETIQUETTE_PRIORITE_TICKET: Record<Ticket["priority"], string> = {
+export const ETIQUETTE_PRIORITE_TICKET: Record<Ticket["priority"], string> = {
   urgent: "Urgente",
   high: "Élevée",
   normal: "Normale",

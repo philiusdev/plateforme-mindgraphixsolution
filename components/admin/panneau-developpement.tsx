@@ -29,6 +29,7 @@ import {
   dateDeploiement,
   dateIso,
   latence,
+  libelleCible,
   libelleSupabase,
   lirePageDeploiementsVercel,
   statutLisible,
@@ -982,7 +983,7 @@ export function PanneauDeveloppement({
                             {deployment.url
                               ? <span>{deployment.url.replace(/^https?:\/\//, "")}</span>
                               : <span className="muted">URL pas encore disponible</span>}
-                            <small>{deployment.target === "production" ? "Production" : deployment.target ?? "Cible inconnue"}</small>
+                            <small>{libelleCible(deployment.target)}</small>
                           </td>
                           <td>{deployment.branch ?? "—"}</td>
                           <td>{deployment.commit ?? "—"}</td>
@@ -1265,7 +1266,7 @@ export function PanneauDeveloppement({
                           <li key={evenement.event_id}>
                             <strong>{evenement.event_type}</strong>
                             <small>
-                              {evenement.status} · {evenement.target ?? "cible inconnue"} · {displayDate(evenement.created_at)}
+                              {statutLisible(evenement.status)} · {libelleCible(evenement.target)} · {displayDate(evenement.created_at)}
                             </small>
                           </li>
                         ))}

@@ -18,23 +18,13 @@
  */
 
 import { Badge, Bouton, Pagination, Squelette } from "@/components/ui";
-import { AdminBillingPanel, montant, type Facturation } from "../admin-billing";
+import { AdminBillingPanel, montant, LIBELLES, type Facturation } from "../admin-billing";
 
 import { compter, nombre } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
-const LIBELLES_STATUT_ABONNEMENT: Record<string, string> = {
-  trialing: "Essai",
-  active: "Actif",
-  past_due: "Retard",
-  unpaid: "Impayé",
-  incomplete: "Paiement incomplet",
-  incomplete_expired: "Paiement expiré",
-  canceled: "Résilié",
-  paused: "En pause",
-};
 const STATUTS_ALERTE = ["past_due", "unpaid", "incomplete", "incomplete_expired"];
 
 export function PanneauFacturation({
@@ -226,7 +216,7 @@ export function PanneauFacturation({
                       </td>
                       <td>
                         <Badge ton={["active", "trialing"].includes(abonnement.status) ? "vert" : STATUTS_ALERTE.includes(abonnement.status) ? "orange" : "neutre"}>
-                          {LIBELLES_STATUT_ABONNEMENT[abonnement.status] ?? "Inconnu"}
+                          {LIBELLES[abonnement.status] ?? "Inconnu"}
                         </Badge>
                       </td>
                       <td>{abonnement.plan ? montant(abonnement.plan.price_cents, abonnement.plan.currency) : "—"}</td>
