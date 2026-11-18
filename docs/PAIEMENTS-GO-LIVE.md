@@ -66,16 +66,16 @@ Redéploye. Vérifie `/api/health` status ok, crée une facture test, signe un p
 
 ## Variables
 
-| Variable | Wave | Orange Money |
-|---|---|---|
-| `MGS_BILLING_PROVIDER` | requis | requis |
-| `WAVE_API_KEY` | requis | — |
-| `WAVE_WEBHOOK_SECRET` | requis | — |
-| `ORANGE_MONEY_MERCHANT_KEY` | — | requis |
-| `ORANGE_MONEY_CLIENT_SECRET` | — | requis |
-| `ORANGE_MONEY_URL_NOTIFICATION` | — | requis |
-| `ORANGE_MONEY_NOTIFICATION_SECRET` | — | requis |
-| `ORANGE_MONEY_SCHEMA_SIGNATURE` | — | requis (`hmac_sha256`) |
+| Variable                           | Wave   | Orange Money           |
+| ---------------------------------- | ------ | ---------------------- |
+| `MGS_BILLING_PROVIDER`             | requis | requis                 |
+| `WAVE_API_KEY`                     | requis | —                      |
+| `WAVE_WEBHOOK_SECRET`              | requis | —                      |
+| `ORANGE_MONEY_MERCHANT_KEY`        | —      | requis                 |
+| `ORANGE_MONEY_CLIENT_SECRET`       | —      | requis                 |
+| `ORANGE_MONEY_URL_NOTIFICATION`    | —      | requis                 |
+| `ORANGE_MONEY_NOTIFICATION_SECRET` | —      | requis                 |
+| `ORANGE_MONEY_SCHEMA_SIGNATURE`    | —      | requis (`hmac_sha256`) |
 
 `MGS_BILLING_SUCCESS_URL` / `MGS_BILLING_CANCEL_URL` optionnels si la boutique enregistrée sert par défaut.
 

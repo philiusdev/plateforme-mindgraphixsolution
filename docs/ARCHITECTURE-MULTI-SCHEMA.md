@@ -50,9 +50,9 @@ l'a été par choix, pas par oubli.
 
 ### Pourquoi un schéma, et non une colonne `tenant_id`
 
-La raison est dans `202609280003:16`, une ligne : *« Tenant association is
-metadata/function lookup only »*. Et `202609280003:8` : *« no application
-cutover or row-level tenant behavior is introduced »*.
+La raison est dans `202609280003:16`, une ligne : _« Tenant association is
+metadata/function lookup only »_. Et `202609280003:8` : _« no application
+cutover or row-level tenant behavior is introduced »_.
 
 Les deux boutiques n'ont pas le même modèle de données. Royal Shop vend avec des
 villes, des quartiers et des transporteurs ; FaseMode a un chat, des paniers, un
@@ -90,11 +90,11 @@ voir.
 La source de confusion la plus probable du dépôt. Un même client apparaît sous
 trois graphies, et elles ne sont pas interchangeables.
 
-| Niveau | Valeur | Où c'est écrit |
-|---|---|---|
-| Projet Supabase | `cfzkeffycmwcigznmjgj` | `README.md:7`, variable `SUPABASE_PROJECT_REF` |
-| Schéma SQL | `faso_mode`, `royal_shop` | `202609280005:7`, `202609280003:18` |
-| `public.tenants.slug` | `faso-mode`, `royal-shop` | `202609280002:65-68` |
+| Niveau                | Valeur                    | Où c'est écrit                                 |
+| --------------------- | ------------------------- | ---------------------------------------------- |
+| Projet Supabase       | `cfzkeffycmwcigznmjgj`    | `README.md:7`, variable `SUPABASE_PROJECT_REF` |
+| Schéma SQL            | `faso_mode`, `royal_shop` | `202609280005:7`, `202609280003:18`            |
+| `public.tenants.slug` | `faso-mode`, `royal-shop` | `202609280002:65-68`                           |
 
 Le schéma utilise un **tiret bas**, le slug un **tiret**. La contrainte de
 `slug` l'impose : `check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$')`
@@ -113,39 +113,39 @@ plateforme : tenancy, sites, agence, MGS Account, facturation, support.
 
 ### Tenancy et sites
 
-| Table | Migration | Rôle |
-|---|---|---|
-| `tenants` | `202609280002:1` | un espace client ; deux lignes insérées, `faso-mode` et `royal-shop` |
-| `tenant_memberships` | `202609280002:11` | rôles `owner` / `admin` / `customer` par espace |
-| `sites` | `202609280001:2` | déploiements ; porte `tenant_id` et `last_seen_at` |
-| `site_credentials` | `202609280001:3` | `key_id` public, `secret_hash` SHA-256, `rotated_at`, `revoked_at` |
-| `platform_admins` | `202609290007:15` | registre des administrateurs de la plateforme |
+| Table                | Migration         | Rôle                                                                 |
+| -------------------- | ----------------- | -------------------------------------------------------------------- |
+| `tenants`            | `202609280002:1`  | un espace client ; deux lignes insérées, `faso-mode` et `royal-shop` |
+| `tenant_memberships` | `202609280002:11` | rôles `owner` / `admin` / `customer` par espace                      |
+| `sites`              | `202609280001:2`  | déploiements ; porte `tenant_id` et `last_seen_at`                   |
+| `site_credentials`   | `202609280001:3`  | `key_id` public, `secret_hash` SHA-256, `rotated_at`, `revoked_at`   |
+| `platform_admins`    | `202609290007:15` | registre des administrateurs de la plateforme                        |
 
 ### MGS Account
 
-| Table | Migration | Rôle |
-|---|---|---|
-| `mgs_profiles` | `202609290002:25` | le compte client commun, référencé par les commandes des deux schémas |
-| `mgs_account_stores` | `202609290002:48` | agrégat « vos boutiques » |
+| Table                | Migration         | Rôle                                                                  |
+| -------------------- | ----------------- | --------------------------------------------------------------------- |
+| `mgs_profiles`       | `202609290002:25` | le compte client commun, référencé par les commandes des deux schémas |
+| `mgs_account_stores` | `202609290002:48` | agrégat « vos boutiques »                                             |
 
 ### Agence, facturation, support, exploitation
 
-| Table | Migration |
-|---|---|
-| `agency_settings` | `202609280006:12` |
-| `agency_services` | `202609290015:28` |
-| `agency_requests` | `202609290015:83` |
+| Table                   | Migration          |
+| ----------------------- | ------------------ |
+| `agency_settings`       | `202609280006:12`  |
+| `agency_services`       | `202609290015:28`  |
+| `agency_requests`       | `202609290015:83`  |
 | `agency_request_events` | `202609290015:164` |
-| `agency_offers` | `202609280006:21` |
-| `billing_plans` | `202609290010:29` |
-| `billing_subscriptions` | `202609290010:50` |
-| `billing_invoices` | `202609290010:76` |
+| `agency_offers`         | `202609280006:21`  |
+| `billing_plans`         | `202609290010:29`  |
+| `billing_subscriptions` | `202609290010:50`  |
+| `billing_invoices`      | `202609290010:76`  |
 | `billing_invoice_lines` | `202609290010:104` |
-| `billing_settings` | `202609290010:120` |
-| `tickets` | `202609280001:5` |
-| `announcements` | `202609280001:4` |
-| `leads` | `202609280001:6` |
-| `api_request_log` | `202609280001:7` |
+| `billing_settings`      | `202609290010:120` |
+| `tickets`               | `202609280001:5`   |
+| `announcements`         | `202609280001:4`   |
+| `leads`                 | `202609280001:6`   |
+| `api_request_log`       | `202609280001:7`   |
 
 `public.profiles` **n'existe pas** dans ce projet. Le `public.profiles` que le
 connecteur agence exige est une table de la base **du site client**, pas de la
@@ -155,15 +155,15 @@ confusion quand on lit les quatre dépôts côte à côte.
 Les fonctions de `public` sont le troisième étage : 30 fonctions, dont la série
 `mgs_*` et `my_mgs_*` qui font le lien avec les schémas clients.
 
-| Fonction | Migration | Rôle |
-|---|---|---|
-| `mgs_account_for`, `mgs_ensure_profile`, `mgs_sync_identity` | `202609290002` | résolution et synchronisation d'un compte |
-| `mgs_ensure_profile_for`, `mgs_site_for_tenant`, `mgs_note_order`, `mgs_record_order` | `202609290004` | automatisation à la commande |
-| `my_mgs_profile`, `my_mgs_orders`, `my_mgs_stores` | `202609290002:163`, `202609290003:216`, `202609290003:241` | lecture de l'espace client |
-| `is_platform_admin`, `is_tenant_admin`, `has_tenant_role` | `202609290007`, `202609290008:15`, `202609280002:45` | les trois origines d'administration |
-| `handle_new_user` | `202609290001:18` | aiguilleur d'inscription vers le bon schéma |
-| `table_manquante`, `derniere_migration`, `purger_journaux` | `202609290011:11`, `:30`, et purge | sonde et exploitation |
-| `api_requete_admise` | `202609300002:195` | limitation de débit atomique, sur chaque requête authentifiée |
+| Fonction                                                                              | Migration                                                  | Rôle                                                          |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
+| `mgs_account_for`, `mgs_ensure_profile`, `mgs_sync_identity`                          | `202609290002`                                             | résolution et synchronisation d'un compte                     |
+| `mgs_ensure_profile_for`, `mgs_site_for_tenant`, `mgs_note_order`, `mgs_record_order` | `202609290004`                                             | automatisation à la commande                                  |
+| `my_mgs_profile`, `my_mgs_orders`, `my_mgs_stores`                                    | `202609290002:163`, `202609290003:216`, `202609290003:241` | lecture de l'espace client                                    |
+| `is_platform_admin`, `is_tenant_admin`, `has_tenant_role`                             | `202609290007`, `202609290008:15`, `202609280002:45`       | les trois origines d'administration                           |
+| `handle_new_user`                                                                     | `202609290001:18`                                          | aiguilleur d'inscription vers le bon schéma                   |
+| `table_manquante`, `derniere_migration`, `purger_journaux`                            | `202609290011:11`, `:30`, et purge                         | sonde et exploitation                                         |
+| `api_requete_admise`                                                                  | `202609300002:195`                                         | limitation de débit atomique, sur chaque requête authentifiée |
 
 `is_tenant_admin` est `SECURITY DEFINER` précisément parce que les schémas clients
 n'ont pas les droits de lecture sur `public` (`202609290008:12-14`). C'est le
@@ -176,17 +176,17 @@ les requêtes directes des boutiques, non.
 
 Créées par `202609280003_royal_shop_schema.sql`.
 
-| Table | Rôle |
-|---|---|
-| `profiles` | profils clients et marchands, `slug` de boutique |
-| `products` | catalogue, avec `is_active` piloté par la RLS publique |
-| `categories` | 5 catégories |
-| `cities`, `neighborhoods` | 26 villes, 155 quartiers — voir la réserve ci-dessous |
-| `orders`, `order_items` | commandes ; `orders` porte `mgs_account_id` |
-| `payment_methods`, `payment_proofs` | moyens de paiement et preuves |
-| `transport_companies` | transporteurs, rattachés à une ville |
-| `settings` | réglages de la boutique, 3 lignes |
-| `auth_rate_limit_events` | limitation anti-force brute de l'inscription |
+| Table                               | Rôle                                                   |
+| ----------------------------------- | ------------------------------------------------------ |
+| `profiles`                          | profils clients et marchands, `slug` de boutique       |
+| `products`                          | catalogue, avec `is_active` piloté par la RLS publique |
+| `categories`                        | 5 catégories                                           |
+| `cities`, `neighborhoods`           | 26 villes, 155 quartiers — voir la réserve ci-dessous  |
+| `orders`, `order_items`             | commandes ; `orders` porte `mgs_account_id`            |
+| `payment_methods`, `payment_proofs` | moyens de paiement et preuves                          |
+| `transport_companies`               | transporteurs, rattachés à une ville                   |
+| `settings`                          | réglages de la boutique, 3 lignes                      |
+| `auth_rate_limit_events`            | limitation anti-force brute de l'inscription           |
 
 Trois types énumérés : `order_status`, `delivery_type`, `proof_status`
 (`202609280003:34-39`).
@@ -208,21 +208,21 @@ RLS : les 12 tables ont `enable row level security` (`202609280003:217-227` et
 Créées par `202609280005_faso_mode_schema.sql`, extraites du projet source
 `gprjiaoawnhihtxgdepy`.
 
-| Table | Rôle |
-|---|---|
-| `profiles` | clients identifiés par **téléphone**, pas par email |
-| `products` | catalogue |
-| `orders`, `order_items` | commandes ; `orders` porte `mgs_account_id` |
-| `cart_items` | paniers |
-| `addresses` | adresses de livraison |
-| `messages` | conversations WhatsApp |
-| `notifications`, `notification_state` | notifications et état lu/non lu |
-| `stock_items`, `stock_movements` | stock et mouvements |
-| `ledger_entries` | journal comptable |
-| `rfqs` | demandes de devis entrantes |
-| `site_settings` | coordonnées, conditions de retrait, charte |
-| `admin_gate_attempts` | verrouillage anti-force brute de l'administration |
-| `whatsapp_otp_challenges` | défis OTP, `code_hash`, `attempts`, `expires_at` |
+| Table                                 | Rôle                                                |
+| ------------------------------------- | --------------------------------------------------- |
+| `profiles`                            | clients identifiés par **téléphone**, pas par email |
+| `products`                            | catalogue                                           |
+| `orders`, `order_items`               | commandes ; `orders` porte `mgs_account_id`         |
+| `cart_items`                          | paniers                                             |
+| `addresses`                           | adresses de livraison                               |
+| `messages`                            | conversations WhatsApp                              |
+| `notifications`, `notification_state` | notifications et état lu/non lu                     |
+| `stock_items`, `stock_movements`      | stock et mouvements                                 |
+| `ledger_entries`                      | journal comptable                                   |
+| `rfqs`                                | demandes de devis entrantes                         |
+| `site_settings`                       | coordonnées, conditions de retrait, charte          |
+| `admin_gate_attempts`                 | verrouillage anti-force brute de l'administration   |
+| `whatsapp_otp_challenges`             | défis OTP, `code_hash`, `attempts`, `expires_at`    |
 
 Dix fonctions : sept dans `202609280005`, plus `mgs_profile_for_phone()` et
 `my_mgs_orders()` (`202609290003:114` et `:179`), plus
@@ -243,7 +243,7 @@ trente-trois politiques).
 > **Réserve sur `royal_shop`.** Le « 26 villes, 155 quartiers, 5 catégories,
 > 3 réglages » du `README.md:9` relève du même cas : les graines de données sont
 > explicitement **exclues** de la migration
-> (`202609280003:10-13`, *« Deliberately omitted source data DML »*). Les tables
+> (`202609280003:10-13`, _« Deliberately omitted source data DML »_). Les tables
 > et les politiques, elles, sont bien dans le fichier.
 
 ### Le même contrat, deux applications très différentes
@@ -251,13 +251,13 @@ trente-trois politiques).
 Le contraste est instructif, parce que les deux clients n'ont pas le même niveau
 de confiance envers le navigateur.
 
-| | `royal_shop` | `faso_mode` |
-|---|---|---|
-| Clé utilisée par le navigateur | `anon` / `authenticated` | `anon` / `authenticated` |
-| `anon` lit | 7 tables en `SELECT` | 3 tables en `SELECT` : `products`, `site_settings`, `stock_movements` |
-| `authenticated` | `INSERT` / `UPDATE` / `DELETE` sur 7 tables de catalogue | uniquement les tables listées en `202609300001` §1.2 |
-| Tables sans aucun droit direct | — | `admin_gate_attempts`, `whatsapp_otp_challenges` |
-| `service_role` | tout, via `202609280004` | tout, via `202609300001:594-595` |
+|                                | `royal_shop`                                             | `faso_mode`                                                           |
+| ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------- |
+| Clé utilisée par le navigateur | `anon` / `authenticated`                                 | `anon` / `authenticated`                                              |
+| `anon` lit                     | 7 tables en `SELECT`                                     | 3 tables en `SELECT` : `products`, `site_settings`, `stock_movements` |
+| `authenticated`                | `INSERT` / `UPDATE` / `DELETE` sur 7 tables de catalogue | uniquement les tables listées en `202609300001` §1.2                  |
+| Tables sans aucun droit direct | —                                                        | `admin_gate_attempts`, `whatsapp_otp_challenges`                      |
+| `service_role`                 | tout, via `202609280004`                                 | tout, via `202609300001:594-595`                                      |
 
 La boutique mobile FaseMode lit et écrit `faso_mode` **en direct** depuis son
 JavaScript, sans passer par la plateforme : `EXPO_PUBLIC_SUPABASE_SCHEMA=faso_mode`
@@ -272,9 +272,9 @@ Il tient en deux barrières indépendantes, et l'ordre compte.
 2. **la RLS** — quelles lignes il peut voir parmi celles qu'il a le droit de
    toucher.
 
-`202609300001:75-79` est explicite : *« Ordre d'application : RLS d'abord,
+`202609300001:75-79` est explicite : _« Ordre d'application : RLS d'abord,
 privilèges ensuite. Une RLS sans privilège ne filtre rien (PostgREST renvoie
-simplement "permission denied"), un privilège sans RLS laisse passer. »*
+simplement "permission denied"), un privilège sans RLS laisse passer. »_
 
 ### Le piège que la RLS ne ferme pas
 
@@ -312,11 +312,11 @@ ALL` par héritage, c'est un `TRUNCATE` accordé à tout le monde.** Le
 Un schéma client ne reconnaît pas une seule source d'administration. Il en
 reconnaît trois, et les trois doivent rester alignées.
 
-| Origine | Fonction | Introduite par |
-|---|---|---|
-| registre plateforme | `public.is_platform_admin()` | `202609290007` |
-| rôle historique du schéma | `royal_shop.is_admin()`, `faso_mode.is_fasomode()` | `202609280003`, `202609280005` |
-| administrateur nommé de l'espace | `public.is_tenant_admin('<slug>')` | `202609290008:15` |
+| Origine                          | Fonction                                           | Introduite par                 |
+| -------------------------------- | -------------------------------------------------- | ------------------------------ |
+| registre plateforme              | `public.is_platform_admin()`                       | `202609290007`                 |
+| rôle historique du schéma        | `royal_shop.is_admin()`, `faso_mode.is_fasomode()` | `202609280003`, `202609280005` |
+| administrateur nommé de l'espace | `public.is_tenant_admin('<slug>')`                 | `202609290008:15`              |
 
 `202609300001:108-115` raconte pourquoi la troisième existe : en recopiant le
 corps de `faso_mode.is_fasomode()` d'après `202609280005`, on aurait supprimé
@@ -342,10 +342,10 @@ lors d'une migration ou d'un ajout.
 **`storage.objects`.** Les buckets sont globaux au projet. L'isolation passe par
 le **nom** du bucket, pas par le schéma. Préfixes utilisés :
 
-| Client | Buckets |
-|---|---|
-| Royal Shop | `royal-product-images` (public), `royal-payment-proofs` (privé) — `202609280003:503-506` |
-| FasoMode | `faso-product-images` (public), `faso-payment-proofs` (privé), `faso-chat-attachments` (privé) — `202609280005:563-567` |
+| Client     | Buckets                                                                                                                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Royal Shop | `royal-product-images` (public), `royal-payment-proofs` (privé) — `202609280003:503-506`                                |
+| FasoMode   | `faso-product-images` (public), `faso-payment-proofs` (privé), `faso-chat-attachments` (privé) — `202609280005:563-567` |
 
 Leurs politiques vivent sur `storage.objects`, donc hors du schéma client : 6
 pour Royal Shop, 8 pour FasoMode, et chacune est contrainte par
@@ -385,7 +385,7 @@ puis joint le résultat à `public.tenants` sur `slug`.
 
 Les deux portent `SECURITY DEFINER` et filtrent **deux fois** : une fois dans la
 fonction de schéma, une fois sur l'identifiant renvoyé (`202609290003:211-215`,
-*« Deux filtres indépendants, donc »*). Cette redondance est délibérée et
+_« Deux filtres indépendants, donc »_). Cette redondance est délibérée et
 doit survivre à l'ajout d'une troisième branche.
 
 ### 2. `public.handle_new_user()` — l'aiguilleur d'inscription
@@ -437,8 +437,8 @@ la sonde. À corriger dans le même lot que l'ajout d'un troisième client.
 Vérifiable par recherche. Les deux schémas clients n'ont donc pas été produits
 en déplaçant des tables depuis `public` : ils ont été **générés** en SQL
 qualifié, depuis le schéma de chaque projet source. `202609280003:1-8` le dit :
-le fichier est *« Generated from the six ordered Royal Shop migrations »*, avec
-les empreintes SHA-256 des entrées, et *« No data is copied »*.
+le fichier est _« Generated from the six ordered Royal Shop migrations »_, avec
+les empreintes SHA-256 des entrées, et _« No data is copied »_.
 `202609280005:1-3` est le même procédé pour FasoMode, avec l'empreinte du
 snapshot cataloguée.
 
@@ -453,27 +453,27 @@ quand elle a été oubliée.
 
 ### La liste, dans l'ordre d'application observé
 
-| # | Ce qu'il faut faire | Où c'est fait pour Royal Shop | Où c'est fait pour FasoMode |
-|---|---|---|---|
-| 1 | Créer le schéma, fermer `public`, accorder `USAGE` | `:18`, `:540` | `:7-9` |
-| 2 | Créer les tables, les index, les types énumérés | `:41-156`, `:549` | `:11-285` |
-| 3 | Poser `enable row level security` sur chaque table | `:217-227`, `:559` | `:487-502` |
-| 4 | Écrire les politiques, table par table | 22 politiques, `:229-289` | 33 politiques |
-| 5 | Créer les buckets et les politiques `storage.objects` | `:503-538`, 6 politiques | `:563-578`, 8 politiques |
-| 6 | Donner le droit minimal à `anon` et `authenticated`, en nommant les tables | `:540-547` | `:464-466` après le `revoke` de `:424` |
-| 7 | Donner le droit complet à `service_role` seulement | `202609280004`, 5 lignes | `202609300001:594-595` |
-| 8 | Refermer les `alter default privileges` | `202609280004:6-11` | `202609300001:683-723` |
-| 9 | Ajouter la colonne `mgs_account_id` sur `orders`, `references public.mgs_profiles(id)` | `202609290003:23-25` | `202609290003:96-98` |
-| 10 | Écrire la fonction de rattachement de la commande et son déclencheur | `202609290004:100-123` | `202609290004:127-162` |
-| 11 | Écrire la fonction de lecture des commandes du compte | `202609290003:64-89` | `202609290003:179-205` |
-| 12 | Écrire la garde d'administration du schéma | `royal_shop.is_admin()` | `faso_mode.is_fasomode()`, `202609300001:116-130` |
-| 13 | Résoudre le slug du tenant, en `SECURITY DEFINER` | `royal_shop.tenant_id()` | via `public.is_tenant_admin('faso-mode')` |
-| 14 | Joindre les tables à `supabase_realtime` | `:596-629`, 9 tables | `:580-586`, 10 tables |
-| 15 | Écrire la ligne de `public.tenants` et de `public.sites` | `202609280002:65-79` | idem |
-| 16 | Brancher l'inscription : aiguilleur + ligne `tenant_memberships` | `202609290001:18-50` | idem |
-| 17 | Ajouter les branches dans `public.my_mgs_orders()` et `public.my_mgs_stores()` | `202609290003:216-273` | idem |
-| 18 | Ajouter le schéma à la sonde `/api/health` | **absent** | `app/api/health/route.ts:126` |
-| 19 | Durcir `search_path` : `set search_path = ''` et références qualifiées | `:169` et suivantes | `202609300001:97-103` |
+| #   | Ce qu'il faut faire                                                                    | Où c'est fait pour Royal Shop | Où c'est fait pour FasoMode                       |
+| --- | -------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------- |
+| 1   | Créer le schéma, fermer `public`, accorder `USAGE`                                     | `:18`, `:540`                 | `:7-9`                                            |
+| 2   | Créer les tables, les index, les types énumérés                                        | `:41-156`, `:549`             | `:11-285`                                         |
+| 3   | Poser `enable row level security` sur chaque table                                     | `:217-227`, `:559`            | `:487-502`                                        |
+| 4   | Écrire les politiques, table par table                                                 | 22 politiques, `:229-289`     | 33 politiques                                     |
+| 5   | Créer les buckets et les politiques `storage.objects`                                  | `:503-538`, 6 politiques      | `:563-578`, 8 politiques                          |
+| 6   | Donner le droit minimal à `anon` et `authenticated`, en nommant les tables             | `:540-547`                    | `:464-466` après le `revoke` de `:424`            |
+| 7   | Donner le droit complet à `service_role` seulement                                     | `202609280004`, 5 lignes      | `202609300001:594-595`                            |
+| 8   | Refermer les `alter default privileges`                                                | `202609280004:6-11`           | `202609300001:683-723`                            |
+| 9   | Ajouter la colonne `mgs_account_id` sur `orders`, `references public.mgs_profiles(id)` | `202609290003:23-25`          | `202609290003:96-98`                              |
+| 10  | Écrire la fonction de rattachement de la commande et son déclencheur                   | `202609290004:100-123`        | `202609290004:127-162`                            |
+| 11  | Écrire la fonction de lecture des commandes du compte                                  | `202609290003:64-89`          | `202609290003:179-205`                            |
+| 12  | Écrire la garde d'administration du schéma                                             | `royal_shop.is_admin()`       | `faso_mode.is_fasomode()`, `202609300001:116-130` |
+| 13  | Résoudre le slug du tenant, en `SECURITY DEFINER`                                      | `royal_shop.tenant_id()`      | via `public.is_tenant_admin('faso-mode')`         |
+| 14  | Joindre les tables à `supabase_realtime`                                               | `:596-629`, 9 tables          | `:580-586`, 10 tables                             |
+| 15  | Écrire la ligne de `public.tenants` et de `public.sites`                               | `202609280002:65-79`          | idem                                              |
+| 16  | Brancher l'inscription : aiguilleur + ligne `tenant_memberships`                       | `202609290001:18-50`          | idem                                              |
+| 17  | Ajouter les branches dans `public.my_mgs_orders()` et `public.my_mgs_stores()`         | `202609290003:216-273`        | idem                                              |
+| 18  | Ajouter le schéma à la sonde `/api/health`                                             | **absent**                    | `app/api/health/route.ts:126`                     |
+| 19  | Durcir `search_path` : `set search_path = ''` et références qualifiées                 | `:169` et suivantes           | `202609300001:97-103`                             |
 
 ### Le coût, en une phrase
 
@@ -490,8 +490,8 @@ tableau vide sans la moindre erreur.
 - **Le coût en temps et en risque n'est pas mesuré.** Aucune migration de ce
   type n'a eu lieu dans ce dépôt. Les dix-neuf lignes sont un inventaire de
   surface, pas une estimation.
-- **Aucune donnée n'a été déplacée.** `202609280003:8` est formel : *« No data is
-  copied »*. Les lignes métier — villes, quartiers, produits — sont importées
+- **Aucune donnée n'a été déplacée.** `202609280003:8` est formel : _« No data is
+  copied »_. Les lignes métier — villes, quartiers, produits — sont importées
   par un canal qui n'est pas dans ce dépôt.
 - **La bascule applicative n'est pas documentée.** Le `README.md:19` et
   `README.md:51` disent qu'elle ne doit pas être faite avant validation de

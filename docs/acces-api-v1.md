@@ -9,10 +9,10 @@ sites, et gestion des clés API `mgs_api_…` (migrations `202611160003`,
 Depuis le 2026-11-16, **toutes** les routes `/api/v1/*` s'authentifient **au
 choix** de deux façons :
 
-| Voie | En-têtes | Vérification |
-|---|---|---|
+| Voie                                 | En-têtes                                                         | Vérification                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | (a) Legacy — identifiants techniques | `x-site-key: mgs_…` + `Authorization: Bearer <secret technique>` | SHA-256 en base (`site_credentials.secret_hash`), comparaison en temps constant |
-| (b) Clé API produit | `x-api-key: mgs_api_…` | SHA-256 en base (`api_keys.key_hash`), comparaison en temps constant |
+| (b) Clé API produit                  | `x-api-key: mgs_api_…`                                           | SHA-256 en base (`api_keys.key_hash`), comparaison en temps constant            |
 
 Les deux chemins mènent **exactement aux mêmes contrôles**, dans le même
 ordre, avec le même code (`resoudreSiteAdmis` dans `lib/site-auth.ts`) :
@@ -242,22 +242,22 @@ Légende : **PROUVÉ** = vérifié par exécution (tests, commandes listées) ·
 **NON PROUVÉ** = écrit et cohérent, pas démontré ici · **BLOQUÉ** = ne peut
 pas l'être dans ce cadre.
 
-| Exigence | État | Preuve / détail |
-|---|---|---|
-| Voies (a) et (b) acceptées, mêmes contrôles | **PROUVÉ** | `lib/site-auth.ts` (`resoudreSiteAdmis` partagé) ; tests `authentifierRequete` — mêmes 429 (limite), mêmes 403 (espace suspendu), mêmes 200/401 sur les deux voies |
-| Espace résolu depuis la clé en base uniquement | **PROUVÉ** | `x-api-key` → `api_keys` (`key_hash`) → `site_id`/`tenant_id` ; jamais lu depuis la requête ; test « identité vient de la clé » (en-têtes/paramètres mensongers ignorés) |
-| Scoping site A / site B | **PROUVÉ** (tests factices) | Clé A acceptée pour A, jamais B ; `listerClesSite` ne renvoie rien de B ; routes v1 filtrent `.eq("site_id", …)` — vérification par clients factices, **pas** par une base réelle (NON PROUVÉ en intégration) |
-| Refus 401 sans fuite + journalisation | **PROUVÉ** (tests factices) | 401 identique pour inconnue/révoquée ; `cle_api_refusee` journalisée avec motif seul ; assertions : ni clé, ni préfixe, ni empreinte dans le journal |
-| Compteur d'usage réel, sans user-agent | **PROUVÉ** (tests factices) | `marquerCleApiUtilisee` → `noter_usage_cle_api` (un UPDATE atomique) ; aucune donnée de requête persistée ; lecture via `listerClesApi` |
-| Grace de rotation (défaut 24 h, configurable, bornée) | **PROUVÉ** (tests factices + SQL écrit) | `rotaterCleApi(graceHeures)` ; `evaluerCleApiUtilisable` — grâce en cours acceptée, délai écoulé refusée (`grace_expiree`) ; `MGS_API_KEY_ROTATION_GRACE_HEURES` bornée [0, 720] ; migration `202611160007` **écrite, non appliquée** |
-| Nouvelle clé rendue une seule fois | **PROUVÉ** | Seules les réponses de création la portent (`POST /api/v1/api-keys`, `/api/v1/sites/keys/rotate`, `/api/v1/admin/keys/rotate`) ; la console ne l'affiche nulle part ; test fuzz « apparaître une fois » |
-| Fuzz : aucun secret dans les réponses JSON | **PROUVÉ** (tests factices) | 5 clés générées ; listes admin/site, révocation : ni jeton ni empreinte ; la rotation ne contient la clé qu'une fois |
-| Révocation idempotente | **PROUVÉ** | Deux révocations → `200 dejaRevoquee` (lib + route admin) ; pas de 500 |
-| Écran admin : états réels, Révoquer, Rotation, compteur, 30 jours | **PROUVÉ** (statique) / **NON PROUVÉ** (E2E) | Composant livré + route `DELETE /api/admin/securite/cles-api/[id]` livrée ; tests source (états, badge « Jamais utilisée », bandeau 30 j, aucune valeur de secret rendue) ; **aucune vérification en navigateur** |
-| Alerte 30 jours, pas de suppression auto | **PROUVÉ** (tests factices) | `evaluerInactiviteCleApi` (seuil 30 j, sans fausse alerte) ; la console n'affiche que des badges/bandeaux |
-| Connexion, code confidentiel, `site_credentials`, 2FA, suspension | **PROUVÉ** (non régression) | Chemin legacy strictement préservé (mêmes messages, même ordre) ; suite de tests du dépôt ; aucune route facturation touchée |
-| Migration `202611160007` | **PROUVÉ** (écriture) / **NON PROUVÉ** (application) | Fichier idempotent écrit et relu ; `npm run migrations:verifier` à jour (constante `202611160007`) ; **jamais exécuté** |
-| Déploiement / production | **BLOQUÉ** | Aucune migration appliquée sur la branche ; activation réelle exige l'application de la migration par l'équipe d'exploitation |
+| Exigence                                                          | État                                                 | Preuve / détail                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Voies (a) et (b) acceptées, mêmes contrôles                       | **PROUVÉ**                                           | `lib/site-auth.ts` (`resoudreSiteAdmis` partagé) ; tests `authentifierRequete` — mêmes 429 (limite), mêmes 403 (espace suspendu), mêmes 200/401 sur les deux voies                                                                    |
+| Espace résolu depuis la clé en base uniquement                    | **PROUVÉ**                                           | `x-api-key` → `api_keys` (`key_hash`) → `site_id`/`tenant_id` ; jamais lu depuis la requête ; test « identité vient de la clé » (en-têtes/paramètres mensongers ignorés)                                                              |
+| Scoping site A / site B                                           | **PROUVÉ** (tests factices)                          | Clé A acceptée pour A, jamais B ; `listerClesSite` ne renvoie rien de B ; routes v1 filtrent `.eq("site_id", …)` — vérification par clients factices, **pas** par une base réelle (NON PROUVÉ en intégration)                         |
+| Refus 401 sans fuite + journalisation                             | **PROUVÉ** (tests factices)                          | 401 identique pour inconnue/révoquée ; `cle_api_refusee` journalisée avec motif seul ; assertions : ni clé, ni préfixe, ni empreinte dans le journal                                                                                  |
+| Compteur d'usage réel, sans user-agent                            | **PROUVÉ** (tests factices)                          | `marquerCleApiUtilisee` → `noter_usage_cle_api` (un UPDATE atomique) ; aucune donnée de requête persistée ; lecture via `listerClesApi`                                                                                               |
+| Grace de rotation (défaut 24 h, configurable, bornée)             | **PROUVÉ** (tests factices + SQL écrit)              | `rotaterCleApi(graceHeures)` ; `evaluerCleApiUtilisable` — grâce en cours acceptée, délai écoulé refusée (`grace_expiree`) ; `MGS_API_KEY_ROTATION_GRACE_HEURES` bornée [0, 720] ; migration `202611160007` **écrite, non appliquée** |
+| Nouvelle clé rendue une seule fois                                | **PROUVÉ**                                           | Seules les réponses de création la portent (`POST /api/v1/api-keys`, `/api/v1/sites/keys/rotate`, `/api/v1/admin/keys/rotate`) ; la console ne l'affiche nulle part ; test fuzz « apparaître une fois »                               |
+| Fuzz : aucun secret dans les réponses JSON                        | **PROUVÉ** (tests factices)                          | 5 clés générées ; listes admin/site, révocation : ni jeton ni empreinte ; la rotation ne contient la clé qu'une fois                                                                                                                  |
+| Révocation idempotente                                            | **PROUVÉ**                                           | Deux révocations → `200 dejaRevoquee` (lib + route admin) ; pas de 500                                                                                                                                                                |
+| Écran admin : états réels, Révoquer, Rotation, compteur, 30 jours | **PROUVÉ** (statique) / **NON PROUVÉ** (E2E)         | Composant livré + route `DELETE /api/admin/securite/cles-api/[id]` livrée ; tests source (états, badge « Jamais utilisée », bandeau 30 j, aucune valeur de secret rendue) ; **aucune vérification en navigateur**                     |
+| Alerte 30 jours, pas de suppression auto                          | **PROUVÉ** (tests factices)                          | `evaluerInactiviteCleApi` (seuil 30 j, sans fausse alerte) ; la console n'affiche que des badges/bandeaux                                                                                                                             |
+| Connexion, code confidentiel, `site_credentials`, 2FA, suspension | **PROUVÉ** (non régression)                          | Chemin legacy strictement préservé (mêmes messages, même ordre) ; suite de tests du dépôt ; aucune route facturation touchée                                                                                                          |
+| Migration `202611160007`                                          | **PROUVÉ** (écriture) / **NON PROUVÉ** (application) | Fichier idempotent écrit et relu ; `npm run migrations:verifier` à jour (constante `202611160007`) ; **jamais exécuté**                                                                                                               |
+| Déploiement / production                                          | **BLOQUÉ**                                           | Aucune migration appliquée sur la branche ; activation réelle exige l'application de la migration par l'équipe d'exploitation                                                                                                         |
 
 Ce qui n'est **pas** fait volontairement : refonte du dépôt legacy
 `lib/key-rotation/*` (mort, hors périmètre), suppression de

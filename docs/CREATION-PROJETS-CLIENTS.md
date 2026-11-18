@@ -9,13 +9,13 @@ necessaire.
 
 ## Secrets serveur requis
 
-| Variable | Valeur |
-|---|---|
-| `MGS_GITHUB_TOKEN` | Jeton GitHub a duree limitee, autorise a lire le depot modele et a creer des depots prives sous le proprietaire configure |
-| `MGS_GITHUB_OWNER` | Utilisateur ou organisation qui recevra les depots clients |
-| `MGS_GITHUB_TEMPLATE_REPO` | Depot modele au format `proprietaire/depot`; ce depot doit etre marque comme template |
-| `MGS_VERCEL_TOKEN` | Jeton Vercel autorise a creer les projets et variables d'environnement |
-| `MGS_VERCEL_TEAM_ID` | Identifiant de l'equipe Vercel si le compte est une equipe |
+| Variable                   | Valeur                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `MGS_GITHUB_TOKEN`         | Jeton GitHub a duree limitee, autorise a lire le depot modele et a creer des depots prives sous le proprietaire configure |
+| `MGS_GITHUB_OWNER`         | Utilisateur ou organisation qui recevra les depots clients                                                                |
+| `MGS_GITHUB_TEMPLATE_REPO` | Depot modele au format `proprietaire/depot`; ce depot doit etre marque comme template                                     |
+| `MGS_VERCEL_TOKEN`         | Jeton Vercel autorise a creer les projets et variables d'environnement                                                    |
+| `MGS_VERCEL_TEAM_ID`       | Identifiant de l'equipe Vercel si le compte est une equipe                                                                |
 
 Les variables Supabase publiques et `SUPABASE_SERVICE_ROLE_KEY` sont aussi
 requises par l'application MGS. Aucun jeton GitHub, Vercel, Management ou cle de

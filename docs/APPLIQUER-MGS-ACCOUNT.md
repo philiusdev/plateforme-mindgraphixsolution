@@ -15,15 +15,15 @@ l'état de la base doit pouvoir être rattrapé depuis Git, pas recollé à la m
 Une seule fois à configurer, dans **Settings → Secrets and variables → Actions**
 du dépôt `plateforme-mindgraphixsolution` :
 
-| Secret | Où le trouver |
-|---|---|
+| Secret                  | Où le trouver                                               |
+| ----------------------- | ----------------------------------------------------------- |
 | `SUPABASE_ACCESS_TOKEN` | supabase.com/dashboard → Account → Access Tokens → Generate |
-| `SUPABASE_DB_PASSWORD` | Project Settings → Database → mot de passe |
+| `SUPABASE_DB_PASSWORD`  | Project Settings → Database → mot de passe                  |
 
 Et une variable, dans l'onglet **Variables** :
 
-| Variable | Valeur |
-|---|---|
+| Variable               | Valeur                 |
+| ---------------------- | ---------------------- |
 | `SUPABASE_PROJECT_REF` | `cfzkeffycmwcigznmjgj` |
 
 Le workflow refuse de tourner si la cible n'est pas le projet commun attendu,
@@ -49,14 +49,14 @@ S'ils manquent, l'étape est sautée et les migrations s'appliquent quand même.
 Sur `cfzkeffycmwcigznmjgj`, le SMTP est configuré et il distribue. Une base neuve
 doit recevoir le même réglage pour que l'espace client fonctionne.
 
-| Réglage | Valeur |
-|---|---|
-| `smtp_host` | `smtp.gmail.com` |
-| `smtp_port` | `587` |
-| `smtp_user` | `philippefaizsanon@gmail.com` |
-| `smtp_admin_email` | `philippefaizsanon@gmail.com` |
-| `smtp_sender_name` | `MindGraphix Solution` |
-| mot de passe | **mot de passe d'application** Google |
+| Réglage            | Valeur                                |
+| ------------------ | ------------------------------------- |
+| `smtp_host`        | `smtp.gmail.com`                      |
+| `smtp_port`        | `587`                                 |
+| `smtp_user`        | `philippefaizsanon@gmail.com`         |
+| `smtp_admin_email` | `philippefaizsanon@gmail.com`         |
+| `smtp_sender_name` | `MindGraphix Solution`                |
+| mot de passe       | **mot de passe d'application** Google |
 
 Le mot de passe d'application va dans `SUPABASE_SMTP_PASS`, donc dans les
 secrets GitHub. Il ne se réconsulte pas depuis l'API de gestion du projet : le
@@ -78,11 +78,11 @@ projet entier, sans qu'une ligne de code ait changé.
 
 Vérifications refaites depuis cette correction :
 
-| Vérification | Résultat |
-|---|---|
-| `POST /auth/v1/signup` vers une adresse livrable | `200`, compte créé, aucune erreur |
-| `POST /auth/v1/otp` (lien magique) | `200`, aucune erreur |
-| `POST /auth/v1/recover` (réinitialisation) | `200`, aucune erreur |
+| Vérification                                                                            | Résultat                                              |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `POST /auth/v1/signup` vers une adresse livrable                                        | `200`, compte créé, aucune erreur                     |
+| `POST /auth/v1/otp` (lien magique)                                                      | `200`, aucune erreur                                  |
+| `POST /auth/v1/recover` (réinitialisation)                                              | `200`, aucune erreur                                  |
 | `POST /api/inscription` du site, sans mode développement ni `SUPABASE_SERVICE_ROLE_KEY` | `distribue = true`, aucun lien affiché, aucune erreur |
 
 Espace client **testable en développement et utilisable en production**.
