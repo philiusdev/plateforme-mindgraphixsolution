@@ -241,7 +241,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 export type Tab =
   | "home" | "sites" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
-  | "plateforme" | "development" | "guide" | "resume";
+  | "plateforme" | "development" | "guide" | "resume" | "propositions";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -266,6 +266,7 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "journal", label: "Journal", group: "Activité et journal" },
   { id: "security", label: "Accès API", group: "Paramètres et accès" },
   { id: "registre", label: "Accès plateforme", group: "Paramètres et accès" },
+  { id: "propositions", label: "Propositions", group: "Paramètres et accès" },
   { id: "guide", label: "Guide", group: "Aide" },
 ];
 
@@ -296,6 +297,9 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
   journal: "audit.view",
   security: "security.view",
   registre: "platform_admins.manage",
+  // Tout administrateur du registre peut remonter une proposition : sa garde
+  // est celle de la console elle-meme, pas une permission de gestion.
+  propositions: "dashboard.view",
   plateforme: "platform_admins.manage",
 };
 
@@ -331,6 +335,9 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   // un panneau qui ne s'en sert pas.
   journal: [],
   registre: [],
+  // `propositions` n'a AUCUNE section : il se lit sur sa propre route
+  // (`/api/admin/propositions`), comme le journal et le registre.
+  propositions: [],
   security: [],
   client_activity: [],
   plateforme: [],

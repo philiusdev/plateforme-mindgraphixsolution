@@ -131,6 +131,10 @@ const PanneauAdmins = dynamic(
   () => import("./admin/registre-admins").then((module) => module.PanneauAdmins),
   { ssr: false, loading: chargementPanneau },
 );
+const PanneauPropositions = dynamic(
+  () => import("./admin/panneau-propositions").then((module) => module.PanneauPropositions),
+  { ssr: false, loading: chargementPanneau },
+);
 const PanneauAnnonces = dynamic(
   () => import("./admin/panneau-annonces").then((module) => module.PanneauAnnonces),
   { ssr: false, loading: chargementPanneau },
@@ -2532,6 +2536,16 @@ export function AdminDashboard() {
       {onglet === "registre" && (
         <PanneauOnglet id="registre" occupe={false}>
           <OngletsPlateforme />
+        </PanneauOnglet>
+      )}
+
+      {/*
+        Lu sur sa propre route, comme le registre et le journal : la relecture
+        ne demande aucune section a `/api/admin`.
+      */}
+      {onglet === "propositions" && (
+        <PanneauOnglet id="propositions" occupe={false}>
+          <PanneauPropositions />
         </PanneauOnglet>
       )}
 
