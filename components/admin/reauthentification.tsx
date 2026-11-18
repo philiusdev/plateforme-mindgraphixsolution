@@ -193,6 +193,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   const resolveur = useRef<ResolveurPhrase | null>(null);
   const dialogueRef = useRef<HTMLDivElement>(null);
   const champPrincipal = useRef<HTMLInputElement>(null);
+  const champCodeActuel = useRef<HTMLInputElement>(null);
 
   const fermer = useCallback((resultat: ResultatPhrase) => {
     setMode(null);
@@ -234,7 +235,9 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   }, []);
 
   useEffect(() => {
-    if (mode) champPrincipal.current?.focus();
+    if (!mode) return;
+    const cible = mode === "modifier" ? champCodeActuel.current : champPrincipal.current;
+    cible?.focus();
   }, [mode]);
 
   useEffect(() => {
@@ -242,7 +245,11 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
     const dialogue = dialogueRef.current;
     if (!dialogue) return;
     const elements = elementsFocusables(dialogue);
-    (champPrincipal.current ?? elements[0] ?? dialogue).focus();
+    // En modification, le parcours commence par l’étape 1 : le code actuel.
+    const cible = mode === "modifier"
+      ? (champCodeActuel.current ?? champPrincipal.current ?? elements[0] ?? dialogue)
+      : (champPrincipal.current ?? elements[0] ?? dialogue);
+    cible.focus();
     const surTabulation = (evenement: KeyboardEvent) => piegerTabulation(dialogue, evenement);
     document.addEventListener("keydown", surTabulation);
     return () => document.removeEventListener("keydown", surTabulation);
@@ -265,6 +272,14 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
   const modifier = mode === "modifier";
   const creer = mode === "creer" || modifier;
   const phraseNormalisee = phrase.normalize("NFKC").trim();
+  const ancienneValide = /^[\x21-\x7e]{8}$/.test(anciennePhrase);
+  const nouveauValide = /^[\x21-\x7e]{8}$/.test(phraseNormalisee);
+  const confirmationCorrespond = nouveauValide && phrase === confirmation;
+  const peutSoumettre = mode === "saisir"
+    ? phrase.length === 8
+    : modifier
+      ? ancienneValide && confirmationCorrespond
+      : true;
 
   return createPortal(
     <div
@@ -289,11 +304,13 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             fermer(phrase);
             return;
           }
-          if (modifier && !anciennePhrase) {
-            setErreur("Saisissez votre code actuel de 8 caractères.");
+          if (modifier && !ancienneValide) {
+            setErreur(anciennePhrase.length === 0
+              ? "Saisissez votre code actuel de 8 caractères."
+              : "Le code actuel doit contenir exactement 8 caractères sans espace.");
             return;
           }
-          if (!/^[\x21-\x7e]{8}$/.test(phraseNormalisee)) {
+          if (!nouveauValide) {
             setErreur("Le code doit contenir exactement 8 caractères sans espace.");
             return;
           }
@@ -331,13 +348,30 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
         )}
         {mode !== "saisir" && <p className={styles.texte}>
           {modifier
-            ? "Choisissez un nouveau code de 8 caractères : mélangez lettres, chiffres et symboles pour le rendre plus difficile à deviner."
+            ? "Renseignez d’abord votre code actuel, puis votre nouveau code de 8 caractères, et confirmez-le. Mélangez lettres, chiffres et symboles pour le rendre plus difficile à deviner."
             : mode === "creer"
               ? ownerAccount
                 ? "Ce code personnel de 8 caractères protège les actions sensibles de votre compte. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
                 : "Ce code personnel de 8 caractères protège les actions sensibles. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
               : "Saisissez votre code personnel de 8 caractères pour confirmer les actions courantes."}
         </p>}
+        {modifier && (
+          <>
+            <CodeSegmente
+              legende="Code actuel"
+              label="Code actuel de huit caractères"
+              valeur={anciennePhrase}
+              onChange={setAnciennePhrase}
+              autoComplete="off"
+              masque={!codeVisible}
+              aideId="code-actuel-hint"
+              inputRef={champCodeActuel}
+            />
+            <p className={styles.terminalAide} id="code-actuel-hint">
+              Le code utilisé aujourd’hui — il autorise la modification
+            </p>
+          </>
+        )}
         <div className={`${styles.ecranSecurite}${mode === "saisir" ? " auth-login-terminal" : ""}`}>
           <div className={styles.ecranEntete}>
             <span className={styles.terminalTitre}>
@@ -358,15 +392,18 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             valeur={phrase}
             onChange={setPhrase}
             label="Saisissez votre code personnel dans les huit cases du terminal"
-            aideId={creer ? "phrase-securite-hint" : "phrase-securite-hint"}
+            legende={modifier ? "Nouveau code" : undefined}
+            aideId="phrase-securite-hint"
             autoComplete="off"
             inputRef={champPrincipal}
             masque={mode === "saisir" || !codeVisible}
           />
           {mode !== "saisir" && <p className={styles.terminalAide} id="phrase-securite-hint">
-            {creer
-              ? "Cliquez dans les cases et composez votre code, puis confirmez-le"
-              : "Cliquez dans les cases ci-dessus et tapez votre code"}
+            {modifier
+              ? "Le nouveau code à utiliser pour les actions sensibles"
+              : creer
+                ? "Cliquez dans les cases et composez votre code, puis confirmez-le"
+                : "Cliquez dans les cases ci-dessus et tapez votre code"}
           </p>}
           <div className={styles.ecranPied} aria-live="polite">
             <span className={styles.indicateurSecurite} />
@@ -375,25 +412,25 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
               : phrase.length === 8 ? "CLÉ PRÊTE · VÉRIFICATION REQUISE" : "EN ATTENTE DE VOTRE CODE"}</span>
           </div>
         </div>
-        {modifier && (
-          <CodeSegmente
-            legende="Code actuel (8 caractères)"
-            label="Code actuel de huit caractères"
-            valeur={anciennePhrase}
-            onChange={setAnciennePhrase}
-            autoComplete="off"
-            masque={!codeVisible}
-          />
-        )}
         {creer && (
-          <CodeSegmente
-            legende="Confirmer le code (8 caractères)"
-            label="Confirmation du code personnel"
-            valeur={confirmation}
-            onChange={setConfirmation}
-            autoComplete="off"
-            masque={!codeVisible}
-          />
+          <>
+            <CodeSegmente
+              legende={modifier ? "Confirmer le nouveau code" : "Confirmer le code (8 caractères)"}
+              label={modifier ? "Confirmation du nouveau code de huit caractères" : "Confirmation du code personnel"}
+              valeur={confirmation}
+              onChange={setConfirmation}
+              autoComplete="off"
+              masque={!codeVisible}
+              aideId={modifier ? "phrase-confirmation-hint" : undefined}
+            />
+            {modifier && (
+              <p className={styles.terminalAide} id="phrase-confirmation-hint" aria-live="polite">
+                {confirmation.length > 0 && confirmation !== phrase
+                  ? "Les deux codes ne correspondent pas"
+                  : "Retapez le nouveau code à l’identique"}
+              </p>
+            )}
+          </>
         )}
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         {mode === "saisir" && (
@@ -408,9 +445,9 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           <button
             type="submit"
             className={mode === "saisir" ? "auth-login-submit" : styles.boutonAutoriser}
-            disabled={mode === "saisir" && phrase.length !== 8}>
+            disabled={!peutSoumettre}>
             {modifier
-              ? "Enregistrer"
+              ? "Modifier"
               : mode === "creer"
                 ? "Enregistrer mon code"
                 : "Continuer"}
