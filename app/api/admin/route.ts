@@ -331,8 +331,8 @@ const pagination = z.object({
  *
  * La parade ici n'est pas un echappement, c'est un ENSEMBLE FERMÉ : ces listes
  * portent toutes les colonnes que l'ecran sait trier. La valeur sortie du
- * schema est de type `TriSites`, donc `.order(filtres.tri)` ne peut rien
- * transmettre d'autre — le compilateur le garantit, pas une condition
+ * schema est de type union des colonnes liste, donc `.order(filtres.tri)` ne
+ * peut rien transmettre d'autre — le compilateur le garantit, pas une condition
  * `if`.
  *
  * Ce qui n'est pas dans la liste doit donc etre traite comme une erreur de
@@ -350,9 +350,6 @@ const pagination = z.object({
  */
 const TRIS_SITES = ["name", "last_seen_at", "reachable", "created_at"] as const;
 const TRIS_TENANTS = ["name", "status", "created_at"] as const;
-type TriSites = (typeof TRIS_SITES)[number];
-type TriTenants = (typeof TRIS_TENANTS)[number];
-
 /** Sens de tri. Un sens inconnu est refuse, pas lu comme `asc`. */
 const triSite = z.enum(TRIS_SITES, { error: "Tri des sites inconnu." });
 const triTenant = z.enum(TRIS_TENANTS, { error: "Tri des espaces inconnu." });

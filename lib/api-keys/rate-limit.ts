@@ -42,7 +42,7 @@ export async function checkApiKeyRateLimit(
  * Enregistre un appel effectué avec une clé API.
  */
 export async function recordApiKeyCall(
-  supabase: SupabaseClient,
+  _supabase: SupabaseClient,
   apiKeyId: string
 ): Promise<void> {
   // Enregistrement en base à implémenter : aucun effet de bord tant qu'il n'existe pas.

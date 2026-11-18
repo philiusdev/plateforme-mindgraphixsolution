@@ -91,7 +91,7 @@ export function ProvisionnerSite({
   modeInitial = "nouveau",
   onFermer,
   onProvisioned,
-  confirmer,
+  confirmer: _confirmer,
 }: Props) {
   const [ouvertLocal, setOuvertLocal] = useState(ouvert);
   const formulaireOuvert = onFermer ? ouvert : ouvertLocal;
@@ -502,11 +502,6 @@ export function ProvisionnerSite({
     if (!identifiantClientPersonnalise) setSlug(slugifierSite(suggestion));
     setError(null);
     setSuggestionsNom([]);
-  }
-
-  function regenererIdentifiantClient() {
-    setIdentifiantClientPersonnalise(false);
-    setSlug(slugifierSite(name));
   }
 
   function fermer() {

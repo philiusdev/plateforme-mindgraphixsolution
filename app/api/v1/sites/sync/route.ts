@@ -147,7 +147,7 @@ async function lireOffresDepuis(supabase: any, tenantId: string, depuis: Date | 
   return { etag, donnees: data ?? [] };
 }
 
-async function lireAbonnementDepuis(supabase: any, tenantId: string, depuis: Date | null) {
+async function lireAbonnementDepuis(supabase: any, tenantId: string, _depuis: Date | null) {
   const { data, error } = await supabase
     .from("agency_subscriptions")
     .select(COLONNES_ABONNEMENT)

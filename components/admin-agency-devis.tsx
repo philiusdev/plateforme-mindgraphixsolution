@@ -143,7 +143,7 @@ export function AdminAgencyDevis() {
   const [chargement, setChargement] = useState(true);
   const [erreurLecture, setErreurLecture] = useState<string | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
-  const { messages, ajouter, retirer } = useFileMessages();
+  const { messages, retirer } = useFileMessages();
   const sequence = useRef(0);
   const annulation = useRef<AbortController | null>(null);
   const pageLue = useRef(1);
