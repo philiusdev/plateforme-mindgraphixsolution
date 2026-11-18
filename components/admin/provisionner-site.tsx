@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { actualiserAdresseVercelPourNom } from "@/lib/site-provision-policy";
 
-import { Bouton, ChargementConsole, EtatVide, Spinner } from "@/components/ui";
+import { ChargementConsole, EtatVide, Spinner } from "@/components/ui";
 import { fetchAvecReauthentification } from "./reauthentification";
 import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
@@ -59,6 +59,7 @@ type DepotGitHubDisponible = {
   site_associe: boolean;
 };
 type AnalyseDepotCheck = { libelle: string; ok: boolean; detail: string | null };
+type AnalyseDepotTypeSite = { valeur: TypeSite | null; raison: string | null };
 type AnalyseDepotRapport = {
   checks: AnalyseDepotCheck[];
   administrateur: { emails: string[]; source: string | null };
@@ -67,6 +68,7 @@ type AnalyseDepotRapport = {
     projet: { id: string; nom: string; url: string | null } | null;
     raison: string | null;
   };
+  typeSite: AnalyseDepotTypeSite;
 };
 
 type Props = {
@@ -120,7 +122,8 @@ function chaineOuNull(valeur: unknown): string | null {
  *
  * Le contrat JSON est ecrase ici : la branche n'est pas encore fusionnee,
  * donc une reponse inattendue doit produire une erreur sobre plutot qu'un
- * panneau qui affiche n'importe quoi.
+ * panneau qui affiche n'importe quoi. `type_site` est additif : son absence
+ * degrade en valeur null sans invalider le rapport.
  */
 function validerAnalyseDepot(data: unknown): AnalyseDepotRapport | null {
   if (!estObjet(data) || !Array.isArray(data.checks)) return null;
@@ -141,6 +144,19 @@ function validerAnalyseDepot(data: unknown): AnalyseDepotRapport | null {
     )
     : [];
   const source = chaineOuNull(administrateurBrut?.source);
+  // type_site est additif : une reponse sans ce champ (deploiement anterieur)
+  // degrade en valeur null sans faire echouer le rapport.
+  const typeSiteBrut = estObjet(data.type_site) ? data.type_site : null;
+  const valeurTypeSiteBrute = typeSiteBrut?.valeur;
+  const typeSite: AnalyseDepotTypeSite = {
+    valeur: valeurTypeSiteBrute === "boutique"
+      || valeurTypeSiteBrute === "vitrine"
+      || valeurTypeSiteBrute === "application"
+      || valeurTypeSiteBrute === "custom"
+      ? valeurTypeSiteBrute
+      : null,
+    raison: chaineOuNull(typeSiteBrut?.raison),
+  };
   const vercelBrut = estObjet(data.vercel) ? data.vercel : null;
   const statut = vercelBrut?.statut;
   if (statut !== "lie" && statut !== "absent" && statut !== "non_verifie") return null;
@@ -152,6 +168,7 @@ function validerAnalyseDepot(data: unknown): AnalyseDepotRapport | null {
     checks,
     administrateur: { emails, source },
     vercel: { statut, projet, raison: chaineOuNull(vercelBrut?.raison) },
+    typeSite,
   };
 }
 
@@ -661,8 +678,8 @@ export function ProvisionnerSite({
     setSuggestionsNom([]);
   }
 
-  async function analyserDepot() {
-    const depot = depotGithubExistant.trim();
+  async function analyserDepot(depotForce?: string) {
+    const depot = (depotForce ?? depotGithubExistant).trim();
     if (!depot || analyseEnCours) return;
     const requete = ++analyseRequeteRef.current;
     setAnalyseEnCours(true);
@@ -687,6 +704,12 @@ export function ProvisionnerSite({
         throw new Error("La réponse de l’analyse du dépôt est invalide.");
       }
       setAnalyseDepot(rapport);
+      // Le type detecte pre-remplit la selection ; sans detection claire
+      // (valeur null), la selection reste inchangee.
+      if (rapport.typeSite.valeur) {
+        setSiteType(rapport.typeSite.valeur);
+        if (rapport.typeSite.valeur === "application") setDeployerSurVercel(false);
+      }
       const premierEmail = rapport.administrateur.emails[0];
       if (premierEmail) {
         setUtiliserAdminDetecte(true);
@@ -1318,6 +1341,7 @@ export function ProvisionnerSite({
                                   onClick={() => {
                                     setDepotGithubExistant(depot.full_name);
                                     reinitialiserAnalyse();
+                                    void analyserDepot(depot.full_name);
                                   }}>
                                   <span className={styles.optionDepotTexte}>
                                     <strong>{depot.full_name}</strong>
@@ -1357,7 +1381,7 @@ export function ProvisionnerSite({
                 <section className={styles.section}>
                   <div className={styles.sectionTete}>
                     <h3>Analyse du dépôt</h3>
-                    <p>Vérifiez les accès et la configuration avant de créer le client. Le bouton apparaît après la sélection d’un dépôt.</p>
+                    <p>Vérifiez les accès et la configuration avant de créer le client. L’analyse se lance automatiquement dès la sélection d’un dépôt.</p>
                   </div>
                   {!depotGithubExistant ? (
                     <EtatVide
@@ -1366,16 +1390,6 @@ export function ProvisionnerSite({
                     />
                   ) : (
                     <div className={styles.analyse}>
-                      <div className={styles.analyseActions}>
-                        <Bouton
-                          type="button"
-                          variante="secondary"
-                          chargement={analyseEnCours}
-                          disabled={analyseEnCours}
-                          onClick={() => void analyserDepot()}>
-                          Analyser le dépôt
-                        </Bouton>
-                      </div>
                       {analyseEnCours && (
                         <ChargementConsole
                           variante="ligne"
@@ -1393,6 +1407,14 @@ export function ProvisionnerSite({
                       )}
                       {analyseDepot && !analyseEnCours && (
                         <>
+                          {analyseDepot.typeSite.valeur && (
+                            <p className={styles.aide} role="status">
+                              Type de site détecté :{" "}
+                              {TYPES_INFOS.find((item) => item.id === analyseDepot.typeSite.valeur)?.label ?? analyseDepot.typeSite.valeur}
+                              {analyseDepot.typeSite.raison ? ` — ${analyseDepot.typeSite.raison}` : ""}.
+                              {" "}Sélection modifiable ci-dessous.
+                            </p>
+                          )}
                           {analyseDepot.checks.length > 0 ? (
                             <ul className={styles.analyseChecks} aria-label="Résultats de l’analyse du dépôt">
                               {analyseDepot.checks.map((check, index) => (

@@ -10,18 +10,21 @@
 
 C'est l'outil du parcours **« Nouveau client depuis un dépôt »** de la console
 d'administration (mode `depot_existant` du formulaire `components/admin/provisionner-site.tsx`,
-visible dans l'onglet développement). Quand l'opérateur désigne un dépôt GitHub déjà
+visible dans l'onglet développement). Dès que l'opérateur désigne un dépôt GitHub déjà
 accessible (typiquement un dépôt appartenant à un compte GitHub connecté par le client),
-le clic sur **« Analyser le dépôt »** appelle la route ci-dessous : elle renvoie un
+la route ci-dessous est appelée automatiquement : elle renvoie un
 « peigne » — une suite de contrôles factuels sur le dépôt, les comptes de semence qu'il
 déclare et sa liaison éventuelle à un projet Vercel — afin de décider sur des preuves,
-pas sur des suppositions, si le dépôt est un bon candidat au rattachement.
+pas sur des suppositions, si le dépôt est un bon candidat au rattachement. En cas
+d'échec, un « Réessayer » discret laisse l'opérateur relancer l'appel ; le type de site
+probable (`type_site`, heuristique documentée en §3) pré-remplit la sélection du type.
 
-À la livraison de ce document (commit `ec94748`), aucun composant client n'appelle
-encore cette route (vérification : `grep -rn "github/analyser"` ne ramène aucune
-référence hors les chemins cités ici ; la route n'est consommée ni par
-`components/` ni par `app/`). La fiche décrit donc la route elle-même ; le câblage
-du bouton suit le même contrat.
+Mise à jour (auto-analyse, branche `feat/wizard-auto-analyse`) : le mode `depot_existant`
+du wizard appelle la route **automatiquement à la sélection d'un dépôt**
+(`void analyserDepot(depot.full_name)` dans le gestionnaire de clic de la liste) et
+pré-remplit le type de site quand `type_site.valeur` est connu ; en cas d'échec, un
+« Réessayer » discret (text-button) relance l'appel. La fiche décrit toujours la route
+elle-même ; le bouton « Analyser le dépôt » a disparu.
 
 Ce que le peigne **n'est pas** : ni une revue de code, ni un audit de sécurité du dépôt,
 ni une preuve que le dépôt déployera correctement. C'est un instantané factuel,
@@ -76,7 +79,8 @@ GET /api/admin/development/providers/github/analyser?repository=owner/repo[&comp
     "statut": "lie",
     "projet": { "id": "prj_…", "nom": "site-client", "url": "https://site-client.vercel.app" },
     "raison": null
-  }
+  },
+  "type_site": { "valeur": "boutique", "raison": "détecté stripe dans package.json" }
 }
 ```
 
@@ -92,6 +96,28 @@ GET /api/admin/development/providers/github/analyser?repository=owner/repo[&comp
 | `vercel.statut` | `"lie" \| "absent" \| "non_verifie"` | Voir §6. |
 | `vercel.projet` | object \| null | Renseigné seulement si `statut: "lie"` ; `url` = alias de production si connu, sinon `null`. |
 | `vercel.raison` | string \| null | `null` si `lie` ; explication sinon. |
+| `type_site.valeur` | `"boutique" \| "vitrine" \| "custom" \| "application" \| null` | Heuristique documentée ci-dessous ; `null` quand rien n'est clair (le frontend ne pré-remplit pas). |
+| `type_site.raison` | string \| null | Fait source de la détection (`détecté expo dans package.json`…), ou raison du `null`. |
+
+### `type_site` — heuristique (fonction pure `lib/depot-analyse-type.ts`)
+
+La détection lit uniquement l'arbre déjà récupéré et le `package.json` le plus
+proche de la racine (un seul fichier supplémentaire) ; rien n'est inventé :
+
+1. **application** — `expo` ou `react-native` dans `dependencies`/`devDependencies`/
+   `peerDependencies`/`optionalDependencies`, ou `expo`/`react-native` en mot entier
+   dans `scripts` ;
+2. **boutique** — un dépôt `shopify`/`stripe`/`woocommerce` (sous-chaîne, p. ex.
+   `@stripe/stripe-js`), un de ces mots en mot entier dans `scripts`, ou un chemin
+   de l'arbre contenant `shopify`, `stripe` ou `woocommerce` (tri déterministe) ;
+3. **next** sans `expo` dans les scripts — **vitrine**, ou **custom** si `prisma`
+   ou `@prisma/client` est présent (plateforme sur mesure) ;
+4. sinon — **custom** si `package.json` est lisible ; **null** sinon (absent,
+   JSON invalide, ou arbre indisponible).
+
+Précédence : application > boutique > next > custom/null. Un dépôt avec `expo` **et**
+`stripe` est donc classé « application ». C'est une aide au pré-remplissage —
+jamais une preuve : le type enregistré reste modifiable par l'opérateur.
 
 ## 4. Les 7 contrôles (« checks »), dans l'ordre émis
 
@@ -210,8 +236,10 @@ total de l'analyse de contenu, la réponse 200 avec des checks dégradés est le
   dépendances d'exécution seulement — la CI commente que les devDependencies suivent ce
   profil) ; `node --experimental-strip-types --test "tests/*.test.mjs" …` — **cette
   suite inclut `tests/depot-analyse.test.mjs`**, qui couvre la logique pure de
-  `lib/depot-analyse.ts` (candidats, placeholders, liaison Vercel, checks, seuil 400 j).
-  La route elle-même n'est pas testée unitairement (elle parle réseau).
+  `lib/depot-analyse.ts` (candidats, placeholders, liaison Vercel, checks, seuil 400 j),
+  et `tests/depot-analyse-type.test.mjs`, qui couvre la détection `type_site`
+  (`lib/depot-analyse-type.ts`). La route elle-même n'est pas testée unitairement
+  (elle parle réseau).
 - **Avant toute modification d'heuristique** (extraction d'emails, choix des candidats,
   liaison Vercel, seuil, regex README…) : lire la route **et** la lib **et** le test —
   le test fait foi de l'intention ; les changements doivent le faire passer ou le
@@ -299,6 +327,7 @@ C'est volontaire : la fiche est transmise à l'opérateur avec ce qui est connu,
 | Placeholders email | `lib/depot-analyse.ts:107-130` — `DOMAINES_REMPLACEMENT`, `PREFIXES_REMPLACEMENT`, `MARQUEURS_REMPLACEMENT` |
 | Liaison Vercel par nom | `lib/depot-analyse.ts:164-179` — `trouverProjetVercelPeigne` |
 | Construction des checks | `lib/depot-analyse.ts:231-309` — `construirePeigne` |
+| Détection `type_site` | `lib/depot-analyse-type.ts` — `detecterTypeSite`, `cheminPackageJsonPrioritaire` ; câblage route : lecture du package.json le plus proche de la racine, réponse `type_site` |
 | Limites réseau route | `app/api/admin/development/providers/github/analyser/route.ts:20-26` — `LIMITE_REPONSE` (1 Mo), `LIMITE_ARBRE` (4 Mo), `DELAI_REQUETE_MS` (8 s), `MAX_PAGES_VERCEL` (5 × 100), `MAX_URLS` (50) |
 | Troncature arbre | `…/route.ts:143` — `.slice(0, 100_000)` |
 | Gardes (permissions) | `requirePlatformPermission` (`lib/platform-admin-auth.ts`), `roleAutorisePermission` (`lib/permissions-administration.ts`) |
@@ -308,8 +337,9 @@ C'est volontaire : la fiche est transmise à l'opérateur avec ce qui est connu,
 
 ## 14. Vérification rapide (checklist auditeur)
 
-1. `grep -rn "github/analyser" --exclude-dir=node_modules .` → uniquement les chemins de
-   cette fiche ; aucun appel client (`components/`, `app/`) à ce stade.
+1. `grep -rn "github/analyser" --exclude-dir=node_modules .` → les chemins de cette
+   fiche et l'appel client du wizard (`components/admin/provisionner-site.tsx`,
+   déclenché automatiquement à la sélection d'un dépôt) ; aucun autre appel.
 2. `sed -n '295,330p' …/route.ts` → ordre des gardes : `development.view` → `github.view`
    → zod → `verifierLimiteFournisseur("provider_repository")` → jeton GitHub.
 3. `node --experimental-strip-types --test tests/depot-analyse.test.mjs` → 14 tests verts.
