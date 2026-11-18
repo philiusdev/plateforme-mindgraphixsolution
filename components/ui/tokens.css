@@ -126,6 +126,12 @@
   background: var(--ui-overlay);
 }
 
+.ui-drawer-overlay[data-presentation="centre"] {
+  align-items: center;
+  justify-content: center;
+  padding: var(--ui-space-4);
+}
+
 .ui-drawer {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -134,6 +140,26 @@
   overflow: auto;
   background: var(--surface);
   box-shadow: var(--ombre-forte);
+}
+
+/* Mode centre : la conversation s'ouvre en grande surface assise,
+   large et lisible, au lieu d'un tiroir colle au bord. */
+.ui-drawer[data-presentation="centre"] {
+  width: min(100%, 860px);
+  max-height: min(92vh, 900px);
+  height: auto;
+  min-height: 380px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon-lg, 12px);
+}
+
+@media (max-width: 760px) {
+  .ui-drawer[data-presentation="centre"] {
+    max-height: 100dvh;
+    min-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
 }
 
 .ui-drawer[data-size="wide"] {
