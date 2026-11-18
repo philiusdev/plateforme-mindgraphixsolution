@@ -5,8 +5,9 @@ name: Base de données MGS
 #
 # Pourquoi un workflow plutôt que du SQL copié-collé à la main : les migrations
 # sont des fichiers versionnés, donc l'état de la base doit pouvoir être
-# rattrapé depuis Git. Aucune écriture distante ne part sur un simple push :
-# chaque opération de production demande une confirmation explicite.
+# rattrapé depuis Git. Un push sur master qui ajoute (ou renomme) une migration
+# les applique automatiquement ; toute autre écriture de production demande
+# toujours une confirmation explicite.
 #
 # À configurer une fois, dans Settings > Secrets and variables > Actions :
 #   SUPABASE_ACCESS_TOKEN  — token personnel, créé sur supabase.com/dashboard/account/tokens
@@ -23,6 +24,11 @@ name: Base de données MGS
 # est simplement sautée.
 
 on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'supabase/migrations/*.sql'
   workflow_dispatch:
     inputs:
       appliquer_migrations_production:
@@ -46,9 +52,57 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  detecter:
+    name: Détecter les nouvelles migrations
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      migrations_nouvelle: ${{ steps.detecter.outputs.migrations_nouvelle }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Lister les migrations ajoutées ou renommées
+        id: detecter
+        run: |
+          set -euo pipefail
+
+          # Le push contient une NOUVELLE migration si un fichier au nom
+          # `<timestamp sur 12 chiffres>_<description>.sql` apparait dans le
+          # dernier commit : `A` pour une migration ajoutée, `R` pour une
+          # migration renommée (par exemple renumérotée), que Supabase CLI
+          # traiterait comme une nouvelle version. Une simple modification
+          # (réécriture) d'une migration déjà livrée ne declenche pas ce
+          # filtre, donc n'est pas reappliquée.
+          nouvelles=$(git diff --name-only --diff-filter=AR HEAD^ HEAD -- 'supabase/migrations/*.sql' \
+            | grep -E '^supabase/migrations/[0-9]{12}_.*\.sql$' \
+            | sort || true)
+
+          if [ -n "$nouvelles" ]; then
+            echo "migrations_nouvelle=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Nouvelles migrations détectées"
+              echo '```'
+              printf '%s\n' "$nouvelles"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "migrations_nouvelle=false" >> "$GITHUB_OUTPUT"
+            echo "### Aucune nouvelle migration dans ce push" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   migrations:
     name: Appliquer les migrations
-    if: inputs.appliquer_migrations_production == true
+    needs: detecter
+    if: >-
+      ${{
+        inputs.appliquer_migrations_production == true ||
+        (github.event_name == 'push' && needs.detecter.outputs.migrations_nouvelle == 'true')
+      }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
