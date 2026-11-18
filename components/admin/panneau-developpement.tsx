@@ -40,6 +40,14 @@ import {
 } from "./integrations";
 import styles from "./panneau-developpement.module.css";
 
+const LIBELLE_EVENEMENT_VERCEL: Record<string, string> = {
+  "deployment.created": "Déploiement créé",
+  "deployment.ready": "Déploiement prêt",
+  "deployment.succeeded": "Déploiement réussi",
+  "deployment.error": "Déploiement en erreur",
+  "deployment.canceled": "Déploiement annulé",
+};
+
 const TAILLE_PAGE = 10;
 const TAILLES_PAGE = [10, 20, 30];
 
@@ -1264,7 +1272,7 @@ export function PanneauDeveloppement({
                       <ul className={styles.detailListe}>
                         {detailRow.integration.vercel.history.map((evenement) => (
                           <li key={evenement.event_id}>
-                            <strong>{evenement.event_type}</strong>
+                            <strong>{LIBELLE_EVENEMENT_VERCEL[evenement.event_type] ?? evenement.event_type}</strong>
                             <small>
                               {statutLisible(evenement.status)} · {libelleCible(evenement.target)} · {displayDate(evenement.created_at)}
                             </small>

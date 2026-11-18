@@ -8,6 +8,19 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { siteEstProtege } from "@/lib/site-critical";
 
+const LIBELLE_ETAT_SUPPRESSION: Record<string, string> = {
+  en_attente: "en attente",
+  en_cours: "en cours",
+  termine: "terminee",
+  ignore: "ignoree",
+  echec: "echec",
+};
+
+/** Codes d'etat de l'etape en FR, sans changer les libelles serveur. */
+function libelleEtatSuppression(statut: string | null | undefined): string {
+  return (statut && LIBELLE_ETAT_SUPPRESSION[statut]) ?? statut ?? "";
+}
+
 export const maxDuration = 300;
 
 const schema = z.object({
@@ -595,7 +608,9 @@ async function supprimerDeploiementVercel(
 
 function reponseErreur(message: string, status: number, etapes?: EtapeSuppression[]) {
   const progression = etapes?.length
-    ? ` Progression : ${etapes.map((etape) => `${etape.libelle} — ${etape.detail ?? etape.statut}`).join(" · ")}.`
+    ? ` Progression : ${etapes
+        .map((etape) => `${etape.libelle} — ${etape.detail ?? libelleEtatSuppression(etape.statut)}`)
+        .join(" · ")}.`
     : "";
   return NextResponse.json({ error: `${message}${progression}`, etapes }, {
     status,

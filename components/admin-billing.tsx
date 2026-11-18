@@ -1,5 +1,6 @@
 "use client";
 
+import { LIBELLES_TYPE_SITE } from "./admin/type-site";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -1138,7 +1139,7 @@ export function AdminBillingPanel({
             <option value="">—</option>
             {offres.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} — {montant(p.price_cents, p.currency)} ({p.compatible_site_types?.join(", ") ?? "tous les types"})
+                {p.name} — {montant(p.price_cents, p.currency)} ({p.compatible_site_types?.map((t) => LIBELLES_TYPE_SITE[t] ?? t).join(", ") ?? "tous les types"})
               </option>
             ))}
           </select>

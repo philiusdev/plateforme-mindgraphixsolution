@@ -296,7 +296,7 @@ function humaniser(cle: string): string {
     .replace(/^./, (lettre) => lettre.toUpperCase());
 }
 
-function libelleAction(action: string): string {
+export function libelleAction(action: string): string {
   return LIBELLES_ACTION[action] ?? humaniser(action);
 }
 

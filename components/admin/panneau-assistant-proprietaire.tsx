@@ -13,6 +13,7 @@ import {
   type NomIcone,
 } from "./console-ui";
 import { compter, Horodatage, nombre } from "./affichage";
+import { libelleAction } from "../admin-journal";
 
 /**
  * Assistant personnel du compte propriétaire.
@@ -432,7 +433,7 @@ export function PanneauAssistantProprietaire() {
               {actions.map((entree, index) => (
                 <li key={`${entree.quand}-${index}`} className={styles.action}>
                   <Horodatage valeur={entree.quand} />
-                  <span className={styles.actionTexte}>{entree.action}</span>
+                  <span className={styles.actionTexte}>{libelleAction(entree.action)}</span>
                 </li>
               ))}
             </ul>

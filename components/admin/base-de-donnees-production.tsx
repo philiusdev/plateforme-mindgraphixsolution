@@ -41,10 +41,17 @@ const FORMAT_DATE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", time
 function libelleRun(run: RunWorkflow): string {
   const quand = run.cree_le ? FORMAT_DATE.format(new Date(run.cree_le)) : `#${run.id}`;
   const geste = `${quand} · ${run.declenche_par ?? "système"}`;
+  const CONCLUSIONS: Record<string, string> = {
+    success: "réussi", failure: "échoué", cancelled: "annulé", timed_out: "délai dépassé",
+    action_required: "action requise", startup_failure: "échec au démarrage", blocked: "bloqué",
+  };
+  const STATUTS: Record<string, string> = {
+    completed: "terminé", in_progress: "en cours", queued: "en file", waiting: "en attente",
+    pending: "en attente", requested: "demandé",
+  };
   const etat = run.statut === "completed"
-    ? run.conclusion === "success" ? "réussi" : run.conclusion ?? "terminé"
-    : run.statut === "in_progress" ? "en cours"
-    : run.statut ?? "en file";
+    ? CONCLUSIONS[run.conclusion ?? ""] ?? run.conclusion ?? "terminé"
+    : STATUTS[run.statut ?? ""] ?? run.statut ?? "en file";
   return `${geste} — ${etat}`;
 }
 
