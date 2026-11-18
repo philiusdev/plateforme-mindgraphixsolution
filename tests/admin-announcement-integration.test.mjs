@@ -160,8 +160,10 @@ test("admin : la suppression est reelle, definitive et journalisee avant renvoi"
   assert.match(routeAdmin, /\.delete\(\)\s*\n\s*\.eq\("id", id\)/);
   assert.match(routeAdmin, /action: "annonce_supprimee"/);
   assert.match(routeAdmin, /apres: null/);
-  // Suppression exigee en reauthentification complete.
-  assert.match(routeAdmin, /export async function DELETE[\s\S]*?exigerReauthentification/);
+  // Rupture assumee (objectif 2026-11) : la suppression d'une annonce est
+  // un geste de moderation courant — un clic, sans code. Le geste critique
+  // (creation/edition avec severite critical) garde la reauthentification.
+  assert.doesNotMatch(routeAdmin, /export async function DELETE[\s\S]*?exig\w*CodePersonnel|export async function DELETE[\s\S]*?exig\w*Reauthentification/);
 });
 
 test("admin : la creation et la modification sont journalisees sans secret", () => {
@@ -189,7 +191,12 @@ test("admin : la criticite effective decide de la reauthentification en edition"
 });
 
 test("admin : l importance critique exige la reauthentification complete a la creation", () => {
-  assert.match(routeAdmin, /payload\.severity === "critical"\s*\n?\s*\?\s*await exigerReauthentification[\s\S]*?await exigerCodePersonnel/);
+  // Rupture assumee (objectif 2026-11) : la creation et l'edition d'une
+  // annonce non critique sont un geste de moderation courant — un clic,
+  // sans code personnel. Seule l'importance critique passe par le
+  // diagnostic partage et exige la confirmation.
+  assert.match(routeAdmin, /diagnostiquerActionDestructrice\(\{ kind: "announcement", severity: payload\.severity \}\)/);
+  assert.doesNotMatch(routeAdmin, /exig\w*CodePersonnel\(request, authorization\.email\)/);
 });
 
 test("console : la liste passe par la route serveur et la suppression par la boite", () => {

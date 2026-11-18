@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
-import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { diagnostiquerActionDestructrice } from "@/lib/admin-mutation-destructive";
 import { journaliserAction } from "@/lib/admin-journal";
 import { nettoyerHtmlAnnonce } from "@/lib/sanitize-annonce";
 
@@ -31,9 +32,10 @@ import { nettoyerHtmlAnnonce } from "@/lib/sanitize-annonce";
  * ---------------------------------------------------------------------------
  * PERMISSIONS
  * ---------------------------------------------------------------------------
- * Lecture : `announcements.view`. Ecriture : `announcements.manage`, avec un
- * code personnel ; une annonce d'importance critique exige une
- * reauthentification complete, comme toute action critique de la console.
+ * Lecture : `announcements.view`. Ecriture : `announcements.manage`. La
+ * moderation courante (creation, edition, suppression) agit en un clic ;
+ * seule l'importance critique (creation ou edition) passe par le diagnostic
+ * destructeur partage et exige le code personnel.
  */
 
 export const maxDuration = 60;
@@ -257,9 +259,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const confirmation = payload.severity === "critical"
+  // Une annonce non critique est un geste de moderation courant : un clic.
+  // Seule l'importance critique (qui s'affiche chez tous les clients) passe
+  // par le diagnostic partage et exige le code personnel.
+  const diagnostic = diagnostiquerActionDestructrice({ kind: "announcement", severity: payload.severity });
+  const confirmation = diagnostic.destructrice
     ? await exigerReauthentification(request, authorization.email)
-    : await exigerCodePersonnel(request, authorization.email);
+    : null;
   if (confirmation) return confirmation;
 
   const supabase = getAdminClient();
@@ -340,12 +346,14 @@ export async function PATCH(request: Request) {
     );
   }
 
-  // L'importance effective decide du niveau de reauthentification : une
-  // annonce passee en critique passe par la verification complete.
+  // L'importance effective decide : une annonce passee en critique passe par
+  // le diagnostic partage et exige le code ; une moderation courante se fait
+  // en un clic.
   const severiteEffective = modifications.severity ?? avant.severity;
-  const confirmation = severiteEffective === "critical"
+  const diagnostic = diagnostiquerActionDestructrice({ kind: "announcement", severity: severiteEffective });
+  const confirmation = diagnostic.destructrice
     ? await exigerReauthentification(request, authorization.email)
-    : await exigerCodePersonnel(request, authorization.email);
+    : null;
   if (confirmation) return confirmation;
 
   const ecriture: Record<string, unknown> = {};
@@ -438,12 +446,9 @@ export async function DELETE(request: Request) {
   }
   const { id } = parsed.data;
 
-  // Supprimer une annonce efface ce qui s'affichait chez les clients : la
-  // reauthentification complete est exigee, comme pour les suppressions de
-  // la route principale de la console.
-  const confirmation = await exigerReauthentification(request, authorization.email);
-  if (confirmation) return confirmation;
-
+  // Supprimer une annonce est un geste de moderation courant (comme la
+  // creer ou l'editer) : un clic, sans code personnel. Le contenu reste
+  // journalise (avant/apres) pour toute reconstitution.
   const supabase = getAdminClient();
   const { data: avant, error: erreurLecture } = await supabase
     .from("announcements")

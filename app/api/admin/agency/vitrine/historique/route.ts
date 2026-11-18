@@ -162,6 +162,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
+  // Restaurer une version ecrase le contenu PUBLIE chez tous les visiteurs :
+  // mutation destructrice, le code personnel reste exige (hors de la liste
+  // « geste courant » de la console).
   const reauthentification = await exigerCodePersonnel(request, autorisation.email);
   if (reauthentification) return reauthentification;
 

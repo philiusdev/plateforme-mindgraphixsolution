@@ -190,18 +190,28 @@ test("les mutations critiques passent toutes par la garde du code personnel", as
   assert.match(archivage, /await exigerReauthentification\(request, authorization\.email\)/);
 });
 
-test("les mutations agence, messages et vitrine exigent aussi le code de sécurité", async () => {
+test("les gestes critiques agence et vitrine gardent le step-up ; les gestes courants non", async () => {
+  // Rupture assumee (objectif 2026-11 « les boutons agissent sans code,
+  // sauf pour les actions destructrices ») : un message a un client,
+  // l'envoi d'une image, la publication de la vitrine et le transfert
+  // d'une demande a l'agence sont des gestes courants — un clic, sans
+  // code. Les gestes critiques (config agence, restauration d'une
+  // version publiee, publication de medias officiels) gardent le code.
   const attentes = new Map([
     ["../app/api/admin/agency/config/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/demandes/[id]/messages/route.ts", /exigerCodePersonnel\(request, acces\.agent\.email\)/],
-    ["../app/api/admin/agency/vitrine/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/vitrine/media/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
     ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
     ["../app/api/admin/agency/vitrine/medias/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
-    ["../app/api/admin/leads/convert/route.ts", /exigerCodePersonnel\(request, authorization\.email\)/],
   ]);
   for (const [chemin, garde] of attentes) {
     assert.match(await lire(chemin), garde, chemin);
+  }
+  for (const chemin of [
+    "../app/api/admin/agency/demandes/[id]/messages/route.ts",
+    "../app/api/admin/agency/vitrine/route.ts",
+    "../app/api/admin/agency/vitrine/media/route.ts",
+    "../app/api/admin/leads/convert/route.ts",
+  ]) {
+    assert.doesNotMatch(await lire(chemin), /exig\w*CodePersonnel|exigerReauthentification/, chemin);
   }
 
   const configuration = await lire("../components/admin-agency-config.tsx");
@@ -214,17 +224,21 @@ test("les mutations agence, messages et vitrine exigent aussi le code de sécuri
   assert.match(vitrine, /fetchAvecReauthentification\(URL_VITRINE/);
 });
 
-test("la mise à jour du suivi des dossiers exige le code personnel et rejoue la requête", async () => {
+test("la mise à jour du suivi des dossiers agit en un clic", async () => {
+  // Rupture assumee (objectif 2026-11) : changer l'etat de suivi
+  // (« a faire », « en cours »…) est un geste de consultation courant.
   const route = await lire("../app/api/admin/suivi/route.ts");
-  assert.match(route, /export async function PUT[\s\S]*?await exigerCodePersonnel\(request, authorization\.email\)/);
+  assert.doesNotMatch(route, /exigerCodePersonnel|exigerReauthentification/);
 
   const composant = await lire("../components/admin/suivi-dossiers.tsx");
   assert.match(composant, /fetchAvecReauthentification\("\/api\/admin\/suivi"/);
 });
 
-test("les modifications de notifications exigent le code personnel", async () => {
+test("les modifications de notifications agissent en un clic", async () => {
+  // Rupture assumee (objectif 2026-11) : marquer lu et ajuster les
+  // preferences de la cloche sont des gestes courants.
   const route = await lire("../app/api/admin/notifications/route.ts");
-  assert.match(route, /export async function PATCH[\s\S]*?await exigerCodePersonnel\(request, authorization\.email\)/);
+  assert.doesNotMatch(route, /exigerCodePersonnel|exigerReauthentification/);
 
   const composant = await lire("../components/admin/centre-notifications.tsx");
   assert.equal(
@@ -243,8 +257,13 @@ test("les decisions d'argent passent toutes par la confirmation recente", async 
     3,
   );
   assert.match(tableauDeBord, /const actionCritique/);
-  assert.match(tableauDeBord, /permission === "billing\.manage"/);
-  assert.match(tableauDeBord, /await exigerCodePersonnel\(request, authorization\.email\)/);
+  // Rupture assumee (objectif 2026-11) : la décision ne dépend plus de la
+  // permission mais du diagnostic destructeur partagé — le geste courant
+  // ne demande plus aucun code, seule une mutation de la table destructrice
+  // (résiliation, coupure d'accès, encaissement, suspension, retrait,
+  // archivage) exige la confirmation.
+  assert.match(tableauDeBord, /diagnostiquerActionDestructrice\(/);
+  assert.doesNotMatch(tableauDeBord, /await exigerCodePersonnel\(request, authorization\.email\)/);
 
   const attendus = new Map([
     ["../app/api/admin/agency/formules/route.ts", /await exigerReauthentification\(request, autorisation\.email\)/],
@@ -287,7 +306,9 @@ test("les devis et les actions de demande qui engagent un montant sont couverts"
     const code = await lire(chemin);
     assert.match(code, /actionEngageUnMontant\(charge\.action\)/, chemin);
     assert.match(code, /await exigerReauthentification\(request, agent\.email\)/, chemin);
-    assert.match(code, /await exigerCodePersonnel\(request, agent\.email\)/, chemin);
+    // Rupture assumee (objectif 2026-11) : hors engagement de montant
+    // (chiffrer, accepter, marquer payee), le geste agit en un clic.
+    assert.doesNotMatch(code, /exig\w*CodePersonnel\(request, agent\.email\)/, chemin);
   }
 
   const suppression = await lire("../app/api/admin/route.ts");
