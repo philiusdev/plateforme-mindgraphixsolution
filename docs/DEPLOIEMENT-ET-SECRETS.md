@@ -14,12 +14,12 @@ plateforme : voir [`create-site-credential.mjs`](../scripts/create-site-credenti
 
 ## 1. Ce qui est déployé, et dans quel ordre
 
-| Composant | Où il vit | Comment il est déployé |
-| --- | --- | --- |
-| Application Next.js (App Router, routes `/api/*`) | Vercel | dépôt relié à GitHub, déploiement sur `master` |
-| Migrations Supabase versionnées | `supabase/migrations/` | workflow GitHub Actions `.github/workflows/base-de-donnees.yml`, ou `supabase db push` |
-| Tâche planifiée `/api/v1/maintenance` | Vercel Cron (`vercel.json`, `17 3 * * *`) | déclarée dans `vercel.json`, pas d'action manuelle |
-| Identifiants par site (`MGS_SITE_KEY` / `MGS_SITE_SECRET`) | base `site_credentials` | script local `npm run site:credential`, jamais par Vercel |
+| Composant                                                  | Où il vit                                 | Comment il est déployé                                                                 |
+| ---------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| Application Next.js (App Router, routes `/api/*`)          | Vercel                                    | dépôt relié à GitHub, déploiement sur `master`                                         |
+| Migrations Supabase versionnées                            | `supabase/migrations/`                    | workflow GitHub Actions `.github/workflows/base-de-donnees.yml`, ou `supabase db push` |
+| Tâche planifiée `/api/v1/maintenance`                      | Vercel Cron (`vercel.json`, `17 3 * * *`) | déclarée dans `vercel.json`, pas d'action manuelle                                     |
+| Identifiants par site (`MGS_SITE_KEY` / `MGS_SITE_SECRET`) | base `site_credentials`                   | script local `npm run site:credential`, jamais par Vercel                              |
 
 Ordre recommandé :
 
@@ -50,16 +50,16 @@ réappliquée dans le désordre peut annuler une correction (voir
 
 Trois emplacements selon le composant :
 
-- **Vercel** → *Project → Settings → Environment Variables* : variables lues par
+- **Vercel** → _Project → Settings → Environment Variables_ : variables lues par
   l'application au runtime. Une modification ne prend effet qu'au **prochain
   déploiement** (comportement Vercel, non vérifiable depuis ce dépôt).
-- **GitHub Actions** → *Settings → Secrets and variables → Actions* : secrets du
+- **GitHub Actions** → _Settings → Secrets and variables → Actions_ : secrets du
   workflow de migrations (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`) et
   du déploiement e-mail (`SUPABASE_SMTP_HOST`, `SUPABASE_SMTP_PORT`,
   `SUPABASE_SMTP_USER`, `SUPABASE_SMTP_PASS`), ainsi que la variable
   `SUPABASE_PROJECT_REF`. Détail dans
   [`APPLIQUER-MGS-ACCOUNT.md`](APPLIQUER-MGS-ACCOUNT.md).
-- **Supabase** → *Edge Functions → Secrets* : identifiants SMTP et signature
+- **Supabase** → _Edge Functions → Secrets_ : identifiants SMTP et signature
   du hook d'e-mail Auth (`AUTH_EMAIL_*`, `SEND_EMAIL_HOOK_SECRETS`).
 
 `.env.local` ne sert qu'au développement et aux scripts locaux. Il est ignoré par
@@ -71,18 +71,18 @@ variantes).
 Chaque variable ci-dessous a été retrouvée par recherche dans le dépôt. La
 colonne « Lue par » nomme le fichier qui la lit.
 
-| Variable | Lue par | Où la définir |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | `lib/supabase-admin.ts`, `lib/supabase/server.ts`, `lib/platform-admin-auth.ts`, `lib/agency-requests.ts`, `app/api/admin/route.ts`, `app/api/admin/connexion/route.ts`, `scripts/create-site-credential.mjs` | Vercel, `.env.local` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `lib/supabase/server.ts`, `lib/platform-admin-auth.ts`, `lib/agency-requests.ts`, `app/api/admin/connexion/route.ts` | Vercel, `.env.local` |
-| `SUPABASE_SERVICE_ROLE_KEY` | `lib/supabase-admin.ts`, `app/api/admin/route.ts`, `scripts/create-site-credential.mjs` | Vercel, `.env.local` (serveur uniquement) |
-| `CRON_SECRET` | `app/api/v1/maintenance/route.ts` | Vercel |
-| `MGS_BILLING_PROVIDER` | `lib/billing/provider.ts` | Vercel |
-| `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET` | `lib/billing/wave.ts` | Vercel |
-| `WAVE_API_BASE_URL`, `WAVE_CHECKOUT_PATH`, `WAVE_DIVISEUR_MONTANT`, `WAVE_DELAI_MS` | `lib/billing/wave.ts` | Vercel (facultatives, valeurs par défaut dans le code) |
-| `ORANGE_MONEY_MERCHANT_KEY`, `ORANGE_MONEY_CLIENT_SECRET`, `ORANGE_MONEY_URL_NOTIFICATION`, `ORANGE_MONEY_NOTIFICATION_SECRET` | `lib/billing/orange-money.ts` | Vercel |
-| `ORANGE_MONEY_API_BASE_URL`, `ORANGE_MONEY_PAIEMENT_PATH`, `ORANGE_MONEY_SCHEMA_SIGNATURE`, `ORANGE_MONEY_ENTETE_SIGNATURE`, `ORANGE_MONEY_DIVISEUR_MONTANT`, `ORANGE_MONEY_LANGUE` | `lib/billing/orange-money.ts` | Vercel (facultatives, valeurs par défaut dans le code) |
-| `RESEND_API_KEY` | `scripts/configurer-resend.mjs`, `.github/workflows/diagnostiquer-resend.yml` | `.env.local` ou secret GitHub pour les outils historiques Resend; plus utilisé par le hook Auth |
+| Variable                                                                                                                                                                            | Lue par                                                                                                                                                                                                       | Où la définir                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                                                                                                                                                          | `lib/supabase-admin.ts`, `lib/supabase/server.ts`, `lib/platform-admin-auth.ts`, `lib/agency-requests.ts`, `app/api/admin/route.ts`, `app/api/admin/connexion/route.ts`, `scripts/create-site-credential.mjs` | Vercel, `.env.local`                                                                            |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`                                                                                                                                                     | `lib/supabase/server.ts`, `lib/platform-admin-auth.ts`, `lib/agency-requests.ts`, `app/api/admin/connexion/route.ts`                                                                                          | Vercel, `.env.local`                                                                            |
+| `SUPABASE_SERVICE_ROLE_KEY`                                                                                                                                                         | `lib/supabase-admin.ts`, `app/api/admin/route.ts`, `scripts/create-site-credential.mjs`                                                                                                                       | Vercel, `.env.local` (serveur uniquement)                                                       |
+| `CRON_SECRET`                                                                                                                                                                       | `app/api/v1/maintenance/route.ts`                                                                                                                                                                             | Vercel                                                                                          |
+| `MGS_BILLING_PROVIDER`                                                                                                                                                              | `lib/billing/provider.ts`                                                                                                                                                                                     | Vercel                                                                                          |
+| `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`                                                                                                                                               | `lib/billing/wave.ts`                                                                                                                                                                                         | Vercel                                                                                          |
+| `WAVE_API_BASE_URL`, `WAVE_CHECKOUT_PATH`, `WAVE_DIVISEUR_MONTANT`, `WAVE_DELAI_MS`                                                                                                 | `lib/billing/wave.ts`                                                                                                                                                                                         | Vercel (facultatives, valeurs par défaut dans le code)                                          |
+| `ORANGE_MONEY_MERCHANT_KEY`, `ORANGE_MONEY_CLIENT_SECRET`, `ORANGE_MONEY_URL_NOTIFICATION`, `ORANGE_MONEY_NOTIFICATION_SECRET`                                                      | `lib/billing/orange-money.ts`                                                                                                                                                                                 | Vercel                                                                                          |
+| `ORANGE_MONEY_API_BASE_URL`, `ORANGE_MONEY_PAIEMENT_PATH`, `ORANGE_MONEY_SCHEMA_SIGNATURE`, `ORANGE_MONEY_ENTETE_SIGNATURE`, `ORANGE_MONEY_DIVISEUR_MONTANT`, `ORANGE_MONEY_LANGUE` | `lib/billing/orange-money.ts`                                                                                                                                                                                 | Vercel (facultatives, valeurs par défaut dans le code)                                          |
+| `RESEND_API_KEY`                                                                                                                                                                    | `scripts/configurer-resend.mjs`, `.github/workflows/diagnostiquer-resend.yml`                                                                                                                                 | `.env.local` ou secret GitHub pour les outils historiques Resend; plus utilisé par le hook Auth |
 
 Forme des placeholders, à ne jamais remplir dans un document :
 `NEXT_PUBLIC_SUPABASE_ANON_KEY=<cle-anonyme-supabase>`,
@@ -99,11 +99,11 @@ d'envoi réussi.
 Pour le transport Gmail du hook Auth, ces valeurs doivent être définies dans
 **Supabase Dashboard → Edge Functions → Secrets** :
 
-| Secret | Usage |
-|---|---|
-| `AUTH_EMAIL_SMTP_USER` | Compte Google utilisé pour l'authentification SMTP |
-| `AUTH_EMAIL_SMTP_PASS` | Mot de passe d'application Google |
-| `SEND_EMAIL_HOOK_SECRETS` | Clé Standard Webhooks partagée avec le hook Auth |
+| Secret                    | Usage                                              |
+| ------------------------- | -------------------------------------------------- |
+| `AUTH_EMAIL_SMTP_USER`    | Compte Google utilisé pour l'authentification SMTP |
+| `AUTH_EMAIL_SMTP_PASS`    | Mot de passe d'application Google                  |
+| `SEND_EMAIL_HOOK_SECRETS` | Clé Standard Webhooks partagée avec le hook Auth   |
 
 `mgsweb.services@gmail.com` est l'expéditeur commun par défaut; le workflow
 utilise les secrets SMTP natifs existants et refuse une cible SMTP inattendue.
@@ -180,7 +180,7 @@ le cron de maintenance et par `app/api/admin/route.ts`.
 
 Procédure :
 
-1. Régénérer la clé dans Supabase (*Project Settings → API*).
+1. Régénérer la clé dans Supabase (_Project Settings → API_).
 2. Mettre à jour `SUPABASE_SERVICE_ROLE_KEY` dans Vercel (environnement
    Production, et les autres si utilisés).
 3. Redéployer la plateforme.

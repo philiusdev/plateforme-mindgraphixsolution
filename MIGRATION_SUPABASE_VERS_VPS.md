@@ -5,35 +5,42 @@
 ## 1) Ce que ce projet utilise côté Supabase (à ne pas oublier)
 
 ### Base PostgreSQL (cœur)
+
 - **Migrations** : `supabase/migrations/*.sql` (116 migrations dans l'inventaire local; dernière migration observée : `202611120003`). Vérifier l'alignement avec `app/api/health/route.ts` et `npm run migrations:verifier` au moment de la migration.
 - **Schémas exposés par `supabase/config.toml`** : `public`, `graphql_public`, `royal_shop`, `faso_mode`. Inclut tables, index, contraintes, vues, types, séquences, fonctions/RPC, triggers, politiques RLS.
 - **RLS/policies/grants** : nombreuses tables avec RLS activée et politiques spécifiques ; le backend admin utilise aussi la clé `service_role` (contourne RLS). Toute migration doit préserver la sécurité et les droits.
 - **RPC/fonctions appelées par le code** (exemples repérés) : `noter_presence_site`, `tenant_access_blocked`, `api_requete_admise`, `rotater_identifiants_site`, `recuperer_jobs_bloques`, `consume_admin_provider_rate_limit`, `consume_admin_auth_rate_limit`, `provisionner_site_client`, etc. Vérifier la liste complète dans le code (`.rpc(...)`).
 
 ### Authentification Supabase
+
 - Clients : `lib/supabase/server.ts` (SSR/cookies), `lib/supabase-admin.ts` (service role), usages `createClient`/`auth.*` dans `lib/platform-admin-auth.ts`, routes admin (`connexion`, `session`), etc.
 - Flux actuels : lien magique / OTP / échange PKCE, cookies de session, contrôle via registre `platform_admins`.
 - Dépendances fortes : `auth.users`, sessions/tokens, redirections, modèles/courriels auth, et éventuelles fonctions/edge functions liées (`supabase/functions/auth-email-start`, `supabase/functions/auth-send-email`).
 
 ### Edge Functions / Deno
+
 - `supabase/functions/auth-email-start/*`
 - `supabase/functions/auth-send-email/*`
 - `supabase/config.toml` (config locale Supabase : auth, MFA, templates email, etc.)
 
 ### Storage (à vérifier dans le projet réel)
+
 - Les migrations du dépôt définissent `agency-showcase`, `royal-product-images`, `royal-payment-proofs`, `faso-product-images`, `faso-payment-proofs` et `faso-chat-attachments`. Confirmer la liste réelle dans le projet hébergé avant migration.
 - Les octets des fichiers ne sont pas inclus dans un dump PostgreSQL. Exporter séparément objets, chemins, métadonnées et politiques Storage.
 
 ### Services et applications séparés
+
 - Realtime est configuré pour des tables Royal Shop et Faso Mode; le valider sur la cible.
 - Les métadonnées des sites clients sont dans la base de la plateforme, mais leur code/déploiement GitHub/Vercel est externe. Toute base Supabase propre à un site client doit être inventoriée séparément.
 
 ### Variables d’environnement / secrets (couplage)
+
 - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public/côté app)
 - `SUPABASE_SERVICE_ROLE_KEY` (serveur uniquement, critique)
 - Autres secrets applicatifs/fournisseurs dans `.env.example` (Vercel, GitHub, facturation, Resend, cron, etc.) — à recréer de façon sécurisée sur la cible.
 
 ### Intégrations dépendantes de la plateforme
+
 - Webhooks/URLs de callback (ex. facturation, Vercel, courriels auth) pointant vers l’hébergement actuel.
 - Cron/maintenance (`/api/v1/maintenance`, `CRON_SECRET`).
 
@@ -57,6 +64,7 @@
 ## 3) Checklist d’export/import (pratique)
 
 ### Base de données
+
 - [ ] Sauvegarde complète (`pg_dump` / backup Supabase) : **schéma + données**.
 - [ ] Sauvegarde séparée des rôles/globals si nécessaire (selon mode de restauration).
 - [ ] Exporter aussi : fonctions, triggers, vues, types/enums, séquences, extensions, policies RLS, grants.
@@ -86,21 +94,25 @@ npm run supabase:backup:verify -- /chemin/vers/supabase-....dump
 Le dump inclut les objets et données PostgreSQL auxquels le compte a accès, y compris les schémas applicatifs et tables Auth accessibles. `--no-owner` écarte les propriétaires source; ACL et politiques RLS sont conservées. Les rôles PostgreSQL globaux ne sont pas inclus. Les octets Storage, secrets/configurations Supabase et fichiers Edge Functions doivent être exportés séparément. La vérification de l'archive ne remplace pas un test de restauration isolé.
 
 ### Auth (critique si comptes réels)
+
 - [ ] Export des utilisateurs (`auth.users`) et identités liées.
 - [ ] Décider la stratégie mots de passe/sessions/tokens (compatibilité selon cible).
 - [ ] Reconfigurer URLs de redirection, templates/courriels, OTP/magic links.
 - [ ] Valider les flux : connexion admin, lien magique, OTP, session, step-up/code sécurité.
 
 ### Storage (si utilisé)
+
 - [ ] Lister tous les buckets et leurs règles d’accès.
 - [ ] Exporter tous les objets/fichiers et métadonnées.
 - [ ] Réimporter en conservant chemins/IDs attendus par l’application si nécessaire.
 
 ### Edge Functions / logique hors Postgres
+
 - [ ] Porter `supabase/functions/auth-email-start` et `supabase/functions/auth-send-email` (ou équivalent) sur la cible.
 - [ ] Rebrancher les secrets/providers email (Gmail/SendGrid/Resend selon config).
 
 ### Application & intégrations
+
 - [ ] Mettre à jour les URLs/clés Supabase → nouvelle cible (sans exposer de secrets).
 - [ ] Reconfigurer webhooks (Vercel, facturation, etc.) vers la nouvelle URL.
 - [ ] Reconfigurer cron/maintenance et `CRON_SECRET`.
@@ -143,4 +155,5 @@ Le dump inclut les objets et données PostgreSQL auxquels le compte a accès, y 
 - [Documentation PostgreSQL `pg_restore`](https://www.postgresql.org/docs/current/app-pgrestore.html)
 
 ---
+
 **Note** : ce guide réduit le risque, mais ne remplace pas un test de restauration réel sur un environnement de préproduction avec données représentatives.

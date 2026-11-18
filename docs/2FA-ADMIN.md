@@ -8,17 +8,17 @@ Modèle Google Authenticator / Authy : secret TOTP (RFC 6238, SHA-1, 6 chiffres,
 
 ## 1. En un coup d’œil
 
-| Élément | Détail |
-| --- | --- |
-| Qui s’enrôle ? | Chaque administrateur, pour son propre compte (self-service) |
-| Où ? | Console d’administration → *Accès API* → panneau **Double authentification (2FA)** |
-| Application | Google Authenticator, Authy, ou toute application compatible TOTP |
-| Clé de chiffrement | `MGS_COMPTES_FOURNISSEURS_CLE` (partagée avec les comptes fournisseurs) |
-| Stockage | Table `admin_authenticators` (migration `202611090001`), secret en AES-256-GCM, colonnes hexadécimales |
-| Codes de récupération | Table `admin_recovery_codes` (migration `202611160010`), SHA-256 du code uniquement, dix codes à usage unique |
+| Élément                      | Détail                                                                                                                                                                |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Qui s’enrôle ?               | Chaque administrateur, pour son propre compte (self-service)                                                                                                          |
+| Où ?                         | Console d’administration → _Accès API_ → panneau **Double authentification (2FA)**                                                                                    |
+| Application                  | Google Authenticator, Authy, ou toute application compatible TOTP                                                                                                     |
+| Clé de chiffrement           | `MGS_COMPTES_FOURNISSEURS_CLE` (partagée avec les comptes fournisseurs)                                                                                               |
+| Stockage                     | Table `admin_authenticators` (migration `202611090001`), secret en AES-256-GCM, colonnes hexadécimales                                                                |
+| Codes de récupération        | Table `admin_recovery_codes` (migration `202611160010`), SHA-256 du code uniquement, dix codes à usage unique                                                         |
 | Obligatoire à la connexion ? | Oui, **uniquement si la 2FA du compte est vérifiée** (`admin_authenticators.verified`). Sans enrôlement, pass-through — même à `TOTP_ADMIN_POLICY=required` (voir §4) |
-| Désactivation | Propriétaire (n’importe qui, y compris lui-même) ou un **autre** administrateur (jamais soi-même, jamais celle du propriétaire) |
-| Réinitialisation owner | `POST /api/admin/securite/totp/reinitialiser` (rôle `owner` uniquement, code personnel du propriétaire, raison ≥ 20 caractères, journalisée) |
+| Désactivation                | Propriétaire (n’importe qui, y compris lui-même) ou un **autre** administrateur (jamais soi-même, jamais celle du propriétaire)                                       |
+| Réinitialisation owner       | `POST /api/admin/securite/totp/reinitialiser` (rôle `owner` uniquement, code personnel du propriétaire, raison ≥ 20 caractères, journalisée)                          |
 
 ## 2. Prérequis
 
@@ -83,18 +83,18 @@ En cas de doute : laissez la variable absente ou redéployez sans elle. Le compo
 
 ## 5. Ce qui est stocké, ce qui ne l’est jamais
 
-| Donnée | Valeur |
-| --- | --- |
-| `admin_authenticators.secret_ciphertext` | Secret chiffré AES-256-GCM, hex (`CHECK ^[0-9a-f]+$`) |
-| `admin_authenticators.secret_iv` | IV de 12 octets, hex (`^[0-9a-f]{24}$`) |
-| `admin_authenticators.secret_tag` | Tag d’authentification de 16 octets, hex (`^[0-9a-f]{32}$`) |
-| `admin_authenticators.verified` | `true` uniquement après un code correct |
-| `admin_recovery_codes.code_hash` | SHA-256 hex du code de récupération normalisé (64 caractères) ; jamais le code |
-| `admin_recovery_codes.utilise_le` | `NULL` tant que le code n’est pas consommé ; l’écriture atomique est unique |
-| Codes de récupération en clair | **Jamais** en base ni journalisés ; affichés **une seule fois** (activation, régénération) |
-| Secret en clair | **Jamais** en base, **jamais** dans les journaux, affiché **une seule fois** à l’enrôlement |
-| Codes à 6 chiffres | **Jamais** en base ni journalisés ; comparés en temps constant |
-| Clé de chiffrement | `MGS_COMPTES_FOURNISSEURS_CLE` (hex 64 caractères ou base64 32 octets) |
+| Donnée                                   | Valeur                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `admin_authenticators.secret_ciphertext` | Secret chiffré AES-256-GCM, hex (`CHECK ^[0-9a-f]+$`)                                       |
+| `admin_authenticators.secret_iv`         | IV de 12 octets, hex (`^[0-9a-f]{24}$`)                                                     |
+| `admin_authenticators.secret_tag`        | Tag d’authentification de 16 octets, hex (`^[0-9a-f]{32}$`)                                 |
+| `admin_authenticators.verified`          | `true` uniquement après un code correct                                                     |
+| `admin_recovery_codes.code_hash`         | SHA-256 hex du code de récupération normalisé (64 caractères) ; jamais le code              |
+| `admin_recovery_codes.utilise_le`        | `NULL` tant que le code n’est pas consommé ; l’écriture atomique est unique                 |
+| Codes de récupération en clair           | **Jamais** en base ni journalisés ; affichés **une seule fois** (activation, régénération)  |
+| Secret en clair                          | **Jamais** en base, **jamais** dans les journaux, affiché **une seule fois** à l’enrôlement |
+| Codes à 6 chiffres                       | **Jamais** en base ni journalisés ; comparés en temps constant                              |
+| Clé de chiffrement                       | `MGS_COMPTES_FOURNISSEURS_CLE` (hex 64 caractères ou base64 32 octets)                      |
 
 Journal d’audit (`admin_audit_log`, acteur = email de session) :
 
@@ -184,11 +184,11 @@ La signature exacte de `journaliser_action` est visible dans `supabase/migration
 
 Règles de désactivation (décision d’architecture, voir aussi le code) :
 
-| Acteur | Peut désactiver |
-| --- | --- |
-| Propriétaire | N’importe quel administrateur, **y compris lui-même** |
-| Administrateur non propriétaire | N’importe quel administrateur non propriétaire, **sauf lui-même** et **sauf le propriétaire** |
-| N’importe qui | La 2FA d’un compte via `POST /api/admin/securite/totp` avec `mode: "disable", target: "<email>"` |
+| Acteur                          | Peut désactiver                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Propriétaire                    | N’importe quel administrateur, **y compris lui-même**                                            |
+| Administrateur non propriétaire | N’importe quel administrateur non propriétaire, **sauf lui-même** et **sauf le propriétaire**    |
+| N’importe qui                   | La 2FA d’un compte via `POST /api/admin/securite/totp` avec `mode: "disable", target: "<email>"` |
 
 Donc, en cas de perte de l’appareil : **un autre administrateur ou le propriétaire** désactive la 2FA via le panneau (rubrique « Désactiver la 2FA d’un autre administrateur ») ou l’API, puis l’administrateur se ré-enrôle. Le propriétaire peut, lui, se désengager seul (déconseillé sans raison).
 
@@ -205,17 +205,17 @@ Pour son propre compte (propriétaire uniquement) : `{ "mode": "disable", "confi
 
 ## 7. Dépannage
 
-| Symptôme | Cause probable | Remède |
-| --- | --- | --- |
-| Bouton « Activer la double authentification » grisé + message clé absente | `MGS_COMPTES_FOURNISSEURS_CLE` non définie (ou format invalide) sur le déploiement | Définir la variable (32 octets), redéployer, recharger l’onglet |
-| `503 SCHEMA_TOTP_INCOMPLET` | Migration `202611090001` non appliquée | Appliquer la migration, vérifier `admin_authenticators` |
-| `503 SCHEMA_RECUPERATION_INCOMPLET` | Migration `202611160010` non appliquée | Appliquer la migration, vérifier `admin_recovery_codes`, puis régénérer les codes |
-| « La double authentification est temporairement indisponible. » à la connexion | Clé serveur différente de celle de l’enrôlement, ou ligne altérée — ou erreur I/O | Regarder les journaux serveur : `[mgs-admin-totp-connexion]` porte `detail: "cle"`, `detail: "lecture"` ou `detail: "autre"`. Pour `cle` : protocole A ou B (§6), jamais de contorsion SQL. Pour `lecture` : vérifier la base. Pour `autre` : contacter l’astreinte |
-| `403 RECUPERATION_CODE_INCORRECT` | Code de récupération faux, mal formé ou déjà consommé | Saisir un autre code du lot ; à épuisement : protocole B (§6.2) |
-| Code récupération refusé après régénération | L’ancien lot a été révoqué par la régénération | Utiliser le **dernier** lot affiché |
-| `403 TOTP_CODE_INCORRECT` | Horloge décalée ou mauvais compte dans l’app | Synchroniser l’heure automatique de l’appareil ; vérifier que le compte affiché est bien *MindGraphixSolution* |
-| `409 TOTP_DEJA_ACTIVE` | 2FA déjà active sur le compte | Un autre administrateur ou le propriétaire la désactive d’abord |
-| Perte définitive de l’appareil + plus aucun autre administrateur + propriétaire enfermé | Situation de blocage total | Protocole C (§6.3) : `delete from public.admin_authenticators where admin_email = …`, puis `delete from public.admin_recovery_codes where admin_email = …`, **journalisé à la main** ; ré-enrôlement ensuite |
+| Symptôme                                                                                | Cause probable                                                                     | Remède                                                                                                                                                                                                                                                              |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bouton « Activer la double authentification » grisé + message clé absente               | `MGS_COMPTES_FOURNISSEURS_CLE` non définie (ou format invalide) sur le déploiement | Définir la variable (32 octets), redéployer, recharger l’onglet                                                                                                                                                                                                     |
+| `503 SCHEMA_TOTP_INCOMPLET`                                                             | Migration `202611090001` non appliquée                                             | Appliquer la migration, vérifier `admin_authenticators`                                                                                                                                                                                                             |
+| `503 SCHEMA_RECUPERATION_INCOMPLET`                                                     | Migration `202611160010` non appliquée                                             | Appliquer la migration, vérifier `admin_recovery_codes`, puis régénérer les codes                                                                                                                                                                                   |
+| « La double authentification est temporairement indisponible. » à la connexion          | Clé serveur différente de celle de l’enrôlement, ou ligne altérée — ou erreur I/O  | Regarder les journaux serveur : `[mgs-admin-totp-connexion]` porte `detail: "cle"`, `detail: "lecture"` ou `detail: "autre"`. Pour `cle` : protocole A ou B (§6), jamais de contorsion SQL. Pour `lecture` : vérifier la base. Pour `autre` : contacter l’astreinte |
+| `403 RECUPERATION_CODE_INCORRECT`                                                       | Code de récupération faux, mal formé ou déjà consommé                              | Saisir un autre code du lot ; à épuisement : protocole B (§6.2)                                                                                                                                                                                                     |
+| Code récupération refusé après régénération                                             | L’ancien lot a été révoqué par la régénération                                     | Utiliser le **dernier** lot affiché                                                                                                                                                                                                                                 |
+| `403 TOTP_CODE_INCORRECT`                                                               | Horloge décalée ou mauvais compte dans l’app                                       | Synchroniser l’heure automatique de l’appareil ; vérifier que le compte affiché est bien _MindGraphixSolution_                                                                                                                                                      |
+| `409 TOTP_DEJA_ACTIVE`                                                                  | 2FA déjà active sur le compte                                                      | Un autre administrateur ou le propriétaire la désactive d’abord                                                                                                                                                                                                     |
+| Perte définitive de l’appareil + plus aucun autre administrateur + propriétaire enfermé | Situation de blocage total                                                         | Protocole C (§6.3) : `delete from public.admin_authenticators where admin_email = …`, puis `delete from public.admin_recovery_codes where admin_email = …`, **journalisé à la main** ; ré-enrôlement ensuite                                                        |
 
 ## 8. API de la fonctionnalité
 
@@ -225,8 +225,16 @@ Pour son propre compte (propriétaire uniquement) : `{ "mode": "disable", "confi
 {
   "disponible": true,
   "politique": "optional",
-  "moi": { "enrole": true, "verifie": true, "depuis": "2026-11-16T10:00:00.000Z" },
-  "recuperation": { "generes_le": "2026-11-16T10:00:00.000Z", "restants": 10, "total": 10 },
+  "moi": {
+    "enrole": true,
+    "verifie": true,
+    "depuis": "2026-11-16T10:00:00.000Z"
+  },
+  "recuperation": {
+    "generes_le": "2026-11-16T10:00:00.000Z",
+    "restants": 10,
+    "total": 10
+  },
   "est_proprietaire": false,
   "peut_gerer_autres": true
 }

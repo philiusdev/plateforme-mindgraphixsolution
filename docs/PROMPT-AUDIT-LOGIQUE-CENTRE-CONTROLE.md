@@ -359,11 +359,12 @@ Retourne les sections suivantes :
 3. **Problemes constates** — tableau :
 
    | Priorite | Ecran / geste | Comportement actuel prouve | Comportement attendu | Preuve (fichier:ligne) | Risque | Correction minimale |
-   |---|---|---|---|---|---|---|
+   | -------- | ------------- | -------------------------- | -------------------- | ---------------------- | ------ | ------------------- |
 
    Priorites : P0 blocage/securite, P1 parcours incorrect ou action trompeuse,
    P2 incoherence d'organisation, P3 amelioration de confort. N'invente pas de
    vulnerabilite.
+
 4. **Reglages mal ranges** — indique pour chaque reglage sa portee (personnelle,
    projet/client ou plateforme), son emplacement actuel et l'emplacement cible.
 5. **Parcours complets** — decris le chemin clic par clic pour :

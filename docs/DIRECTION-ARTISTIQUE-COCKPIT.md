@@ -19,32 +19,32 @@ refonte cherche donc trois choses, dans cet ordre :
    la navigation, les panneaux, les tableaux, les formulaires et les dialogues.
    L'opérateur n'apprend pas une nouvelle interface à chaque écran.
 3. **La crédibilité cinématographique** — l'interface emprunte aux cockpits de
-   *Interstellar*, de *The 100* et de *The Ark* sans devenir un décor : les
+   _Interstellar_, de _The 100_ et de _The Ark_ sans devenir un décor : les
    références servent la lecture, elles ne la remplacent pas.
 
 ## 2. Références et ce qui en est retenu
 
-| Référence | Ce qui est emprunté | Ce qui est écarté |
-| --- | --- | --- |
-| *Interstellar* | sobriété instrumentale, cadres fins, informations techniques en petites capitales, hiérarchie calme | les écrans presque vides, les polices trop larges pour un tableau de bord |
-| *The 100* | terminaux d'ingénierie, voyants de liaison, tableaux compacts, vert/ambre de statut | le côté rustique, les contrastes volontairement dégradés |
-| *The Ark* | cyan holographique, panneaux translucides, balayages radar, lignes de balayage | l'accumulation d'effets, le texte lumineux sur fond clair |
+| Référence      | Ce qui est emprunté                                                                                 | Ce qui est écarté                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| _Interstellar_ | sobriété instrumentale, cadres fins, informations techniques en petites capitales, hiérarchie calme | les écrans presque vides, les polices trop larges pour un tableau de bord |
+| _The 100_      | terminaux d'ingénierie, voyants de liaison, tableaux compacts, vert/ambre de statut                 | le côté rustique, les contrastes volontairement dégradés                  |
+| _The Ark_      | cyan holographique, panneaux translucides, balayages radar, lignes de balayage                      | l'accumulation d'effets, le texte lumineux sur fond clair                 |
 
-La synthèse retenue est donc : **structure calme d'*Interstellar*, lecture
-d'ingénierie de *The 100*, signal cyan de *The Ark*.**
+La synthèse retenue est donc : **structure calme d'_Interstellar_, lecture
+d'ingénierie de _The 100_, signal cyan de _The Ark_.**
 
 ## 3. Grammaire visuelle
 
 ### Couleurs
 
-| Rôle | Jeton | Usage |
-| --- | --- | --- |
-| Signal | `--hud-cyan` | télémétrie, filets, état de liaison, focus, onglet actif |
-| Marque / action | `--primary` (orange) | boutons principaux, marque, accents d'action |
-| Succès | `--hud-vert` | liaison nominale, états sains |
-| Attention | `--hud-ambre` | latence dégradée, avertissements doux |
-| Incident | `--hud-rouge` | liaison perdue, erreurs, cadre d'alerte |
-| Lecture | `--ink`, `--ink-doux`, `--muted` | texte porteur d'information, jamais remplacé par une couleur de signal |
+| Rôle            | Jeton                            | Usage                                                                  |
+| --------------- | -------------------------------- | ---------------------------------------------------------------------- |
+| Signal          | `--hud-cyan`                     | télémétrie, filets, état de liaison, focus, onglet actif               |
+| Marque / action | `--primary` (orange)             | boutons principaux, marque, accents d'action                           |
+| Succès          | `--hud-vert`                     | liaison nominale, états sains                                          |
+| Attention       | `--hud-ambre`                    | latence dégradée, avertissements doux                                  |
+| Incident        | `--hud-rouge`                    | liaison perdue, erreurs, cadre d'alerte                                |
+| Lecture         | `--ink`, `--ink-doux`, `--muted` | texte porteur d'information, jamais remplacé par une couleur de signal |
 
 Le cyan ne remplace pas l'orange : il porte l'état et la mesure. L'orange reste
 la couleur d'action et d'identité. Cette séparation évite qu'un simple filet
@@ -85,15 +85,15 @@ Les jetons sont définis deux fois, pour le thème sombre et pour le thème clai
 
 ### Mouvement
 
-| Mouvement | Rôle | Durée / règle |
-| --- | --- | --- |
-| Balayage vertical | rappelle un écran balayé, donne la profondeur | lent, désactivé sous `prefers-reduced-motion` |
-| Radar du hero | occupe le vide du panneau d'accueil | rotation continue, coupée sous mouvement réduit |
-| Pouls de liaison | signale une mesure vivante | court, coupé sous mouvement réduit |
-| Arrivée de panneau | accompagne un changement d'onglet | 360 ms, décalage de 45 ms par bloc |
-| Ouverture de dialogue | confirme l'apparition | 200 ms |
-| Toast | glisse depuis la droite | court |
-| Progression de lecture | montre la position dans la page | liée au défilement, pas une animation autonome |
+| Mouvement              | Rôle                                          | Durée / règle                                   |
+| ---------------------- | --------------------------------------------- | ----------------------------------------------- |
+| Balayage vertical      | rappelle un écran balayé, donne la profondeur | lent, désactivé sous `prefers-reduced-motion`   |
+| Radar du hero          | occupe le vide du panneau d'accueil           | rotation continue, coupée sous mouvement réduit |
+| Pouls de liaison       | signale une mesure vivante                    | court, coupé sous mouvement réduit              |
+| Arrivée de panneau     | accompagne un changement d'onglet             | 360 ms, décalage de 45 ms par bloc              |
+| Ouverture de dialogue  | confirme l'apparition                         | 200 ms                                          |
+| Toast                  | glisse depuis la droite                       | court                                           |
+| Progression de lecture | montre la position dans la page               | liée au défilement, pas une animation autonome  |
 
 Aucune animation ne dépasse quelques centaines de millisecondes. La console
 reste un outil : le mouvement confirme une action, il ne retarde pas la
@@ -106,12 +106,12 @@ lecture : dans le bandeau, elle disputait la place au fil d'Ariane et à la
 recherche, et repoussait les outils de compte sur une seconde ligne. Elle
 n'affiche que des valeurs réelles :
 
-| Champ | Source |
-| --- | --- |
-| État de liaison | `useEnLigne()` du shell |
-| Latence | mesure de la dernière requête de la console |
-| Heure UTC | horloge du poste, formatée en `fr-FR`, fuseau `UTC` |
-| Cadence auto | intervalle d'actualisation déjà choisi par l'opérateur, ou `off` |
+| Champ           | Source                                                           |
+| --------------- | ---------------------------------------------------------------- |
+| État de liaison | `useEnLigne()` du shell                                          |
+| Latence         | mesure de la dernière requête de la console                      |
+| Heure UTC       | horloge du poste, formatée en `fr-FR`, fuseau `UTC`              |
+| Cadence auto    | intervalle d'actualisation déjà choisi par l'opérateur, ou `off` |
 
 Aucun chiffre n'est simulé. Le bloc est `aria-hidden` : une horloge qui change
 chaque seconde dans une région lue par un lecteur d'écran serait du bruit. L'état
@@ -129,63 +129,63 @@ partagent les jetons et les classes de la console.
 
 ### Coque et navigation
 
-| Élément | Traitement |
-| --- | --- |
-| Navigation latérale | rail de secteurs, groupes, onglet actif avec filet et lueur |
-| En-tête | fil d'Ariane, recherche, télémétrie, statut, outils de compte |
-| Barre d'outils | filet haut, fond teinté, actions alignées |
-| Fil d'Ariane | marque, groupe et page courante en mono, contraste vérifié |
-| Pied de navigation | état de liaison et version, en micro-libellé |
-| Progression de lecture | filet cyan en haut de page, `aria-hidden` |
+| Élément                | Traitement                                                    |
+| ---------------------- | ------------------------------------------------------------- |
+| Navigation latérale    | rail de secteurs, groupes, onglet actif avec filet et lueur   |
+| En-tête                | fil d'Ariane, recherche, télémétrie, statut, outils de compte |
+| Barre d'outils         | filet haut, fond teinté, actions alignées                     |
+| Fil d'Ariane           | marque, groupe et page courante en mono, contraste vérifié    |
+| Pied de navigation     | état de liaison et version, en micro-libellé                  |
+| Progression de lecture | filet cyan en haut de page, `aria-hidden`                     |
 
 ### Onglets métier
 
-| Onglet | Écrans et composants couverts |
-| --- | --- |
-| Vue d'ensemble | hero d'accueil, radar, KPI, mesures, santé de la plateforme |
-| Sites | tableaux, filtres, fiche site, renouvellement d'identifiants, provisionnement |
-| Boutiques | panneau commerce, offres, abonnements |
-| Accès clients | registre des accès, invitations, rôles |
-| Demandes et tickets | demandes, tickets, suivi de dossiers, filtres |
-| Facturation | factures, encaissements, états de prestataire, dialogues de confirmation |
-| Mon agence | configuration d'agence, offres, disponibilité du bouton flottant |
-| Vitrine | contenu de vitrine, aperçus, éditeur |
-| Annonces | brouillons, publication, historique |
-| Activité clients | vues de suivi, graphiques et historiques |
-| Journal | journal d'audit, filtres, pagination |
-| Accès API | clés, secrets, états de sécurité |
-| Accès plateforme | registre des comptes, rôles, confirmations fortes |
-| Plateforme | panneau superadmin, réauthentification, phrase de sécurité |
+| Onglet              | Écrans et composants couverts                                                 |
+| ------------------- | ----------------------------------------------------------------------------- |
+| Vue d'ensemble      | hero d'accueil, radar, KPI, mesures, santé de la plateforme                   |
+| Sites               | tableaux, filtres, fiche site, renouvellement d'identifiants, provisionnement |
+| Boutiques           | panneau commerce, offres, abonnements                                         |
+| Accès clients       | registre des accès, invitations, rôles                                        |
+| Demandes et tickets | demandes, tickets, suivi de dossiers, filtres                                 |
+| Facturation         | factures, encaissements, états de prestataire, dialogues de confirmation      |
+| Mon agence          | configuration d'agence, offres, disponibilité du bouton flottant              |
+| Vitrine             | contenu de vitrine, aperçus, éditeur                                          |
+| Annonces            | brouillons, publication, historique                                           |
+| Activité clients    | vues de suivi, graphiques et historiques                                      |
+| Journal             | journal d'audit, filtres, pagination                                          |
+| Accès API           | clés, secrets, états de sécurité                                              |
+| Accès plateforme    | registre des comptes, rôles, confirmations fortes                             |
+| Plateforme          | panneau superadmin, réauthentification, phrase de sécurité                    |
 
 ### Composants transverses
 
-| Composant | Traitement |
-| --- | --- |
-| Panneaux et cartes | peau technique commune, liseré supérieur, fond teinté |
-| KPI | chiffre en mono, libellé neutre sur une ligne, lueur courte au survol |
-| Tableaux | en-têtes neutres en mono, chiffres alignés, ligne active avec filet cyan ; la colonne d'actions des sites reste collée au bord droit quand le tableau défile |
-| Formulaires | champs instrumentés, focus cyan, labels en petites capitales à l'encre douce ; les filtres d'état ont la hauteur du champ de recherche voisin |
-| Contrôles natifs | cases, radios, curseurs et fichiers gardent leur apparence système |
-| Boutons | gestes nets, lueur courte, jamais de texte en couleur faible ; un lien d'action (`.text-button`) reste en texte courant souligné |
-| Badges et pastilles | couleur + libellé, jamais la couleur seule ; fond à peine teinté, ton porté par le texte et le filet, largeur du libellé |
-| Notifications et toasts | glissement court, région live conservée |
-| États vides | message utile, pas un simple blanc |
-| Dialogues et tiroirs | verre de cockpit, voile flouté, liseré supérieur |
-| Palette de commandes | champ de saisie en ligne, item actif avec filet cyan |
-| Menus options et compte | panneaux en verre, en-têtes séparés |
-| Aide des raccourcis | dialogue lisible, pas un calque décoratif |
-| Chargement | séquence d'initialisation orbitale, pas une attente anonyme |
+| Composant               | Traitement                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Panneaux et cartes      | peau technique commune, liseré supérieur, fond teinté                                                                                                        |
+| KPI                     | chiffre en mono, libellé neutre sur une ligne, lueur courte au survol                                                                                        |
+| Tableaux                | en-têtes neutres en mono, chiffres alignés, ligne active avec filet cyan ; la colonne d'actions des sites reste collée au bord droit quand le tableau défile |
+| Formulaires             | champs instrumentés, focus cyan, labels en petites capitales à l'encre douce ; les filtres d'état ont la hauteur du champ de recherche voisin                |
+| Contrôles natifs        | cases, radios, curseurs et fichiers gardent leur apparence système                                                                                           |
+| Boutons                 | gestes nets, lueur courte, jamais de texte en couleur faible ; un lien d'action (`.text-button`) reste en texte courant souligné                             |
+| Badges et pastilles     | couleur + libellé, jamais la couleur seule ; fond à peine teinté, ton porté par le texte et le filet, largeur du libellé                                     |
+| Notifications et toasts | glissement court, région live conservée                                                                                                                      |
+| États vides             | message utile, pas un simple blanc                                                                                                                           |
+| Dialogues et tiroirs    | verre de cockpit, voile flouté, liseré supérieur                                                                                                             |
+| Palette de commandes    | champ de saisie en ligne, item actif avec filet cyan                                                                                                         |
+| Menus options et compte | panneaux en verre, en-têtes séparés                                                                                                                          |
+| Aide des raccourcis     | dialogue lisible, pas un calque décoratif                                                                                                                    |
+| Chargement              | séquence d'initialisation orbitale, pas une attente anonyme                                                                                                  |
 
 ### Écrans publics
 
-| Écran | Traitement |
-| --- | --- |
-| `/connexion` | coque sans navigation, carte en verre, libellés à 12 px, balayage désactivable |
-| `/connexion/termine` | même coque, transitions d'état |
-| Chargement global | marque orbitale, titre et détail de séquence |
-| 404 | cadre de cockpit, message explicite, retour à la console |
-| Erreur applicative | même cadre, action de reprise |
-| Impression | cadres, balayages, télémétrie et progression masqués |
+| Écran                | Traitement                                                                     |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `/connexion`         | coque sans navigation, carte en verre, libellés à 12 px, balayage désactivable |
+| `/connexion/termine` | même coque, transitions d'état                                                 |
+| Chargement global    | marque orbitale, titre et détail de séquence                                   |
+| 404                  | cadre de cockpit, message explicite, retour à la console                       |
+| Erreur applicative   | même cadre, action de reprise                                                  |
+| Impression           | cadres, balayages, télémétrie et progression masqués                           |
 
 ## 6. Accessibilité
 

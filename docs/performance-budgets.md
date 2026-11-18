@@ -45,23 +45,23 @@ l'etat post-fusion : `✓ Compiled successfully`, `Finished TypeScript`,
 
 ### Snapshot A — mesures sur la source avant fusion
 
-| Mesure (octets) | Avant | Apres code-splitting | Delta |
-| --- | --- | --- | --- |
-| `app/page-*.js` (chunk de la page console) | 776 063 | 244 348 | **−531 715 (−68,5 %)** |
-| Ensemble de chunks servis par la page | 929 746 | 300 975 | **−628 771 (−67,6 %)** |
-| Total JS initial pour `/` (polyfills + framework + webpack + main-app + shared + chunks page) | ~1 688 089 | 1 055 484 | **−632 605 (−37,5 %)** |
-| Total JS initial pour `/`, gzip (mesure apres uniquement ; le build initial avant rebuild a ete ecrase) | non mesure | **321 924 (≈ 314,4 Ko)** | — |
-| Total repertoire `.next/static/chunks` (*toutes routes*) | 3,1 Mo (161 fichiers) | 3,1 Mo (175 fichiers) | ~ egal (code deplace, pas supprime) |
+| Mesure (octets)                                                                                         | Avant                 | Apres code-splitting     | Delta                               |
+| ------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------ | ----------------------------------- |
+| `app/page-*.js` (chunk de la page console)                                                              | 776 063               | 244 348                  | **−531 715 (−68,5 %)**              |
+| Ensemble de chunks servis par la page                                                                   | 929 746               | 300 975                  | **−628 771 (−67,6 %)**              |
+| Total JS initial pour `/` (polyfills + framework + webpack + main-app + shared + chunks page)           | ~1 688 089            | 1 055 484                | **−632 605 (−37,5 %)**              |
+| Total JS initial pour `/`, gzip (mesure apres uniquement ; le build initial avant rebuild a ete ecrase) | non mesure            | **321 924 (≈ 314,4 Ko)** | —                                   |
+| Total repertoire `.next/static/chunks` (_toutes routes_)                                                | 3,1 Mo (161 fichiers) | 3,1 Mo (175 fichiers)    | ~ egal (code deplace, pas supprime) |
 
 ### Snapshot B — etat final post-fusion (master PRs #93–#96 integratees)
 
-| Mesure (octets) | Etat post-fusion (webpack) |
-| --- | --- |
-| `app/page-*.js` | **247 510** (`.next/static/chunks/app/page-d7441d550309d305.js`) |
-| Ensemble de chunks servis par la page | **304 137 brut / 89 667 gzip (87,6 Ko)** |
+| Mesure (octets)                                                                                  | Etat post-fusion (webpack)                                                              |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `app/page-*.js`                                                                                  | **247 510** (`.next/static/chunks/app/page-d7441d550309d305.js`)                        |
+| Ensemble de chunks servis par la page                                                            | **304 137 brut / 89 667 gzip (87,6 Ko)**                                                |
 | Shell partagé (polyfills + webpack + `fe7121e4` + `3310` + `main-app` + chunk React `main-*.js`) | **892 260 brut / 274 022 gzip (≈ 267,6 Ko)** ; le chunk React pèse 327 646 B a lui seul |
-| Premiere charge totale `/` (shell + page set) | ~1 196 Ko brut / **≈ 355 Ko gzip** |
-| Total repertoire `.next/static/chunks` | **3,4 Mo (180 fichiers)** |
+| Premiere charge totale `/` (shell + page set)                                                    | ~1 196 Ko brut / **≈ 355 Ko gzip**                                                      |
+| Total repertoire `.next/static/chunks`                                                           | **3,4 Mo (180 fichiers)**                                                               |
 
 Lecture : la coquille de la console ne livre plus les ~530 Ko des panneaux
 d'onglets ; chaque onglet est un chunk asynchrone charge au premier affichage.
@@ -73,21 +73,21 @@ partage), pas au code-splitting lui-meme.
 
 Tous deja registres dans `.next/react-loadable-manifest.json` :
 
-| Panneau | Chunks (Ko brut) |
-| --- | --- |
-| `tableau-sites` + `panneau-developpement` (partagent `3881.*.js`) | `1172.*` 95 + `3881.*` 80 (partage) |
-| `panneau-developpement` reste | `6453.*` 50 (partage avec facturation) |
-| `admin-agency` (onglet Agence) | `1932.*` 93 + `1873.*` 110 + `6453.*` 50 (partage) |
-| `admin-vitrine` | `7856.*` 69 |
-| `admin-journal` | `7024.*` 23 |
-| `admin-activite-clients` | `420.*` 28 |
-| `admin-securite` | `1491.*` 28 |
-| `admin/panneau-facturation` (tire `admin-billing` + preuves en cascade) | `6942.*` 8 + `6453.*` 50 (partage) |
-| `admin/onglets-plateforme` (registre + comptes fournisseurs) | `7840.*` 22 |
-| `admin/registre-admins` | `8145.*` 19 |
-| `admin/panneau-annonces` | `5316.*` 14 |
-| `admin/panneau-commerce` | `8834.*` 12 |
-| `admin/panneau-demandes` | `6998.*` 25 |
+| Panneau                                                                               | Chunks (Ko brut)                                        |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `tableau-sites` + `panneau-developpement` (partagent `3881.*.js`)                     | `1172.*` 95 + `3881.*` 80 (partage)                     |
+| `panneau-developpement` reste                                                         | `6453.*` 50 (partage avec facturation)                  |
+| `admin-agency` (onglet Agence)                                                        | `1932.*` 93 + `1873.*` 110 + `6453.*` 50 (partage)      |
+| `admin-vitrine`                                                                       | `7856.*` 69                                             |
+| `admin-journal`                                                                       | `7024.*` 23                                             |
+| `admin-activite-clients`                                                              | `420.*` 28                                              |
+| `admin-securite`                                                                      | `1491.*` 28                                             |
+| `admin/panneau-facturation` (tire `admin-billing` + preuves en cascade)               | `6942.*` 8 + `6453.*` 50 (partage)                      |
+| `admin/onglets-plateforme` (registre + comptes fournisseurs)                          | `7840.*` 22                                             |
+| `admin/registre-admins`                                                               | `8145.*` 19                                             |
+| `admin/panneau-annonces`                                                              | `5316.*` 14                                             |
+| `admin/panneau-commerce`                                                              | `8834.*` 12                                             |
+| `admin/panneau-demandes`                                                              | `6998.*` 25                                             |
 | Editeur CodeMirror `editeur-code` / `edition-sources` (deja `next/dynamic`, inchange) | `2903.*` 463 + `9415.*` 76 + `ffaef6b3.*` 196 (partage) |
 
 La charge initiale de `/` ne contient plus l'editeur ni aucun panneau.
@@ -103,14 +103,14 @@ Mesure headless Playwright (Chromium) contre `next start` **local** (build
 de production webpack), 10 passages avec contexte neuf a chaque iteration.
 Deux runs, sur deux builds :
 
-| Metrique | Run 1 — juste apres le build (serveur froid), mediane | Run 2 — serveur chaud (apres e2e), mediane | Min | Max (run1 / run2) |
-| --- | --- | --- | --- | --- |
-| TTFB | 28,3 ms | 9,7 ms | 8,0 | 48,8 / 15,0 |
-| FCP | 244,0 ms | 80,0 ms | 68,0 | 380,0 / 92,0 |
-| LCP | 244,0 ms | 80,0 ms | 68,0 | 380,0 / 92,0 |
-| CLS | **0,0** | **0,0** | 0 | 0 / 0 |
-| DOMContentLoaded | 166,4 ms | 39,8 ms | 32,0 | 298,7 / 57,5 |
-| load | 453,5 ms | 151,1 ms | 131,0 | 682,9 / 168,7 |
+| Metrique         | Run 1 — juste apres le build (serveur froid), mediane | Run 2 — serveur chaud (apres e2e), mediane | Min   | Max (run1 / run2) |
+| ---------------- | ----------------------------------------------------- | ------------------------------------------ | ----- | ----------------- |
+| TTFB             | 28,3 ms                                               | 9,7 ms                                     | 8,0   | 48,8 / 15,0       |
+| FCP              | 244,0 ms                                              | 80,0 ms                                    | 68,0  | 380,0 / 92,0      |
+| LCP              | 244,0 ms                                              | 80,0 ms                                    | 68,0  | 380,0 / 92,0      |
+| CLS              | **0,0**                                               | **0,0**                                    | 0     | 0 / 0             |
+| DOMContentLoaded | 166,4 ms                                              | 39,8 ms                                    | 32,0  | 298,7 / 57,5      |
+| load             | 453,5 ms                                              | 151,1 ms                                   | 131,0 | 682,9 / 168,7     |
 
 HTTP 200 sur les 20 passages. La suite Playwright existante passe sur les
 deux builds (`connexion.spec.ts` : 5/5 — le passage avec compte de test se
@@ -127,11 +127,11 @@ n'ont pas pu etre exerces dans un navigateur ici — voir §9).`
 
 ## 3. Budgets du cahier vs mesures
 
-| Budget cahier | Cible | Mesure locale | Verdict |
-| --- | --- | --- | --- |
-| LCP < 2,5 s | < 2500 ms | 80–244 ms (`/connexion`) | ATTEINT en local (page legere) ; NON PROUVE pour la console `/` (non mesurable sans session) |
-| INP < 200 ms | < 200 ms | non mesurable localement (pas d'interaction representee) | **BLOQUE** |
-| CLS < 0,1 | < 0,1 | 0,0 (`/connexion`) | ATTEINT en local ; console non mesuree |
+| Budget cahier               | Cible         | Mesure locale                                                                      | Verdict                                                                                                                                                                                                                                                                                                      |
+| --------------------------- | ------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| LCP < 2,5 s                 | < 2500 ms     | 80–244 ms (`/connexion`)                                                           | ATTEINT en local (page legere) ; NON PROUVE pour la console `/` (non mesurable sans session)                                                                                                                                                                                                                 |
+| INP < 200 ms                | < 200 ms      | non mesurable localement (pas d'interaction representee)                           | **BLOQUE**                                                                                                                                                                                                                                                                                                   |
+| CLS < 0,1                   | < 0,1         | 0,0 (`/connexion`)                                                                 | ATTEINT en local ; console non mesuree                                                                                                                                                                                                                                                                       |
 | < 200 Ko compresse par page | < 200 Ko gzip | ~355 Ko gzip JS initial pour `/` (shell React inclus) ; page set seul 87,6 Ko gzip | **NON ATTEINT** pour la console : la part du code applicatif de la coquille est 87,6 Ko gzip, le reste (~267 Ko) est le shell/framework/React/polyfills. A trancher par le cahier ; ce qui est prouvable : le chunk applicatif de la page est passe de ~243 Ko (929,746 brut en somme servie) a ~88 Ko gzip. |
 
 Reste `BLOQUE` : INP production, LCP/CLS sur la console authentifiee, taille
@@ -148,18 +148,18 @@ cloche ~1 min, auto-actualisation de la console 15–120 s configurable —
 et par cout de requete, pas par frequence supposee. `GET /api/health` est la
 sonde de la plateforme (cache 60 s, PR #90), comptee ici.
 
-| # | Route / source | Requete (fichier:ligne) | Predicate | Index existant | Verdict |
-| --- | --- | --- | --- | --- | --- |
-| 1 | `GET /api/admin/notifications` (cloche) | `app/api/admin/notifications/route.ts:84` tickets `in status(ouvert,en_cours) in priority(urgent,high) is archived_at=null order created_at desc limit 50` | `priority` | `tickets_actifs_queue_idx (status_rank,priority_rank,created_at desc,id) where archived_at is null` (202610300001) — le tri final par `created_at` n'est pas servi sans passer par `priority_rank` | **GAP → index propose** (§5) |
-| 2 | `GET /api/admin/notifications` (cloche) | `app/api/admin/notifications/route.ts:143` sites `eq deployment_status=error, is archived_at=null, order deployment_updated_at desc nullsFirst:false limit 50` | `deployment_status`, tri `deployment_updated_at` | aucun (verifie sur toutes les migrations, avant et apres fusion : aucune occurrence `create index` sur `deployment_status` / `deployment_updated_at`) | **GAP → index propose** |
-| 3 | `GET /api/admin` (bandeau + onglet Sites) | `app/api/admin/route.ts:705` sites `count exact` + `order name/created_at` + `or ilike` | `archived_at`, tri | `sites_name_idx`, `sites_espace_nom_idx`, `sites_nom_trgm`, `sites_url_trgm`, `sites_reachable_vus_idx`, `sites_archives/actifs_created_at_idx` | COUVERT |
-| 4 | `GET /api/admin/journal` | `app/api/admin/journal/route.ts:157` `admin_audit_log` `eq acteur?/cible?`, `gte/lt at`, `order at desc, id desc`, `count planned` | `acteur`, `cible`, `at` | `admin_audit_log_at_idx`, `admin_audit_log_acteur_idx (acteur, at desc)`, `admin_audit_log_cible_idx`, `admin_audit_log_cible_id_idx (where not null)` | COUVERT (journal relu lors de la fusion — la lecture reste `count: "planned"`) |
-| 5 | `GET /api/admin/activite-clients` | `app/api/admin/activite-clients/route.ts:405` `customer_activity` `gte created_at (90 j)`, `order created_at desc, id desc`, `count exact` | `created_at` (+ `tenant_id` optionnel) | `customer_activity_created_idx (created_at desc, id desc)`, `customer_activity_tenant_created_idx`, trigrammes recherche (202610150002) | COUVERT |
-| 6 | `GET /api/admin` (files Devis/Tickets) | `app/api/admin/route.ts:902` et `:960` leads/tickets `count exact` + `order created_at desc` / `status_rank, priority_rank, created_at desc`, plage archive | `archived_at`, `created_at` | `leads_actifs/archives_created_at_idx`, `tickets_actifs_queue_idx`, `tickets_archives_created_at_idx`, `tickets_priority_queue_idx`, `leads_created_at_idx`, `leads_status_created_at_idx` | COUVERT |
-| 7 | `GET /api/admin/sites/operations` (+ appels archives) | `lib/site-operations.ts:62` (`eq site_id, in status(pending,running)`) et `:196` (`eq site_id, order created_at desc limit 1`) | `site_id`, `status` | index unique partiel `site_operations_en_cours_par_site (site_id) where status in ('pending','running')`, `site_operations_site_created_at_idx (site_id, created_at desc)` | COUVERT |
-| 8 | `GET /api/health` (sonde, cache 60 s) | sondes via RPC (`derniere_migration`, `table_manquante` sur ~70 tables) — pas de SELECT table metier | RPC securisees | n/a (RPC `stable security definer`) | COUVERT |
-| 9 | `GET /api/admin/securite` (onglet Acces) | `app/api/admin/securite/route.ts:81` `api_request_log` `gte created_at`, `order created_at desc, id desc`, `count exact`, `range` | `created_at` | `api_request_log_created_at_idx (created_at desc)`, `api_request_log_site_creee_idx (site_id, created_at desc)`, `api_request_log_rate_idx` | COUVERT (voir §5, composite `id` discute et ECARTE) |
-| 10 | Annonces | `app/api/admin/route.ts:993` `announcements` `order starts_at desc limit 20` ; `app/api/v1/announcements/route.ts:13` filtre `starts_at` + `target_site_ids` | `starts_at` | `announcements_starts_at_idx (starts_at desc)` | COUVERT (GIN `target_site_ids` evalue et ECARTE : table tres petite) |
+| #   | Route / source                                        | Requete (fichier:ligne)                                                                                                                                        | Predicate                                        | Index existant                                                                                                                                                                                     | Verdict                                                                        |
+| --- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1   | `GET /api/admin/notifications` (cloche)               | `app/api/admin/notifications/route.ts:84` tickets `in status(ouvert,en_cours) in priority(urgent,high) is archived_at=null order created_at desc limit 50`     | `priority`                                       | `tickets_actifs_queue_idx (status_rank,priority_rank,created_at desc,id) where archived_at is null` (202610300001) — le tri final par `created_at` n'est pas servi sans passer par `priority_rank` | **GAP → index propose** (§5)                                                   |
+| 2   | `GET /api/admin/notifications` (cloche)               | `app/api/admin/notifications/route.ts:143` sites `eq deployment_status=error, is archived_at=null, order deployment_updated_at desc nullsFirst:false limit 50` | `deployment_status`, tri `deployment_updated_at` | aucun (verifie sur toutes les migrations, avant et apres fusion : aucune occurrence `create index` sur `deployment_status` / `deployment_updated_at`)                                              | **GAP → index propose**                                                        |
+| 3   | `GET /api/admin` (bandeau + onglet Sites)             | `app/api/admin/route.ts:705` sites `count exact` + `order name/created_at` + `or ilike`                                                                        | `archived_at`, tri                               | `sites_name_idx`, `sites_espace_nom_idx`, `sites_nom_trgm`, `sites_url_trgm`, `sites_reachable_vus_idx`, `sites_archives/actifs_created_at_idx`                                                    | COUVERT                                                                        |
+| 4   | `GET /api/admin/journal`                              | `app/api/admin/journal/route.ts:157` `admin_audit_log` `eq acteur?/cible?`, `gte/lt at`, `order at desc, id desc`, `count planned`                             | `acteur`, `cible`, `at`                          | `admin_audit_log_at_idx`, `admin_audit_log_acteur_idx (acteur, at desc)`, `admin_audit_log_cible_idx`, `admin_audit_log_cible_id_idx (where not null)`                                             | COUVERT (journal relu lors de la fusion — la lecture reste `count: "planned"`) |
+| 5   | `GET /api/admin/activite-clients`                     | `app/api/admin/activite-clients/route.ts:405` `customer_activity` `gte created_at (90 j)`, `order created_at desc, id desc`, `count exact`                     | `created_at` (+ `tenant_id` optionnel)           | `customer_activity_created_idx (created_at desc, id desc)`, `customer_activity_tenant_created_idx`, trigrammes recherche (202610150002)                                                            | COUVERT                                                                        |
+| 6   | `GET /api/admin` (files Devis/Tickets)                | `app/api/admin/route.ts:902` et `:960` leads/tickets `count exact` + `order created_at desc` / `status_rank, priority_rank, created_at desc`, plage archive    | `archived_at`, `created_at`                      | `leads_actifs/archives_created_at_idx`, `tickets_actifs_queue_idx`, `tickets_archives_created_at_idx`, `tickets_priority_queue_idx`, `leads_created_at_idx`, `leads_status_created_at_idx`         | COUVERT                                                                        |
+| 7   | `GET /api/admin/sites/operations` (+ appels archives) | `lib/site-operations.ts:62` (`eq site_id, in status(pending,running)`) et `:196` (`eq site_id, order created_at desc limit 1`)                                 | `site_id`, `status`                              | index unique partiel `site_operations_en_cours_par_site (site_id) where status in ('pending','running')`, `site_operations_site_created_at_idx (site_id, created_at desc)`                         | COUVERT                                                                        |
+| 8   | `GET /api/health` (sonde, cache 60 s)                 | sondes via RPC (`derniere_migration`, `table_manquante` sur ~70 tables) — pas de SELECT table metier                                                           | RPC securisees                                   | n/a (RPC `stable security definer`)                                                                                                                                                                | COUVERT                                                                        |
+| 9   | `GET /api/admin/securite` (onglet Acces)              | `app/api/admin/securite/route.ts:81` `api_request_log` `gte created_at`, `order created_at desc, id desc`, `count exact`, `range`                              | `created_at`                                     | `api_request_log_created_at_idx (created_at desc)`, `api_request_log_site_creee_idx (site_id, created_at desc)`, `api_request_log_rate_idx`                                                        | COUVERT (voir §5, composite `id` discute et ECARTE)                            |
+| 10  | Annonces                                              | `app/api/admin/route.ts:993` `announcements` `order starts_at desc limit 20` ; `app/api/v1/announcements/route.ts:13` filtre `starts_at` + `target_site_ids`   | `starts_at`                                      | `announcements_starts_at_idx (starts_at desc)`                                                                                                                                                     | COUVERT (GIN `target_site_ids` evalue et ECARTE : table tres petite)           |
 
 Lectures edge (mentionnees, non classees) : `payment_proofs` file de l'onglet
 Preuves → **GAP → index propose** (§5). `billing_invoices` (cloche echeances
@@ -182,17 +182,17 @@ est la derniere migration livree » ; gaps 202611160007/008 signales par le
 script comme non attributables depuis ce depot — a confirmer par le
 mainteneur, pas a corriger automatiquement).
 
-| Index | Cible | Predicate | Gain attendu | Poids estime | Risque |
-| --- | --- | --- | --- | --- | --- |
-| `payment_proofs_status_created_idx (status, created_at desc)` | onglet Preuves `payment_proofs` `eq status, order created_at desc limit 20/50` | tout | aujourd'hui l'index `payment_proofs_status_idx (status)` filtre mais le `ORDER BY` (puis `LIMIT`) reste en tri memoire a chaque ouverture de la file | ~24 o/ligne ; 10 000 preuves ≈ 300 Ko | ecriture legerement ralentie (+1 index) ; negligable, table peu ecrite |
-| `tickets_alertes_actives_idx (priority, created_at desc) where archived_at is null` | cloche notifications `tickets` | partiel | sert exactement `in(priority in urgent,high) and archived_at is null order created_at desc limit 50` sans tri ; complete (ne remplace pas) les index de file existants | vivier actifs uniquement ; quelques centaines de lignes aujourd'hui | partiel : pages d'archives non couvertes (volontaire) |
-| `sites_deploiements_erreur_idx (deployment_status, deployment_updated_at desc nulls last) where archived_at is null and deployment_status = 'error'` | cloche notifications `sites` | partiel | evite le parcours de `sites` entier a chaque minute pour la liste « deploiements en echec » ; ordre servi sans tri, terminaux nuls en dernier | qq dizaines de lignes | partiel tres petit |
+| Index                                                                                                                                                | Cible                                                                          | Predicate | Gain attendu                                                                                                                                                           | Poids estime                                                        | Risque                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `payment_proofs_status_created_idx (status, created_at desc)`                                                                                        | onglet Preuves `payment_proofs` `eq status, order created_at desc limit 20/50` | tout      | aujourd'hui l'index `payment_proofs_status_idx (status)` filtre mais le `ORDER BY` (puis `LIMIT`) reste en tri memoire a chaque ouverture de la file                   | ~24 o/ligne ; 10 000 preuves ≈ 300 Ko                               | ecriture legerement ralentie (+1 index) ; negligable, table peu ecrite |
+| `tickets_alertes_actives_idx (priority, created_at desc) where archived_at is null`                                                                  | cloche notifications `tickets`                                                 | partiel   | sert exactement `in(priority in urgent,high) and archived_at is null order created_at desc limit 50` sans tri ; complete (ne remplace pas) les index de file existants | vivier actifs uniquement ; quelques centaines de lignes aujourd'hui | partiel : pages d'archives non couvertes (volontaire)                  |
+| `sites_deploiements_erreur_idx (deployment_status, deployment_updated_at desc nulls last) where archived_at is null and deployment_status = 'error'` | cloche notifications `sites`                                                   | partiel   | evite le parcours de `sites` entier a chaque minute pour la liste « deploiements en echec » ; ordre servi sans tri, terminaux nuls en dernier                          | qq dizaines de lignes                                               | partiel tres petit                                                     |
 
 Elimination documentee (proposition evaluee puis ecartee) :
 
 - `api_request_log (created_at desc, id desc)` — le composite ajouterait le
   second niveau de tri de la pagination console (`order created_at desc, id
-  desc`, `app/api/admin/securite/route.ts:80-86`). **Ecarte** : l'index
+desc`, `app/api/admin/securite/route.ts:80-86`). **Ecarte** : l'index
   mono-colonne existant sert deja l'ordre majeur, les egalites d'horodatage
   sont resolues par l'affichage (`id` embarque dans la ligne), et la table est
   la plus volumineuse de la plateforme (une ligne par requete API) : le
@@ -286,17 +286,17 @@ boucle. Resultat :
 Inventaire complet des saisies qui interrogent le serveur dans `components/`
 (etat post-fusion) :
 
-| Champ | Fichier:ligne | Delai |
-| --- | --- | --- |
-| Recherche globale (⌘K) | `components/admin-recherche.tsx:325` | 250 ms (+ abort en vol) |
-| Tableau des sites | `components/admin/tableau-sites.tsx:764` — `ChampRecherche` | 300 ms (defaut du composant, `components/ui/recherche.tsx`) |
-| Onglet Demandes/tickets (filtre local/sync a l'affichage) | `components/admin/panneau-demandes.tsx:447`, `:512` | 300 ms |
-| Journal d'audit | `components/admin-journal.tsx` (`DELAI_FILTRE_MS`) | 300 ms |
-| Activite clients (recherche principale + boutiques) | `components/admin-activite-clients.tsx` | 250 ms |
-| Panneau developpement (sites a deployer/integrer) | `components/admin/panneau-developpement.tsx:356` | 300 ms |
-| Registre des membres (recherche serveur) | `components/admin/registre-admins.tsx` | 250 ms |
-| Admin/agence (ChampRecherche dans demandes, billing, espaces, billing-formules) | `components/admin/panneau-demandes.tsx`, `admin-billing.tsx`, `admin/liste-espaces.tsx`, `admin/panneau-facturation.tsx` | 300 ms |
-| ChampRecherche par defaut | `components/ui/recherche.tsx:38` (`delaiMs = 300`) | 300 ms |
+| Champ                                                                           | Fichier:ligne                                                                                                            | Delai                                                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Recherche globale (⌘K)                                                          | `components/admin-recherche.tsx:325`                                                                                     | 250 ms (+ abort en vol)                                     |
+| Tableau des sites                                                               | `components/admin/tableau-sites.tsx:764` — `ChampRecherche`                                                              | 300 ms (defaut du composant, `components/ui/recherche.tsx`) |
+| Onglet Demandes/tickets (filtre local/sync a l'affichage)                       | `components/admin/panneau-demandes.tsx:447`, `:512`                                                                      | 300 ms                                                      |
+| Journal d'audit                                                                 | `components/admin-journal.tsx` (`DELAI_FILTRE_MS`)                                                                       | 300 ms                                                      |
+| Activite clients (recherche principale + boutiques)                             | `components/admin-activite-clients.tsx`                                                                                  | 250 ms                                                      |
+| Panneau developpement (sites a deployer/integrer)                               | `components/admin/panneau-developpement.tsx:356`                                                                         | 300 ms                                                      |
+| Registre des membres (recherche serveur)                                        | `components/admin/registre-admins.tsx`                                                                                   | 250 ms                                                      |
+| Admin/agence (ChampRecherche dans demandes, billing, espaces, billing-formules) | `components/admin/panneau-demandes.tsx`, `admin-billing.tsx`, `admin/liste-espaces.tsx`, `admin/panneau-facturation.tsx` | 300 ms                                                      |
+| ChampRecherche par defaut                                                       | `components/ui/recherche.tsx:38` (`delaiMs = 300`)                                                                       | 300 ms                                                      |
 
 Les filtres multiselects/selects (`select`) ne sont pas debouncees : juste,
 pas de frappe libre. Aucune saisie serveur sans debounce n'a ete trouvee.
@@ -313,7 +313,7 @@ pas de frappe libre. Aucune saisie serveur sans debounce n'a ete trouvee.
   (schema `schemaFiltres`), tri `at desc, id desc` departageant les egalites —
   OK, non casse.
 - Activite clients (`…/activite-clients/route.ts`) : `range` borne + `count
-  exact` + retention 90 j en predicat — OK, non casse (lecture fusionnee :
+exact` + retention 90 j en predicat — OK, non casse (lecture fusionnee :
   la route a ete re-ecrite dans le cadre du lot aggregates ; le contrat
   `range()` + penalite d'index `customer_activity_created_idx` perdurent).
 - Files Devis/Tickets (`app/api/admin/route.ts`) : `range` + `count exact` —
