@@ -190,6 +190,7 @@ export function PanneauFacturation({
                   <th scope="col">Statut</th>
                   <th scope="col">Prix</th>
                   <th scope="col">Échéance</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -220,6 +221,32 @@ export function PanneauFacturation({
                       <td>
                         {abonnement.current_period_end ? new Date(abonnement.current_period_end).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
                         {abonnement.cancel_at_period_end ? <small>fin prévue</small> : null}
+                      </td>
+                      <td>
+                        {peutGerer ? (
+                          <div className="actions">
+                            {abonnement.status !== "active" && abonnement.status !== "trialing" && abonnement.status !== "incomplete" ? (
+                              <Bouton
+                                variante="primary"
+                                desactive={busy}
+                                onClick={() => void onAction({ kind: "billing_subscription", id: abonnement.id, status: "active", current_period_end: null })}>
+                                Réactiver
+                              </Bouton>
+                            ) : null}
+                            {abonnement.status !== "canceled" && abonnement.status !== "incomplete" ? (
+                              <Bouton
+                                variante="text"
+                                danger
+                                desactive={busy}
+                                onClick={() => void onAction({ kind: "billing_subscription", id: abonnement.id, status: "canceled", current_period_end: null })}>
+                                Résilier
+                              </Bouton>
+                            ) : null}
+                            {abonnement.status === "incomplete" ? (
+                              <span className="muted">En attente du règlement</span>
+                            ) : null}
+                          </div>
+                        ) : <span className="muted">—</span>}
                       </td>
                     </tr>
                   ))}
