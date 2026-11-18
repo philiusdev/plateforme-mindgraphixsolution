@@ -53,6 +53,16 @@ const ETATS_SITE_ACTIVITE = [
   { valeur: "sans-visite", libelle: "Sans activité" },
 ] as const;
 
+/** Selecteur des elements focalisables, aligne sur le dialogue de code personnel. */
+const SELECTEUR_FOCUS_EDITION = [
+  "a[href]",
+  "button:not(:disabled)",
+  "input:not(:disabled)",
+  "select:not(:disabled)",
+  "textarea:not(:disabled)",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
 const LIBELLES_TYPE_SITE: Record<Site["site_type"], string> = {
   boutique: "Boutique",
   vitrine: "Vitrine",
@@ -328,7 +338,10 @@ export function PanneauSites({
   const [sauvegardeEdition, setSauvegardeEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
 
-  const dialogueEdition = useRef<HTMLDialogElement>(null);
+  // Ancienne boite <dialog> native : en top layer, elle passait au-dessus du
+  // code personnel (étape DialogPhraseSecurite, z-index 1400). Le dialogue
+  // d'edition est desormais un portail React sous le step-up (z-index 1300).
+  const editeurBoiteRef = useRef<HTMLDivElement>(null);
   const boutonMenuActif = useRef<HTMLButtonElement | null>(null);
   const menuActionsActif = useRef<HTMLDivElement | null>(null);
 
@@ -393,16 +406,77 @@ export function PanneauSites({
     };
   }, [menuOuvertId]);
 
+  // L'edition est rendue dans un portail React (voir plus bas) : plus de
+  // showModal/close, l'affichage suit l'etat `edition`. L'effet gere ce que
+  // le <dialog> natif assurait : Échap ferme, Tab boucle dans la boite, et
+  // le focus revient au declencheur a la fermeture. Si le step-up est ouvert
+  // par-dessus, il garde le clavier : on ne ferme et ne detourne rien.
+  const editeurOuvert = edition !== null;
+
   useEffect(() => {
-    if (!dialogueEdition.current || !edition) {
-      if (dialogueEdition.current && !edition) dialogueEdition.current.close();
-      return;
+    if (!editeurOuvert) return;
+    const declencheur = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    // Le step-up peut recouvrir cette boite : seul le calque le plus haut
+    // reagira au clavier (meme test que le tiroir).
+    function auDessus(): boolean {
+      const boite = editeurBoiteRef.current;
+      if (!boite) return false;
+      const rect = boite.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      for (const couche of document.elementsFromPoint(x, y)) {
+        const modale = couche.closest('[aria-modal="true"]');
+        if (modale) return modale === boite;
+      }
+      return false;
     }
-    if (!dialogueEdition.current.open) dialogueEdition.current.showModal();
-  }, [edition]);
+
+    function surTouche(evenement: KeyboardEvent) {
+      if (!auDessus()) return;
+      if (evenement.key === "Escape") {
+        // Comme le natif : Échap declenche la fermeture (via l'ancien onClose).
+        evenement.preventDefault();
+        setEdition(null);
+        setSauvegardeEdition(false);
+        setErreurEdition(null);
+        return;
+      }
+      if (evenement.key !== "Tab") return;
+      const boite = editeurBoiteRef.current;
+      if (!boite) return;
+      const focalisables = Array.from(boite.querySelectorAll<HTMLElement>(SELECTEUR_FOCUS_EDITION))
+        .filter((element) => element.tabIndex >= 0
+          && !element.closest('[aria-hidden="true"]')
+          && element.getClientRects().length > 0);
+      if (focalisables.length === 0) {
+        evenement.preventDefault();
+        boite.focus();
+        return;
+      }
+      const premier = focalisables[0];
+      const dernier = focalisables[focalisables.length - 1];
+      const actif = document.activeElement;
+      if (!boite.contains(actif)) {
+        evenement.preventDefault();
+        premier.focus();
+      } else if (evenement.shiftKey && (actif === premier || actif === boite)) {
+        evenement.preventDefault();
+        dernier.focus();
+      } else if (!evenement.shiftKey && (actif === dernier || actif === boite)) {
+        evenement.preventDefault();
+        premier.focus();
+      }
+    }
+
+    document.addEventListener("keydown", surTouche);
+    return () => {
+      document.removeEventListener("keydown", surTouche);
+      if (declencheur && declencheur.isConnected) declencheur.focus();
+    };
+  }, [editeurOuvert]);
 
   function fermerEdition() {
-    dialogueEdition.current?.close();
     setEdition(null);
     setSauvegardeEdition(false);
     setErreurEdition(null);
@@ -1452,17 +1526,17 @@ export function PanneauSites({
           onSupprimerEspace={onSupprimerEspace}
         />
 
-        <dialog
-          ref={dialogueEdition}
-          className={styles.editionSite}
-          aria-labelledby="edition-site-titre"
-          onClose={() => {
-            setEdition(null);
-            setSauvegardeEdition(false);
-            setErreurEdition(null);
-          }}>
-          {edition && (
-            <form className={styles.dialogueForm} onSubmit={(evenement) => void enregistrerEdition(evenement)}>
+        {/* Dialogue d'edition : portail React sous le step-up (jamais en top layer). */}
+        {edition && typeof document !== "undefined" && createPortal(
+          <div className={styles.editionSiteOverlay}>
+            <div
+              ref={editeurBoiteRef}
+              className={styles.editionSite}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="edition-site-titre"
+              tabIndex={-1}>
+              <form className={styles.dialogueForm} onSubmit={(evenement) => void enregistrerEdition(evenement)}>
               <div className={styles.dialogueEntete}>
                 <span className={styles.dialogueIcone}>
                   {edition.champ === "nom" ? (
@@ -1523,9 +1597,11 @@ export function PanneauSites({
                   {sauvegardeEdition ? "Enregistrement…" : "Enregistrer"}
                 </button>
               </div>
-            </form>
-          )}
-        </dialog>
+              </form>
+            </div>
+          </div>,
+          document.body,
+        )}
       </div>
     </SuiviDossiers>
   );
