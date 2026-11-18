@@ -126,13 +126,13 @@
   --line-fort: rgba(138, 109, 51, 0.42);
   --primary: #8a6d33;
   --primary-vif: #6f5a26;
-  --primary-texte: #8a6d33;
+  --primary-texte: #6f5a26;
   --primary-profond: #5c4a22;
   --sur-accent: #ffffff;
   --corail: #8a5f28;
   --info: #1d4ed8;
   --success: #15803d;
-  --warning: #8a6d33;
+  --warning: #6f5a26;
   --danger: #dc2626;
   --danger-fonce: #991b1b;
   --neutral: var(--ink-doux);
@@ -533,7 +533,6 @@ main.auth-shell {
   font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none;
   transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease), transform var(--transition) var(--ease);
 }
-.ui-bouton-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 90%, transparent); border-color: var(--danger-fonce); color: var(--ink); }
 .ui-bouton-danger:active:not(:disabled) { transform: scale(0.97); }
 .ui-bouton-danger:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -951,7 +950,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
    * Le texte sombre garde un contraste eleve sur le fond rouge lumineux.
    */
 .badge.danger { background: var(--danger); color: var(--sur-danger); }
-.muted-badge { background: var(--surface-3); color: var(--muted); }
+.muted-badge { background: var(--surface-2); color: var(--muted); }
 
 /* ---------- Accès aux clients ---------- */
 

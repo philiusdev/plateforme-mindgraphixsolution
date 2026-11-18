@@ -44,11 +44,11 @@
 }
 
 [data-theme="light"] {
-  --hud-cyan: #8a6d33;
+  --hud-cyan: #6f5a26;
   --hud-cyan-vif: #6f5a26;
   --hud-cyan-profond: #5c4a22;
-  --hud-vert: #15803d;
-  --hud-violet: #8a6d33;
+  --hud-vert: #166534;
+  --hud-violet: #6f5a26;
   --hud-rouge: #be123c;
   --hud-file: color-mix(in srgb, var(--hud-cyan) 16%, var(--line));
   --hud-file-fort: color-mix(in srgb, var(--hud-cyan) 26%, var(--line-fort));
@@ -2135,14 +2135,14 @@ body [class*="_compteur"] {
 
 [data-theme="light"] main.auth-shell.auth-shell--security,
 [data-theme="light"] main.auth-shell:has(.auth-security-form) {
-  --hud-cyan: #8a6d33;
+  --hud-cyan: #6f5a26;
   --hud-cyan-vif: #6f5a26;
   --hud-cyan-profond: #5c4a22;
   --primary: #8a6d33;
   --primary-vif: #6f5a26;
   --primary-profond: #5c4a22;
   --sur-accent: #ffffff;
-  --warning: #8a6d33;
+  --warning: #6f5a26;
   --sur-warning: #ffffff;
   background-color: var(--fond);
   color: var(--ink);
