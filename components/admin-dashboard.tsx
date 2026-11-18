@@ -19,6 +19,7 @@ import type { CibleAlerte } from "./admin/cible-alerte";
 import { CentreNotifications } from "./admin/centre-notifications";
 import { MenuCompte } from "./admin/menu-compte";
 import { MenuOptions } from "./admin/menu-options";
+import { BandeauExpiration } from "./admin/bandeau-expiration";
 import {
   ecrireAutoRelecture,
   ecrireIntervalleAuto,
@@ -215,6 +216,9 @@ export function AdminDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [charge, setCharge] = useState(true);
   const [expiree, setExpiree] = useState(false);
+  // Horodatage de la derniere lecture autorisee reussie : le bandeau
+  // d'expiration estime l'echeance a partir de cette activite reelle.
+  const [derniereActiviteMs, setDerniereActiviteMs] = useState<number | null>(null);
   const [erreurInitiale, setErreurInitiale] = useState<string | null>(null);
   const [erreurAnnonces, setErreurAnnonces] = useState<string | null>(null);
   const [relectureSecurite, setRelectureSecurite] = useState(0);
@@ -904,6 +908,7 @@ export function AdminDashboard() {
 
         setExpiree(false);
         setErreurInitiale(null);
+        setDerniereActiviteMs(Date.now());
         if (litAnnonces) setErreurAnnonces(null);
         setDashboard((actuel) => {
           // Une lecture ciblee ne renvoie que les sections qu'elle a relues : le
@@ -1892,6 +1897,10 @@ export function AdminDashboard() {
         recherche et les onglets masquait le debut du contenu en defilant.
       */}
       <div className={`${styles.enteteConsole}${enteteOmbre ? ` ${styles.enteteConsoleOmbre}` : ""}`}>
+        <BandeauExpiration
+          derniereActiviteMs={derniereActiviteMs}
+          onResterConnecte={() => void lire(["metrics"])}
+        />
         <header className={styles.topbar}>
           {/* Le titre de page vit dans le panneau de contenu : le bandeau ne le
               repete pas. Ce h1 garde la page nommee pour les lecteurs d'ecran. */}
