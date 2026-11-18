@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import { createPortal } from "react-dom";
 
 import { compter, Horodatage } from "./affichage";
 import { compterAlertes, FILTRES_ALERTES, filtrerAlertes, type FiltreAlerte } from "./alertes";
@@ -40,6 +41,12 @@ type Reponse = {
 };
 
 type PermissionBureau = NotificationPermission | "indisponible";
+
+/** Position du panneau par rapport au viewport : il suit la cloche. */
+type PositionPanneau = {
+  haut: number;
+  droite: number;
+};
 
 const OPTIONS_PREFERENCES: { cle: keyof Preferences; libelle: string }[] = [
   { cle: "support", libelle: "Tickets urgents et prioritaires" },
@@ -143,6 +150,7 @@ export function CentreNotifications({
   const [nonLuesSeulement, setNonLuesSeulement] = useState(false);
   const [permissionBureau, setPermissionBureau] = useState<PermissionBureau>(permissionBureauActuelle);
   const [sonnerie, setSonnerie] = useState(0);
+  const [positionPanneau, setPositionPanneau] = useState<PositionPanneau | null>(null);
   const modificationsPreferences = useRef(false);
   const zone = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
@@ -155,6 +163,29 @@ export function CentreNotifications({
   const ouvertRef = useRef(false);
   const relire = useRef<() => void>(() => {});
 
+  /**
+   * Le panneau est rendu dans un portail sous la cloche, en `position: fixed` :
+   * l'en-tete de la console change de hauteur selon la largeur (la recherche
+   * passe sur sa propre ligne sous 640 px), une hauteur en dur flottante ou se
+   * placerait le panneau au milieu de l'ecran. La position est donc calculee
+   * sous le bouton a l'ouverture, et reevaluee sur resize/scroll.
+   */
+  const lirePosition = useCallback((): PositionPanneau => {
+    const marge = 12;
+    const rectangle = bouton.current?.getBoundingClientRect();
+    const panneauRectangle = panneau.current?.getBoundingClientRect();
+    const hauteurPanneau = panneauRectangle?.height ?? Math.min(420, window.innerHeight - marge * 2);
+    const largeurPanneau = panneauRectangle?.width ?? Math.min(430, window.innerWidth - marge * 2);
+    if (!rectangle) return { haut: marge, droite: marge };
+    return {
+      haut: Math.min(rectangle.bottom + 8, Math.max(marge, window.innerHeight - hauteurPanneau - marge)),
+      droite: Math.min(
+        Math.max(marge, window.innerWidth - rectangle.right),
+        Math.max(marge, window.innerWidth - largeurPanneau - marge),
+      ),
+    };
+  }, []);
+
   useEffect(() => {
     ouvertRef.current = ouvert;
   }, [ouvert]);
@@ -164,6 +195,22 @@ export function CentreNotifications({
   useEffect(() => {
     if (ouvert) panneau.current?.focus();
   }, [ouvert]);
+
+  // Le panneau suit la cloche tant qu'il est ouvert : le defilement et le
+  // redimensionnement peuvent le decoller de son ancre sinon.
+  useEffect(() => {
+    if (!ouvert) return;
+    function repositionner() {
+      setPositionPanneau(lirePosition());
+    }
+    repositionner();
+    window.addEventListener("resize", repositionner);
+    window.addEventListener("scroll", repositionner, true);
+    return () => {
+      window.removeEventListener("resize", repositionner);
+      window.removeEventListener("scroll", repositionner, true);
+    };
+  }, [ouvert, lirePosition]);
 
   useEffect(() => {
     let controleur: AbortController | null = null;
@@ -310,7 +357,12 @@ export function CentreNotifications({
   useEffect(() => {
     if (!ouvert) return;
     function surClic(evenement: MouseEvent) {
-      if (zone.current && !zone.current.contains(evenement.target as Node)) setOuvert(false);
+      const cible = evenement.target as Node | null;
+      const dansZone = Boolean(cible && zone.current?.contains(cible));
+      // Le panneau est rendu dans un portail hors de `.zone` : un clic
+      // dedans n'est pas un clic a l'exterieur.
+      const dansPanneau = Boolean(cible && panneau.current?.contains(cible));
+      if (!dansZone && !dansPanneau) setOuvert(false);
     }
     function surTouche(evenement: KeyboardEvent) {
       if (evenement.key === "Escape") {
@@ -505,15 +557,27 @@ export function CentreNotifications({
         aria-label={unreadCount ? `Notifications, ${compter(unreadCount, "non lue", "non lues")}` : "Notifications"}
         aria-haspopup="dialog"
         aria-expanded={ouvert}
-        onClick={() => setOuvert((valeur) => !valeur)}>
+        aria-controls="notifications-panneau"
+        onClick={() => {
+          if (!ouvert) setPositionPanneau(lirePosition());
+          setOuvert((valeur) => !valeur);
+        }}>
         <svg key={sonnerie} className={sonnerie ? styles.sonne : undefined} aria-hidden="true" viewBox="0 0 24 24" focusable="false">
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
         </svg>
         {unreadCount > 0 && <span className={styles.compteur}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
       </button>
 
-      {ouvert && (
-        <section className={styles.panneau} role="dialog" aria-label="Notifications" tabIndex={-1} ref={panneau}>
+      {ouvert && typeof document !== "undefined"
+        ? createPortal(
+          <section
+            id="notifications-panneau"
+            className={styles.panneau}
+            role="dialog"
+            aria-label="Notifications"
+            tabIndex={-1}
+            ref={panneau}
+            style={{ top: positionPanneau?.haut ?? 64, right: positionPanneau?.droite ?? 12 }}>
           <header className={styles.entetePanneau}>
             <strong>Notifications</strong>
             <div className={styles.actionsEntete}>
@@ -672,8 +736,10 @@ export function CentreNotifications({
               Réessayer
             </button>
           )}
-        </section>
-      )}
+          </section>,
+          document.body,
+        )
+        : null}
     </div>
   );
 }
