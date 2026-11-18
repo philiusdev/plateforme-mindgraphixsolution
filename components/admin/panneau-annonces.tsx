@@ -169,10 +169,10 @@ export function PanneauAnnonces({
   erreurLecture?: string | null;
   onReessayer?: () => void;
   peutGerer?: boolean;
-  /** @deprecated La publication passe par `/api/admin/annonces` : conservée pour compatibilité. */
-  onPublier: (brouillon: BrouillonAnnonce) => Promise<boolean>;
-  /** @deprecated La suppression passe par `/api/admin/annonces` : conservée pour compatibilité. */
-  onSupprimer: (annonce: Announcement) => Promise<boolean>;
+  /** @deprecated La publication passe par `/api/admin/annonces` — conservé optionnel pour compatibilité. */
+  onPublier?: (brouillon: BrouillonAnnonce) => Promise<boolean>;
+  /** @deprecated La suppression passe par `/api/admin/annonces` — conservé optionnel pour compatibilité. */
+  onSupprimer?: (annonce: Announcement) => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
   const { toast } = useToast();
