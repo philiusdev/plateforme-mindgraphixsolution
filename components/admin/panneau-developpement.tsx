@@ -21,7 +21,7 @@ const EditeurCode = dynamic(
   () => import("./editeur-code").then((module) => module.EditeurCode),
   { ssr: false, loading: () => <p className="muted">Chargement de l’éditeur…</p> },
 );
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import { LIBELLES_CI, tonCi } from "@/lib/github-ci";
 import { InventaireFournisseurs } from "./inventaire-fournisseurs";
 import { ProvisionnerSite } from "./provisionner-site";
@@ -443,6 +443,8 @@ export function PanneauDeveloppement({
               body: JSON.stringify(corps),
             },
           );
+          // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+          if (estAnnulationStepUp(reponse)) return;
           const donnees = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
           if (!reponse.ok) {
             throw new Error(donnees && typeof donnees.error === "string" ? donnees.error : "L’action git a échoué.");

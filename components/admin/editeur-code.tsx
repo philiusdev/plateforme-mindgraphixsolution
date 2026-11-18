@@ -22,6 +22,7 @@ import {
   demanderCreationCodeSecurite,
   demanderPhraseSecurite,
   encoderPhraseSecurite,
+  estAnnulationStepUp,
   fetchAvecReauthentification,
 } from "./reauthentification";
 
@@ -478,7 +479,9 @@ export function EditeurCode({
           }
         }
       }
-      if (!phrase) throw new Error("Le code de sécurité est requis pour utiliser les actions d’écriture de l’éditeur.");
+      // Échap : l'utilisateur n'a pas confirmé. On verrouille sans crier —
+      // le message neutre ci-dessous suffit, avec son bouton de reprise.
+      if (!phrase) return;
       phraseSecuriteRef.current = phrase;
       setAccesEcriturePret(true);
     } catch (cause) {
@@ -743,6 +746,8 @@ export function EditeurCode({
           }),
         },
       );
+      // Échap : aucun code saisi, le dépôt n'est pas associé.
+      if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{ github_repository?: string }>(response);
       if (!response.ok || !("github_repository" in payload) || payload.github_repository !== depot.full_name) {
         throw new Error(messageErreur(payload, "Le dépôt n’a pas pu être enregistré sur le site."));
@@ -1245,6 +1250,8 @@ export function EditeurCode({
           source_sha: fichierOuvert.sha,
         }),
       });
+      // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+      if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{ target_path?: string; commit_url?: string }>(response);
       if (!response.ok || !payload || !("target_path" in payload) || payload.target_path !== cible) {
         throw new Error(messageErreur(payload, "Le fichier n’a pas pu être déplacé."));
@@ -1289,6 +1296,8 @@ export function EditeurCode({
           source_sha: fichierOuvert.sha,
         }),
       });
+      // Échap : aucun code saisi, rien n'est supprimé et rien n'est dit.
+      if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{ source_path?: string }>(response);
       if (!response.ok || !payload || !("source_path" in payload) || payload.source_path !== fichierOuvert.path) {
         throw new Error(messageErreur(payload, "Le fichier n’a pas pu être supprimé."));
@@ -1366,6 +1375,8 @@ export function EditeurCode({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "create_branch" }),
       });
+      // Échap : aucun code saisi, la branche n'est pas créée.
+      if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{ branch?: string }>(response);
       if (!response.ok || !payload || !("branch" in payload) || typeof payload.branch !== "string") {
         throw new Error(messageErreur(payload, "La branche de développement n’a pas pu être créée."));
@@ -1416,6 +1427,8 @@ export function EditeurCode({
           message: messageCommit.trim(),
         }),
       });
+      // Échap : aucun code saisi, le commit n'est pas créé.
+      if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{ commit_url?: string | null; file_sha?: string | null }>(response);
       if (!response.ok) throw new Error(messageErreur(payload, "Le commit de développement n’a pas pu être créé."));
       if (!payload || !("file_sha" in payload) || typeof payload.file_sha !== "string") {
@@ -1478,6 +1491,8 @@ export function EditeurCode({
           message: messageCommit.trim(),
         }),
       });
+      // Échap : aucun code saisi, les fichiers ne sont pas enregistrés.
+      if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{
         commit_url?: string;
         files?: { path: string; sha: string }[];
@@ -1699,6 +1714,8 @@ export function EditeurCode({
           body: "Proposition créée depuis le centre de contrôle MindGraphixSolution. La fusion reste une décision humaine.",
         }),
       });
+      // Échap : aucun code saisi, la pull request n'est pas créée.
+      if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{ url?: string; number?: number }>(response);
       if (!response.ok) throw new Error(messageErreur(payload, "La pull request n’a pas pu être créée."));
       setSucces(
@@ -1755,6 +1772,8 @@ export function EditeurCode({
           reviewed_head_sha: pullRequestBranche.head_sha,
         }),
       });
+      // Échap : aucun code saisi, la pull request n'est pas fusionnée.
+      if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{ number?: number; merged?: boolean; sha?: string; base_branch?: string }>(response);
       if (!response.ok || !payload || !("merged" in payload) || payload.merged !== true) {
         throw new Error(messageErreur(payload, "La pull request n’a pas pu être fusionnée."));
@@ -2335,7 +2354,17 @@ export function EditeurCode({
               <p className={styles.messagePhrase} role="status">
                 {preparationAccesEcriture
                   ? "Confirmez votre code une fois pour cette session de l’éditeur. Il ne sera pas redemandé pour chaque action."
-                  : "Les actions d’écriture sont verrouillées jusqu’à la confirmation du code."}
+                  : "Les actions d’écriture sont verrouillées jusqu’à la confirmation du code."}{" "}
+                {!preparationAccesEcriture && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreparationAccesEcriture(true);
+                      void preparerAccesEcriture();
+                    }}>
+                    Confirmer mon code
+                  </button>
+                )}
               </p>
             )}
           </div>

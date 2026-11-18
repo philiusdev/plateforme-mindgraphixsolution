@@ -45,7 +45,7 @@ import type { DemandeConfirmation } from "./etats";
 import { comportementDefilement } from "./motion";
 import { statutAnnonce } from "./annonces-etat";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import { nettoyerHtmlAnnonce } from "@/lib/sanitize-annonce";
 
 type SiteCible = { id: string; name: string; url: string | null; tenant_name: string | null };
@@ -325,6 +325,8 @@ export function PanneauAnnonces({
             headers: EN_TETE_JSON,
             body: JSON.stringify({ id: annonce.id }),
           });
+          // Échap : aucun code saisi, l'annonce n'est pas supprimée.
+          if (estAnnulationStepUp(reponse)) return false;
           const resultat = await reponse.json().catch(() => null);
           if (!reponse.ok) {
             toast(typeof resultat?.error === "string" ? resultat.error : "Annonce non supprimée.", "rouge");
@@ -431,6 +433,8 @@ export function PanneauAnnonces({
           headers: EN_TETE_JSON,
           body: JSON.stringify(corpsJson),
         });
+        // Échap : aucun code saisi, rien n'est enregistré ni publié.
+        if (estAnnulationStepUp(reponse)) return;
         const resultat = await reponse.json().catch(() => null);
         if (!reponse.ok) {
           toast(typeof resultat?.error === "string" ? resultat.error : "Annonce non enregistrée.", "rouge");
@@ -449,6 +453,8 @@ export function PanneauAnnonces({
             target_site_ids: cibleJson,
           }),
         });
+        // Échap : aucun code saisi, rien n'est publié ni enregistré.
+        if (estAnnulationStepUp(reponse)) return;
         const resultat = await reponse.json().catch(() => null);
         if (!reponse.ok) {
           toast(typeof resultat?.error === "string" ? resultat.error : "Annonce non enregistrée.", "rouge");

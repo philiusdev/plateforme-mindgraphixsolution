@@ -37,7 +37,7 @@ import type { MediaVitrine } from "@/lib/vitrine-medias";
 
 import { useFileMessages } from "./admin/etats";
 import type { DemandeConfirmation } from "./admin/etats";
-import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-vitrine.module.css";
 import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
 
@@ -1042,6 +1042,8 @@ function BibliothequeMedias({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ chemin: media.chemin }),
       });
+      // Échap : aucun code saisi, l'image n'est ni supprimée ni signalée.
+      if (estAnnulationStepUp(response)) return;
       const resultat = await response.json().catch(() => null);
       if (!response.ok || resultat?.ok !== true) {
         onMessage(
@@ -1332,6 +1334,8 @@ function EditeurVitrine({
     donnees.set("fichier", fichier);
     try {
       const response = await fetchAvecReauthentification(URL_MEDIA, { method: "POST", body: donnees });
+      // Échap : aucun code saisi. `null` = rien à afficher.
+      if (estAnnulationStepUp(response)) return null;
       const resultat = await response.json().catch(() => null);
       if (!response.ok || typeof resultat?.url !== "string") {
         onMessage(
@@ -2277,6 +2281,8 @@ export function AdminVitrine({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id }),
       });
+      // Échap : aucun code saisi, la version n'est pas restaurée.
+      if (estAnnulationStepUp(response)) return false;
       const resultat = await response.json().catch(() => null);
       if (!response.ok || resultat?.ok !== true || !estObjet(resultat?.content)) {
         setErreur(
@@ -2316,6 +2322,8 @@ export function AdminVitrine({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ content: contenu }),
       });
+      // Échap : aucun code saisi, le brouillon n'est pas enregistré.
+      if (estAnnulationStepUp(response)) return;
       const resultat = await response.json().catch(() => null);
       if (!response.ok || resultat?.ok !== true) {
         const details = analyserDetails(resultat?.details);
@@ -2350,6 +2358,8 @@ export function AdminVitrine({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ content: contenu }),
       });
+      // Échap : aucun code saisi, le contenu n'est pas publié.
+      if (estAnnulationStepUp(response)) return;
       const resultat = (await response.json().catch(() => null)) as ReponsePublication | null;
       if (!response.ok || resultat?.ok !== true) {
         const details = analyserDetails(resultat?.details);
@@ -2415,6 +2425,8 @@ export function AdminVitrine({
           setErreursValidation([]);
           try {
             const response = await fetchAvecReauthentification(URL_VITRINE, { method: "DELETE" });
+            // Échap : aucun code saisi, le brouillon n'est pas abandonné.
+            if (estAnnulationStepUp(response)) return;
             const resultat = await response.json().catch(() => null);
             if (!response.ok || resultat?.ok !== true) {
               setErreur(

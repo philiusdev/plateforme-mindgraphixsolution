@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./suivi-dossiers.module.css";
 
 export type TypeDossierSuivi =
@@ -98,6 +98,8 @@ export function SuiviDossiers({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ type, id, statut }),
       });
+      // Échap : aucun code saisi, l'état n'est pas enregistré.
+      if (estAnnulationStepUp(response)) return;
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         const message = body && typeof body === "object" && "error" in body && typeof body.error === "string"
