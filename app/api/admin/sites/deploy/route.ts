@@ -80,7 +80,7 @@ export type ProjetCree = {
 
 const API_GITHUB = "https://api.github.com";
 const API_VERCEL = "https://api.vercel.com";
-const PLATEFORME_URL = "https://plateforme-mindgraphixsolution.vercel.app";
+export const PLATEFORME_URL = "https://plateforme-mindgraphixsolution.vercel.app";
 
 /**
  * Les acces de creation. Sans argument : comptes de la plateforme. Avec les
@@ -289,14 +289,22 @@ async function githubRequestOptionnel<T>(path: string, token: string): Promise<T
   return data as T;
 }
 
+/**
+ * Les acces Vercel suffisent a relire un projet ou y poser des variables : ni
+ * GitHub ni Supabase ne sont necessaires pour ces deux operations. Les deux
+ * fonctions sont partagees avec le provisionnement d'un projet existant.
+ */
+type AccesVercel = { vercelToken: string; vercelTeamId?: string | undefined };
+
 /** Meme distinction cote Vercel : un projet absent n'est pas une panne. */
-async function projetVercelOptionnel(
-  config: ConfigurationPrete,
+export async function projetVercelOptionnel(
+  config: AccesVercel,
   nom: string,
 ): Promise<{
   id?: string;
   name?: string;
   link?: { repo?: string; org?: string; type?: string };
+  targets?: unknown;
 } | null> {
   const url = new URL(`/v9/projects/${encodeURIComponent(nom)}`, API_VERCEL);
   if (config.vercelTeamId) url.searchParams.set("teamId", config.vercelTeamId);
@@ -326,8 +334,8 @@ async function projetVercelOptionnel(
  * supprimer : les variables d'un essai precedent sont remplacees par les
  * identifiants courants, et celles qui manquent sont ajoutees.
  */
-async function ecrireVariablesVercel(
-  config: ConfigurationPrete,
+export async function ecrireVariablesVercel(
+  config: AccesVercel,
   projetId: string,
   variables: { key: string; value: string; type: string; target: string[] }[],
 ): Promise<void> {
@@ -339,6 +347,28 @@ async function ecrireVariablesVercel(
       { method: "POST", body: JSON.stringify(variable) },
     );
   }
+}
+
+/**
+ * L'alias de production du projet, tel que Vercel le publie sous
+ * `targets.production.alias` (meme regle que l'analyse « au peigne fin » du
+ * depot). Rien n'est invente : sans cible lisible, on rend null et l'appelant
+ * documente l'absence plutot que de fabriquer une adresse.
+ */
+export function aliasProjetVercel(
+  projet: { targets?: unknown } | null | undefined,
+): string | null {
+  const cibles = projet?.targets;
+  if (!cibles || typeof cibles !== "object") return null;
+  const production = (cibles as { production?: unknown }).production;
+  if (!production || typeof production !== "object") return null;
+  const alias = (production as { alias?: unknown }).alias;
+  const hote = Array.isArray(alias)
+    ? alias.find((entree): entree is string => typeof entree === "string" && entree.trim().length > 0)
+    : undefined;
+  if (!hote) return null;
+  const nettoye = hote.trim();
+  return /^https?:\/\//i.test(nettoye) ? nettoye : `https://${nettoye}`;
 }
 
 function contenuMiddlewareSuspension(fonction: "middleware" | "proxy"): string {

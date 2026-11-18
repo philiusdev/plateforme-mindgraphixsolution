@@ -13,11 +13,15 @@ import { journaliserAction } from "@/lib/admin-journal";
 import { nomProjetSite } from "@/lib/site-naming";
 import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 import {
+  aliasProjetVercel,
   configuration,
   configurationGithubPrete,
   configurationPrete,
+  PLATEFORME_URL,
   creerProjet,
+  ecrireVariablesVercel,
   envoyerLienConnexionClient,
+  projetVercelOptionnel,
   verifierConfigurationGithubProvisionnement,
   verifierConfigurationProvisionnement,
   verifierDisponibiliteNom,
@@ -51,6 +55,11 @@ const schema = z.object({
   existing_github_repository: z.string().trim().min(3).max(201)
     .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).optional(),
   github_compte_id: z.string().uuid().optional(),
+  // Nom d'un projet Vercel EXISTANT a relier au lieu d'en creer un nouveau
+  // (ex. « mon-gadget ») : la plateforme pose/remplace les variables MGS_*
+  // dessus ; le projet n'est ni recree, ni renomme. Rattache a un depot
+  // GitHub existant uniquement (depot_existant).
+  relier_vercel_projet: z.string().trim().min(1).max(100).optional(),
   // Vrai : depot et projet publies sur les comptes GitHub/Vercel personnels de
   // l'administrateur connecte, au lieu des comptes de la plateforme.
   compte_personnel: z.boolean().optional(),
@@ -337,6 +346,112 @@ export async function POST(request: Request) {
     }
   }
 
+  // Liaison a un projet Vercel existant : tout se verifie AVANT la moindre
+  // ecriture. Jeton absent, projet introuvable ou projet relie a un autre
+  // depot : la demande est refusee ici et aucun client n'est cree a la place.
+  // La plateforme ne sait rien du projet avant verification, donc on n'y
+  // ecrit rien ; chaque refus est net et documente.
+  type CandidatVercel = { vercelToken: string; vercelTeamId?: string; compteVercelId?: string };
+  let liaisonVercel: (CandidatVercel & { projetId: string; projetNom: string; alias: string | null }) | null = null;
+  if (input.relier_vercel_projet) {
+    if (!depotExistant) {
+      return NextResponse.json(
+        { error: "La liaison à un projet Vercel existant s’accompagne du rattachement d’un dépôt GitHub existant." },
+        { status: 400 },
+      );
+    }
+    const candidats: CandidatVercel[] = [];
+    if (input.compte_personnel === true) {
+      try {
+        const publication = await configurationPublication(authorization.email, true);
+        const vercelPersonnelle = publication.personnelle?.vercel;
+        if (vercelPersonnelle) {
+          candidats.push({
+            vercelToken: vercelPersonnelle.token,
+            vercelTeamId: vercelPersonnelle.compte.team_id ?? undefined,
+            compteVercelId: vercelPersonnelle.compte.id,
+          });
+        }
+      } catch (cause) {
+        return NextResponse.json(
+          { error: cause instanceof Error ? cause.message : "Vos comptes personnels sont illisibles." },
+          { status: 503 },
+        );
+      }
+    }
+    const jetonPlateforme = process.env.MGS_VERCEL_TOKEN?.trim();
+    if (jetonPlateforme) {
+      candidats.push({
+        vercelToken: jetonPlateforme,
+        vercelTeamId: process.env.MGS_VERCEL_TEAM_ID?.trim() || undefined,
+      });
+    }
+    if (candidats.length === 0) {
+      return NextResponse.json(
+        { error: "La liaison au projet Vercel existant nécessite un jeton Vercel configuré côté serveur (MGS_VERCEL_TOKEN)." },
+        { status: 400 },
+      );
+    }
+    const depotDuProjet = (projet: { link?: { repo?: string; org?: string; type?: string } } | null) => {
+      const lien = projet?.link;
+      return lien?.type === "github" && lien.org && lien.repo
+        ? `${lien.org}/${lien.repo}`.toLowerCase()
+        : null;
+    };
+    let projetNonRelie = false;
+    let projetIntrouvable = false;
+    let vercelIndisponible = true;
+    for (const candidat of candidats) {
+      let projet: Awaited<ReturnType<typeof projetVercelOptionnel>>;
+      try {
+        projet = await projetVercelOptionnel(candidat, input.relier_vercel_projet);
+      } catch (cause) {
+        console.error("[mgs-admin-provision] Projet Vercel à relier illisible.", cause);
+        continue;
+      }
+      vercelIndisponible = false;
+      if (!projet || typeof projet.id !== "string" || projet.id.length === 0) {
+        projetIntrouvable = true;
+        continue;
+      }
+      if (depotDuProjet(projet) !== depotExistant.github_repository.toLowerCase()) {
+        projetNonRelie = true;
+        continue;
+      }
+      liaisonVercel = {
+        ...candidat,
+        projetId: projet.id,
+        projetNom: typeof projet.name === "string" && projet.name ? projet.name : input.relier_vercel_projet,
+        alias: aliasProjetVercel(projet),
+      };
+      break;
+    }
+    if (!liaisonVercel) {
+      if (projetNonRelie) {
+        return NextResponse.json(
+          { error: `Le projet Vercel « ${input.relier_vercel_projet} » n’est pas relié au dépôt ${depotExistant.github_repository} ; aucune variable n’a été modifiée.` },
+          { status: 400 },
+        );
+      }
+      if (projetIntrouvable) {
+        return NextResponse.json(
+          { error: `Le projet Vercel « ${input.relier_vercel_projet} » est introuvable ou inaccessible avec les jetons configurés ; aucune variable n’a été modifiée.` },
+          { status: 400 },
+        );
+      }
+      if (vercelIndisponible) {
+        return NextResponse.json(
+          { error: "Le projet Vercel à relier ne peut pas être vérifié pour le moment." },
+          { status: 503 },
+        );
+      }
+      return NextResponse.json(
+        { error: `Le projet Vercel « ${input.relier_vercel_projet} » est introuvable ou inaccessible avec les jetons configurés ; aucune variable n’a été modifiée.` },
+        { status: 400 },
+      );
+    }
+  }
+
   const keyId = `mgs_${randomBytes(18).toString("base64url")}`;
   const secret = randomBytes(32).toString("base64url");
   const secretHash = createHash("sha256").update(secret).digest("hex");
@@ -594,6 +709,7 @@ export async function POST(request: Request) {
       subscription_status: subscription?.status ?? null,
       github_repository: depotExistant?.github_repository ?? null,
       compte_github_id: depotExistant?.compte_id ?? null,
+      vercel_project_lie: liaisonVercel?.projetNom ?? null,
       programming_language: input.site_type === "application"
         ? input.programming_language === "other"
           ? input.programming_language_other
@@ -612,8 +728,48 @@ export async function POST(request: Request) {
 
   let deploiement: ProjetCree | null = null;
   let deploiementErreur: string | null = null;
+  // Réponse propre au cas « projet Vercel existant » : rendue uniquement si
+  // les variables ont été posées et l’association enregistrée (ACTIF) ; sinon null.
+  let deploiementExistant: { via_projet_existant: true; projet: string; url: string | null } | null = null;
 
-  if (automatisationDemandee) {
+  if (liaisonVercel) {
+    // Le projet existant n'est NI recree, NI renomme, NI redéployé : seules
+    // les variables MGS_* y sont posées/mises à jour. Le reste du flux
+    // (espace, site, identifiants, annonce) est déjà passé et inchangé.
+    try {
+      const cibles = ["production", "preview", "development"];
+      await ecrireVariablesVercel(liaisonVercel, liaisonVercel.projetId, [
+        { key: "MGS_PLATFORM_URL", value: PLATEFORME_URL, type: "plain", target: cibles },
+        // Comme la creation : les identifiants du site ne vont qu'en production,
+        // jamais dans les builds de previsualisation.
+        { key: "MGS_SITE_KEY", value: keyId, type: "encrypted", target: ["production"] },
+        { key: "MGS_SITE_SECRET", value: secret, type: "encrypted", target: ["production"] },
+      ]);
+      const { data: projetEnregistre, error: erreurProjet } = await admin
+        .from("sites")
+        .update({
+          vercel_project_id: liaisonVercel.projetId,
+          ...(liaisonVercel.compteVercelId ? { compte_vercel_id: liaisonVercel.compteVercelId } : {}),
+        })
+        .eq("id", provision.site_id)
+        .is("vercel_project_id", null)
+        .select("id")
+        .maybeSingle();
+      if (erreurProjet || !projetEnregistre) {
+        throw new Error("Les variables sont posées sur le projet Vercel, mais leur association au site n’a pas pu être enregistrée.");
+      }
+      deploiementExistant = {
+        via_projet_existant: true,
+        projet: liaisonVercel.projetNom,
+        url: liaisonVercel.alias,
+      };
+    } catch (cause) {
+      deploiementErreur = cause instanceof Error
+        ? cause.message
+        : "Les variables d’environnement n’ont pas pu être posées sur le projet Vercel existant.";
+      console.error("[mgs-admin-provision] Liaison au projet Vercel existant incomplete.", deploiementErreur);
+    }
+  } else if (automatisationDemandee) {
     if (deploiementVercelDemande && !adresseCompatibleAvecProjet(input.url || null, input.site_name)) {
       deploiementErreur = "L’adresse publique existante a été conservée. Modifiez-la vers l’adresse Vercel prévue avant de créer le projet.";
     } else {
@@ -681,7 +837,7 @@ export async function POST(request: Request) {
 
   const deploiementPublic = deploiement
     ? (({ client_user_id: _clientUserId, ...projet }) => projet)(deploiement)
-    : null;
+    : deploiementExistant;
   return NextResponse.json({
     ok: true,
     tenant_id: provision.tenant_id,
