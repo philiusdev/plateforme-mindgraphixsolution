@@ -78,19 +78,27 @@
   background: var(--danger);
 }
 
-/* Le panneau est ancre sous la cloche : c'est un menu, pas un ecran. */
+/* Le panneau est rendu dans un portail sur `body`, en `position: fixed` sous la
+   cloche : ni le bloc conteneur que cree le `backdrop-filter` de l'en-tete, ni
+   son contexte d'empilement (z-index 30) ne peuvent plus le rogner ou le passer
+   sous la barre de navigation mobile. La position (haut/droite) est calculee a
+   l'ouverture sous le bouton et reevaluee sur resize/scroll ; `top`/`right`
+   ci-dessous ne servent que de repli avant la premiere mesure. La largeur reste
+   bornee a la fenetre : aucun debordement horizontal, a aucun breakpoint. */
 .panneau {
-  position: absolute;
-  top: calc(100% + var(--ui-space-2));
-  right: 0;
+  position: fixed;
+  top: 64px;
+  right: var(--ui-space-3);
   z-index: 60;
   display: grid;
   align-content: start;
   gap: var(--ui-space-2);
-  width: min(430px, calc(100vw - 32px));
+  width: min(430px, calc(100vw - 24px));
   max-height: min(75vh, 560px);
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
   padding: 0 var(--ui-space-3) var(--ui-space-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
@@ -107,7 +115,8 @@
 }
 
 /* L'entete reste en haut quand la liste defile : « Tout marquer comme lu »
-   ne doit pas obliger a remonter. */
+   ne doit pas obliger a remonter. Le fond est opaque pour que les lignes
+   qui defilent dessous ne transparaissent pas. */
 .entetePanneau {
   position: sticky;
   top: 0;
@@ -119,14 +128,15 @@
   margin-inline: calc(-1 * var(--ui-space-3));
   padding: var(--ui-space-3) var(--ui-space-3) var(--ui-space-2);
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 78%, var(--carte)), var(--carte));
+  border-radius: var(--carte-rayon) var(--carte-rayon) 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 70%, var(--carte)), var(--carte));
 }
 
 .entetePanneau strong {
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-2);
-  font-size: var(--ui-text-label);
+  font-size: var(--ui-text-body);
   font-weight: 650;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -372,6 +382,7 @@
 .listes {
   display: grid;
   gap: var(--ui-space-2);
+  min-width: 0;
 }
 
 .titreGroupe {
@@ -390,9 +401,9 @@
 .titreGroupe span {
   display: inline-grid;
   place-items: center;
-  min-width: 22px;
+  min-width: var(--ui-space-5);
   height: 18px;
-  padding-inline: 6px;
+  padding-inline: var(--ui-space-2);
   border-radius: var(--puce);
   background: color-mix(in srgb, var(--primary) 16%, var(--surface-2));
   color: var(--primary-texte);
@@ -421,8 +432,11 @@
   border-radius: var(--rayon);
 }
 
+/* Une ligne non lue se distingue d'un coup d'oeil, couche d'accent comprise :
+   le fond teinte reste au-dessus du voile texte-sur-fond, la lisibilite du
+   titre (--ink) et du detail (--ink-doux) est inchangee. */
 .alerte:not([data-lue]) {
-  background: color-mix(in srgb, var(--primary) 4%, transparent);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
 }
 
 .corps {
@@ -463,14 +477,16 @@
   opacity: 0.55;
 }
 
+/* La tuile de l'icone suit la severite de la ligne : la nature de l'alerte se
+   lit avant son titre, dans les trois cas. Le detail garde --ink-doux. */
 .icone {
   display: grid;
   place-items: center;
   width: var(--ui-space-6);
   height: var(--ui-space-6);
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--info) 32%, transparent);
   border-radius: var(--ui-radius);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--info) 10%, var(--surface));
   color: var(--info);
 }
 
@@ -499,7 +515,9 @@
 }
 
 /* Toute la ligne ouvre l'onglet concerne : la zone cliquable couvre l'icone
-   et les marges, la coche restant au-dessus. */
+   et les marges, la coche restant au-dessus. Les actions de droite gardent
+   `position: relative; z-index: 1` et le passent donc toujours devant cet
+   overlay, meme au point de vue du clavier comme de la souris. */
 .ligne::after {
   content: "";
   position: absolute;
@@ -512,12 +530,15 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--ui-space-2);
+  min-width: 0;
 }
 
 .ligne:hover .titre {
   color: var(--primary-texte);
 }
 
+/* Un titre long se reduit aux points de suspension plutot que de pousser
+   l'horaire hors de la ligne : l'heure ne se compacte jamais. */
 .titre {
   display: block;
   min-width: 0;
@@ -533,6 +554,7 @@
   flex: none;
   color: var(--muted);
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -622,19 +644,10 @@
   color: var(--success);
 }
 
-/* Sous 760 px, l'entete passe en colonne et la cloche n'est plus contre le
-   bord droit : un panneau ancre a sa droite depasserait a gauche. On le pose
-   alors sur la largeur utile, sous la rangee d'actions. */
+/* Le panneau se positionne lui-meme calcule sous la cloche en JavaScript
+   (portail + fixed) : plus aucune valeur de hauteur d'en-tete en dur ici.
+   Seuls les reglages tactiles du panneau vivent encore sous 760 px. */
 @media (max-width: 760px) {
-  .panneau {
-    position: fixed;
-    top: 127px;
-    right: var(--ui-space-3);
-    left: var(--ui-space-3);
-    width: auto;
-    max-height: calc(100dvh - 220px);
-  }
-
   .bouton {
     width: var(--ui-target);
     height: var(--ui-target);
