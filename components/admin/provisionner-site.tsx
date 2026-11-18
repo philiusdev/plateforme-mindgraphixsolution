@@ -184,6 +184,11 @@ export function ProvisionnerSite({
   const [name, setName] = useState("");
   const [siteName, setSiteName] = useState("");
   const [siteUrl, setSiteUrl] = useState("");
+  /* `siteUrlTouche` retrace que l'humain a tape dans le champ ;
+     `siteUrlAuto` retient ce que nous avons nous-memes rempli, pour le
+     retirer s'il n'est plus pertinent (nouveau deport sans projet lie). */
+  const [siteUrlTouche, setSiteUrlTouche] = useState(false);
+  const [siteUrlAuto, setSiteUrlAuto] = useState<string | null>(null);
   const [slug, setSlug] = useState("");
   const [identifiantClientPersonnalise, setIdentifiantClientPersonnalise] = useState(false);
   const [siteType, setSiteType] = useState<TypeSite>("boutique");
@@ -549,7 +554,11 @@ export function ProvisionnerSite({
     setAnalyseErreur(null);
     setUtiliserAdminDetecte(false);
     setRelierProjetVercel(false);
-  }, []);
+    if (!siteUrlTouche && siteUrlAuto) {
+      setSiteUrl("");
+      setSiteUrlAuto(null);
+    }
+  }, [siteUrlAuto, siteUrlTouche]);
 
   useEffect(() => {
     onProvisionedRef.current = onProvisioned;
@@ -670,8 +679,10 @@ export function ProvisionnerSite({
    * personnalise a la main.
    */
   function reprendreNom(suggestion: string) {
-    const adresseActualisee = actualiserAdresseVercelPourNom(siteUrl, siteName || name, suggestion);
-    if (adresseActualisee !== siteUrl) setSiteUrl(adresseActualisee);
+    if (!modeDepotExistant) {
+      const adresseActualisee = actualiserAdresseVercelPourNom(siteUrl, siteName || name, suggestion);
+      if (adresseActualisee !== siteUrl) setSiteUrl(adresseActualisee);
+    }
     setSiteName(suggestion);
     if (!identifiantClientPersonnalise) setSlug(slugifierSite(suggestion));
     setError(null);
@@ -723,6 +734,20 @@ export function ProvisionnerSite({
       setRelierProjetVercel(
         rapport.vercel.statut === "lie" && rapport.vercel.projet !== null,
       );
+      // L'adresse publique suit le projet Vercel lie : elle est pre-remplie
+      // (jamais ecrasee si l'humain a tape) ; l'analyse est la source.
+      const adresseLiee =
+        rapport.vercel.statut === "lie" ? rapport.vercel.projet?.url ?? null : null;
+      if (adresseLiee && !siteUrlTouche) {
+        const normalisee = /^https?:\/\//i.test(adresseLiee) ? adresseLiee : `https://${adresseLiee}`;
+        setSiteUrl(normalisee);
+        setSiteUrlAuto(normalisee);
+      } else if (!adresseLiee) {
+        // L'analyse n'a plus rien deduit : on retire ce que nous avions
+        // rempli nous-memes, mais jamais une saisie humaine.
+        setSiteUrl((precedent) => (siteUrlAuto && precedent === siteUrlAuto ? "" : precedent));
+        setSiteUrlAuto(null);
+      }
     } catch (cause) {
       if (requete !== analyseRequeteRef.current) return;
       setAnalyseDepot(null);
@@ -758,6 +783,8 @@ export function ProvisionnerSite({
     setName("");
     setSiteName("");
     setSiteUrl("");
+    setSiteUrlTouche(false);
+    setSiteUrlAuto(null);
     setSlug("");
     setIdentifiantClientPersonnalise(false);
     setSiteType("boutique");
@@ -1557,11 +1584,16 @@ export function ProvisionnerSite({
                       pattern="https://.+"
                       title="Saisissez une adresse publique commençant par https://."
                       value={siteUrl}
-                      onChange={(event) => setSiteUrl(event.target.value)}
+                      onChange={(event) => {
+                        setSiteUrl(event.target.value);
+                        setSiteUrlTouche(true);
+                      }}
                       placeholder="https://exemple.com"
                     />
                     <small>{modeDepotExistant
-                      ? "Facultative : le dépôt existant ne sera pas déployé ni modifié."
+                      ? siteUrlAuto && siteUrl === siteUrlAuto
+                        ? "Remplie à partir du projet Vercel détecté — vous pouvez la modifier."
+                        : "Facultative : le dépôt existant ne sera pas déployé ni modifié."
                       : "Cette adresse doit répondre sur /auth/callback. Pour une application mobile, indiquez le portail web client relié à l’application."}</small>
                   </label>
                 )}
