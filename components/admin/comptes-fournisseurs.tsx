@@ -14,7 +14,7 @@ const EditeurSource = dynamic(
   { ssr: false, loading: () => <p className="muted">Chargement de l’éditeur…</p> },
 );
 import { ExplorateurDepotGitHub, HistoriqueDeploiementsVercel, type ProjetVercel } from "./inventaire-fournisseurs";
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./comptes-fournisseurs.module.css";
 
 /**
@@ -101,12 +101,14 @@ async function lire<T>(url: string, fallback: string): Promise<T> {
   return payload as T;
 }
 
-async function ecrire<T>(url: string, method: string, corps: unknown, fallback: string): Promise<T> {
+async function ecrire<T>(url: string, method: string, corps: unknown, fallback: string): Promise<T | null> {
   const response = await fetchAvecReauthentification(url, {
     method,
     headers: { "Content-Type": "application/json" },
     body: corps === undefined ? undefined : JSON.stringify(corps),
   });
+  // Échap : le code n'a pas été saisi. `null` = rien à afficher.
+  if (estAnnulationStepUp(response)) return null;
   const payload = await response.json().catch(() => null);
   if (!response.ok) throw new Error(messageErreur(payload, fallback));
   return payload as T;
@@ -160,6 +162,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
     setOccupe(true);
     setErreur(null);
     try {
+      // Annulation silencieuse : rien n'a changé côté serveur.
       await ecrire("/api/admin/development/comptes/mode", "PUT", {
         mode,
         compte_github_id: mode === "unique" && github ? github : null,
@@ -267,6 +270,8 @@ function CarteCompte({
         ...(provider === "vercel" && teamId.trim() ? { team_id: teamId.trim() } : {}),
         shared: partage,
       }, "La connexion du compte a échoué.");
+      // Échap : le code n'a pas été saisi. Le formulaire garde ses valeurs, aucun message.
+      if (!resultat) return;
       setToken("");
       setFormulaire(false);
       setAvertissement(typeof resultat.avertissement === "string" ? resultat.avertissement : null);
@@ -650,6 +655,7 @@ function adaptateurLocal(projet: string, peutModifier: boolean): AdaptateurSourc
             { projet, chemin, contenu, version },
             "Enregistrement local impossible.",
           );
+          if (!resultat) return null; // Annulation silencieuse.
           return { version: resultat.version, info: "Enregistré dans le dossier local. Rien n’a été commité ni poussé." };
         }
       : undefined,
@@ -701,6 +707,7 @@ function adaptateurDepot(
             { compte_id: compte.id, repository: depot, branch: branche, path: chemin, content: contenu, sha: version, message },
             "Le commit n’a pas pu être créé.",
           );
+          if (!resultat) return null; // Annulation silencieuse.
           return { version: resultat.sha, info: `Commité sur ${resultat.branch}. La branche par défaut n’a pas été modifiée.` };
         }
       : undefined,
@@ -744,6 +751,8 @@ function EditeurDepotCompte({
         { compte_id: compte.id, repository: depot, branch: brancheValidee, title: `Modifications depuis le Centre (${brancheValidee})` },
         "La pull request n’a pas pu être créée.",
       );
+      // Échap : le code n'a pas été saisi, aucune pull request n'est ouverte, aucun message.
+      if (!resultat) return;
       setPr(`Pull request #${resultat.number ?? "?"} ouverte : ${compte.mine ? "vous la fusionnerez" : `${compte.admin_email} la fusionnera`} dans GitHub après relecture.`);
     } catch (cause) {
       setPr(cause instanceof Error ? cause.message : "La pull request n’a pas pu être créée.");

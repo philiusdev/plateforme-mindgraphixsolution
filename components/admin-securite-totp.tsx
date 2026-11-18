@@ -9,7 +9,7 @@ import { Badge, Bouton, BoutonCopie, Interrupteur } from "@/components/ui";
 
 import styles from "./admin-securite-totp.module.css";
 import { displayDate } from "./admin/affichage";
-import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 
 /**
  * Double authentification TOTP (Google Authenticator / Authy) de
@@ -206,7 +206,7 @@ export function AdminSecuriteTotp() {
     return payload as T;
   }
 
-  async function posterSecurise<T>(url: string, corps: Record<string, unknown>, fallback: string): Promise<T> {
+  async function posterSecurise<T>(url: string, corps: Record<string, unknown>, fallback: string): Promise<T | null> {
     // `fetchAvecReauthentification` demande le code personnel (428) et rejoue
     // la requete avec l'en-tete `x-admin-security-phrase` attendu.
     const response = await fetchAvecReauthentification(url, {
@@ -216,6 +216,8 @@ export function AdminSecuriteTotp() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(corps),
     });
+    // Échap : le code n'a pas été saisi. `null` = rien à afficher.
+    if (estAnnulationStepUp(response)) return null;
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
       throw new Error(messageErreurServeur(payload, fallback));
@@ -234,8 +236,9 @@ export function AdminSecuriteTotp() {
         { mode: "recovery_regenerate", confirmation: true },
         "La génération des codes de récupération est momentanément indisponible.",
       );
-      if (!Array.isArray(payload.codes_recuperation) || payload.codes_recuperation.length === 0) {
-        setErreur("La réponse du serveur est invalide.");
+      if (!payload || !Array.isArray(payload.codes_recuperation) || payload.codes_recuperation.length === 0) {
+        // `null` = annulation silencieuse ; une reponse invalide garde son message.
+        if (payload !== null) setErreur("La réponse du serveur est invalide.");
         return;
       }
       const codes = payload.codes_recuperation;
@@ -271,6 +274,7 @@ export function AdminSecuriteTotp() {
         { email: cible, raison },
         "La réinitialisation est momentanément indisponible.",
       );
+      if (!resultat) return; // Annulation silencieuse.
       setMessageSucces(resultat.recuperation_purge === false
         ? `La double authentification de ${cible} est réinitialisée, mais ses codes de récupération n’ont pas pu être purgés : appliquez la migration 202611160010 puis purgez la table admin_recovery_codes pour ce compte.`
         : `La double authentification de ${cible} est réinitialisée. La personne se ré-enrôlera après reconnexion.`);

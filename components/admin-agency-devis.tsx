@@ -25,7 +25,7 @@ import { LIBELLE_PRIX_DEVIS } from "@/lib/agency-shared-contract";
 
 import { montant } from "./admin-billing";
 import { useFileMessages } from "./admin/etats";
-import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 
 import styles from "./admin-agency-devis.module.css";
@@ -385,6 +385,12 @@ function DevisDetail({
     } catch {
       setLecturePerimee(true);
       ajouter("orange", "La réponse du serveur n’a pas été reçue. Actualisez le devis avant de réessayer : l’opération a peut-être été enregistrée.");
+      setOccupe(null);
+      setConfirmer(null);
+      return false;
+    }
+    // Échap : le code n'a pas été saisi. Le devis reste tel quel, aucun message.
+    if (estAnnulationStepUp(reponse)) {
       setOccupe(null);
       setConfirmer(null);
       return false;

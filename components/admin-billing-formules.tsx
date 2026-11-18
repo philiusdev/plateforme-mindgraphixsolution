@@ -13,7 +13,7 @@ import {
 } from "@/lib/agency-shared-contract";
 import styles from "./admin-billing-formules.module.css";
 import { PanneauConsole } from "./admin/console-ui";
-import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 
 const TYPES_SITE_SET = new Set<string>(TYPES_SITE);
 
@@ -243,6 +243,8 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
         headers: { "content-type": "application/json" },
         body: JSON.stringify(corps),
       });
+      // Échap : aucun code saisi, le forfait n'est pas enregistré.
+      if (estAnnulationStepUp(reponse)) return;
       const resultat = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         setErreur(typeof resultat?.error === "string" ? resultat.error : "Le forfait n’a pas été enregistré.");
@@ -266,6 +268,8 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind: "formule_activer", id: formule.id, is_active: actif }),
       });
+      // Échap : aucun code saisi, l'état du forfait n'est pas modifié.
+      if (estAnnulationStepUp(reponse)) return;
       const resultat = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         setErreur(typeof resultat?.error === "string" ? resultat.error : "L’état du forfait n’a pas été modifié.");

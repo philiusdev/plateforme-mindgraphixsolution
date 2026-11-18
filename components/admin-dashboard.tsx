@@ -78,6 +78,7 @@ import {
   demanderModificationPhraseSecurite,
   DialoguePhraseSecurite,
   encoderPhraseSecurite,
+  estAnnulationStepUp,
   fetchAvecReauthentification,
 } from "./admin/reauthentification";
 import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
@@ -1180,6 +1181,11 @@ export function AdminDashboard() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(corps),
         });
+        if (estAnnulationStepUp(response)) {
+          // Échap / voile : l'utilisateur n'a pas confirmé. On reste sur la
+          // page, sans message, sans relecture, sans terminer l'action.
+          return { ok: false, corps: null, rafraichie: false };
+        }
         const resultat = await response.json().catch(() => null);
         if (response.status === 401) {
           setExpiree(true);
@@ -1640,6 +1646,7 @@ export function AdminDashboard() {
         body: JSON.stringify({ phrase: changement.nouvellePhrase }),
       });
       const resultat = await response.json().catch(() => null) as { error?: unknown; code?: unknown } | null;
+      if (estAnnulationStepUp(response)) return;
       if (!response.ok) {
         if (resultat?.code === CODE_PHRASE_SECURITE_INCORRECTE) {
           throw new Error("Le code actuel est incorrect.");

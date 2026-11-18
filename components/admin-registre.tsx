@@ -19,7 +19,7 @@ import {
 import { ROLES_REGISTRE_DISPONIBLES } from "@/lib/roles-administration";
 
 import { exporterListeCsv } from "./admin/export-csv";
-import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { CodeSegmente } from "./admin/code-segmente";
 import styles from "./admin-registre.module.css";
 import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
@@ -318,6 +318,8 @@ export function AdminRegistre() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: aInscrire.email, role: aInscrire.role.valeur }),
       });
+      // Échap : aucun code saisi, on n'inscrit rien et on ne dit rien.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         const message =
@@ -350,6 +352,8 @@ export function AdminRegistre() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: aRetirer.email }),
       });
+      // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         const message =
@@ -386,6 +390,8 @@ export function AdminRegistre() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: administrateur.email, role: niveau.valeur }),
       });
+      // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         const message =
@@ -435,6 +441,8 @@ export function AdminRegistre() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: aDebloquer.email, phrase: codeRemplacement }),
       });
+      // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+      if (estAnnulationStepUp(response)) return;
       const body = await response.json().catch(() => null) as {
         error?: unknown;
         ok?: unknown;

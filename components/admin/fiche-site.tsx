@@ -19,7 +19,7 @@ import {
 import { OperationsSite } from "./operations-site";
 import { PanneauSitePaiements } from "./panneau-site-paiements";
 import { PanneauResumeExecutif } from "./panneau-resume-executif";
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import type { Site, Tab } from "./contrat";
 import {
   lireOptionsSuppressionSite,
@@ -278,6 +278,8 @@ export function FicheSite({
             `/api/admin/sites/${encodeURIComponent(site.id)}/deployments/${encodeURIComponent(deploiement.id)}/promote`,
             { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
           );
+          // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+          if (estAnnulationStepUp(reponse)) return;
           const corps = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
           if (!reponse.ok) {
             throw new Error(typeof corps?.error === "string" ? corps.error : "Le rétablissement a échoué.");
@@ -315,6 +317,8 @@ export function FicheSite({
             `/api/admin/sites/${encodeURIComponent(site.id)}/deployments/${encodeURIComponent(deploiement.id)}/cancel`,
             { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
           );
+          // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+          if (estAnnulationStepUp(reponse)) return;
           const corps = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
           if (!reponse.ok) {
             throw new Error(typeof corps?.error === "string" ? corps.error : "L’annulation a échoué.");
