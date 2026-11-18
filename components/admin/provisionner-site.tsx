@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { actualiserAdresseVercelPourNom } from "@/lib/site-provision-policy";
 
-import { ChargementConsole, Spinner } from "@/components/ui";
+import { Bouton, ChargementConsole, EtatVide, Spinner } from "@/components/ui";
 import { fetchAvecReauthentification } from "./reauthentification";
 import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
@@ -57,6 +57,16 @@ type DepotGitHubDisponible = {
   pushed_at: string | null;
   site_associe: boolean;
 };
+type AnalyseDepotCheck = { libelle: string; ok: boolean; detail: string | null };
+type AnalyseDepotRapport = {
+  checks: AnalyseDepotCheck[];
+  administrateur: { emails: string[]; source: string | null };
+  vercel: {
+    statut: "lie" | "absent" | "non_verifie";
+    projet: { id: string; nom: string; url: string | null } | null;
+    raison: string | null;
+  };
+};
 
 type Props = {
   ouvert?: boolean;
@@ -85,6 +95,54 @@ const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
   { id: "swift", label: "Swift (iOS)" },
   { id: "other", label: "Autre langage" },
 ];
+
+function estObjet(valeur: unknown): valeur is Record<string, unknown> {
+  return typeof valeur === "object" && valeur !== null;
+}
+
+function chaineOuNull(valeur: unknown): string | null {
+  return typeof valeur === "string" && valeur.trim() ? valeur : null;
+}
+
+/**
+ * Traduit la reponse du endpoint d'analyse du depot en rapport exploitable.
+ *
+ * Le contrat JSON est ecrase ici : la branche n'est pas encore fusionnee,
+ * donc une reponse inattendue doit produire une erreur sobre plutot qu'un
+ * panneau qui affiche n'importe quoi.
+ */
+function validerAnalyseDepot(data: unknown): AnalyseDepotRapport | null {
+  if (!estObjet(data) || !Array.isArray(data.checks)) return null;
+  const checks: AnalyseDepotCheck[] = [];
+  for (const item of data.checks) {
+    if (!estObjet(item)) return null;
+    if (typeof item.libelle !== "string" || typeof item.ok !== "boolean") return null;
+    checks.push({
+      libelle: item.libelle,
+      ok: item.ok,
+      detail: chaineOuNull(item.detail),
+    });
+  }
+  const administrateurBrut = estObjet(data.administrateur) ? data.administrateur : null;
+  const emails = Array.isArray(administrateurBrut?.emails)
+    ? administrateurBrut.emails.filter(
+      (email): email is string => typeof email === "string" && email.trim().length > 0,
+    )
+    : [];
+  const source = chaineOuNull(administrateurBrut?.source);
+  const vercelBrut = estObjet(data.vercel) ? data.vercel : null;
+  const statut = vercelBrut?.statut;
+  if (statut !== "lie" && statut !== "absent" && statut !== "non_verifie") return null;
+  const projetBrut = estObjet(vercelBrut?.projet) ? vercelBrut.projet : null;
+  const projet = projetBrut && typeof projetBrut.id === "string" && typeof projetBrut.nom === "string"
+    ? { id: projetBrut.id, nom: projetBrut.nom, url: chaineOuNull(projetBrut.url) }
+    : null;
+  return {
+    checks,
+    administrateur: { emails, source },
+    vercel: { statut, projet, raison: chaineOuNull(vercelBrut?.raison) },
+  };
+}
 
 export function ProvisionnerSite({
   ouvert = false,
@@ -144,6 +202,13 @@ export function ProvisionnerSite({
   const [secondesEcoulees, setSecondesEcoulees] = useState(0);
   const [copied, setCopied] = useState(false);
   const [depotGitHubRattache, setDepotGitHubRattache] = useState<string | null>(null);
+  // Analyse du depot : uniquement en modeDepotExistant, remise a zero des que
+  // le depot change. Le compteur de requete carte les reponses perimees.
+  const [analyseDepot, setAnalyseDepot] = useState<AnalyseDepotRapport | null>(null);
+  const [analyseEnCours, setAnalyseEnCours] = useState(false);
+  const [analyseErreur, setAnalyseErreur] = useState<string | null>(null);
+  const [utiliserAdminDetecte, setUtiliserAdminDetecte] = useState(false);
+  const analyseRequeteRef = useRef(0);
   const plansEnCours = formulaireOuvert && !plansChargees && !erreurPlans;
   const modeDepotExistant = modeInitial === "depot_existant";
   const cleDepotGitHubAttendue = compteGitHubSelectionne
@@ -377,6 +442,16 @@ export function ProvisionnerSite({
     revisionChargementDepots,
   ]);
 
+  // Le statut d'analyse n'a de sens que pour le depot selectionne : il
+  // disparait des que l'utilisateur en choisit un autre (ou le retire).
+  useEffect(() => {
+    analyseRequeteRef.current += 1;
+    setAnalyseEnCours(false);
+    setAnalyseDepot(null);
+    setAnalyseErreur(null);
+    setUtiliserAdminDetecte(false);
+  }, [depotGithubExistant]);
+
   useEffect(() => {
     onProvisionedRef.current = onProvisioned;
   }, [onProvisioned]);
@@ -504,6 +579,48 @@ export function ProvisionnerSite({
     setSuggestionsNom([]);
   }
 
+  async function analyserDepot() {
+    const depot = depotGithubExistant.trim();
+    if (!depot || analyseEnCours) return;
+    const requete = ++analyseRequeteRef.current;
+    setAnalyseEnCours(true);
+    setAnalyseErreur(null);
+    try {
+      const params = new URLSearchParams({ repository: depot });
+      if (compteGitHubSelectionne) params.set("compte_id", compteGitHubSelectionne);
+      const response = await fetchAvecReauthentification(
+        `/api/admin/development/providers/github/analyser?${params.toString()}`,
+        { cache: "no-store" },
+      );
+      const data: unknown = await response.json().catch(() => null);
+      if (requete !== analyseRequeteRef.current) return;
+      if (!response.ok) {
+        const message = estObjet(data) && typeof data.error === "string"
+          ? data.error
+          : "L’analyse du dépôt a échoué.";
+        throw new Error(message);
+      }
+      const rapport = validerAnalyseDepot(data);
+      if (!rapport) {
+        throw new Error("La réponse de l’analyse du dépôt est invalide.");
+      }
+      setAnalyseDepot(rapport);
+      const premierEmail = rapport.administrateur.emails[0];
+      if (premierEmail) {
+        setUtiliserAdminDetecte(true);
+        setAdminEmail(premierEmail);
+      } else {
+        setUtiliserAdminDetecte(false);
+      }
+    } catch (cause) {
+      if (requete !== analyseRequeteRef.current) return;
+      setAnalyseDepot(null);
+      setAnalyseErreur(cause instanceof Error ? cause.message : "L’analyse du dépôt a échoué.");
+    } finally {
+      if (requete === analyseRequeteRef.current) setAnalyseEnCours(false);
+    }
+  }
+
   function fermer() {
     if (busy) return;
     if (onFermer) {
@@ -541,6 +658,11 @@ export function ProvisionnerSite({
     setDepotGithubExistant("");
     setCompteGitHubSelectionne("");
     setDepotsGitHubDisponibles([]);
+    analyseRequeteRef.current += 1;
+    setAnalyseDepot(null);
+    setAnalyseEnCours(false);
+    setAnalyseErreur(null);
+    setUtiliserAdminDetecte(false);
     setRechercheDepotGitHub("");
     setPageDepotGitHub(1);
     setPageSuivanteDepotGitHub(null);
@@ -941,6 +1063,268 @@ export function ProvisionnerSite({
                 </div>
               </section>
 
+              {modeDepotExistant && (
+                <section className={styles.section}>
+                  <div className={styles.sectionTete}>
+                    <h3>Dépôt GitHub à rattacher</h3>
+                    <p>Le dépôt doit être accessible par le compte sélectionné et ne pas être déjà associé à un site.</p>
+                  </div>
+                  {chargementComptesGitHub && <p className={styles.aide} role="status">Lecture des comptes GitHub accessibles…</p>}
+                  {erreurComptesGitHub && <p className="notice warning" role="alert">{erreurComptesGitHub}</p>}
+                  {!chargementComptesGitHub && !erreurComptesGitHub && comptesGitHub.length === 0 && (
+                    <p className="notice warning" role="status">
+                      Aucun connecteur GitHub accessible. Connectez un compte dans Développement &gt; Comptes fournisseurs, puis réessayez.
+                    </p>
+                  )}
+                  {comptesGitHub.length > 0 && (
+                    <div className={styles.grille}>
+                      <label className={styles.champ}>
+                        Connecteur GitHub
+                        <span className={styles.selecteurNatif}>
+                          <select
+                            required
+                            value={compteGitHubSelectionne}
+                            onChange={(event) => {
+                              setCompteGitHubSelectionne(event.target.value);
+                              setDepotGithubExistant("");
+                              setDepotsGitHubDisponibles([]);
+                              setRechercheDepotGitHub("");
+                              setPageDepotGitHub(1);
+                              setPageSuivanteDepotGitHub(null);
+                              setCleDepotsGitHubCharges(null);
+                              setErreurDepotsGitHub(null);
+                            }}>
+                            <option value="">Choisir un compte</option>
+                            {comptesGitHub.map((compte) => (
+                              <option key={compte.id} value={compte.id}>
+                                {compte.account_name ? `${compte.account_name} · ` : ""}@{compte.account_login}
+                              </option>
+                            ))}
+                          </select>
+                        </span>
+                      </label>
+                    </div>
+                  )}
+                  {comptesGitHub.length > 0 && compteGitHubSelectionne && (
+                    <div className={styles.pickerDepot}>
+                      <label className={styles.champ}>
+                        Rechercher un dépôt
+                        <input
+                          type="search"
+                          value={rechercheDepotGitHub}
+                          onChange={(event) => setRechercheDepotGitHub(event.target.value)}
+                          placeholder="Organisation ou nom du dépôt"
+                          autoComplete="off"
+                        />
+                        <small>La recherche porte sur les dépôts accessibles au connecteur sélectionné.</small>
+                      </label>
+                      {depotGithubExistant && (
+                        <div className={styles.depotSelectionne} role="status">
+                          <span>Dépôt sélectionné</span>
+                          <code>{depotGithubExistant}</code>
+                          <button
+                            type="button"
+                            onClick={() => setDepotGithubExistant("")}>
+                            Retirer
+                          </button>
+                        </div>
+                      )}
+                      {chargementDepotsGitHub && (
+                        <p className={styles.aide} role="status">Lecture des dépôts GitHub…</p>
+                      )}
+                      {erreurDepotsGitHub && (
+                        <div className="notice warning" role="alert">
+                          <p>{erreurDepotsGitHub}</p>
+                          <button
+                            className={styles.boutonReessayer}
+                            type="button"
+                            onClick={() => setRevisionChargementDepots((revision) => revision + 1)}>
+                            Réessayer
+                          </button>
+                        </div>
+                      )}
+                      {!chargementDepotsGitHub && !erreurDepotsGitHub && depotsGitHubFiltres.length === 0 && (
+                        <p className={styles.aide} role="status">
+                          {depotsGitHubDisponibles.length === 0
+                            ? "Aucun dépôt accessible n’a été trouvé pour ce compte."
+                            : "Aucun dépôt ne correspond à cette recherche parmi les pages chargées."}
+                        </p>
+                      )}
+                      {depotsGitHubFiltres.length > 0 && (
+                        <ul className={styles.listeDepots} aria-label="Dépôts GitHub accessibles">
+                          {depotsGitHubFiltres.map((depot) => {
+                            const selectionne = depotGithubExistant === depot.full_name;
+                            return (
+                              <li key={depot.id}>
+                                <button
+                                  className={`${styles.optionDepot} ${selectionne ? styles.optionDepotActive : ""}`}
+                                  data-ui="choice"
+                                  type="button"
+                                  aria-pressed={selectionne}
+                                  disabled={depot.site_associe}
+                                  onClick={() => setDepotGithubExistant(depot.full_name)}>
+                                  <span className={styles.optionDepotTexte}>
+                                    <strong>{depot.full_name}</strong>
+                                    <small>
+                                      {depot.private ? "Privé" : "Public"}
+                                      {depot.archived ? " · Archivé" : ""}
+                                      {depot.default_branch ? ` · ${depot.default_branch}` : ""}
+                                      {depot.pushed_at
+                                        ? ` · Activité ${new Date(depot.pushed_at).toLocaleDateString("fr-FR")}`
+                                        : ""}
+                                    </small>
+                                  </span>
+                                  <span className={styles.optionDepotEtat}>
+                                    {depot.site_associe ? "Déjà rattaché" : selectionne ? "Sélectionné" : "Choisir"}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                      {pageSuivanteDepotGitHub && !erreurDepotsGitHub && (
+                        <button
+                          className={styles.chargerDepots}
+                          type="button"
+                          disabled={chargementDepotsGitHub}
+                          onClick={() => setPageDepotGitHub(pageSuivanteDepotGitHub)}>
+                          {chargementDepotsGitHub ? "Chargement…" : "Charger plus de dépôts"}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {modeDepotExistant && (
+                <section className={styles.section}>
+                  <div className={styles.sectionTete}>
+                    <h3>Analyse du dépôt</h3>
+                    <p>Vérifiez les accès et la configuration avant de créer le client. Le bouton apparaît après la sélection d’un dépôt.</p>
+                  </div>
+                  {!depotGithubExistant ? (
+                    <EtatVide
+                      titre="Aucun dépôt sélectionné"
+                      description="Choisissez un dépôt dans la section « Dépôt GitHub à rattacher » pour lancer l’analyse."
+                    />
+                  ) : (
+                    <div className={styles.analyse}>
+                      <div className={styles.analyseActions}>
+                        <Bouton
+                          type="button"
+                          variante="secondary"
+                          chargement={analyseEnCours}
+                          disabled={analyseEnCours}
+                          onClick={() => void analyserDepot()}>
+                          Analyser le dépôt
+                        </Bouton>
+                      </div>
+                      {analyseEnCours && (
+                        <ChargementConsole
+                          variante="ligne"
+                          titre="Analyse du dépôt en cours"
+                          description="Vérification des accès et de la configuration…"
+                        />
+                      )}
+                      {analyseErreur && !analyseEnCours && (
+                        <div className="notice warning" role="alert">
+                          {analyseErreur}{" "}
+                          <button className="text-button" type="button" onClick={() => void analyserDepot()}>
+                            Réessayer
+                          </button>
+                        </div>
+                      )}
+                      {analyseDepot && !analyseEnCours && (
+                        <>
+                          {analyseDepot.checks.length > 0 ? (
+                            <ul className={styles.analyseChecks} aria-label="Résultats de l’analyse du dépôt">
+                              {analyseDepot.checks.map((check, index) => (
+                                <li key={`${index}-${check.libelle}`} className={styles.analyseCheck}>
+                                  <span
+                                    className={`${styles.analyseCheckIcone} ${check.ok ? styles.analyseCheckOk : styles.analyseCheckKo}`}
+                                    aria-hidden="true">
+                                    {check.ok ? "✓" : "✗"}
+                                  </span>
+                                  <span className="visually-hidden">{check.ok ? "Réussi : " : "Échoué : "}</span>
+                                  <span className={styles.analyseCheckTexte}>
+                                    <strong>{check.libelle}</strong>
+                                    {check.detail ? <small>{check.detail}</small> : null}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className={styles.aide} role="status">Aucune vérification n’a été renvoyée pour ce dépôt.</p>
+                          )}
+
+                          {analyseDepot.administrateur.emails.length > 0 && (
+                            <div className={styles.encartAnalyse} role="status">
+                              <div className={styles.encartAnalyseTete}>
+                                <span className={styles.encartAnalyseTitre}>
+                                  Administrateur détecté : {analyseDepot.administrateur.emails[0]}
+                                </span>
+                                {analyseDepot.administrateur.source && (
+                                  <small>Source : {analyseDepot.administrateur.source}</small>
+                                )}
+                              </div>
+                              <label className={styles.caseAnalyse}>
+                                <input
+                                  type="checkbox"
+                                  checked={utiliserAdminDetecte}
+                                  onChange={(event) => {
+                                    setUtiliserAdminDetecte(event.target.checked);
+                                    if (event.target.checked && analyseDepot) {
+                                      setAdminEmail(analyseDepot.administrateur.emails[0]);
+                                    }
+                                  }}
+                                />
+                                Utiliser cet administrateur comme compte initial
+                              </label>
+                              {analyseDepot.administrateur.emails.length > 1 && (
+                                <div className={styles.boutonsEmails} aria-label="Autres administrateurs détectés">
+                                  {analyseDepot.administrateur.emails.slice(1).map((email) => (
+                                    <button
+                                      key={email}
+                                      type="button"
+                                      className={styles.boutonEmail}
+                                      onClick={() => {
+                                        setAdminEmail(email);
+                                        setUtiliserAdminDetecte(false);
+                                      }}>
+                                      {email}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {analyseDepot.vercel.statut === "lie" && (
+                            <div className={styles.encartVercelLie} role="status">
+                              <strong>
+                                Relier directement au projet Vercel
+                                {analyseDepot.vercel.projet ? ` « ${analyseDepot.vercel.projet.nom} »` : ""}
+                              </strong>
+                              {analyseDepot.vercel.projet?.url && (
+                                <a href={analyseDepot.vercel.projet.url} target="_blank" rel="noreferrer">
+                                  Ouvrir le projet Vercel
+                                </a>
+                              )}
+                            </div>
+                          )}
+                          {analyseDepot.vercel.statut === "non_verifie" && (
+                            <div className="notice warning" role="status">
+                              {analyseDepot.vercel.raison ?? "Le projet Vercel associé à ce dépôt n’a pas pu être vérifié."}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+
               <section className={styles.section}>
                 <div className={styles.sectionTete}>
                   <h3>Accès</h3>
@@ -1091,139 +1475,7 @@ export function ProvisionnerSite({
                 </section>
               )}
 
-              {modeDepotExistant ? (
-                <section className={styles.section}>
-                  <div className={styles.sectionTete}>
-                    <h3>Dépôt GitHub à rattacher</h3>
-                    <p>Le dépôt doit être accessible par le compte sélectionné et ne pas être déjà associé à un site.</p>
-                  </div>
-                  {chargementComptesGitHub && <p className={styles.aide} role="status">Lecture des comptes GitHub accessibles…</p>}
-                  {erreurComptesGitHub && <p className="notice warning" role="alert">{erreurComptesGitHub}</p>}
-                  {!chargementComptesGitHub && !erreurComptesGitHub && comptesGitHub.length === 0 && (
-                    <p className="notice warning" role="status">
-                      Aucun connecteur GitHub accessible. Connectez un compte dans Développement &gt; Comptes fournisseurs, puis réessayez.
-                    </p>
-                  )}
-                  {comptesGitHub.length > 0 && (
-                    <div className={styles.grille}>
-                      <label className={styles.champ}>
-                        Connecteur GitHub
-                        <span className={styles.selecteurNatif}>
-                          <select
-                            required
-                            value={compteGitHubSelectionne}
-                            onChange={(event) => {
-                              setCompteGitHubSelectionne(event.target.value);
-                              setDepotGithubExistant("");
-                              setDepotsGitHubDisponibles([]);
-                              setRechercheDepotGitHub("");
-                              setPageDepotGitHub(1);
-                              setPageSuivanteDepotGitHub(null);
-                              setCleDepotsGitHubCharges(null);
-                              setErreurDepotsGitHub(null);
-                            }}>
-                            <option value="">Choisir un compte</option>
-                            {comptesGitHub.map((compte) => (
-                              <option key={compte.id} value={compte.id}>
-                                {compte.account_name ? `${compte.account_name} · ` : ""}@{compte.account_login}
-                              </option>
-                            ))}
-                          </select>
-                        </span>
-                      </label>
-                    </div>
-                  )}
-                  {comptesGitHub.length > 0 && compteGitHubSelectionne && (
-                    <div className={styles.pickerDepot}>
-                      <label className={styles.champ}>
-                        Rechercher un dépôt
-                        <input
-                          type="search"
-                          value={rechercheDepotGitHub}
-                          onChange={(event) => setRechercheDepotGitHub(event.target.value)}
-                          placeholder="Organisation ou nom du dépôt"
-                          autoComplete="off"
-                        />
-                        <small>La recherche porte sur les dépôts accessibles au connecteur sélectionné.</small>
-                      </label>
-                      {depotGithubExistant && (
-                        <div className={styles.depotSelectionne} role="status">
-                          <span>Dépôt sélectionné</span>
-                          <code>{depotGithubExistant}</code>
-                          <button
-                            type="button"
-                            onClick={() => setDepotGithubExistant("")}>
-                            Retirer
-                          </button>
-                        </div>
-                      )}
-                      {chargementDepotsGitHub && (
-                        <p className={styles.aide} role="status">Lecture des dépôts GitHub…</p>
-                      )}
-                      {erreurDepotsGitHub && (
-                        <div className="notice warning" role="alert">
-                          <p>{erreurDepotsGitHub}</p>
-                          <button
-                            className={styles.boutonReessayer}
-                            type="button"
-                            onClick={() => setRevisionChargementDepots((revision) => revision + 1)}>
-                            Réessayer
-                          </button>
-                        </div>
-                      )}
-                      {!chargementDepotsGitHub && !erreurDepotsGitHub && depotsGitHubFiltres.length === 0 && (
-                        <p className={styles.aide} role="status">
-                          {depotsGitHubDisponibles.length === 0
-                            ? "Aucun dépôt accessible n’a été trouvé pour ce compte."
-                            : "Aucun dépôt ne correspond à cette recherche parmi les pages chargées."}
-                        </p>
-                      )}
-                      {depotsGitHubFiltres.length > 0 && (
-                        <ul className={styles.listeDepots} aria-label="Dépôts GitHub accessibles">
-                          {depotsGitHubFiltres.map((depot) => {
-                            const selectionne = depotGithubExistant === depot.full_name;
-                            return (
-                              <li key={depot.id}>
-                                <button
-                                  className={`${styles.optionDepot} ${selectionne ? styles.optionDepotActive : ""}`}
-                                  data-ui="choice"
-                                  type="button"
-                                  aria-pressed={selectionne}
-                                  disabled={depot.site_associe}
-                                  onClick={() => setDepotGithubExistant(depot.full_name)}>
-                                  <span className={styles.optionDepotTexte}>
-                                    <strong>{depot.full_name}</strong>
-                                    <small>
-                                      {depot.private ? "Privé" : "Public"}
-                                      {depot.archived ? " · Archivé" : ""}
-                                      {depot.default_branch ? ` · ${depot.default_branch}` : ""}
-                                      {depot.pushed_at
-                                        ? ` · Activité ${new Date(depot.pushed_at).toLocaleDateString("fr-FR")}`
-                                        : ""}
-                                    </small>
-                                  </span>
-                                  <span className={styles.optionDepotEtat}>
-                                    {depot.site_associe ? "Déjà rattaché" : selectionne ? "Sélectionné" : "Choisir"}
-                                  </span>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                      {pageSuivanteDepotGitHub && !erreurDepotsGitHub && (
-                        <button
-                          className={styles.chargerDepots}
-                          type="button"
-                          disabled={chargementDepotsGitHub}
-                          onClick={() => setPageDepotGitHub(pageSuivanteDepotGitHub)}>
-                          {chargementDepotsGitHub ? "Chargement…" : "Charger plus de dépôts"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </section>
-              ) : (
+              {!modeDepotExistant && (
                 <section className={styles.section}>
                   <div className={styles.sectionTete}>
                     <h3>Ressources</h3>
