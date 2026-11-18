@@ -333,6 +333,9 @@ jobs:
 
   smtp:
     name: Configurer l'envoi d'emails
+    permissions:
+      contents: read
+
     # Sans configuration SMTP, la connexion client reste impossible : le projet
     # refuse d'envoyer le lien de connexion et refuse toute inscription.
     #
