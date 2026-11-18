@@ -57,6 +57,7 @@ export async function GET(request: Request, contexte: Contexte) {
 
   const messages = data ?? [];
   const idsNonLus = messages.filter((message) => message.auteur === "agent" && !message.lu).map((message) => message.id);
+  const idsNonLusEnsemble = new Set(idsNonLus);
   if (idsNonLus.length > 0) {
     const { error: erreurLecture } = await acces.supabase
       .from("agency_request_messages")
@@ -70,7 +71,7 @@ export async function GET(request: Request, contexte: Contexte) {
       return NextResponse.json({ error: "Les messages ont été lus, mais leur statut n’a pas pu être enregistré." }, { status: 503 });
     }
     for (const message of messages) {
-      if (idsNonLus.includes(message.id)) message.lu = true;
+      if (idsNonLusEnsemble.has(message.id)) message.lu = true;
     }
   }
 

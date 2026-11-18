@@ -86,6 +86,7 @@ export function genererURITOTP(
  * ------------------------------------------------------------------------ */
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const BASE32_INDEX = new Map([...BASE32_ALPHABET].map((caractere, index) => [caractere, index]));
 
 function encoderBase32(donnees: Uint8Array): string {
   let resultat = "";
@@ -115,7 +116,7 @@ function decoderBase32(secret: string): Buffer {
   let valeur = 0;
   const octets: number[] = [];
   for (const caractere of propre) {
-    const index = BASE32_ALPHABET.indexOf(caractere);
+    const index = BASE32_INDEX.get(caractere) ?? -1;
     if (index === -1) continue;
     valeur = (valeur << 5) | index;
     bits += 5;
