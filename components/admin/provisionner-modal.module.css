@@ -490,6 +490,188 @@
   opacity: 0.6;
 }
 
+/* ---------- Analyse du dépôt ---------- */
+
+.analyse {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+.analyseActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2) var(--espace-3);
+}
+
+.analyseChecks {
+  display: grid;
+  gap: var(--espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analyseCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-3);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.analyseCheckIcone {
+  flex: 0 0 18px;
+  width: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.analyseCheckOk {
+  color: var(--success);
+}
+
+.analyseCheckKo {
+  color: var(--danger);
+}
+
+.analyseCheckTexte {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ink-doux);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.analyseCheckTexte strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.analyseCheckTexte small {
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.encartAnalyse {
+  display: grid;
+  gap: var(--espace-2);
+  padding: var(--espace-3);
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, var(--line));
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+
+.encartAnalyseTete {
+  display: grid;
+  gap: var(--espace-1);
+}
+
+.encartAnalyseTitre {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.encartAnalyseTete small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.caseAnalyse {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-2);
+  min-height: var(--cible-tactile);
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.caseAnalyse input {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.caseAnalyse input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.boutonsEmails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.boutonEmail {
+  min-height: 32px;
+  padding: var(--espace-1) var(--espace-2);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink-doux);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease, color var(--ui-motion-fast) ease;
+}
+
+.boutonEmail:hover {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.boutonEmail:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.encartVercelLie {
+  display: grid;
+  gap: var(--espace-1);
+  padding: var(--espace-3);
+  border: 1px solid color-mix(in srgb, var(--success) 34%, var(--line));
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--success) 8%, var(--surface));
+  color: var(--ink-doux);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.encartVercelLie strong {
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.encartVercelLie a {
+  justify-self: start;
+  color: var(--primary-texte);
+  font-weight: 600;
+}
+
+.encartVercelLie a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 /* ---------- Ressources ---------- */
 
 .bascules {
