@@ -13,10 +13,6 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
-const RACINES_A_BLOQUER = [
-  "/tmp", "/var/tmp", "/scratch", "/probe", "/inspection",
-];
-
 const AUTORISES = new Set([
   "lib/masquer-secrets.mjs",
   "lib/admin-journal-lecture.ts",

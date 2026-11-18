@@ -373,6 +373,8 @@ export function PanneauDeveloppement({
       }
       setError(result.error);
       setLoading(false);
+    }).catch((cause: unknown) => {
+      console.error("[panneau-developpement] Chargement du tableau de développement échoué.", cause instanceof Error ? cause.message : cause);
     });
     return () => controller.abort();
   }, [charger, page, rechercheAppliquee, revision, taillePage]);

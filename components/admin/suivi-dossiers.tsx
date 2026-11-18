@@ -87,6 +87,11 @@ export function SuiviDossiers({
   const changer = useCallback(async (id: string, statut: StatutSuivi) => {
     setOccupes((courants) => new Set(courants).add(id));
     setErreurLue(null);
+    const libereOccupation = (courants: Set<string>) => {
+      const prochains = new Set(courants);
+      prochains.delete(id);
+      return prochains;
+    };
     try {
       const response = await fetchAvecReauthentification("/api/admin/suivi", {
         method: "PUT",
@@ -110,11 +115,7 @@ export function SuiviDossiers({
         message: cause instanceof Error ? cause.message : "L’état de suivi n’a pas été enregistré.",
       });
     } finally {
-      setOccupes((courants) => {
-        const prochains = new Set(courants);
-        prochains.delete(id);
-        return prochains;
-      });
+      setOccupes(libereOccupation);
     }
   }, [cleIds, type]);
 

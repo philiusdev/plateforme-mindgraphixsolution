@@ -137,5 +137,7 @@ export function ecrireEtatVueSites(etat: EtatVueSites): void {
     window.localStorage.setItem(CLE_VUE_SITES, serialiserEtatVueSites(etat));
   } catch {
     // Navigation privee ou quota depasse : le filtre reste celui de la session.
+    /* volontaire : best-effort */
+    console.debug("[etat-vue] Filtres Sites non enregistrés ; stockage indisponible.");
   }
 }

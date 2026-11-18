@@ -24,8 +24,6 @@ type Config = {
     | { editeur: null; schema: null; methodes: never[]; support_detail: string };
 };
 
-type ErreurTas = "chargement" | "enregistrement" | null;
-
 const PROVIDER_LABELS: Record<string, string> = {
   ORANGE_MONEY: "Orange Money",
   MOOV: "Moov Money",
@@ -42,7 +40,6 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
   const [config, setConfig] = useState<Config | null>(null);
   const [chargement, setChargement] = useState(true);
   const [enregistrement, setEnregistrement] = useState(false);
-  const [erreurTas, setErreurTas] = useState<ErreurTas>("chargement");
   const [methodes, setMethodes] = useState<MethodeNorm[]>([]);
   const [methodesJsonb, setMethodesJsonb] = useState<Record<string, boolean>>({ ORANGE_MONEY: true, MOOV: true, WAVE: true });
   const [portefeuilles, setPortefeuilles] = useState({ MOOV: "", ORANGE_MONEY: "", WAVE: "" });
@@ -50,7 +47,6 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
 
   const lecture = useCallback(async () => {
     // Itération : on ne démarre que si le composant a besoin de charger.
-    setErreurTas(null);
     setMessageErreur(null);
     try {
       const reponse = await fetchAvecReauthentification(`/api/admin/sites/${siteId}/paiements`, {
@@ -176,7 +172,7 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
     );
   }
 
-  if (!config.config || config.config.editeur == null) {
+  if (!config.config || config.config.editeur === null) {
     return (
       <EtatVide titre="Cette boutique n’a pas encore de configuration de paiement dans le centre de contrôle.">
         <p>Contacter l’administrateur MGS pour rattacher un descripteur à ce tenant (table `site_paiements_config`).</p>

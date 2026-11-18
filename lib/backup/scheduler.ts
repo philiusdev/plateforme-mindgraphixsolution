@@ -149,6 +149,5 @@ export async function declencherSauvegarde(
 /** Prepare les sauvegardes automatiques par defaut. */
 export function preparerSauvegardesParDefaut(): void {
   // Les sauvegardes automatiques sont gerees par le scheduler de jobs
-  // (voir lib/jobs/scheduler.ts : job "backup-quotidien").
-  console.log("[mgs-backup] Sauvegardes automatiques configurees (quotidien).");
+  // (voir lib/jobs/scheduler.ts : job "backup-quotidien"). Rien n'est fait ici.
 }

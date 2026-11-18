@@ -5,7 +5,6 @@ import test from "node:test";
 
 import {
   NIVEAUX_ADMINISTRATION,
-  PERMISSIONS_ADMINISTRATION,
   estPermissionAdministration,
   roleAutorisePermission,
 } from "../lib/permissions-administration.ts";

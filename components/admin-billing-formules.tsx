@@ -15,6 +15,8 @@ import styles from "./admin-billing-formules.module.css";
 import { PanneauConsole } from "./admin/console-ui";
 import { fetchAvecReauthentification } from "./admin/reauthentification";
 
+const TYPES_SITE_SET = new Set<string>(TYPES_SITE);
+
 /**
  * Une formule et ce que l'agent doit savoir avant de la toucher.
  *
@@ -101,7 +103,7 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | 
       sort_order: typeof ligne.sort_order === "number" ? ligne.sort_order : 0,
       created_at: typeof ligne.created_at === "string" ? ligne.created_at : "",
       compatible_site_types: Array.isArray(ligne.compatible_site_types)
-        ? ligne.compatible_site_types.filter((value): value is TypeSite => TYPES_SITE.includes(value as TypeSite))
+        ? ligne.compatible_site_types.filter((value): value is TypeSite => TYPES_SITE_SET.has(value as TypeSite))
         : [...TYPES_SITE],
     };
     lignes.push({
@@ -142,7 +144,7 @@ function brouillonDepuis(formule: Formule): Formulaire {
     name: formule.name,
     description: formule.description ?? "",
     prix: String(formule.price_cents / 100),
-    prixCreation: formule.setup_price_cents == null ? "" : String(formule.setup_price_cents / 100),
+    prixCreation: formule.setup_price_cents === null || formule.setup_price_cents === undefined ? "" : String(formule.setup_price_cents / 100),
     periode: formule.billing_interval,
     jours_essai: String(formule.trial_days),
     caracteristiques: formule.features.join("\n"),
@@ -470,7 +472,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                   {formule.description ? <p>{formule.description}</p> : null}
                   <p className="muted">Sites compatibles : {(formule.compatible_site_types ?? TYPES_SITE).map((type) => LIBELLES_TYPES_SITE[type]).join(", ")}</p>
                   <p className="muted">
-                    Création du site : {formule.setup_price_cents == null
+                    Création du site : {formule.setup_price_cents === null || formule.setup_price_cents === undefined
                       ? "aucun frais publié"
                       : `${new Intl.NumberFormat("fr-FR").format(formule.setup_price_cents / 100)} F CFA, une fois`}
                   </p>

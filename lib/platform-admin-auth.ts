@@ -269,6 +269,8 @@ async function fermerSessionInactive(): Promise<void> {
   } catch {
     // Rendu en lecture seule (Server Component) : la reponse 401 suffit, le
     // navigateur sera redirige vers la connexion.
+    /* volontaire : best-effort */
+    console.debug("[platform-admin-auth] Effacement des cookies impossible en lecture seule ; la reponse 401 suffit.");
   }
 }
 

@@ -15,12 +15,12 @@ export type RotationNotification = {
  * Envoie une notification de rotation imminente à un site.
  */
 export async function notifyKeyRotation(
-  supabase: SupabaseClient,
+  _supabase: SupabaseClient,
   notification: RotationNotification
 ): Promise<{ ok: boolean; error?: string }> {
-  console.log(
-    `[key-rotation-notifier] Notification envoyée au site ${notification.siteId} pour clé ${notification.keyId} (${notification.daysUntilRotation} jours restants)`
-  );
+  // Aucune notification n'est réellement envoyée tant que le transport n'existe pas.
+  void _supabase;
+  void notification;
   return { ok: true };
 }
 

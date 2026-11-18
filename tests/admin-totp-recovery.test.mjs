@@ -33,7 +33,7 @@ function clientRecuperationStub({ lignes = [], erreur = null, rpcErreur = null }
       return {
         select() {
           return {
-            async eq(colonne, valeur) {
+            async eq(_colonne, valeur) {
               return {
                 data: etat.lignes.filter((ligne) => ligne.admin_email === valeur),
                 error: erreur,
@@ -72,7 +72,7 @@ function clientRecuperationStub({ lignes = [], erreur = null, rpcErreur = null }
         },
         delete() {
           return {
-            async eq(colonne, valeur) {
+            async eq(_colonne, valeur) {
               etat.lignes = etat.lignes.filter((ligne) => ligne.admin_email !== valeur);
               return { data: null, error: erreur };
             },
