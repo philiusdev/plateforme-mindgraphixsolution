@@ -79,6 +79,10 @@ jobs:
             echo "::error::Le domaine web Faso Mode n'est pas présent dans la liste Auth."
             exit 1
           }
+          printf '%s\n' "$liste" | grep -Fq 'https://fasomode.vercel.app' || {
+            echo "::error::Le nouveau domaine web Faso Mode (fasomode.vercel.app) n'est pas présent dans la liste Auth."
+            exit 1
+          }
           printf '%s\n' "$liste" | grep -Fq 'fasomode://auth/callback' || {
             echo "::error::Le callback natif fasomode://auth/callback n'est pas présent dans la liste Auth."
             exit 1
@@ -87,8 +91,12 @@ jobs:
             echo "::error::L'URL web Faso Mode n'est pas autorisée avec un hôte exact."
             exit 1
           }
-          printf '%s\n' "$liste" | grep -E '^(https://fasomodeofficielle\.vercel\.app(/.*)?|fasomode://auth/callback.*)$'
-          echo "Les redirections web et mobile Faso Mode sont autorisées."
+          printf '%s\n' "$liste" | grep -Eq '^https://fasomode\.vercel\.app(/.*)?$' || {
+            echo "::error::La nouvelle URL web Faso Mode (fasomode.vercel.app) n'est pas autorisée avec un hôte exact."
+            exit 1
+          }
+          printf '%s\n' "$liste" | grep -E '^(https://fasomodeofficielle\.vercel\.app(/.*)?|https://fasomode\.vercel\.app(/.*)?|fasomode://auth/callback.*)$'
+          echo "Les redirections web (ancien et nouveau domaine) et mobile Faso Mode sont autorisées."
 
   # Sonde purement HTTP du nouveau domaine : aucun secret, aucun token Auth,
   # aucune configuration Supabase n'est lue ni modifiée ici.
