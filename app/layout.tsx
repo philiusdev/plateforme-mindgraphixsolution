@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bodoni_Moda, Fraunces, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
@@ -8,15 +8,23 @@ import "@/components/ui/tokens.css";
 import "./cockpit-design.css";
 
 /*
-  UNE SEULE FAMILLE DE TRAVAIL, CELLE DE LA CONSOLE.
+  DEUX FAMILLES, SELON L'OFFICE DU TEXTE.
 
-  `Geist` porte l'interface entiere — titres, tableaux, formulaires — et
-  `Geist Mono` les valeurs techniques. Les anciennes familles d'affichage
-  n'ont plus d'office ici : la console est un outil, pas une page de marque.
+  `Bodoni_Moda` porte l'affichage — titres, grandes valeurs — et `Fraunces`
+  le corps de l'interface : la console parle la nuit du Nil, avec du mordant
+  d'imprimeur, sans renoncer a la lecture dense. `Geist Mono` garde seul les
+  valeurs techniques. `next/font/google` embarque les fontes au build : la
+  CSP n'a pas a ouvrir le moindre host externe.
 */
-const geist = Geist({
+const fraunces = Fraunces({
   subsets: ["latin", "latin-ext"],
   variable: "--police-sans",
+  display: "swap",
+});
+
+const bodoniModa = Bodoni_Moda({
+  subsets: ["latin", "latin-ext"],
+  variable: "--police-affichage",
   display: "swap",
 });
 
@@ -29,7 +37,7 @@ const geistMono = Geist_Mono({
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#000000",
+  themeColor: "#0e1420",
   colorScheme: "light dark",
 };
 
@@ -58,7 +66,7 @@ export default async function Layout({ children }: Readonly<{ children: React.Re
   return (
     <html
       lang="fr"
-      className={`${geist.variable} ${geistMono.variable}`}
+      className={`${fraunces.variable} ${bodoniModa.variable} ${geistMono.variable}`}
       suppressHydrationWarning>
       <head>
         <script

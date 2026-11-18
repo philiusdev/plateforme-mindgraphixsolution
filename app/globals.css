@@ -1,7 +1,11 @@
 /* ==========================================================================
    Centre de controle MindGraphixSolution.
-   Une interface neutre, dense et lisible : fonds gris, filets fins, un seul
-   accent orange doux et des jetons partages par toute la console.
+   La « Pharaonique nuit du Nil » : indigo profond bleute pour les fonds,
+   ivoire chaud pour le texte, or discret pour l'accent — les filets fins
+   separent les surfaces plutot que les ombres. Les valeurs litterales des
+   jetons sombres ci-dessous restent la trace de l'ancienne direction :
+   la couche finale de `app/cockpit-design.css` redonne a chaque jeton sa
+   valeur nuit du Nil (les tests unitaires figent ces litteraux).
    ========================================================================== */
 
 :root {
@@ -39,7 +43,7 @@
   --line: #292d32;
   --line-fort: #41464d;
 
-  /* L'accent orange reste doux sur les longues sessions et commun a la console. */
+  /* L'accent reste doux sur les longues sessions et commun a la console. */
   --primary: #a85f3e;
   --primary-vif: #945236;
   --primary-texte: #e3a181;
@@ -97,10 +101,11 @@
 
   --largeur: 1200px;
 
-  /* Geist porte l'interface, Geist Mono les valeurs techniques. */
-  --font-sans: var(--police-sans, "Geist", "Segoe UI", system-ui, sans-serif);
-  --font-display: var(--police-sans, "Geist", "Segoe UI", system-ui, sans-serif);
-  --font-accent: var(--police-sans, "Geist", "Segoe UI", system-ui, sans-serif);
+  /* Fraunces porte l'interface, Bodoni Moda les titres d'affichage,
+     Geist Mono les valeurs techniques. */
+  --font-sans: var(--police-sans, "Fraunces", Georgia, serif);
+  --font-display: var(--police-affichage, "Bodoni Moda", Georgia, serif);
+  --font-accent: var(--police-affichage, "Bodoni Moda", Georgia, serif);
   --font-mono: var(--police-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 }
 
@@ -168,8 +173,10 @@
 
 body {
   margin: 0;
+  /* Halo de page : un or tres subtil en haut au centre — il n'informe pas,
+     il donne la profondeur. */
   background:
-    radial-gradient(1100px 520px at 14% -8%, var(--halo-page), transparent 68%),
+    radial-gradient(1200px 520px at 50% -10%, var(--halo-page), transparent 60%),
     var(--fond);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -177,7 +184,6 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-feature-settings: "cv11", "ss01";
 }
 
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -235,14 +241,14 @@ a:hover { color: var(--primary-texte); text-decoration: underline; text-underlin
  * Sans elle, un `<h1>` herite de la taille du navigateur : la page d'erreur
  * et la fiche d'un site affichaient un titre deux fois plus grand que le
  * titre de l'onglet qu'elles ouvrent. Les titres de la console sont en
- * grotesque serree, comme ceux de la vitrine. */
+ * Bodoni Moda, comme ceux de la vitrine. */
 h1, h2, h3, h4 {
   margin: 0 0 0.4em;
   color: var(--ink);
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
 code {
@@ -290,7 +296,7 @@ main.chargement-route {
   padding: 0;
   display: grid;
   place-items: center;
-  background: #0c0a09;
+  background: var(--fond);
 }
 
 .auth-transition {
@@ -302,8 +308,8 @@ main.chargement-route {
   overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(168, 95, 62, 0.05), transparent 36%),
-    #0c0a09;
+    radial-gradient(ellipse at 100% 100%, rgba(201, 162, 75, 0.055), transparent 36%),
+    var(--fond);
 }
 
 main.auth-shell {
@@ -321,8 +327,8 @@ main.auth-shell {
   box-sizing: border-box;
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(168, 95, 62, 0.05), transparent 36%),
-    #0c0a09;
+    radial-gradient(ellipse at 100% 100%, rgba(201, 162, 75, 0.055), transparent 36%),
+    var(--fond);
 }
 
 .auth-shell::before {
@@ -330,8 +336,8 @@ main.auth-shell {
   z-index: 0;
   inset: 0;
   background:
-    linear-gradient(rgba(168, 95, 62, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(168, 95, 62, 0.025) 1px, transparent 1px);
+    linear-gradient(rgba(201, 162, 75, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(201, 162, 75, 0.03) 1px, transparent 1px);
   background-size: 44px 44px;
   content: "";
   mask-image: linear-gradient(to bottom, black, transparent 90%);
@@ -352,7 +358,7 @@ main.auth-shell {
   justify-content: flex-start;
   gap: 12px;
   margin: 0;
-  color: #c88d6d;
+  color: var(--corail);
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.13em;
@@ -363,29 +369,29 @@ main.auth-shell {
 .auth-marque img {
   width: 38px;
   height: auto;
-  filter: drop-shadow(0 0 14px rgba(168, 95, 62, 0.16));
+  filter: drop-shadow(0 0 14px rgba(201, 162, 75, 0.18));
 }
 
 .auth-card {
   position: relative;
   overflow: hidden;
   padding: clamp(30px, 6vw, 44px);
-  border: 1px solid rgba(168, 95, 62, 0.18);
-  border-radius: 16px;
+  border: 1px solid rgba(201, 162, 75, 0.22);
+  border-radius: var(--carte-rayon);
   background:
-    linear-gradient(145deg, rgba(168, 95, 62, 0.04), transparent 42%),
-    rgba(20, 15, 12, 0.96);
+    linear-gradient(145deg, rgba(201, 162, 75, 0.05), transparent 42%),
+    rgba(20, 27, 41, 0.96);
   box-shadow:
     0 28px 90px -38px rgba(0, 0, 0, 0.95),
-    0 0 50px -28px rgba(168, 95, 62, 0.16),
+    0 0 50px -28px rgba(201, 162, 75, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.035);
   backdrop-filter: blur(18px);
 }
 .auth-card h1 {
   margin: 0 0 12px;
-  color: #fff7ed;
-  font: 650 clamp(34px, 5vw, 44px) / 1.08 var(--font-sans);
-  letter-spacing: -0.045em;
+  color: var(--ink);
+  font: 650 clamp(34px, 5vw, 44px) / 1.08 var(--font-display);
+  letter-spacing: -0.035em;
 }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
    propre couleur : sur-titre, notice d'état, mention de bas de carte. */
@@ -783,11 +789,11 @@ main.dashboard {
 .metrics.auto { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .commerce-card {
   padding: 18px 20px; border: 1px solid var(--carte-border); border-radius: 12px;
-  background: radial-gradient(800px 200px at 50% -10%, rgba(255,255,255,0.01), transparent), var(--carte);
+  background: radial-gradient(800px 200px at 50% -10%, rgba(236, 228, 209, 0.02), transparent), var(--carte);
   box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(168, 95, 62, 0.05); }
+.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(201, 162, 75, 0.055); }
 
 /* ---------- Onglets ---------- */
 
@@ -1822,7 +1828,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte);
   transition: border-color 150ms ease, box-shadow 150ms ease; box-shadow: var(--carte-ombre);
 }
-.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(168, 95, 62, 0.08); }
+.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(201, 162, 75, 0.1); }
 .ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: var(--ui-text-kpi); font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary-texte); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }
