@@ -27,7 +27,7 @@ La sonde de santé exige la dernière migration livrée : `DERNIERE_MIGRATION_AT
 
 - `origin/master` = `c638502` — « Merge pull request #149 from philiusdev/fix/reset-uniquement-si-bloque ».
 - CI GitHub sur ce commit : **verte** (run `44263112395`, `conclusion: success`, 2026-11-18T07:58Z). Runs précédents sur `8602705` (#148) et `4c59627` (#147) également verts.
-- 962 tests au vert : exécution locale le 2026-11-18 de la commande CI (`node --experimental-strip-types --test "tests/*.test.mjs" "services/*.test.mjs" "services/site-runner/*.test.mjs"`) → **963 tests, 962 pass, 0 fail, 1 skipped** (skip préexistant).
+- Suite au vert (après intégration PR #151–#157, 2026-11-18) : **977 exécutés, 976 pass, 0 fail, 1 skip préexistant** ; la console passe l'inactivité 30 → **60 min** avec bandeau « Rester connecté » (PR #156).
 
 ### 1.3 Sauvegarde de production — OK (avec nuance de source)
 
@@ -93,7 +93,7 @@ Chaque boutique édite **ses** moyens de paiement dans **son** schéma (règle m
 
 1. **Sonde santé** : `curl -s https://plateforme-mindgraphixsolution.vercel.app/api/health` → attendre `status: "ok"` **et** la vérification `migrations` à `ok: true` (dans `verifications[]` — voir §1.1 pour la nuance de clé). Si `status != "ok"` ou `migrations` pas `ok: true` : ne pas livrer, diagnostiquer d'abord.
 2. **CI GitHub sur master verte** : `gh run list --workflow=ci.yml --branch=master --limit=3` (dernier vert connu : run `44263112395` sur `c638502`, 2026-11-18T07:58Z). Le job CI inclut lint, typecheck, migrations:verifier, tests complets, Deno, build et E2E.
-3. **Rapport GitHub Security (dépendances + secrets)** : **indisponible sur ce dépôt** — vérifié via l'API GitHub le 2026-11-18 : Dependabot alerts **désactivés**, secret scanning **désactivé**, push protection **désactivée**, code scanning : *« no analysis found »*. Le garde-fou réel de dépendances est le job CI `npm audit --audit-level=low --omit=dev` (0 vulnérabilité, voir `.github/workflows/ci.yml`) et le tri `docs/security/hercules-audit.md`. **À CONFIRMER** si une réactivation de GitHub Security est prévue (décidable côté propriétaire uniquement).
+3. **GitHub Security (dépendances + secrets)** : **activé en partie** le 2026-11-18 — Dependabot alerts, correctifs de sécurité automatisés, secret scanning et push protection **activés** (API `repos/…/security_and_analysis`). Restent désactivés (non activables via API sur ce compte) : `secret_scanning_non_provider_patterns` et `secret_scanning_validity_checks`, et le code scanning (*no analysis found* — aucun workflow CodeQL). Le garde-fou dépendances complet est le couple CI `npm audit --omit=dev` (0 vulnérabilité) + Dependabot ; `docs/security/hercules-audit.md` reste le tri de référence.
 4. **Sauvegarde prod visible** : `gh run list --workflow=sauvegarde-production.yml --limit=3` — le cron quotidien (03:17 UTC) doit montrer un run `schedule` en `success` (dernier : `44078029964`, 2026-11-17T11:53Z). Artefact téléchargeable 30 jours. En cas de doute : `gh workflow run sauvegarde-production.yml --ref master -f confirmer=true`.
 5. **(Bonus, tant que B n'est pas faite)** Sonde Royal Shop : `curl -s https://friperie-app.vercel.app/api/health` → attendre `status: "ok"`. Toute autre valeur = action B toujours ouverte.
 
@@ -104,8 +104,8 @@ Chaque boutique édite **ses** moyens de paiement dans **son** schéma (règle m
 - **CVE picomatch (CVE-2026-112366, critique)** — **aucun correctif amont publié** (version maximale disponible 4.0.7 marquée « * »). `picomatch` est un transitif de **devDependencies** (ESLint → micromatch/fast-glob), jamais exécuté par Node en production ; `npm audit --omit=dev` remonte **0** vulnérabilité ; la CI l'exclut explicitement en attendant le correctif (`.github/workflows/ci.yml`, commentaire en ligne) ; tri consigné dans `docs/security/hercules-audit.md` (2026-11-17). Mitigation possible : **aucune**. Conduite à tenir : **surveiller** les releases amont ; ne pas « fixer » en forçant une version inexistante.
 - **`royal-shop: degraded`** — la sonde Royal Shop répondra `degraded` tant que l'**action B** n'est pas faite (0 transporteur actif → `intercityShipping: "missing"`, mesuré le 2026-11-18). Le nom d'état « degraded » n'est pas un bogue : c'est le reflet honnête d'un catalogue sans transport interurbain opérationnel.
 - **2FA non enrôlée (action A non faite)** — `TOTP_ADMIN_POLICY=required` est posé mais **inerte** tant qu'aucune ligne `admin_authenticators.verified = true` n'existe (les deux propriétaires : une ligne `verified = false`, une ligne absente — constat 2026-11-17, **à re-vérifier**). **Conséquence : aucun lancement public « prêt » n'est légitime sans A + B.**
-- **GitHub Security désactivé** (§4.3) — aveugle côté GitHub sur dépendances et secrets ; seul `npm audit` en CI couvre les dépendances. Risque de dérive silencieuse si le gate CI est contourné un jour.
-- **1 test skip préexistant** (963 exécutés / 962 pass) — sans incidence connue ; ne pas « réparer » en supprimant le skip sans comprendre.
+- **GitHub Security activé partiellement** (§4.3) — Dependabot + secret scanning + push protection font maintenant garde côté GitHub ; il reste CodeQL et non-provider/validity (inactif via API). Le gate CI `npm audit --omit=dev` doublle la couverture.
+- **1 test skip préexistant** (977 exécutés / 976 pass au 2026-11-18) — sans incidence connue ; ne pas « réparer » en supprimant le skip sans comprendre.
 - **4 577 problèmes cosmétiques** triés par Herald (`docs/security/hercules-audit.md`, 2026-11-17) — non bloquants ; ne pas les traiter en pleine semaine de lancement.
 - **Sauvegardes** : les runs manuels `43913902013` (2026-11-16T17:01Z) et `43958540929` (2026-11-16T21:17Z) étaient en **échec** avant le correctif #115/#116 ; le quotidien passe depuis. Rester attentif aux échecs planifiés.
 
@@ -132,7 +132,7 @@ gh run view 43959616615 --json conclusion,createdAt,workflowName
 gh run list --workflow=ci.yml --branch=master --limit=3
 gh pr list --state merged --limit 100 --search "merged:>=2026-11-17T15:24:54Z"   # → #125…#149 (25)
 node --experimental-strip-types --test "tests/*.test.mjs" "services/*.test.mjs" "services/site-runner/*.test.mjs"
-# → tests 963, pass 962, fail 0, skipped 1
+# → tests 977, pass 976, fail 0, skipped 1
 gh api repos/philiusdev/plateforme-mindgraphixsolution -q '.security_and_analysis'
 ```
 
@@ -144,13 +144,13 @@ gh api repos/philiusdev/plateforme-mindgraphixsolution -q '.security_and_analysi
 | « Roy Shop » | Orthographe : **Royal Shop** |
 | « 1 produit, stock 0, 0 transporteur » | Sonde live : `inStockProducts: 1`, `activePaymentMethods: 1`, `sellerCities: 1`, `activeTransporters: 0`, `intercityShipping: missing` → **degraded** (pas « stock 0 ») — **À CONFIRMER** si la console montre autre chose |
 | « /api/health → migrations:true » | Pas de clé littérale ; `verifications[]` contient `{"nom":"migrations","ok":true}` ; `status: "ok"` |
-| « rapport GitHub Security (dépendances+secrets) » | **Désactivé** sur le dépôt (Dependabot/secret scanning/push protection off ; code scanning sans analyse) — §4.3 |
-| « changement de code perso 3 phases » | Formulation non retrouvée ; flux réel = §2.2 — **À CONFIRMER** |
+| « rapport GitHub Security (dépendances+secrets) » | **Partiellement activé** le 2026-11-18 : Dependabot alerts + correctifs auto + secret scanning + push protection ; CodeQL/non-provider/validity non activables — §4.3 |
+| « changement de code perso 3 phases » | **Livré** (PR #153, 2026-11-18) : code actuel → nouveau code → confirmation, bouton d'enregistrement verrouillé tant que non valide/identique |
 | « backup quotidien restauré et vérifié (run 43959616615) » | Run vérifié `success` (snapshot + artifact 1,5 M) ; la **restauration** (508 tables / 12 schémas / compteurs identiques) est consignée dans `docs/ETAT-DU-PROJET.md`, pas dans ce log — §1.3 |
-| « 962 tests verts » | Vérifié : 963 exécutés, **962 pass**, 0 fail, 1 skip préexistant |
+| « 962 tests verts » | Vérifié au 2026-11-18 : **977 exécutés, 976 pass**, 0 fail, 1 skip préexistant (après PR #151–#157) |
 | « GHCI master vert » | Interprété « CI GitHub master verte » — run `44263112395` success sur `c638502` |
-| « Assistant personnel owner… PR d'intégration » | Non retrouvé — §6, **À CONFIRMER** |
-| « refonte thème pharaonique (PR style/theme-nile) » | Introuvable sur `origin` — §6, **À CONFIRMER** |
+| « Assistant personnel owner » | **Livré** (PRs #151 route privée 404 non-owner / #152 écran owner-only, 2026-11-18) : présence du jour, leads, tickets ouverts/critiques, comptes en échec (emails masqués), dernières actions journal, mémo privé local |
+| « refonte thème pharaonique (PR style/theme-nile) » | **Livré** (PR #155, 2026-11-18) : nuit du Nil/papyrus, Bodoni Moda/Fraunces, remap de jetons (voir limites dans la PR : palette de `/design-system` à synchroniser dans un lot dédié) |
 | « magic-number, nested-ternary, else-after-return, css-important » | Non retrouvés dans le dépôt (sortie Herald externe présumée) — §6, **À CONFIRMER** |
 | Lead test `555565656` | Absent du dépôt (grep) ; donnée de prod ; **ne pas y toucher** — §3.D |
 | « Faso Mode animations landing en cours » | Hors dépôt (frontend Faso Mode) ; freeze demandé par propriétaire — §3.E |
