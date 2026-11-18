@@ -46,6 +46,6 @@ export async function recordApiKeyCall(
   apiKeyId: string
 ): Promise<void> {
   // Enregistrement en base à implémenter : aucun effet de bord tant qu'il n'existe pas.
-  void supabase;
+  void _supabase;
   void apiKeyId;
 }

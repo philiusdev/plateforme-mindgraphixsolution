@@ -19,7 +19,7 @@ export async function notifyKeyRotation(
   notification: RotationNotification
 ): Promise<{ ok: boolean; error?: string }> {
   // Aucune notification n'est réellement envoyée tant que le transport n'existe pas.
-  void supabase;
+  void _supabase;
   void notification;
   return { ok: true };
 }
