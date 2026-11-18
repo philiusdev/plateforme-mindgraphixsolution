@@ -55,6 +55,31 @@ export async function POST(request: Request) {
   }
   if (!cible) return reponseErreur("Ce compte n’est pas inscrit au registre.", 404);
 
+  // Réinitialiser le code personnel d'un autre administrateur n'est
+  // autorisé que si son compte est actuellement bloqué par les essais
+  // répétés (blocage automatique). Changer le code sans blocage revient
+  // à contourner la protection ; c'est refusé ici.
+  const { data: verrou, error: erreurVerrouLecture } = await admin
+    .from("admin_security_phrases")
+    .select("failed_attempts, locked_until")
+    .eq("admin_email", corps.data.email)
+    .maybeSingle();
+  if (erreurVerrouLecture) {
+    console.error("[mgs-admin-security] Lecture de l’état de blocage impossible.", erreurVerrouLecture.code);
+    return reponseErreur("L’état de blocage du compte cible est indisponible.", 503);
+  }
+  // Bloqué si atteinte du seuil d'essais OU verrou actif.
+  const estBloque = verrou !== null && (
+    (typeof verrou.locked_until === "string" && Date.parse(verrou.locked_until) > Date.now())
+    || (verrou.failed_attempts ?? 0) >= 5
+  );
+  if (!estBloque) {
+    return reponseErreur(
+      "Ce compte n’est pas bloqué par des essais répétés. Seul un administrateur bloqué par la limite d’essais peut faire remplacer son code par un autre administrateur.",
+      403,
+    );
+  }
+
   let empreinte: Awaited<ReturnType<typeof hacherPhraseSecurite>>;
   try {
     empreinte = await hacherPhraseSecurite(corps.data.phrase);
