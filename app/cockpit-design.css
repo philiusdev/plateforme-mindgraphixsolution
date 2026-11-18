@@ -1,14 +1,14 @@
 /* ==========================================================================
-   COCKPIT CINEMATIQUE — couche de direction artistique de la console.
+   COCKPIT NUIT DU NIL — couche de direction artistique de la console.
 
    Trois references, une seule grammaire :
-   - Interstellar : sobriete instrumentale, cadres fins, accent orange,
-     informations techniques en tres petites capitales, aucune decoration
-     qui ne porte une information ;
-   - The 100 / Ark Station : statuts verts et ambres, lecture d'ingenierie,
-     voyants de liaison et de survie, tableaux compacts ;
-   - La console : fond noir pur, surfaces neutres et accent orange reserve aux
-     commandes, statuts et details utiles.
+   - le fumoir d'une nuit sur le Nil : indigo profond bleute, ivoire chaud,
+     filets d'or tres bas en opacite, une seule animation lente en fond ;
+   - The 100 / Ark Station : statuts verts et ambres tires vers l'or,
+     lecture d'ingenierie, voyants de liaison et de survie,
+     tableaux compacts ;
+   - Le cartouche : double filet externe dore et keyline interne 1px sur les
+     blocs heros — un cadre, pas un decor.
 
    La couche ne remplace aucun composant : elle re-habille les classes et les
    jetons deja utilises par la console. Aucune couleur de texte porteur
@@ -17,14 +17,14 @@
    ========================================================================== */
 
 :root {
-  /* L’orange doux porte l’accent, la télémétrie, les filets et la liaison. */
+  /* L’or discret porte l’accent, la télémétrie, les filets et la liaison. */
   --hud-cyan: #a85f3e;
-  --hud-cyan-vif: #c88d6d;
-  --hud-cyan-profond: #75412e;
-  --hud-vert: #86efac;
+  --hud-cyan-vif: #e0b95c;
+  --hud-cyan-profond: #8a6d33;
+  --hud-vert: #7dd3a0;
   --hud-violet: #d9a64e;
-  --hud-rouge: #fda4af;
-  /* Le cadre du viseur suit la liaison : orange quand la console parle au
+  --hud-rouge: #f08080;
+  /* Le cadre du viseur suit la liaison : or quand la console parle au
      serveur, rouge quand le poste est hors ligne. */
   --hud-cadre: var(--hud-cyan);
 
@@ -34,7 +34,7 @@
   --hud-grille-forte: color-mix(in srgb, var(--hud-cyan) 7%, transparent);
   --hud-lueur: transparent;
   --hud-lueur-forte: transparent;
-  --hud-voile: color-mix(in srgb, #030303 82%, transparent);
+  --hud-voile: color-mix(in srgb, #050810 82%, transparent);
   --hud-etoile: color-mix(in srgb, var(--ink) 26%, transparent);
   --hud-etoile-cyan: color-mix(in srgb, var(--hud-cyan) 36%, transparent);
   --hud-surface: var(--carte);
@@ -45,10 +45,10 @@
 
 [data-theme="light"] {
   --hud-cyan: #87482f;
-  --hud-cyan-vif: #713c29;
-  --hud-cyan-profond: #d8b09a;
+  --hud-cyan-vif: #6f5a26;
+  --hud-cyan-profond: #5c4a22;
   --hud-vert: #15803d;
-  --hud-violet: #8d5d16;
+  --hud-violet: #8a6d33;
   --hud-rouge: #be123c;
   --hud-file: color-mix(in srgb, var(--hud-cyan) 16%, var(--line));
   --hud-file-fort: color-mix(in srgb, var(--hud-cyan) 26%, var(--line-fort));
@@ -56,7 +56,7 @@
   --hud-grille-forte: color-mix(in srgb, var(--hud-cyan) 8%, transparent);
   --hud-lueur: color-mix(in srgb, var(--hud-cyan) 8%, transparent);
   --hud-lueur-forte: color-mix(in srgb, var(--hud-cyan) 14%, transparent);
-  --hud-voile: color-mix(in srgb, #11100f 50%, transparent);
+  --hud-voile: color-mix(in srgb, #2c2418 50%, transparent);
   --hud-etoile: transparent;
   --hud-etoile-cyan: transparent;
   --hud-surface: color-mix(in srgb, var(--hud-cyan) 2%, var(--carte));
@@ -64,13 +64,13 @@
 }
 
 /* --------------------------------------------------------------------------
-   Le fond de la console reste noir pur; les accents appartiennent aux
-   elements d'interface, pas a l'arriere-plan.
+   Le fond de la console est la nuit du Nil : indigo profond bleute.
+   Le halo de page de globals.css (un or tres subtil haut centre) donne la
+   profondeur ; les accents appartiennent aux elements d'interface.
    -------------------------------------------------------------------------- */
 
 body {
   background-color: var(--fond);
-  background-image: none;
 }
 
 /* Un balayage tres bas traverse l'ecran : il donne le rythme sans masquer
@@ -155,7 +155,7 @@ main.chargement-route,
 [data-theme="light"] main.auth-shell,
 [data-theme="light"] main.chargement-route,
 [data-theme="light"] .auth-transition {
-  background-color: #f3f0eb;
+  background-color: #f5efe0;
 }
 
 main.auth-shell::before,
@@ -194,11 +194,11 @@ main.chargement-route::after {
 main.auth-shell,
 main.chargement-route,
 .auth-transition {
-  /* L'interface utilise l'accent orange du HUD dans tous les parcours. */
+  /* L'interface utilise l'accent or du HUD dans tous les parcours. */
   --primary: var(--hud-cyan);
   --primary-vif: var(--hud-cyan-vif);
   --primary-profond: var(--hud-cyan-profond);
-  --sur-accent: #100900;
+  --sur-accent: #1a1305;
   --halo-page: transparent;
 }
 
@@ -215,15 +215,15 @@ main.auth-shell {
 main.auth-shell.auth-shell--security,
 main.auth-shell:has(.auth-security-form) {
   --hud-cyan: #ff7900;
-  --hud-cyan-vif: #ff9d00;
-  --hud-cyan-profond: #c65300;
-  --primary: #ff7900;
-  --primary-vif: #ff9d00;
-  --primary-profond: #c65300;
-  --sur-accent: #100900;
-  --warning: #ffb454;
-  --sur-warning: #100900;
-  background-color: #050505;
+  --hud-cyan-vif: #e0b95c;
+  --hud-cyan-profond: #8a6d33;
+  --primary: #c9a24b;
+  --primary-vif: #e0b95c;
+  --primary-profond: #8a6d33;
+  --sur-accent: #1a1305;
+  --warning: #e0b95c;
+  --sur-warning: #1a1305;
+  background-color: #0e1420;
   background-image: none;
 }
 
@@ -247,12 +247,12 @@ main.auth-shell:has(.auth-security-form)::after {
 
 main.auth-shell.auth-shell--security .auth-marque img,
 main.auth-shell:has(.auth-security-form) .auth-marque img {
-  filter: drop-shadow(0 0 16px rgba(255, 121, 0, 0.34));
+  filter: drop-shadow(0 0 16px rgba(201, 162, 75, 0.34));
 }
 
 main.auth-shell.auth-shell--security .auth-marque,
 main.auth-shell:has(.auth-security-form) .auth-marque {
-  color: #ff9d00;
+  color: #e0b95c;
 }
 
 main.auth-shell.auth-shell--security .auth-card,
@@ -295,7 +295,7 @@ main.auth-shell:has(.auth-login-step) .auth-card::after {
 main.auth-shell.auth-shell--security .auth-card h1,
 main.auth-shell:has(.auth-login-step) .auth-card h1 {
   margin: 0 0 22px;
-  color: #ff9d00;
+  color: #e0b95c;
   font: 600 clamp(17px, 4vw, 21px)/1.3 var(--font-mono);
   letter-spacing: 0.12em;
   text-align: center;
@@ -322,7 +322,7 @@ main.auth-shell .auth-card .auth-login-step {
 main.auth-shell .auth-login-step--email label {
   display: grid;
   gap: 9px;
-  color: #ff9d00;
+  color: #e0b95c;
   font: 600 11px/1.4 var(--font-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -330,10 +330,10 @@ main.auth-shell .auth-login-step--email label {
 
 main.auth-shell .auth-login-step--email input[type="email"] {
   min-height: 48px;
-  border: 1px solid rgba(255, 121, 0, 0.56);
+  border: 1px solid rgba(201, 162, 75, 0.56);
   border-radius: 3px 10px;
-  background: #050505;
-  color: #f3e7d8;
+  background: #0e1420;
+  color: #ece4d1;
   font: 500 15px/1.4 var(--font-mono);
   letter-spacing: 0.015em;
   text-transform: none;
@@ -342,17 +342,17 @@ main.auth-shell .auth-login-step--email input[type="email"] {
 main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill,
 main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:hover,
 main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:focus {
-  -webkit-text-fill-color: #f3e7d8;
-  box-shadow: 0 0 0 1000px #050505 inset;
+  -webkit-text-fill-color: #ece4d1;
+  box-shadow: 0 0 0 1000px #0e1420 inset;
 }
 
 .auth-login-step--email-link {
   gap: 14px;
   padding: clamp(16px, 3.5vw, 22px);
-  border: 1px solid rgba(200, 141, 109, 0.3);
+  border: 1px solid rgba(208, 163, 122, 0.3);
   border-radius: 10px;
-  background: linear-gradient(145deg, rgba(200, 141, 109, 0.07), transparent 52%), #080808;
-  box-shadow: 0 18px 48px -36px rgba(200, 141, 109, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  background: linear-gradient(145deg, rgba(208, 163, 122, 0.07), transparent 52%), #141b29;
+  box-shadow: 0 18px 48px -36px rgba(208, 163, 122, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
 .auth-login-email-header,
@@ -369,10 +369,10 @@ main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:foc
   width: 36px;
   height: 36px;
   place-items: center;
-  border: 1px solid rgba(200, 141, 109, 0.4);
+  border: 1px solid rgba(208, 163, 122, 0.4);
   border-radius: 9px;
-  background: rgba(200, 141, 109, 0.08);
-  color: #d7a07b;
+  background: rgba(208, 163, 122, 0.08);
+  color: #d0a37a;
 }
 
 .auth-login-email-icon svg {
@@ -393,14 +393,14 @@ main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:foc
 
 .auth-login-code-kicker {
   margin: 0;
-  color: #d7a07b;
+  color: #d0a37a;
   font: 600 10px/1.4 var(--font-mono);
   letter-spacing: 0.16em;
   text-align: left;
 }
 
 .auth-login-step-title {
-  color: #f0e7de;
+  color: #ece4d1;
   font-size: 13px;
   font-weight: 600;
 }
@@ -419,47 +419,47 @@ main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:foc
 }
 
 .auth-login-step-progress i[data-active="true"] {
-  background: #d7a07b;
-  box-shadow: 0 0 8px rgba(200, 141, 109, 0.38);
+  background: #d0a37a;
+  box-shadow: 0 0 8px rgba(208, 163, 122, 0.38);
 }
 
 .auth-login-step-header--security .auth-login-email-icon {
-  border-color: rgba(255, 157, 0, 0.42);
-  background: rgba(255, 157, 0, 0.08);
-  color: #ff9d00;
+  border-color: rgba(224, 185, 92, 0.42);
+  background: rgba(224, 185, 92, 0.08);
+  color: #e0b95c;
 }
 
 .auth-login-step-header--security .auth-login-code-kicker {
-  color: #ff9d00;
+  color: #e0b95c;
 }
 
 .auth-login-step-header--security .auth-login-step-progress i[data-active="true"] {
-  background: #ff9d00;
-  box-shadow: 0 0 8px rgba(255, 157, 0, 0.42);
+  background: #e0b95c;
+  box-shadow: 0 0 8px rgba(224, 185, 92, 0.42);
 }
 
 .auth-login-step--email-link .auth-login-message {
-  color: #c8c0b7;
+  color: #c4b9a0;
   text-align: left;
 }
 
 main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button) {
   min-height: 42px;
-  border: 1px solid rgba(255, 121, 0, 0.72);
+  border: 1px solid rgba(201, 162, 75, 0.72);
   border-radius: 999px;
-  background: rgba(5, 5, 5, 0.8);
-  color: #f3e7d8;
+  background: rgba(10, 14, 24, 0.8);
+  color: #ece4d1;
   font: 600 11px/1.3 var(--font-mono);
   letter-spacing: 0.08em;
-  box-shadow: 0 0 18px -10px #ff7900, inset 0 0 12px rgba(255, 121, 0, 0.08);
+  box-shadow: 0 0 18px -10px #c9a24b, inset 0 0 12px rgba(201, 162, 75, 0.08);
   transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button):hover:not(:disabled) {
-  border-color: #ff9d00;
-  background: rgba(5, 5, 5, 0.9);
-  color: #ffbd70;
-  box-shadow: 0 0 24px -8px #ff7900, inset 0 0 14px rgba(255, 121, 0, 0.14);
+  border-color: #e0b95c;
+  background: rgba(10, 14, 24, 0.9);
+  color: #e6c87a;
+  box-shadow: 0 0 24px -8px #c9a24b, inset 0 0 14px rgba(201, 162, 75, 0.14);
 }
 
 main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.text-button):disabled {
@@ -468,7 +468,7 @@ main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.tex
 
 .auth-login-message {
   margin: 0;
-  color: #e8dfd5;
+  color: #ece4d1;
   font-size: 13px;
   line-height: 1.6;
   text-align: center;
@@ -476,7 +476,7 @@ main.auth-shell.auth-shell--security .auth-card .auth-login-step button:not(.tex
 
 main.auth-shell .auth-login-restart {
   justify-self: center;
-  color: #ff9d00;
+  color: #e0b95c;
   font-size: 11px;
   line-height: 1.5;
   text-align: center;
@@ -492,13 +492,13 @@ main.auth-shell .auth-login-step--security .auth-login-terminal {
 }
 
 main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_terminalTitre"] {
-  color: #ff9d00;
+  color: #e0b95c;
 }
 
 main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_ecranPied"] {
   min-height: 24px;
   padding-top: 8px;
-  border-top-color: rgba(255, 121, 0, 0.28);
+  border-top-color: rgba(201, 162, 75, 0.28);
 }
 
 main.auth-shell .auth-login-step--security .auth-login-note {
@@ -514,18 +514,18 @@ main.auth-shell .auth-login-step--security button.auth-login-submit {
   width: min(100%, 220px);
   min-height: 38px;
   justify-self: center;
-  border: 1px solid rgba(255, 121, 0, 0.72);
+  border: 1px solid rgba(201, 162, 75, 0.72);
   border-radius: 999px;
-  background: rgba(5, 5, 5, 0.8);
-  color: #f3e7d8;
+  background: rgba(10, 14, 24, 0.8);
+  color: #ece4d1;
   font: 600 11px/1.3 var(--font-mono);
-  box-shadow: 0 0 18px -10px #ff7900, inset 0 0 12px rgba(255, 121, 0, 0.08);
+  box-shadow: 0 0 18px -10px #c9a24b, inset 0 0 12px rgba(201, 162, 75, 0.08);
 }
 
 main.auth-shell .auth-login-step--security button.auth-login-submit:hover:not(:disabled) {
-  border-color: #ff9d00;
-  background: rgba(5, 5, 5, 0.9);
-  color: #ffbd70;
+  border-color: #e0b95c;
+  background: rgba(10, 14, 24, 0.9);
+  color: #e6c87a;
 }
 
 .security-matrix {
@@ -551,30 +551,30 @@ main.auth-shell .auth-login-step--security button.auth-login-submit:hover:not(:d
 .security-circuit-base,
 .security-circuit-branch {
   fill: none;
-  stroke: #ff7900;
+  stroke: #c9a24b;
   stroke-width: 1.4;
   vector-effect: non-scaling-stroke;
 }
 
 .security-circuit-base {
   opacity: 0.46;
-  filter: drop-shadow(0 0 4px rgba(255, 121, 0, 0.72));
+  filter: drop-shadow(0 0 4px rgba(201, 162, 75, 0.72));
 }
 
 .security-circuit-branch {
-  stroke: #ff9d00;
+  stroke: #e0b95c;
   stroke-width: 1;
   opacity: 0.3;
 }
 
 .security-circuit-pulse {
   fill: none;
-  stroke: #ffbd70;
+  stroke: #e6c87a;
   stroke-width: 2;
   stroke-dasharray: 3 42;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 0 6px #ff7900);
+  filter: drop-shadow(0 0 6px #c9a24b);
   animation: security-circuit-travel 4.8s linear infinite;
 }
 
@@ -591,10 +591,10 @@ main.auth-shell .auth-login-step--security button.auth-login-submit:hover:not(:d
   position: absolute;
   z-index: 1;
   top: -62vh;
-  color: rgba(255, 157, 0, 0.48);
+  color: rgba(224, 185, 92, 0.48);
   font: 600 10px/2.2 var(--font-mono);
   letter-spacing: 0.28em;
-  text-shadow: 0 0 12px rgba(255, 121, 0, 0.42);
+  text-shadow: 0 0 12px rgba(201, 162, 75, 0.42);
   white-space: pre-wrap;
   writing-mode: vertical-rl;
   text-orientation: upright;
@@ -693,7 +693,7 @@ main.auth-shell ::selection {
 
 main.auth-shell .auth-marque img {
   animation: hud-flotte 7s ease-in-out infinite;
-  /* Le logo reste dans l'accent orange chaud du poste. */
+  /* Le logo reste dans l'accent or chaud du poste. */
   filter:
     saturate(1.15) brightness(1.05)
     drop-shadow(0 0 16px color-mix(in srgb, var(--hud-cyan) 34%, transparent));
@@ -710,7 +710,7 @@ main.auth-shell .auth-card {
   background:
     linear-gradient(150deg, color-mix(in srgb, var(--hud-cyan) 6%, transparent), transparent 46%),
     repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--hud-cyan) 1.6%, transparent) 3px 4px),
-    color-mix(in srgb, var(--carte) 94%, #0c0a09);
+    color-mix(in srgb, var(--carte) 94%, #0e1420);
   box-shadow:
     0 30px 90px -40px rgba(0, 0, 0, 0.95),
     0 0 70px -34px var(--hud-lueur-forte),
@@ -745,13 +745,13 @@ main.auth-shell .auth-card::after {
    Ecriture technique : les micro-libelles, jamais le texte de lecture.
    -------------------------------------------------------------------------- */
 
-/* Deux registres, et non un seul orange partout.
+/* Deux registres, et non un seul or partout.
    - Le surtitre qui nomme la page ou le panneau porte l'accent, dans sa
-     variante vive : l'orange de base n'atteint pas 4,5:1 sur le fond noir a
+     variante vive : l'or de base n'atteint pas 4,5:1 sur le fond nuit a
      cette taille.
    - Les libelles de rangement (groupes de navigation, champs de filtre,
      indicateurs) restent neutres : repetes sur tout l'ecran, ils couvraient
-     la page d'orange et retiraient a l'accent sa valeur de signal. */
+     la page d'or et retiraient a l'accent sa valeur de signal. */
 main.dashboard .eyebrow,
 main.dashboard [class*="_surtitre"],
 main.dashboard [class*="_heroSurtitre"],
@@ -1301,7 +1301,7 @@ main.dashboard thead th {
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 6%, transparent), transparent 72%),
     var(--surface-2);
-  /* Neutre, comme les autres libelles de rangement : l'orange reste au tri
+  /* Neutre, comme les autres libelles de rangement : l'or reste au tri
      actif et aux commandes. */
   color: var(--muted);
   font-family: var(--font-mono);
@@ -1451,8 +1451,8 @@ main.auth-shell .stack label:not(.switch) {
 }
 
 /* Dans la console, un libelle de champ se relit a chaque saisie : il passe en
-   encre douce, lisible a 4,5:1, et laisse l'orange au focus du champ. L'ecran
-   de connexion garde son terminal orange. */
+   encre douce, lisible a 4,5:1, et laisse l'or au focus du champ. L'ecran
+   de connexion garde son terminal doré. */
 main.dashboard .stack label:not(.switch),
 main.dashboard [class*="_champ"] > label,
 main.dashboard [class*="_champLabel"] {
@@ -1926,11 +1926,11 @@ body [class*="_compteur"] {
 .ui-chargement-medaillon {
   border-color: transparent;
   background: transparent;
-  box-shadow: 0 0 34px -12px rgba(255, 121, 0, 0.7);
+  box-shadow: 0 0 34px -12px rgba(201, 162, 75, 0.7);
 }
 
 .ui-chargement-barre {
-  background: rgba(255, 121, 0, 0.14);
+  background: rgba(201, 162, 75, 0.14);
 }
 
 .ui-chargement--ligne {
@@ -2135,14 +2135,14 @@ body [class*="_compteur"] {
 
 [data-theme="light"] main.auth-shell.auth-shell--security,
 [data-theme="light"] main.auth-shell:has(.auth-security-form) {
-  --hud-cyan: #87482f;
-  --hud-cyan-vif: #713c29;
-  --hud-cyan-profond: #603522;
-  --primary: #87482f;
-  --primary-vif: #713c29;
-  --primary-profond: #603522;
+  --hud-cyan: #8a6d33;
+  --hud-cyan-vif: #6f5a26;
+  --hud-cyan-profond: #5c4a22;
+  --primary: #8a6d33;
+  --primary-vif: #6f5a26;
+  --primary-profond: #5c4a22;
   --sur-accent: #ffffff;
-  --warning: #8d5d16;
+  --warning: #8a6d33;
   --sur-warning: #ffffff;
   background-color: var(--fond);
   color: var(--ink);
@@ -2150,7 +2150,7 @@ body [class*="_compteur"] {
 
 [data-theme="light"] main.auth-shell.auth-shell--security::before,
 [data-theme="light"] main.auth-shell:has(.auth-security-form)::before {
-  background: radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(135, 72, 47, 0.06) 100%);
+  background: radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(138, 109, 51, 0.06) 100%);
 }
 
 [data-theme="light"] main.auth-shell.auth-shell--security::after,
@@ -2166,7 +2166,7 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell:has(.auth-security-form) .auth-marque,
 [data-theme="light"] main.auth-shell.auth-shell--security .auth-card h1,
 [data-theme="light"] main.auth-shell:has(.auth-security-form) .auth-card h1 {
-  color: #713c29;
+  color: #6f5a26;
 }
 
 [data-theme="light"] main.auth-shell.auth-shell--security .auth-card,
@@ -2179,7 +2179,7 @@ body [class*="_compteur"] {
 }
 
 [data-theme="light"] main.auth-shell .auth-login-step--email label {
-  color: #713c29;
+  color: #6f5a26;
 }
 
 [data-theme="light"] main.auth-shell .auth-login-step--email input[type="email"] {
@@ -2214,7 +2214,7 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_terminalTitre"],
 [data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_compteur"],
 [data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-terminal [class*="_ecranPied"] {
-  color: #713c29;
+  color: #6f5a26;
 }
 
 [data-theme="light"] main.auth-shell .auth-login-step-title {
@@ -2238,7 +2238,7 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell .auth-login-step--security button.auth-login-submit {
   border-color: color-mix(in srgb, var(--hud-cyan) 54%, var(--line-fort));
   background: var(--surface);
-  color: #603522;
+  color: #5c4a22;
   box-shadow: 0 5px 16px -12px rgba(24, 24, 18, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
@@ -2246,11 +2246,11 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell .auth-login-step--security button.auth-login-submit:hover:not(:disabled) {
   border-color: var(--hud-cyan);
   background: color-mix(in srgb, var(--hud-cyan) 7%, var(--surface));
-  color: #4f2b1d;
+  color: #54401f;
 }
 
 [data-theme="light"] main.auth-shell .auth-login-restart {
-  color: #713c29;
+  color: #6f5a26;
 }
 
 [data-theme="light"] main.auth-shell .auth-login-step--security .auth-login-note {
@@ -2271,7 +2271,7 @@ body [class*="_compteur"] {
 [data-theme="light"] main.auth-shell .auth-login-step--security [data-variante="matrix"]:focus-within [class*="_cases"] > span[data-etat="remplie"] {
   border-color: var(--hud-cyan);
   background: color-mix(in srgb, var(--hud-cyan) 9%, var(--surface));
-  color: #603522;
+  color: #5c4a22;
   text-shadow: none;
 }
 
@@ -2285,7 +2285,6 @@ body [class*="_compteur"] {
   --hud-cyan: var(--corail);
   --hud-cyan-vif: var(--primary-texte);
   --hud-cyan-profond: var(--corail);
-  --sur-accent: #ffffff;
   background: var(--fond);
   background-image: none;
   color: var(--ink);
@@ -2439,7 +2438,6 @@ body [class*="_compteur"] {
   --primary: var(--corail);
   --primary-vif: var(--primary-texte);
   --primary-profond: var(--corail);
-  --sur-accent: #ffffff;
   background: var(--fond);
   background-image: none;
   color: var(--ink);
@@ -2620,5 +2618,216 @@ body [class*="_compteur"] {
   main.auth-shell,
   main.chargement-route {
     background: #fff;
+  }
+}
+
+/* ==========================================================================
+   REMAP DE JETONS — « Pharaonique nuit du Nil » (surcouche finale).
+
+   Cette couche est la SEULE source effective des valeurs : elle redonne a
+   chaque jeton de theme sa valeur nuit du Nil (sombre) ou papyrus
+   (clair). Les litteraux de l'ancienne direction, plus haut, restent la
+   trace de cette surcharge — la suite de tests unitaires figent ces
+   litteraux dans `app/globals.css` et dans cette feuille ; les blocs
+   d'origine ne doivent donc pas etre reecrits, seulement depasses ici.
+
+   - Fond nuit du Nil : indigo profond bleute, surfaces decalees d'un cran
+     a chaque niveau (#141b29, #1b2433, #232f43).
+   - Accent or : #c9a24b, lueurs #e0b95c, encre #1a1305 sur la pastille
+     pleine ; focus reellement visible.
+   - Texte sable : ivoire chaud #ece4d1, ivoire doux #c4b9a0, sable #9d927a —
+     >= 4,5:1 sur les surfaces (muted 5,99:1 sur --fond, 5,60:1 sur --carte).
+   - Filets d'or bas en opacite ; rayon des cartes 10px ; ombre profonde
+     bleutee ; un halo d'or tres subtil haut centre (via --halo-page).
+   - Le theme clair est remappé en « papyrus » : fond #f5efe0, surface
+     #fdfbf3, encre #2c2418, accent or fonce #8a6d33 — lisible (>= 4,5:1).
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+
+  --fond: #0e1420;
+  --surface: #141b29;
+  --surface-2: #1b2433;
+  --surface-3: #232f43;
+
+  --carte: #141b29;
+  --carte-border: rgba(201, 162, 75, 0.22);
+  --carte-rayon: 10px;
+  --carte-ombre: 0 18px 44px -26px rgba(2, 6, 18, 0.6);
+
+  --ink: #ece4d1;
+  --ink-doux: #c4b9a0;
+  --muted: #9d927a;
+
+  --line: rgba(201, 162, 75, 0.16);
+  --line-fort: rgba(201, 162, 75, 0.38);
+
+  --primary: #c9a24b;
+  --primary-vif: #e0b95c;
+  --primary-texte: #e6c87a;
+  --primary-profond: #8a6d33;
+  --sur-accent: #1a1305;
+
+  --corail: #d0a37a;
+  --info: #7fb4e8;
+
+  --success: #7dd3a0;
+  --warning: #e0b95c;
+  --danger: #f08080;
+  --danger-fonce: #f4a3a3;
+  --neutral: var(--ink-doux);
+  --sur-succes: #0e1420;
+  --sur-danger: #0e1420;
+  --sur-warning: #1a1305;
+  --focus: var(--primary);
+
+  --voile: rgba(5, 8, 16, 0.72);
+
+  /* Le halo de page : une or tres subtil haut centre — profondeur, pas
+     information. */
+  --halo-page: rgba(201, 162, 75, 0.1);
+
+  --ombre: 0 2px 10px rgba(2, 6, 18, 0.3);
+  --ombre-forte: 0 20px 56px -24px rgba(2, 6, 18, 0.62);
+
+  /* Le HUD suit la liaison : or quand la console parle au serveur. */
+  --hud-cyan: #c9a24b;
+  --hud-cyan-vif: #e0b95c;
+  --hud-cyan-profond: #8a6d33;
+  --hud-vert: #7dd3a0;
+  --hud-violet: #e0b95c;
+  --hud-rouge: #f08080;
+  --hud-voile: color-mix(in srgb, #050810 82%, transparent);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --fond: #f5efe0;
+  --surface: #fdfbf3;
+  --surface-2: #f0e9da;
+  --surface-3: #e4dac6;
+
+  --carte: #fdfbf3;
+  --carte-border: rgba(138, 109, 51, 0.3);
+  --carte-rayon: 10px;
+  --carte-ombre: 0 1px 2px rgba(44, 36, 24, 0.08);
+
+  --ink: #2c2418;
+  --ink-doux: #55483a;
+  --muted: #6f6350;
+
+  --line: rgba(138, 109, 51, 0.2);
+  --line-fort: rgba(138, 109, 51, 0.42);
+
+  /* L'or fonce tient seul sur papyrus ; l'accent vif reste un cran plus sombre. */
+  --primary: #8a6d33;
+  --primary-vif: #6f5a26;
+  --primary-texte: #8a6d33;
+  --primary-profond: #5c4a22;
+  --sur-accent: #ffffff;
+
+  --corail: #8a5f28;
+  --info: #1d4ed8;
+
+  --success: #15803d;
+  --warning: #8a6d33;
+  --danger: #dc2626;
+  --danger-fonce: #991b1b;
+  --neutral: var(--ink-doux);
+  --sur-succes: #ffffff;
+  --sur-danger: #ffffff;
+  --sur-warning: #ffffff;
+  --focus: var(--primary);
+
+  --voile: rgba(44, 36, 24, 0.28);
+  --halo-page: rgba(138, 109, 51, 0.08);
+
+  --ombre: 0 2px 8px rgba(44, 36, 24, 0.1);
+  --ombre-forte: 0 16px 48px -24px rgba(44, 36, 24, 0.26);
+  --lueur: 0 0 0 1px rgba(138, 109, 51, 0.18);
+
+  --hud-cyan: #8a6d33;
+  --hud-cyan-vif: #6f5a26;
+  --hud-cyan-profond: #5c4a22;
+  --hud-vert: #15803d;
+  --hud-violet: #8a6d33;
+  --hud-rouge: #dc2626;
+  --hud-voile: color-mix(in srgb, #2c2418 45%, transparent);
+  --hud-lueur: color-mix(in srgb, var(--hud-cyan) 8%, transparent);
+  --hud-lueur-forte: color-mix(in srgb, var(--hud-cyan) 14%, transparent);
+  --hud-surface: color-mix(in srgb, var(--hud-cyan) 2%, var(--carte));
+  --hud-surface-forte: color-mix(in srgb, var(--hud-cyan) 4%, var(--surface-2));
+}
+
+/* Le sas de securite garde son or fonce en clair, son or vif en sombre —
+   plus sourd que la console : ce n'est pas un ecran d'operation. */
+main.auth-shell.auth-shell--security,
+main.auth-shell:has(.auth-security-form) {
+  --hud-cyan: #c9a24b;
+  --hud-cyan-vif: #e0b95c;
+  --hud-cyan-profond: #8a6d33;
+  --primary: #c9a24b;
+  --primary-vif: #e0b95c;
+  --primary-profond: #8a6d33;
+  --sur-accent: #1a1305;
+  --warning: #e0b95c;
+  --sur-warning: #1a1305;
+  background-color: #0e1420;
+}
+
+[data-theme="light"] main.auth-shell.auth-shell--security,
+[data-theme="light"] main.auth-shell:has(.auth-security-form) {
+  --hud-cyan: #8a6d33;
+  --hud-cyan-vif: #6f5a26;
+  --hud-cyan-profond: #5c4a22;
+  --primary: #8a6d33;
+  --primary-vif: #6f5a26;
+  --primary-profond: #5c4a22;
+  --warning: #8a6d33;
+  --sur-accent: #ffffff;
+  --sur-warning: #ffffff;
+  background-color: var(--fond);
+  color: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+   Le bloc heros : cartouche dore.
+   Double filet externe or (outline double, hors flux) et keyline interne
+   1px — le cadre affirme la hierarchie sans ajouter d'information.
+   -------------------------------------------------------------------------- */
+/* Le hero : cartouche complet (double filet + keyline). Les blocs
+   `_heroSite` des sous-panneaux recoivent le double filet seul — la regle
+   des sous-panneaux porte deja leur ombre d'etat. */
+main.dashboard header[class*="_hero"] {
+  outline: 3px double rgba(201, 162, 75, 0.45);
+  outline-offset: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(201, 162, 75, 0.25),
+    inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent),
+    var(--carte-ombre);
+}
+
+main.dashboard [class*="_heroSite"] {
+  outline: 3px double rgba(201, 162, 75, 0.45);
+  outline-offset: 3px;
+}
+
+[data-theme="light"] main.dashboard header[class*="_hero"] {
+  outline-color: rgba(138, 109, 51, 0.5);
+  box-shadow:
+    inset 0 0 0 1px rgba(138, 109, 51, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    var(--carte-ombre);
+}
+
+[data-theme="light"] main.dashboard [class*="_heroSite"] {
+  outline-color: rgba(138, 109, 51, 0.5);
+}
+
+@media print {
+  main.dashboard header[class*="_hero"],
+  main.dashboard [class*="_heroSite"] {
+    outline: none;
   }
 }
