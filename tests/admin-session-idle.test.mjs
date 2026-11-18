@@ -39,7 +39,7 @@ test("une preuve d'activite est signee, bornee et liee a l'adresse", () => {
       activiteRecente(valeur, "admin@example.com", maintenant + DUREE_INACTIVITE_SECONDES * 1000 - 1),
       true,
     );
-    // Au-dela de trente minutes, la session est fermee.
+    // Au-dela de l'heure inactive, la session est fermee.
     assert.equal(
       activiteRecente(valeur, "admin@example.com", maintenant + DUREE_INACTIVITE_SECONDES * 1000 + 1),
       false,
