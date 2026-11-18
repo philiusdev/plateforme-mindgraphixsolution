@@ -101,6 +101,10 @@ const PanneauResumeExecutif = dynamic(
   () => import("./admin/panneau-resume-executif").then((module) => module.PanneauResumeExecutif),
   { ssr: false, loading: chargementPanneau },
 );
+const PanneauAssistantProprietaire = dynamic(
+  () => import("./admin/panneau-assistant-proprietaire").then((module) => module.PanneauAssistantProprietaire),
+  { ssr: false, loading: chargementPanneau },
+);
 const PanneauSites = dynamic(
   () => import("./admin/tableau-sites").then((module) => module.PanneauSites),
   { ssr: false, loading: chargementPanneau },
@@ -1783,6 +1787,9 @@ export function AdminDashboard() {
       : undefined;
   const annonces = dashboard.announcements ?? [];
   const facturation = dashboard.billing ?? null;
+  // Onglet Synthèse : le panneau « Assistant personnel » n'existe que pour le
+  // compte propriétaire ; pour tous les autres admins, il ne rend rien.
+  const proprietaire = dashboard.admin_compte_proprietaire;
   // Un onglet dont les sections n'ont pas ete lues affiche un squelette, pas un
   // tableau vide : une liste sans ligne se lit comme un resultat, pas comme une
   // lecture en cours.
@@ -2074,6 +2081,7 @@ export function AdminDashboard() {
 
       {onglet === "resume" && (
         <PanneauOnglet id="resume" occupe={false}>
+          {proprietaire ? <PanneauAssistantProprietaire /> : null}
           <PanneauResumeExecutif />
         </PanneauOnglet>
       )}
