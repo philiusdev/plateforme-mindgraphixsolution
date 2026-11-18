@@ -89,3 +89,30 @@ jobs:
           }
           printf '%s\n' "$liste" | grep -E '^(https://fasomodeofficielle\.vercel\.app(/.*)?|fasomode://auth/callback.*)$'
           echo "Les redirections web et mobile Faso Mode sont autorisées."
+
+  # Sonde purement HTTP du nouveau domaine : aucun secret, aucun token Auth,
+  # aucune configuration Supabase n'est lue ni modifiée ici.
+  sonde-fasomode:
+    name: Sonder le nouveau domaine Faso Mode
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - name: Sonde HTTP fasomode.vercel.app (statut 200)
+        run: |
+          set -euo pipefail
+          code="$(curl --silent --show-error \
+            --output "$RUNNER_TEMP/fasomode-vercel.html" \
+            --write-out '%{http_code}' \
+            --max-time 30 \
+            "https://fasomode.vercel.app/")"
+          if [ "$code" != "200" ]; then
+            echo "::error::Le nouveau domaine fasomode.vercel.app a répondu HTTP $code (attendu : 200)."
+            exit 1
+          fi
+          {
+            echo "### Sonde du nouveau domaine Faso Mode"
+            echo "\`https://fasomode.vercel.app/\` répond HTTP 200."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Le nouveau domaine fasomode.vercel.app répond HTTP 200."
