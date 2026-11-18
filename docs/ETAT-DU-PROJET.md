@@ -1,5 +1,176 @@
 # Où en est le projet
 
+## Ajout du 2026-11-18 — état réel au 2026-11-18T10:30 UTC (vérifié le jour même, ~11:07 UTC)
+
+Section factuelle établie sur la branche `docs/etat-20261118` (worktree `/tmp/mgs-agent-etat`,
+`git log -1 origin/master` → **`ec9474825d1ae45c31721bdd4a4d354dc9368630`**, « Merge pull
+request #163… », 2026-11-18 10:05:14 +0000 — **commit de référence de ce document**). Aucun
+chiffre inventé : chaque ligne est mesurée (curl, git, gh api) le 2026-11-18 ~11:00–11:10 UTC,
+ou explicitement marquée « À CONFIRMER ». Les tests notés « TMPDIR inscriptible » ont été rejoués
+avec un répertoire temporaire sous `$HOME` : le tmpfs `/tmp` rejetait les écritures en EDQUOT
+pendant la vérification (écart d'environnement, pas de code).
+
+### Production — 2026-11-18, vérifié
+
+- `GET https://plateforme-mindgraphixsolution.vercel.app/api/health` → **HTTP 200**, `status: "ok"`,
+  `verifications[]` contient **`{"nom":"migrations","ok":true,"severite":"a_surveiller"}`**,
+  `duree_ms` ≈ 1 512 ; 3 sites mesurés, 0 injoignable,
+  0 sans adresse, 0 non vérifié, 0 test périmé (vérifié ~11:07 UTC). **Migrations alignées.**
+- **4 surfaces HTTP 200** (curl, 2026-11-18 ~11:05–11:07 UTC) :
+  `plateforme-mindgraphixsolution.vercel.app` (console ; `/api/health` = JSON `ok` ci-dessus) ·
+  `mindgraphix.vercel.app` (vitrine) · `friperie-app.vercel.app` (Royal Shop) ·
+  `fasomodeofficielle.vercel.app` (FasoMode).
+  - À noter : `friperie-app.vercel.app/api/health` → HTTP 200 mais `status: "degraded"`
+    (`intercityShipping: "missing"`, `activeTransporters: 0`) — **known/documented** (pas une
+    panne ; voir `docs/SEMAINE-LANCEMENT-2026-11.md` §5).
+  - Deux hôtes legacy répondent aussi 200 (transition Vercel, voir § « Déploiements antérieurs ») :
+    `mindgraphixsolution.vercel.app` et `site-vitrine-mindgraphixsolution.vercel.app`.
+- **Migrations** : **133 fichiers** `supabase/migrations/*.sql` (de `202609251000` à
+  `202611180003`) ; `npm run migrations:verifier` (2026-11-18, dans ce worktree) → « La sonde
+  attend bien `202611180003`, qui est la dernière migration livrée » (écart de numérotation
+  connu `202609290009` confirmé : préparée puis abandonnée, aucun fichier ; sonde `DERNIERE_MIGRATION_ATTENDUE = "202611180003"` dans `app/api/health/route.ts`).
+  La production est alignée sur `202611180003` — **déduction de la sonde** (aucun accès direct à
+  la base depuis ce poste), pas une lecture de la base.
+
+### Tests — écart constaté, consigné sans lissage
+
+- **Mesuré local** sur `ec94748` (worktree, glob CI
+  `tests/*.test.mjs` `services/*.test.mjs` `services/site-runner/*.test.mjs`, TMPDIR inscriptible)
+  → **992 exécutés, 991 passants, 0 échoué, 1 ignoré** (`tests/contrat-partage.test.mjs`, saut
+  conditionnel volontaire : ce dépôt n'est pas un site client). `npm run test:supabase-backup` →
+  **5/5**. `tests/*.test.mjs` seul → 953 (952 passants, 1 sauté).
+- Le chiffre annoncé le matin — « **978 exécutés, 977 pass, 0 fail, 1 skip** » — est donc
+  **périmé au HEAD courant** : écart de +15 exécutés. L'attribution par suite n'a pas été démontrée
+  (approximation cohérent avec les tests fusionnés dans la journée : `tests/admin-notifications.test.mjs`
+  +11 lignes via #160 ; `tests/depot-analyse.test.mjs` +210 lignes via #162 ; #159 réaligne
+  `tests/admin-login-security.test.mjs`) — l'écart exact est **À CONFIRMER**.
+  `docs/SEMAINE-LANCEMENT-2026-11.md` consigne par ailleurs « 977 exécutés / 976 pass » (relevé du
+  matin, après #151–#157) ; les trois chiffres coexistent — **à re-mesurer après chaque merge**.
+- **À CONFIRMER** : la mention « 515 pass inthey keyritz » portée par la consigne du jour n'a
+  **aucune correspondance décodable** dans le dépôt (ni suite, ni fichier, ni nombre :
+  `tests/*.test.mjs` = 952 passants ; `services/site-runner` = 31 ; `services` racine = 8 ;
+  FasoMode = 269 ; total 992/991). Si elle visait une autre suite, elle reste à localiser — **elle
+  n'est reprise nulle part dans ce document tant qu'elle n'est pas vérifiée**.
+- Avec un `/tmp` natif (tmpfs plein, EDQUOT), 4 suites échouaient à l'écriture de fichiers
+  temporaires (`admin-comptes-et-dossiers-locaux.test.mjs` ×3, `supabase-migration-backup.test.mjs`
+  ×1) ; re-jouées avec TMPDIR inscriptible : **toutes passent**. Écart d'environnement, pas de code.
+
+### PRs fusionnées — couverture #125→#163
+
+Toutes les PR numérotées **#125 à #163 sont fusionnées** (vérifié par l'API GitHub le 2026-11-18).
+#125 « Revert: retour au design d'avant le PR #124 » (2026-11-17T15:24:54Z) est le point d'origine ;
+fusions le **2026-11-18** (dans l'ordre) :
+
+| # | Titre (abrégé) | Fusée |
+| - | -------------- | ----- |
+| #146 | alertes nouveau client / nouvelle commande dans la cloche | 11-18T07:33Z |
+| #147 | chore(hooks) : supprimer les hooks morts (55 fichiers) | 11-18T07:33Z |
+| #148 | style(prettier) : reformatting non-sources (35 fichiers) | 11-18T07:41Z |
+| #149 | fix(securite) : réinitialisation distante du code refusée si compte non bloqué | 11-18T07:58Z |
+| #150 | docs(enterprise) : CONTRIBUTING, SECURITY, ARCHITECTURE, ADR, index | 11-18T08:31Z |
+| #151 | feat(console) : Assistant personnel côté API (propriétaire seulement) | 11-18T08:35Z |
+| #152 | feat(console) : Assistant personnel dans l'onglet Synthèse (owner-only) | 11-18T08:36Z |
+| #153 | fix(securite) : parcours code personnel en 3 phases (actuel → nouveau → confirmation) | 11-18T08:36Z |
+| #154 | fix(console) : panneau notifications — portail, ancrage, hiérarchie lisible | 11-18T08:36Z |
+| #155 | style(thème) : Pharaonique nuit du Nil — repeinte complète de la console | 11-18T08:43Z |
+| #156 | feat(session) : inactivité 30→60 min + bandeau « Rester connecté » avec décompte | 11-18T08:43Z |
+| #157 | chore(herald) : correctifs mécaniques du rapport d'audit | 11-18T08:43Z |
+| #158 | docs(lancement) : précision 2026-11-18 — sécurité GitHub, tests 977, livraisons | 11-18T08:51Z |
+| #159 | style(theme) : une seule source pour les jetons — nuit du Nil synchronisée | 11-18T09:04Z |
+| #160 | fix(console) : la cloche signale les demandes de prestation de l'agence | 11-18T09:11Z |
+| #161 | feat(console) : Conversation avec l'agence — fenêtre centrée | 11-18T09:35Z |
+| #162 | feat(admin) : analyseur de dépôt GitHub (seed admin, projet Vercel, contrôles) | 11-18T10:01Z |
+| #163 | feat(console) : Facturation — espaces et abonnements sans recherche | 11-18T10:05Z |
+
+**#164** « feat(console) : wizard client dépôt — Client → Dépôt → Analyse → Accès → Forfait » est
+**OUVERTE, non fusionnée** (auteur `philiusdev`) — le wizard complète l'analyseur de #162 mais ne
+doit pas être comptabilisé comme livré.
+
+### Livraisons du jour (chaque ligne cite sa vérification dans le dépôt à `ec94748`)
+
+- **Notifications cloche — demandes de prestation de l'agence** (PR **#160**, 09:11) :
+  `app/api/admin/notifications/route.ts` (+34) alerte désormais sur les nouvelles demandes de
+  prestation de l'agence (onglet « Mon agence ») ; `tests/admin-notifications.test.mjs` (+11 lignes).
+- **Conversation avec l'agence — fenêtre centrée** (PR **#161**, 09:35) :
+  `components/admin-agency-messages.tsx` + `components/ui/drawer.tsx` (`presentation="centre"`,
+  largeur **860 px**, mobile plein écran) + jetons (`components/ui/tokens.css`).
+- **Analyseur de dépôt GitHub** (PR **#162**, 10:01, mergée) :
+  `app/api/admin/development/providers/github/analyser/route.ts` (+445), `lib/depot-analyse.ts`
+  (+310 — branche, seed emails admin, lien Vercel, contrôles au peigne fin), tests
+  `tests/depot-analyse.test.mjs` (+210). **Wizard** (#164) : **non livré** (ouverte).
+- **Facturation — espaces/forfaits en liste toujours visible** (PR **#163**, 10:05, HEAD de
+  `master`) : `components/admin/panneau-facturation.tsx` — site, forfait, statut, prix, échéance,
+  sans recherche préalable (c0082b0).
+- **Thème pharaonique « nuit du Nil / papyrus »** (PRs **#155** 08:43 + **#159** 09:04) : repeinte
+  complète de la console ; source unique des jetons (`app/globals.css`, `app/cockpit-design.css`,
+  `app/design-system/jetons.ts` — la surcouche des jetons supprimée, −282 lignes sur #159),
+  tests réalignés (`tests/admin-login-security.test.mjs`).
+- **Session — inactivité 30→60 min + bandeau** (PR **#156**, 08:43) : `lib/duree-inactivite.ts`,
+  `lib/admin-session-idle.ts` (60 min), `components/admin/bandeau-expiration.tsx` (+ module CSS) —
+  bandeau « Rester connecté » avec décompte (le « 15 s » visible en haut à droite est ce compte à
+  rebours, pas un bug).
+- **Assistant personnel owner** (PRs **#151** + **#152**, 08:35–08:36) : 
+  `app/api/admin/assistant-personnel/route.ts` — présence du jour, leads, tickets
+  ouverts/critiques, comptes en échec (emails masqués), dernières actions du journal, mémo privé
+  local ; **owner-only** via `dashboard.view` et comparaison à `ADMIN_PROPRIETAIRE_EMAIL` ; **tout
+  non-propriétaire reçoit un 404 indiscernable** d'une route inexistante ; onglet « Synthèse »
+  (owner-only). Corrige l'affirmation « non retrouvé dans le dépôt » de
+  `docs/SEMAINE-LANCEMENT-2026-11.md` §6 (corrigée également là-bas, 2026-11-18).
+- **GitHub Security — partiellement activé** (vérifié par l'API le 2026-11-18 ~11:07) :
+  `security_and_analysis` → `dependabot_security_updates: enabled`, `secret_scanning: enabled`,
+  `secret_scanning_push_protection: enabled`, `secret_scanning_non_provider_patterns: disabled`,
+  `secret_scanning_validity_checks: disabled`. Alertes ouvertes :
+  **0 Dependabot** (`/dependabot/alerts?state=open` → 0), **0 secret scanning** (`idem`), **code
+  scanning : « no analysis found » (HTTP 404 — aucun workflow CodeQL)**. Dependabot alerts +
+  correctifs automatisés actifs ; le `npm audit --omit=dev` (gate CI, #129) remonte 0 vulnérabilité.
+  **Non-provider patterns / validity checks / CodeQL non activables via l'API sur ce compte**
+  (tentative de l'opérateur, 2026-11-18 — constat conservé tel quel ; **À CONFIRMER** si l'offre
+  GitHub évolue). Le dépôt est **public** — voir la correction correspondante dans
+  « Phase État réel fin novembre 2026 » (§ CE QUI DÉPEND DU PLAN) : la 403 décrite (« dépôt
+  privé ») n'est plus constatée ; `master` répond **404 « Branch not protected »** et rulesets = `[]`.
+
+### Production clients — 2026-11-18
+
+- **Royal Shop / friperie-app** (dépôt `philiusdev/friperie-app`, master `2a23a32`) : PR **#12**
+  « feat(admin): badge « demandes non lues » + conversation en overlay centré » mergée
+  **2026-11-18T10:07:04Z** — bandeau « N demandes non lues → Mon agence » + conversation en overlay
+  centré plein écran (portail, Échap, backdrop, focus). **Déployé** : `friperie-app.vercel.app` →
+  HTTP **200** (~11:06 UTC) ; `/api/health` → 200, `status: "degraded"` (`intercityShipping`
+  manquant — attendu, cf. Risques §5). Arbre local propre.
+- **Vitrine MindGraphixSolution** (dépôt `philiusdev/site-vitrine-mindgraphixsolution`, master
+  `90af2eebaf00a6dda034fb78296cfb48d26abda7`) : PR **#4** « feat(agency+espace) : conversation en
+  overlay centré + « Contacter l'agence » dans l'espace-client » mergée
+  **2026-11-18T10:09:57Z** — entrée « Contacter l'agence » dans le chrome de l'espace-client +
+  section « Besoin d'aide ? Écrivez-nous » toujours visible, conversation plein écran centré, et
+  **next 16.4.3 → 16.4.6** (commit `b3643076`, « corrige SecurityFatalError » ; cf. le corps de la
+  PR qui recommandait précisément cette mise à jour). **Déployé** : `mindgraphix.vercel.app` →
+  HTTP **200** (~11:05 UTC ; alias legacy `mindgraphixsolution.vercel.app` et
+  `site-vitrine-mindgraphixsolution.vercel.app` également 200).
+  - **À CONFIRMER** : la consigne cite un « vitelli-app » — **aucune correspondance** trouvée
+    (ni les dépôts de `philiusdev` sur GitHub, ni les clones locaux de ce poste, ni un hôte
+    `*vitelli*` curlable). La description fournie correspond intégralement à la vitrine ci-dessus
+    (PR #4) : nom à confirmer par l'opérateur avant publication publique de ce document.
+- **FasoMode** (dépôt `philiusdev/FasoMode`, master `80a6062`) : **aucun changement fonctionnel
+  envoyé**. Arbre local propre. `npx tsc --noEmit` **propre** ; `npx vitest run` → **269 tests
+  passés** (44 fichiers, ~13 s), 2026-11-18 ~11:05 UTC.
+
+### Affirmations périmées corrigées dans ce document (2026-11-18)
+
+- « Sauvegarde de production toujours en échec … procédure de restauration jamais rejouée » →
+  annotée **DÉPASSÉE** en tête (la même journée consigne la réparation #115/#116, le snapshot
+  `43959616615` et la restauration testée ; voir « État du 2026-11-16 soir » ci-dessus).
+- « CE QUI DÉPEND DU PLAN (GitHub, dépôt privé) » (§ Phase État réel fin novembre 2026) →
+  annoté **PÉRIMÉ** : dépôt **public** ; API `branches/master/protection` = **404 « Branch not
+  protected »** (plus de 403) ; rulesets = `[]` ; secret scanning **activé** (plus de 404) ;
+  0 alerte ouverte ; CodeQL absent. Voir la section GitHub Security ci-dessus.
+- « Assistant personnel owner … Non retrouvé dans le dépôt — À CONFIRMER »
+  (`docs/SEMAINE-LANCEMENT-2026-11.md` §6) → **Livré (#151/#152)**, owner-only, 404 non-owner
+  (voir Livraisons ci-dessus ; corrigé aussi dans ce fichier).
+- Chiffres de tests 977/976 (document mémoire) → **992/991 mesurés au HEAD** `ec94748` (voir Tests).
+- **Non touchées volontairement** : les lignes explicitement datées au 2026-11-16 (121 migrations au
+  commit `76664ae`, « 930 pass / 0 fail / 1 skip », sonde du 22 octobre) — elles restent exactes
+  pour la date qu'elles portent ; le relevé courant est ci-dessus.
+
 > **État du 2026-11-16, profondeur production — ajout flux direct.**
 > **Ajout sauvegarde — 2026-11-16 soir (workflow réparé + restauration testée).**
 >
@@ -56,7 +227,11 @@
 >   (#103)**, **E2E/charge (#98)**.
 >
 > **Rest restent :** sauvegarde de production toujours en échec (runner : port 5432
-> injoignable) et procédure de restauration jamais rejouée ;
+> injoignable) et procédure de restauration jamais rejouée → **DÉPASSÉ le 2026-11-16 soir**
+> (PRs #115/#116 : pooler IPv4 comme les migrations + `SUPABASE_ACCESS_TOKEN` au `supabase link`) ;
+> voir l'encart « 2026-11-16 soir » en tête de ce document : premier snapshot `43959616615`,
+> restauration complète testée (508 tables / 12 schémas, compteurs identiques). Le reste de la
+> liste était encore d'actualité au 2026-11-18 ;
 > Wave/Orange Money (flux non choisis, aucun canal actif) ;
 > PLAYWRIGHT_LOGIN_* absents (E2E authentifiés skip) ;
 > instrumentation Wave/OM dépendances TS7 (PR #89) écartée jusqu'au support
@@ -748,6 +923,13 @@ par l’équipe (production) ; « NON PROUVÉ » signifie : aucune preuve consig
 GitHub du dépôt privé, pas du code. Ce qui n’est pas listé ici n’est pas pour
 autant vérifié.
 
+> **Correction du 2026-11-18** — la limitation « offre GitHub du dépôt privé » n’est **plus
+> constatée** : le dépôt est **public** (vérifié par l’API `repos/philiusdev/plateforme-mindgraphixsolution`
+> le 2026-11-18 ~11:07, `visibility: "public"`). Les deux lignes ci-dessous sont donc **périmées** ;
+> voir l’« Ajout du 2026-11-18 » en tête de ce document (GitHub Security : Dependabot + secret
+> scanning + push protection activés, 0 alerte ouverte, CodeQL absent) et la correction portant
+> sur la protection de `master` sous le tableau.
+
 ### PROUVÉ
 
 | Élément                                                                                                                                                       | Statut                                                                                                                                                                                                                                                | Ce que l’utilisateur doit faire                                                                  |
@@ -770,6 +952,14 @@ autant vérifié.
 | 2FA enroll/test réel sur compte fort (propriétaire)             | NON PROUVÉ — tests unitaires verts (`tests/admin-totp.test.mjs`), mais aucun enrôlement réel avec application TOTP attesté pour le compte du propriétaire                                                                                                                                                                                                                                                                                                                                        | S’enrôler depuis la console, vérifier un code à 6 chiffres, constater le badge « 2FA activée », consigner la date ici ; tester ensuite la désactivation/récupération avec un second administrateur                                                                        |
 
 ### CE QUI DÉPEND DU PLAN (GitHub, dépôt privé)
+
+> **Périmé au 2026-11-18** — le dépôt est public. L’API `branches/master/protection` répond
+> **404 « Branch not protected »** (plus de 403 ; rulesets = `[]`) ; le secret scanning est
+> **activé** (plus de 404) avec push protection, **0 alerte ouverte** Dependabot comme secret
+> scanning (`?state=open`) ; le code scanning n’a aucune analyse (« no analysis found », aucun
+> workflow CodeQL) ; `secret_scanning_non_provider_patterns` et `secret_scanning_validity_checks`
+> restent `disabled`. Aucune ligne de ce tableau n’est reprise comme valide aujourd’hui ; le
+> renvoi conservé est historique. Voir aussi l’« Ajout du 2026-11-18 » en tête de document.
 
 | Élément                                                                                                                                                                                                                          | Statut                              | Ce que l’utilisateur doit faire                                                                                                                                                                                   |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
