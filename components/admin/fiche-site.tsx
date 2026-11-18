@@ -714,23 +714,33 @@ export function FicheSite({
             <section className={styles.panneau} aria-labelledby="fiche-technique">
               <h3 id="fiche-technique">Connexion technique</h3>
               <p>Les secrets et identifiants ne sont jamais affichés dans cette fiche.</p>
-              {roleAutorisePermission(role, "secrets.manage") && site && (
-                <button
-                  className={styles.action}
-                  type="button"
-                  onClick={() => confirmer({
-                    titre: `Renouveler les identifiants de « ${site.name} » ?`,
-                    description: `Les identifiants techniques de « ${site.name} » seront remplacés et les anciennes clés révoquées immédiatement. Vous devrez mettre à jour ce site avec les nouveaux identifiants affichés une seule fois.`,
-                    libelleConfirmer: "Révoquer et renouveler les identifiants",
-                    ton: "rouge",
-                    action: async () => {
-                      const succes = await onRenouvelerCles(site);
-                      if (succes) onClose();
-                    },
-                  })}>
-                  Renouveler les identifiants
-                </button>
-              )}
+              {/** Deux appels, un libelle juste : on cree lorsqu'il n'existe
+                   rien, on renouvelle sinon. Le mecanisme est le meme la ou ce
+                   bouton existe deja pour le renouvellement. */}
+              {roleAutorisePermission(role, "secrets.manage") && site && (() => {
+                const aIdentifiants = Boolean(donnees?.credentials?.length);
+                return (
+                  <button
+                    className={styles.action}
+                    type="button"
+                    onClick={() => confirmer({
+                      titre: aIdentifiants
+                        ? `Renouveler les identifiants de « ${site.name} » ?`
+                        : `Créer les identifiants de « ${site.name} » ?`,
+                      description: aIdentifiants
+                        ? `Les identifiants techniques de « ${site.name} » seront remplacés et les anciennes clés révoquées immédiatement. Vous devrez mettre à jour ce site avec les nouveaux identifiants affichés une seule fois.`
+                        : `« ${site.name} » n'a pour l'instant aucune clé de connexion à la plateforme. Une paire clé / secret sera créée et affichée une seule fois ; le site pourra alors s’identifier.`,
+                      libelleConfirmer: aIdentifiants ? "Révoquer et renouveler les identifiants" : "Créer les identifiants",
+                      ton: aIdentifiants ? "rouge" : "vert",
+                      action: async () => {
+                        const succes = await onRenouvelerCles(site);
+                        if (succes) onClose();
+                      },
+                    })}>
+                    {aIdentifiants ? "Renouveler les identifiants" : "Créer les identifiants"}
+                  </button>
+                );
+              })()}
               {donnees?.credentials?.length ? (
                 <ul className={styles.liste}>
                   {donnees.credentials.map((credential, index) => (
@@ -741,7 +751,7 @@ export function FicheSite({
                     </li>
                   ))}
                 </ul>
-              ) : <EtatVide titre="Aucun identifiant technique enregistré." />}
+              ) : <EtatVide titre="Aucune clé de connexion enregistrée. Le bouton ci-dessus en crée une." />}
 
             </section>
           )
