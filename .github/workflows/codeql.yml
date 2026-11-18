@@ -9,8 +9,12 @@ on:
     - cron: '23 9 * * 1'
 
 permissions:
+  # actions: read : l'etape d'empreintes du sarif appelle l'API workflow-runs
+  # (get-a-workflow-run) ; sans cette permission, l'analyse sort en rouge avec
+  # "Resource not accessible by integration" alors que le scan lui-meme passe.
   security-events: write
   contents: read
+  actions: read
 
 jobs:
   analyze:
