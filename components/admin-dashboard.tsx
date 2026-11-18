@@ -2186,14 +2186,6 @@ export function AdminDashboard() {
                   : `Suivi d’échéance retiré pour « ${site.name} ».`,
               )
             }
-            onTypeSite={(site, site_type) =>
-              ecrireSimple(
-                "PATCH",
-                { kind: "site", id: site.id, site_type },
-                sectionsDe({ kind: "site" }),
-                `Type de « ${site.name} » modifié.`,
-              )
-            }
             onRenouvelerCles={renouvelerCles}
             onCreerProjet={creerProjet}
             onChangerArchive={changerArchiveSite}
@@ -2386,29 +2378,6 @@ export function AdminDashboard() {
             erreurLecture={erreurAnnonces}
             onReessayer={() => void lire(["announcements"])}
             peutGerer={roleAutorisePermission(dashboard.admin_role, "announcements.manage")}
-            onPublier={async (brouillon: BrouillonAnnonce) =>
-              ecrireSimple(
-                "POST",
-                {
-                  kind: "announcement",
-                  title: brouillon.titre,
-                  body: brouillon.corps,
-                  severity: brouillon.importance,
-                  target_site_ids: brouillon.target_site_ids,
-                  ends_at: null,
-                },
-                sectionsDe({ kind: "announcement" }),
-                `Annonce « ${brouillon.titre} » publiée.`,
-              )
-            }
-            onSupprimer={(annonce) =>
-              ecrireSimple(
-                "DELETE",
-                { kind: "announcement", id: annonce.id },
-                sectionsDe({ kind: "announcement" }),
-                `Annonce « ${annonce.title} » supprimée.`,
-              )
-            }
             confirmer={demander}
           />
         </PanneauOnglet>
