@@ -72,6 +72,7 @@ export async function GET(request: NextRequest, contexte: Contexte) {
 
   const messages = (data ?? []) as LigneMessage[];
   const idsNonLus = messages.filter((message) => message.auteur === "client" && !message.lu).map((message) => message.id);
+  const idsNonLusEnsemble = new Set(idsNonLus);
   if (idsNonLus.length > 0) {
     const { error: erreurLecture } = await acces.agent.supabase
       .from("agency_request_messages")
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest, contexte: Contexte) {
       return NextResponse.json({ error: "Les messages ont été lus, mais leur statut de lecture n’a pas pu être enregistré." }, { status: 503 });
     }
     for (const message of messages) {
-      if (idsNonLus.includes(message.id)) message.lu = true;
+      if (idsNonLusEnsemble.has(message.id)) message.lu = true;
     }
   }
 
