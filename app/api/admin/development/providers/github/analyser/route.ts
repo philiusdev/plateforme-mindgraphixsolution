@@ -8,6 +8,7 @@ import {
   trouverProjetVercelPeigne,
 } from "@/lib/depot-analyse";
 import { jetonCompte } from "@/lib/comptes-fournisseurs";
+import { getAdminClient } from "@/lib/supabase-admin";
 import { verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
@@ -202,7 +203,7 @@ type ProjetVercelLie = {
 type ResultatVercel =
   | { statut: "lie"; projet: ProjetVercelLie }
   | { statut: "absent"; scannes: number }
-  | { statut: "non_verifie"; raison: string };
+  | { statut: "non_verifie"; raison: string; accesRefuse?: boolean };
 
 /** URL publique du projet Vercel : alias de production si connu, sinon null. */
 function urlProjetVercel(projet: Record<string, unknown>): string | null {
@@ -247,10 +248,11 @@ async function chercherProjetVercel(
     }
     if (!response.ok) {
       await response.body?.cancel();
-      const message = response.status === 401 || response.status === 403
+      const accesRefuse = response.status === 401 || response.status === 403 || response.status === 404;
+      const message = accesRefuse
         ? "Vercel refuse le jeton configuré. La liaison du projet n’a pas pu être vérifiée."
         : `Vercel a répondu HTTP ${response.status}. La liaison du projet n’a pas pu être vérifiée.`;
-      return { statut: "non_verifie", raison: message };
+      return { statut: "non_verifie", raison: message, accesRefuse };
     }
     const payload = await lireJsonLimite(response, LIMITE_REPONSE);
     const bruts = payload && typeof payload === "object"
@@ -290,6 +292,35 @@ async function chercherProjetVercel(
     };
   }
   return { statut: "absent", scannes: projets.length };
+}
+
+type JetonVercelPersonnel = { token: string } | { raison: string };
+
+/**
+ * Repli quand le jeton plateforme ne donne pas accès (401/403/404) ou est
+ * absent : le jeton personnel Vercel de l’appelant, c’est-à-dire le compte
+ * connecté avec le même email, résolu via le même helper que les autres
+ * jetons personnels (`jetonCompte`). `raison` est précise quand aucun jeton
+ * personnel n’est configurable (compte absent, illisible ou déchiffrable).
+ */
+async function jetonVercelPersonnel(email: string): Promise<JetonVercelPersonnel> {
+  let personnelId: string | null = null;
+  try {
+    const { data, error } = await getAdminClient()
+      .from("admin_provider_accounts")
+      .select("id")
+      .eq("admin_email", email)
+      .eq("provider", "vercel")
+      .maybeSingle();
+    if (error) return { raison: "les comptes fournisseurs des administrateurs sont illisibles" };
+    personnelId = typeof data?.id === "string" ? data.id : null;
+  } catch {
+    return { raison: "les comptes fournisseurs des administrateurs sont illisibles" };
+  }
+  if (!personnelId) return { raison: "aucun jeton personnel Vercel configuré" };
+  const jeton = await jetonCompte(personnelId, email, "vercel");
+  if ("erreur" in jeton) return { raison: `jeton personnel Vercel inutilisable : ${jeton.erreur}` };
+  return { token: jeton.token };
 }
 
 export async function GET(request: Request) {
@@ -392,36 +423,62 @@ export async function GET(request: Request) {
   }
   const emails = Array.from(emailsVus).slice(0, MAX_EMAILS);
 
-  const vercelToken = process.env.MGS_VERCEL_TOKEN?.trim();
+  // Le jeton de la plateforme (MGS_VERCEL_TOKEN) est toujours essayé en
+  // premier. S’il est absent ou refusé par Vercel (401/403/404), on retombe
+  // sur le jeton personnel Vercel de l’appelant (même email), via jetonCompte.
+  const jetonPlateforme = process.env.MGS_VERCEL_TOKEN?.trim();
+  let resultat: ResultatVercel | null = null;
+  const echecs: string[] = [];
+  if (jetonPlateforme) {
+    const essai = await chercherProjetVercel(fullName, jetonPlateforme);
+    if (essai.statut === "non_verifie" && essai.accesRefuse) {
+      echecs.push("MGS_VERCEL_TOKEN: accès refusé");
+    } else {
+      resultat = essai;
+    }
+  } else {
+    echecs.push("MGS_VERCEL_TOKEN est absent côté serveur");
+  }
+  if (resultat === null) {
+    const personnel = await jetonVercelPersonnel(authorization.email);
+    if ("token" in personnel) {
+      const essai = await chercherProjetVercel(fullName, personnel.token);
+      if (essai.statut === "non_verifie") {
+        echecs.push(`le jeton personnel Vercel échoue aussi : ${essai.raison}`);
+      } else {
+        resultat = essai;
+      }
+    } else {
+      echecs.push(personnel.raison);
+    }
+  }
+
   let vercel: {
     statut: "lie" | "absent" | "non_verifie";
     projet: { id: string; nom: string; url: string | null } | null;
     raison: string | null;
   };
-  if (!vercelToken) {
+  if (resultat === null) {
     vercel = {
       statut: "non_verifie",
       projet: null,
-      raison: "Le jeton Vercel (MGS_VERCEL_TOKEN) n’est pas configuré côté serveur.",
+      raison: `${echecs.join(" ; ")}.`,
+    };
+  } else if (resultat.statut === "lie") {
+    vercel = {
+      statut: "lie",
+      projet: { id: resultat.projet.id, nom: resultat.projet.name, url: resultat.projet.url },
+      raison: null,
+    };
+    if (resultat.projet.url && urls.length < MAX_URLS) urls.push(resultat.projet.url);
+  } else if (resultat.statut === "absent") {
+    vercel = {
+      statut: "absent",
+      projet: null,
+      raison: `Aucun projet Vercel ne référence ${fullName} (${resultat.scannes} projet(s) scanné(s)).`,
     };
   } else {
-    const resultat = await chercherProjetVercel(fullName, vercelToken);
-    if (resultat.statut === "lie") {
-      vercel = {
-        statut: "lie",
-        projet: { id: resultat.projet.id, nom: resultat.projet.name, url: resultat.projet.url },
-        raison: null,
-      };
-      if (resultat.projet.url && urls.length < MAX_URLS) urls.push(resultat.projet.url);
-    } else if (resultat.statut === "absent") {
-      vercel = {
-        statut: "absent",
-        projet: null,
-        raison: `Aucun projet Vercel ne référence ${fullName} (${resultat.scannes} projet(s) scanné(s)).`,
-      };
-    } else {
-      vercel = { statut: "non_verifie", projet: null, raison: resultat.raison };
-    }
+    vercel = { statut: "non_verifie", projet: null, raison: resultat.raison };
   }
 
   const checks = construirePeigne({

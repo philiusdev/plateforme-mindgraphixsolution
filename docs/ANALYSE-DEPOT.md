@@ -149,21 +149,27 @@ qui en ont fourni (§3). Un dépôt sans semence exploitable renvoie `emails: []
   casse ignorée). `link.repoId` est **volontairement ignoré** (voir le test
   `trouverProjetVercelPeigne ignore link.repoId`, `tests/depot-analyse.test.mjs`) ;
   un projet lié « seulement par id » ne matche pas.
-- La liste vient de `GET https://api.vercel.com/v9/projects` (jeton
-  `MGS_VERCEL_TOKEN`), jusqu'à **5 pages de 100 projets** (`MAX_PAGES_VERCEL`,
-  `PAR_PAGE_VERCEL`).
+- La liste vient de `GET https://api.vercel.com/v9/projects`, jusqu'à **5 pages de 100
+  projets** (`MAX_PAGES_VERCEL`, `PAR_PAGE_VERCEL`). Le jeton `MGS_VERCEL_TOKEN` de la
+  plateforme est toujours essayé en premier ; s’il est absent ou refusé par Vercel
+  (401/403/404), la route retombe sur le jeton personnel Vercel de l’appelant (compte
+  connecté avec le même email), résolu via `jetonCompte`. Sans jeton utilisable,
+  `vercel.statut` vaut `non_verifie` avec une `raison` précise
+  (`MGS_VERCEL_TOKEN: accès refusé` et/ou `aucun jeton personnel Vercel configuré`).
 - Statuts : **`lie`** (trouvé ; `projet{id,nom,url}`, `url` = alias de production
   `targets.production.alias[0]` si connu, préfixée `https://` au besoin, sinon `null`) ;
   **`absent`** (liste lisible scannée jusqu'à 500 projets, aucun ne référence le dépôt —
-  `raison` affiche le nombre scanné) ; **`non_verifie`** (jeton absent, Vercel injoignable,
-  réponse non-OK ou liste illisible — `raison` explique). **Une panne n'affirme jamais
-  l'absence.**
+  `raison` affiche le nombre scanné) ; **`non_verifie`** (jeton absent ou refusé, la
+  plateforme comme le jeton personnel, Vercel injoignable, réponse non-OK ou liste
+  illisible — `raison` explique). **Une panne n'affirme jamais l'absence.**
 - **Équipe Vercel non couverte** : la route n'envoie aucun `teamId` (le `v9/projects`
   appelé ne voit que les projets du compte du jeton) ; aucune variable
   `MGS_VERCEL_TEAM_ID` n'est lue ici. Un projet hébergé sur une équipe ne sera donc pas
   détecté — c'est une limite assumée (§10), pas un bug d'affichage.
-- Le paramètre `compte_id` ne change **que** le jeton GitHub côté lecture du dépôt ;
-  la liaison Vercel passe toujours par `MGS_VERCEL_TOKEN` de la plateforme.
+- Le paramètre `compte_id` ne change **que** le jeton GitHub côté lecture du dépôt.
+  La liaison Vercel essaie d’abord `MGS_VERCEL_TOKEN`, puis retombe sur le jeton
+  personnel Vercel de l’appelant (même email, via `jetonCompte`) si le jeton
+  plateforme est absent ou refusé (401/403/404).
 
 ## 7. Erreurs et dégradation
 
@@ -250,7 +256,7 @@ total de l'analyse de contenu, la réponse 200 avec des checks dégradés est le
 | **503** `MGS_GITHUB_TOKEN` | Variable d'environnement absente côté serveur | Configurer la variable, redémarrer |
 | **503** « protection anti-abus » | Limiteur Supabase indisponible (RPC `consume_admin_provider_rate_limit` injoignable) | Vérifier Supabase ; ne pas contourner la garde |
 | Checks 5–6 en `ok: false` sur gros monorepo | Arbre tronqué (see §10) | Considérer le résultat partiel ; ne pas conclure « pas de README » |
-| `vercel.statut: "non_verifie"` en boucle | `MGS_VERCEL_TOKEN` absent/expiré, ou Vercel en panne | Vérifier la variable ; l'absence n'est jamais affirmée dans ce cas |
+| `vercel.statut: "non_verifie"` en boucle | `MGS_VERCEL_TOKEN` absent/refusé (401/403/404) et aucun jeton personnel Vercel utilisable | Lire la `raison` : elle distingue `MGS_VERCEL_TOKEN: accès refusé` de `aucun jeton personnel Vercel configuré` ; brancher le jeton personnel de l’appelant ou corriger la variable |
 
 ## 12. Exemple de réponse dégradée (HTTP 200)
 
