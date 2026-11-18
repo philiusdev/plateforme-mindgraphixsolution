@@ -606,11 +606,12 @@ jobs:
           # exige donc l'absence du message d'erreur que GoTrue renvoie quand
           # l'envoi echoue.
           EMAIL="verif-$(date +%s)@exemple.test"
+          MOT_DE_PASSE_SONDE="$(openssl rand -hex 24)"
           CODE=$(curl -sS -o "$RUNNER_TEMP/otp.json" -w '%{http_code}' \
             -X POST "https://$PROJECT_REF.supabase.co/auth/v1/signup" \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Content-Type: application/json" \
-            -d "{\"email\":\"$EMAIL\",\"password\":\"Verification123!x\"}")
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$MOT_DE_PASSE_SONDE\"}")
 
           if jq -e '.. | strings | select(test("sending confirmation email"; "i"))' \
                "$RUNNER_TEMP/otp.json" > /dev/null 2>&1; then
