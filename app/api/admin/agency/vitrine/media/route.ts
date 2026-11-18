@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -18,8 +17,9 @@ const FORMATS = {
 export async function POST(request: Request) {
   const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
-  const reauthentification = await exigerCodePersonnel(request, autorisation.email);
-  if (reauthentification) return reauthentification;
+  // Envoyer une image remplit le stockage sans publier quoi que ce soit :
+  // geste courant, un clic. La publication (vitrine/route.ts POST) et la
+  // restauration (vitrine/historique) sont les gestes qui engagent le public.
 
   let donnees: FormData;
   try {

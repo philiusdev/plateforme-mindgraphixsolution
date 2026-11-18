@@ -10,7 +10,7 @@ import {
 import { COLONNES_DEMANDE_AGENT } from "@/lib/agency-shared-contract";
 import { lireEvenements } from "@/lib/agency-service-couche";
 import { actionEngageUnMontant, premierMessage, schemaActions, schemaFiltres } from "@/lib/agency-validation";
-import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * File des demandes cote agence.
@@ -288,8 +288,8 @@ export async function PATCH(request: Request) {
 
   const corps = await request.json().catch(() => null);
   if (corps && typeof corps === "object" && (corps as Record<string, unknown>).action === "archiver") {
-    const confirmation = await exigerCodePersonnel(request, agent.email);
-    if (confirmation) return confirmation;
+    // Archiver des dossiers est un geste de moderation courant (comme le
+    // rangement des demandes et tickets) : un clic, sans code personnel.
     const archivage = schemaArchivage.safeParse(corps);
     if (!archivage.success) {
       return NextResponse.json(
@@ -350,15 +350,15 @@ export async function PATCH(request: Request) {
     );
   }
 
-  // Chiffrer, accepter un devis ou enregistrer un reglement engage un montant.
-  // L'archivage, qui sort par la branche precedente, n'y est pas soumis : il ne
-  // change ni le prix ni l'etat du dossier.
+  // Chiffrer, accepter un devis ou enregistrer un reglement engage un montant
+  // — c'est un encaissement, donc une mutation destructrice : elle garde le
+  // code personnel. Les autres transitions (avancement du dossier, refus,
+  // envoi…) sont des gestes courants de l'agence et agissent en un clic.
+  // L'archivage, qui sort par la branche precedente, n'y est pas soumis : il
+  // ne change ni le prix ni l'etat du dossier.
   if (actionEngageUnMontant(charge.action)) {
     const reauthentification = await exigerReauthentification(request, agent.email);
     if (reauthentification) return reauthentification;
-  } else {
-    const confirmation = await exigerCodePersonnel(request, agent.email);
-    if (confirmation) return confirmation;
   }
 
   const resultat = await appliquerActions(agent, charge, ids);

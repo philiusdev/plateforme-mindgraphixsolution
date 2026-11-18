@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 import {
@@ -349,9 +348,10 @@ export async function PATCH(request: Request) {
 export async function POST(request: Request) {
   const autorisation = await requirePlatformPermission(request, "agency.manage");
   if ("response" in autorisation) return autorisation.response;
-  const reauthentification = await exigerCodePersonnel(request, autorisation.email);
-  if (reauthentification) return reauthentification;
-
+  // Publier le contenu courant (assaini, fusionné) est un geste de
+  // moderation courant — comme une annonce non critique. Un clic, sans code
+  // personnel. Seule la restauration d'une version (qui ecrase la version
+  // publiee) reste confirmee : voir vitrine/historique.
   const analyse = await analyserCorps(request);
   if (!analyse.ok) return analyse.response;
   const contenuSaisi = analyse.content;

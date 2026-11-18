@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
@@ -745,9 +744,8 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const authorization = await requirePlatformPermission(request, "dashboard.view");
   if ("response" in authorization) return authorization.response;
-
-  const confirmation = await exigerCodePersonnel(request, authorization.email);
-  if (confirmation) return confirmation;
+  // Marquer lu ou ajuster les preferences de la cloche est un geste courant
+  // (comme renommer un site) : un clic, sans code personnel.
 
   const payload = modificationSchema.safeParse(await request.json().catch(() => null));
   if (!payload.success) {

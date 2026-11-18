@@ -9,7 +9,7 @@ import {
 } from "@/lib/agency-requests";
 import { lireEvenements } from "@/lib/agency-service-couche";
 import { actionEngageUnMontant, premierMessage, schemaActions } from "@/lib/agency-validation";
-import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 
 /**
  * Une demande, cote agence.
@@ -93,14 +93,12 @@ export async function PATCH(
     );
   }
 
-  // Meme regle que la route de collection : seules les actions qui engagent un
-  // montant demandent la confirmation recente.
+  // Meme regle que la route de collection : seules les actions qui engagent
+  // un montant (chiffre, encaissement) sont destructrices et demandent le
+  // code ; les autres transitions agissent en un clic.
   if (actionEngageUnMontant(charge.action)) {
     const reauthentification = await exigerReauthentification(request, agent.email);
     if (reauthentification) return reauthentification;
-  } else {
-    const confirmation = await exigerCodePersonnel(request, agent.email);
-    if (confirmation) return confirmation;
   }
 
   const resultat = await appliquerActions(agent, charge, [id]);
