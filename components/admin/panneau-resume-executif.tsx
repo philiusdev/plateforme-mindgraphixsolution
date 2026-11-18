@@ -28,6 +28,7 @@ export function PanneauResumeExecutif({ boutique: _boutique }: { boutique?: stri
   const [donnees, setDonnees] = useState<Reponse | null>(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [tentative, setTentative] = useState(0);
 
   useEffect(() => {
     const controleur = new AbortController();
@@ -53,7 +54,7 @@ export function PanneauResumeExecutif({ boutique: _boutique }: { boutique?: stri
     }
     void lire();
     return () => controleur.abort();
-  }, []);
+  }, [tentative]);
 
   if (chargement) {
     return (
@@ -69,7 +70,7 @@ export function PanneauResumeExecutif({ boutique: _boutique }: { boutique?: stri
       <EtatVide
         titre="La présence est indisponible."
         description={erreur}>
-        <button type="button" className="text-button" onClick={() => { setChargement(true); setErreur(null); }}>Réessayer</button>
+        <button type="button" className="text-button" onClick={() => { setChargement(true); setErreur(null); setTentative((t) => t + 1); }}>Réessayer</button>
       </EtatVide>
     );
   }
