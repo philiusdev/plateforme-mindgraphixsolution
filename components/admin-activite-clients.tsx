@@ -100,6 +100,14 @@ const OPTIONS_PERIODE = [
   { valeur: 90, libelle: "90 derniers jours (maximum)" },
 ] as const;
 
+const LIBELLES_PAIEMENT_PREUVE: Record<string, string> = {
+  none: "Aucun",
+  requested: "Demandé",
+  submitted: "Soumis",
+  approved: "Approuvé",
+  rejected: "Refusé",
+};
+
 const LIBELLES_STATUT_COMMANDE: Record<string, { libelle: string; ton: Ton }> = {
   awaiting_payment: { libelle: "En attente de paiement", ton: "orange" },
   pending_payment: { libelle: "En attente de paiement", ton: "orange" },
@@ -411,12 +419,12 @@ function texteDetail(ligne: Activite) {
     article ? `${article}${typeof quantite === "string" || typeof quantite === "number" ? ` × ${quantite}` : ""}` : null,
     typeof montant === "string" && montant && Number.isFinite(Number(montant)) ? `${Math.round(Number(montant)).toLocaleString("fr-FR")} FCFA` : null,
     typeof avant === "string" && avant && typeof apres === "string" && apres && avant !== apres
-      ? `${avant} → ${apres}`
-      : typeof apres === "string" && apres ? `Statut : ${apres}` : null,
+      ? `${LIBELLES_STATUT_COMMANDE[avant]?.libelle ?? avant} → ${LIBELLES_STATUT_COMMANDE[apres]?.libelle ?? apres}`
+      : typeof apres === "string" && apres ? `Statut : ${LIBELLES_STATUT_COMMANDE[apres]?.libelle ?? apres}` : null,
     typeof paiementAvant === "string" && paiementAvant
       && typeof paiementApres === "string" && paiementApres && paiementAvant !== paiementApres
-      ? `Paiement : ${paiementAvant} → ${paiementApres}`
-      : typeof paiementApres === "string" && paiementApres ? `Paiement : ${paiementApres}` : null,
+      ? `Paiement : ${LIBELLES_PAIEMENT_PREUVE[paiementAvant] ?? paiementAvant} → ${LIBELLES_PAIEMENT_PREUVE[paiementApres] ?? paiementApres}`
+      : typeof paiementApres === "string" && paiementApres ? `Paiement : ${LIBELLES_PAIEMENT_PREUVE[paiementApres] ?? paiementApres}` : null,
     typeof commande === "string" && commande ? `Commande ${commande}` : null,
   ].filter((partie): partie is string => partie !== null);
   return parties.length ? parties.join(" · ") : ligne.resource_id ? `Référence ${ligne.resource_id}` : "Détail non conservé";

@@ -217,6 +217,19 @@ function sectionsNonLues(
  * La recherche locale ne filtre que les lignes de la page courante.
  */
 
+const LIBELLE_ETAT_SUPPRESSION: Record<string, string> = {
+  en_attente: "en attente",
+  en_cours: "en cours",
+  termine: "terminée",
+  ignore: "ignorée",
+  echec: "échec",
+};
+
+/** Codes d'etat de l'etape en FR, sans changer les libelles serveur. */
+function libelleEtatSuppression(statut: string | null | undefined): string {
+  return (statut && LIBELLE_ETAT_SUPPRESSION[statut]) ?? statut ?? "";
+}
+
 export function AdminDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [charge, setCharge] = useState(true);
@@ -1388,7 +1401,7 @@ export function AdminDashboard() {
               "statut" in etape &&
               typeof etape.statut === "string",
             )
-            .map((etape) => `${etape.libelle} : ${etape.detail ?? etape.statut}`)
+            .map((etape) => `${etape.libelle} : ${etape.detail ?? libelleEtatSuppression(etape.statut)}`)
             .join(" · ")
         : "";
       ajouter(
