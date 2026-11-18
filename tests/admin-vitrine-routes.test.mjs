@@ -64,14 +64,18 @@ test("les operations d'ecriture exigent le role agency.manage ; la lecture agenc
   assert.match(extraireFonction(historique, "POST"), /requirePlatformPermission\(request, "agency\.manage"\)/);
 });
 
-test("la publication et la restauration exigent le code personnel", async () => {
+test("la restauration exige le code personnel ; la publication est un geste courant", async () => {
   const route = await lire("../app/api/admin/agency/vitrine/route.ts");
   const historique = await lire("../app/api/admin/agency/vitrine/historique/route.ts");
 
-  assert.match(extraireFonction(route, "POST"), /exigerCodePersonnel\(request, autorisation\.email\)/);
+  // Rupture assumee (objectif 2026-11 « agir sans confirmation, sauf
+  // destructif ») : publier le contenu assaini et fusionne est un geste de
+  // moderation courant — un clic, sans code. Seule la restauration d'une
+  // version (qui ecrase le contenu publie) garde le code.
+  assert.doesNotMatch(extraireFonction(route, "POST"), /exigerCodePersonnel|exigerReauthentification/);
   assert.match(extraireFonction(historique, "POST"), /exigerCodePersonnel\(request, autorisation\.email\)/);
   // L'enregistrement du brouillon et l'abandon ne declenchent pas le code :
-  // seul le clic qui expose au public le demande.
+  // aucun geste de l'editeur ne le demande plus.
   assert.doesNotMatch(extraireFonction(route, "PATCH"), /exigerCodePersonnel|exigerReauthentification/);
   assert.doesNotMatch(extraireFonction(route, "DELETE"), /exigerCodePersonnel|exigerReauthentification/);
 });
