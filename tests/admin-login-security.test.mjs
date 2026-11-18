@@ -61,25 +61,25 @@ test("la connexion utilise le lien magique puis le code personnel", async () => 
   assert.match(secondFacteur, /reponseSucces\(email\)/);
 });
 
-test("la console garde un accent orange et des jetons neutres accessibles", async () => {
+test("la console garde un accent or et des jetons neutres accessibles", async () => {
   const styles = await lire("../components/admin/reauthentification.module.css");
   assert.doesNotMatch(styles, /#ff9a42/i);
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
 
   const global = await lire("../app/globals.css");
-  assert.match(global, /--primary:\s*#a85f3e/i);
-  assert.match(global, /--primary-vif:\s*#945236/i);
-  assert.match(global, /--primary-texte:\s*#e3a181/i);
-  assert.match(global, /--primary:\s*#87482f/i);
-  assert.match(global, /--warning:\s*#d9a64e/i);
-  assert.match(global, /--fond:\s*#0b0c0e/i);
-  assert.match(global, /--halo-page:\s*transparent/i);
-  assert.match(global, /\[data-theme="light"\][\s\S]*?--halo-page:\s*transparent/i);
+  assert.match(global, /--primary:\s*#c9a24b/i);
+  assert.match(global, /--primary-vif:\s*#e0b95c/i);
+  assert.match(global, /--primary-texte:\s*#e6c87a/i);
+  assert.match(global, /--primary:\s*#8a6d33/i);
+  assert.match(global, /--warning:\s*#e0b95c/i);
+  assert.match(global, /--fond:\s*#0e1420/i);
+  assert.match(global, /--halo-page:\s*rgba\(201,\s*162,\s*75,\s*0\.1\)/i);
+  assert.match(global, /\[data-theme="light"\][\s\S]*?--halo-page:\s*rgba\(138,\s*109,\s*51,\s*0\.08\)/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
-  assert.match(cockpit, /--hud-cyan:\s*#a85f3e/i);
-  assert.match(cockpit, /--hud-cyan:\s*#87482f/i);
-  assert.match(cockpit, /--hud-violet:\s*#d9a64e/i);
+  assert.match(cockpit, /--hud-cyan:\s*#c9a24b/i);
+  assert.match(cockpit, /--hud-cyan:\s*#8a6d33/i);
+  assert.match(cockpit, /--hud-violet:\s*#e0b95c/i);
   assert.doesNotMatch(cockpit, /#c4b5fd|#6d28d9/i);
 
   const vitrine = await lire("../components/admin-vitrine.module.css");
@@ -94,7 +94,7 @@ test("la console garde un accent orange et des jetons neutres accessibles", asyn
   const editeur = await lire("../components/admin/editeur-code.module.css");
   assert.doesNotMatch(editeur, /--(?:primary|surface|ink):\s*#/i);
   assert.match(editeur, /background:\s*var\(--surface\)/);
-  assert.match(cockpit, /--hud-cyan:\s*#ff7900/i);
+  assert.match(cockpit, /--hud-cyan:\s*#c9a24b/i);
   assert.match(cockpit, /security-matrix-fall/);
 
   const cases = await lire("../components/admin/code-segmente.module.css");

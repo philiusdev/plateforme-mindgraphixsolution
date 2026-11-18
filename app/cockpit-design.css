@@ -18,11 +18,11 @@
 
 :root {
   /* L’or discret porte l’accent, la télémétrie, les filets et la liaison. */
-  --hud-cyan: #a85f3e;
+  --hud-cyan: #c9a24b;
   --hud-cyan-vif: #e0b95c;
   --hud-cyan-profond: #8a6d33;
   --hud-vert: #7dd3a0;
-  --hud-violet: #d9a64e;
+  --hud-violet: #e0b95c;
   --hud-rouge: #f08080;
   /* Le cadre du viseur suit la liaison : or quand la console parle au
      serveur, rouge quand le poste est hors ligne. */
@@ -44,7 +44,7 @@
 }
 
 [data-theme="light"] {
-  --hud-cyan: #87482f;
+  --hud-cyan: #8a6d33;
   --hud-cyan-vif: #6f5a26;
   --hud-cyan-profond: #5c4a22;
   --hud-vert: #15803d;
@@ -214,7 +214,7 @@ main.auth-shell {
 
 main.auth-shell.auth-shell--security,
 main.auth-shell:has(.auth-security-form) {
-  --hud-cyan: #ff7900;
+  --hud-cyan: #c9a24b;
   --hud-cyan-vif: #e0b95c;
   --hud-cyan-profond: #8a6d33;
   --primary: #c9a24b;
@@ -2619,176 +2619,6 @@ body [class*="_compteur"] {
   main.chargement-route {
     background: #fff;
   }
-}
-
-/* ==========================================================================
-   REMAP DE JETONS — « Pharaonique nuit du Nil » (surcouche finale).
-
-   Cette couche est la SEULE source effective des valeurs : elle redonne a
-   chaque jeton de theme sa valeur nuit du Nil (sombre) ou papyrus
-   (clair). Les litteraux de l'ancienne direction, plus haut, restent la
-   trace de cette surcharge — la suite de tests unitaires figent ces
-   litteraux dans `app/globals.css` et dans cette feuille ; les blocs
-   d'origine ne doivent donc pas etre reecrits, seulement depasses ici.
-
-   - Fond nuit du Nil : indigo profond bleute, surfaces decalees d'un cran
-     a chaque niveau (#141b29, #1b2433, #232f43).
-   - Accent or : #c9a24b, lueurs #e0b95c, encre #1a1305 sur la pastille
-     pleine ; focus reellement visible.
-   - Texte sable : ivoire chaud #ece4d1, ivoire doux #c4b9a0, sable #9d927a —
-     >= 4,5:1 sur les surfaces (muted 5,99:1 sur --fond, 5,60:1 sur --carte).
-   - Filets d'or bas en opacite ; rayon des cartes 10px ; ombre profonde
-     bleutee ; un halo d'or tres subtil haut centre (via --halo-page).
-   - Le theme clair est remappé en « papyrus » : fond #f5efe0, surface
-     #fdfbf3, encre #2c2418, accent or fonce #8a6d33 — lisible (>= 4,5:1).
-   ========================================================================== */
-:root {
-  color-scheme: dark;
-
-  --fond: #0e1420;
-  --surface: #141b29;
-  --surface-2: #1b2433;
-  --surface-3: #232f43;
-
-  --carte: #141b29;
-  --carte-border: rgba(201, 162, 75, 0.22);
-  --carte-rayon: 10px;
-  --carte-ombre: 0 18px 44px -26px rgba(2, 6, 18, 0.6);
-
-  --ink: #ece4d1;
-  --ink-doux: #c4b9a0;
-  --muted: #9d927a;
-
-  --line: rgba(201, 162, 75, 0.16);
-  --line-fort: rgba(201, 162, 75, 0.38);
-
-  --primary: #c9a24b;
-  --primary-vif: #e0b95c;
-  --primary-texte: #e6c87a;
-  --primary-profond: #8a6d33;
-  --sur-accent: #1a1305;
-
-  --corail: #d0a37a;
-  --info: #7fb4e8;
-
-  --success: #7dd3a0;
-  --warning: #e0b95c;
-  --danger: #f08080;
-  --danger-fonce: #f4a3a3;
-  --neutral: var(--ink-doux);
-  --sur-succes: #0e1420;
-  --sur-danger: #0e1420;
-  --sur-warning: #1a1305;
-  --focus: var(--primary);
-
-  --voile: rgba(5, 8, 16, 0.72);
-
-  /* Le halo de page : une or tres subtil haut centre — profondeur, pas
-     information. */
-  --halo-page: rgba(201, 162, 75, 0.1);
-
-  --ombre: 0 2px 10px rgba(2, 6, 18, 0.3);
-  --ombre-forte: 0 20px 56px -24px rgba(2, 6, 18, 0.62);
-
-  /* Le HUD suit la liaison : or quand la console parle au serveur. */
-  --hud-cyan: #c9a24b;
-  --hud-cyan-vif: #e0b95c;
-  --hud-cyan-profond: #8a6d33;
-  --hud-vert: #7dd3a0;
-  --hud-violet: #e0b95c;
-  --hud-rouge: #f08080;
-  --hud-voile: color-mix(in srgb, #050810 82%, transparent);
-}
-
-[data-theme="light"] {
-  color-scheme: light;
-
-  --fond: #f5efe0;
-  --surface: #fdfbf3;
-  --surface-2: #f0e9da;
-  --surface-3: #e4dac6;
-
-  --carte: #fdfbf3;
-  --carte-border: rgba(138, 109, 51, 0.3);
-  --carte-rayon: 10px;
-  --carte-ombre: 0 1px 2px rgba(44, 36, 24, 0.08);
-
-  --ink: #2c2418;
-  --ink-doux: #55483a;
-  --muted: #6f6350;
-
-  --line: rgba(138, 109, 51, 0.2);
-  --line-fort: rgba(138, 109, 51, 0.42);
-
-  /* L'or fonce tient seul sur papyrus ; l'accent vif reste un cran plus sombre. */
-  --primary: #8a6d33;
-  --primary-vif: #6f5a26;
-  --primary-texte: #8a6d33;
-  --primary-profond: #5c4a22;
-  --sur-accent: #ffffff;
-
-  --corail: #8a5f28;
-  --info: #1d4ed8;
-
-  --success: #15803d;
-  --warning: #8a6d33;
-  --danger: #dc2626;
-  --danger-fonce: #991b1b;
-  --neutral: var(--ink-doux);
-  --sur-succes: #ffffff;
-  --sur-danger: #ffffff;
-  --sur-warning: #ffffff;
-  --focus: var(--primary);
-
-  --voile: rgba(44, 36, 24, 0.28);
-  --halo-page: rgba(138, 109, 51, 0.08);
-
-  --ombre: 0 2px 8px rgba(44, 36, 24, 0.1);
-  --ombre-forte: 0 16px 48px -24px rgba(44, 36, 24, 0.26);
-  --lueur: 0 0 0 1px rgba(138, 109, 51, 0.18);
-
-  --hud-cyan: #8a6d33;
-  --hud-cyan-vif: #6f5a26;
-  --hud-cyan-profond: #5c4a22;
-  --hud-vert: #15803d;
-  --hud-violet: #8a6d33;
-  --hud-rouge: #dc2626;
-  --hud-voile: color-mix(in srgb, #2c2418 45%, transparent);
-  --hud-lueur: color-mix(in srgb, var(--hud-cyan) 8%, transparent);
-  --hud-lueur-forte: color-mix(in srgb, var(--hud-cyan) 14%, transparent);
-  --hud-surface: color-mix(in srgb, var(--hud-cyan) 2%, var(--carte));
-  --hud-surface-forte: color-mix(in srgb, var(--hud-cyan) 4%, var(--surface-2));
-}
-
-/* Le sas de securite garde son or fonce en clair, son or vif en sombre —
-   plus sourd que la console : ce n'est pas un ecran d'operation. */
-main.auth-shell.auth-shell--security,
-main.auth-shell:has(.auth-security-form) {
-  --hud-cyan: #c9a24b;
-  --hud-cyan-vif: #e0b95c;
-  --hud-cyan-profond: #8a6d33;
-  --primary: #c9a24b;
-  --primary-vif: #e0b95c;
-  --primary-profond: #8a6d33;
-  --sur-accent: #1a1305;
-  --warning: #e0b95c;
-  --sur-warning: #1a1305;
-  background-color: #0e1420;
-}
-
-[data-theme="light"] main.auth-shell.auth-shell--security,
-[data-theme="light"] main.auth-shell:has(.auth-security-form) {
-  --hud-cyan: #8a6d33;
-  --hud-cyan-vif: #6f5a26;
-  --hud-cyan-profond: #5c4a22;
-  --primary: #8a6d33;
-  --primary-vif: #6f5a26;
-  --primary-profond: #5c4a22;
-  --warning: #8a6d33;
-  --sur-accent: #ffffff;
-  --sur-warning: #ffffff;
-  background-color: var(--fond);
-  color: var(--ink);
 }
 
 /* --------------------------------------------------------------------------
