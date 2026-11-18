@@ -68,6 +68,7 @@ import {
   type OptionsSuppressionSite,
 } from "./admin/etats";
 import { lienOnglet } from "./admin/liens";
+import { CODE_PHRASE_SECURITE_INCORRECTE } from "@/lib/admin-step-up-partage";
 import { comportementDefilement } from "./admin/motion";
 import { useEnLigne } from "./admin/reseau";
 import { compteursOnglets, NavigationOnglets, PanneauOnglet, ongletsVisibles } from "./admin/navigation-onglets";
@@ -1619,8 +1620,11 @@ export function AdminDashboard() {
         },
         body: JSON.stringify({ phrase: changement.nouvellePhrase }),
       });
-      const resultat = await response.json().catch(() => null) as { error?: unknown } | null;
+      const resultat = await response.json().catch(() => null) as { error?: unknown; code?: unknown } | null;
       if (!response.ok) {
+        if (resultat?.code === CODE_PHRASE_SECURITE_INCORRECTE) {
+          throw new Error("Le code actuel est incorrect.");
+        }
         throw new Error(typeof resultat?.error === "string" ? resultat.error : "La phrase n’a pas pu être modifiée.");
       }
       ajouter("vert", "Votre code de sécurité a été modifié.");
