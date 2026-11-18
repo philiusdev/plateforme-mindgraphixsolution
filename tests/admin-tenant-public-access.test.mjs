@@ -86,9 +86,14 @@ test("les lots continuent après un échec et ne dépassent jamais la limite", a
 });
 
 test("la mutation exige le contrôle renforcé et l’accès Vercel vérifié", () => {
+  // Rupture assumee (objectif 2026-11 « agir sans confirmation, sauf
+  // destructif ») : le controle renforce ne se decide plus via
+  // `permission === "billing.manage" || payload.kind === "tenant"` mais via
+  // le diagnostic destructeur partage — un espace passe en "suspended" est
+  // destructeur (raison suspension_client), la reactivation ne l'est pas.
   assert.match(route, /export const maxDuration = 60/);
-  assert.match(route, /payload\.kind === "tenant";/);
-  assert.match(route, /actionCritique[\s\S]*payload\.kind === "tenant"/);
+  assert.match(route, /diagnostiquerActionDestructrice\(payload\)/);
+  assert.match(route, /actionCritique/);
   assert.match(route, /exigerReauthentification\(request, authorization\.email\)/);
   assert.match(route, /roleAutorisePermission\(authorization\.role, "vercel\.deploy"\)/);
   assert.match(route, /changerStatutTenantPublic\(supabase, id, statut\)/);

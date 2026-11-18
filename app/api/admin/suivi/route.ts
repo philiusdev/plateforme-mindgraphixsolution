@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import { journaliserAction } from "@/lib/admin-journal";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
@@ -54,9 +53,8 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const authorization = await requirePlatformPermission(request, "dossier_tracking.manage");
   if ("response" in authorization) return authorization.response;
-
-  const confirmation = await exigerCodePersonnel(request, authorization.email);
-  if (confirmation) return confirmation;
+  // Changer l'etat de suivi d'un dossier (« a faire », « en cours »…) est un
+  // geste de consultation courant : un clic, sans code personnel.
 
   const parsed = ecritureSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

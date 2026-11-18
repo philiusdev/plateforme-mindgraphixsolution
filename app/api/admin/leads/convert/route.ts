@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { journaliserAction } from "@/lib/admin-journal";
-import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient } from "@/lib/supabase-admin";
 
@@ -14,8 +13,9 @@ const schema = z.object({
 export async function POST(request: Request) {
   const authorization = await requirePlatformPermission(request, "agency.manage");
   if ("response" in authorization) return authorization.response;
-  const reauthentification = await exigerCodePersonnel(request, authorization.email);
-  if (reauthentification) return reauthentification;
+  // Transférer une demande vitrine à l'agence est un geste courant de
+  // traitement des demandes (famille « lead ») : un clic, sans code
+  // personnel. Le dossier créé reste visible dans la file agence.
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

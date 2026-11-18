@@ -3,7 +3,6 @@ import { z } from "zod";
 
 import { chargerDemandeAgent, exigerEspaceAdmin } from "@/lib/agency-requests";
 import { journaliserAccesDonnees } from "@/lib/admin-journal";
-import { exigerCodePersonnel } from "@/lib/admin-step-up-http";
 import type { PermissionAdministration } from "@/lib/permissions-administration";
 
 const UUID = z.string().uuid("Identifiant de demande invalide.");
@@ -96,8 +95,8 @@ export async function GET(request: NextRequest, contexte: Contexte) {
 export async function POST(request: NextRequest, contexte: Contexte) {
   const acces = await contexteAuthentifie(request, contexte, "agency.manage");
   if ("reponse" in acces) return acces.reponse;
-  const reauthentification = await exigerCodePersonnel(request, acces.agent.email);
-  if (reauthentification) return reauthentification;
+  // Envoyer un message au client est un geste courant de suivi : un clic,
+  // sans code personnel.
 
   const parsed = schemaMessage.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

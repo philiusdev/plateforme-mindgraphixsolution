@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
-import { exigerCodePersonnel, exigerReauthentification } from "@/lib/admin-step-up-http";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
+import { diagnostiquerActionDestructrice } from "@/lib/admin-mutation-destructive";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { getAdminClient, ConfigurationSupabaseManquante } from "@/lib/supabase-admin";
 import { situationFacturation } from "@/lib/billing/provider";
@@ -1568,13 +1569,18 @@ export async function PATCH(request: Request) {
 
   // `updateSchema` ne connait pas `site_admin` : la modification d'un
   // administrateur de site passe par les routes dediees sous `/sites/`.
-  const actionCritique =
-    permission === "billing.manage" ||
-    payload.kind === "offer" ||
-    payload.kind === "tenant";
+  //
+  // Le geste courant ne demande plus rien : seule une mutation destructrice,
+  // telle que la definit le diagnostic partage, exige le code personnel. Un
+  // site renomme, un ticket repriorite, une demande archivee, une offre
+  // modifiee, une reactivation d'abonnement se font en un clic ; suspendre
+  // un espace, couper l'acces des sites non abonnes, encaisser ou annuler
+  // une facture et retirer un administrateur, jamais.
+  const diagnostic = diagnostiquerActionDestructrice(payload);
+  const actionCritique = diagnostic.destructrice;
   const confirmation = actionCritique
     ? await exigerReauthentification(request, authorization.email)
-    : await exigerCodePersonnel(request, authorization.email);
+    : null;
   if (confirmation) return confirmation;
 
   const supabase = getAdminClient();
@@ -1780,6 +1786,12 @@ export async function PATCH(request: Request) {
   const actionEspace = (status: string) => (status === "suspended" ? "espace_suspendu" : "espace_reactive");
 
   // -- Facture : la lecture sert a l'audit ET au controle metier --------------
+  // NB (2026-11) : aucune route « /api/admin/billing/refunds » n'existe a ce
+  // jour — le remboursement, s'il est livre, portera un montant sortant et
+  // devra garder le code personnel, au meme titre que l'encaissement d'une
+  // facture (kind "billing_invoice", statut "paid" -> "encaissement_facture"
+  // dans lib/admin-mutation-destructive.ts). Qui demande confirmation ; a
+  // revoir quand la route de remboursement existera.
   if (payload.kind === "billing_invoice") {
     // Marquer payee et changer le statut en meme temps : une facture « paid »
     // sans date de reglement, ou une date sans le statut, sont tous deux faux.
@@ -2078,14 +2090,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Votre rôle ne permet pas cette création." }, { status: 403, headers: { "Cache-Control": "no-store, private" } });
   }
 
-  const actionCritique =
-    permission === "billing.manage" ||
-    payload.kind === "site_admin" ||
-    payload.kind === "offer" ||
-    (payload.kind === "announcement" && payload.severity === "critical");
+  // Meme regle qu'en `PATCH` : un bouton de la console agit en un clic,
+  // sauf si le diagnostic partage classe la mutation comme destructrice.
+  const diagnostic = diagnostiquerActionDestructrice(payload);
+  const actionCritique = diagnostic.destructrice;
   const confirmation = actionCritique
     ? await exigerReauthentification(request, authorization.email)
-    : await exigerCodePersonnel(request, authorization.email);
+    : null;
   if (confirmation) return confirmation;
 
   if (payload.kind === "site_admin") {
@@ -2487,7 +2498,15 @@ export async function DELETE(request: Request) {
   if (!permission || !roleAutorisePermission(authorization.role, permission)) {
     return NextResponse.json({ error: "Votre rôle ne permet pas cette suppression." }, { status: 403, headers: { "Cache-Control": "no-store, private" } });
   }
-  const reauthentification = await exigerReauthentification(request, authorization.email);
+  // Meme diagnostic qu'en `PATCH` et `POST` : seule la suppression
+  // destructrice (retrait d'un administrateur d'espace) demande le code.
+  // Les autres suppressions — annonce, offre, demande, ticket — sont des
+  // gestes de moderation courants et agissent en un clic. La suppression
+  // d'un site ou d'un espace reste, elle, toujours refusee ci-dessous.
+  const diagnostic = diagnostiquerActionDestructrice({ ...parsed.data, kind });
+  const reauthentification = diagnostic.destructrice
+    ? await exigerReauthentification(request, authorization.email)
+    : null;
   if (reauthentification) return reauthentification;
 
   if (kind === "site_admin") {

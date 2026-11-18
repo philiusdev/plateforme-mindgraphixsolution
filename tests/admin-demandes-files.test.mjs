@@ -193,10 +193,15 @@ test("les mutations des deux files exigent support.manage, jamais moins", () => 
   // la porte unique est `permissionMutation`, verifiee avant toute ecriture.
   assert.match(routeAdmin, /if \(kind === "lead" \|\| kind === "ticket"\) return "support\.manage";/);
   const patch = routeAdmin.slice(routeAdmin.indexOf("export async function PATCH"));
+  // Rupture assumee (objectif 2026-11) : une moderation courante n'exige
+  // plus le code personnel — seule une mutation destructrice (diagnostic
+  // partage) passe encore par la confirmation. La branche DELETE
+  // (retrait d'un administrateur) la garde, d'ou le match sur
+  // exigerReauthentification.
   assert.match(patch, /requirePlatformPermission\(request, "dashboard\.view"\)/);
   assert.match(patch, /permissionMutation\(payload\.kind\)/);
   assert.match(patch, /roleAutorisePermission\(authorization\.role, permission\)/);
-  assert.match(patch, /exigerCodePersonnel/);
+  assert.doesNotMatch(patch, /exigerCodePersonnel/);
   assert.match(patch, /exigerReauthentification/);
   const suppression = routeAdmin.slice(routeAdmin.indexOf("export async function DELETE"));
   assert.match(suppression, /requirePlatformPermission\(request, "dashboard\.view"\)/);
