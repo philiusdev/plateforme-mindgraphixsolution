@@ -8,7 +8,7 @@ import { compterAlertes, FILTRES_ALERTES, filtrerAlertes, type FiltreAlerte } fr
 import { lireCibleAlerte, type CibleAlerte } from "./cible-alerte";
 import { demanderPermissionNotification, emettreSon, notifierBureau } from "./son-alertes";
 import type { Tab } from "./contrat";
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import { Squelette, useToast } from "@/components/ui";
 import styles from "./centre-notifications.module.css";
 
@@ -398,6 +398,8 @@ export function CentreNotifications({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ preferences: preferencesBrouillon }),
       });
+      // Échap : le code n'a pas été saisi. Le brouillon reste tel quel, aucun message.
+      if (estAnnulationStepUp(response)) return;
       const payload = await response.json().catch(() => null) as
         | { error?: string; preferences?: unknown }
         | null;
@@ -431,6 +433,8 @@ export function CentreNotifications({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ keys }),
       });
+      // Échap : le code n'a pas été saisi. Les notifications restent telles quelles.
+      if (estAnnulationStepUp(response)) return;
       const payload = await response.json().catch(() => null) as { error?: string; read_at?: string | null } | null;
       if (!response.ok) throw new Error(payload?.error ?? "Les notifications n’ont pas pu être mises à jour.");
       const readAt = payload?.read_at ?? new Date().toISOString();

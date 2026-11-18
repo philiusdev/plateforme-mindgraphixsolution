@@ -38,7 +38,7 @@ export type AdaptateurSource = {
   lister(chemin: string): Promise<EntreeSource[]>;
   lire(chemin: string): Promise<FichierSource>;
   /** Absent : source en lecture seule pour ce role. */
-  ecrire?(chemin: string, contenu: string, version: string | null, message: string): Promise<{ version: string | null; info?: string }>;
+  ecrire?(chemin: string, contenu: string, version: string | null, message: string): Promise<{ version: string | null; info?: string } | null>;
 };
 
 const LANGAGES: Record<string, () => Extension> = {
@@ -150,6 +150,7 @@ export function EditeurSource({
     setInfo(null);
     try {
       const resultat = await adaptateur.ecrire(cheminOuvert, texte, fichier.version, message.trim());
+      if (!resultat) return; // Annulation silencieuse : le fichier reste tel quel, aucun message.
       setFichier({ contenu: texte, version: resultat.version });
       setInfo(resultat.info ?? "Enregistré.");
       if (parent(cheminOuvert) === dossier) void chargerDossier(dossier);

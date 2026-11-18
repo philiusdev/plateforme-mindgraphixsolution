@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Bouton, Squelette, EtatVide } from "@/components/ui";
-import { fetchAvecReauthentification } from "@/components/admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "@/components/admin/reauthentification";
 import { useToast } from "@/components/ui";
 import styles from "./panneau-site-paiements.module.css";
 
@@ -52,6 +52,8 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
       const reponse = await fetchAvecReauthentification(`/api/admin/sites/${siteId}/paiements`, {
         cache: "no-store",
       });
+      // Échap : aucun code saisi. L'état vide « Réessayer » apparaît, sans message.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null) as Config | { error?: string } | null;
       if (!reponse.ok || !corps || typeof corps !== "object" || !("config" in corps)) {
         throw new Error(corps && "error" in corps && typeof corps.error === "string" ? corps.error : "Les moyens de paiement sont indisponibles.");
@@ -98,6 +100,8 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
           methodes: methodes.map((m, index) => ({ ...m, ordre: index })),
         }),
       });
+      // Échap : aucun code saisi, rien n'est enregistré et rien n'est dit.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null) as { error?: string; config?: { methodes?: MethodeNorm[] } } | null;
       if (!reponse.ok) {
         throw new Error(corps?.error ?? "Les moyens de paiement n’ont pas pu être enregistrés.");
@@ -128,6 +132,8 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
           wallets: portefeuilles,
         }),
       });
+      // Échap : aucun code saisi, rien n'est enregistré et rien n'est dit.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null) as { error?: string; config?: { methodes?: MethodeNorm[]; secrets?: { moov?: string | null; wave?: string | null; orange?: string | null } } } | null;
       if (!reponse.ok) {
         throw new Error(corps?.error ?? "Les moyens de paiement n’ont pas pu être enregistrés.");
