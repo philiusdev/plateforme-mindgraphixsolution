@@ -10,8 +10,9 @@ import { getAdminClient } from "@/lib/supabase-admin";
  *
  * GET /api/v1/monitoring/metrics
  *
- * Retourne les métriques brutes au format texte Prometheus pour ingestion
- * par un serveur de monitoring externe.
+ * Retourne les metriques brutes au format texte Prometheus pour ingestion
+ * par un serveur de monitoring externe : le corps est le texte des familles
+ * de metriques, pas une enveloppe JSON autour de ce texte.
  */
 export async function GET(request: Request) {
   if (!autoriserCron(request)) {
@@ -24,13 +25,6 @@ export async function GET(request: Request) {
   if (error) {
     return NextResponse.json({ error: "Impossible de lire les métriques." }, { status: 500 });
   }
-
-  const totalRequetes = metriques.reduce((a, m) => a + (m.totalAppels ?? 0), 0);
-  const totalEchecs = metriques.reduce((a, m) => a + (m.totalEchecs ?? 0), 0);
-  const tauxErreur = totalRequetes > 0 ? Math.round((totalEchecs / totalRequetes) * 100 * 100) / 100 : 0;
-  const tempsReponseMoyen =
-    metriques.length > 0 ? Math.round(metriques.reduce((a, m) => a + (m.tempsMoyenMs ?? 0), 0) / metriques.length) : 0;
-  const connexionsActives = metriques.length;
 
   const lignes: string[] = [];
   lignes.push("# HELP mgs_connexion_total Nombre total d'appels par chemin.");
@@ -52,8 +46,7 @@ export async function GET(request: Request) {
 
   lignes.push("# EOF");
 
-  return NextResponse.json(
-    { metrics: lignes.join("\n"), summary: { totalRequetes, tauxErreur, tempsReponseMoyen, connexionsActives } },
-    { headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; version=0.0.4" } },
-  );
+  return new NextResponse(lignes.join("\n"), {
+    headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; version=0.0.4; charset=utf-8" },
+  });
 }
