@@ -41,6 +41,19 @@ test("(b) le wizard contient la case « Relier » cochée par défaut si un proj
   assert.match(interfaceProvision, /relier_vercel_projet: analyseDepot\.vercel\.projet\.nom/);
 });
 
+test("(d) le wizard pre-remplit l’adresse depuis le projet Vercel lie, sans ecraser une saisie", () => {
+  // L'adresse suit l'analyse, jamais au detriment d'un humain : elle n'ecrase
+  // que ce que l'analyse a elle-meme rempli, ou un champ vide.
+  assert.match(interfaceProvision, /adresseLiee/);
+  assert.match(interfaceProvision, /!siteUrlTouche/);
+  assert.match(interfaceProvision, /rapport\.vercel\.projet\?\.url/);
+  assert.match(interfaceProvision, /siteUrlAuto && precedent === siteUrlAuto/);
+  // Un humain qui tape sort du champ automatique : passes de gardees dans reinitialiserAnalyse.
+  assert.match(interfaceProvision, /if \(!siteUrlTouche && siteUrlAuto\)/);
+  // Le renommage d'un client ne redefinit pas l'URL d'un projet EXISTANT.
+  assert.match(interfaceProvision, /if \(!modeDepotExistant\)[\s\S]{0,220}actualiserAdresseVercelPourNom/);
+});
+
 test("(c) la provision applique upsert=true aux variables d’env du projet existant", () => {
   // La provision réutilise la fonction partagée du déploiement, elle ne la copie pas.
   assert.match(routeProvision, /ecrireVariablesVercel\(liaisonVercel, liaisonVercel\.projetId/);
