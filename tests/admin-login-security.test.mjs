@@ -78,7 +78,7 @@ test("la console garde un accent or et des jetons neutres accessibles", async ()
 
   const cockpit = await lire("../app/cockpit-design.css");
   assert.match(cockpit, /--hud-cyan:\s*#c9a24b/i);
-  assert.match(cockpit, /--hud-cyan:\s*#8a6d33/i);
+  assert.match(cockpit, /--hud-cyan:\s*#6f5a26/i);
   assert.match(cockpit, /--hud-violet:\s*#e0b95c/i);
   assert.doesNotMatch(cockpit, /#c4b5fd|#6d28d9/i);
 
