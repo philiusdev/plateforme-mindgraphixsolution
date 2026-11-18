@@ -442,15 +442,17 @@ export function ProvisionnerSite({
     revisionChargementDepots,
   ]);
 
-  // Le statut d'analyse n'a de sens que pour le depot selectionne : il
-  // disparait des que l'utilisateur en choisit un autre (ou le retire).
-  useEffect(() => {
+  // Le statut d'analyse n'a de sens que pour le dépôt sélectionné : il
+  // disparaît dès que l'utilisateur en choisit un autre (ou le retire).
+  // La réinitialisation vit dans les gestionnaires de sélection, pas dans un
+  // effet — un setState dans un effet en cascade déclenche le guard du hook.
+  const reinitialiserAnalyse = useCallback(() => {
     analyseRequeteRef.current += 1;
     setAnalyseEnCours(false);
     setAnalyseDepot(null);
     setAnalyseErreur(null);
     setUtiliserAdminDetecte(false);
-  }, [depotGithubExistant]);
+  }, []);
 
   useEffect(() => {
     onProvisionedRef.current = onProvisioned;
@@ -1124,7 +1126,10 @@ export function ProvisionnerSite({
                           <code>{depotGithubExistant}</code>
                           <button
                             type="button"
-                            onClick={() => setDepotGithubExistant("")}>
+                            onClick={() => {
+                              setDepotGithubExistant("");
+                              reinitialiserAnalyse();
+                            }}>
                             Retirer
                           </button>
                         </div>
@@ -1162,7 +1167,10 @@ export function ProvisionnerSite({
                                   type="button"
                                   aria-pressed={selectionne}
                                   disabled={depot.site_associe}
-                                  onClick={() => setDepotGithubExistant(depot.full_name)}>
+                                  onClick={() => {
+                                    setDepotGithubExistant(depot.full_name);
+                                    reinitialiserAnalyse();
+                                  }}>
                                   <span className={styles.optionDepotTexte}>
                                     <strong>{depot.full_name}</strong>
                                     <small>
