@@ -18,7 +18,7 @@ Aucun correctif existe (CVE datée de 2026, marquée « pas encore de correctif 
 | private-key-block  | `lib/masquer-secrets.mjs:8`                    | **Regex de masquage.** Réécriture pour la sortie.                                        |
 | insecure-temp-path | `services/site-runner/github-container.mjs:36` | **`tmpfs` in-memory**, pas un vrai dossier ; `/tmp` de l'hôte inaccessible au conteneur. |
 | insecure-temp-path | `services/site-runner/server.mjs:123`          | Idem, présent dans le sandbox lui-même.                                                  |
-| TODO/FIXME         | `lib/admin-totp-recovery.ts:3,85`              | Placeholders `XXXX-XXXX-XXXX-XXXX` dans la doc JSDoc.                                    |
+| TODO/FIXME         | `lib/admin-totp-recovery.ts:23,85`              | Placeholders `XXXX-XXXX-XXXX-XXXX` dans la doc JSDoc.                                    |
 
 ## 3. Traçabilité : fichiers orphelins/extraits à reporter pour suppression explicite
 
