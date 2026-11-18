@@ -1124,3 +1124,28 @@ Après application de la présence client (PR #141), suivi des correctifs amport
 - **picomatch CVE** — accepter l'état actuel : aucun correctif publié côté amont ; devDependency en arrière-plan, non exploitable en prod (`npm audit --omit=dev` = 0).
 - **Faux positifs Herald** documentés (`docs/security/hercules-audit.md`, PR #143).
 - Tous les points « privés » étaient des regex de masquage ou de test, jamais des clés.
+
+## Ajout du 2026-11-18 — Audit Auth Supabase du projet commun (cfzkeffycmwcigznmjgj)
+
+Signalement ami : « le lien envoyé par email mène au centre de contrôle ». Vérification **en direct** via `auth/v1/admin/generate_link` (service_role, aucun email envoyé, aucun jeton affiché) — la réponse réécite le `redirect_to` effectivement retenu par Supabase :
+
+| `redirect_to` demandé | renvoyé par Supabase |
+|---|---|
+| `https://mindgraphix.vercel.app/auth/connexion` | identique ✅ |
+| `https://site-vitrine-mindgraphixsolution.vercel.app/auth/connexion` | identique ✅ |
+| `https://site-vitrine-mindgraphixsolution.vercel.app/auth/callback` | identique ✅ |
+| `https://friperie-app.vercel.app/auth/connexion` | identique ✅ |
+| `https://fasomodeofficielle.vercel.app/auth/callback` | identique ✅ |
+| `https://mindgraphixsolution.vercel.app/**` | **repli vers `https://plateforme-mindgraphixsolution.vercel.app` ❌** |
+| `https://fasomode.vercel.app/**` | **repli idem ❌** |
+| `mindgraphix.vercel.app/auth/connexion?next=…` | repli idem (query string rejetée, cf. `lib/auth/retours.ts`) ❌ |
+
+Conclusion : le dépôt déclare `https://mindgraphixsolution.vercel.app/**` et `https://fasomode.vercel.app/**` dans `supabase/config.toml`, mais le **dashboard Auth n'est pas synchronisé**. Tout `redirect_to` non autorisé bascule silencieusement sur le Site URL (la console). FasoMode web (« Ouvrir Faso Mode ») cassait donc aussi là ; les connexions par code à 6 chiffres fonctionnent normalement.
+
+PR associées : #199 (texte du lien magique « espace Mind Graphix Solution »), #200 (diagnostic Auth exige aussi les domaines vitrine). **L'application en prod se fait dans le dashboard** :
+
+1. Authentication → URL Configuration → **Redirect URLs** : ajouter `https://mindgraphixsolution.vercel.app/**` et `https://fasomode.vercel.app/**`. (mindgraphix.vercel.app/**, site-vitrine-mindgraphixsolution.vercel.app/**, friperie-app.vercel.app/**, fasomodeofficielle.vercel.app/** sont déjà actives.)
+2. Authentication → Templates → Magic Link : reporter le texte de `supabase/templates/magic_link.html` (PR #199) — le template actuel dit « votre espace administrateur » à tous les destinataires.
+3. Un nouveau `SUPABASE_ACCESS_TOKEN` serait nécessaire pour que le workflow `Diagnostic des redirections Auth` redevienne vérifiable — le secret actuel est refusé par le Management API (HTTP ≠ 200, constat 2026-11-18).
+
+Parcours client vitrine sur `mindgraphix.vercel.app` : **non affecté** (le lien demandé et renvoyé par Supabase y pointe correctement).
