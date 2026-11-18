@@ -140,6 +140,7 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
         open={ouvert}
         title={`Conversation · ${reference}`}
         description="Messages échangés avec le client"
+        presentation="centre"
         onClose={() => setOuvert(false)}>
         <div className={styles.messagesPanel}>
           <div className={styles.messagesEntete}>
