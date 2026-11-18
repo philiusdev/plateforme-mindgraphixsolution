@@ -70,6 +70,28 @@ test("notifications : une cle absente pour cause de panne n'est pas traitee comm
   );
 });
 
+test("notifications : la cloche signale le nouveau client et la nouvelle commande", () => {
+  // Les deux sources lisent le journal customer_activity, limitees aux
+  // lignes prefixees par le schema : le relais site journalise le meme
+  // evenement sous une ressource nue, l'inclure doublerait chaque vente.
+  assert.match(route, /\.in\("resource", \["faso_mode\.profiles", "royal_shop\.profiles"\]\)/);
+  assert.match(route, /\.in\("resource", \["faso_mode\.orders", "royal_shop\.orders"\]\)/);
+  assert.match(route, /\.eq\("action", "creation"\)/);
+  // Relation client, pas plomberie : categorie support, severite info,
+  // onglet support — aucune deduction d'ecran.
+  assert.match(route, /key: `customer:creation:\$\{activite\.id\}`,\s*\n\s*category: "support",\s*\n\s*severite: "info",\s*\n\s*title: "Nouveau client"/);
+  assert.match(route, /key: `order:creation:\$\{activite\.id\}`,\s*\n\s*category: "support",\s*\n\s*severite: "info",\s*\n\s*title: "Nouvelle commande"/);
+});
+
+test("notifications : les evenements boutique gardent la permission de la section commerce", () => {
+  // La source boutique est protegee par clients.view, comme la page
+  // Activite clients — pas par une permission support qui en exclurait
+  // les roles developer et accounting.
+  assert.match(route, /roleAutorisePermission\(role, "clients\.view"\)/);
+  const blocBoutique = route.match(/roleAutorisePermission\(role, "clients\.view"\)[\s\S]*?tab: "support"/);
+  assert.ok(blocBoutique, "les alertes boutique menent a l'onglet support");
+});
+
 test("notifications : les sites archives ne produisent aucune alerte", () => {
   const requetesSites = route.match(/\.from\("sites"\)[\s\S]*?\.limit\([^)]*\)/g) ?? [];
   assert.ok(requetesSites.length >= 4);
