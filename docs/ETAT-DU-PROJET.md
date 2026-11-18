@@ -1148,4 +1148,10 @@ PR associées : #199 (texte du lien magique « espace Mind Graphix Solution »),
 2. Authentication → Templates → Magic Link : reporter le texte de `supabase/templates/magic_link.html` (PR #199) — le template actuel dit « votre espace administrateur » à tous les destinataires.
 3. Un nouveau `SUPABASE_ACCESS_TOKEN` serait nécessaire pour que le workflow `Diagnostic des redirections Auth` redevienne vérifiable — le secret actuel est refusé par le Management API (HTTP ≠ 200, constat 2026-11-18).
 
-Parcours client vitrine sur `mindgraphix.vercel.app` : **non affecté** (le lien demandé et renvoyé par Supabase y pointe correctement).
+### Résolution du 2026-11-18 (même jour, CLI Supabase locale authentifiée)
+
+`supabase config diff` confirmait un delta unique : `auth.additional_redirect_urls` (ajout de `mindgraphixsolution.vercel.app/**` et `fasomode.vercel.app/**` ; rien de retiré). **`supabase config push --yes` appliqué** : `auth` passé à `updated`, les 11 propriétés remote-only (SMTP Gmail `mgsweb.services@gmail.com`, hook `send_email` vers la fonction `auth-send-email`, `email_sent=30`, pooler) préservées. Allow-list mesurée en direct après coup : **tous** les hôtes vitrine/FasoMode/alias/friperie/console acceptés tels quels (y compris `?returnTo=…`) ; seul l'« intrus » retombe sur le Site URL — comportement attendu.
+
+Les emails de production sont fabriqués par la fonction Edge `auth-send-email` (version 43, ACTIVE) : texte **neutre** (« Connectez-vous à MindGraphix Solution »), sans aucune mention d'un espace administrateur. Le template statique du dashboard (qui disait « espace administrateur ») est inerte tant que ce hook est actif ; son texte a de toute façon été aligné en PR #199.
+
+Parcours client vitrine sur `mindgraphix.vercel.app` : OK avant et après. Sur `mindgraphixsolution.vercel.app` et `fasomode.vercel.app` : **corrigés**. La query string `next=/admin` fonctionne désormais aussi via le wildcard (capture cadrée par `cheminInterne()` côté finalizer).
