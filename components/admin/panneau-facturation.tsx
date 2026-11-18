@@ -25,6 +25,18 @@ import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-
 import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
+const LIBELLES_STATUT_ABONNEMENT: Record<string, string> = {
+  trialing: "Essai",
+  active: "Actif",
+  past_due: "Retard",
+  unpaid: "Impayé",
+  incomplete: "Paiement incomplet",
+  incomplete_expired: "Paiement expiré",
+  canceled: "Résilié",
+  paused: "En pause",
+};
+const STATUTS_ALERTE = ["past_due", "unpaid", "incomplete", "incomplete_expired"];
+
 export function PanneauFacturation({
   facturation = null,
   espaces = [],
@@ -213,8 +225,8 @@ export function PanneauFacturation({
                         <small>{abonnement.plan.billing_interval === "year" ? "par an" : "par mois"}</small></> : "—"}
                       </td>
                       <td>
-                        <Badge ton={["active", "trialing"].includes(abonnement.status) ? "vert" : ["past_due", "unpaid", "incomplete"].includes(abonnement.status) ? "orange" : "neutre"}>
-                          {abonnement.status === "trialing" ? "Essai" : abonnement.status === "active" ? "Actif" : abonnement.status === "past_due" ? "Retard" : abonnement.status === "unpaid" ? "Impayé" : abonnement.status === "canceled" ? "Résilié" : abonnement.status}
+                        <Badge ton={["active", "trialing"].includes(abonnement.status) ? "vert" : STATUTS_ALERTE.includes(abonnement.status) ? "orange" : "neutre"}>
+                          {LIBELLES_STATUT_ABONNEMENT[abonnement.status] ?? "Inconnu"}
                         </Badge>
                       </td>
                       <td>{abonnement.plan ? montant(abonnement.plan.price_cents, abonnement.plan.currency) : "—"}</td>
