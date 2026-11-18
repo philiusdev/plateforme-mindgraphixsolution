@@ -99,3 +99,14 @@ test("notifications : les sites archives ne produisent aucune alerte", () => {
     assert.match(requete, /\.is\("archived_at", null\)/);
   }
 });
+
+test("notifications : la cloche signale les demandes de prestation de l'agence", () => {
+  // Une demande de prestation arrivait par /api/v1/agency/requests sans
+  // aucun signal : personne ne le voyait avant d'ouvrir l'onglet.
+  assert.match(route, /roleAutorisePermission\(role, "agency\.view"\)/);
+  assert.match(route, /\.from\("agency_requests"\)/);
+  assert.match(route, /\.eq\("status", "nouvelle"\)/);
+  assert.match(route, /category: "support",\s*\n\s*severite: "attention",\s*\n\s*title: "Demande de prestation reçue"/);
+  const bloc = route.match(/roleAutorisePermission\(role, "agency\.view"\)[\s\S]*?tab: "agency"/);
+  assert.ok(bloc, "les alertes de prestation menent a l'onglet agency");
+});
