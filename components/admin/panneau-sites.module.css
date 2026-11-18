@@ -1122,7 +1122,25 @@
   gap: 16px;
 }
 
-/* ---------- Dialogue d'édition ---------- */
+/* ---------- Dialogue d'édition ----------
+   L'ancienne boite native <dialog> occupait le top layer et passait donc
+   au-dessus du code personnel (étape DialogPhraseSecurite, z-index 1400).
+   Il est desormais un portail React sous le step-up : `editionSiteOverlay`
+   joue le role de voile plein ecran (l'ancien ::backdrop), `editionSite`
+   reste la boite centree, classes inchangees. */
+
+.editionSiteOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: var(--voile);
+  backdrop-filter: blur(3px);
+}
 
 .editionSite {
   width: min(440px, calc(100vw - 32px));
@@ -1135,6 +1153,8 @@
   box-shadow: var(--ombre-forte);
 }
 
+/* Inerte depuis le passage en portail React (aucun <dialog> top layer ne
+   l'applique plus) ; conservee pour limiter la diff des styles. */
 .editionSite::backdrop {
   background: var(--voile);
   backdrop-filter: blur(3px);
@@ -1464,4 +1484,49 @@
   align-items: center;
   gap: 6px;
   margin-top: 5px;
+}
+
+/* Le dialogue d'edition est un portail hors main.dashboard : meme peau HUD
+   pour ses deux boutons que celle appliquee avant la conversion du <dialog>
+   natif (rayon, espacement des lettres, transition). */
+
+.editionSite .boutonPrimaire,
+.editionSite .boutonSecondaire {
+  border-radius: 5px;
+  letter-spacing: 0.035em;
+  transition:
+    color var(--hud-duree) var(--hud-ease),
+    background-color var(--hud-duree) var(--hud-ease),
+    border-color var(--hud-duree) var(--hud-ease),
+    box-shadow var(--hud-duree) var(--hud-ease),
+    transform var(--hud-duree) var(--hud-ease);
+}
+
+/* La peau HUD des champs (bornee au portail). */
+.editionSite input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="reset"], [type="button"]) {
+  border-color: var(--hud-file);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 3%, transparent), transparent),
+    var(--surface-2);
+  transition:
+    border-color var(--hud-duree) var(--hud-ease),
+    box-shadow var(--hud-duree) var(--hud-ease),
+    background var(--hud-duree) var(--hud-ease);
+}
+
+.editionSite input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="reset"], [type="button"]):focus-visible {
+  border-color: var(--hud-cyan);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 4%, transparent), transparent),
+    var(--surface-2);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--hud-cyan) 14%, transparent),
+    0 0 22px -10px var(--hud-cyan);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editionSite button,
+  .editionSite input {
+    transition: none !important;
+  }
 }
