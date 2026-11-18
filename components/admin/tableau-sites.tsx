@@ -20,6 +20,7 @@ import {
   MOTIFS_SUSPENSION,
 } from "./suspension";
 import { exporterListeCsv } from "./export-csv";
+import { libelleTypeSite } from "./type-site";
 import {
   bornerRecherche,
   prochainTri,
@@ -62,13 +63,6 @@ const SELECTEUR_FOCUS_EDITION = [
   "textarea:not(:disabled)",
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
-
-const LIBELLES_TYPE_SITE: Record<Site["site_type"], string> = {
-  boutique: "Boutique",
-  vitrine: "Vitrine",
-  application: "Application",
-  custom: "Sur mesure",
-};
 
 export type IdentifiantsRenouveles = { nom: string; key: string; secret: string };
 
@@ -695,7 +689,7 @@ export function PanneauSites({
         site.tenant?.name ?? "",
         site.url ?? "",
         site.domain_expires_at ?? "",
-        site.site_type,
+        libelleTypeSite(site.site_type),
         site.last_seen_at ?? "",
         site.template_version,
         site.deploiement?.github_repository ?? "",
@@ -1023,7 +1017,7 @@ export function PanneauSites({
                                     d'actions collee au bord la recouvrait. */}
                                 <span className={styles.metaSite}>
                                   <code className={styles.versionCode}>{site.template_version || "—"}</code>
-                                  <span className={styles.typePill}>{LIBELLES_TYPE_SITE[site.site_type]}</span>
+                                  <span className={styles.typePill}>{libelleTypeSite(site.site_type)}</span>
                                 </span>
                                 {site.archived_at && (
                                   <span className={styles.noteArchive}>
