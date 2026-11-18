@@ -1,0 +1,13 @@
+# Code propriétaire unique : le dépôt et sa prod n'appartiennent qu'à l'owner.
+# La revue obligatoire de toute PR reste via `valider` (CI verte) — Vercel n'est
+# pas un filtre requis, mais le ruleset de branche documenté dans
+# docs/operations/github-branch-protection.md est la cible.
+
+* @philiusdev
+
+# Sensible : chemins qui exigent une relecture attentive par l'owner
+.github/workflows/* @philiusdev
+supabase/migrations/* @philiusdev
+app/api/admin/security-phrase/* @philiusdev
+lib/admin-session-idle.ts @philiusdev
+lib/platform-admin-auth.ts @philiusdev
