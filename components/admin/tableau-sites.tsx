@@ -96,7 +96,6 @@ export type PropsPanneauSites = {
   onRenommer: (site: Site, name: string) => Promise<boolean>;
   onAdresse: (site: Site, url: string) => Promise<boolean>;
   onExpirationDomaine: (site: Site, date: string | null) => Promise<boolean>;
-  onTypeSite: (site: Site, type: Site["site_type"]) => void;
   onRenouvelerCles: (site: Site) => Promise<IdentifiantsRenouveles | null>;
   onCreerProjet: (site: Site) => Promise<{ projet: ProjetCree; identifiants: IdentifiantsRenouveles } | null>;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
