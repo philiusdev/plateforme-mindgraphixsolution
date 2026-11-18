@@ -83,6 +83,18 @@ jobs:
             echo "::error::Le nouveau domaine web Faso Mode (fasomode.vercel.app) n'est pas présent dans la liste Auth."
             exit 1
           }
+          printf '%s\n' "$liste" | grep -Eq '^https://mindgraphix\.vercel\.app(/.*)?$' || {
+            echo "::error::Le domaine web de la vitrine (mindgraphix.vercel.app) n'est pas présent dans la liste Auth."
+            exit 1
+          }
+          printf '%s\n' "$liste" | grep -Eq '^https://site-vitrine-mindgraphixsolution\.vercel\.app(/.*)?$' || {
+            echo "::error::Le domaine alias de la vitrine n'est pas présent dans la liste Auth."
+            exit 1
+          }
+          printf '%s\n' "$liste" | grep -Eq '^https://mindgraphixsolution\.vercel\.app(/.*)?$' || {
+            echo "::error::Le domaine racine mindgraphixsolution.vercel.app n'est pas présent dans la liste Auth."
+            exit 1
+          }
           printf '%s\n' "$liste" | grep -Fq 'fasomode://auth/callback' || {
             echo "::error::Le callback natif fasomode://auth/callback n'est pas présent dans la liste Auth."
             exit 1
