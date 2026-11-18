@@ -74,7 +74,6 @@ export function Bouton(props: BoutonProps): ReactElement {
   ].filter(Boolean).join(" ");
 
   if (href !== undefined) {
-    const lienDesactive = disabled || desactive || chargement;
     return (
       <a
         {...attributs}

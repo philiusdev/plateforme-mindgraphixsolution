@@ -184,7 +184,7 @@ export async function POST(request: Request) {
       console.error("[mgs-admin-invitation] Resend a refusé l’envoi.", response.status, detail);
       throw new Error(`Resend ${response.status}`);
     }
-  } catch (error) {
+  } catch {
     // Rien ne doit rester en attente : la ligne n'aurait pas de lien valide
     // pour la personne, et une nouvelle invitation repartira de zero.
     const { error: erreurPurge } = await admin

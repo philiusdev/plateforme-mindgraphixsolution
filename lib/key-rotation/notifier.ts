@@ -15,7 +15,7 @@ export type RotationNotification = {
  * Envoie une notification de rotation imminente à un site.
  */
 export async function notifyKeyRotation(
-  supabase: SupabaseClient,
+  _supabase: SupabaseClient,
   notification: RotationNotification
 ): Promise<{ ok: boolean; error?: string }> {
   // Aucune notification n'est réellement envoyée tant que le transport n'existe pas.

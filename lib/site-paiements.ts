@@ -132,15 +132,14 @@ export async function lireMoyensPaiement(admin: SupabaseClient, tenantId: string
   return { support: true, editeur: "jsonb_settings", schema, methodes, wallets };
 }
 
-const methodeTableSchema = z.object({
-  id: z.string().uuid().nullable().optional(),
-  nom: z.string().trim().min(1).max(120),
-  numero: z.string().trim().max(40).nullable(),
-  instructions: z.string().trim().max(500).nullable(),
-  active: z.boolean(),
-  ordre: z.number().int().min(0).max(9999),
-});
-export type MethodeTableInput = z.infer<typeof methodeTableSchema>;
+export type MethodeTableInput = {
+  id?: string | null;
+  nom: string;
+  numero: string | null;
+  instructions: string | null;
+  active: boolean;
+  ordre: number;
+};
 
 export async function ecrireMoyensPaiementTable(
   admin: SupabaseClient,
