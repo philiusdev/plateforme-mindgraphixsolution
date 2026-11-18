@@ -11,15 +11,15 @@ L'inventaire est produit par le workflow `.github/workflows/inventaire-security-
 
 ## Résultat global
 
-| Mesure | Valeur |
-| --- | --- |
-| Fonctions SECURITY DEFINER (hors catalogues `pg_*`/`information_schema`) | **124** |
-| Avec `search_path` explicite | **124 / 124** |
-| Sans `search_path` explicite | **0** |
-| Avec EXECUTE octroyé à `public` | **6** |
-| Avec EXECUTE octroyé à `anon` | **8** |
-| Avec EXECUTE octroyé à `authenticated` | **27** |
-| Avec EXECUTE octroyé à `service_role` | **123** (toutes sauf `pgbouncer.get_auth`, réservée au pooler) |
+| Mesure                                                                   | Valeur                                                         |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Fonctions SECURITY DEFINER (hors catalogues `pg_*`/`information_schema`) | **124**                                                        |
+| Avec `search_path` explicite                                             | **124 / 124**                                                  |
+| Sans `search_path` explicite                                             | **0**                                                          |
+| Avec EXECUTE octroyé à `public`                                          | **6**                                                          |
+| Avec EXECUTE octroyé à `anon`                                            | **8**                                                          |
+| Avec EXECUTE octroyé à `authenticated`                                   | **27**                                                         |
+| Avec EXECUTE octroyé à `service_role`                                    | **123** (toutes sauf `pgbouncer.get_auth`, réservée au pooler) |
 
 ## Lecture des résultats
 

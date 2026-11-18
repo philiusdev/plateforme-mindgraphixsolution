@@ -30,19 +30,22 @@ Date: 2026-11-10 (session d’audit/correction). Aucune modification de base de 
 11. **`app/api/admin/route.ts`** — ajout systématique de `Cache-Control: no-store, private` sur les réponses JSON du handler admin générique (tableau de bord/modifications sensibles) afin d’éviter toute mise en cache de données d’administration.
 
 ## Outils/artefacts ajoutés
-- **`scripts/verifier-gardes-admin.sh`** — contrôle de conformité des gardes sur `app/api/admin/**/route.ts` (exceptions documentées : connexion/session/déconnexion/security-phrase/verify-login).  
+
+- **`scripts/verifier-gardes-admin.sh`** — contrôle de conformité des gardes sur `app/api/admin/**/route.ts` (exceptions documentées : connexion/session/déconnexion/security-phrase/verify-login).
   - **Résultat vérifié en local :** `Routes admin verifiees: 54` ; `OK: aucune route admin sans garde approuvee detectee.`
 - **`docs/security/rls-inventaire-extrait.md`** — extrait automatique RLS/policies/grants depuis les migrations.
 - **`docs/security/rls-diagnostic-prod-2026-11-11.md`** — diagnostic en lecture seule exécuté via `supabase db query --linked` sur le projet lié `cfzkeffycmwcigznmjgj` (aucune modification appliquée) : 0 table sans RLS dans `public/royal_shop/faso_mode`, 6 policies `USING (true)` principalement lectures publiques storefront, nombreuses tables RLS sans policy (deny-by-default), inventaire complet des tables sans policy, grants/public et fonctions `SECURITY DEFINER` à revue ciblée. **À valider avant toute migration.**
 - **`supabase/migrations_draft/README.md`**, **`supabase/migrations_draft/202611120000_durcissement_rls_a_verifier.sql`**, **`supabase/migrations_draft/202611120001_proposition_rls_revue_pro.md`** — canevas/proposition de revue RLS (non appliqués).
 
 ## Vérifications effectuées
+
 - `scripts/verifier-gardes-admin.sh` : 54 routes vérifiées, OK.
 - `npx tsc --noEmit -p tsconfig.json` : aucune erreur `TS` reportée.
 - `npm audit --omit=dev` : 0 vulnérabilité.
 - `npm audit` : **0 vulnérabilité** (prod et dev). Un override `minimatch@^11.0.7` a été ajouté dans `package.json` pour corriger l’avis sur la chaîne dev `typescript-eslint`/`@typescript-eslint/*` (validé : `tsc` et `lint` OK).
 
 ## Réductions `select("*")` supplémentaires (prouvables)
+
 - `lib/analytics/reports.ts` : `evenements_analytics` → `type,donnees,created_at,site_id`.
 - `lib/analytics/tracker.ts` : `lireEvenementsAnalytics` → `id,type,site_id,tenant_id,donnees,created_at`.
 - `lib/jobs/queue.ts` : lectures jobs → colonnes explicites `jobDepuisLigne`.
@@ -55,6 +58,7 @@ Date: 2026-11-10 (session d’audit/correction). Aucune modification de base de 
 - `lib/jobs/worker.ts` : lectures jobs → colonnes explicites `jobDepuisLigne`.
 
 ## Points restant à traiter (validation/risque plus élevé) & solutions
+
 - **RLS en base** : diagnostics/propositions prêts ; migrations distantes `202611090001-003` **synchronisées en local** et `DERNIERE_MIGRATION_ATTENDUE` = `202611090003`. **Décision prod (2026-11-12)** : `APPLIQUER EN PROD: aucun changement RLS/policies/grants (état actuel accepté selon diagnostic 2026-11-11)` — aucune migration RLS appliquée. Pour tout durcissement ultérieur : périmètre concret + migration ciblée idempotente validée. Voir `docs/security/rls-diagnostic-prod-2026-11-11.md`, `supabase/migrations_draft/202611120001_proposition_rls_revue_pro.md`, `docs/security/solutions-reste.md`.
 - **`select("*")` résiduels (intentionnels/génériques)** : `lib/backup/exporter.ts` (export complet) et `app/api/admin/route.ts` (handlers dynamiques multi-tables/audit/diff/retours). Conserver ou refonte par kind/table avec contrats (voir `docs/security/solutions-reste.md`).
 - **Performance mesurée** : le chunk éditeur contenant CodeMirror passe de 1 436 387 octets (425 438 gzip) à 623 060 octets (210 266 gzip), environ 57 % de moins en brut et 51 % en gzip ; il est différé jusqu’à l’ouverture d’un éditeur. Les mesures runtime (Web Vitals, index/latences, timeouts/retries) restent à réaliser en environnement exécutable (voir `docs/security/solutions-reste.md`).
@@ -65,6 +69,7 @@ Date: 2026-11-10 (session d’audit/correction). Aucune modification de base de 
 - **Validation runtime** : tests d’intégration/staging recommandés pour changements de contrat de réponse.
 
 ## Remarques
+
 - Aucune modification de base de données, aucun déploiement, aucun secret lu/exposé, aucune requête externe réelle.
 - Des changements de forme de réponse (suppression de champs non nécessaires/factices, ex. `secret` webhook, projections plus strictes) peuvent impacter des consommateurs dépendant de champs non prévus ; à valider en test.
 - Les corrections privilégient la sûreté (fail-closed, moindre exposition, validation stricte, `no-store` sur données sensibles) sans affaiblir les protections existantes.

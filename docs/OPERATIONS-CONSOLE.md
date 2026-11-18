@@ -23,22 +23,22 @@ Vercel, GitHub ni Supabase. Les secrets ne figurent pas ici.
 
 ### Par site — fiche du site → onglet « Développement »
 
-| Opération | Effet | Garde-fous | Permission |
-|---|---|---|---|
-| Redéployer en production | Reconstruit le dernier déploiement READY (config courante) | code personnel ; saisie : oui (confirmation) | `vercel.deploy` |
-| Rétablir | Repinte les alias de production vers un déploiement READY existant ; **aucun rebuild** | code personnel ; saisie du nom du site | `production.deploy` |
-| Annuler un déploiement | Stoppe une mise en file / une construction ; irréversible | code personnel ; suffixe de l'identifiant | `vercel.deploy` |
-| Variables d'environnement | Lister (jamais les valeurs), ajouter, remplacer, supprimer — toujours `encrypted` | code personnel ; écritures : double contrôle credentials+secrets | lecture `vercel.view` ; écrire : `sites.credentials.manage` + `secrets.manage` |
-| Domaines personnalisés | Lister, ajouter (challenge TXT affiché), vérifier, retirer (DNS jamais modifié) | code personnel ; écritures | `vercel.view` ; écrire : `sites.manage` |
-| Suppression de branche GitHub | Retire une branche du dépôt ; la branche par défaut est refusée | code personnel ; nom exact | `github.manage` |
-| Fermeture de PR | Ferme une pull request sans fusionner | code personnel ; `#numéro` | `github.manage` |
+| Opération                     | Effet                                                                                  | Garde-fous                                                       | Permission                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Redéployer en production      | Reconstruit le dernier déploiement READY (config courante)                             | code personnel ; saisie : oui (confirmation)                     | `vercel.deploy`                                                                |
+| Rétablir                      | Repinte les alias de production vers un déploiement READY existant ; **aucun rebuild** | code personnel ; saisie du nom du site                           | `production.deploy`                                                            |
+| Annuler un déploiement        | Stoppe une mise en file / une construction ; irréversible                              | code personnel ; suffixe de l'identifiant                        | `vercel.deploy`                                                                |
+| Variables d'environnement     | Lister (jamais les valeurs), ajouter, remplacer, supprimer — toujours `encrypted`      | code personnel ; écritures : double contrôle credentials+secrets | lecture `vercel.view` ; écrire : `sites.credentials.manage` + `secrets.manage` |
+| Domaines personnalisés        | Lister, ajouter (challenge TXT affiché), vérifier, retirer (DNS jamais modifié)        | code personnel ; écritures                                       | `vercel.view` ; écrire : `sites.manage`                                        |
+| Suppression de branche GitHub | Retire une branche du dépôt ; la branche par défaut est refusée                        | code personnel ; nom exact                                       | `github.manage`                                                                |
+| Fermeture de PR               | Ferme une pull request sans fusionner                                                  | code personnel ; `#numéro`                                       | `github.manage`                                                                |
 
 ### Plateforme — panneau « Développement » → carte « Base de données de production »
 
-| Opération | Effet | Garde-fous | Permission |
-|---|---|---|---|
-| Appliquer les migrations | Lance `Base de donnees MGS` (`appliquer_migrations_production=true`) | code personnel ; saisie `migrer` | `production.deploy` |
-| Sauvegarde complète (snapshot) | Lance `Sauvegarde production` : `pg_dump` complet, artifact privé du dépôt (30 jours) | code personnel | `production.deploy` |
+| Opération                      | Effet                                                                                 | Garde-fous                       | Permission          |
+| ------------------------------ | ------------------------------------------------------------------------------------- | -------------------------------- | ------------------- |
+| Appliquer les migrations       | Lance `Base de donnees MGS` (`appliquer_migrations_production=true`)                  | code personnel ; saisie `migrer` | `production.deploy` |
+| Sauvegarde complète (snapshot) | Lance `Sauvegarde production` : `pg_dump` complet, artifact privé du dépôt (30 jours) | code personnel                   | `production.deploy` |
 
 L'état des derniers runs est affiché sur la carte (lien vers Actions), pour
 vérifier le résultat plutôt que faire confiance au clic.

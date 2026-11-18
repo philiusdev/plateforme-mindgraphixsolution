@@ -19,16 +19,16 @@ faire — en cas d'erreur.
 
 ## 1. Vue d'ensemble — les pièces en jeu
 
-| Pièce | Fichier | Rôle |
-| --- | --- | --- |
-| Ouverture de paiement (référence) | `app/api/v1/billing/paiement/route.ts` | Route historique. Montant pris en base, facture limitée au tenant, renvoie `pay_url`. **Non modifiée.** |
-| Ouverture de paiement (checkout) | `app/api/v1/billing/paiement/checkout/route.ts` | Variante propre : tout passe par `encaisserViaProvider()` ; appel Wave/Orange Money direct en mode wave-like. |
-| Service prestataire | `lib/billing/payments.ts` | `encaisserViaProvider()` (ouvre une session) et `confirmerEncaissementViaProvider()` (relecture **en lecture seule**). |
-| Prestataire Wave | `lib/billing/wave.ts` | Classe `PrestataireWave` + fonctions `verifyingWaveWebhookSignature()`, `analyserSessionWave()`, `recupererSessionWave()`. |
-| Prestataire Orange Money | `lib/billing/orange-money.ts` | Classe `PrestataireOrangeMoney` (redirections, historique) + `verifyingOrangeMoneySignature()`, `analyserSessionOrangeMoney()`, `recupererSessionOrangeMoney()`. |
-| Interface commune | `lib/billing/provider.ts` | `prestataireActif()`, `situationFacturation()`, `analyserNotification()`. **Porte unique** de la décision « quel prestataire, est-il configuré ? ». |
-| Notification signée | `app/api/v1/billing/notification/route.ts` | **Seul** endroit où une facture devient `paid`, sur signature vérifiée. |
-| Schéma SQL | `supabase/migrations/202609290010_billing.sql` | Tables `billing_invoices` (`status: draft|open|paid|void|uncollectible`), `provider_invoice_ref`. |
+| Pièce                             | Fichier                                         | Rôle                                                                                                                                                             |
+| --------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ouverture de paiement (référence) | `app/api/v1/billing/paiement/route.ts`          | Route historique. Montant pris en base, facture limitée au tenant, renvoie `pay_url`. **Non modifiée.**                                                          |
+| Ouverture de paiement (checkout)  | `app/api/v1/billing/paiement/checkout/route.ts` | Variante propre : tout passe par `encaisserViaProvider()` ; appel Wave/Orange Money direct en mode wave-like.                                                    |
+| Service prestataire               | `lib/billing/payments.ts`                       | `encaisserViaProvider()` (ouvre une session) et `confirmerEncaissementViaProvider()` (relecture **en lecture seule**).                                           |
+| Prestataire Wave                  | `lib/billing/wave.ts`                           | Classe `PrestataireWave` + fonctions `verifyingWaveWebhookSignature()`, `analyserSessionWave()`, `recupererSessionWave()`.                                       |
+| Prestataire Orange Money          | `lib/billing/orange-money.ts`                   | Classe `PrestataireOrangeMoney` (redirections, historique) + `verifyingOrangeMoneySignature()`, `analyserSessionOrangeMoney()`, `recupererSessionOrangeMoney()`. |
+| Interface commune                 | `lib/billing/provider.ts`                       | `prestataireActif()`, `situationFacturation()`, `analyserNotification()`. **Porte unique** de la décision « quel prestataire, est-il configuré ? ».              |
+| Notification signée               | `app/api/v1/billing/notification/route.ts`      | **Seul** endroit où une facture devient `paid`, sur signature vérifiée.                                                                                          |
+| Schéma SQL                        | `supabase/migrations/202609290010_billing.sql`  | Tables `billing_invoices` (`status: draft                                                                                                                        | open | paid | void | uncollectible`), `provider_invoice_ref`. |
 
 ### Flux complet
 
@@ -76,15 +76,15 @@ routes répondent par un refus explicite (`pay_url: null`, jamais un succès sim
 
 ### 2.1 Wave
 
-| Variable | Obligatoire | Rôle / défaut |
-| --- | --- | --- |
-| `MGS_BILLING_PROVIDER` | oui | `wave` pour activer Wave. |
-| `WAVE_API_KEY` | oui | Jeton porteur (`Authorization: Bearer …`) du portail Wave Business. |
-| `WAVE_WEBHOOK_SECRET` | oui | Secret de signature des notifications, délivré à l'enregistrement du webhook. **Sans lui, Wave est non configuré** : aucun encaissement n'est ouvert. |
-| `WAVE_API_BASE_URL` | non | Défaut `https://api.wave.com`. |
-| `WAVE_CHECKOUT_PATH` | non | Défaut `/v1/checkout/sessions` (POST de création, GET `/{id}` de relecture). |
-| `WAVE_DIVISEUR_MONTANT` | non | Défaut `100`. Conversion centimes → unité Wave (100 = francs entiers ; le CFA n'a pas de sous-unité pratique). À confirmer sur un compte réel. |
-| `WAVE_DELAI_MS` | non | Défaut `15000`. Délai max des appels Wave. |
+| Variable                | Obligatoire | Rôle / défaut                                                                                                                                         |
+| ----------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MGS_BILLING_PROVIDER`  | oui         | `wave` pour activer Wave.                                                                                                                             |
+| `WAVE_API_KEY`          | oui         | Jeton porteur (`Authorization: Bearer …`) du portail Wave Business.                                                                                   |
+| `WAVE_WEBHOOK_SECRET`   | oui         | Secret de signature des notifications, délivré à l'enregistrement du webhook. **Sans lui, Wave est non configuré** : aucun encaissement n'est ouvert. |
+| `WAVE_API_BASE_URL`     | non         | Défaut `https://api.wave.com`.                                                                                                                        |
+| `WAVE_CHECKOUT_PATH`    | non         | Défaut `/v1/checkout/sessions` (POST de création, GET `/{id}` de relecture).                                                                          |
+| `WAVE_DIVISEUR_MONTANT` | non         | Défaut `100`. Conversion centimes → unité Wave (100 = francs entiers ; le CFA n'a pas de sous-unité pratique). À confirmer sur un compte réel.        |
+| `WAVE_DELAI_MS`         | non         | Défaut `15000`. Délai max des appels Wave.                                                                                                            |
 
 ### 2.2 Orange Money
 
@@ -102,16 +102,16 @@ par Orange ; sans contrat, aucune formule ne peut être vérifiée.
 **b) Parcours « checkout wave-like »** (cible de `encaisserViaProvider` pour
 `orange_money`) :
 
-| Variable | Obligatoire | Rôle / défaut |
-| --- | --- | --- |
-| `MGS_BILLING_PROVIDER` | oui | `orange_money`. |
-| `ORANGE_MONEY_API_KEY` | oui | Jeton porteur de l'endpoint checkout (`Authorization: Bearer …`). |
-| `ORANGE_MONEY_CHECKOUT_BASE_URL` | non | Défaut `https://api.orangemoney.com`. |
-| `ORANGE_MONEY_CHECKOUT_PATH` | non | Défaut `/v1/checkout/sessions`. |
-| `ORANGE_MONEY_DIVISEUR_MONTANT` | non | Défaut `100`. Mêmes conventions que Wave. |
-| `ORANGE_MONEY_DELAI_MS` | non | Défaut `15000`. |
-| `ORANGE_MONEY_SCHEMA_SIGNATURE` | oui (webhook) | `aucun` (défaut, refus systématique) ou `hmac_sha256` — voir § 5.3. Sans elle, aucune notification n'est acceptée, donc aucune facture n'est soldée. |
-| `ORANGE_MONEY_NOTIFICATION_SECRET` | oui (webhook) | Secret de signature des notifications (contrat partenaire). |
+| Variable                           | Obligatoire   | Rôle / défaut                                                                                                                                        |
+| ---------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MGS_BILLING_PROVIDER`             | oui           | `orange_money`.                                                                                                                                      |
+| `ORANGE_MONEY_API_KEY`             | oui           | Jeton porteur de l'endpoint checkout (`Authorization: Bearer …`).                                                                                    |
+| `ORANGE_MONEY_CHECKOUT_BASE_URL`   | non           | Défaut `https://api.orangemoney.com`.                                                                                                                |
+| `ORANGE_MONEY_CHECKOUT_PATH`       | non           | Défaut `/v1/checkout/sessions`.                                                                                                                      |
+| `ORANGE_MONEY_DIVISEUR_MONTANT`    | non           | Défaut `100`. Mêmes conventions que Wave.                                                                                                            |
+| `ORANGE_MONEY_DELAI_MS`            | non           | Défaut `15000`.                                                                                                                                      |
+| `ORANGE_MONEY_SCHEMA_SIGNATURE`    | oui (webhook) | `aucun` (défaut, refus systématique) ou `hmac_sha256` — voir § 5.3. Sans elle, aucune notification n'est acceptée, donc aucune facture n'est soldée. |
+| `ORANGE_MONEY_NOTIFICATION_SECRET` | oui (webhook) | Secret de signature des notifications (contrat partenaire).                                                                                          |
 
 > **Orange Money n'est PAS testé réellement.** L'endpoint
 > `https://api.orangemoney.com/v1/checkout/sessions` est implémenté de la même
@@ -270,7 +270,7 @@ Une notification signée porte un événement. `analyserNotification()` le tradu
 7. **montant ≠ facture ou devise ≠ facture → 422** : on refuse plutôt que de solder la
    mauvaise facture ;
 8. sinon `UPDATE … SET status='paid', paid_at=<date prestataire ou maintenant>,
-   provider_invoice_ref=<session> WHERE id=? AND status=<statut lu>` — si deux
+provider_invoice_ref=<session> WHERE id=? AND status=<statut lu>` — si deux
    notifications arrivent ensemble, une seule solde, l'autre est un doublon informatif.
 
 ### 5.4 Relecture serveur (« rehydratation ») — complément, jamais substitut
@@ -294,6 +294,7 @@ Une notification signée porte un événement. `analyserNotification()` le tradu
 ## 6. Ce qui se passe quand le client paie — et quand il ne paie pas
 
 ### Payé
+
 1. Client paie sur la page prestataire ; le navigateur revient sur `success_url`. La
    facture **ne change pas encore**.
 2. Le prestataire envoie la notification signée sur `/api/v1/billing/notification`.
@@ -303,6 +304,7 @@ Une notification signée porte un événement. `analyserNotification()` le tradu
    aucun double encaissement comptable.
 
 ### Non payé / abandon / échec
+
 - Le prestataire envoie éventuellement une notification **non réussie** → **200
   `applique: false`** ; la facture reste `open`/`uncollectible`.
 - Le client ferme la page / annule → `cancel_url` côté navigateur ; aucune écriture ;
@@ -314,18 +316,18 @@ Une notification signée porte un événement. `analyserNotification()` le tradu
 
 ### Erreurs de configuration et de transport (aucune n'est un « succès »)
 
-| Situation | Comportement |
-| --- | --- |
-| `MGS_BILLING_PROVIDER` absent/`aucun` | 200 `pay_url: null` (checkout), refus manuel ; webhook **503**. |
-| Provider choisi, secrets incomplets | 200 `pay_url: null` + message listant les variables manquantes (jamais les valeurs) ; webhook **503**. |
+| Situation                                       | Comportement                                                                                                                                         |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MGS_BILLING_PROVIDER` absent/`aucun`           | 200 `pay_url: null` (checkout), refus manuel ; webhook **503**.                                                                                      |
+| Provider choisi, secrets incomplets             | 200 `pay_url: null` + message listant les variables manquantes (jamais les valeurs) ; webhook **503**.                                               |
 | Clé d'API rejetée (401/403 chez le prestataire) | `ok: false` → 200 `pay_url: null` + message « clé refusée, vérifiez WAVE_API_KEY / ORANGE_MONEY_API_KEY » ; webhook : la signature échoue → **401**. |
-| Prestataire injoignable / timeout | `ok: false` → 200 `pay_url: null` ; webhook : signature incertaine → 401 ; relecture : `confirme: false`. |
-| Notification mal signée | **401**, rien n'est lu ni écrit. |
-| Notification illisible | **400**. |
-| Montant ou devise ≠ facture | **422**. |
-| Facture d'un autre espace / inconnue | **404** (aucune information révélée). |
-| Notification en double | **200 `deja: true`**. |
-| Facture annulée déjà payée côté prestataire | **409** ; le propriétaire constate l'argent et traite à la main. |
+| Prestataire injoignable / timeout               | `ok: false` → 200 `pay_url: null` ; webhook : signature incertaine → 401 ; relecture : `confirme: false`.                                            |
+| Notification mal signée                         | **401**, rien n'est lu ni écrit.                                                                                                                     |
+| Notification illisible                          | **400**.                                                                                                                                             |
+| Montant ou devise ≠ facture                     | **422**.                                                                                                                                             |
+| Facture d'un autre espace / inconnue            | **404** (aucune information révélée).                                                                                                                |
+| Notification en double                          | **200 `deja: true`**.                                                                                                                                |
+| Facture annulée déjà payée côté prestataire     | **409** ; le propriétaire constate l'argent et traite à la main.                                                                                     |
 
 Dans **aucun** cas un paiement n'est déclaré réussi sans preuve signée. À l'ouverture,
 `pay_url` n'est pas un encaissement — c'est une **invitation à payer**.

@@ -46,11 +46,11 @@ Le script signale aussi les trous de numération sans les corriger. `20260929000
 
 Depuis `202609280006` et `202609290017`, l’agence est une entité unique, partagée par tous les sites, et non une configuration par boutique. Trois tables, trois rôles distincts, et une seule ligne chacune là où c’est nécessaire :
 
-| Table | Une ligne ? | Rôle | Écrit par |
-| --- | --- | --- | --- |
-| `agency_settings` | oui, `id = true` | identité (nom, WhatsApp, email, site) et réglages du bouton flottant | `/api/admin/agency/config` |
-| `agency_services` | non | prestations demandables, prix, délai, espace réservé, formule d’abonnement | `/api/admin/agency/config` |
-| `agency_offers` | non | offres marketing affichées dans « Nos autres services » | `/api/admin` |
+| Table             | Une ligne ?      | Rôle                                                                       | Écrit par                  |
+| ----------------- | ---------------- | -------------------------------------------------------------------------- | -------------------------- |
+| `agency_settings` | oui, `id = true` | identité (nom, WhatsApp, email, site) et réglages du bouton flottant       | `/api/admin/agency/config` |
+| `agency_services` | non              | prestations demandables, prix, délai, espace réservé, formule d’abonnement | `/api/admin/agency/config` |
+| `agency_offers`   | non              | offres marketing affichées dans « Nos autres services »                    | `/api/admin`               |
 
 Une table, un lecteur, un écrivain : l’identité et le bouton ne sont plus modifiables depuis deux écrans qui divergeaient, l’un supprimant l’indicatif `226` du numéro que l’autre affichait. La seule chose réservable à un espace est une prestation, via son `tenant_id`.
 

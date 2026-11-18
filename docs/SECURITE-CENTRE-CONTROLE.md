@@ -24,23 +24,23 @@ plateforme entière. Les défenses ci-dessous partent de ce constat.
 
 ## 2. Défenses en place
 
-| Menace | Défense | Où |
-| --- | --- | --- |
-| Vol de cookie par XSS | cookies de session `httpOnly`, `SameSite=Lax`, `Secure` en production | `lib/supabase/server.ts` |
-| CSRF / site tiers | `Origin` obligatoire sur toute mutation de `/api/admin`, vérifié deux fois (proxy et garde) | `lib/admin-origines.ts`, `proxy.ts` |
-| Compte non administrateur | registre `platform_admins` comme seule source de vérité, refus fermé si le registre est illisible | `lib/platform-admin-auth.ts` |
-| Rôle trop large | permissions explicites par action, pas de hiérarchie implicite | `lib/permissions-administration.ts` |
-| Rejeu d'une session volée sur une action critique | confirmation par code personnel de 8 caractères (haché scrypt, jamais envoyé par e-mail), à chaque action sensible | `lib/admin-step-up-http.ts`, `lib/admin-step-up-partage.ts`, `lib/admin-security-phrase.ts` |
-| Code personnel volé ou deviné | 2FA TOTP disponible en enrôlement (non exigée à la connexion) ; verrouillage après 3 codes incorrects pour les comptes non propriétaires | `lib/admin-totp.ts`, `app/api/admin/securite/totp/route.ts`, `lib/admin-step-up-http.ts` |
-| Injection de script | CSP à nonce par requête, sans `unsafe-inline` pour les scripts | `lib/csp.ts`, `proxy.ts` |
-| Escalade persistante | le registre des administrateurs exige cette confirmation | `app/api/admin/registre/route.ts` |
-| Fuite de secret | inventaire sans valeur, fichiers `.env`/credentials refusés, motifs masqués | `lib/secret-inventory.ts`, `lib/github-source-safety.ts` |
-| Traçabilité | journal d'audit pour les écritures, y compris devis, factures et encaissements | `lib/admin-journal.ts` |
-| Force brute sur le code personnel (8 caractères) | 5 essais par adresse et par action et 20 par IP sur 15 minutes, compteur en base, remis à zéro après une preuve réussie (adresse seulement, pas l'IP) ; 3 codes personnels incorrects verrouillent un compte non propriétaire | `lib/admin-rate-limit.ts`, `lib/admin-step-up-http.ts`, `supabase/migrations/202611010001_*` |
-| Énumération des administrateurs | réponse identique pour une adresse connue et inconnue ; le registre n'est lu qu'après vérification du code ou du lien | `app/api/admin/connexion/route.ts`, `app/api/admin/session/route.ts` |
-| Réponse de console conservée sur un poste partagé | `Cache-Control: no-store` sur toutes les routes `/api/admin` et `/connexion`, `Clear-Site-Data` à la déconnexion | `next.config.ts`, `app/api/admin/deconnexion/route.ts` |
-| Lecture d'une réponse de console par un autre site | `Cross-Origin-Resource-Policy: same-origin` | `next.config.ts` |
-| Session laissée ouverte sur un poste | expiration après 30 minutes sans appel autorisé ou 12 heures depuis l'initiation de la session, preuve signée et liée à l'adresse | `lib/admin-session-idle.ts`, `lib/platform-admin-auth.ts` |
+| Menace                                             | Défense                                                                                                                                                                                                                       | Où                                                                                           |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Vol de cookie par XSS                              | cookies de session `httpOnly`, `SameSite=Lax`, `Secure` en production                                                                                                                                                         | `lib/supabase/server.ts`                                                                     |
+| CSRF / site tiers                                  | `Origin` obligatoire sur toute mutation de `/api/admin`, vérifié deux fois (proxy et garde)                                                                                                                                   | `lib/admin-origines.ts`, `proxy.ts`                                                          |
+| Compte non administrateur                          | registre `platform_admins` comme seule source de vérité, refus fermé si le registre est illisible                                                                                                                             | `lib/platform-admin-auth.ts`                                                                 |
+| Rôle trop large                                    | permissions explicites par action, pas de hiérarchie implicite                                                                                                                                                                | `lib/permissions-administration.ts`                                                          |
+| Rejeu d'une session volée sur une action critique  | confirmation par code personnel de 8 caractères (haché scrypt, jamais envoyé par e-mail), à chaque action sensible                                                                                                            | `lib/admin-step-up-http.ts`, `lib/admin-step-up-partage.ts`, `lib/admin-security-phrase.ts`  |
+| Code personnel volé ou deviné                      | 2FA TOTP disponible en enrôlement (non exigée à la connexion) ; verrouillage après 3 codes incorrects pour les comptes non propriétaires                                                                                      | `lib/admin-totp.ts`, `app/api/admin/securite/totp/route.ts`, `lib/admin-step-up-http.ts`     |
+| Injection de script                                | CSP à nonce par requête, sans `unsafe-inline` pour les scripts                                                                                                                                                                | `lib/csp.ts`, `proxy.ts`                                                                     |
+| Escalade persistante                               | le registre des administrateurs exige cette confirmation                                                                                                                                                                      | `app/api/admin/registre/route.ts`                                                            |
+| Fuite de secret                                    | inventaire sans valeur, fichiers `.env`/credentials refusés, motifs masqués                                                                                                                                                   | `lib/secret-inventory.ts`, `lib/github-source-safety.ts`                                     |
+| Traçabilité                                        | journal d'audit pour les écritures, y compris devis, factures et encaissements                                                                                                                                                | `lib/admin-journal.ts`                                                                       |
+| Force brute sur le code personnel (8 caractères)   | 5 essais par adresse et par action et 20 par IP sur 15 minutes, compteur en base, remis à zéro après une preuve réussie (adresse seulement, pas l'IP) ; 3 codes personnels incorrects verrouillent un compte non propriétaire | `lib/admin-rate-limit.ts`, `lib/admin-step-up-http.ts`, `supabase/migrations/202611010001_*` |
+| Énumération des administrateurs                    | réponse identique pour une adresse connue et inconnue ; le registre n'est lu qu'après vérification du code ou du lien                                                                                                         | `app/api/admin/connexion/route.ts`, `app/api/admin/session/route.ts`                         |
+| Réponse de console conservée sur un poste partagé  | `Cache-Control: no-store` sur toutes les routes `/api/admin` et `/connexion`, `Clear-Site-Data` à la déconnexion                                                                                                              | `next.config.ts`, `app/api/admin/deconnexion/route.ts`                                       |
+| Lecture d'une réponse de console par un autre site | `Cross-Origin-Resource-Policy: same-origin`                                                                                                                                                                                   | `next.config.ts`                                                                             |
+| Session laissée ouverte sur un poste               | expiration après 30 minutes sans appel autorisé ou 12 heures depuis l'initiation de la session, preuve signée et liée à l'adresse                                                                                             | `lib/admin-session-idle.ts`, `lib/platform-admin-auth.ts`                                    |
 
 ### Expiration d'inactivité
 
@@ -128,21 +128,21 @@ r = 8, p = 1, sel de 16 octets) dans `admin_security_phrases`
 navigateur. Il n'y a ni cookie signé ni délai de cinq minutes : chaque requête
 sensible porte son propre code.
 
-| Action | Route | Statut sans confirmation |
-| --- | --- | --- |
-| Ajouter, retirer ou changer le rôle d'un administrateur | `POST/DELETE/PATCH /api/admin/registre` | `428 PHRASE_SECURITE_REQUISE` |
-| Archiver ou restaurer un site | `POST /api/admin/sites/archive` | `428` |
-| Créer une branche, commiter, ouvrir une pull request | `POST/PUT /api/admin/sites/:id/code` | `428` |
-| Renouveler les identifiants d'un site | `POST /api/admin/sites/credential` | `428` |
-| Provisionner un site | `POST /api/admin/sites/provision` | `428` |
-| Déployer un site | `POST /api/admin/sites/deploy` | `428` |
-| Émettre la facture d'un contrat | `POST /api/admin/agency/contrats/:id/facture` | `428` |
-| Encaisser une facture de prestation | `PATCH /api/admin/agency/factures/:id` | `428` |
-| Vérifier, rejeter ou enregistrer une preuve de paiement | `POST /api/admin/agency/facturation/preuves/:id`, `POST /api/admin/agency/facturation/preuves/comptoir` | `428` |
-| Changer un abonnement, encaisser ou régler l'accès | `POST/PATCH /api/admin` (`billing_*`) | `428` |
-| Créer, retarifer ou retirer une formule | `PATCH /api/admin/agency/formules` | `428` |
-| Chiffrer, envoyer ou décider un devis | `POST /api/admin/agency/devis`, `PATCH/POST /api/admin/agency/devis/:id` | `428` |
-| Chiffrer une demande, l'accepter ou enregistrer un règlement | `PATCH /api/admin/agency/requests`, `PATCH /api/admin/agency/requests/:id` | `428` |
+| Action                                                       | Route                                                                                                   | Statut sans confirmation      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Ajouter, retirer ou changer le rôle d'un administrateur      | `POST/DELETE/PATCH /api/admin/registre`                                                                 | `428 PHRASE_SECURITE_REQUISE` |
+| Archiver ou restaurer un site                                | `POST /api/admin/sites/archive`                                                                         | `428`                         |
+| Créer une branche, commiter, ouvrir une pull request         | `POST/PUT /api/admin/sites/:id/code`                                                                    | `428`                         |
+| Renouveler les identifiants d'un site                        | `POST /api/admin/sites/credential`                                                                      | `428`                         |
+| Provisionner un site                                         | `POST /api/admin/sites/provision`                                                                       | `428`                         |
+| Déployer un site                                             | `POST /api/admin/sites/deploy`                                                                          | `428`                         |
+| Émettre la facture d'un contrat                              | `POST /api/admin/agency/contrats/:id/facture`                                                           | `428`                         |
+| Encaisser une facture de prestation                          | `PATCH /api/admin/agency/factures/:id`                                                                  | `428`                         |
+| Vérifier, rejeter ou enregistrer une preuve de paiement      | `POST /api/admin/agency/facturation/preuves/:id`, `POST /api/admin/agency/facturation/preuves/comptoir` | `428`                         |
+| Changer un abonnement, encaisser ou régler l'accès           | `POST/PATCH /api/admin` (`billing_*`)                                                                   | `428`                         |
+| Créer, retarifer ou retirer une formule                      | `PATCH /api/admin/agency/formules`                                                                      | `428`                         |
+| Chiffrer, envoyer ou décider un devis                        | `POST /api/admin/agency/devis`, `PATCH/POST /api/admin/agency/devis/:id`                                | `428`                         |
+| Chiffrer une demande, l'accepter ou enregistrer un règlement | `PATCH /api/admin/agency/requests`, `PATCH /api/admin/agency/requests/:id`                              | `428`                         |
 
 Cette liste n'est pas exhaustive : de nombreuses autres routes mutantes
 (vitrine, comptes fournisseurs, développement, suivi, notifications,
