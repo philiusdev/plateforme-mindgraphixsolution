@@ -103,6 +103,14 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "development", label: "Développement" },
 ];
 
+const LIBELLE_ETAT_DEPLOIEMENT: Record<string, string> = {
+  queued: "En file d’attente",
+  building: "En cours de construction",
+  ready: "Prêt",
+  error: "Erreur",
+  canceled: "Annulé",
+};
+
 const ONGLETS: Partial<Record<Section, Tab>> = {
   billing: "billing",
   tickets: "support",
@@ -784,7 +792,7 @@ export function FicheSite({
                 <dl>
                   <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non configuré"}</dd></div>
                   <div><dt>Projet Vercel</dt><dd>{detail.development.vercel_project_id ? "Configuré" : "Non configuré"}</dd></div>
-                  <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ?? "Aucun état reçu"}</dd></div>
+                  <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ? LIBELLE_ETAT_DEPLOIEMENT[detail.development.deployment_status] ?? detail.development.deployment_status : "Aucun état reçu"}</dd></div>
                   <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
                 </dl>
               ) : (

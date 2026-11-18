@@ -1,3 +1,11 @@
+<!--
+STATUT : OBSOLÈTE — ce rapport décrit un état antérieur à la suppression des
+écrans préparés-jamais-montés (PlateformeAvancee, TelemetrieCockpit), de la
+frappe P-04 à la mécanique des étapes. Les références aux fichiers supprimés ci-dessous
+ne sont conservées que pour fidélité historique. État courant : voir
+docs/ETAT-DU-PROJET.md, sections « Ajout du 2026-11-18 ».
+-->
+
 # Audit UX — console d'administration MGS (centre de contrôle)
 
 **Date du document** : 2026-11-18
