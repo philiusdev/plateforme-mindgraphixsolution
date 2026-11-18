@@ -1,5 +1,11 @@
 "use client";
 
+const LIBELLES_STATUT_PREUVE: Record<string, string> = {
+  en_attente: "En attente",
+  validees: "Validées",
+  rejetees: "Rejetées",
+};
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Bouton, EtatVide, Squelette } from "@/components/ui";
@@ -168,7 +174,7 @@ export function PanneauPreuvesPaiement({ peutGerer }: { peutGerer: boolean }) {
                   preuve.amount_declared,
                   preuve.transaction_ref,
                   preuve.source === "site" ? "Envoyée par le site" : "Reçue en personne",
-                  preuve.status,
+                  LIBELLES_STATUT_PREUVE[preuve.status] ?? preuve.status,
                   dateFr(preuve.created_at),
                 ]),
               );
