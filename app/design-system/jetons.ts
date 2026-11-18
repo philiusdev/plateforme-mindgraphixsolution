@@ -65,7 +65,7 @@ export const COULEURS: readonly JetonCouleur[] = [
   { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#e0b95c", clair: "#6f5a26", note: "survol des boutons principaux" },
   { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#e6c87a", clair: "#8a6d33", note: "accent lisible en texte" },
   { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#8a6d33", clair: "#5c4a22" },
-  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#ffffff", clair: "#ffffff", note: "encre sur fond accent" },
+  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#1a1305", clair: "#ffffff", note: "encre sur fond accent" },
   { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#d0a37a", clair: "#8a5f28", note: "information teintee accent" },
 
   // Etats — tons de texte sur fond theme, avec encre dediee aux pastilles.
