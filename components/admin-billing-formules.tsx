@@ -15,6 +15,8 @@ import styles from "./admin-billing-formules.module.css";
 import { PanneauConsole } from "./admin/console-ui";
 import { fetchAvecReauthentification } from "./admin/reauthentification";
 
+const TYPES_SITE_SET = new Set<string>(TYPES_SITE);
+
 /**
  * Une formule et ce que l'agent doit savoir avant de la toucher.
  *
@@ -101,7 +103,7 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | 
       sort_order: typeof ligne.sort_order === "number" ? ligne.sort_order : 0,
       created_at: typeof ligne.created_at === "string" ? ligne.created_at : "",
       compatible_site_types: Array.isArray(ligne.compatible_site_types)
-        ? ligne.compatible_site_types.filter((value): value is TypeSite => TYPES_SITE.includes(value as TypeSite))
+        ? ligne.compatible_site_types.filter((value): value is TypeSite => TYPES_SITE_SET.has(value as TypeSite))
         : [...TYPES_SITE],
     };
     lignes.push({

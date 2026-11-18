@@ -55,6 +55,7 @@ export function extrairePropositionCode(value, expectedPaths) {
 
   const changes = [];
   const receivedPaths = new Set();
+  const expectedPathsSet = new Set(expectedPaths);
   for (const change of proposal.changes) {
     if (
       !change ||
@@ -65,7 +66,7 @@ export function extrairePropositionCode(value, expectedPaths) {
       Buffer.byteLength(change.content, "utf8") > 24 * 1024 ||
       change.content.includes("\0") ||
       receivedPaths.has(change.path) ||
-      !expectedPaths.includes(change.path)
+      !expectedPathsSet.has(change.path)
     ) return null;
     receivedPaths.add(change.path);
     changes.push({ path: change.path, content: change.content });
