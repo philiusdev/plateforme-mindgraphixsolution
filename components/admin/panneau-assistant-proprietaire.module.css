@@ -1,0 +1,257 @@
+/* Assistant personnel du compte propriétaire — vue privée, sobre et dense. */
+
+.zone {
+  display: grid;
+  gap: var(--ui-space-4);
+  min-width: 0;
+}
+
+.titreTete {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.titreTete svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  color: var(--primary-texte);
+}
+
+.deuxColonnes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-4);
+  align-items: start;
+}
+
+.spanTout {
+  grid-column: 1 / -1;
+}
+
+.panneau {
+  min-width: 0;
+  padding: var(--ui-space-4) var(--ui-space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--carte);
+}
+
+.panneau h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  margin: 0 0 var(--ui-space-3);
+  color: var(--ink);
+  font-size: var(--ui-text-section-heading);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.panneau h4 svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--muted);
+}
+
+/* ---------- Comptes en échec ---------- */
+
+.listeComptes {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--ui-text-body);
+}
+
+.compte:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.compteEmail {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.compteDetail {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Dernières actions ---------- */
+
+.listeActions {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.action {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--ui-text-body);
+}
+
+.action:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.action time {
+  flex: none;
+  min-width: 92px;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.actionTexte {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Mémo privé ---------- */
+
+.formulaireNote {
+  display: flex;
+  gap: var(--ui-space-2);
+  align-items: center;
+  margin-bottom: var(--ui-space-3);
+}
+
+.champNote {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+
+.champNote::placeholder {
+  color: var(--muted);
+}
+
+.champNote:focus-visible {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.listeNotes {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0 0 var(--ui-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.noteTexte {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--ui-text-body);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.retirerNote {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--transition) var(--ease), background var(--transition) var(--ease);
+}
+
+.retirerNote:hover {
+  color: var(--ink);
+  background: var(--surface-3, var(--line));
+}
+
+.retirerNote svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Texte discret ---------- */
+
+.noteDiscrete {
+  margin: var(--ui-space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  line-height: 1.45;
+}
+
+.releve {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .deuxColonnes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .panneau {
+    padding: var(--ui-space-4);
+  }
+
+  .formulaireNote {
+    flex-wrap: wrap;
+  }
+
+  .action {
+    flex-direction: column;
+    gap: var(--ui-space-1);
+  }
+}
