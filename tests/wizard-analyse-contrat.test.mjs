@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-// Contrat UI <-> backend du bouton « Analyser le dépôt » du wizard client
+// Contrat UI <-> backend de l'analyse automatique du wizard client
 // (components/admin/provisionner-site.tsx). La PR #164 (feat/wizard-client-analyse)
-// réorganise le formulaire en dépôt -> analyser -> admin-email prérempli ; ce
-// test fige ce contrat en source-grep uniquement : lecture du fichier source +
-// sous-chaînes, comme tests/admin-notifications.test.mjs et
-// tests/admin-development-provider-access.test.mjs.
+// a posé le bouton « Analyser le dépôt » ; la branche feat/wizard-auto-analyse
+// le remplace par un declenchement automatique a la selection du depot, avec un
+// « Reessayer » discret sur echec. Ce test fige ce contrat en source-grep
+// uniquement : lecture du fichier source + sous-chaines, comme
+// tests/admin-notifications.test.mjs et tests/admin-development-provider-access.test.mjs.
 //
 // SANS routage et SANS rendu DOM : aucun import applicatif ici.
 //
@@ -37,7 +38,7 @@ test("wizard : la section « Analyse du dépôt » apparaît APRÈS le bloc Clie
   assert.ok(analyse < acces, "la section Analyse du dépôt précède le bloc Accès");
 });
 
-test("wizard : le bouton Analyser appelle le contrat /api/admin/development/providers/github/analyser", () => {
+test("wizard : la selection d'un depot declenche l'analyse automatiquement", () => {
   // L'appel passe par fetchAvecReauthentification (re-auth silencieuse sur 401),
   // avec le même contrat de paramètres que la route : ?repository=…&compte_id=…
   assert.match(
@@ -48,6 +49,19 @@ test("wizard : le bouton Analyser appelle le contrat /api/admin/development/prov
   assert.match(wizard, /params\.set\("compte_id", compteGitHubSelectionne\)/);
   // L'UI n'appelle jamais GitHub en direct : la route serveur est la seule porte.
   assert.doesNotMatch(wizard, /https:\/\/api\.github\.com\//);
+  // Le choix d'un depot dans la liste lance l'analyse sans bouton intermediaire :
+  // remise a zero puis appel explicite avec le nom du depot.
+  assert.match(
+    wizard,
+    /setDepotGithubExistant\(depot\.full_name\);\s*\n\s*reinitialiserAnalyse\(\);\s*\n\s*void analyserDepot\(depot\.full_name\);/,
+  );
+  // Plus aucun bouton « Analyser le depot » : la route est appelee par la
+  // selection. En cas d'echec, un « Reessayer » discret reste disponible.
+  assert.doesNotMatch(wizard, /Analyser le dépôt/);
+  assert.match(
+    wizard,
+    /onClick=\{\(\) => void analyserDepot\(\)\}>\s*\n\s*Réessayer\s*\n\s*<\/button>/,
+  );
 });
 
 test("wizard : l'état de l'analyse disparaît dès que le dépôt change", () => {
@@ -127,6 +141,24 @@ test("wizard : « Utiliser cet administrateur » n'est coché que si un email es
   );
 });
 
+test("wizard : le type de site détecté pré-remplit la sélection une fois connu", () => {
+  // La reponse du backend est eclairee dans validerAnalyseDepot : type_site
+  // est additif (absent => valeur null, rapport non invalide).
+  assert.match(wizard, /estObjet\(data\.type_site\)/);
+  assert.match(wizard, /valeur: valeurTypeSiteBrute === "boutique"/);
+  // Une fois le rapport connu, une valeur non nulle pre-remplit le type de site.
+  assert.match(
+    wizard,
+    /if \(rapport\.typeSite\.valeur\) \{\s*\n\s*setSiteType\(rapport\.typeSite\.valeur\);/,
+  );
+  // Aucune valeur claire (null) => aucune pre-selection forcee.
+  assert.doesNotMatch(wizard, /setSiteType\(rapport\.typeSite\.valeur \?\?/);
+  // L'utilisateur conserve la main : la selection reste un groupe de boutons
+  // modifiables, et la fiche « Type du site existant » garde son libelle.
+  assert.match(wizard, /Type du site existant/);
+  assert.match(wizard, /aria-pressed=\{siteType === item\.id\}/);
+});
+
 test("wizard : le volet Analyse est purement textuel, sans dépendance externe ni badge", () => {
   const debut = wizard.indexOf("<h3>Analyse du dépôt</h3>");
   const fin = wizard.indexOf("<h3>Accès</h3>");
@@ -143,7 +175,10 @@ test("wizard : le volet Analyse est purement textuel, sans dépendance externe n
   // aucun élément DOM ou test de rendu impliqué ici.
   const importUi = wizard.match(/import \{[^}]*\} from "@\/components\/ui";/);
   assert.ok(importUi, "l'import depuis @/components/ui existe");
-  assert.match(importUi[0], /Bouton/);
   assert.match(importUi[0], /EtatVide/);
   assert.match(importUi[0], /ChargementConsole/);
+  // Le bouton « Analyser le dépôt » a disparu avec le déclenchement automatique.
+  assert.doesNotMatch(wizard, /<Bouton\b/);
+  // Quand l'analyse échoue, un « Réessayer » discret (text-button) reste.
+  assert.match(wizard, /className="text-button" type="button" onClick=\{\(\) => void analyserDepot\(\)\}>/);
 });
