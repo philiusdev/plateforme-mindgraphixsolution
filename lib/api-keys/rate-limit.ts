@@ -45,6 +45,7 @@ export async function recordApiKeyCall(
   supabase: SupabaseClient,
   apiKeyId: string
 ): Promise<void> {
-  // Enregistrement en base à implémenter
-  console.log(`[api-key-rate-limit] Appel enregistré pour ${apiKeyId}`);
+  // Enregistrement en base à implémenter : aucun effet de bord tant qu'il n'existe pas.
+  void supabase;
+  void apiKeyId;
 }
