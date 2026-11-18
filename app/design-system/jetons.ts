@@ -63,7 +63,7 @@ export const COULEURS: readonly JetonCouleur[] = [
   // Accent — l'orange doux commun a toute la console.
   { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#c9a24b", clair: "#8a6d33" },
   { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#e0b95c", clair: "#6f5a26", note: "survol des boutons principaux" },
-  { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#e6c87a", clair: "#8a6d33", note: "accent lisible en texte" },
+  { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#e6c87a", clair: "#6f5a26", note: "accent lisible en texte" },
   { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#8a6d33", clair: "#5c4a22" },
   { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#1a1305", clair: "#ffffff", note: "encre sur fond accent" },
   { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#d0a37a", clair: "#8a5f28", note: "information teintee accent" },
@@ -71,7 +71,7 @@ export const COULEURS: readonly JetonCouleur[] = [
   // Etats — tons de texte sur fond theme, avec encre dediee aux pastilles.
   { nom: "info", groupe: GROUPE_ETATS, sombre: "#7fb4e8", clair: "#1d4ed8" },
   { nom: "success", groupe: GROUPE_ETATS, sombre: "#7dd3a0", clair: "#15803d" },
-  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#e0b95c", clair: "#8a6d33" },
+  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#e0b95c", clair: "#6f5a26" },
   { nom: "danger", groupe: GROUPE_ETATS, sombre: "#f08080", clair: "#dc2626" },
   { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "#f4a3a3", clair: "#991b1b", note: "bordure danger au survol" },
   { nom: "neutral", groupe: GROUPE_ETATS, sombre: "#c4b9a0", clair: "#55483a", note: "alias de --ink-doux" },
