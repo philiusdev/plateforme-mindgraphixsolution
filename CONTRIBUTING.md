@@ -9,10 +9,10 @@ Merci de garder la plateforme propre. Ce document décrit comment le dépôt
 npm ci
 cp .env.example .env.local   # identifiants du backend commun, jamais commités
 npm run migrations:verifier  # constant serveur vs fichiers livrés
-npm run test:admin           # 973 tests, Node 26 (--experimental-strip-types)
+npm run test:admin           # 1028 pass / 1 skip, Node 22 (--experimental-strip-types)
 ```
 
-Node **26.x**. `npx tsc --noEmit` doit rester propre : c'est le garde-fou
+Node **22.x**. `npx tsc --noEmit` doit rester propre : c'est le garde-fou
 principal avant tout push.
 
 ## Branche, PR, merge
