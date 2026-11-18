@@ -54,6 +54,10 @@
   display: grid;
   max-width: 520px;
   gap: 14px;
+  /* Fond toujours proche du noir (boite « terminal »), hors bascule de theme :
+     l'encre de base est donc une encre claire figee, lisible sur #080808 en
+     sombre ET en clair (les enfants reprennent tous cette meme teinte). */
+  color: #f0e7de;
   padding: clamp(16px, 3.5vw, 22px);
   border: 1px solid rgba(200, 141, 109, 0.3);
   border-radius: 10px;
