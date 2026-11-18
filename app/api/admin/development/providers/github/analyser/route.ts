@@ -7,6 +7,11 @@ import {
   extraireEmails,
   trouverProjetVercelPeigne,
 } from "@/lib/depot-analyse";
+import {
+  cheminPackageJsonPrioritaire,
+  detecterTypeSite,
+  type TypeSiteAnalyse,
+} from "@/lib/depot-analyse-type";
 import { jetonCompte } from "@/lib/comptes-fournisseurs";
 import { verifierLimiteFournisseur } from "@/lib/admin-provider-rate-limit";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -364,6 +369,20 @@ export async function GET(request: Request) {
     ? await lireArbreGitHub(owner, repo, branchePourArbre, token)
     : { chemins: [], tronque: false, disponible: false };
 
+  // Type de site probable : lu depuis le package.json le plus proche de la
+  // racine (jamais plus d'un fichier supplementaire) et l'arbre deja
+  // recupere. Arbre indisponible => valeur null, raison explicite.
+  let typeSite: TypeSiteAnalyse;
+  if (!arbre.disponible) {
+    typeSite = { valeur: null, raison: "Arbre du dépôt indisponible : type de site non déterminé." };
+  } else {
+    const cheminPackageJson = cheminPackageJsonPrioritaire(arbre.chemins);
+    const packageJson = cheminPackageJson
+      ? await lireFichierCandidat(owner, repo, cheminPackageJson, token)
+      : null;
+    typeSite = detecterTypeSite({ chemins: arbre.chemins, packageJson });
+  }
+
   const candidats = choisirFichiersCandidats(arbre.chemins);
   const emailsVus = new Set<string>();
   const sources: string[] = [];
@@ -447,6 +466,7 @@ export async function GET(request: Request) {
         source: sources.length > 0 ? sources.join(", ").slice(0, 500) : null,
       },
       vercel,
+      type_site: typeSite,
     },
     { headers: { "Cache-Control": "no-store, private" } },
   );
