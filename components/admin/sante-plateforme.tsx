@@ -1,5 +1,6 @@
 "use client";
 
+import { libelleTypeSite } from "./type-site";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Bouton, ChargementConsole } from "@/components/ui";
@@ -463,7 +464,7 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
                       aria-hidden="true"
                     />
                     <div className={styles.controleCorps}>
-                      <strong>{site.nom} · {site.type}</strong>
+                      <strong>{site.nom} · {libelleTypeSite(site.type)}</strong>
                       <span className={styles.detail}>
                         {LIBELLE_STATUT_SITE[site.status]} · {site.duree_ms} ms
                       </span>

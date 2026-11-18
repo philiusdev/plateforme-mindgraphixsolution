@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Bouton, ChargementConsole, Drawer } from "@/components/ui";
 
 import { compter } from "./affichage";
+import { libelleCible, statutLisible } from "./integrations";
 import { PanneauConsole } from "./console-ui";
 import styles from "./inventaire-fournisseurs.module.css";
 
@@ -427,7 +428,7 @@ export function HistoriqueDeploiementsVercel({
             <li key={deploiement.id}>
               <div>
                 <strong>{deploiement.name}</strong>
-                <span>{deploiement.target === "production" ? "Production" : "Preview"} · {deploiement.state}</span>
+                <span>{libelleCible(deploiement.target)} · {statutLisible(deploiement.state)}</span>
                 {deploiement.branch && <span>Branche : {deploiement.branch}</span>}
                 {deploiement.commit && <code>{deploiement.commit}</code>}
                 {deploiement.url && <span>URL de prévisualisation : {deploiement.url.replace(/^https?:\/\//, "")}</span>}
@@ -446,7 +447,7 @@ export function HistoriqueDeploiementsVercel({
                 <Drawer
                   open
                   title={`Logs · ${projet.name}`}
-                  description={`Déploiement ${deploiement.id} · ${deploiement.state}`}
+                  description={`Déploiement ${deploiement.id} · ${statutLisible(deploiement.state)}`}
                   onClose={() => setDeploiementLogs(null)}>
                   <JournauxDeploiementVercel projet={projet} deploiement={deploiement} compteId={compteId} />
                 </Drawer>

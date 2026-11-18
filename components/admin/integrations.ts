@@ -117,6 +117,29 @@ export function latence(valeur: number | null): string {
   return `${new Intl.NumberFormat("fr-FR").format(valeur)} ms`;
 }
 
+const LIBELLE_CIBLE: Record<string, string> = {
+  production: "Production",
+  preview: "Prévisualisation",
+  development: "Développement",
+};
+
+export function libelleCible(value: string | null | undefined): string {
+  if (!value) return "Cible inconnue";
+  return LIBELLE_CIBLE[value] ?? value;
+}
+
+const LIBELLE_TYPE_VARIABLE: Record<string, string> = {
+  system: "Système",
+  encrypted: "Chiffrée",
+  plain: "En clair",
+  sensitive: "Sensible",
+};
+
+export function libelleTypeVariable(value: string | null | undefined): string {
+  if (!value) return "—";
+  return LIBELLE_TYPE_VARIABLE[value] ?? value;
+}
+
 export function statutLisible(status: string): string {
   const statuts: Record<string, string> = {
     BUILDING: "En cours",

@@ -17,6 +17,9 @@ import {
   MOTIFS_SUSPENSION,
 } from "./suspension";
 import { libelleTypeSite } from "./type-site";
+import { LIBELLES } from "../admin-billing";
+import { ETIQUETTE_PRIORITE_TICKET } from "./panneau-demandes";
+import { libelleCible } from "./integrations";
 import { OperationsSite } from "./operations-site";
 import { PanneauSitePaiements } from "./panneau-site-paiements";
 import { PanneauResumeExecutif } from "./panneau-resume-executif";
@@ -673,7 +676,7 @@ export function FicheSite({
                 {donnees.invoices.map((invoice) => (
                   <li key={invoice.id}>
                     <strong>{invoice.number}</strong>
-                    <span>{invoice.amount} · {invoice.status}</span>
+                    <span>{invoice.amount} · {LIBELLES[invoice.status] ?? invoice.status}</span>
                     <small>Émise le {displayDate(invoice.issued_at)} · Échéance {displayDate(invoice.due_at)}</small>
                   </li>
                 ))}
@@ -693,7 +696,7 @@ export function FicheSite({
                   <li key={ticket.id}>
                     <strong>{ticket.subject}</strong>
                     <StatutTicket value={ticket.status} />
-                    <small>{ticket.priority} · {ticket.assigned_to ?? "Non attribué"} · {displayDate(ticket.created_at)}</small>
+                    <small>{(ETIQUETTE_PRIORITE_TICKET as Record<string, string>)[ticket.priority] ?? ticket.priority} · {ticket.assigned_to ?? "Non attribué"} · {displayDate(ticket.created_at)}</small>
                   </li>
                 ))}
               </ul>
@@ -882,7 +885,7 @@ export function FicheSite({
                             <small>
                               <Badge ton={tonDeploiement(deploiement.status)}>{statutLisible(deploiement.status)}</Badge>
                               {" · "}
-                              {deploiement.target === "production" ? "Production" : deploiement.target ?? "Cible inconnue"}
+                              {libelleCible(deploiement.target)}
                               {" · "}
                               {dateDeploiement(deploiement.created_at)}
                             </small>
