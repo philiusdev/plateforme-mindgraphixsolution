@@ -368,8 +368,16 @@ export async function GET(request: Request) {
   const emailsVus = new Set<string>();
   const sources: string[] = [];
   const urls: string[] = htmlUrl ? [htmlUrl] : [];
-  for (const chemin of candidats) {
-    const contenu = await lireFichierCandidat(owner, repo, chemin, token);
+  // `candidats` compte au plus MAX_FICHIERS_CANDIDATS (4) chemins. Leurs
+  // lectures partent ensemble ; l'agregation reste dans l'ordre des chemins,
+  // donc `sources`, `emailsVus` et `urls` sont alimentes comme par la boucle
+  // sequentielle.
+  const contenus = await Promise.all(
+    candidats.map((chemin) => lireFichierCandidat(owner, repo, chemin, token)),
+  );
+  for (let index = 0; index < candidats.length; index += 1) {
+    const chemin = candidats[index];
+    const contenu = contenus[index];
     if (!contenu) continue;
     const emails = extraireEmails(contenu);
     if (emails.length > 0) sources.push(chemin);

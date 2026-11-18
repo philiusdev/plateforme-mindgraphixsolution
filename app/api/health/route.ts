@@ -438,8 +438,17 @@ export async function GET() {
     { schema: "royal_shop", tables: TABLES_ROYAL_SHOP },
   ] as const;
 
-  for (const { schema, tables } of SCHEMAS_CLIENTS) {
-    const { absentes, messages } = await sonterTablesSchema(supabase, schema, tables);
+  // Les deux schemas (`SCHEMAS_CLIENTS`, liste fixe) sont sondes ensemble ;
+  // les entrees de `verifications` et les journaux restent dans l'ordre de
+  // la liste, comme avec la boucle sequentielle.
+  const resultatsSchema = await Promise.all(
+    SCHEMAS_CLIENTS.map(async ({ schema, tables }) => ({
+      schema,
+      resultat: await sonterTablesSchema(supabase, schema, tables),
+    })),
+  );
+  for (const { schema, resultat } of resultatsSchema) {
+    const { absentes, messages } = resultat;
     if (messages.length > 0) {
       // Au journal, pas dans la reponse : la route est publique. Ces messages
       // disent pourquoi la sonde a echoue, ils ne changent pas le verdict.
