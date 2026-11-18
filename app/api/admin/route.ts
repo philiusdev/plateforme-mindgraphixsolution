@@ -2045,6 +2045,22 @@ export async function PATCH(request: Request) {
       : apres,
     detail: null,
   });
+  // Une adresse publique vient de changer : la joignabilite enregistree decrit
+  // l'ANCIENNE adresse et ne vaut plus pour la nouvelle — cinq minutes de
+  // verdict perime sinon. On remet donc probed_at (et reachable avec) a NULL :
+  // la prochaine lecture relance la sonde au lieu de recycler une mesure.
+  // L'echec n'est pas remonte : l'ecriture demandee a eu lieu et le journal
+  // est ecrit ; au pire la console affiche une mesure d'ancienne adresse le
+  // temps d'une relecture — le journal signale que la base n'a pas suivi.
+  if (kind === "site" && cleanValues.url !== undefined) {
+    const { error: erreurInvalidation } = await supabase
+      .from("sites")
+      .update({ probed_at: null, reachable: null })
+      .eq("id", id);
+    if (erreurInvalidation) {
+      console.error("[mgs-admin] Invalidation de la sonde apres changement d’URL impossible.", { id, erreur: erreurInvalidation });
+    }
+  }
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, private" } });
 }
 
