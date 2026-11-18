@@ -177,13 +177,15 @@ const PAGE_ESPACES_VIDE: PageEspaces = {
   totalHorsRecherche: null,
 };
 
-const LIBELLES: Record<string, string> = {
+export const LIBELLES: Record<string, string> = {
   trialing: "Essai",
   active: "Actif",
   past_due: "En retard",
   canceled: "Résilié",
   unpaid: "Non réglé",
   incomplete: "Incomplet",
+  incomplete_expired: "Paiement expiré",
+  paused: "En pause",
   draft: "Brouillon",
   open: "Ouverte",
   paid: "Payée",
