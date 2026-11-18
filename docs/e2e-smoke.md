@@ -7,14 +7,14 @@ sécurité, sonde `/api/health`). Elle ne joue aucune authentification réelle.
 
 ## Ce qui est couvert, et ce qui ne l'est pas
 
-| Spec | Couvre | Ne couvre pas |
-| --- | --- | --- |
-| `connexion.spec.ts` | Titre du document `/connexion`, formulaire e-mail, bouton « Recevoir mon lien de connexion », rendu des erreurs pour une adresse fausse **sans révéler si un compte existe** (anti-énumération) | Le parcours réel jusqu'au code personnel |
-| `403-503-specs.spec.ts` | `GET /api/admin/journal` sans session → **401** ; `POST /api/admin/registre` sans en-tête `Origin` → **403** (contrôle du `proxy.ts`, avant la route) | La 503, les sessions expirées, les permissions `403` « droits insuffisants » |
-| `admin-sans-session.spec.ts` | `/` sans session → redirection vers `/connexion` ; les raccourcis d'onglet `/#sites`, `/#journal`, `/#announcements`, `/#billing`, `/#vitrine`, `/#security` → idem ; les **URLs inexistantes** `/sites`, `/journal`, `/annonces`, `/facturation`, `/vitrine`, `/securite` sans session → **404** générique, jamais une page d'admin (aucun `role="tablist"` rendu) | Le rendu des onglets avec une vraie session (NON PROUVÉ) |
-| `securite-headers.spec.ts` | En-têtes de `/connexion` : CSP à nonce (`default-src 'self'`, `script-src … 'strict-dynamic'`, `script-src-attr 'none'`, `object-src 'none'`, `frame-ancestors 'self'`), nonce **différent à chaque réponse**, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Robots-Tag`, `Cache-Control: no-store`, HSTS, absence de `X-Powered-By` | La CSP des réponses JSON (volontairement absente du proxy), les en-têtes en HTTPS réel |
-| `sante.spec.ts` | `/api/health` répond en **moins de 15 s** (budget `maxDuration`), corps JSON lisible (`status` ∈ `ok`/`degrade`/`hs`), HTTP 200 ou 503 | Un 200 `ok` : exige une base joignable et à jour ; la CI ne la fournit pas |
-| `protecion-config.ts` | Helpers partagés : `gotoAndWait(page, url)`, variables `PLAYWRIGHT_LOGIN_EMAIL` / `PLAYWRIGHT_LOGIN_PASSWORD` | — |
+| Spec                         | Couvre                                                                                                                                                                                                                                                                                                                                                                          | Ne couvre pas                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `connexion.spec.ts`          | Titre du document `/connexion`, formulaire e-mail, bouton « Recevoir mon lien de connexion », rendu des erreurs pour une adresse fausse **sans révéler si un compte existe** (anti-énumération)                                                                                                                                                                                 | Le parcours réel jusqu'au code personnel                                               |
+| `403-503-specs.spec.ts`      | `GET /api/admin/journal` sans session → **401** ; `POST /api/admin/registre` sans en-tête `Origin` → **403** (contrôle du `proxy.ts`, avant la route)                                                                                                                                                                                                                           | La 503, les sessions expirées, les permissions `403` « droits insuffisants »           |
+| `admin-sans-session.spec.ts` | `/` sans session → redirection vers `/connexion` ; les raccourcis d'onglet `/#sites`, `/#journal`, `/#announcements`, `/#billing`, `/#vitrine`, `/#security` → idem ; les **URLs inexistantes** `/sites`, `/journal`, `/annonces`, `/facturation`, `/vitrine`, `/securite` sans session → **404** générique, jamais une page d'admin (aucun `role="tablist"` rendu)             | Le rendu des onglets avec une vraie session (NON PROUVÉ)                               |
+| `securite-headers.spec.ts`   | En-têtes de `/connexion` : CSP à nonce (`default-src 'self'`, `script-src … 'strict-dynamic'`, `script-src-attr 'none'`, `object-src 'none'`, `frame-ancestors 'self'`), nonce **différent à chaque réponse**, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Robots-Tag`, `Cache-Control: no-store`, HSTS, absence de `X-Powered-By` | La CSP des réponses JSON (volontairement absente du proxy), les en-têtes en HTTPS réel |
+| `sante.spec.ts`              | `/api/health` répond en **moins de 15 s** (budget `maxDuration`), corps JSON lisible (`status` ∈ `ok`/`degrade`/`hs`), HTTP 200 ou 503                                                                                                                                                                                                                                          | Un 200 `ok` : exige une base joignable et à jour ; la CI ne la fournit pas             |
+| `protecion-config.ts`        | Helpers partagés : `gotoAndWait(page, url)`, variables `PLAYWRIGHT_LOGIN_EMAIL` / `PLAYWRIGHT_LOGIN_PASSWORD`                                                                                                                                                                                                                                                                   | —                                                                                      |
 
 **Important — structure réelle de la console** : la console d'administration
 est une **page unique** rendue à `/` (`app/page.tsx` → `AdminDashboard`), à
@@ -24,8 +24,7 @@ onglets (`role="tablist"`, « Sections du centre de contrôle »). Il n'existe
 L'accès y passe donc toujours par la redirection de `app/page.tsx` ou par une
 404 — mais la propriété de sécurité
 qui compte est testée des deux côtés : **aucune page d'administration n'est
-rendue sans session**, que ce soit par redirection (`/` et `/#onglet`) ou par
-404. Les specs le constatent ; ne pas les « adapter » si la console devient
+rendue sans session**, que ce soit par redirection (`/` et `/#onglet`) ou par 404. Les specs le constatent ; ne pas les « adapter » si la console devient
 multi-routes : ajouter alors les vraies routes au spec.
 
 **Non couvert, par construction** : la connexion réelle (lien magique puis
@@ -134,10 +133,10 @@ node tests/charge/charge-leger.mjs --chemin=/api/health --n=50 --concurrency=5
 Build local (`npx next build --webpack`, `npx next start -p 3100`), sans
 `NEXT_PUBLIC_SUPABASE_URL` dans l'environnement de ce poste :
 
-| URL | N | Conc. | TTFB min / moy. | TTFB p50 / p95 | TTFB max | Succès (codes) | Codes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `/connexion` | 50 | 5 | 67,6 / 105,0 ms | 99,9 / 143,5 ms | 150,3 ms | 50/50 (200-399) | 200×50 |
-| `/api/health` | 50 | 5 | 9,7 / 40,4 ms | 35,6 / 73,7 ms | 111,0 ms | 50/50 (`--codes=200,503`) | 503×50 |
+| URL           | N   | Conc. | TTFB min / moy. | TTFB p50 / p95  | TTFB max | Succès (codes)            | Codes  |
+| ------------- | --- | ----- | --------------- | --------------- | -------- | ------------------------- | ------ |
+| `/connexion`  | 50  | 5     | 67,6 / 105,0 ms | 99,9 / 143,5 ms | 150,3 ms | 50/50 (200-399)           | 200×50 |
+| `/api/health` | 50  | 5     | 9,7 / 40,4 ms   | 35,6 / 73,7 ms  | 111,0 ms | 50/50 (`--codes=200,503`) | 503×50 |
 
 Lecture honnête de ces chiffres :
 
@@ -259,14 +258,14 @@ serveurs de développement et de build) :
 
 ## Dépannage
 
-| Symptôme | Cause / remède |
-| --- | --- |
-| « port 3000 is already used » | Un autre service écoute ; utiliser `PLAYWRIGHT_PORT=3100` (ci-dessus) |
-| Spec 401 `skipped` « Supabase non configuré » | Le serveur n'a pas de configuration Supabase ; la locale `.env.local` ou les placeholders CI la fournissent |
-| `playwright test` « too many tests found » depuis la racine | Vous avez supprimé le `playwright.config.ts` racine ; le restaurer (il réexporte `tests/e2e/playwright.config.ts`) |
+| Symptôme                                                     | Cause / remède                                                                                                                                 |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| « port 3000 is already used »                                | Un autre service écoute ; utiliser `PLAYWRIGHT_PORT=3100` (ci-dessus)                                                                          |
+| Spec 401 `skipped` « Supabase non configuré »                | Le serveur n'a pas de configuration Supabase ; la locale `.env.local` ou les placeholders CI la fournissent                                    |
+| `playwright test` « too many tests found » depuis la racine  | Vous avez supprimé le `playwright.config.ts` racine ; le restaurer (il réexporte `tests/e2e/playwright.config.ts`)                             |
 | Premier chargement lent (`waiting on http://localhost:3000`) | Normal en `next dev` (compilation à la demande) : le `webServer` attend jusqu'à 180 s ; la suite, elle, dispose de 60 s par test et d'un retry |
-| Chromium manquant (« executable doesn't exist ») | `npx playwright install chromium` |
-| Spec `admin-sans-session` rouge sur les 404 | Une route `/sites` (etc.) a été ajoutée : l'adapter pour vérifier sa redirection vers `/connexion`, pas la 404 |
+| Chromium manquant (« executable doesn't exist »)             | `npx playwright install chromium`                                                                                                              |
+| Spec `admin-sans-session` rouge sur les 404                  | Une route `/sites` (etc.) a été ajoutée : l'adapter pour vérifier sa redirection vers `/connexion`, pas la 404                                 |
 
 ## Structure des fichiers
 

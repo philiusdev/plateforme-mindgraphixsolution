@@ -99,9 +99,9 @@ Le workflow configure ces deux secrets SMTP depuis les secrets GitHub déjà
 utilisés par le transport Auth natif; ne pas les recopier dans le dépôt, une
 variable `NEXT_PUBLIC_*` ou un message :
 
-| Secret | Valeur |
-| --- | --- |
-| `AUTH_EMAIL_SMTP_USER` | Adresse complète du compte Google utilisé pour le SMTP |
+| Secret                 | Valeur                                                                 |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `AUTH_EMAIL_SMTP_USER` | Adresse complète du compte Google utilisé pour le SMTP                 |
 | `AUTH_EMAIL_SMTP_PASS` | Mot de passe d'application Google, jamais le mot de passe de connexion |
 
 L'adresse `mgsweb.services@gmail.com` est configurée comme expéditeur commun des

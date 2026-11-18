@@ -10,13 +10,13 @@ Date : 2026-11-16. Base : `origin/master` 0bc310d (merge dans `agents/securite-d
 
 ### 1.1 Ce qui existait (PROUVE, code relu)
 
-| Surface | Mécanisme | Emplacement |
-| --- | --- | --- |
-| Envoi du lien de connexion | limite en base, empreintes HMAC, 5/e-mail 15 min, 20/IP | `lib/admin-rate-limit.ts`, RPC `consume_admin_auth_rate_limit` |
-| Échange de session / code personnel au login | idem (`session`, `verification`) | `app/api/admin/session/route.ts`, `app/api/admin/security-phrase/verify-login/route.ts` |
-| Step-up (code personnel, toutes routes) | 3 échecs → verrouillage serveur, limite BD pour le propriétaire | `lib/admin-step-up-http.ts`, RPC `noter_echec_code_securite_admin` / `deverrouiller_compte_admin` |
-| Opérations fournisseurs (Vercel, GitHub, comptes) | limite en base par compte + IP | `lib/admin-provider-rate-limit.ts`, RPC `consume_admin_provider_rate_limit` |
-| API v1 (boutiques) | limite en base, compte ET inscription atomique, 60 req/min/endpoint | `lib/site-auth.ts` (`api_requete_admise`) |
+| Surface                                           | Mécanisme                                                           | Emplacement                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Envoi du lien de connexion                        | limite en base, empreintes HMAC, 5/e-mail 15 min, 20/IP             | `lib/admin-rate-limit.ts`, RPC `consume_admin_auth_rate_limit`                                    |
+| Échange de session / code personnel au login      | idem (`session`, `verification`)                                    | `app/api/admin/session/route.ts`, `app/api/admin/security-phrase/verify-login/route.ts`           |
+| Step-up (code personnel, toutes routes)           | 3 échecs → verrouillage serveur, limite BD pour le propriétaire     | `lib/admin-step-up-http.ts`, RPC `noter_echec_code_securite_admin` / `deverrouiller_compte_admin` |
+| Opérations fournisseurs (Vercel, GitHub, comptes) | limite en base par compte + IP                                      | `lib/admin-provider-rate-limit.ts`, RPC `consume_admin_provider_rate_limit`                       |
+| API v1 (boutiques)                                | limite en base, compte ET inscription atomique, 60 req/min/endpoint | `lib/site-auth.ts` (`api_requete_admise`)                                                         |
 
 ### 1.2 Ce qui manquait, et ce qui a été fait
 
@@ -78,17 +78,17 @@ clés compte/IP, expiration des fautes), `tests/rate-limit-routes.test.mjs`
 
 ### 2.1 Audit des requêtes sortantes construites depuis une entrée utilisateur
 
-| Source d'URL | Protection | Statut |
-| --- | --- | --- |
-| `sites.url` (sondes de joignabilité, veille, santé) | `lib/public-network.ts` + `lib/site-availability.ts` : résolution DNS unique, socket épinglé sur l'IP vérifiée, IPv4/IPv6 privée/réservée refusées, aucun 3xx suivi | PROUVE (existant) |
-| `sites.url` (probes `/api/health`) | `lib/site-readiness-probe.ts` : idem | PROUVE (existant) |
-| `sites.url` (vérification suspension) | `lib/site-public-verification.ts` : DNS épinglé IPv4 publique uniquement | PROUVE (existant, non modifié — chantier suspension) |
-| Webhooks sortants (enregistrement + test + file de jobs) | `lib/webhooks/url.ts` : **HTTPS uniquement désormais**, identifiants interdits, port 443 uniquement, socket épinglé, **aucune redirection suivie** | PROUVE (renforcé) |
-| URLs d'API (GitHub, Vercel, Anthropic, Google, Resend, Wave, Orange Money) | hôtes en dur dans le code, jamais l'entrée utilisateur | PROUVE |
-| `MGS_AGENCY_SHOWCASE_URL` (contenu par défaut vitrine) | env serveur, HTTPS obligatoire hors localhost | PROUVE (existant) |
-| Saisie `sites.url` dans la console (PATCH /api/admin) | passage au validateur commun, **HTTPS public uniquement** (avant : http accepté) | PROUVE (resserré) |
-| Téléchargement de preuves (payment-proofs) | bucket privé Supabase Storage, aucune URL utilisateur | PROUVE |
-| Logos / médias vitrine | fichiers uploadés avec contrôle de signature (magic bytes), aucun téléchargement serveur d'URL | PROUVE |
+| Source d'URL                                                               | Protection                                                                                                                                                          | Statut                                               |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `sites.url` (sondes de joignabilité, veille, santé)                        | `lib/public-network.ts` + `lib/site-availability.ts` : résolution DNS unique, socket épinglé sur l'IP vérifiée, IPv4/IPv6 privée/réservée refusées, aucun 3xx suivi | PROUVE (existant)                                    |
+| `sites.url` (probes `/api/health`)                                         | `lib/site-readiness-probe.ts` : idem                                                                                                                                | PROUVE (existant)                                    |
+| `sites.url` (vérification suspension)                                      | `lib/site-public-verification.ts` : DNS épinglé IPv4 publique uniquement                                                                                            | PROUVE (existant, non modifié — chantier suspension) |
+| Webhooks sortants (enregistrement + test + file de jobs)                   | `lib/webhooks/url.ts` : **HTTPS uniquement désormais**, identifiants interdits, port 443 uniquement, socket épinglé, **aucune redirection suivie**                  | PROUVE (renforcé)                                    |
+| URLs d'API (GitHub, Vercel, Anthropic, Google, Resend, Wave, Orange Money) | hôtes en dur dans le code, jamais l'entrée utilisateur                                                                                                              | PROUVE                                               |
+| `MGS_AGENCY_SHOWCASE_URL` (contenu par défaut vitrine)                     | env serveur, HTTPS obligatoire hors localhost                                                                                                                       | PROUVE (existant)                                    |
+| Saisie `sites.url` dans la console (PATCH /api/admin)                      | passage au validateur commun, **HTTPS public uniquement** (avant : http accepté)                                                                                    | PROUVE (resserré)                                    |
+| Téléchargement de preuves (payment-proofs)                                 | bucket privé Supabase Storage, aucune URL utilisateur                                                                                                               | PROUVE                                               |
+| Logos / médias vitrine                                                     | fichiers uploadés avec contrôle de signature (magic bytes), aucun téléchargement serveur d'URL                                                                      | PROUVE                                               |
 
 ### 2.2 Créé : `lib/url-securite.ts` (validateur commun)
 
@@ -119,14 +119,14 @@ affichait déjà comme non joignables dans la plupart des cas).
 Avant : `lib/admin-csv.ts` neutralisait `= + - @` en tête (avec blancs de
 tête), mais trois sérialiseurs parallèles n'en savaient rien.
 
-| Fichier | Avant | Après | Statut |
-| --- | --- | --- | --- |
-| `lib/admin-csv.ts` | neutralisation correcte, locale | exportée (`celluleCsv`), même règle pour blancs `\s*` | PROUVE (tests existants verts) |
-| `app/api/v1/analytics/export/route.ts` | interpolation brute `${row.id},${row.type}…` sans échappement ni neutralisation | `serialiserLigneCsv` + BOM | PROUVE |
-| `lib/analytics/reports.ts` (`exporterRapportCSV`) | valeurs brutes non quotées ni neutralisées | `serialiserLigneCsv` + BOM | PROUVE |
-| `lib/search/query.ts` (`exporter`) | quotation maison sans neutralisation | `celluleCsv` par cellule | PROUVE |
-| `components/admin/sante-plateforme.tsx` | copie locale de la règle | helper unique `serialiserCsv` | PROUVE |
-| `components/admin-preuves-paiement.tsx`, `admin-activite-clients.tsx`, `admin-journal.tsx`, `panneau-commerce.tsx`, `panneau-demandes.tsx`, `admin-registre.tsx`, `tableau-sites.tsx`, `admin-billing.tsx`, `components/admin/export-csv.ts` | déjà via `serialiserCsv`/`exporterListeCsv` | inchangés | PROUVE (vérification fichier par fichier) |
+| Fichier                                                                                                                                                                                                                                      | Avant                                                                           | Après                                                 | Statut                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- |
+| `lib/admin-csv.ts`                                                                                                                                                                                                                           | neutralisation correcte, locale                                                 | exportée (`celluleCsv`), même règle pour blancs `\s*` | PROUVE (tests existants verts)            |
+| `app/api/v1/analytics/export/route.ts`                                                                                                                                                                                                       | interpolation brute `${row.id},${row.type}…` sans échappement ni neutralisation | `serialiserLigneCsv` + BOM                            | PROUVE                                    |
+| `lib/analytics/reports.ts` (`exporterRapportCSV`)                                                                                                                                                                                            | valeurs brutes non quotées ni neutralisées                                      | `serialiserLigneCsv` + BOM                            | PROUVE                                    |
+| `lib/search/query.ts` (`exporter`)                                                                                                                                                                                                           | quotation maison sans neutralisation                                            | `celluleCsv` par cellule                              | PROUVE                                    |
+| `components/admin/sante-plateforme.tsx`                                                                                                                                                                                                      | copie locale de la règle                                                        | helper unique `serialiserCsv`                         | PROUVE                                    |
+| `components/admin-preuves-paiement.tsx`, `admin-activite-clients.tsx`, `admin-journal.tsx`, `panneau-commerce.tsx`, `panneau-demandes.tsx`, `admin-registre.tsx`, `tableau-sites.tsx`, `admin-billing.tsx`, `components/admin/export-csv.ts` | déjà via `serialiserCsv`/`exporterListeCsv`                                     | inchangés                                             | PROUVE (vérification fichier par fichier) |
 
 Test dédié : `tests/csv-injection.test.mjs` (rapport avec clé `=1+1`,
 recherche avec `=HYPERLINK(...)`, routes sans interpolation brute,
@@ -234,12 +234,12 @@ Exigence de moindre trace volontaire.
 Routées en lecture :
 
 - membres : `GET /api/admin/membres` (liste/recherche) et `GET
-  /api/admin/membres/export` (export CSV) — `tenant_memberships`,
+/api/admin/membres/export` (export CSV) — `tenant_memberships`,
   périmètres `liste` / `recherche` / `export` ;
 - messages : `GET /api/admin/agency/demandes/[id]/messages` —
   `agency_request_messages`, périmètre `detail` ;
 - factures : `GET /api/admin/agency/facturation/preuves` (liste) et `GET
-  /api/admin/agency/facturation/preuves/[id]` (octets du fichier) —
+/api/admin/agency/facturation/preuves/[id]` (octets du fichier) —
   `payment_proofs`, périmètres `liste` / `detail`.
 
 Appel **avant** la lecture, pour tracer la tentative autant que la réussite ;

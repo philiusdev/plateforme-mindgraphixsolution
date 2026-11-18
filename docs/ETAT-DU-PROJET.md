@@ -18,13 +18,12 @@
 > - Résultat vérifié : la prod a une copie restaurable fonctionnelle, la première
 >   d'un dépôt qui n'en avait jamais prouvée.
 
-
 > **État confirmé en production ce jour (après les merges #90 à #110).**
 >
 > - **L'incident 2FA owner est clos et PR 109 livré.** Ligne `admin_authenticators`
 >   créée le 2026-11-10 par l'ancienne 2FA (supprimée le jour même), chiffrée
 >   avec la clé historique. `verified = false` pose l'air rere. Journal d'`audit
->   ` entrée id 159 (`totp_desactive_manuellement_sql`). Reconnexion puis ré-enrôlement
+` entrée id 159 (`totp_desactive_manuellement_sql`). Reconnexion puis ré-enrôlement
 >   immédiat recommandé avec les **codes de récupération** (uniques, affichés une
 >   fois — migration `202611160010_recovery_codes_admin.sql` — 2026-11-16T17:26).
 > - **Les 6 migrations en attente sont appliquées** (respawn prod 2026-11-16
@@ -96,7 +95,7 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 >
 > Chiffres au 2026-11-16 : **121 migrations** commitées au commit `76664ae`
 > (`git ls-files supabase/migrations | wc -l` ; `DERNIERE_MIGRATION_ATTENDUE
-> = 202611160003` dans `app/api/health/route.ts` au même commit) ;
+= 202611160003` dans `app/api/health/route.ts` au même commit) ;
 > `npm run migrations:verifier` exécuté le 2026-11-16 sur l’arbre de
 > travail : accord constaté — mais l’arbre inclut du travail non mergé
 > (122 fichiers / `202611160004`) : à re-vérifier au merge ; la
@@ -220,17 +219,17 @@ dernières informations consignées avant les vérifications d'octobre. Leur
 une disponibilité actuelle. Pour l'état courant, voir la section
 « Phase État réel fin novembre 2026 » en fin de document.
 
-| Système | Où | État |
-|---|---|---|
-| Plateforme MGS | Supabase `cfzkeffycmwcigznmjgj` et Vercel | Migration `202610070010` appliquée et testée ; le déploiement attend cette version et `/api/health` répond `ok`. |
-| Site public MGS | `mindgraphixsolution.vercel.app` | Adresse publique reprise par la console et par le crédit des sites clients ; l'ancien hôte `site-vitrine-mindgraphixsolution.vercel.app` reste autorisé dans les redirections pendant la transition Vercel. |
-| Royal Shop | `friperie-app.vercel.app` | Déployé après ajout de la messagerie agence ↔ client ; `/api/health` répond `ok`. |
-| MGS Account (Système B) | même projet | tables, RLS, déclencheurs appliqués et testés |
-| Espace client | site vitrine, `/espace-client` | **fonctionnel en développement et en production** (SMTP Gmail en place) |
-| Connecteur agence (Système A) | dépôt à part | installé dans le template et Royal Shop, contrat à recopier (voir plus bas) |
-| Agence commune | même projet, onglet « Mon agence » | identité, bouton flottant, prestations et offres administrables depuis le tableau de bord |
-| Design streetwear | site vitrine + cerveau | poussé |
-| Console d'administration | onglets « Centre de contrôle » | **refaite pour l'échelle** : tri et pagination sur les listes, recherche globale, recherche et filtre par rôle dans le registre MGS, raccourcis clavier et aide intégrée, onglet actif conservé dans l'adresse et lien de section copiable, alertes non lues dans le titre du navigateur, indicateur hors ligne, mesures de sites détaillées et filtrables, indication hors ligne, actualisation automatique activable et mémorisée, vues locales enregistrables, notifications suivies avec préférences personnelles par catégorie et filtre local par catégorie ou non-lues, suivi des échéances de domaines avec alertes à 30 jours, alertes de sites injoignables avec date du dernier test, exports CSV des pages de boutiques, commerce, demandes, tickets, activité client, membres et historique d'administration, écritures transactionnelles. Le découpage est dans `components/admin/` et `components/ui/` |
+| Système                       | Où                                        | État                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plateforme MGS                | Supabase `cfzkeffycmwcigznmjgj` et Vercel | Migration `202610070010` appliquée et testée ; le déploiement attend cette version et `/api/health` répond `ok`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Site public MGS               | `mindgraphixsolution.vercel.app`          | Adresse publique reprise par la console et par le crédit des sites clients ; l'ancien hôte `site-vitrine-mindgraphixsolution.vercel.app` reste autorisé dans les redirections pendant la transition Vercel.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Royal Shop                    | `friperie-app.vercel.app`                 | Déployé après ajout de la messagerie agence ↔ client ; `/api/health` répond `ok`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| MGS Account (Système B)       | même projet                               | tables, RLS, déclencheurs appliqués et testés                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Espace client                 | site vitrine, `/espace-client`            | **fonctionnel en développement et en production** (SMTP Gmail en place)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Connecteur agence (Système A) | dépôt à part                              | installé dans le template et Royal Shop, contrat à recopier (voir plus bas)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Agence commune                | même projet, onglet « Mon agence »        | identité, bouton flottant, prestations et offres administrables depuis le tableau de bord                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Design streetwear             | site vitrine + cerveau                    | poussé                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Console d'administration      | onglets « Centre de contrôle »            | **refaite pour l'échelle** : tri et pagination sur les listes, recherche globale, recherche et filtre par rôle dans le registre MGS, raccourcis clavier et aide intégrée, onglet actif conservé dans l'adresse et lien de section copiable, alertes non lues dans le titre du navigateur, indicateur hors ligne, mesures de sites détaillées et filtrables, indication hors ligne, actualisation automatique activable et mémorisée, vues locales enregistrables, notifications suivies avec préférences personnelles par catégorie et filtre local par catégorie ou non-lues, suivi des échéances de domaines avec alertes à 30 jours, alertes de sites injoignables avec date du dernier test, exports CSV des pages de boutiques, commerce, demandes, tickets, activité client, membres et historique d'administration, écritures transactionnelles. Le découpage est dans `components/admin/` et `components/ui/` |
 
 ### Jalons de migration consignés précédemment (liste non exhaustive)
 
@@ -239,43 +238,43 @@ servir à calculer la version actuellement attendue. L’inventaire des fichiers
 présents se vérifie avec `npm run migrations:verifier` ; seule une lecture de la
 base permet de confirmer les migrations réellement appliquées.
 
-| Version | Nom | Rôle |
-|---|---|---|
-| `202609280001` | `platform_schema` | socle de la plateforme |
-| `202609280002` | `shared_tenant_foundation` | ténancy partagée entre boutiques |
-| `202609280003` | `royal_shop_schema` | métier Royal Shop |
-| `202609280004` | `royal_shop_service_role_privileges` | droits backend Royal Shop |
-| `202609280005` | `faso_mode_schema` | métier Faso Mode |
-| `202609280006` | `agency_catalog` | catalogue de l'offre agence : `agency_settings`, `agency_offers` |
-| `202609290001` | `tenant_scoped_signup` | aiguillage des inscriptions par boutique |
-| `202609290002` | `mgs_account_core` | `mgs_profiles`, `mgs_account_stores`, RLS |
-| `202609290003` | `mgs_account_stores` | rattachement des commandes |
-| `202609290004` | `mgs_account_automatic` | création du compte au moment de la commande |
-| `202609290005` | `leads_phone` | téléphone des prospects |
-| `202609290006` | `performance_indexes` | index de performance |
-| `202609290007` | `platform_admins` | registre des administrateurs de la plateforme |
-| `202609290008` | `site_admins` | administrateurs par boutique |
-| `202609290010` | `billing` | abonnements et factures |
-| `202609290011` | `sonde_et_journaux` | sonde de santé et purge des journaux |
-| `202609290012` | `presence_des_sites` | présence dérivée de `last_seen_at` |
-| `202609290013` | `disponibilite_des_sites` | fenêtre d'activité partagée |
-| `202609290014` | `offre_active` | offres actives |
-| `202609290015` | `demandes_prestations_agence` | demandes de prestations |
-| `202609290016` | `securiser_tickets` | durcissement des tickets |
-| `202609290017` | `agence_commune_et_bouton_flottant` | catalogue commun par tenant, bouton flottant |
-| `202610020001` | `admin_entreprise_et_passage_a_l_echelle` | journaux, pagination et mesures de console |
-| `202610020002` | `ecritures_atomiques_de_la_console` | création transactionnelle des factures et offres |
-| `202610030001` | `renouvellement_des_abonnements` | moteur périodique et route cron |
-| `202610030002` | `portail_des_abonnements` | démarrage idempotent d'un forfait et activation après règlement |
-| `202610070005` | `clore_demande_apres_refus_devis` | une demande refusée reste clôturée |
-| `202610070006` | `offres_abonnement_fcfa_accessibles` | forfaits accessibles à 2 500 et 5 000 F CFA |
-| `202610070007` | `tarifer_offres_agence` | tarif et mode de facturation des services mis en avant |
-| `202610070008` | `messagerie_agence_atomique` | message et événement enregistrés dans une même transaction |
-| `202610070009` | `agence_messages_historique` | autorise les événements de messagerie dans l'historique |
-| `202610070010` | `formation_initiale_apres_creation_payee` | règle historique de formation initiale après achat de création, remplacée par `202610210001` |
-| `202610190001` | `briefs_sans_email` | rend facultatifs l’e-mail des prospects et celui des demandes agence transférées |
-| `202610210001` | `formation_incluse_abonnement_actif` | inclut une formation par site sous abonnement actif ; les demandes suivantes restent payantes |
-| `202610220001` | `catalogue_prestations_sur_devis` | publie les services communs sur devis, conserve la formation incluse sous abonnement puis sur devis, et aligne les offres marketing |
+| Version        | Nom                                       | Rôle                                                                                                                                |
+| -------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `202609280001` | `platform_schema`                         | socle de la plateforme                                                                                                              |
+| `202609280002` | `shared_tenant_foundation`                | ténancy partagée entre boutiques                                                                                                    |
+| `202609280003` | `royal_shop_schema`                       | métier Royal Shop                                                                                                                   |
+| `202609280004` | `royal_shop_service_role_privileges`      | droits backend Royal Shop                                                                                                           |
+| `202609280005` | `faso_mode_schema`                        | métier Faso Mode                                                                                                                    |
+| `202609280006` | `agency_catalog`                          | catalogue de l'offre agence : `agency_settings`, `agency_offers`                                                                    |
+| `202609290001` | `tenant_scoped_signup`                    | aiguillage des inscriptions par boutique                                                                                            |
+| `202609290002` | `mgs_account_core`                        | `mgs_profiles`, `mgs_account_stores`, RLS                                                                                           |
+| `202609290003` | `mgs_account_stores`                      | rattachement des commandes                                                                                                          |
+| `202609290004` | `mgs_account_automatic`                   | création du compte au moment de la commande                                                                                         |
+| `202609290005` | `leads_phone`                             | téléphone des prospects                                                                                                             |
+| `202609290006` | `performance_indexes`                     | index de performance                                                                                                                |
+| `202609290007` | `platform_admins`                         | registre des administrateurs de la plateforme                                                                                       |
+| `202609290008` | `site_admins`                             | administrateurs par boutique                                                                                                        |
+| `202609290010` | `billing`                                 | abonnements et factures                                                                                                             |
+| `202609290011` | `sonde_et_journaux`                       | sonde de santé et purge des journaux                                                                                                |
+| `202609290012` | `presence_des_sites`                      | présence dérivée de `last_seen_at`                                                                                                  |
+| `202609290013` | `disponibilite_des_sites`                 | fenêtre d'activité partagée                                                                                                         |
+| `202609290014` | `offre_active`                            | offres actives                                                                                                                      |
+| `202609290015` | `demandes_prestations_agence`             | demandes de prestations                                                                                                             |
+| `202609290016` | `securiser_tickets`                       | durcissement des tickets                                                                                                            |
+| `202609290017` | `agence_commune_et_bouton_flottant`       | catalogue commun par tenant, bouton flottant                                                                                        |
+| `202610020001` | `admin_entreprise_et_passage_a_l_echelle` | journaux, pagination et mesures de console                                                                                          |
+| `202610020002` | `ecritures_atomiques_de_la_console`       | création transactionnelle des factures et offres                                                                                    |
+| `202610030001` | `renouvellement_des_abonnements`          | moteur périodique et route cron                                                                                                     |
+| `202610030002` | `portail_des_abonnements`                 | démarrage idempotent d'un forfait et activation après règlement                                                                     |
+| `202610070005` | `clore_demande_apres_refus_devis`         | une demande refusée reste clôturée                                                                                                  |
+| `202610070006` | `offres_abonnement_fcfa_accessibles`      | forfaits accessibles à 2 500 et 5 000 F CFA                                                                                         |
+| `202610070007` | `tarifer_offres_agence`                   | tarif et mode de facturation des services mis en avant                                                                              |
+| `202610070008` | `messagerie_agence_atomique`              | message et événement enregistrés dans une même transaction                                                                          |
+| `202610070009` | `agence_messages_historique`              | autorise les événements de messagerie dans l'historique                                                                             |
+| `202610070010` | `formation_initiale_apres_creation_payee` | règle historique de formation initiale après achat de création, remplacée par `202610210001`                                        |
+| `202610190001` | `briefs_sans_email`                       | rend facultatifs l’e-mail des prospects et celui des demandes agence transférées                                                    |
+| `202610210001` | `formation_incluse_abonnement_actif`      | inclut une formation par site sous abonnement actif ; les demandes suivantes restent payantes                                       |
+| `202610220001` | `catalogue_prestations_sur_devis`         | publie les services communs sur devis, conserve la formation incluse sous abonnement puis sur devis, et aligne les offres marketing |
 
 **`202609290009` n'existe pas dans l'historique du dépôt.** Le vérificateur
 consigne ce numéro comme migration préparée puis abandonnée avant livraison ;
@@ -374,14 +373,14 @@ node scripts/configurer-resend.mjs
 
 Le SMTP du projet `cfzkeffycmwcigznmjgj` est configuré et il distribue :
 
-| Réglage | Valeur |
-|---|---|
-| `smtp_host` | `smtp.gmail.com` |
-| `smtp_port` | `587` |
-| `smtp_user` | `philippefaizsanon@gmail.com` |
-| `smtp_admin_email` | `philippefaizsanon@gmail.com` |
-| `smtp_sender_name` | `MindGraphix Solution` |
-| mot de passe | mot de passe d'application Google, dans les secrets |
+| Réglage            | Valeur                                              |
+| ------------------ | --------------------------------------------------- |
+| `smtp_host`        | `smtp.gmail.com`                                    |
+| `smtp_port`        | `587`                                               |
+| `smtp_user`        | `philippefaizsanon@gmail.com`                       |
+| `smtp_admin_email` | `philippefaizsanon@gmail.com`                       |
+| `smtp_sender_name` | `MindGraphix Solution`                              |
+| mot de passe       | mot de passe d'application Google, dans les secrets |
 
 **La panne venait de la configuration, pas du code.** Le projet conservait les
 paramètres SMTP d'un ancien compte, `fasomodeofficiel@gmail.com`, avec des
@@ -402,11 +401,11 @@ projet entier, sans qu'une seule ligne de code ait changé.
 
 Vérifications faites depuis cette configuration :
 
-| Vérification | Résultat |
-|---|---|
-| `POST /auth/v1/signup` vers une adresse livrable | `200`, compte créé, aucune erreur |
-| `POST /auth/v1/otp` (lien magique) | `200`, aucune erreur |
-| `POST /auth/v1/recover` (réinitialisation) | `200`, aucune erreur |
+| Vérification                                                                                         | Résultat                                              |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `POST /auth/v1/signup` vers une adresse livrable                                                     | `200`, compte créé, aucune erreur                     |
+| `POST /auth/v1/otp` (lien magique)                                                                   | `200`, aucune erreur                                  |
+| `POST /auth/v1/recover` (réinitialisation)                                                           | `200`, aucune erreur                                  |
 | `POST /api/inscription` du site, **sans** mode développement et **sans** `SUPABASE_SERVICE_ROLE_KEY` | `distribue = true`, aucun lien affiché, aucune erreur |
 
 L'espace client MGS Account **fonctionne donc en développement comme en
@@ -523,13 +522,13 @@ les comparaisons sont maintenant vides.
 
 Vérifié après intégration :
 
-| Fichier | Lignes | Écart avec l'original |
-|---|---|---|
-| `mgs-agency-connector/lib/agency/contrat-partage.ts` | 2139 | **0** |
-| `template-boutique-mgs/lib/agency/contrat-partage.ts` | 2139 | **0** |
-| `site-vitrine-mindgraphixsolution/lib/agency/contrat-partage.ts` | 2139 | **0** |
-| `friperie-app/lib/agency/contrat-partage.ts` | 2139 | **0** |
-| `plateforme-mindgraphixsolution/lib/agency-shared-contract.ts` (source) | 2118 | — |
+| Fichier                                                                 | Lignes | Écart avec l'original |
+| ----------------------------------------------------------------------- | ------ | --------------------- |
+| `mgs-agency-connector/lib/agency/contrat-partage.ts`                    | 2139   | **0**                 |
+| `template-boutique-mgs/lib/agency/contrat-partage.ts`                   | 2139   | **0**                 |
+| `site-vitrine-mindgraphixsolution/lib/agency/contrat-partage.ts`        | 2139   | **0**                 |
+| `friperie-app/lib/agency/contrat-partage.ts`                            | 2139   | **0**                 |
+| `plateforme-mindgraphixsolution/lib/agency-shared-contract.ts` (source) | 2118   | —                     |
 
 ```bash
 # depuis la racine d'un dépôt client
@@ -574,14 +573,14 @@ lancement.
 L'agence est désormais une entité unique partagée par tous les sites, et non
 une configuration par boutique. Ce qui est en place :
 
-| Élément | État |
-|---|---|
-| `agency_settings`, une ligne `id = true` | administration unique via `/api/admin/agency/config` |
-| Bouton flottant | texte, position, mise en avant et activation gérés au même endroit que l'identité |
-| `agency_services` | création, modification, activation, ordre, suppression depuis le même écran |
-| `agency_offers` | gérée par `/api/admin`, seul lecteur et seul écrivain de cette table |
-| `/api/v1/agency` | lecture seule pour les sites, filtre par `tenant_id` fait dans la requête |
-| `/api/v1/agency/requests` | enregistrement et suivi des demandes, couverture d'abonnement vérifiée |
+| Élément                                  | État                                                                              |
+| ---------------------------------------- | --------------------------------------------------------------------------------- |
+| `agency_settings`, une ligne `id = true` | administration unique via `/api/admin/agency/config`                              |
+| Bouton flottant                          | texte, position, mise en avant et activation gérés au même endroit que l'identité |
+| `agency_services`                        | création, modification, activation, ordre, suppression depuis le même écran       |
+| `agency_offers`                          | gérée par `/api/admin`, seul lecteur et seul écrivain de cette table              |
+| `/api/v1/agency`                         | lecture seule pour les sites, filtre par `tenant_id` fait dans la requête         |
+| `/api/v1/agency/requests`                | enregistrement et suivi des demandes, couverture d'abonnement vérifiée            |
 
 Deux corrections valent d'être notées parce qu'elles portaient sur de l'argent
 ou sur ce que le client voyait :
@@ -590,7 +589,7 @@ ou sur ce que le client voyait :
   contexte vide, donc le contrat concluait « aucun numéro, aucune prestation »
   sur une boutique qui en avait. Le contexte est maintenant transmis.
 - **une demande pouvait être enregistrée comme couverte à tort.** La règle
-  testait « cette prestation a une formule *et* l'espace est abonné » au lieu
+  testait « cette prestation a une formule _et_ l'espace est abonné » au lieu
   de « la formule souscrite est bien celle qui porte la prestation ». Un abonné
   d'une formule d'entrée pouvait demander une prestation premium, voir
   « Inclus dans votre abonnement » et faire encaisser 0. La règle est celle du
@@ -621,12 +620,12 @@ Restent en suspens, sans être des pannes :
 
 ## Fournisseurs
 
-| Service | Rôle | Clé |
-|---|---|---|
-| Supabase | base commune, auth | `SUPABASE_ACCESS_TOKEN` |
-| Gmail | envoi d'email **en cours**, via le SMTP du projet | mot de passe d'application, dans les secrets |
-| Resend | envoi d'email **cible**, en attente d'un domaine vérifié | `RESEND_API_KEY` |
-| Vercel | hébergement | lié par projet, pas de secret ici |
+| Service             | Rôle                                                                     | Clé                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Supabase            | base commune, auth                                                       | `SUPABASE_ACCESS_TOKEN`                                                                             |
+| Gmail               | envoi d'email **en cours**, via le SMTP du projet                        | mot de passe d'application, dans les secrets                                                        |
+| Resend              | envoi d'email **cible**, en attente d'un domaine vérifié                 | `RESEND_API_KEY`                                                                                    |
+| Vercel              | hébergement                                                              | lié par projet, pas de secret ici                                                                   |
 | Wave / Orange Money | facturation automatisée (code livré, **credentials absentes à ce jour**) | `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `ORANGE_MONEY_MERCHANT_KEY`, `ORANGE_MONEY_CLIENT_SECRET`, … |
 
 ## TODO — demandes du 2 octobre 2026
@@ -640,42 +639,42 @@ l’utilisateur a confirmé un échange complet avec des comptes de test.
 ### Authentification
 
 - [x] Faso Mode : connexion et récupération par e-mail, OTP ou lien, sans
-  méthode de connexion par téléphone/WhatsApp ; refuser les comptes inconnus.
+      méthode de connexion par téléphone/WhatsApp ; refuser les comptes inconnus.
 - [x] MGS : connexion administrateur uniquement par lien e-mail et refus des
-  adresses absentes du registre, sans création implicite.
+      adresses absentes du registre, sans création implicite.
 - [x] Traiter le retour PKCE du lien MGS côté serveur et afficher les erreurs
-  de retour au lieu de laisser une page de connexion sans explication.
+      de retour au lieu de laisser une page de connexion sans explication.
 - [x] Valider un vrai lien MGS avec une adresse autorisée en production ;
-  l’utilisateur confirme avoir reçu puis ouvert le lien/OTP jusqu’au centre.
+      l’utilisateur confirme avoir reçu puis ouvert le lien/OTP jusqu’au centre.
 - [x] Déployer `auth-email-start` et les réponses HTTP 410 des anciennes routes
-  de connexion Faso Mode. Le refus d’une adresse non inscrite et les réponses
-  410 ont été vérifiés sur Supabase.
+      de connexion Faso Mode. Le refus d’une adresse non inscrite et les réponses
+      410 ont été vérifiés sur Supabase.
 - [x] Confirmer avec l’utilisateur la connexion Faso Mode par e-mail avec une
-  adresse déjà inscrite ; aucun code OTP ni identifiant n’a été collecté.
+      adresse déjà inscrite ; aucun code OTP ni identifiant n’a été collecté.
 - [x] Activer les identités de connexion dédiées à Faso Mode, Royal Shop et MGS
-  via le hook `auth-send-email`, à partir de modèles fixes définis dans le code.
-  Les réglages SMTP n’ont pas été modifiés par cette vérification.
+      via le hook `auth-send-email`, à partir de modèles fixes définis dans le code.
+      Les réglages SMTP n’ont pas été modifiés par cette vérification.
 - [x] Diagnostiquer les URLs de redirection Supabase Auth de Faso Mode sur web
-  et mobile : le workflow en lecture seule
-  `39771466148` confirme l'allowlist du callback web Vercel et de
-  `fasomode://auth/callback`, avec son motif de paramètres. Les tests du callback
-  et le typecheck passent ; le parcours e-mail a été confirmé par l'utilisateur.
+      et mobile : le workflow en lecture seule
+      `39771466148` confirme l'allowlist du callback web Vercel et de
+      `fasomode://auth/callback`, avec son motif de paramètres. Les tests du callback
+      et le typecheck passent ; le parcours e-mail a été confirmé par l'utilisateur.
 - [x] Corriger le retour de lien Faso Mode : l'Edge Function utilise un client
-  serveur sans stockage PKCE partagé ; le callback accepte maintenant les jetons
-  de session du fragment comme les retours PKCE.
+      serveur sans stockage PKCE partagé ; le callback accepte maintenant les jetons
+      de session du fragment comme les retours PKCE.
 - [x] L’utilisateur confirme que le parcours Faso Mode par e-mail fonctionne
-  après déploiement. La vérification séparée de chaque plateforme web/mobile
-  n’est pas revendiquée ici.
+      après déploiement. La vérification séparée de chaque plateforme web/mobile
+      n’est pas revendiquée ici.
 
 ### Espace client et offres
 
 - [x] Corriger l'état d'authentification de l'espace client : une personne déjà
-  connectée ne doit pas être renvoyée vers « créer un compte » ou « se connecter ».
+      connectée ne doit pas être renvoyée vers « créer un compte » ou « se connecter ».
 - [x] Ajouter au catalogue les forfaits mensuels Lancement (2 500 F CFA) et
-  Croissance (5 000 F CFA). Le centre de contrôle permet de les modifier, et
-  l'espace client lit les forfaits actifs depuis le même catalogue.
+      Croissance (5 000 F CFA). Le centre de contrôle permet de les modifier, et
+      l'espace client lit les forfaits actifs depuis le même catalogue.
 - [x] L’utilisateur confirme que l’espace reste accessible une fois connecté
-  et que les offres/services s’affichent dans son espace client de production.
+      et que les offres/services s’affichent dans son espace client de production.
 - Repères de marché consultés le 22 octobre 2026 : Zisima Web Service publie
   des tarifs de création ponctuelle au Burkina Faso à partir de 50 000 F CFA
   (vitrine simple), 150 000 F CFA (vitrine personnalisée), 250 000 F CFA
@@ -689,55 +688,55 @@ l’utilisateur a confirmé un échange complet avec des comptes de test.
   et
   [Wakatt Médias — prix d’un site web (2025)](https://wakatt.com/prix-site-web-quel-est-le-cout-moyen-pour-creer-un-site-web-en-20/).
 - [x] Appliquer les migrations `202610070006` et `202610070007` sur la base distante ;
-  `/api/health` confirme leur alignement et l'état opérationnel de la plateforme.
+      `/api/health` confirme leur alignement et l'état opérationnel de la plateforme.
 - [x] Ajouter des règles de tarif administrables aux services mis en avant :
-  sur devis, prix fixe, ou une formation incluse par site sous abonnement actif
-  avec demandes suivantes payantes.
-  Les tarifs s'affichent dynamiquement dans « Mon agence » sur les boutiques.
+      sur devis, prix fixe, ou une formation incluse par site sous abonnement actif
+      avec demandes suivantes payantes.
+      Les tarifs s'affichent dynamiquement dans « Mon agence » sur les boutiques.
 - [x] Rattacher la formation initiale au paiement d'une prestation configurée
-  comme création de site ; une seule demande incluse est accordée par site,
-  les renouvellements gardent le tarif payant configuré.
+      comme création de site ; une seule demande incluse est accordée par site,
+      les renouvellements gardent le tarif payant configuré.
 - [x] Appliquer et tester la migration `202610070010`.
 - [x] Publier dans `agency_services` la formation, les flyers et l'application
-  mobile. La migration `202610220001` a été appliquée et son test SQL vérifie
-  que la première formation reste incluse sous abonnement actif et que le
-  renouvellement reste un devis payant.
+      mobile. La migration `202610220001` a été appliquée et son test SQL vérifie
+      que la première formation reste incluse sous abonnement actif et que le
+      renouvellement reste un devis payant.
 - [x] Aligner les offres marketing et les demandes formelles : mêmes titres et
-  descriptions ; formation incluse puis renouvellement sur devis ; flyers et
-  application mobile sur devis. Aucun tarif arbitraire n'a été ajouté.
+      descriptions ; formation incluse puis renouvellement sur devis ; flyers et
+      application mobile sur devis. Aucun tarif arbitraire n'a été ajouté.
 
 ### Agence, console et cohérence
 
 - [x] Relier le bouton flottant à l’agence MGS : le panneau commun présente
-  les options de contact, les prestations et « Nos autres services » ; son
-  libellé, sa position et son activation sont administrables. Le contenu réel
-  dépend toutefois des services publiés dans le catalogue.
+      les options de contact, les prestations et « Nos autres services » ; son
+      libellé, sa position et son activation sont administrables. Le contenu réel
+      dépend toutefois des services publiés dans le catalogue.
 - [x] Déployer le libellé « Mon agence » dans les espaces administrateur de
-  la vitrine MGS et de Royal Shop. Le template porte aussi le changement, mais
-  n'a pas de projet Vercel à déployer.
+      la vitrine MGS et de Royal Shop. Le template porte aussi le changement, mais
+      n'a pas de projet Vercel à déployer.
 - [x] Ajouter la migration `202610070005` : le refus d'un devis clôt désormais
-  la demande en `refusee`, au lieu de la remettre dans la file `nouvelle`.
+      la demande en `refusee`, au lieu de la remettre dans la file `nouvelle`.
 - [x] Appliquer la migration `202610070005` sur la base distante ; le refus
-  d'un devis clôt la demande en `refusee`.
+      d'un devis clôt la demande en `refusee`.
 - [x] Aligner la version attendue par `/api/health` sur la dernière migration
-  (`202610070010`) et vérifier la sonde après déploiement.
+      (`202610070010`) et vérifier la sonde après déploiement.
 - [x] Vérifier et compléter le centre de contrôle : validation prix fixe/sur
-  devis/gratuit, cohérence de l'éligibilité à la formation, retours de chargement
-  et d'erreur, édition des offres et services, puis vérification de la migration
-  et de la santé en production.
+      devis/gratuit, cohérence de l'éligibilité à la formation, retours de chargement
+      et d'erreur, édition des offres et services, puis vérification de la migration
+      et de la santé en production.
 - [x] Ajouter et déployer la conversation agence ↔ client dans la file des
-  demandes du centre de contrôle et dans les sites connectés. Les routes
-  vérifient la portée, les messages sont validés et leur écriture est atomique
-  avec l'événement de suivi.
+      demandes du centre de contrôle et dans les sites connectés. Les routes
+      vérifient la portée, les messages sont validés et leur écriture est atomique
+      avec l'événement de suivi.
 - [x] Appliquer les migrations de messagerie atomique et d'historique ; le test
-  transactionnel distant vérifie la portée et la cohérence avec le suivi.
+      transactionnel distant vérifie la portée et la cohérence avec le suivi.
 - [x] L’utilisateur confirme un échange complet de messagerie avec ses comptes
-  de test client et agent en production.
+      de test client et agent en production.
 - [x] Vérifier avant lancement la sonde fraîche, les routes publiques et les
-  parcours authentifiés convenus : santé `ok`, trois sites joignables, et tests
-  Faso Mode, espace client/offres et messagerie confirmés par l’utilisateur.
+      parcours authentifiés convenus : santé `ok`, trois sites joignables, et tests
+      Faso Mode, espace client/offres et messagerie confirmés par l’utilisateur.
 - [x] Redéployer la plateforme et les sites connectés pour activer en production
-  le droit de formation.
+      le droit de formation.
 
 ## Phase État réel fin novembre 2026
 
@@ -751,31 +750,31 @@ autant vérifié.
 
 ### PROUVÉ
 
-| Élément | Statut | Ce que l’utilisateur doit faire |
-| --- | --- | --- |
-| Déploiement production prêt/à jour ; `/api/health` répond `ok` (migrations alignées, trois sites mesurés, aucun injoignable) | PROUVÉ — rapporté pour le 2026-11-16 ; non re-vérifiable depuis ce poste | Aucune action si la sonde reste `ok` ; garder le workflow de sonde comme surveillance |
-| CI `master` verte (PR #86, `08a40ef`, fusion de `refonte-centre-controle`) | PROUVÉ — constaté par l’équipe ; non re-vérifiable depuis ce poste | Maintenir la CI bloquante avant toute fusion ; revérifier sur `master` après chaque merge |
-| 121 migrations commitées (`202609251000` … `202611160003`) au commit `76664ae` | PROUVÉ — `git ls-files … \| wc -l` = 121 ; `npm run migrations:verifier` exécuté le 2026-11-16 (sur l’arbre de travail, incluant du travail non mergé : 122 / `202611160004` — accord constaté) | Rejouer `npm run migrations:verifier` après chaque migration et au merge |
-| Suite de tests du dépôt : **557 tests** au commit `76664ae` (556 passants, 1 ignoré) | PROUVÉ — vérifié localement le 2026-11-16 ; le test ignoré est `tests/contrat-partage.test.mjs` (saut conditionnel volontaire : ce dépôt n’est pas un site client). L’arbre de travail en cours en compte 594 (593 passants, 1 ignoré) à la même date | Re-compter la suite après chaque merge ; lancer la parité du contrat dans un dépôt client |
-| Migration `202611150001_rattraper_commandes_faso_mode_historiques.sql` : appliquée en production le 15/11, reportée dans le dépôt le 16/11 (commit `60ae34c`) | PROUVÉ — commit et message de l’équipe | Aucune |
-| 2FA TOTP livrée et déployée (enrôlement/activation/désactivation) ; clés API v1 livrées ; preuves de paiement livrées | PROUVÉ — commits `76664ae`, `84267b3` ; déployées avec `master` | S’enrôler si souhaité (Console → Accès API → Double authentification) ; voir `docs/2FA-ADMIN.md` |
+| Élément                                                                                                                                                       | Statut                                                                                                                                                                                                                                                | Ce que l’utilisateur doit faire                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Déploiement production prêt/à jour ; `/api/health` répond `ok` (migrations alignées, trois sites mesurés, aucun injoignable)                                  | PROUVÉ — rapporté pour le 2026-11-16 ; non re-vérifiable depuis ce poste                                                                                                                                                                              | Aucune action si la sonde reste `ok` ; garder le workflow de sonde comme surveillance            |
+| CI `master` verte (PR #86, `08a40ef`, fusion de `refonte-centre-controle`)                                                                                    | PROUVÉ — constaté par l’équipe ; non re-vérifiable depuis ce poste                                                                                                                                                                                    | Maintenir la CI bloquante avant toute fusion ; revérifier sur `master` après chaque merge        |
+| 121 migrations commitées (`202609251000` … `202611160003`) au commit `76664ae`                                                                                | PROUVÉ — `git ls-files … \| wc -l` = 121 ; `npm run migrations:verifier` exécuté le 2026-11-16 (sur l’arbre de travail, incluant du travail non mergé : 122 / `202611160004` — accord constaté)                                                       | Rejouer `npm run migrations:verifier` après chaque migration et au merge                         |
+| Suite de tests du dépôt : **557 tests** au commit `76664ae` (556 passants, 1 ignoré)                                                                          | PROUVÉ — vérifié localement le 2026-11-16 ; le test ignoré est `tests/contrat-partage.test.mjs` (saut conditionnel volontaire : ce dépôt n’est pas un site client). L’arbre de travail en cours en compte 594 (593 passants, 1 ignoré) à la même date | Re-compter la suite après chaque merge ; lancer la parité du contrat dans un dépôt client        |
+| Migration `202611150001_rattraper_commandes_faso_mode_historiques.sql` : appliquée en production le 15/11, reportée dans le dépôt le 16/11 (commit `60ae34c`) | PROUVÉ — commit et message de l’équipe                                                                                                                                                                                                                | Aucune                                                                                           |
+| 2FA TOTP livrée et déployée (enrôlement/activation/désactivation) ; clés API v1 livrées ; preuves de paiement livrées                                         | PROUVÉ — commits `76664ae`, `84267b3` ; déployées avec `master`                                                                                                                                                                                       | S’enrôler si souhaité (Console → Accès API → Double authentification) ; voir `docs/2FA-ADMIN.md` |
 
 ### NON PROUVÉ
 
-| Élément | Statut | Ce que l’utilisateur doit faire |
-| --- | --- | --- |
-| E2E authentifié (Playwright, `tests/e2e/`, `docs/e2e-smoke.md`) | NON PROUVÉ — les specs de connexion exigent `PLAYWRIGHT_LOGIN_EMAIL` et `PLAYWRIGHT_LOGIN_PASSWORD` (absents) ; en CI elles se dégradent en « compte de test absent » au vert | Créer un compte de test dédié (rôle minimal), poser les deux secrets dans GitHub (et en local), relancer `npm run test:e2e` puis la CI ; ne considérer la preuve acquise qu’après un passage vert réel |
-| 2FA obligatoire à la connexion (phase 2) | NON PROUVÉ / NON BRANCHÉE dans le dépôt commité — `TOTP_ADMIN_POLICY` absente ⇒ `optional` ; les routes de connexion (`/api/admin/session`, `/api/admin/security-phrase/verify-login`) ne lisent pas le TOTP ; poser la variable ne ferme aucune porte. Une phase 2 est en cours dans l’arbre de travail (non commitée, non relue, non verte en CI à la date de cette section ; tests verts en local lors d’une mesure du 2026-11-16) — voir la note de synchronisation dans `docs/2FA-ADMIN.md` | Décider de livrer le chantier « exiger le second facteur à la connexion » ; faire relire ; redéployer. **Jamais avant** que le propriétaire ait activé et testé sa propre 2FA et qu’au moins un autre admin dispose d’une 2FA fonctionnelle (voir `docs/2FA-ADMIN.md` §4) |
-| Rotation automatique des clés API (`mgs_api_…`) | NON PROUVÉ — rotation manuelle uniquement (`POST /api/v1/sites/keys/rotate`) ; les clés ne sont pas branchées sur `authenticateSite()` ; `last_used_at` n’est pas alimenté par les routes ; aucune rotation planifiée (état dans le dépôt commité ; une évolution est en cours dans l’arbre de travail) | Décider du branchement et d’une éventuelle rotation planifiée ; jusque-là, rotation manuelle par le site ou la console ; suivre `docs/acces-api-v1.md` |
-| Wave / Orange Money — credentials absentes | NON PROUVÉ — `.env.example` : `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `ORANGE_MONEY_*` vides ; aucun contrat marchand confirmé dans ce dépôt ; le code refuse explicitement sans configuration (`PrestataireIncomplet`) | Ouvrir les comptes marchands (Wave Business, Orange Money), récupérer les clés, les poser dans Vercel, redéployer, exercer un paiement réel de petit montant avant d’activer le canal dans la console |
-| 2FA enroll/test réel sur compte fort (propriétaire) | NON PROUVÉ — tests unitaires verts (`tests/admin-totp.test.mjs`), mais aucun enrôlement réel avec application TOTP attesté pour le compte du propriétaire | S’enrôler depuis la console, vérifier un code à 6 chiffres, constater le badge « 2FA activée », consigner la date ici ; tester ensuite la désactivation/récupération avec un second administrateur |
+| Élément                                                         | Statut                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Ce que l’utilisateur doit faire                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E2E authentifié (Playwright, `tests/e2e/`, `docs/e2e-smoke.md`) | NON PROUVÉ — les specs de connexion exigent `PLAYWRIGHT_LOGIN_EMAIL` et `PLAYWRIGHT_LOGIN_PASSWORD` (absents) ; en CI elles se dégradent en « compte de test absent » au vert                                                                                                                                                                                                                                                                                                                    | Créer un compte de test dédié (rôle minimal), poser les deux secrets dans GitHub (et en local), relancer `npm run test:e2e` puis la CI ; ne considérer la preuve acquise qu’après un passage vert réel                                                                    |
+| 2FA obligatoire à la connexion (phase 2)                        | NON PROUVÉ / NON BRANCHÉE dans le dépôt commité — `TOTP_ADMIN_POLICY` absente ⇒ `optional` ; les routes de connexion (`/api/admin/session`, `/api/admin/security-phrase/verify-login`) ne lisent pas le TOTP ; poser la variable ne ferme aucune porte. Une phase 2 est en cours dans l’arbre de travail (non commitée, non relue, non verte en CI à la date de cette section ; tests verts en local lors d’une mesure du 2026-11-16) — voir la note de synchronisation dans `docs/2FA-ADMIN.md` | Décider de livrer le chantier « exiger le second facteur à la connexion » ; faire relire ; redéployer. **Jamais avant** que le propriétaire ait activé et testé sa propre 2FA et qu’au moins un autre admin dispose d’une 2FA fonctionnelle (voir `docs/2FA-ADMIN.md` §4) |
+| Rotation automatique des clés API (`mgs_api_…`)                 | NON PROUVÉ — rotation manuelle uniquement (`POST /api/v1/sites/keys/rotate`) ; les clés ne sont pas branchées sur `authenticateSite()` ; `last_used_at` n’est pas alimenté par les routes ; aucune rotation planifiée (état dans le dépôt commité ; une évolution est en cours dans l’arbre de travail)                                                                                                                                                                                          | Décider du branchement et d’une éventuelle rotation planifiée ; jusque-là, rotation manuelle par le site ou la console ; suivre `docs/acces-api-v1.md`                                                                                                                    |
+| Wave / Orange Money — credentials absentes                      | NON PROUVÉ — `.env.example` : `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `ORANGE_MONEY_*` vides ; aucun contrat marchand confirmé dans ce dépôt ; le code refuse explicitement sans configuration (`PrestataireIncomplet`)                                                                                                                                                                                                                                                                           | Ouvrir les comptes marchands (Wave Business, Orange Money), récupérer les clés, les poser dans Vercel, redéployer, exercer un paiement réel de petit montant avant d’activer le canal dans la console                                                                     |
+| 2FA enroll/test réel sur compte fort (propriétaire)             | NON PROUVÉ — tests unitaires verts (`tests/admin-totp.test.mjs`), mais aucun enrôlement réel avec application TOTP attesté pour le compte du propriétaire                                                                                                                                                                                                                                                                                                                                        | S’enrôler depuis la console, vérifier un code à 6 chiffres, constater le badge « 2FA activée », consigner la date ici ; tester ensuite la désactivation/récupération avec un second administrateur                                                                        |
 
 ### CE QUI DÉPEND DU PLAN (GitHub, dépôt privé)
 
-| Élément | Statut | Ce que l’utilisateur doit faire |
-| --- | --- | --- |
+| Élément                                                                                                                                                                                                                          | Statut                              | Ce que l’utilisateur doit faire                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Branch protection / rulesets — l’API répond **HTTP 403** (constaté par l’équipe ; non revérifié depuis ce poste ; limitation de l’offre du dépôt privé) ; l’environnement `Production` n’a pas de règle d’approbation configurée | Bloqué par le plan, pas par le code | Passer le dépôt sur une offre qui ouvre les rulesets (revue obligatoire, CI requise, blocage du forçage) ; sinon compenser par revue humaine obligatoire en PR + CI bloquante ; revérifier l’API après changement |
-| Secret scanning — l’API répond **HTTP 404** (constaté par l’équipe ; non revérifié depuis ce poste ; fonction non disponible sur cette offre) | Bloqué par le plan, pas par le code | Surclasser l’offre pour l’activer, ou ajouter un scanner de secrets externe en CI (p. ex. gitleaks) — décision non prise à ce jour |
+| Secret scanning — l’API répond **HTTP 404** (constaté par l’équipe ; non revérifié depuis ce poste ; fonction non disponible sur cette offre)                                                                                    | Bloqué par le plan, pas par le code | Surclasser l’offre pour l’activer, ou ajouter un scanner de secrets externe en CI (p. ex. gitleaks) — décision non prise à ce jour                                                                                |
 
 ## Ajout du 2026-11-17 — ce qui est constaté aujourd'hui
 
@@ -812,7 +811,7 @@ production `mindgraphix.vercel.app`) :
   chunks `immutable/` **tous servis** (`21_djtk20hdbn.js`, `turbopack-….js`,
   CSS — HTTP 200, 9 octets pour les 404 du passé sur ce chemin n'existe plus).
 - `POST /api/session` avec des jetons invalides → **401 `Lien invalide ou
-  expiré.`** (jamais 500) et la page affiche « Ce lien n'a pas pu être utilisé. ».
+expiré.`** (jamais 500) et la page affiche « Ce lien n'a pas pu être utilisé. ».
 - **Parcours réel mesuré de bout en bout** : lien magique d'un compte de test
   (`verif-magiclink-1792421554@exemple.test`, généré par `auth/v1/admin/generate_link`,
   aucun e-mail envoyé) suivi en headless → fragment lu → `POST /api/session`
@@ -835,7 +834,7 @@ Constaté sur `admin_authenticators` (2026-11-17) :
   ligne `verified = true`** n'existe (constaté dans le code, §4 de 2FA-ADMIN.md).
 
 À faire **par les opérateurs** (sur leur téléphone, application TOTP) :
-Console → *Accès API* → *Double authentification (2FA)* → « Activer la 2FA »,
+Console → _Accès API_ → _Double authentification (2FA)_ → « Activer la 2FA »,
 copier l'URL otpauth ou saisir la clé, vérifier un code à 6 chiffres,
 **sauvegarder les dix codes de récupération affichés une seule fois**.
 Faire d'abord le propriétaire principal, puis l'autre ; consigner les dates ici.
@@ -879,10 +878,10 @@ Les moyens de paiement d'une boutique cliente sont édités **dans sa propre
 base**, jamais dans une table partagée, et l'opérateur les modifie depuis le
 centre de contrôle sans accéder à la boutique :
 
-| Magasin | Format | Où sont les moyens |
-| --- | --- | --- |
-| **Royal Shop** | Table `payment_methods` | `royal_shop.payment_methods` : nom, numéro marchand, instructions USSD, actif/désactivé |
-| **Faso Mode** | JSONB `site_settings` | `faso_mode.site_settings` : colonnes `payment_methods` (liste de valeurs actives) et `payment_wallets` (numéro marchand par provider) |
+| Magasin        | Format                  | Où sont les moyens                                                                                                                    |
+| -------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Royal Shop** | Table `payment_methods` | `royal_shop.payment_methods` : nom, numéro marchand, instructions USSD, actif/désactivé                                               |
+| **Faso Mode**  | JSONB `site_settings`   | `faso_mode.site_settings` : colonnes `payment_methods` (liste de valeurs actives) et `payment_wallets` (numéro marchand par provider) |
 
 Le mapping `tenant → magasin` vit dans `public.site_paiements_config`
 (migration `202611180001`, appliquée le 17/11). Pour ajouter une nouvelle

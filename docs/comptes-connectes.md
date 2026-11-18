@@ -53,16 +53,16 @@ constatée à la première publication.
 
 ### Cas limites
 
-| Cas | Comportement |
-|---|---|
-| Jeton invalide / expiré (401) | Refus net (422), aucune écriture en base, journal `compte_fournisseur_refuse`. |
-| Droits insuffisants (sonde 403, ou scopes GitHub incomplets) | Refus net (422) avec le message des droits manquants, aucune écriture en base. |
-| Limite de débit du fournisseur (429 + `retry-after`) | Une seule reprise si le délai annoncé ≤ 2 s ; sinon propagation : HTTP 429 + en-tête `Retry-After` et message qui annonce le délai. Journal `compte_fournisseur_refuse` avec `limite_debit_fournisseur`. |
-| Fournisseur injoignable / 5xx | HTTP 503, message « réessayez dans un instant ». Aucune écriture en base. |
-| Sonde en erreur après identité OK | Compte enregistré + alerte « droits non vérifiés » (HTTP 201 avec `avertissement`). |
-| Équipe Vercel sans accès | Refus (422) « ce jeton n’a pas accès à l’équipe indiquée ». |
-| `MGS_COMPTES_FOURNISSEURS_CLE` absente ou mal formée | HTTP 503 franc : « …n’est pas configurée côté serveur : aucun jeton ne peut être enregistré. » Aucune écriture en base. |
-| Jeton devenu indécryptable (clé changée) | Vérification : HTTP 409 explicite (« reconnectez-le »). Rien n’écrase le jeton illisible. |
+| Cas                                                          | Comportement                                                                                                                                                                                             |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Jeton invalide / expiré (401)                                | Refus net (422), aucune écriture en base, journal `compte_fournisseur_refuse`.                                                                                                                           |
+| Droits insuffisants (sonde 403, ou scopes GitHub incomplets) | Refus net (422) avec le message des droits manquants, aucune écriture en base.                                                                                                                           |
+| Limite de débit du fournisseur (429 + `retry-after`)         | Une seule reprise si le délai annoncé ≤ 2 s ; sinon propagation : HTTP 429 + en-tête `Retry-After` et message qui annonce le délai. Journal `compte_fournisseur_refuse` avec `limite_debit_fournisseur`. |
+| Fournisseur injoignable / 5xx                                | HTTP 503, message « réessayez dans un instant ». Aucune écriture en base.                                                                                                                                |
+| Sonde en erreur après identité OK                            | Compte enregistré + alerte « droits non vérifiés » (HTTP 201 avec `avertissement`).                                                                                                                      |
+| Équipe Vercel sans accès                                     | Refus (422) « ce jeton n’a pas accès à l’équipe indiquée ».                                                                                                                                              |
+| `MGS_COMPTES_FOURNISSEURS_CLE` absente ou mal formée         | HTTP 503 franc : « …n’est pas configurée côté serveur : aucun jeton ne peut être enregistré. » Aucune écriture en base.                                                                                  |
+| Jeton devenu indécryptable (clé changée)                     | Vérification : HTTP 409 explicite (« reconnectez-le »). Rien n’écrase le jeton illisible.                                                                                                                |
 
 ## Chiffrement
 
@@ -86,14 +86,14 @@ tient les permissions par rôle. Il n’existe **pas** de permission
 `platform.view` dans ce dépôt : l’équivalent exact pour la lecture de cette
 section est `development.view`.
 
-| Action | Route | Permission | Code personnel |
-|---|---|---|---|
-| Lire ses comptes + comptes partagés | `GET /api/admin/development/comptes` | `development.view` | non |
-| Connecter / remplacer un jeton | `POST /api/admin/development/comptes` | `development.edit` | oui (`exigerCodePersonnel`) |
-| Partager / retirer le partage | `PATCH …/comptes` | `development.edit` | oui |
-| Déconnecter | `DELETE …/comptes` | `development.edit` | oui |
-| Vérifier un jeton **en direct** | `POST …/comptes/verifier` | `development.view` | non (lecture) |
-| Mode « compte unique » | `PUT …/comptes/mode` | `platform_admins.manage` (owner) | oui (`exigerReauthentification`, identique) |
+| Action                              | Route                                 | Permission                       | Code personnel                              |
+| ----------------------------------- | ------------------------------------- | -------------------------------- | ------------------------------------------- |
+| Lire ses comptes + comptes partagés | `GET /api/admin/development/comptes`  | `development.view`               | non                                         |
+| Connecter / remplacer un jeton      | `POST /api/admin/development/comptes` | `development.edit`               | oui (`exigerCodePersonnel`)                 |
+| Partager / retirer le partage       | `PATCH …/comptes`                     | `development.edit`               | oui                                         |
+| Déconnecter                         | `DELETE …/comptes`                    | `development.edit`               | oui                                         |
+| Vérifier un jeton **en direct**     | `POST …/comptes/verifier`             | `development.view`               | non (lecture)                               |
+| Mode « compte unique »              | `PUT …/comptes/mode`                  | `platform_admins.manage` (owner) | oui (`exigerReauthentification`, identique) |
 
 - `read_only` possède `development.view` mais **pas** `development.edit` ni
   `platform_admins.manage` : il lit, il n’écrit ni ne change le mode.

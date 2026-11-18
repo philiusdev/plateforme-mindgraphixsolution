@@ -6,12 +6,12 @@ ce dépôt et dans la console ; il ne décrit pas un système idéal. Les élém
 
 ## Sauvegardes existantes
 
-| Mécanisme | Où | Fréquence | Rétention | Statut |
-|---|---|---|---|---|
-| Snapshot logique complet (`pg_dump`, format custom) | workflow `.github/workflows/sauvegarde-production.yml` (« Sauvegarde production (snapshot) ») | À la demande, avec confirmation manuelle | 30 jours (artifact privé, dépôt privé) | Livré ; artifact téléchargeable par les lecteurs du dépôt |
-| Suppression de site : sauvegarde préalable des données + configuration (sans secrets) | table `site_deletion_backups`, bucket chiffré | À chaque suppression de site | 30 jours | Livré (PR suspension/suppression) |
-| Artifact privé de la base | GitHub Actions | Manuel | 30 jours | Idem snapshot |
-| Export des données client à la suppression | idem `site_deletion_backups` | À chaque suppression | 30 jours | Livré |
+| Mécanisme                                                                             | Où                                                                                            | Fréquence                                | Rétention                              | Statut                                                    |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------- | --------------------------------------------------------- |
+| Snapshot logique complet (`pg_dump`, format custom)                                   | workflow `.github/workflows/sauvegarde-production.yml` (« Sauvegarde production (snapshot) ») | À la demande, avec confirmation manuelle | 30 jours (artifact privé, dépôt privé) | Livré ; artifact téléchargeable par les lecteurs du dépôt |
+| Suppression de site : sauvegarde préalable des données + configuration (sans secrets) | table `site_deletion_backups`, bucket chiffré                                                 | À chaque suppression de site             | 30 jours                               | Livré (PR suspension/suppression)                         |
+| Artifact privé de la base                                                             | GitHub Actions                                                                                | Manuel                                   | 30 jours                               | Idem snapshot                                             |
+| Export des données client à la suppression                                            | idem `site_deletion_backups`                                                                  | À chaque suppression                     | 30 jours                               | Livré                                                     |
 
 Il n'existe **pas** de sauvegarde automatique planifiée de la base de
 production à ce jour. Les sauvegardes sont déclenchées à la demande. Cela
@@ -99,7 +99,7 @@ Par ordre de radicalité :
   et le bucket chiffré des sauvegardes ; recréer le projet Vercel depuis la
   sauvegarde (variables **sans valeurs secrètes** : les valeurs de secrets
   doivent être ressaisies), re-déployer depuis le dépôt archivé (l'archivage
-   par défaut ne détruit pas le dépôt), et prévenir le client.
+  par défaut ne détruit pas le dépôt), et prévenir le client.
 
 ### 6) Fuite suspectée de la clé de chiffrement des comptes fournisseurs
 
