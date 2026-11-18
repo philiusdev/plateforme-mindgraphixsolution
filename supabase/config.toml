@@ -1,3 +1,12 @@
+# Ce fichier est la reference declarative de la config Auth (hote local,
+# supabase start). Il n'est PAS applique automatiquement en production :
+# toute modification doit etre reportee dans Authentication -> URL Configuration
+# du projet cfzkeffycmwcigznmjgj, ou appliquee via `supabase config push`.
+# Voir docs/ETAT-DU-PROJET.md, section « Ajout du 2026-11-18 » — l'allow-list
+# prod a ete mesuree en direct (mindgraphixsolution.vercel.app/** et
+# fasomode.vercel.app/** manquent, et tout host non autorise bascule sur le
+# Site URL, c'est-a-dire la console).
+
 project_id = "cfzkeffycmwcigznmjgj"
 
 [api]
