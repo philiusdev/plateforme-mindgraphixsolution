@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import type { DemandeConfirmation } from "./etats";
 import styles from "./base-de-donnees-production.module.css";
 
@@ -134,6 +134,8 @@ export function BaseDeDonneesProduction({
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ action }),
           });
+          // Échap : aucun code saisi, rien n'est lancé et rien n'est dit.
+          if (estAnnulationStepUp(reponse)) return;
           const corps = (await reponse.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
           if (!reponse.ok) {
             throw new Error(corps && typeof corps.error === "string" ? corps.error : "Le lancement a échoué.");

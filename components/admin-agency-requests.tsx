@@ -22,7 +22,7 @@ import { schemaFiltres } from "@/lib/agency-validation";
 import { bornerRecherche, TAILLES_PAGE } from "./admin/contrat";
 import { bornerPage } from "./admin/donnees";
 import { useConfirmation, useFileMessages } from "./admin/etats";
-import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { montant } from "./admin-billing";
 import { MessagesDemandeAdmin } from "./admin-agency-messages";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
@@ -1292,21 +1292,30 @@ export function AdminAgencyRequests() {
     });
   }
 
-  /** Envoi d'une action, avec son message d'echec traduit. */
-  async function envoyer(corps: Record<string, unknown>) {
+  /**
+   * Envoi d'une action, avec son message d'echec traduit.
+   *
+   * Rend `false` quand le dialogue du code personnel est ferme sans code :
+   * aucune ecriture n'a eu lieu, l'appelant doit se taire. `true` quand la
+   * requete a abouti ; sinon une erreur est lancee.
+   */
+  async function envoyer(corps: Record<string, unknown>): Promise<boolean> {
     const reponse = await fetchAvecReauthentification(URL_DEMANDES, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(corps),
     });
+    // Échap : aucun code saisi, aucune écriture, aucun message.
+    if (estAnnulationStepUp(reponse)) return false;
     const resultat = await reponse.json().catch(() => null);
     if (!reponse.ok) throw erreurDeReponse(reponse, resultat);
+    return true;
   }
 
   async function modifierArchive(demande: Demande, archived: boolean) {
     setEnCours(demande.id);
     try {
-      await envoyer({ action: "archiver", ids: [demande.id], archived });
+      if (!(await envoyer({ action: "archiver", ids: [demande.id], archived }))) return;
       setRelance((actuel) => actuel + 1);
       ajouter("vert", archived
         ? `Demande « ${demande.subject} » archivée. Elle reste consultable dans les demandes archivées.`
@@ -1361,7 +1370,8 @@ export function AdminAgencyRequests() {
     if (action === "annuler" && note) corps.motif = note;
 
     try {
-      await envoyer(corps);
+      // Annulation silencieuse : le formulaire reste possible à reprendre plus tard.
+      if (!(await envoyer(corps))) return;
       // Les actions chiffrer, accepter, mettre_en_cours, marquer_payee et
       // livrer ne portent pas de texte libre. La note de l'agent part donc en
       // evenement separe, pour ne jamais etre saisie puis jetee en silence.

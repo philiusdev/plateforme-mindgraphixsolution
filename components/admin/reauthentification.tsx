@@ -33,6 +33,39 @@ type ResultatPhrase =
   | { anciennePhrase: string; nouvellePhrase: string }
   | null;
 type ResolveurPhrase = (valeur: ResultatPhrase) => void;
+const HEADER_ANNULATION_STEP_UP = "x-admin-step-up-annule";
+
+/**
+ * Reponse renvoyee quand le dialogue du code personnel est ferme sans code
+ * (Échap, clic sur le voile, ou code non saisi).
+ *
+ * Le statut 428 est conserve : un appelant pas encore adapte se comporte
+ * comme avant l'annulation, sans qu'aucune ecriture n'ait lieu et sans
+ * toucher au compteur d'echecs. L'en-tete permet aux appelants adaptes de
+ * ne rien afficher du tout.
+ */
+function reponseAnnulationStepUp(): Response {
+  return new Response(
+    JSON.stringify({ error: "Action annulée.", code: "STEP_UP_ANNULE" }),
+    {
+      status: 428,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store, private",
+        [HEADER_ANNULATION_STEP_UP]: "1",
+      },
+    },
+  );
+}
+
+/**
+ * Vrai quand le dialogue du code personnel a ete ferme sans code saisi —
+ * ni succes, ni echec : l'utilisateur n'a pas confirme, rien ne s'est passe.
+ */
+export function estAnnulationStepUp(reponse: Response): boolean {
+  return reponse.headers.get(HEADER_ANNULATION_STEP_UP) === "1";
+}
+
 let demandeurPhraseActif: ((mode: ModePhrase) => Promise<ResultatPhrase>) | null = null;
 const suivreHydratation = () => () => {};
 const hydratationCoteClient = () => true;
@@ -130,6 +163,10 @@ async function lireCodeReponse(reponse: Response): Promise<string | null> {
 /**
  * Rejoue une requete sensible apres confirmation du code.
  *
+ * Fermeture du dialogue sans code (Échap, clic sur le voile) : une reponse
+ * 428 marquee est renvoyee (voir `estAnnulationStepUp`) — l'appelant peut
+ * alors ne rien afficher. Aucun echec n'est journalise cote serveur.
+ *
  * Ne s'applique qu'aux appels construits avec une URL et un `init` dont le
  * corps est une chaine : le corps peut alors etre renvoye tel quel. Un `Request`
  * deja consomme ne serait pas rejouable, et aucun appel actuel n'en utilise.
@@ -156,7 +193,7 @@ export async function fetchAvecReauthentification(
     if (code === CODE_PHRASE_SECURITE_REQUISE || code === CODE_PHRASE_SECURITE_A_CONFIGURER) {
       const mode: ModePhrase = code === CODE_PHRASE_SECURITE_A_CONFIGURER ? "creer" : "saisir";
       const phrase = await (demandeurPhraseActif ? demandeurPhraseActif(mode) : Promise.resolve(null));
-      if (typeof phrase !== "string") return reponse;
+      if (typeof phrase !== "string") return reponseAnnulationStepUp();
 
       if (mode === "creer") {
         const inscription = await fetch("/api/admin/security-phrase", {
@@ -290,7 +327,11 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
       role="dialog"
       aria-modal="true"
       aria-labelledby="phrase-securite-titre"
-      tabIndex={-1}>
+      tabIndex={-1}
+      onMouseDown={(evenement) => {
+        // Un appui sur le voile, pas sur la boite : l'annulation est silencieuse.
+        if (evenement.target === evenement.currentTarget) fermer(null);
+      }}>
       <form
         className={`${styles.boite}${mode === "saisir" ? " auth-login-step auth-login-step--security auth-login-dialog" : ""}`}
         data-mode={mode}

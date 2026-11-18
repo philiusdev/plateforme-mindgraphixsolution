@@ -6,7 +6,7 @@ import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { actualiserAdresseVercelPourNom } from "@/lib/site-provision-policy";
 
 import { ChargementConsole, EtatVide, Spinner } from "@/components/ui";
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
 
@@ -691,6 +691,8 @@ export function ProvisionnerSite({
         `/api/admin/development/providers/github/analyser?${params.toString()}`,
         { cache: "no-store" },
       );
+      // Échap : aucun code saisi, l'analyse n'est pas relancée.
+      if (estAnnulationStepUp(response)) return;
       const data: unknown = await response.json().catch(() => null);
       if (requete !== analyseRequeteRef.current) return;
       if (!response.ok) {
@@ -871,6 +873,8 @@ export function ProvisionnerSite({
         }),
       });
 
+      // Échap : aucun code saisi, rien n'est provisionné et rien n'est dit.
+      if (estAnnulationStepUp(response)) return;
       const data = await response.json().catch(() => null);
       if (!response.ok) {
         setSuggestionsNom(

@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 
 import { Bouton, ChargementConsole, Drawer } from "@/components/ui";
 
-import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-agency-requests.module.css";
 
 type Message = {
@@ -101,6 +101,8 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contenu: texte }),
       });
+      // Échap : le code n'a pas été saisi. Le message en cours de frappe est conservé, aucun message.
+      if (estAnnulationStepUp(response)) return;
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) throw new Error(messageErreur(response, body));
       const envelope = body && typeof body === "object"

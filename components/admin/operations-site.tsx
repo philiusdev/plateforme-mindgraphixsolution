@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { Badge, BoutonCopie } from "@/components/ui";
 
 import type { DemandeConfirmation } from "./etats";
-import { fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./operations-site.module.css";
 
 /**
@@ -105,6 +105,8 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
             headers: { "content-type": "application/json" },
             body: "{}",
           });
+          // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+          if (estAnnulationStepUp(reponse)) return;
           const corps = (await reponse.json().catch(() => null)) as
             | { deployment?: { id?: unknown; readyState?: unknown }; error?: unknown }
             | null;
@@ -186,6 +188,8 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ key, value: nouvelleValeur, target: [...ciblesNouvelle] }),
       });
+      // Échap : aucun code saisi, la variable n'est pas créée.
+      if (estAnnulationStepUp(reponse)) return;
       if (!reponse.ok) {
         throw new Error(await lireErreur(reponse, "La création de la variable a échoué."));
       }
@@ -214,6 +218,8 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
           body: JSON.stringify({ value: remplacement.valeur }),
         },
       );
+      // Échap : aucun code saisi, la valeur n'est pas remplacée.
+      if (estAnnulationStepUp(reponse)) return;
       if (!reponse.ok) {
         throw new Error(await lireErreur(reponse, "Le remplacement a échoué."));
       }
@@ -245,6 +251,8 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
             `/api/admin/sites/${encodeURIComponent(site.id)}/env/${encodeURIComponent(variable.id)}`,
             { method: "DELETE", headers: { "content-type": "application/json" }, body: "{}" },
           );
+          // Échap : aucun code saisi, la variable n'est pas supprimée.
+          if (estAnnulationStepUp(reponse)) return;
           if (!reponse.ok) {
             throw new Error(await lireErreur(reponse, "La suppression a échoué."));
           }
@@ -312,6 +320,8 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name }),
       });
+      // Échap : aucun code saisi, le domaine n'est pas ajouté.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = (await reponse.json().catch(() => null)) as
         | { domaine?: unknown; verification?: unknown; error?: unknown }
         | null;
@@ -375,6 +385,8 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
             `/api/admin/sites/${encodeURIComponent(site.id)}/domaines/${encodeURIComponent(domaine.name)}`,
             { method: "DELETE", headers: { "content-type": "application/json" }, body: "{}" },
           );
+          // Échap : aucun code saisi, le domaine n'est pas retiré.
+          if (estAnnulationStepUp(reponse)) return;
           if (!reponse.ok) {
             throw new Error(await lireErreur(reponse, "Le retrait du domaine a échoué."));
           }

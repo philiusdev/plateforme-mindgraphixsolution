@@ -23,7 +23,7 @@ import {
 
 import type { DemandeConfirmation } from "./admin/etats";
 import { useFileMessages } from "./admin/etats";
-import { fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-agency-config.module.css";
 import { PanneauConsole } from "./admin/console-ui";
 
@@ -1061,6 +1061,8 @@ export function AdminAgencyConfig({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(corps),
       });
+      // Échap : l'utilisateur n'a pas confirmé. Les modifications en cours sont conservées, aucun message.
+      if (estAnnulationStepUp(reponse)) return;
       const resultat = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         const erreur = erreurDeReponse(reponse, resultat);
