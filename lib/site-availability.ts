@@ -135,7 +135,9 @@ export async function testerUrl(url: string | null | undefined, signal?: AbortSi
         const erreur = cause instanceof Error ? cause : new Error("Résolution DNS refusée.");
         callback(Object.assign(erreur, { code: "EACCES" }), "", 0);
       },
-    );
+    ).catch((cause: unknown) => {
+      console.error("[site-availability] Échec interne pendant la sonde DNS.", cause instanceof Error ? cause.message : cause);
+    });
   };
   try {
     const envoyer = cible.protocol === "https:" ? requestHttps : requestHttp;

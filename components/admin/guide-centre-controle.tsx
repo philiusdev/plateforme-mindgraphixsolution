@@ -289,6 +289,8 @@ export function GuideCentreControle({
       window.localStorage.setItem(CLE_MAITRISE, JSON.stringify([...maitrise]));
     } catch {
       /* ignore storage errors */
+      /* volontaire : best-effort */
+      console.debug("[guide-centre-controle] Progression de maîtrise non enregistrée ; stockage indisponible.");
     }
   }, [maitrise]);
 
@@ -298,6 +300,8 @@ export function GuideCentreControle({
       window.localStorage.setItem(CLE_NOTES, String(note));
     } catch {
       /* ignore storage errors */
+      /* volontaire : best-effort */
+      console.debug("[guide-centre-controle] Note de l’appareil non enregistrée ; stockage indisponible.");
     }
   }, [note]);
 
