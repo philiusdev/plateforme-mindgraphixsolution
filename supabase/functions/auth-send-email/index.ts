@@ -120,6 +120,7 @@ function resolutionBrand(redirectTo: string): Marque {
   const redirect = new URL(redirectTo);
   if (redirect.protocol === "fasomode:") return "fasomode";
   if (redirect.hostname === "fasomodeofficielle.vercel.app") return "fasomode";
+  if (redirect.hostname === "fasomode.vercel.app") return "fasomode";
   if (redirect.hostname === "friperie-app.vercel.app") return "royalshop";
   return "mgs";
 }
