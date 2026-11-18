@@ -2146,7 +2146,7 @@ export function AdminDashboard() {
                 { kind: "site", id: site.id, url },
                 sectionsDe({ kind: "site" }),
                 url
-                  ? `Adresse de « ${site.name} » modifiée. Vérifiez l’échéance affichée pour ce domaine.`
+                  ? `Adresse de « ${site.name} » modifiée. La vérification de joignabilité reprend sur la nouvelle adresse ; l’état affiché se mettra à jour.`
                   : site.domain_expires_at
                     ? `Adresse de « ${site.name} » effacée. Son échéance a aussi été retirée.`
                     : `Adresse de « ${site.name} » effacée.`,
