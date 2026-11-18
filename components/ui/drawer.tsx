@@ -13,6 +13,7 @@ export function Drawer({
   closeDisabled = false,
   children,
   size = "default",
+  presentation = "bord",
 }: {
   open: boolean;
   title: string;
@@ -21,6 +22,8 @@ export function Drawer({
   closeDisabled?: boolean;
   children: ReactNode;
   size?: "default" | "wide" | "full";
+  /** Bord : tiroir collé au bord (défaut, historique). Centre : grande surface centrée. */
+  presentation?: "bord" | "centre";
 }): ReactElement | null {
   const id = useId();
   const panel = useRef<HTMLElement>(null);
@@ -90,6 +93,7 @@ export function Drawer({
   return createPortal(
     <div
       className="ui-drawer-overlay"
+      data-presentation={presentation}
       onMouseDown={(event) => {
         if (!closeDisabled && event.target === event.currentTarget) onClose();
       }}>
@@ -97,6 +101,7 @@ export function Drawer({
         ref={panel}
         className="ui-drawer"
         data-size={size}
+        data-presentation={presentation}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
