@@ -157,6 +157,8 @@ export function useConfirmation() {
        * Une exception ici serait donc un double message — une fois ici, une fois
        * dans le `catch` de l'action. La boite se ferme, le message reste.
        */
+      /* volontaire : best-effort */
+      console.debug("[etats] Action de confirmation échouée ; l’échec a déjà été signalé par l’action elle-même.");
     } finally {
       setEnCours(false);
       setDemande(null);

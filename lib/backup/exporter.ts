@@ -72,8 +72,9 @@ export async function exporterToutesLesDonnees(
         nombreLignes: donnees.length,
         donnees,
       });
-    } catch {
+    } catch (cause) {
       // Ignore les tables qui n'existent pas encore
+      console.warn(`[mgs-backup] Export de la table « ${table} » impossible ; table ignorée (${cause instanceof Error ? cause.name : "erreur inconnue"}).`);
     }
   }
 
@@ -155,8 +156,9 @@ export async function exporterDonneesSite(
         nombreLignes: donnees.length,
         donnees,
       });
-    } catch {
+    } catch (cause) {
       // Ignore les tables optionnelles qui n'existent pas encore.
+      console.warn(`[mgs-backup] Export de la table « ${config.nom} » impossible ; table ignorée (${cause instanceof Error ? cause.name : "erreur inconnue"}).`);
     }
   }
 

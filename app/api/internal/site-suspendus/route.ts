@@ -110,7 +110,9 @@ async function sonderSiteHttp(url: string): Promise<ReponsePublique> {
         const erreur = cause instanceof Error ? cause : new Error("Resolution DNS refusee.");
         callback(Object.assign(erreur, { code: "EACCES" }), "", 0);
       },
-    );
+    ).catch((cause: unknown) => {
+      console.error("[site-suspendus] Échec interne pendant la sonde DNS.", cause instanceof Error ? cause.message : cause);
+    });
   };
 
   const envoyer = cible.protocol === "https:" ? requestHttps : requestHttp;

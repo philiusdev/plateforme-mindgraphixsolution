@@ -142,7 +142,7 @@ function brouillonDepuis(formule: Formule): Formulaire {
     name: formule.name,
     description: formule.description ?? "",
     prix: String(formule.price_cents / 100),
-    prixCreation: formule.setup_price_cents == null ? "" : String(formule.setup_price_cents / 100),
+    prixCreation: formule.setup_price_cents === null || formule.setup_price_cents === undefined ? "" : String(formule.setup_price_cents / 100),
     periode: formule.billing_interval,
     jours_essai: String(formule.trial_days),
     caracteristiques: formule.features.join("\n"),
@@ -470,7 +470,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                   {formule.description ? <p>{formule.description}</p> : null}
                   <p className="muted">Sites compatibles : {(formule.compatible_site_types ?? TYPES_SITE).map((type) => LIBELLES_TYPES_SITE[type]).join(", ")}</p>
                   <p className="muted">
-                    Création du site : {formule.setup_price_cents == null
+                    Création du site : {formule.setup_price_cents === null || formule.setup_price_cents === undefined
                       ? "aucun frais publié"
                       : `${new Intl.NumberFormat("fr-FR").format(formule.setup_price_cents / 100)} F CFA, une fois`}
                   </p>

@@ -42,6 +42,8 @@ export function ecrireSonActif(actif: boolean): void {
     window.localStorage.setItem(CLE_SON_ACTIF, actif ? "1" : "0");
   } catch {
     // ignore
+    /* volontaire : best-effort */
+    console.debug("[son-alertes] Préférence sonore non enregistrée ; stockage indisponible.");
   }
 }
 
@@ -94,6 +96,8 @@ export function emettreSon(type: TypeSon = "info"): void {
     }
   } catch {
     // Audio non critique, aucun échec bloquant
+    /* volontaire : best-effort */
+    console.debug("[son-alertes] Tonalité non jouée ; l’audio n’est pas critique.");
   }
 }
 

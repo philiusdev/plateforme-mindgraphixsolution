@@ -139,7 +139,7 @@ if (infos?.status === "verified") {
   for (const r of enregistrement) {
     console.log(`\n  ${r.type}  ${r.name}`);
     console.log(`  ${r.value}`);
-    if (r.priority != null) console.log(`  priorité : ${r.priority}`);
+    if (r.priority !== null && r.priority !== undefined) console.log(`  priorité : ${r.priority}`);
   }
 
   console.log(
