@@ -81,6 +81,25 @@ const FENETRE_OPERATIONS_ECHOUEES_MS = 30 * 24 * 60 * 60 * 1000;
 /** Les demandes en attente les plus recentes, la cloche n'en est pas un substitut du compteur. */
 const LIMITE_DEMANDES_CIBLE = 5;
 const LIMITE_OPERATIONS_ECHOUEES = 10;
+/** Les evenements boutique les plus recents montres par la cloche. */
+const LIMITE_EVENEMENTS_BOUTIQUES = 5;
+
+/** La boutique d'origine, deduite du prefixe de schema journalise par le declencheur. */
+function boutiqueDepuisResource(resource: unknown): string {
+  if (typeof resource !== "string") return "Boutique";
+  if (resource.startsWith("faso_mode.")) return "Faso Mode";
+  if (resource.startsWith("royal_shop.")) return "Royal Shop";
+  return "Boutique";
+}
+
+/** Le montant XOF consigne par le declencheur dans `details.montant`, s'il est lisible. */
+function montantDepuisDetails(details: unknown): string | null {
+  if (!details || typeof details !== "object") return null;
+  const brut = (details as Record<string, unknown>).montant;
+  const valeur = typeof brut === "number" ? brut : typeof brut === "string" ? Number(brut) : Number.NaN;
+  if (!Number.isFinite(valeur)) return null;
+  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(valeur)} XOF`;
+}
 
 /**
  * Les alertes de chaque source autorisee, et les sources qui n'ont pas repondu.
@@ -156,6 +175,79 @@ async function lireAlertes(
           occurred_at: demande.created_at,
           tab: "support",
           cible: { famille: "demande", id: String(demande.id), libelle: demande.name },
+        });
+      }
+    })());
+  }
+
+  // Les clients et les commandes des deux boutiques, lus dans le journal
+  // `customer_activity` rempli par les declencheurs de `faso_mode` et
+  // `royal_shop`. Seules les lignes prefixees par le schema sont reprises :
+  // le relais site (migration 202610120006) journalise le meme evenement
+  // sous une ressource nue (« orders ») avec `source_event_id` — l'ajouter
+  // doublerait chaque vente dans la cloche.
+  //
+  // Protegees par `clients.view`, la permission de la section commerce existante
+  // (ses roles sont exactement ceux qui voient la page Activite clients).
+  // Categorie `support` et non `development` : ce sont des signaux de
+  // relation client — ils voisinent les demandes et les tickets, le seul
+  // onglet non technique de la cloche — pas de la plomberie de site.
+  // Severite `info` pour les deux : personne n'a rien a reparer, le volume
+  // peut etre quotidien et l'ecran ne doit pas crier au loup. Une « attention »
+  // pour la toute premiere commande demanderait de prouver l'absence de
+  // commande anterieure : la retention de 90 jours rend cette preuve
+  // impossible des que l'historique est purge, d'ou des faux positifs.
+  if (roleAutorisePermission(role, "clients.view")) {
+    requetes.push((async () => {
+      const { data, error } = await admin
+        .from("customer_activity")
+        .select("id,created_at,actor_label,resource")
+        .in("resource", ["faso_mode.profiles", "royal_shop.profiles"])
+        .eq("action", "creation")
+        .eq("actor_kind", "client")
+        .order("created_at", { ascending: false })
+        .limit(LIMITE_EVENEMENTS_BOUTIQUES);
+      if (error) {
+        indisponibles.push({ source: "nouveaux clients", code: error.code });
+        return;
+      }
+      for (const activite of data ?? []) {
+        alertes.push({
+          key: `customer:creation:${activite.id}`,
+          category: "support",
+          severite: "info",
+          title: "Nouveau client",
+          detail: `${activite.actor_label} · ${boutiqueDepuisResource(activite.resource)}`,
+          occurred_at: activite.created_at,
+          tab: "support",
+        });
+      }
+    })());
+
+    requetes.push((async () => {
+      const { data, error } = await admin
+        .from("customer_activity")
+        .select("id,created_at,actor_label,resource,details")
+        .in("resource", ["faso_mode.orders", "royal_shop.orders"])
+        .eq("action", "creation")
+        .order("created_at", { ascending: false })
+        .limit(LIMITE_EVENEMENTS_BOUTIQUES);
+      if (error) {
+        indisponibles.push({ source: "nouvelles commandes", code: error.code });
+        return;
+      }
+      for (const activite of data ?? []) {
+        const montant = montantDepuisDetails(activite.details);
+        alertes.push({
+          key: `order:creation:${activite.id}`,
+          category: "support",
+          severite: "info",
+          title: "Nouvelle commande",
+          detail: [activite.actor_label, boutiqueDepuisResource(activite.resource), montant]
+            .filter(Boolean)
+            .join(" · "),
+          occurred_at: activite.created_at,
+          tab: "support",
         });
       }
     })());
