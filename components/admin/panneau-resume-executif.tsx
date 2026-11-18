@@ -17,12 +17,6 @@ type Reponse = {
   sites_total: number;
 };
 
-function enMinutes(n: number) {
-  if (n === 0) return "0";
-  if (n === 1) return "1";
-  return String(n);
-}
-
 /**
  * Synthèse exécutive — présence client.
  *
@@ -30,7 +24,7 @@ function enMinutes(n: number) {
  * de `sites.reachable`) : aucune donnée inventée, uniquement ce
  * que la sonde a effectivement enregistré.
  */
-export function PanneauResumeExecutif({ boutique }: { boutique?: string | null } = {}) {
+export function PanneauResumeExecutif({ boutique: _boutique }: { boutique?: string | null } = {}) {
   const [donnees, setDonnees] = useState<Reponse | null>(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);

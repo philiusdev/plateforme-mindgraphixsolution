@@ -56,9 +56,8 @@ import { famillesRechercheAutorisees } from "@/lib/admin-search-access";
  * ne peut pas faire son travail.
  */
 
-/** Les sept familles, dans l'ordre d'affichage de l'ecran. L'ordre fait autorite. */
-const FAMILLES = ["sites", "espaces", "activite", "devis", "tickets", "demandes", "factures"] as const;
-type Famille = (typeof FAMILLES)[number];
+/** Les sept familles que la recherche sait lire. */
+type Famille = "sites" | "espaces" | "activite" | "devis" | "tickets" | "demandes" | "factures";
 
 /**
  * Onglets de la ou chaque famille se consulte.

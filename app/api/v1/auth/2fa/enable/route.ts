@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 
   const email = profil?.email || `site-${siteId}@mgs.local`;
 
-  const { secret, qrCodeUri, erreur } = await preparerActivation2FA(supabase, siteId, email);
+  const { qrCodeUri, erreur } = await preparerActivation2FA(supabase, siteId, email);
 
   if (erreur) {
     return NextResponse.json({ error: erreur }, { status: 500 });

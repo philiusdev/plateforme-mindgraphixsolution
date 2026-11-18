@@ -79,11 +79,6 @@ function normPhone(value) {
   return local.length === 8 ? `+226${local}` : `?${digits}`;
 }
 
-/** +226 suivi de 8 chiffres : le format burkinabè utilisé dans les données. */
-function phoneIsWellFormed(value) {
-  return /^226\d{8}$/.test(String(value ?? "").replace(/\D/g, ""));
-}
-
 const escapeCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 
 /* ------------------------------------------------------- chargement (SELECT) */
@@ -200,7 +195,6 @@ const exactDuplicates = [...byEmail.entries()].filter(([, list]) => list.length 
 
 // 2. Quasi-doublons : faute de frappe sur le domaine ou la partie locale.
 const nearDuplicates = [];
-const emailsSeen = real.map((a) => a.email).filter((e) => !isBlank(e));
 for (let i = 0; i < real.length; i += 1) {
   for (let j = i + 1; j < real.length; j += 1) {
     const a = real[i], b = real[j];

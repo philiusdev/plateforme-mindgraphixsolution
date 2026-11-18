@@ -14,8 +14,8 @@ export type RotationPolicy = {
  * Retourne les clés approchant de leur date d'expiration/rotation.
  */
 export async function checkKeysForRotation(
-  supabase: SupabaseClient,
-  policy: RotationPolicy = { rotationIntervalDays: 90, notifyBeforeDays: 7, autoRotate: false }
+  _supabase: SupabaseClient,
+  _policy: RotationPolicy = { rotationIntervalDays: 90, notifyBeforeDays: 7, autoRotate: false }
 ): Promise<Array<{ keyId: string; siteId: string; daysUntilRotation: number }>> {
   // Dans une implémentation complète, on consulterait la base
   // Pour l'instant, on retourne une liste vide
