@@ -95,9 +95,11 @@ export function displayHorodatage(value: string | null) {
   return formaterDateAdmin(value);
 }
 
+const FORMAT_COMPACT = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+
 /** Un nombre lisible, ou la marque de l'illisible — jamais un zero de remplacement. */
 export function nombre(valeur: number | null | undefined) {
-  return valeur === null || valeur === undefined ? "—" : valeur.toLocaleString("fr-FR");
+  return valeur === null || valeur === undefined ? "—" : FORMAT_COMPACT.format(valeur);
 }
 
 /**
