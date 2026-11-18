@@ -11,7 +11,7 @@ import { jetonsASurveiller, nomFournisseur } from "@/lib/anciennete-jetons";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { DUREE_VALIDITE_PROBE_MS } from "@/lib/site-availability";
 
-type OngletNotification = "support" | "billing" | "sites" | "development" | "registre";
+type OngletNotification = "support" | "billing" | "sites" | "development" | "registre" | "agency";
 type CategorieNotification = "support" | "billing" | "development" | "security";
 
 /**
@@ -175,6 +175,38 @@ async function lireAlertes(
           occurred_at: demande.created_at,
           tab: "support",
           cible: { famille: "demande", id: String(demande.id), libelle: demande.name },
+        });
+      }
+    })());
+  }
+
+  // Les demandes de prestation de l'agence : avant, elles arrivaient sans
+  // aucun signal dans la cloche — un dossier pouvait attendre des heures
+  // sans que personne ne le voie. Memes regles que `mesures_plateforme` :
+  // statut "nouvelle", dossiers non archives — les demandeurs ont laissé
+  // leurs coordonnées, la console les ouvre pour les contacter.
+  if (roleAutorisePermission(role, "agency.view")) {
+    requetes.push((async () => {
+      const { data, error } = await admin
+        .from("agency_requests")
+        .select("id,created_at")
+        .eq("status", "nouvelle")
+        .is("archived_at", null)
+        .order("created_at", { ascending: false })
+        .limit(LIMITE_DEMANDES_CIBLE);
+      if (error) {
+        indisponibles.push({ source: "demandes de prestation", code: error.code });
+        return;
+      }
+      for (const demande of data ?? []) {
+        alertes.push({
+          key: `agency-request:${demande.id}:${demande.created_at}`,
+          category: "support",
+          severite: "attention",
+          title: "Demande de prestation reçue",
+          detail: "Nouveau dossier à traiter",
+          occurred_at: demande.created_at,
+          tab: "agency",
         });
       }
     })());
