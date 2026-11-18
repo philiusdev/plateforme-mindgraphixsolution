@@ -20,6 +20,12 @@ pendant la vérification (écart d'environnement, pas de code).
   `plateforme-mindgraphixsolution.vercel.app` (console ; `/api/health` = JSON `ok` ci-dessus) ·
   `mindgraphix.vercel.app` (vitrine) · `friperie-app.vercel.app` (Royal Shop) ·
   `fasomodeofficielle.vercel.app` (FasoMode).
+  - *Note du 2026-11-18T14:20Z (sweep « legacy-ref-sweep »)* : `fasomode.vercel.app` répond
+    aussi **HTTP 200** et sert le **même déploiement** (etag et `last-modified` identiques,
+    vérifié par curl le 2026-11-18T14:14Z). L'hôte historique ci-dessus reste servi (alias
+    conservé pendant la transition Vercel) ; la bascule Auth/runtime (edge functions, liste
+    des redirections Supabase) relève de tâches distinctes et n'est pas tranchée ici. La
+    mesure datée ci-dessus reste factuelle pour sa date.
   - À noter : `friperie-app.vercel.app/api/health` → HTTP 200 mais `status: "degraded"`
     (`intercityShipping: "missing"`, `activeTransporters: 0`) — **known/documented** (pas une
     panne ; voir `docs/SEMAINE-LANCEMENT-2026-11.md` §5).
