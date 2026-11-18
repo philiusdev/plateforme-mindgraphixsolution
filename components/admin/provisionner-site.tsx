@@ -96,6 +96,16 @@ const LANGAGES_APPLICATIONS: { id: LangageApplication; label: string }[] = [
   { id: "other", label: "Autre langage" },
 ];
 
+/** Selecteur des elements focalisables, aligne sur le dialogue de code personnel. */
+const SELECTEUR_FOCUS_PROVISION = [
+  "a[href]",
+  "button:not(:disabled)",
+  "input:not(:disabled)",
+  "select:not(:disabled)",
+  "textarea:not(:disabled)",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
 function estObjet(valeur: unknown): valeur is Record<string, unknown> {
   return typeof valeur === "object" && valeur !== null;
 }
@@ -236,16 +246,80 @@ export function ProvisionnerSite({
     statutAffiche !== "error" &&
     etatDeploiement?.vercel_configured !== false,
   );
-  const modalRef = useRef<HTMLDialogElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
   const onProvisionedRef = useRef(onProvisioned);
   const statutPrecedent = useRef<"queued" | "ready" | "error" | null>(null);
+  // `reinitialiser` change a chaque render (il capture `busy`) : la reference
+  // permet au listener clavier enregistre une fois de toujours appeler la
+  // derniere version, comme le faisait le onCancel du <dialog> natif.
+  const reinitialiserRef = useRef(reinitialiser);
 
+  // Ancienne boite <dialog> native : en top layer, elle passait au-dessus du
+  // code personnel (étape DialogPhraseSecurite, z-index 1400). Le portail
+  // reste sous le step-up (z-index 1200) et reproduit ce que le natif assurait :
+  // focus sur la boite a l'ouverture, Échap ferme (ancien onCancel), Tab boucle
+  // dans la boite, et le focus revient au declencheur a la fermeture. Si le
+  // step-up est ouvert par-dessus, il garde le clavier (comme le tiroir).
   useEffect(() => {
-    const modal = modalRef.current;
-    if (!formulaireOuvert || !modal) return;
-    if (!modal.open) modal.showModal();
+    if (!formulaireOuvert) return;
+    const boite = modalRef.current;
+    if (!boite) return;
+    const declencheur = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    boite.focus();
+
+    function auDessus(): boolean {
+      const courante = modalRef.current;
+      if (!courante) return false;
+      const rect = courante.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      for (const couche of document.elementsFromPoint(x, y)) {
+        const modale = couche.closest('[aria-modal="true"]');
+        if (modale) return modale === courante;
+      }
+      return false;
+    }
+
+    function surTouche(evenement: KeyboardEvent) {
+      if (!auDessus()) return;
+      if (evenement.key === "Escape") {
+        // Comme le natif : Échap appelle reinitialiser (ferme + remet a zero),
+        // qui se neutralise lui-meme quand busy vaut vrai.
+        evenement.preventDefault();
+        reinitialiserRef.current();
+        return;
+      }
+      if (evenement.key !== "Tab") return;
+      const courante = modalRef.current;
+      if (!courante) return;
+      const focalisables = Array.from(courante.querySelectorAll<HTMLElement>(SELECTEUR_FOCUS_PROVISION))
+        .filter((element) => element.tabIndex >= 0
+          && !element.closest('[aria-hidden="true"]')
+          && element.getClientRects().length > 0);
+      if (focalisables.length === 0) {
+        evenement.preventDefault();
+        courante.focus();
+        return;
+      }
+      const premier = focalisables[0];
+      const dernier = focalisables[focalisables.length - 1];
+      const actif = document.activeElement;
+      if (!courante.contains(actif)) {
+        evenement.preventDefault();
+        premier.focus();
+      } else if (evenement.shiftKey && (actif === premier || actif === courante)) {
+        evenement.preventDefault();
+        dernier.focus();
+      } else if (!evenement.shiftKey && (actif === dernier || actif === courante)) {
+        evenement.preventDefault();
+        premier.focus();
+      }
+    }
+
+    document.addEventListener("keydown", surTouche);
     return () => {
-      if (modal.open) modal.close();
+      document.removeEventListener("keydown", surTouche);
+      if (declencheur && declencheur.isConnected) declencheur.focus();
     };
   }, [formulaireOuvert]);
 
@@ -689,6 +763,12 @@ export function ProvisionnerSite({
     fermer();
   }
 
+  // Toujours appeler la derniere version de `reinitialiser` depuis le listener
+  // clavier enregistre une seule fois (voir l'effet plus haut).
+  useEffect(() => {
+    reinitialiserRef.current = reinitialiser;
+  });
+
   async function provisionner(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -824,14 +904,13 @@ export function ProvisionnerSite({
   const depotAffiche = depotGitHubRattache ?? deploiement?.github_repository ?? null;
 
   return createPortal(
-    <dialog
+    <div
       className={styles.voile}
       ref={modalRef}
+      role="dialog"
+      aria-modal="true"
       aria-labelledby="modal-titre-provision"
-      onCancel={(event) => {
-        event.preventDefault();
-        reinitialiser();
-      }}>
+      tabIndex={-1}>
       <div className={styles.boite}>
         <header className={styles.entete}>
           <div>
@@ -1642,7 +1721,7 @@ export function ProvisionnerSite({
           )}
         </footer>
       </div>
-    </dialog>,
+    </div>,
     document.body,
   );
 }
