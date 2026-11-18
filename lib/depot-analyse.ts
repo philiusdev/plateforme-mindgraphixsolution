@@ -157,8 +157,10 @@ export type ProjetVercelPeigne = {
 
 /**
  * Retrouve le projet Vercel lié à un dépôt GitHub « owner/repo » :
- * `link.type === 'github'` et `link.repo` identique au nom complet,
- * comparaison insensible à la casse. `link.repoId` est volontairement
+ * `link.type === 'github'` et `link.repo` identique au nom complet **ou au
+ * basename seul** (le préfixe d'organisation n'est pas renseigné par Vercel ;
+ * p. ex. il renvoie `portfolio` quand le dépôt est `philiusdev/portfolio`).
+ * Comparaison insensible à la casse. `link.repoId` est volontairement
  * ignoré : seule la liaison par nom est acceptée. Rend `null` sinon.
  */
 export function trouverProjetVercelPeigne(
@@ -167,13 +169,18 @@ export function trouverProjetVercelPeigne(
 ): ProjetVercelPeigne | null {
   const cible = fullName.trim().toLowerCase();
   if (!cible || !Array.isArray(projets)) return null;
+  // Vercel expose `link.repo` SANS le préfixe d'organisation — p. ex.
+  // "portfolio" alors que le dépôt est "philiusdev/portfolio". On accepte les
+  // deux formes (full_name complet ou basename seul, casse insensible).
+  const basename = cible.split("/").pop()?.toLowerCase() ?? "";
   for (const projet of projets) {
     if (!projet || typeof projet !== "object") continue;
     const lien = projet.link;
     if (!lien || typeof lien !== "object") continue;
     const { type, repo } = lien as { type?: unknown; repo?: unknown };
     if (type !== "github") continue;
-    if (String(repo ?? "").trim().toLowerCase() === cible) return projet;
+    const repoLower = String(repo ?? "").trim().toLowerCase();
+    if (repoLower === cible || (basename && repoLower === basename)) return projet;
   }
   return null;
 }
