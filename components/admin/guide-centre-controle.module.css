@@ -508,3 +508,9 @@
 }
 .noteEtoile:hover { transform: scale(1.15); }
 .noteEtoileAcquise { color: var(--warning); }
+
+.heroTexte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
