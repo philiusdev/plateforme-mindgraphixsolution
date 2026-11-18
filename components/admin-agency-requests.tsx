@@ -469,7 +469,7 @@ function comparerFile(a: Demande, b: Demande) {
  * minute, une session expiree demande d'abord de se reconnecter.
  */
 class ErreurApi extends Error {
-  constructor(readonly code: "route" | "session" | "forme" | "reseau" | "serveur", message: string) {
+  constructor(_code: "route" | "session" | "forme" | "reseau" | "serveur", message: string) {
     super(message);
     this.name = "ErreurApi";
   }

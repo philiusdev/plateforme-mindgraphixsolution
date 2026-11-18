@@ -59,7 +59,7 @@ function refusLigne(titre: string, message: string, status = 410): Response {
  * est consomme par un update atomique, en toute fin de parcours utile, juste
  * avant la redirection : un echec avant ce point laisse le lien utilisable.
  */
-export async function GET(request: Request, context: { params: Promise<{ token: string }> }) {
+export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params;
   if (!jetonInvitationBienForme(token)) {
     return refusLigne("Lien invalide", "Ce lien d’invitation est invalide. Demandez à la personne qui vous a invité de vous envoyer un nouveau lien.", 400);

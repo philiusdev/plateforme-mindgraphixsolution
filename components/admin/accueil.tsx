@@ -267,12 +267,6 @@ export function AccueilConsole({
   const facturationIndisponible = facturationLue && !facturation?.disponible;
 
   const mesuresDisponibles = mesuresEtatPlateformeDisponibles(mesures, voirSites, voirSupport);
-  const enAttention =
-    (voirSites && (sitesInjoignables ?? 0) > 0) ||
-    (voirSites && (operationsEchouees ?? 0) > 0) ||
-    (voirJetons && jetonsDepasses.length > 0) ||
-    (voirSupport && ((ticketsOuverts ?? 0) > 0 || (demandesOuvertes ?? 0) > 0));
-  const etatPlateforme = !mesuresDisponibles ? "inconnu" : enAttention ? "attention" : "stable";
   const resumePlateforme = !mesuresDisponibles
     ? mesures === null
       ? "Les mesures de la plateforme sont en cours de lecture."

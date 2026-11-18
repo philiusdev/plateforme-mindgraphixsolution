@@ -98,7 +98,7 @@ export async function executerWorkflow(
 
   for (const action of workflow.actions) {
     try {
-      const payload = payloadPourAction(action, workflow, donnees, siteId);
+      const payload = payloadPourAction(action, workflow, donnees);
       if (!payload) {
         erreurs.push(`${action}: destinataire ou configuration absent.`);
         continue;
@@ -139,7 +139,6 @@ function payloadPourAction(
   action: TypeAction,
   workflow: Workflow,
   donnees: Record<string, unknown>,
-  siteId: string | null,
 ): Record<string, unknown> | null {
   const parametres = workflow.parametres;
   const sujet = texte(parametres.sujet) ?? workflow.nom;

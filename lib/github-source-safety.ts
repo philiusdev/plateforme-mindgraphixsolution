@@ -77,7 +77,8 @@ export function verifierVariablesPreview(envs: unknown): "safe" | "unsafe" | "un
         target === "production" || target === "preview" || target === "development",
       )
     ) return "unknown";
-    const ciblePreview = variable.target.includes("preview") || variable.target.includes("development");
+    const cibles = new Set(variable.target as string[]);
+    const ciblePreview = cibles.has("preview") || cibles.has("development");
     if (!ciblePreview) continue;
     if (CLES_PLATEFORME.test(variable.key) || CLES_PRIVILEGEES.test(variable.key)) return "unsafe";
   }

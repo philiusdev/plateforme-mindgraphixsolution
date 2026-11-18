@@ -14,20 +14,28 @@
 // Usage : node scripts/detect-account-duplicates.mjs
 // Sortie : rapport sur la sortie standard + rapport JSON dans scripts/rapport-doublons.json
 
-import fs from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 const ENV_PATH = path.resolve(process.cwd(), ".env.local");
 const REPORT_PATH = path.resolve(process.cwd(), "scripts/rapport-doublons.json");
 
-function loadEnv(file) {
-  if (!fs.existsSync(file)) {
-    console.error(`Fichier introuvable : ${file}\nLance le script depuis la racine du projet plateforme.`);
+async function loadEnv(file) {
+  let contenu;
+  try {
+    contenu = await readFile(file, "utf8");
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    console.error(
+      code === "ENOENT"
+        ? `Fichier introuvable : ${file}\nLance le script depuis la racine du projet plateforme.`
+        : `Lecture impossible de ${file} : ${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exit(1);
   }
   return Object.fromEntries(
-    fs.readFileSync(file, "utf8")
+    contenu
       .split("\n")
       .filter((line) => line.includes("=") && !line.trimStart().startsWith("#"))
       .map((line) => {
@@ -37,7 +45,7 @@ function loadEnv(file) {
   );
 }
 
-const env = loadEnv(ENV_PATH);
+const env = await loadEnv(ENV_PATH);
 const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -77,11 +85,6 @@ function normPhone(value) {
   if (!digits) return null;
   const local = digits.startsWith("00226") ? digits.slice(5) : digits.startsWith("226") ? digits.slice(3) : digits;
   return local.length === 8 ? `+226${local}` : `?${digits}`;
-}
-
-/** +226 suivi de 8 chiffres : le format burkinabè utilisé dans les données. */
-function phoneIsWellFormed(value) {
-  return /^226\d{8}$/.test(String(value ?? "").replace(/\D/g, ""));
 }
 
 const escapeCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
@@ -200,7 +203,6 @@ const exactDuplicates = [...byEmail.entries()].filter(([, list]) => list.length 
 
 // 2. Quasi-doublons : faute de frappe sur le domaine ou la partie locale.
 const nearDuplicates = [];
-const emailsSeen = real.map((a) => a.email).filter((e) => !isBlank(e));
 for (let i = 0; i < real.length; i += 1) {
   for (let j = i + 1; j < real.length; j += 1) {
     const a = real[i], b = real[j];
@@ -373,8 +375,15 @@ const lines = [
   ["compte", "email", "telephone", "boutiques", "sources"],
   ...real.map((a) => [a.id, a.email, a.phoneRaw, [...a.stores].join(" "), [...a.sources].join(" ")]),
 ];
-fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2), "utf8");
-fs.writeFileSync(REPORT_PATH.replace(".json", "-comptes.csv"), lines.map(escapeCsv).join("\n"), "utf8");
+try {
+  await writeFile(REPORT_PATH, JSON.stringify(report, null, 2), "utf8");
+  await writeFile(REPORT_PATH.replace(".json", "-comptes.csv"), lines.map(escapeCsv).join("\n"), "utf8");
+} catch (error) {
+  console.error(
+    `Écriture du rapport impossible : ${error instanceof Error ? error.message : String(error)}`,
+  );
+  process.exit(1);
+}
 
 console.log(`\nRapport JSON  : ${REPORT_PATH}`);
 console.log(`Liste CSV     : ${REPORT_PATH.replace(".json", "-comptes.csv")}`);

@@ -51,6 +51,8 @@ function ecrireVues(vues: VueEnregistree[]): void {
     window.localStorage.setItem(CLE_VUES_CONSOLE, JSON.stringify(vues));
   } catch {
     // Le navigateur refuse le stockage : on ignore, sans casser l'ecran.
+    /* volontaire : best-effort */
+    console.debug("[vues] Vues enregistrées non sauvegardées ; stockage indisponible.");
   }
 }
 
@@ -62,6 +64,8 @@ function cleId(): string {
     }
   } catch {
     // Rien.
+    /* volontaire : best-effort */
+    console.debug("[vues] randomUUID indisponible ; identifiant local de repli utilisé.");
   }
   return `vue-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }

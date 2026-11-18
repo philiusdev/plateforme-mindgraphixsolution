@@ -1822,7 +1822,7 @@ export function presenterAbonnement(
     fin_libelle: formaterDate(fin),
     jours_restants: joursRestants,
     se_renouvelle: actif && abonnement?.cancel_at_period_end !== true,
-    resilie: code === "canceled" || abonnement?.canceled_at != null,
+    resilie: code === "canceled" || (abonnement?.canceled_at !== null && abonnement?.canceled_at !== undefined),
   };
 }
 

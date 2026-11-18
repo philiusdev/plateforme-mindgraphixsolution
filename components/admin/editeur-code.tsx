@@ -1200,11 +1200,13 @@ export function EditeurCode({
     const base = point > 0 ? nom.slice(0, point) : nom;
     const extension = point > 0 ? nom.slice(point) : "";
     let cible: string | null = null;
+    const cheminsDepot = new Set(fichiersDepot);
+    const cheminsOuverts = new Set(onglets.map((onglet) => onglet.path));
     for (let numero = 1; numero <= 1_000; numero += 1) {
       const suffixe = numero === 1 ? "-copie" : `-copie-${numero}`;
       const candidate = `${dossier}${base}${suffixe}${extension}`;
       if (candidate.length > 1_500) break;
-      if (!fichiersDepot.includes(candidate) && !onglets.some((onglet) => onglet.path === candidate)) {
+      if (!cheminsDepot.has(candidate) && !cheminsOuverts.has(candidate)) {
         cible = candidate;
         break;
       }

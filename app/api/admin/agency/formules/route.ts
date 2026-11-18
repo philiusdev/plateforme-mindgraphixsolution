@@ -268,7 +268,6 @@ export async function GET(request: Request) {
   for (const formule of formules) parIdentifiant.set(formule.id, formule);
 
   const prestations = new Map<string, PrestationCouverte[]>();
-  let prestations_lues = 0;
   let prestations_tronquees = false;
   if (identifiants.length > 0) {
     const { data: couvertures, error: erreurCouvertures } = await supabase
@@ -282,7 +281,6 @@ export async function GET(request: Request) {
       return refus(503, "Les prestations couvertes par les formules sont momentanément indisponibles.");
     }
     const lignesCouvertes = Array.isArray(couvertures) ? couvertures : [];
-    prestations_lues = lignesCouvertes.length;
     prestations_tronquees = lignesCouvertes.length > PRESTATIONS_LUES_MAX;
     for (const brute of lignesCouvertes.slice(0, PRESTATIONS_LUES_MAX)) {
       if (!brute || typeof brute !== "object") continue;

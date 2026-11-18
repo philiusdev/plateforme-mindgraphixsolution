@@ -5,7 +5,6 @@ import {
   INTERVALLE_AUTO_S,
   INTERVALLES_AUTO_DISPONIBLES,
   lireIntervalleAuto,
-  ecrireIntervalleAuto,
   pasCompteARebours,
 } from "../components/admin/actualisation.ts";
 

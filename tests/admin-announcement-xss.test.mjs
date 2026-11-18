@@ -16,7 +16,6 @@ import { nettoyerHtmlAnnonce, hrefHttpAutorisee, normaliserUrlHttp } from "../li
 
 const BALISES_AUTORISEES = new Set(["strong", "em", "b", "i", "br", "p", "ul", "ol", "li", "code", "a"]);
 const PATTERN_BALISE = /<[a-zA-Z/][^>]*>/g;
-const PATTERN_ATTRIBUTS = /([a-zA-Z][a-zA-Z0-9_:-]*)(\s*=\s*("[^"]*"|'[^']*'|[^\s>]*))?/g;
 
 function balisesProblemes(sortie) {
   const problemes = [];

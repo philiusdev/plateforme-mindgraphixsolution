@@ -32,7 +32,7 @@ export async function deliverWebhook(
 ): Promise<{ success: boolean; status: number; error?: string }> {
   try {
     let { webhookId, url, secret } = payload;
-    const { evenement, donnees, retry = 1 } = payload;
+    const { evenement, donnees, retry: _retry = 1 } = payload;
 
     // Un job rattache a une boutique ne choisit ni l'URL ni le secret : ils
     // viennent de `webhooks_config`, sinon un job pourrait appeler une adresse
@@ -98,7 +98,7 @@ export async function deliverWebhook(
 
     // Journaliser le résultat
     console.log(`🔗 Webhook diffusé → ${evenement}`);
-    console.log(`   URL: ${urlSure.substring(0, 50)}${urlSure.length > 50 ? "..." : ""}`);
+    console.log(`   Hote: ${new URL(urlSure).host} (${urlSure.length} caractères — le chemin n'est jamais affiché, il peut porter un secret)`);
     console.log(`   Statut: ${status}`);
 
     return {
