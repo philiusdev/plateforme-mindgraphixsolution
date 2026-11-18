@@ -19,12 +19,18 @@
     max(var(--espace-4), env(safe-area-inset-bottom)) max(var(--espace-4), env(safe-area-inset-left));
   border: 0;
   color: inherit;
-  background: transparent;
+  /* Le voile est un portail React : il peint le fond lui-meme (l'ancien
+     ::backdrop ne s'applique plus hors top layer). z-index 1200 < 1400 du
+     step-up (étape DialogPhraseSecurite). */
+  background: var(--voile);
+  backdrop-filter: blur(4px);
   overflow: auto;
   overscroll-behavior: contain;
   z-index: 1200;
 }
 
+/* Inerte depuis la conversion en portail React ; conservee pour limiter la
+   diff des styles (epinglee par les tests). */
 .voile::backdrop {
   background: var(--voile);
   backdrop-filter: blur(4px);
@@ -1111,7 +1117,106 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .voile button,
+  .voile input,
+  .voile select,
+  .voile textarea,
+  .boite {
+    transition: none !important;
+  }
   .boite {
     animation: none;
   }
+}
+
+/* ---------- Selects du portail ---------- */
+
+/* Le voile n'est plus un <dialog> natif : les regles `dialog select` de
+   cockpit-design.css ne l'atteignent plus. On les reprend ici, bornees au
+   voile, pour garder l'apparence exacte des listes du formulaire. La hauteur
+   reste celle de `.champ select` (cible tactile), comme avant. */
+
+.voile select {
+  padding: 6px 36px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 15px) calc(50% - 1px) / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) calc(100% - 10px) calc(50% - 1px) / 5px 5px no-repeat,
+    var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.voile select:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink-doux) 50%) calc(100% - 15px) calc(50% - 1px) / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--ink-doux) 50%, transparent 50%) calc(100% - 10px) calc(50% - 1px) / 5px 5px no-repeat,
+    var(--surface-3);
+}
+
+/* `.voile select` recoit la peau HUD ci-dessous ; cette regle porte seule
+   l'outline au focus, comme `dialog select:focus-visible` avant la conversion. */
+
+.voile select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.voile select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* Les champs du portail etaient reaches par `main.dashboard input/select`
+   (le voile est dans document.body, hors tableau de bord). On reprend la
+   meme peau, bornee au voile. */
+
+.voile input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="reset"], [type="button"]),
+.voile textarea,
+.voile select {
+  border-color: var(--hud-file);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 3%, transparent), transparent),
+    var(--surface-2);
+  transition:
+    border-color var(--hud-duree) var(--hud-ease),
+    box-shadow var(--hud-duree) var(--hud-ease),
+    background var(--hud-duree) var(--hud-ease);
+}
+
+.voile input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="reset"], [type="button"]):focus-visible,
+.voile textarea:focus-visible,
+.voile select:focus-visible {
+  border-color: var(--hud-cyan);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 4%, transparent), transparent),
+    var(--surface-2);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--hud-cyan) 14%, transparent),
+    0 0 22px -10px var(--hud-cyan);
+}
+
+.voile select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--focus) 70%, transparent);
+  outline-offset: 2px;
+}
+
+/* Le portail est hors main.dashboard : meme peau HUD pour les boutons
+   (rayon, espacement des lettres, transition) que celle appliquee avant la
+   conversion du <dialog> natif. */
+
+.voile .boutonPrimaire,
+.voile .boutonSecondaire,
+.voile .fermer {
+  border-radius: 5px;
+  letter-spacing: 0.035em;
+  transition:
+    color var(--hud-duree) var(--hud-ease),
+    background-color var(--hud-duree) var(--hud-ease),
+    border-color var(--hud-duree) var(--hud-ease),
+    box-shadow var(--hud-duree) var(--hud-ease),
+    transform var(--hud-duree) var(--hud-ease);
 }
