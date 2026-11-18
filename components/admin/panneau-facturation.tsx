@@ -17,7 +17,7 @@
  * comme la facturation sont limites aux espaces affiches.
  */
 
-import { Bouton, Pagination, Squelette } from "@/components/ui";
+import { Badge, Bouton, Pagination, Squelette } from "@/components/ui";
 import { AdminBillingPanel, montant, type Facturation } from "../admin-billing";
 
 import { compter, nombre } from "./affichage";
@@ -176,6 +176,56 @@ export function PanneauFacturation({
           </p>
         ) : !espacesDisponibles && !erreurEspaces && !erreurLecture && (!facturation || facturationDisponible) ? (
           <Squelette lignes={1} />
+        ) : null}
+
+        {/* Les sites et leur abonnement : toujours visibles ici, pas seulement après une recherche. */}
+        {facturation?.disponible === true && facturation.abonnements.length > 0 ? (
+          <div className="table-wrap">
+            <table>
+              <caption className="visually-hidden">Espaces et leur abonnement ({facturation.abonnements.length})</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Espace</th>
+                  <th scope="col">Forfait</th>
+                  <th scope="col">Statut</th>
+                  <th scope="col">Prix</th>
+                  <th scope="col">Échéance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...facturation.abonnements]
+                  .sort((a, b) => {
+                    const enRetard = (s: string) => ["past_due", "unpaid", "incomplete"].includes(s) ? 0 : 1;
+                    const prio = enRetard(a.status) - enRetard(b.status);
+                    if (prio !== 0) return prio;
+                    const fin = (membre: typeof a) => Date.parse(membre.current_period_end ?? "") || Number.MAX_SAFE_INTEGER;
+                    return fin(a) - fin(b);
+                  })
+                  .map((abonnement) => (
+                    <tr key={abonnement.id}>
+                      <td>
+                        <strong>{abonnement.tenant?.name ?? abonnement.tenant_id}</strong>
+                        <small>{abonnement.tenant?.slug ?? ""}</small>
+                      </td>
+                      <td>
+                        {abonnement.plan ? <><strong>{abonnement.plan.name}</strong>
+                        <small>{abonnement.plan.billing_interval === "year" ? "par an" : "par mois"}</small></> : "—"}
+                      </td>
+                      <td>
+                        <Badge ton={["active", "trialing"].includes(abonnement.status) ? "vert" : ["past_due", "unpaid", "incomplete"].includes(abonnement.status) ? "orange" : "neutre"}>
+                          {abonnement.status === "trialing" ? "Essai" : abonnement.status === "active" ? "Actif" : abonnement.status === "past_due" ? "Retard" : abonnement.status === "unpaid" ? "Impayé" : abonnement.status === "canceled" ? "Résilié" : abonnement.status}
+                        </Badge>
+                      </td>
+                      <td>{abonnement.plan ? montant(abonnement.plan.price_cents, abonnement.plan.currency) : "—"}</td>
+                      <td>
+                        {abonnement.current_period_end ? new Date(abonnement.current_period_end).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
+                        {abonnement.cancel_at_period_end ? <small>fin prévue</small> : null}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         ) : null}
 
         {espacesDisponibles ? (
