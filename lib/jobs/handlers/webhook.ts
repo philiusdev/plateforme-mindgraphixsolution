@@ -98,7 +98,7 @@ export async function deliverWebhook(
 
     // Journaliser le résultat
     console.log(`🔗 Webhook diffusé → ${evenement}`);
-    console.log(`   URL: ${urlSure.substring(0, 50)}${urlSure.length > 50 ? "..." : ""}`);
+    console.log(`   Hote: ${new URL(urlSure).host} (${urlSure.length} caractères — le chemin n'est jamais affiché, il peut porter un secret)`);
     console.log(`   Statut: ${status}`);
 
     return {

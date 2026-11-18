@@ -18,9 +18,9 @@ export async function notifyKeyRotation(
   supabase: SupabaseClient,
   notification: RotationNotification
 ): Promise<{ ok: boolean; error?: string }> {
-  console.log(
-    `[key-rotation-notifier] Notification envoyée au site ${notification.siteId} pour clé ${notification.keyId} (${notification.daysUntilRotation} jours restants)`
-  );
+  // Aucune notification n'est réellement envoyée tant que le transport n'existe pas.
+  void supabase;
+  void notification;
   return { ok: true };
 }
 
