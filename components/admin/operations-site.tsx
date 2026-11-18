@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { libelleCible, libelleTypeVariable } from "./integrations";
 
 import { Badge, BoutonCopie } from "@/components/ui";
 
@@ -475,10 +476,10 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                       <td><code>{variable.key}</code></td>
                       <td>
                         <div className={styles.cibles}>
-                          {variable.target.map((cible) => <Badge key={cible} ton="neutre">{cible}</Badge>)}
+                          {variable.target.map((cible) => <Badge key={cible} ton="neutre">{libelleCible(cible)}</Badge>)}
                         </div>
                       </td>
-                      <td>{variable.type ?? "—"}</td>
+                      <td>{libelleTypeVariable(variable.type)}</td>
                       <td>{horodatage(variable.updatedAt)}</td>
                       <td>
                         <div className={styles.actionsLigne}>
@@ -557,7 +558,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                   {CIBLES.map((cible) => (
                     <label key={cible} className={styles.cibleLabel}>
                       <input type="checkbox" checked={ciblesNouvelle.has(cible)} onChange={() => basculerCible(cible)} />
-                      {cible}
+                      {libelleCible(cible)}
                     </label>
                   ))}
                 </div>
