@@ -948,6 +948,8 @@ export function PanneauDemandes({
                             return next;
                           });
                         }
+                      }).catch((cause: unknown) => {
+                        console.error("[panneau-demandes] Enregistrement de l’affectation du ticket échoué.", cause instanceof Error ? cause.message : cause);
                       });
                     }}>
                     Enregistrer l’affectation

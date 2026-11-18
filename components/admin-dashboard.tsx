@@ -325,6 +325,8 @@ export function AdminDashboard() {
       if (sauve === "light" || sauve === "dark") return sauve;
     } catch {
       // ignore
+      /* volontaire : best-effort */
+      console.debug("[admin-dashboard] Préférence de thème illisible ; thème par défaut appliqué.");
     }
     return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
   });
@@ -335,6 +337,8 @@ export function AdminDashboard() {
       if (sauve === "confort" || sauve === "compact") return sauve;
     } catch {
       // ignore
+      /* volontaire : best-effort */
+      console.debug("[admin-dashboard] Préférence de densité illisible ; densité par défaut appliquée.");
     }
     return "confort";
   });
@@ -647,6 +651,8 @@ export function AdminDashboard() {
       window.localStorage.setItem("mgs:theme", theme);
     } catch {
       // ignore
+      /* volontaire : best-effort */
+      console.debug("[admin-dashboard] Préférence de thème non enregistrée ; stockage indisponible.");
     }
   }, [theme]);
 
@@ -656,6 +662,8 @@ export function AdminDashboard() {
       window.localStorage.setItem("mgs:densite", densite);
     } catch {
       // ignore
+      /* volontaire : best-effort */
+      console.debug("[admin-dashboard] Préférence de densité non enregistrée ; stockage indisponible.");
     }
   }, [densite]);
   useEffect(() => {
@@ -1021,6 +1029,8 @@ export function AdminDashboard() {
     if (!sections.length) return;
     void lire_(sections).then((reussie) => {
       setEchecOnglet((actuel) => (reussie ? (actuel === onglet ? null : actuel) : onglet));
+    }).catch((cause: unknown) => {
+      console.error("[admin-dashboard] Relecture des sections de l’onglet échouée.", cause instanceof Error ? cause.message : cause);
     });
   }, [charge, lues, onglet, role]);
 
