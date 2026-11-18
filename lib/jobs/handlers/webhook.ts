@@ -32,7 +32,7 @@ export async function deliverWebhook(
 ): Promise<{ success: boolean; status: number; error?: string }> {
   try {
     let { webhookId, url, secret } = payload;
-    const { evenement, donnees, retry = 1 } = payload;
+    const { evenement, donnees, retry: _retry = 1 } = payload;
 
     // Un job rattache a une boutique ne choisit ni l'URL ni le secret : ils
     // viennent de `webhooks_config`, sinon un job pourrait appeler une adresse

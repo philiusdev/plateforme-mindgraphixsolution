@@ -25,7 +25,6 @@ export async function GET(request: Request) {
   }
 
   const { q, page: pageDemandee } = parsed.data;
-  const debut = (pageDemandee - 1) * TAILLE_PAGE;
   const supabase = getAdminClient();
   const lirePage = (page: number) => {
     let requete = supabase
