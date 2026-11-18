@@ -1,7 +1,7 @@
 # Semaine de lancement 2026-11-23 — checklist honnête
 
 > Document rédigé le **2026-11-18** depuis le worktree `docs/semaine-lancement` (branche `docs/semaine-lancement`, base `origin/master` = `c638502`, merge de la PR #149).
-> **Revu le 2026-11-18 en fin de session** depuis le worktree `docs/lancement-sync` (branche `docs/lancement-sync`, base `origin/master` = `ec94748`, merge de la PR #163) : ajout de la **§7 « Relevé du 2026-11-18 (fin de session) »** ; les sections devenues fausses (§1, §4, §5, §6) sont mises à jour **sans effacer l'historique** ; les « À CONFIRMER » périmés sont annotés « RÉSOLU » avec leur date, jamais supprimés. Chaque mesure du §7 est revérifiée au moment de l'écriture (commandes, SHA, URL).
+> **Revu le 2026-11-18 en fin de session** depuis le worktree `docs/lancement-sync` (branche `docs/lancement-sync`, base `origin/master` = `ec94748`, merge de la PR #163) : ajout de la **§7 « Relevé du 2026-11-18 (fin de session) »** ; les sections devenues fausses (§1, §4, §5, §6) sont mises à jour **sans effacer l'historique** ; les « À CONFIRMER » périmés sont annotés « RÉSOLU » avec leur date, jamais supprimés. Chaque mesure du §7 est revérifiée au moment de l'écriture (commandes, SHA, URL). **Addendum ~11:15Z** : pendant la revue, la PR **#164** (wizard dépôt analyse) a été **mergée** — `origin/master` = `8dd942e` ; CI du merge `44292121551` : **verte** (`success`, terminée 2026-11-18T11:15:03Z — §7.10).
 > Chaque fait ci-dessous est **sourcé** (commande, URL, fichier du dépôt, ou API GitHub). Ce qui n'a pas pu être vérifié porte la mention **À CONFIRMER**. Aucune donnée inventée.
 > Périmètre : lancement public de la plateforme MGS (MindGraphixSolution) avec **Royal Shop** et **Faso Mode**, semaine du 23/11/2026.
 > Dépôt : `philiusdev/plateforme-mindgraphixsolution`. Cible : production Vercel + backend Supabase commun (`cfzkeffycmwcigznmjgj`).
@@ -26,7 +26,7 @@ La sonde de santé exige la dernière migration livrée : `DERNIERE_MIGRATION_AT
 
 ### 1.2 Master et CI — OK
 
-- ~~`origin/master` = `c638502`~~ (relevé matin) — **`origin/master` = `ec94748`** — « Merge pull request #163 from philiusdev/feat/facturation-sites-abonnements » (relevé fin de session, §7.1).
+- ~~`origin/master` = `c638502`~~ (relevé matin) — **`origin/master` = `ec94748`** — « Merge pull request #163 from philiusdev/feat/facturation-sites-abonnements » (à la revue de fin de session ; **addendum** : la PR #164 a été mergée à 11:09:39Z → `origin/master` = `8dd942e`, CI verte à 11:15:03Z — §7.10).
 - CI GitHub sur ce commit : **verte** — run `44282014856` (`conclusion: success`, workflow `ci.yml`, job `valider`, 2026-11-18T10:05:17Z → 10:07:21Z, sur `ec94748` ; log inspecté : tests **992 exécutés, 991 pass, 0 fail, 1 skip préexistant** ; `npm run test:supabase-backup` 5/5 ; build Next.js **16.4.6** (Turbopack) terminé — la table `Route (app)` du log compte 151 lignes ; le chiffre « 106 pages » des consignes n'a **pas** pu être reproduit tel quel). Runs précédents verts : `44277426738` sur `7b0baa6` (#161, 09:35Z) et `44263112395` sur `c638502` (#149, 07:58Z, matin). Run **rouge intermédiaire** sur `0b69314` (#162, 10:01:54Z) — test `verifierCleApi` : voir §7.1 ; la passe fait foi est `ec94748`.
 - Suite au vert (après intégration PR #150–#163, 2026-11-18 fin de session) : **992 exécutés, 991 pass, 0 fail, 1 skip préexistant** (log CI `44282014856` ; consigne « 978/978 » non reproduite) ; la console passe l'inactivité 30 → **60 min** avec bandeau « Rester connecté » (PR #156 — `lib/duree-inactivite.ts` : `DUREE_INACTIVITE_MINUTES = 60` glissante ; bandeau `components/admin/bandeau-expiration.tsx`).
 
@@ -55,7 +55,7 @@ La sonde de santé exige la dernière migration livrée : `DERNIERE_MIGRATION_AT
 ### 2.2 Changement de code personnel (auto-service)
 
 Le titulaire change son propre code via `PATCH /api/admin/security-phrase` : **ancien code** vérifié (en-tête `x-admin-security-phrase`) + **nouveau code** + **confirmation** (`components/admin/reauthentification.tsx` — dialogue « modifier » ; `components/admin-dashboard.tsx` — `modifierPhraseSecurite`). Un tiers n'intervient pas ; le flux n'exige rien de la semaine de lancement.
-La formulation « 3 phases » des consignes n'a pas été retrouvée telle quelle dans le dépôt ; le flux réel est celui décrit ci-dessus. **À CONFIRMER** si « 3 phases » désigne autre chose (roadmap connexion/2FA `docs/2FA-ADMIN.md` §4 découpe l'exigence TOTP en phases).
+La formulation « 3 phases » des consignes n'a pas été retrouvée telle quelle dans le dépôt au matin ; le flux réel est celui décrit ci-dessus. **RÉSOLU (2026-11-18)** : la PR **#153** a livré le parcours « Modifier mon code de sécurité » en 3 phases explicites (actuel → nouveau → confirmation) dans `components/admin/reauthentification.tsx` — voir annexe « changement de code perso 3 phases » (§2 inchangé pour la description du flux auto-service).
 
 ### 2.3 Notifications client — nouveaux clients & nouvelles commandes (Royal Shop + Faso Mode)
 
@@ -81,7 +81,7 @@ Chaque boutique édite **ses** moyens de paiement dans **son** schéma (règle m
 ## 3. Actions HUMAINES obligatoires
 
 > Une ligne par action ; responsable et statut explicites. « BLOQUÉE » = impossible côté code/agent, exige un humain (et pour A, ses téléphones).
-> **Rappel fin de session 2026-11-18** : les statuts restent **BLOQUÉE** — aucune action A à E n'a été débloquée. Trois changements **informatifs** (aucune action humaine requise) : (i) le bouton/encart **« Relier directement au projet Vercel »** — affiché quand l'analyse du dépôt détecte un projet Vercel lié — est **livré** dans la branche `feat/wizard-client-analyse` (**PR #164 ouverte, non mergée** au 2026-11-18 — voir §7.4 ; il n'est donc **pas** dans `master`) ; (ii) le **bump Next.js 16.4.6 est terminé** dans ce dépôt (`package.json` / `package-lock.json` : next **16.4.6** ; CI `valider` sur `ec94748` : « Next.js 16.4.6 (Turbopack) » — et le correctif `SecurityFatalError` est consigné côté **vitelli** par la session de lancement, **non vérifiable depuis ce dépôt** — §7.3) ; (iii) les PRs **#150–#163** sont mergées (§7.2) ; la facturation espaces+forfaits (#163) et l'analyseur de dépôt (#162) sont en prod côté console (informatifs).
+> **Rappel fin de session 2026-11-18** : les statuts restent **BLOQUÉE** — aucune action A à E n'a été débloquée. Trois changements **informatifs** (aucune action humaine requise) : (i) le bouton/encart **« Relier directement au projet Vercel »** — affiché quand l'analyse du dépôt détecte un projet Vercel lié — est **livré** dans la branche `feat/wizard-client-analyse`, et **mergé dans `master` à 11:09:39Z** (`8dd942e`, PR **#164** — §7.4/§7.10) ; (ii) le **bump Next.js 16.4.6 est terminé** dans ce dépôt (`package.json` / `package-lock.json` : next **16.4.6** ; CI `valider` sur `ec94748` : « Next.js 16.4.6 (Turbopack) » — et le correctif `SecurityFatalError` est consigné côté **vitelli** par la session de lancement, **non vérifiable depuis ce dépôt** — §7.3) ; (iii) les PRs **#150–#163** sont mergées (§7.2) ; la facturation espaces+forfaits (#163) et l'analyseur de dépôt (#162) sont mergées côté console (informatifs ; le déploiement Vercel servi par la prod n'a pas été inspecté ici — la sonde `/api/health` est verte, §7.1).
 
 - **A. Double authentification des DEUX propriétaires** — `philippefaizsanon@gmail.com` **et** `ouattarabadior5@gmail.com`. App authenticator (Google Authenticator / Authy / compatible TOTP) sur **leurs** téléphones : console `/admin` → **Accès API** → **Double authentification (2FA)** → « Activer la 2FA » → saisir la clé → vérifier un code à 6 chiffres → **sauvegarder les 10 codes de récupération** (affichés une seule fois ; `docs/2FA-ADMIN.md` §3 ; table `admin_recovery_codes`, migration `202611160010`). Le code **ne peut pas** être fait à leur place (secret généré côté serveur, affiché une fois, lié à l'appareil). État constaté le 2026-11-16/17 (`docs/ETAT-DU-PROJET.md`) : `philippefaizsanon@gmail.com` → ligne `admin_authenticators` présente mais `verified = false` (désactivation suite incident du 2026-11-10, journal `admin_audit_log` entrée 159) ; `ouattarabadior5@gmail.com` → **aucune ligne**. `TOTP_ADMIN_POLICY=required` est posé en prod mais **sans effet** tant qu'aucun compte n'est `verified = true`. — Responsable : **les deux propriétaires (chacun pour son compte)** — Statut : **BLOQUÉE — téléphones requis.**
 - **B. Royal Shop — catalogue et transport prêts au lancement** : créer ≥ 1 produit avec stock > 0 et saisir les transporteurs/villes (transport interurbain) dans `/admin`. **Mesure live du 2026-11-18** (sonde `https://friperie-app.vercel.app/api/health`, celle que la console interroge en §« Royal Shop dégradée » ; **revérifiée le 2026-11-18 fin de session : mêmes valeurs**) : `status: "degraded"`, base `ok` ; `checks` : catalog **ok**, payments **ok**, pickup **ok**, **intercityShipping: "missing"** ; `counts` : `inStockProducts: 1`, `activePaymentMethods: 1`, `sellerCities: 1`, **`activeTransporters: 0`** ; `issues: ["intercityShipping"]`. Donc aujourd'hui : 1 produit en stock (pas « stock 0 »), catalogue/paiements/retrait OK, **0 transporteur actif → degraded**. (Les consignes annonçaient « 1 produit, stock 0, 0 transporteur » — la sonde live fait foi ; la sonde a été revérifiée le 2026-11-18 fin de session avec les mêmes valeurs. **À CONFIRMER** : ce que la console affiche exactement — non mesurable sans session admin.) Après saisie : la sonde doit répondre `status: "ok"`. — Responsable : **propriétaire / exploitation Royal Shop (saisie métier)** — Statut : **BLOQUÉE — saisie métier requise** (le blocage courant est l'**interurbain sans transporteur actif**, pas le stock).
@@ -130,6 +130,8 @@ Chaque boutique édite **ses** moyens de paiement dans **son** schéma (règle m
 
 ### 7.1 Master et CI (fin de session)
 
+> **Addendum** : après la présente mesure (~11:09Z), `origin/master` a avancé à **`8dd942e`** (#164 mergée, CI **verte** 11:15:03Z) — voir §7.10 ; les mesures ci-dessous portent sur `ec94748`.
+
 - `origin/master` = **`ec94748`** — « Merge pull request #163 from philiusdev/feat/facturation-sites-abonnements » (vérifié : `git rev-parse origin/master` → `ec9474825d1ae45c31721bdd4a4d354dc9368630`).
 - CI master sur `ec94748` : **verte** — run **`44282014856`** (workflow `ci.yml`, job `valider`, 2026-11-18T10:05:17Z → terminé 10:07:21Z). Log inspecté au moment de l'écriture :
   - tests : `# tests 992` · `# pass 991` · `# fail 0` · `# skipped 1` (préexistant) ;
@@ -169,7 +171,9 @@ Contenu des quatre PRs de l'après-midi (fichiers réels dans `ec94748`) :
 - **#162** « analyseur de dépôt » — branche par défaut, emails SEED/ADMIN (conteneurs `supabase/migrations`, `seed*`, `.env*.example`), projet Vercel lié (`lie` / `non_verifie` + raison), checks « au peigne fin » : `app/api/admin/development/providers/github/analyser/route.ts`, `lib/depot-analyse.ts`, `tests/depot-analyse.test.mjs` (commit `329edd7`). Lecture tolérante aux pannes (8 s timeout ; 1 Mo réponse / 4 Mo arbre ; ≤ 10 emails ; ≤ 5 pages Vercel).
 - **#163** « facturation » — liste toujours visible des espaces avec leur abonnement (site, forfait, statut, prix, échéance) : `components/admin/panneau-facturation.tsx` (commit `c0082b0`).
 
-Compte étendu : `gh search prs is:merged` avec `merged:>=2026-11-17T15:24:54Z` → **exactement #125…#163 (39 PRs)** ; merged on 2026-11-18 → #146…#163. La formulation « PRs #150-#163 mergées » des consignes est **exacte**.
+Compte étendu : `gh search prs --repo philiusdev/plateforme-mindgraphixsolution --merged-at ">=2026-11-17T15:24:54Z"` → **exactement #125…#163 (39 PRs)** ; `--merged-at ">=2026-11-18T00:00:00Z"` → #146…#163. La formulation « PRs #150-#163 mergées » des consignes est **exacte**.
+
+> **Addendum §7.10** : la PR **#164** (wizard dépôt analyse) a été mergée le 2026-11-18T11:09:39Z (`8dd942e`) ; CI du merge `44292121551` **verte** (11:15:03Z ; tests 992/991/0/1) — voir §7.4/§7.10.
 
 ### 7.3 Dépôts externes (non vérifiables depuis ce dépôt)
 
@@ -177,11 +181,14 @@ Compte étendu : `gh search prs is:merged` avec `merged:>=2026-11-17T15:24:54Z` 
 - **vitelli** — bouton **« Contacter l'agence »** + overlay (**#4**) et bump **Next 16.4.6** (`SecurityFatalError` corrigée) : **projet externe au dépôt, non vérifiable ici** (aucun dépôt Vitelli connu localement ni sous `philiusdev` — `gh repo view philiusdev/vitelli` → introuvable). En revanche, **Next 16.4.6 est confirmé dans ce dépôt** : `package.json` et `package-lock.json` (next / eslint-config-next **16.4.6**) ; CI `valider` sur `ec94748` : « ▲ Next.js 16.4.6 (Turbopack) ». Le correctif `SecurityFatalError` concerne **vitelli**, pas la plateforme.
 - **FasoMode** — `origin/master` = `80a6062` (« ci: ajouter l'export web à la CI ») au 2026-11-18 ; **typecheck propre et 269 tests verts : rapportés par la session de lancement, non relancés ici** (dépôt en mouvement le 2026-11-18) ; `docs/ETAT-DU-PROJET.md` consigne déjà « 269 tests passants » (relevé 2026-10-22). **Freeze actif** de la landing (§3.E).
 
-### 7.4 Wizard « dépôt analyse » — PR #164 **ouverte** (correction de la consigne)
+### 7.4 Wizard « dépôt analyse » — PR #164 **mergée pendant la revue** (correction de la consigne, puis mise à jour)
 
-- La consigne annonçait « wizard ≪ dépôt analyse » mergée (`feat/wizard-client-analyse`) » : **inexact à l'écriture**. Vérifié : **PR #164 OPEN**, `MERGEABLE`, base `master` ← `feat/wizard-client-analyse`, titre « feat(console) : wizard client dépôt — Client → Dépôt → Analyse → Accès → Forfait », dernière mise à jour `2026-11-18T10:59:07Z` (`gh pr view 164`).
-- Contenu (commits `5d1ee0b` sur l'origin ; `ef8b286` en local, ahead 5 / behind 1) : réorganisation du wizard client dépôt + étape **« Analyse du dépôt »** — `components/admin/provisionner-site.tsx` : panneau « Analyse du dépôt », bouton « Analyser le dépôt », encart **« Relier directement au projet Vercel »** affiché lorsque l'analyse détecte un projet Vercel lié (`analyseDepot.vercel.statut === "lie"`, avec lien « Ouvrir le projet Vercel »).
-- **Pas dans `master`** : `git merge-base --is-ancestor origin/feat/wizard-client-analyse origin/master` → faux ; idem pour `ef8b286`. Le bouton n'est donc **pas en production** ; il devient effectif quand #164 sera mergée. Ne pas l'annoncer comme « livré en prod ».
+> **Chronologie** — à l'écriture de la première version de cette section (~11:00Z) : PR #164 OPEN, non mergée ; la consigne « wizard mergée » était alors **inexacte**. **À 11:09:39Z, la PR #164 a été mergée** (merge commit **`8dd942e`**, branche `feat/wizard-client-analyse` → `master`) ; la CI du merge, run `44292121551`, est **verte** (`success`, terminée 2026-11-18T11:15:03Z ; log : tests 992/991/0/1, identique à `ec94748`). La consigne est donc devenue **exacte après coup**.
+
+- Contenu (commits `ef8b286` sur `origin/feat/wizard-client-analyse`, puis `5024e50` « fix(console): réinitialisation de l'analyse dans les handlers de sélection (ESLint set-state-in-effect) » ; merge `8dd942e`) : réorganisation du wizard client dépôt + étape **« Analyse du dépôt »** — `components/admin/provisionner-site.tsx` : panneau « Analyse du dépôt », bouton « Analyser le dépôt », encart **« Relier directement au projet Vercel »** affiché lorsque l'analyse détecte un projet Vercel lié (`analyseDepot.vercel.statut === "lie"`, avec lien « Ouvrir le projet Vercel »). Présent dans `master` à `8dd942e` (vérifié : `git show origin/master:components/admin/provisionner-site.tsx` → ligne 1314).
+- La branche locale `feat/wizard-client-analyse` (clone de travail) est ahead 5 / behind 1 de l'ancienne origin et peut diverger de `8dd942e` : **la référence est `origin/master` = `8dd942e`**.
+- Le bouton est donc **dans `master` depuis 11:09:39Z** (CI du merge `44292121551` **verte** à 11:15:03Z) — mais **aucune vérification de déploiement Vercel n'a été faite ici** : ne pas annoncer comme « en production » avant inspection du déploiement servi par la prod.
+- `ec94748` est un ancêtre de `8dd942e` (`git merge-base ec94748 origin/master` → `ec94748`) : `master` = `ec94748` + `ef8b286` + `5024e50` + merge `8dd942e`.
 
 ### 7.5 GitHub Security et protection de branche (fin de session)
 
@@ -200,13 +207,13 @@ Compte étendu : `gh search prs is:merged` avec `merged:>=2026-11-17T15:24:54Z` 
 - **A (2FA), B (Royal Shop transport), C (Wave/OM marchands) : toujours BLOQUÉES.** Aucune évolution constatée le 2026-11-18 fin de session (sonde friperie-app revérifiée : `degraded`, 0 transporteur actif ; `admin_authenticators` non re-interrogée — constat 2026-11-17 inchangé dans le dépôt). **La seule action humaine déterminante reste A + B + C.**
 - **D** (canary `555565656`) : inchangé — donnée de production, hors périmètre.
 - **E** (animations landing Faso Mode) : inchangé — freeze actif.
-- **Informatif** (aucune action requise) : bouton/encart « Relier directement au projet Vercel » **livré dans la branche `feat/wizard-client-analyse` uniquement** (PR #164 ouverte — §7.4) ; **bump Next.js 16.4.6 terminée** dans ce dépôt (§7.1) et consignée côté vitelli (§7.3) ; 60 min + bandeau « Rester connecté » (PR #156) ; facturation espaces+forfaits (#163) ; analyseur de dépôt (#162) ; cloche demandes de prestation (#160) ; conversation centrée (#161) ; assistant propriétaire (#151/#152).
+- **Informatif** (aucune action requise) : bouton/encart « Relier directement au projet Vercel » **mergé dans `master` le 2026-11-18T11:09:39Z** (PR #164, `8dd942e` — §7.4/§7.10) ; **bump Next.js 16.4.6 terminée** dans ce dépôt (§7.1) et consignée côté vitelli (§7.3) ; 60 min + bandeau « Rester connecté » (PR #156) ; facturation espaces+forfaits (#163) ; analyseur de dépôt (#162) ; cloche demandes de prestation (#160) ; conversation centrée (#161) ; assistant propriétaire (#151/#152).
 
 ### 7.8 Chemins vérifiés à la revue (find/ls et lecture réelle, 2026-11-18)
 
 Présents : `docs/SEMAINE-LANCEMENT-2026-11.md` · `docs/ETAT-DU-PROJET.md` · `docs/2FA-ADMIN.md` · `docs/PAIEMENTS-GO-LIVE.md` · `docs/HERALD-AUDIT-20261118.md` · `docs/security/hercules-audit.md` · `docs/operations/github-branch-protection.md` · `supabase/migrations/202611180003_presence_plateforme.sql` · `app/api/health/route.ts` · `app/api/admin/notifications/route.ts` · `app/api/admin/development/providers/github/analyser/route.ts` · `app/api/v1/billing/notification` · `app/api/v1/billing/paiement/checkout` · `lib/billing/wave.ts` · `lib/billing/orange-money.ts` · `lib/billing/payments.ts` · `lib/depot-analyse.ts` · `lib/duree-inactivite.ts` · `lib/admin-session-idle.ts` · `components/admin/panneau-facturation.tsx` · `components/admin/bandeau-expiration.tsx` · `components/admin-agency-messages.tsx` · `components/ui/drawer.tsx` · `components/admin/provisionner-site.tsx` · `components/admin/reauthentification.tsx` · `components/admin-dashboard.tsx` · `tests/admin-notifications.test.mjs` · `tests/depot-analyse.test.mjs` · `scripts/verifier-prestataires-paiement.mjs` · `.github/workflows/ci.yml` · `.github/workflows/sauvegarde-production.yml`.
 
-Introuvables / non vérifiables : aucun dépôt « vitelli » (local ni `philiusdev`) ; « README-scrimp » (aucune occurrence) ; « 106 pages » (absent des logs CI) ; branche `chore/codeql` non mergée ; PR #164 **non mergée**.
+Introuvables / non vérifiables : aucun dépôt « vitelli » (local ni `philiusdev`) ; « README-scrimp » (aucune occurrence) ; « 106 pages » (absent des logs CI) ; branche `chore/codeql` non mergée ; déploiement Vercel servi par la prod non inspecté (CI du merge #164, `44292121551` : verte 2026-11-18T11:15:03Z).
 
 ### 7.9 Écarts entre les consignes et les vérifications (§7)
 
@@ -214,19 +221,29 @@ Introuvables / non vérifiables : aucun dépôt « vitelli » (local ni `philius
 | --- | --- |
 | « tests 978/978 » | **992 exécutés / 991 pass / 0 fail / 1 skip** (log CI `44282014856`) ; la consigne n'est pas reproduite |
 | « build OK 106 pages » | Build **OK** (Next 16.4.6, run `valider`) ; « 106 pages » **non retrouvé** dans les logs CI (table `Route (app)` : 151 lignes) |
-| « wizard mergée (feat/wizard-client-analyse) » | **PR #164 OPEN** (`MERGEABLE`), base `master` ← `feat/wizard-client-analyse` — **non mergée** |
+| « wizard mergée (feat/wizard-client-analyse) » | **PR #164 MERGÉE le 2026-11-18T11:09:39Z** (merge `8dd942e` sur `ef8b286` + correctif `5024e50`) ; CI du merge `44292121551` **verte** (11:15:03Z) — §7.4/§7.10 |
 | « friperie-app : bandeau + overlay entreprise (#12) » | **PR #12 MERGÉE** le 2026-11-18T10:07Z (merge `2a23a32`) ; bandeau « N demandes non lues » + overlay centré |
 | « vitelli : Contacter l'agence + overlay (#4), Next 16.4.6 SecurityFatalError » | **Non vérifiable depuis ce dépôt** (projet externe) ; Next 16.4.6 confirmé **ici** (package.json, CI) |
 | « FasoMode : typecheck propre, 269 tests verts » | **Rapporté par la session, non relancé** ; `origin/master` = `80a6062` |
 | « PRs #150-#163 mergées » | **Exact** — table §7.2 (merges du 2026-11-18T08:31Z au 10:05Z) |
-| « masteur = état du 18-11 fin de session » | **`ec94748`** (merge PR #163), CI verte (`44282014856`) |
+| « master = état du 18-11 fin de session » | **`ec94748`** (merge PR #163) à la revue ; puis **`8dd942e`** après merge #164 (11:09:39Z, CI verte) — §7.1/§7.10 |
 | « 60 min + bandeau » | **Livré** (PR #156) — `DUREE_INACTIVITE_MINUTES = 60` |
+
+---
+
+### 7.10 Addendum ~11:15Z — #164 mergée ; master = `8dd942e`
+
+- Pendant la revue (entre ~11:00Z et ~11:15Z), la PR **#164** a été **mergée** : merge commit **`8dd942e`** (2026-11-18T11:09:39Z), sur `ef8b286` (wizard dépôt analyse) + `5024e50` (« fix(console): réinitialisation de l'analyse dans les handlers de sélection (ESLint set-state-in-effect) »). La CI du merge, run **`44292121551`**, est **verte** (`success`, terminée 2026-11-18T11:15:03Z ; log : tests 992/991/0/1, build Next.js 16.4.6) — même seuil que `ec94748` (§7.1).
+- `origin/master` = **`8dd942e`** (revérifié après `git fetch`) : `ec94748` → `8dd942e` (`ec94748` est un ancêtre ; le merge ajoute le wizard).
+- Conséquence sur cette revue : la §7.4 a été mise à jour ; les faits consignés vers 11:00Z (« PR #164 ouverte », « bouton pas dans master ») restent **datés comme tels** et conservés pour l'historique.
+- Le déploiement Vercel servi par la prod **n'a pas été inspecté** : ne pas annoncer le bouton comme « en production » avant la prochaine ronde (déploiement + sonde).
+- La présente branche (`docs/lancement-sync`) est basée sur `ec94748` ; elle est en retard de 3 commits sur `origin/master` (`ef8b286`, `5024e50`, `8dd942e`). **À rebaser/intégrer par l'orchestrateur au moment du merge** — ne pas forcer d'historique.
 
 ---
 
 ## Annexe — sources et écarts constatés (transparence)
 
-**Commandes rejouables (worktree `docs/semaine-lancement`, 2026-11-18)** :
+**Commandes rejouables (matin ; worktree `docs/semaine-lancement`, 2026-11-18)** :
 
 ```sh
 curl -s https://plateforme-mindgraphixsolution.vercel.app/api/health
@@ -241,21 +258,53 @@ node --experimental-strip-types --test "tests/*.test.mjs" "services/*.test.mjs" 
 gh api repos/philiusdev/plateforme-mindgraphixsolution -q '.security_and_analysis'
 ```
 
+**Commandes rejouables (fin de session ; worktree `docs/lancement-sync`, branche `docs/lancement-sync`, base `origin/master` = `ec94748`, 2026-11-18)** :
+
+```sh
+curl -s -o /dev/null -w "%{http_code}\n" https://plateforme-mindgraphixsolution.vercel.app/api/health   # 200 ; migrations ok:true
+for u in plateforme-mindgraphixsolution mindgraphix mindgraphixsolution site-vitrine-mindgraphixsolution friperie-app; do
+  curl -s -o /dev/null -w "%{http_code}  $u\n" "https://$u.vercel.app"; done                              # 200 ×5
+curl -s https://friperie-app.vercel.app/api/health   # degraded ; checks intercityShipping: missing ; activeTransporters: 0 (action B ouverte)
+git rev-parse origin/master                          # ec9474825d1ae45c31721bdd4a4d354dc9368630
+gh run view 44282014856 --json conclusion,createdAt,headSha --jq '.'          # success, ec94748, 2026-11-18T10:05:17Z
+gh run view 44282014856 --log | grep -E "^valider.*# (tests|pass|fail|skipped)"   # tests 992 / pass 991 / fail 0 / skipped 1
+gh run view 44281464810 --log | grep -E "not ok|Process completed"            # run rouge intermédiaire sur 0b69314
+gh pr list --state merged --limit 100 --search "merged:>=2026-11-17T15:24:54Z"   # → #125…#163 (39)
+gh pr list --state merged --search "merged:>=2026-11-18T00:00:00Z" --limit 50 --json number   # → #146…#163
+for n in 150 151 152 153 154 155 156 157 158 159 160 161 162 163; do
+  gh pr view $n --json number,mergedAt,mergeCommit --jq '"\(.number) \(.mergedAt)"'; done    # table §7.2
+gh pr view 164 --json state,mergedAt,mergeCommit   # MERGED, 2026-11-18T11:09:39Z, 8dd942e (addendum §7.10)
+git log --oneline ec94748..origin/master            # ef8b286 → 5024e50 → 8dd942e (wizard + correctif + merge)
+git show origin/master:components/admin/provisionner-site.tsx | grep -n "Relier directement"   # ligne 1314
+gh api repos/philiusdev/plateforme-mindgraphixsolution/branches/master/protection   # 404 Branch not protected
+gh api repos/philiusdev/plateforme-mindgraphixsolution -q '.security_and_analysis'   # 2 activés + push protection ; non-provider/validity disabled
+gh api repos/philiusdev/plateforme-mindgraphixsolution/code-scanning/alerts          # 404 no analysis found
+gh run list --workflow=sauvegarde-production.yml --limit=3                            # dernier : 44078029964 (schedule, 2026-11-17T11:53Z) success
+```
+
+(Le relevé « tests » du matin via `node --experimental-strip-types --test` est remplacé en fin de session par la lecture du log CI `44282014856` : 992/991/0/1 — aucune mesure locale inventée.)
+
 **Écarts entre les consignes et les vérifications** (à ne pas lisser) :
 
 | Consignes | Vérifié le 2026-11-18 |
 | --- | --- |
-| « 34 PRs mergées depuis #125 » | **25** (#125→#149, API GitHub) ; 34 = #116→#149 — **À CONFIRMER** |
+| « 34 PRs mergées depuis #125 » | **25** (#125→#149, API GitHub) ; 34 = #116→#149 — **RÉSOLU (2026-11-18 fin de session)** : `merged:>=2026-11-17T15:24:54Z` → **#125…#163 (39 PRs)** — §7.2 |
 | « Roy Shop » | Orthographe : **Royal Shop** |
-| « 1 produit, stock 0, 0 transporteur » | Sonde live : `inStockProducts: 1`, `activePaymentMethods: 1`, `sellerCities: 1`, `activeTransporters: 0`, `intercityShipping: missing` → **degraded** (pas « stock 0 ») — **À CONFIRMER** si la console montre autre chose |
+| « 1 produit, stock 0, 0 transporteur » | Sonde live : `inStockProducts: 1`, `activePaymentMethods: 1`, `sellerCities: 1`, `activeTransporters: 0`, `intercityShipping: missing` → **degraded** (pas « stock 0 ») ; **revérifiée le 2026-11-18 fin de session : valeurs identiques** — l'action B reste ouverte |
 | « /api/health → migrations:true » | Pas de clé littérale ; `verifications[]` contient `{"nom":"migrations","ok":true}` ; `status: "ok"` |
-| « rapport GitHub Security (dépendances+secrets) » | **Partiellement activé** le 2026-11-18 : Dependabot alerts + correctifs auto + secret scanning + push protection ; CodeQL/non-provider/validity non activables — §4.3 |
+| « rapport GitHub Security (dépendances+secrets) » | **Partiellement activé** le 2026-11-18 : Dependabot alerts + correctifs auto + secret scanning + push protection ; CodeQL/non-provider/validity non activables sans GHAS — re-relevé le 2026-11-18 fin de session, valeurs identiques — §4.3 |
 | « changement de code perso 3 phases » | **Livré** (PR #153, 2026-11-18) : code actuel → nouveau code → confirmation, bouton d'enregistrement verrouillé tant que non valide/identique |
 | « backup quotidien restauré et vérifié (run 43959616615) » | Run vérifié `success` (snapshot + artifact 1,5 M) ; la **restauration** (508 tables / 12 schémas / compteurs identiques) est consignée dans `docs/ETAT-DU-PROJET.md`, pas dans ce log — §1.3 |
-| « 962 tests verts » | Vérifié au 2026-11-18 : **977 exécutés, 976 pass**, 0 fail, 1 skip préexistant (après PR #151–#157) |
-| « GHCI master vert » | Interprété « CI GitHub master verte » — run `44263112395` success sur `c638502` |
+| « 962 tests verts » | Vérifié le 2026-11-18 matin : **977 exécutés, 976 pass** (après PR #151–#157) ; **revérifié fin de session (log CI `44282014856`) : 992 exécutés, 991 pass, 0 fail, 1 skip** ; consigne « 978/978 » non reproduite |
+| « GHCI master vert » | Interprété « CI GitHub master verte » — run `44263112395` success sur `c638502` (matin) ; **fin de session : run `44282014856` success sur `ec94748`** (run intermédiaire `44281464810` rouge sur `0b69314` — §7.1) |
 | « Assistant personnel owner » | **Livré** (PRs #151 route privée 404 non-owner / #152 écran owner-only, 2026-11-18) : présence du jour, leads, tickets ouverts/critiques, comptes en échec (emails masqués), dernières actions journal, mémo privé local |
 | « refonte thème pharaonique (PR style/theme-nile) » | **Livré** (PR #155, 2026-11-18) : nuit du Nil/papyrus, Bodoni Moda/Fraunces, remap de jetons (voir limites dans la PR : palette de `/design-system` à synchroniser dans un lot dédié) |
-| « magic-number, nested-ternary, else-after-return, css-important » | Non retrouvés dans le dépôt (sortie Herald externe présumée) — §6, **À CONFIRMER** |
+| « magic-number, nested-ternary, else-after-return, css-important » | Non retrouvés dans le dépôt (sortie Herald externe présumée) — **RÉSOLU (2026-11-18)** : tri publié (`docs/HERALD-AUDIT-20261118.md`, 2026-11-18 ; `docs/security/hercules-audit.md`, 2026-11-17) ; correctifs mécaniques mergés (#157) et jetons alignés (#159) — §6 |
 | Lead test `555565656` | Absent du dépôt (grep) ; donnée de prod ; **ne pas y toucher** — §3.D |
 | « Faso Mode animations landing en cours » | Hors dépôt (frontend Faso Mode) ; freeze demandé par propriétaire — §3.E |
+| « wizard dépôt analyse mergé (feat/wizard-client-analyse) » | **PR #164 MERGÉE le 2026-11-18T11:09:39Z** (merge `8dd942e`) ; à ~11:00Z elle était OPEN (état consigné en §7.4, conservé pour l'historique) ; bouton « Relier directement au projet Vercel » désormais dans `master` — prod non inspectée — §7.4/§7.10 |
+| « build OK 106 pages » | Build **OK** (Next 16.4.6, CI `valider` `ec94748`) ; « 106 pages » **non retrouvé** dans les logs CI — §7.1 |
+| « tests 978/978 » | **992 / 991 / 0 / 1 skip** (CI `44282014856`) — §7.1 |
+| « friperie-app : bandeau « demandes non lues » + overlay entreprise (#12) » | **PR #12 MERGÉE** le 2026-11-18T10:07Z (merge `2a23a32`) ; bandeau statut `nouvelle` + overlay centré plein écran — §7.3 |
+| « vitelli : bouton Contacter l'agence + overlay (#4 + Next 16.4.6 SecurityFatalError corrigée) » | **Non vérifiable depuis ce dépôt** (projet externe absent) — Next 16.4.6 confirmé **ici** ; le correctif vitelli est rapporté par la session, pas mesuré — §7.3 |
+| « FasoMode : typecheck propre, 269 tests verts » | **Rapporté par la session de lancement, non relancés ici** ; `origin/master` = `80a6062` au 2026-11-18 — §7.3 |
