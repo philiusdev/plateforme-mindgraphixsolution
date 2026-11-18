@@ -176,7 +176,7 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
     );
   }
 
-  if (!config.config || config.config.editeur == null) {
+  if (!config.config || config.config.editeur === null) {
     return (
       <EtatVide titre="Cette boutique n’a pas encore de configuration de paiement dans le centre de contrôle.">
         <p>Contacter l’administrateur MGS pour rattacher un descripteur à ce tenant (table `site_paiements_config`).</p>

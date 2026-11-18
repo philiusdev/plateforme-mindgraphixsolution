@@ -49,6 +49,8 @@ export function lireIntervalleAuto(): IntervalleAuto {
     }
   } catch {
     // ignore
+    /* volontaire : best-effort */
+    console.debug("[actualisation] Intervalle d’auto-lecture illisible ; intervalle par défaut appliqué.");
   }
   return INTERVALLE_AUTO_S;
 }
@@ -59,6 +61,8 @@ export function ecrireIntervalleAuto(valeur: IntervalleAuto): void {
     window.localStorage.setItem(CLE_AUTO_INTERVALLE, String(valeur));
   } catch {
     // ignore
+    /* volontaire : best-effort */
+    console.debug("[actualisation] Intervalle d’auto-lecture non enregistré ; stockage indisponible.");
   }
 }
 
@@ -85,6 +89,8 @@ export function ecrireAutoRelecture(active: boolean): void {
     window.localStorage.setItem(CLE_AUTO_RELECTURE, active ? "1" : "0");
   } catch {
     // Le choix vaut pour la session en cours ; il sera simplement oublie.
+    /* volontaire : best-effort */
+    console.debug("[actualisation] Bascule d’auto-lecture non enregistrée ; stockage indisponible.");
   }
 }
 

@@ -418,6 +418,8 @@ export function PanneauAdmins({
                       if (!adresse) return;
                       void onInvite(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
                         if (reussi) setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
+                      }).catch((cause: unknown) => {
+                        console.error("[registre-admins] Envoi de l’invitation échoué.", cause instanceof Error ? cause.message : cause);
                       });
                     }}>
                     Inviter par lien à usage unique
