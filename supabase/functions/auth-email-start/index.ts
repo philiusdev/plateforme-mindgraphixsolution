@@ -33,6 +33,8 @@ function redirectAutorise(brand: Brand, redirectTo: string, siteId: string): boo
   if (brand === "fasomode") {
     return (url.protocol === "https:" && url.hostname === "fasomodeofficielle.vercel.app" &&
       url.pathname === "/auth/callback") ||
+      (url.protocol === "https:" && url.hostname === "fasomode.vercel.app" &&
+        url.pathname === "/auth/callback") ||
       (url.protocol === "fasomode:" && url.hostname === "auth" && url.pathname === "/callback") ||
       (url.protocol === "http:" && url.hostname === "localhost" &&
         ["3000", "8081", "19006"].includes(url.port) && url.pathname === "/auth/callback");
