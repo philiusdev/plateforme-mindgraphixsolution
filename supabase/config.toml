@@ -2,10 +2,11 @@
 # supabase start). Il n'est PAS applique automatiquement en production :
 # toute modification doit etre reportee dans Authentication -> URL Configuration
 # du projet cfzkeffycmwcigznmjgj, ou appliquee via `supabase config push`.
-# Voir docs/ETAT-DU-PROJET.md, section « Ajout du 2026-11-18 » — l'allow-list
-# prod a ete mesuree en direct (mindgraphixsolution.vercel.app/** et
-# fasomode.vercel.app/** manquent, et tout host non autorise bascule sur le
-# Site URL, c'est-a-dire la console).
+# Voir docs/ETAT-DU-PROJET.md, section « Ajout du 2026-11-18 — Audit Auth
+# Supabase » (mesures en direct) — prod synchronisee le 2026-11-18 par
+# `supabase config push --yes` (auth.additional_redirect_urls) : allow-list
+# complete desormais. Toute nouvelle entree doit etre reportee ici ET en prod
+# (config push ou dashboard).
 
 project_id = "cfzkeffycmwcigznmjgj"
 
