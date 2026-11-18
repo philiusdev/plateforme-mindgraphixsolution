@@ -1263,15 +1263,15 @@ export function PanneauSites({
                                         onClick={() => {
                                           setMenuOuvertId(null);
                                           confirmer({
-                                            titre: `Renouveler les identifiants de « ${site.name} » ?`,
-                                            description: "Les anciennes clés d’API seront révoquées et remplacées.",
-                                            libelleConfirmer: "Renouveler",
+                                            titre: `Créer ou renouveler les identifiants de « ${site.name} » ?`,
+                                            description: "Le site reçoit une nouvelle clé et un nouveau secret ; les anciens sont immédiatement révoqués. S’il n’en avait pas, la plateforme en crée. Les valeurs sont affichées une seule fois.",
+                                            libelleConfirmer: "Créer ou renouveler",
                                             ton: "rouge",
                                             action: () => renouvelerIdentifiants(site),
                                           });
                                         }}>
                                         <Icone nom="cle" taille={14} />
-                                        Renouveler les clés
+                                        Créer ou renouveler les clés
                                       </button>
                                     )}
                                     {creationPossible && (
