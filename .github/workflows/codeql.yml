@@ -9,8 +9,9 @@ on:
     - cron: '23 9 * * 1'
 
 permissions:
-  # actions: read : l'etape d'empreintes SARIF lit l'API workflow-runs ;
-  # sans cette permission on voit "Resource not accessible by integration".
+  # actions: read : l'etape d'empreintes SARIF lit l'API workflow-runs
+  # (get-a-workflow-run) ; sans cette permission, l'analyse sort en rouge avec
+  # "Resource not accessible by integration" alors que le scan lui-meme passe.
   # Note : le depot doit aussi avoir Code scanning active (Settings > Code
   # security) pour que ce job soit vert — c'est cote reglages, pas cote code.
   security-events: write
