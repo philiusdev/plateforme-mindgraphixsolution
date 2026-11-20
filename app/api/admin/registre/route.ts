@@ -319,6 +319,40 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Administrateur non enregistré." }, { status: 503 });
   }
 
+  // S'assurer qu'un compte Auth existe pour que l'administrateur inscrit au
+  // registre puisse demander et recevoir un lien de connexion.
+  let compteAuthPret = false;
+  let avertissementCompte: string | null = null;
+  try {
+    const { data: idExistant, error: erreurRecherche } = await supabase.rpc("user_id_par_email", { p_email: email });
+    if (erreurRecherche) throw erreurRecherche;
+    if (!idExistant) {
+      const { error: erreurAuth } = await supabase.auth.admin.createUser({
+        email,
+        email_confirm: true,
+      });
+      if (erreurAuth) {
+        const msg = erreurAuth.message?.toLowerCase() ?? "";
+        if (msg.includes("already") || msg.includes("exists") || msg.includes("registered")) {
+          compteAuthPret = true;
+        } else {
+          throw erreurAuth;
+        }
+      } else {
+        compteAuthPret = true;
+      }
+    } else {
+      compteAuthPret = true;
+    }
+  } catch (erreurAuth) {
+    console.error("[mgs-admin] Préparation du compte de connexion impossible.", {
+      email,
+      message: erreurAuth instanceof Error ? erreurAuth.message : "Erreur inconnue",
+    });
+    avertissementCompte =
+      "Compte inscrit au registre, mais le compte de connexion n’a pas pu être préparé. Demandez à la personne de réessayer plus tard depuis la page de connexion, ou vérifiez le compte Auth.";
+  }
+
   // `avant: null` parce qu'il n'y avait rien : c'est une creation. `apres` porte
   // l'adresse et le role, ce que la colonne `email` rend de toute facon — le
   // role ne se lit nulle part ailleurs dans le journal, donc sans ce champ la
@@ -330,10 +364,17 @@ export async function POST(request: Request) {
     cible_id: email,
     avant: null,
     apres: { email, role },
-    detail: null,
+    detail: { compte_auth_pret: compteAuthPret },
   });
 
-  return NextResponse.json({ administrateur }, { status: 201 });
+  return NextResponse.json(
+    {
+      administrateur,
+      compte_auth_pret: compteAuthPret,
+      ...(avertissementCompte ? { avertissement: avertissementCompte } : {}),
+    },
+    { status: 201 },
+  );
 }
 
 export async function DELETE(request: Request) {

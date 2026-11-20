@@ -330,7 +330,23 @@ export function AdminRegistre() {
         else setMessages((courants) => [{ id: Date.now(), ton: "orange", texte: message }, ...courants]);
         return;
       }
-      setMessages((courants) => [{ id: Date.now(), ton: "vert", texte: `${aInscrire.email} est inscrit au registre.` }, ...courants]);
+      const avertissement =
+        corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).avertissement === "string"
+          ? ((corps as Record<string, unknown>).avertissement as string)
+          : null;
+      const comptePret =
+        corps && typeof corps === "object" && (corps as Record<string, unknown>).compte_auth_pret === true;
+      setMessages((courants) => [
+        {
+          id: Date.now(),
+          ton: "vert",
+          texte: comptePret
+            ? `${aInscrire.email} est inscrit au registre. La personne peut demander un lien depuis la page de connexion.`
+            : `${aInscrire.email} est inscrit au registre.`,
+        },
+        ...(avertissement ? [{ id: Date.now() + 1, ton: "orange" as const, texte: avertissement }] : []),
+        ...courants,
+      ]);
       setEmail("");
       setAInscrire(null);
       await recharger();

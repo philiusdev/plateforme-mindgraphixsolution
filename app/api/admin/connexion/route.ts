@@ -72,6 +72,12 @@ export async function POST(request: Request) {
       );
     }
     if (contexte instanceof Response && contexte.status === 401) {
+      // Anti-enumeration : l'ecran recoit la meme reponse qu'un envoi reussi.
+      // Le journal serveur, lui, garde la trace du refus pour diagnostiquer
+      // une adresse ajoutee au registre sans compte de connexion.
+      console.info("[mgs-admin] Demande de lien non delivree (adresse non autorisee ou compte absent).", {
+        motif: erreurFonction?.error ?? "refus",
+      });
       return NextResponse.json(
         { ok: true },
         { headers: { "Cache-Control": "no-store" } },
