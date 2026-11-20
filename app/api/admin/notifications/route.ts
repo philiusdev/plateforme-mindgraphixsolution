@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
@@ -82,6 +83,36 @@ const LIMITE_DEMANDES_CIBLE = 5;
 const LIMITE_OPERATIONS_ECHOUEES = 10;
 /** Les evenements boutique les plus recents montres par la cloche. */
 const LIMITE_EVENEMENTS_BOUTIQUES = 5;
+
+/**
+ * Les adresses qui possedent un compte de connexion Supabase.
+ *
+ * Une seule lecture paginee remplace un appel `user_id_par_email` par ligne
+ * du registre : la cloche est relue toutes les minutes, un aller-retour par
+ * administrateur ferait payer le registre a chaque sondage.
+ */
+async function emailsAvecCompteAuth(admin: SupabaseClient): Promise<Set<string>> {
+  const emails = new Set<string>();
+  const PAR_PAGE = 1_000;
+  const PAGES_MAX = 20;
+  let page = 1;
+  for (;;) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: PAR_PAGE });
+    if (error) throw error;
+    const utilisateurs = data.users ?? [];
+    for (const utilisateur of utilisateurs) {
+      const adresse = typeof utilisateur.email === "string" ? utilisateur.email.trim().toLowerCase() : "";
+      if (adresse) emails.add(adresse);
+    }
+    const dernierePage = typeof data.lastPage === "number" ? data.lastPage : page;
+    if (page >= dernierePage || utilisateurs.length < PAR_PAGE) break;
+    page += 1;
+    if (page > PAGES_MAX) {
+      throw new Error("Trop de comptes Auth pour vérifier le registre en une passe.");
+    }
+  }
+  return emails;
+}
 
 /** La boutique d'origine, deduite du prefixe de schema journalise par le declencheur. */
 function boutiqueDepuisResource(resource: unknown): string {
@@ -645,6 +676,49 @@ async function lireAlertes(
           title: "Compte administrateur verrouillé",
           detail: `${evenement.admin_email} · 3 codes incorrects${empreinteIp}${agent ? ` · ${agent}` : ""}`,
           occurred_at: evenement.occurred_at,
+          tab: "registre",
+        });
+      }
+    })());
+
+    // Administrateurs inscrits au registre sans compte de connexion (Auth) :
+    // sans compte Auth, la demande de lien ne peut pas aboutir. Une seule
+    // lecture paginee des comptes Auth, pas un appel par ligne du registre.
+    requetes.push((async () => {
+      let emailsAuth: Set<string>;
+      try {
+        emailsAuth = await emailsAvecCompteAuth(admin);
+      } catch (cause) {
+        indisponibles.push({
+          source: "accès des administrateurs",
+          code: cause instanceof Error ? cause.name : "ERREUR_LECTURE",
+        });
+        return;
+      }
+      const { data: admins, error } = await admin
+        .from("platform_admins")
+        .select("email,created_at")
+        .order("created_at", { ascending: false })
+        .limit(1_000);
+      if (error) {
+        indisponibles.push({ source: "accès des administrateurs", code: error.code });
+        return;
+      }
+      for (const adminRegistre of admins ?? []) {
+        const adresse = typeof adminRegistre.email === "string"
+          ? adminRegistre.email.trim().toLowerCase()
+          : "";
+        if (!adresse || emailsAuth.has(adresse)) continue;
+        const inscritLe = typeof adminRegistre.created_at === "string"
+          ? adminRegistre.created_at
+          : "inconnu";
+        alertes.push({
+          key: `admin-no-auth:${adresse}:${inscritLe}`,
+          category: "security",
+          severite: "attention",
+          title: "Administrateur sans accès de connexion",
+          detail: `${adresse} · inscrit au registre sans compte de connexion : demandez-lui de redemander un lien depuis /connexion, ou préparez le compte dans Authentication`,
+          occurred_at: inscritLe === "inconnu" ? maintenant : inscritLe,
           tab: "registre",
         });
       }

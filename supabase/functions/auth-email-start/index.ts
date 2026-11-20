@@ -68,6 +68,16 @@ async function sha256(value: string): Promise<string> {
   return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function compteConsoleAutorise(
+  admin: SupabaseClient,
+  email: string,
+): Promise<boolean> {
+  const { data, error } = await admin.from("platform_admins")
+    .select("email").eq("email", email).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
 async function registeredAccount(
   admin: SupabaseClient,
   brand: Brand,
@@ -86,10 +96,7 @@ async function registeredAccount(
   }
 
   if (!siteId) {
-    const { data, error } = await admin.from("platform_admins")
-      .select("email").eq("email", email).maybeSingle();
-    if (error) throw error;
-    if (!data) return false;
+    if (!(await compteConsoleAutorise(admin, email))) return false;
   } else {
     const { data: site, error: siteError } = await admin.from("sites")
       .select("tenant:tenants(status)").eq("id", siteId).maybeSingle();
@@ -162,9 +169,24 @@ Deno.serve(async (request) => {
         return json({ error: "Le compte n'a pas pu être créé. Vérifiez votre adresse et réessayez." }, 503);
       }
       registered = true;
+    } else if (!registered && selectedBrand === "mgs" && !siteId && await compteConsoleAutorise(admin, email)) {
+      // Administrateur de plateforme inscrit au registre mais sans compte Auth :
+      // on prépare le compte pour que le lien de connexion puisse être envoyé.
+      const { error: erreurCreation } = await admin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+      });
+      if (erreurCreation) {
+        const msg = erreurCreation.message?.toLowerCase() ?? "";
+        if (!msg.includes("already") && !msg.includes("exists") && !msg.includes("registered")) {
+          console.error("[auth-email-start] Préparation du compte admin plateforme impossible.", erreurCreation.message);
+          return json({ error: "Le compte n'a pas pu être préparé. Réessayez." }, 503);
+        }
+      }
+      registered = true;
     } else if (!registered) {
       // Plateforme interne (console MGS) : la porte reste fermée — seule une
-      // invitation envoyée par l'agence peut créer un accès.
+      // inscription au registre (ou l'accès site prévu) autorise l'envoi.
       return json({ error: "Cette adresse e-mail n’est pas autorisée pour cette plateforme." }, 401);
     }
 
