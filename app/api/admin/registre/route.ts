@@ -330,6 +330,7 @@ export async function POST(request: Request) {
       const { error: erreurAuth } = await supabase.auth.admin.createUser({
         email,
         email_confirm: true,
+        user_metadata: { tenant: "mgs" },
       });
       if (erreurAuth) {
         const msg = erreurAuth.message?.toLowerCase() ?? "";
