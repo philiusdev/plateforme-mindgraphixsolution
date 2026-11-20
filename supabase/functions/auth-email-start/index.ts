@@ -175,6 +175,7 @@ Deno.serve(async (request) => {
       const { error: erreurCreation } = await admin.auth.admin.createUser({
         email,
         email_confirm: true,
+        user_metadata: { tenant: "mgs" },
       });
       if (erreurCreation) {
         const msg = erreurCreation.message?.toLowerCase() ?? "";
