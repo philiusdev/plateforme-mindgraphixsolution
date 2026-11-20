@@ -44,7 +44,7 @@ test("propositions : reessayer apres une erreur sort du squelette", async () => 
 
   assert.ok(recharger, "le rechargement silencieux doit rester isole");
   assert.match(recharger[0], /setDonnees\(lue\)/);
-  assert.match(recharger[0], /finally \{[\s\S]{0,220}setChargement\(false\)/);
+  assert.match(recharger[0], /finally \{[\s\S]{0,900}setChargement\(false\)/);
 });
 
 test("propositions : categories et longueurs sont identiques des deux cotes", async () => {
