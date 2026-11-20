@@ -56,11 +56,20 @@ test("notifications : les actions de lecture ne declenchent pas l'ouverture de l
 });
 
 test("notifications : une seule source en panne n'efface pas la cloche", () => {
-  // Le 503 est reserve a la panne de toutes les sources interrogees.
-  assert.match(route, /if \(sources > 0 && indisponibles\.length === sources\) \{[\s\S]{0,160}status: 503/);
+  // Le 503 est reserve a une cloche vide dont toutes les sources interrogees
+  // ont echoue : une alerte lisible doit continuer a s'afficher.
+  assert.match(route, /if \(sources > 0 && alertes\.length === 0 && indisponibles\.length === sources\) \{[\s\S]{0,180}status: 503/);
   // Les sources muettes sont nommees pour que l'ecran dise ce qui manque.
   assert.match(route, /sources_indisponibles: indisponibles/);
   assert.match(panneau, /sources_indisponibles/);
+});
+
+test("notifications : une source en panne n'est nommee qu'une fois", () => {
+  // Plusieurs comptes GitHub peuvent manquer de jeton dans la meme lecture :
+  // la cloche ne doit pas repeter « pull requests GitHub » plusieurs fois.
+  assert.match(route, /new Set\(indisponibles\.map\(\(entree\) => entree\.source\)\)/);
+  assert.match(route, /indisponibles: sourcesIndisponibles/);
+  assert.match(route, /sources: requetes\.length/);
 });
 
 test("notifications : une cle absente pour cause de panne n'est pas traitee comme disparue", () => {
