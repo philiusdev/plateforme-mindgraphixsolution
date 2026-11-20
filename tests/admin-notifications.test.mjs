@@ -100,6 +100,17 @@ test("notifications : les sites archives ne produisent aucune alerte", () => {
   }
 });
 
+test("notifications : un administrateur sans compte de connexion est signale", () => {
+  // Le registre peut contenir une adresse sans compte Auth : le lien de
+  // connexion ne part alors jamais. La cloche doit le dire aux gestionnaires.
+  assert.match(route, /admin-no-auth:/);
+  assert.match(route, /Administrateur sans accès de connexion/);
+  assert.match(route, /category: "security",\s*\n\s*severite: "attention"/);
+  assert.match(route, /tab: "registre"/);
+  // Une seule lecture paginee des comptes Auth, pas un RPC par administrateur.
+  assert.match(route, /listUsers\(\{ page, perPage: PAR_PAGE \}\)/);
+});
+
 test("notifications : la cloche signale les demandes de prestation de l'agence", () => {
   // Une demande de prestation arrivait par /api/v1/agency/requests sans
   // aucun signal : personne ne le voyait avant d'ouvrir l'onglet.
