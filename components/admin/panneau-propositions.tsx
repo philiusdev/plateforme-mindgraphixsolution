@@ -200,6 +200,11 @@ export function PanneauPropositions() {
       } catch (cause) {
         if (estAbortion(cause)) return;
         setErreur(cause instanceof Error ? cause.message : "Les propositions sont momentanément indisponibles.");
+      } finally {
+        // « Réessayer » repasse la liste en chargement visible : sans cette
+        // sortie, une relecture reussie laissait le squelette a la place des
+        // lignes, indefiniment.
+        if (!controleur.signal.aborted) setChargement(false);
       }
     })();
   }, []);
