@@ -286,6 +286,19 @@ test("les ecrans d'argent utilisent le rejeu", async () => {
     (formules.match(/fetchAvecReauthentification\("\/api\/admin\/agency\/formules"/g) ?? []).length,
     2,
   );
+
+  // Valider ou rejeter une preuve est un acte comptable : la route exige le
+  // code personnel, donc l'ecran doit passer par le rejeu et savoir qu'un
+  // dialogue ferme sans code n'est pas une erreur.
+  const preuves = await lire("../components/admin-preuves-paiement.tsx");
+  assert.equal(
+    (preuves.match(/fetchAvecReauthentification\(`\/api\/admin\/agency\/facturation\/preuves\/\$\{p\.id\}`/g) ?? []).length,
+    2,
+  );
+  assert.equal((preuves.match(/estAnnulationStepUp\(reponse\)/g) ?? []).length, 2);
+
+  const routePreuves = await lire("../app/api/admin/agency/facturation/preuves/[id]/route.ts");
+  assert.match(routePreuves, /await exigerReauthentification\(request, agent\.email\)/);
 });
 
 test("les devis et les actions de demande qui engagent un montant sont couverts", async () => {

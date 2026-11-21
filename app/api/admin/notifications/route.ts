@@ -726,13 +726,18 @@ async function lireAlertes(
   }
 
   await Promise.all(requetes);
-  if (indisponibles.length) {
-    console.error("[mgs-notifications] Source d’alertes indisponible.", indisponibles);
+  // Une meme source peut echouer plusieurs fois dans la meme requete (un
+  // jeton GitHub absent par compte, par exemple). L'ecran ne doit pas repeter
+  // « pull requests GitHub, pull requests GitHub » ; le comptage du 503 global
+  // compare lui aussi des sources distinctes au nombre de sources interrogees.
+  const sourcesIndisponibles = [...new Set(indisponibles.map((entree) => entree.source))];
+  if (sourcesIndisponibles.length) {
+    console.error("[mgs-notifications] Source d’alertes indisponible.", sourcesIndisponibles);
   }
 
   return {
     alertes: alertes.sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)),
-    indisponibles: indisponibles.map((source) => source.source),
+    indisponibles: sourcesIndisponibles,
     sources: requetes.length,
   };
 }
@@ -752,7 +757,10 @@ export async function GET(request: Request) {
   if ("response" in authorization) return authorization.response;
 
   const { alertes, indisponibles, sources } = await lireAlertes(authorization.role, authorization.email);
-  if (sources > 0 && indisponibles.length === sources) {
+  // Le 503 est reserve a une cloche reellement vide : si une seule alerte a pu
+  // etre lue, l'ecran doit l'afficher et nommer les sources muettes a cote,
+  // plutot que remplacer une liste partielle par une erreur globale.
+  if (sources > 0 && alertes.length === 0 && indisponibles.length === sources) {
     return NextResponse.json({ error: "Les alertes ne peuvent pas être chargées." }, { status: 503 });
   }
 

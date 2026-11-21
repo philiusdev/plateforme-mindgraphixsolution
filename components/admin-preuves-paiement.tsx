@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bouton, EtatVide, Squelette } from "@/components/ui";
 import { PanneauConsole } from "./admin/console-ui";
 import { exporterListeCsv } from "./admin/export-csv";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-preuves-paiement.module.css";
 
 /**
@@ -101,17 +102,24 @@ export function PanneauPreuvesPaiement({ peutGerer }: { peutGerer: boolean }) {
     setOccupeId(p.id);
     setErreur(null);
     try {
-      const reponse = await fetch(`/api/admin/agency/facturation/preuves/${p.id}`, {
+      const reponse = await fetchAvecReauthentification(`/api/admin/agency/facturation/preuves/${p.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "valider" }),
       });
+      // Échap ou voile fermé : le code personnel n'a pas été saisi, aucune
+      // validation n'a eu lieu. L'écran ne doit pas afficher d'erreur.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         setErreur(typeof corps?.error === "string" ? corps.error : "Validation impossible.");
         return;
       }
       setReload((v) => v + 1);
+    } catch {
+      // Reseau coupe pendant l'appel : la preuve reste en attente, l'ecran
+      // doit le dire plutot que laisser le bouton muet.
+      setErreur("Connexion impossible. La preuve n’a pas été validée.");
     } finally {
       setOccupeId(null);
     }
@@ -123,17 +131,21 @@ export function PanneauPreuvesPaiement({ peutGerer }: { peutGerer: boolean }) {
     setOccupeId(p.id);
     setErreur(null);
     try {
-      const reponse = await fetch(`/api/admin/agency/facturation/preuves/${p.id}`, {
+      const reponse = await fetchAvecReauthentification(`/api/admin/agency/facturation/preuves/${p.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "rejeter", raison }),
       });
+      // Échap ou voile fermé : aucun rejet n'a été enregistré.
+      if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         setErreur(typeof corps?.error === "string" ? corps.error : "Rejet impossible.");
         return;
       }
       setReload((v) => v + 1);
+    } catch {
+      setErreur("Connexion impossible. La preuve n’a pas été rejetée.");
     } finally {
       setOccupeId(null);
     }
