@@ -833,8 +833,8 @@ export function ProvisionnerSite({
     reinitialiserRef.current = reinitialiser;
   });
 
-  async function provisionner(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function provisionner(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (busy) return;
 
     if (!adminEmail.trim()) {
@@ -904,11 +904,10 @@ export function ProvisionnerSite({
       if (estAnnulationStepUp(response)) return;
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        setSuggestionsNom(
-          Array.isArray(data?.suggestions)
-            ? data.suggestions.filter((valeur: unknown): valeur is string => typeof valeur === "string")
-            : [],
-        );
+        const identifiantsProposes = Array.isArray(data?.suggestions)
+          ? data.suggestions.filter((valeur: unknown): valeur is string => typeof valeur === "string" && valeur.trim().length > 0)
+          : [];
+        setSuggestionsNom(identifiantsProposes);
         throw new Error(typeof data?.error === "string" ? data.error : "Le provisionnement a échoué.");
       }
 
@@ -1024,7 +1023,19 @@ export function ProvisionnerSite({
         </header>
 
         <div className={styles.corps}>
-          {error && <div className="notice warning" role="alert">{error}</div>}
+          {error && (
+            <div className="notice warning" role="alert">
+              <p>{error}</p>
+              <button className="text-button" type="button" disabled={busy} onClick={() => void provisionner()}>
+                Réessayer
+              </button>
+            </div>
+          )}
+          {!busy && !credential && vercelApplicable && !chargementComptesGitHub && !mesComptes?.github && comptesGitHub.length === 0 && (
+            <div className="notice warning" role="status">
+              Aucun connecteur GitHub n’est visible pour cet administrateur : l’hébergement Vercel ne pourra s’activer qu’après l’ajout du connecteur (Développement › Comptes fournisseurs, selon le produit), ou avec la configuration serveur du compte unique. Si l’hébergement n’est pas nécessaire, décochez le déploiement sur Vercel.
+            </div>
+          )}
           {suggestionsNom.length > 0 && (
             <div className="notice" role="status">
               Reprendre un nom disponible :{" "}
