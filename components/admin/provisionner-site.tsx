@@ -232,6 +232,8 @@ export function ProvisionnerSite({
   const [derniereVerification, setDerniereVerification] = useState<Date | null>(null);
   const [erreurVerification, setErreurVerification] = useState<string | null>(null);
   const [suggestionsNom, setSuggestionsNom] = useState<string[]>([]);
+  // 409 « dépôt déjà associé » : l'id du site existant, pour une reprise rapide.
+  const [reposAssezSite, setReposAssezSite] = useState<string | null>(null);
   const [secondesEcoulees, setSecondesEcoulees] = useState(0);
   const [copied, setCopied] = useState(false);
   const [depotGitHubRattache, setDepotGitHubRattache] = useState<string | null>(null);
@@ -810,6 +812,7 @@ export function ProvisionnerSite({
     setRevisionChargementDepots(0);
     setErreurDepotsGitHub(null);
     setErreurComptesGitHub(null);
+    setReposAssezSite(null);
     setCredential(null);
     setAccesClient(null);
     setDeploiement(null);
@@ -908,6 +911,11 @@ export function ProvisionnerSite({
           ? data.suggestions.filter((valeur: unknown): valeur is string => typeof valeur === "string" && valeur.trim().length > 0)
           : [];
         setSuggestionsNom(identifiantsProposes);
+        setReposAssezSite(
+          estObjet(data) && data.code === "REPOS_ASSEZ_SITE" && typeof data.site_id === "string"
+            ? data.site_id
+            : null,
+        );
         throw new Error(typeof data?.error === "string" ? data.error : "Le provisionnement a échoué.");
       }
 
@@ -1029,6 +1037,14 @@ export function ProvisionnerSite({
               <button className="text-button" type="button" disabled={busy} onClick={() => void provisionner()}>
                 Réessayer
               </button>
+            </div>
+          )}
+          {reposAssezSite && (
+            <div className="notice" role="status">
+              Ce dépôt est déjà rattaché à un client existant.{" "}
+              <a className="text-button" href="#sites">Ouvrir le site client</a>
+              <br />
+              {reposAssezSite ? "ID du site client" : ""} : {reposAssezSite}.
             </div>
           )}
           {!busy && !credential && vercelApplicable && !chargementComptesGitHub && !mesComptes?.github && comptesGitHub.length === 0 && (

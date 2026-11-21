@@ -258,7 +258,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Le rattachement actuel du dépôt ne peut pas être vérifié." }, { status: 503 });
       }
       if (depotLie) {
-        return NextResponse.json({ error: "Ce dépôt GitHub est déjà associé à un site." }, { status: 409 });
+        return NextResponse.json(
+          { code: "REPOS_ASSEZ_SITE", error: "Ce dépôt GitHub est déjà associé à un site.", site_id: depotLie.id },
+          { status: 409 },
+        );
       }
       depotExistant = { github_repository: repository.full_name, compte_id: input.github_compte_id };
     } catch (cause) {
