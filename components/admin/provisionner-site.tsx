@@ -1044,7 +1044,7 @@ export function ProvisionnerSite({
               Ce dépôt est déjà rattaché à un client existant.{" "}
               <a className="text-button" href="#sites">Ouvrir le site client</a>
               <br />
-              {reposAssezSite ? "ID du site client" : ""} : {reposAssezSite}.
+              ID du site client : {reposAssezSite}.
             </div>
           )}
           {!busy && !credential && vercelApplicable && !chargementComptesGitHub && !mesComptes?.github && comptesGitHub.length === 0 && (
