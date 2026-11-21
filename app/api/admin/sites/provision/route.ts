@@ -99,6 +99,17 @@ async function supprimerEspaceIncomplet(
   return true;
 }
 
+/** Proposés prêts à copier pendant un refus de nom : ceux encore libres. */
+async function slugsLibres(admin: ReturnType<typeof getAdminClient>, slug: string, limite = 5): Promise<string[]> {
+  const suggestions: string[] = [];
+  for (let n = 2; n <= 9 && suggestions.length < limite; n++) {
+    const candidat = `${slug}-${n}`;
+    const { data } = await admin.from("tenants").select("id").eq("slug", candidat);
+    if (!data || data.length === 0) suggestions.push(candidat);
+  }
+  return suggestions;
+}
+
 export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "sites.view");
   if ("response" in authorization) return authorization.response;
@@ -467,7 +478,15 @@ export async function POST(request: Request) {
   });
   if (error) {
     if (error.code === "23505") {
-      return NextResponse.json({ error: "Cet identifiant client existe déjà. Choisissez un autre identifiant." }, { status: 409 });
+      // Proposer des identifiants prêts à copier dès le refus : l'essai de
+      // reprise sur un identifiant pris est la cause fréquente de retour ici
+      // « changer un truc, réessayer ».
+      const suggestions = await slugsLibres(admin, input.slug);
+      const restante = suggestions.length ? ` voici des identifiants libres : ${suggestions.join(", ")}.` : "";
+      return NextResponse.json(
+        { code: "CLIENT_EXISTE", error: `Cet identifiant client existe déjà.${restante}`, suggestions },
+        { status: 409 },
+      );
     }
     console.error("[mgs-admin-provision] Création du site refusée.", error.message);
     return NextResponse.json({ error: "Le site n’a pas pu être provisionné." }, { status: 503 });
