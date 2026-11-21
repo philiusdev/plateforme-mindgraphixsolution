@@ -84,6 +84,8 @@ export type PropsPanneauSites = {
   onFiltres: (patch: Partial<FiltresSites>) => void;
   erreurSites?: string;
   onReessayerSites: () => void;
+  /** Releve l'etat Vercel mise a jour : appele quand la route status a trouve un etat non reçu a verifier. */
+  onSynchronisqueSites?: () => void;
   espaces: Tenant[];
   paginationEspaces: Page;
   filtresEspaces: FiltresEspaces;
@@ -280,6 +282,7 @@ export function PanneauSites({
   onFiltres,
   erreurSites,
   onReessayerSites,
+  onSynchronisqueSites,
   espaces,
   paginationEspaces,
   filtresEspaces,
@@ -405,6 +408,47 @@ export function PanneauSites({
   // le focus revient au declencheur a la fermeture. Si le step-up est ouvert
   // par-dessus, il garde le clavier : on ne ferme et ne detourne rien.
   const editeurOuvert = edition !== null;
+
+  // Synchronisation opportuniste des états Vercel : un site « État non reçu »
+  // (statut null, projet lié) — le même état que « PhiliusDev Portfolio », par
+  // exemple — interroge la route `/api/admin/sites/{id}/status` qui compare a
+  // l'API Vercel ; si elle trouve un état, on notifie le parent qui re-lis les
+  // sites, et le suivi montre « Déployé ». L'effet est sans boucle : les sites
+  // jusqu'à 10 sont sondés une fois chacun (`sitesSondes` les retire du
+  // prochain tour).
+  const sitesSondes = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (chargement || !sites.length) return;
+    const aSynchroniser = sites
+      .filter((site) => {
+        const deploiement = site.deploiement;
+        if (!deploiement) return false;
+        return Boolean(deploiement.vercel_project_id) && deploiement.statut === null && !sitesSondes.current.has(site.id);
+      })
+      .slice(0, 10);
+    if (aSynchroniser.length === 0) return;
+    for (const site of aSynchroniser) sitesSondes.current.add(site.id);
+
+    let actif = true;
+    void Promise.allSettled(
+      aSynchroniser.map(async (site): Promise<{ synchronise: boolean }> => {
+        const response = await fetch(`/api/admin/sites/${site.id}/status`, { cache: "no-store" });
+        const corps: unknown = await response.json().catch(() => null);
+        const etat = response.ok
+          ? (corps as { deployment_status?: unknown } | null)?.deployment_status
+          : null;
+        return { synchronise: Boolean(etat) };
+      }),
+    ).then((resultats) => {
+      if (!actif) return;
+      if (resultats.some((resultat) => resultat.status === "fulfilled" && resultat.value.synchronise)) {
+        onSynchronisqueSites?.();
+      }
+    });
+    return () => {
+      actif = false;
+    };
+  }, [chargement, sites, onSynchronisqueSites]);
 
   useEffect(() => {
     if (!editeurOuvert) return;
