@@ -88,7 +88,10 @@ export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: Props
  * Reactiver rend aussi les URL publiques accessibles : l’administrateur doit
  * confirmer explicitement le retour des protections Vercel enregistrées.
  */
-function suspendre(espace: Tenant, onStatut: (espace: Tenant, statut: string) => void): DemandeConfirmation {
+function suspendre(
+  espace: Tenant,
+  onStatut: (espace: Tenant, statut: string) => void | Promise<unknown>,
+): DemandeConfirmation {
   return {
     titre: `Suspendre l’espace « ${espace.name} » ?`,
     description:
@@ -99,7 +102,10 @@ function suspendre(espace: Tenant, onStatut: (espace: Tenant, statut: string) =>
   };
 }
 
-function reactiver(espace: Tenant, onStatut: (espace: Tenant, statut: string) => void): DemandeConfirmation {
+function reactiver(
+  espace: Tenant,
+  onStatut: (espace: Tenant, statut: string) => void | Promise<unknown>,
+): DemandeConfirmation {
   return {
     titre: `Réactiver l’espace « ${espace.name} » ?`,
     description:
@@ -110,7 +116,10 @@ function reactiver(espace: Tenant, onStatut: (espace: Tenant, statut: string) =>
   };
 }
 
-function securiserLiensPublics(espace: Tenant, onStatut: (espace: Tenant, statut: string) => void): DemandeConfirmation {
+function securiserLiensPublics(
+  espace: Tenant,
+  onStatut: (espace: Tenant, statut: string) => void | Promise<unknown>,
+): DemandeConfirmation {
   return {
     titre: `Vérifier les liens publics de « ${espace.name} » ?`,
     description:
@@ -129,7 +138,7 @@ export type PropsListeEspaces = {
   lignes: Tenant[];
   busy: boolean;
   peutGerer?: boolean;
-  onStatut: (espace: Tenant, statut: string) => void;
+  onStatut: (espace: Tenant, statut: string) => void | Promise<unknown>;
   confirmer: (demande: DemandeConfirmation) => void;
 };
 

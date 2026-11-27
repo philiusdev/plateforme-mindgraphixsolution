@@ -429,6 +429,9 @@ export async function changerStatutTenantPublic(
         ? sauvegarde.erreur
         : `${sauvegarde.erreur} Un état de reprise est conservé ; réessayez après vérification.`);
     }
+    // Ne nettoyer que les protections nouvellement enregistrées. Les sites
+    // déjà suspendus conservent leur snapshot d'origine pour la réactivation.
+    const enregistres = sauvegarde.enregistres;
 
     const changement = await protegerOuRestaurer(groupes, PROTECTION_VERCEL_TOUT);
     if (changement) {
@@ -436,7 +439,9 @@ export async function changerStatutTenantPublic(
         groupes,
         (groupe) => groupe.protectionAvant,
       );
-      const nettoyage = rollback ? await effacerProtections(admin, tenantId, cibles) : false;
+      const nettoyage = rollback && enregistres.length > 0
+        ? await effacerProtections(admin, tenantId, enregistres)
+        : rollback;
       return erreur(503, rollback
         ? nettoyage
           ? `${changement} L’espace reste actif et les protections précédentes ont été rétablies.`
@@ -452,7 +457,9 @@ export async function changerStatutTenantPublic(
     );
     if (echecVerification) {
       const rollback = await annulerModifications(groupes, (groupe) => groupe.protectionAvant);
-      const nettoyage = rollback ? await effacerProtections(admin, tenantId, cibles) : false;
+      const nettoyage = rollback && enregistres.length > 0
+        ? await effacerProtections(admin, tenantId, enregistres)
+        : rollback;
       const detail = echecVerification.status === "rejected"
         ? "La vérification publique a échoué."
         : echecVerification.value?.detail ?? "La vérification publique a échoué.";
@@ -468,7 +475,9 @@ export async function changerStatutTenantPublic(
           groupes,
           (groupe) => groupe.protectionAvant,
         );
-        const nettoyage = rollback ? await effacerProtections(admin, tenantId, cibles) : false;
+        const nettoyage = rollback && enregistres.length > 0
+          ? await effacerProtections(admin, tenantId, enregistres)
+          : rollback;
         return erreur(miseAJour.conflict ? 409 : 503, rollback
           ? nettoyage
             ? "Le statut de l’espace a changé entre-temps. Les protections précédentes ont été rétablies."
