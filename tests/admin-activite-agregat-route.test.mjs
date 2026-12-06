@@ -21,55 +21,49 @@ const sonde = readFileSync(
 
 test("la route conserve la garde analytics.view sur toute la ressource", () => {
   assert.match(route, /requirePlatformPermission\(request, "analytics\.view"\)/);
+  assert.match(route, /chemin: "\/v1\/admin\/activite-clients"/);
+  assert.match(route, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(route, /getAdminClient|@supabase/);
 });
 
-test("le filtre espace est verifie cote serveur AVANT toute lecture, refus journalise", () => {
-  // Une requete ciblee (head + count) sur l'espace demande, avant les autres lectures.
-  assert.match(route, /\.from\("tenants"\)\s*\n\s*\.select\("id", \{ count: "exact", head: true \}\)/);
-  assert.match(route, /\.eq\("id", filtres\.tenant_id\)/);
-  assert.match(route, /\{ status: 404/);
-  assert.match(route, /Filtre espace hors perimetre refuse/);
-  // Le flux ne lit jamais un espace sans filtre serveur.
-  assert.match(route, /if \(filtres\.tenant_id\) requete = requete\.eq\("tenant_id", filtres\.tenant_id\);/);
-  assert.match(route, /p_tenant_id: filtres\.tenant_id \?\? null,\s*\n\s*p_periode_jours: filtres\.periode_jours,/);
+test("le filtre espace est verifie cote service avant toute lecture", () => {
+  // `mgs-vps` verifie l'espace avant de lire et refuse un identifiant hors
+  // perimetre. La console ne joint plus `tenants` et transmet le filtre tel
+  // quel : elle ne peut ni l'elargir ni le contourner.
+  assert.match(route, /proxyAdmin\(request, \{/);
+  assert.doesNotMatch(route, /\.from\("tenants"\)|\.eq\("id", filtres\.tenant_id\)|p_tenant_id/);
 });
 
-test("la periode est bornee a 1..90 jours, 30 par defaut", () => {
-  assert.match(route, /periode_jours: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(PERIODE_MAX_JOURS\)\.default\(PERIODE_PAR_DEFAUT_JOURS\)/);
-  assert.match(route, /import \{[\s\S]*PERIODE_MAX_JOURS,[\s\S]*PERIODE_PAR_DEFAUT_JOURS,[\s\S]*\} from "@\/lib\/activite-clients";/);
-  // Le flux d'activite et les achats portent bien la borne de periode.
-  assert.match(route, /\.gte\("created_at", depuisFlux\)/);
-  assert.match(route, /p_depuis: periodeDebut,/);
+test("la periode est bornee par le service, pas par le navigateur", () => {
+  // Les bornes 1..90 jours et le defaut a 30 jours vivent dans `mgs-vps`.
+  // La console ne redefinit pas la periode et ne fabrique pas de date.
+  assert.doesNotMatch(route, /PERIODE_MAX_JOURS|periode_jours: z\.|depuisFlux/);
+  assert.match(composant, /OPTIONS_PERIODE/);
 });
 
-test("la pagination reste bornee et indexee (offset borne, max 100 par page)", () => {
-  assert.match(route, /page: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(PAGE_MAX\)/);
-  assert.match(route, /taille: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(TAILLE_PAGE_MAX\)/);
-  assert.match(route, /\.range\(debut, debut \+ filtres\.taille - 1\)/);
+test("la pagination reste bornee et indexee par le service", () => {
+  assert.doesNotMatch(route, /PAGE_MAX|TAILLE_PAGE_MAX|\.range\(/);
+  // Le composant continue d'envoyer page et taille, que le service valide.
+  assert.match(composant, /boutiques_page:/);
+  assert.match(composant, /boutiques_q:/);
 });
 
-test("l'activite agregee par espace est reservee au rang support+ et refuse explicitement un appel explicite", () => {
-  assert.match(route, /roleAutoriseAgregat\(role\)/);
-  assert.match(route, /if \(filtres\.agregat === "1" && !autoriseAgregat\)/);
-  assert.match(route, /\{ status: 403/);
-  assert.match(route, /Acces refuse a l'activite agregee par espace/);
-  // Le refus est journalise sans secret : adresse, role, rang — jamais un jeton.
-  assert.match(route, /console\.warn\([^)]*roleAutoriseAgregat|[\s\S]*?Acces refuse/);
-  assert.doesNotMatch(route, /console\.warn\([^)]*(token|authorization|cookie)[^)]*\)/);
-  // La permission `commerce.view` n'existe pas dans le registre : on reutilise `clients.view`.
-  assert.doesNotMatch(route, /commerce\.view/);
+test("l'activite agregee par espace est reservee au rang support+ par le service", () => {
+  // Le controle de rang et le refus explicite sont dans `mgs-vps` ; la console
+  // ne peut pas accorder l'agregat en oubliant la garde.
+  assert.doesNotMatch(route, /roleAutoriseAgregat|autoriseAgregat|commerce\.view/);
+  assert.match(composant, /agregatAutorise/);
 });
 
-test("la perte de la migration degrade proprement, sans jamais inventer une periode", () => {
-  assert.match(route, /estFonctionAbsente\(/);
-  assert.match(route, /periode\.appliquee = false|periodeAppliquee = false/);
-  assert.match(route, /periode\.appliquee/);
-  assert.match(route, /agregat_indisponible/);
+test("une panne du service reste une erreur explicite, jamais une page inventee", () => {
+  // `proxyAdmin` transforme un refus de `mgs-vps` en `{ error, code }` et une
+  // API injoignable en 503. Le test unitaire du proxy couvre les deux cas.
+  assert.match(route, /proxyAdmin\(request, \{/);
+  assert.doesNotMatch(route, /status: 200[\s\S]{0,100}catch/);
 });
 
 test("les montants sont des entiers dans toute la chaine", () => {
-  // Le flux achats arrondit a l'entree de la reponse ; la facade affiche en entier.
-  assert.match(route, /montant: Math\.round\(ligne\.montant\)/);
+  // Le service arrondit a l'entree de la reponse ; la facade affiche en entier.
   assert.match(composant, /maximumFractionDigits: 0/);
   assert.doesNotMatch(composant, /maximumFractionDigits: 2/);
   assert.match(composant, /Math\.round\(valeur\)/);
@@ -98,9 +92,8 @@ test("la migration est idempotente, reservee au service_role, et plafonne ses en
 });
 
 test("le bloc agrege est all-or-nothing : une ligne illisible invalide la section", () => {
-  assert.match(route, /ligneAgregatDepuis/);
-  assert.match(route, /formeInvalide/);
-  // La section agregat est omise sans agregat_autorise ; jamais d'affichage partiel silencieux.
+  // Le service omet la section sans agregat autorise ; l'ecran ne l'affiche
+  // jamais partiellement.
   assert.match(composant, /agregatAutorise/);
   assert.match(composant, /agregatIndisponible/);
   assert.match(composant, /resultat\.agregat \?/);

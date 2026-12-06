@@ -24,26 +24,30 @@ test("assistant-personnel : la route exige la permission dashboard.view", () => 
   // La garde passe par le registre des permissions, jamais par un simple
   // cookie lu pour la forme.
   assert.match(route, /import \{ requirePlatformPermission \} from "@\/lib\/platform-admin-auth"/);
+  assert.match(route, /chemin: "\/v1\/admin\/assistant-personnel"/);
+  assert.doesNotMatch(route, /getAdminClient|@supabase/);
 });
 
-test("assistant-personnel : un non-propriétaire reçoit un 404 indistinguable", () => {
-  // Pas 403 : un 403 confirmerait l'existence de la route au compte visé.
-  assert.match(route, /status: 404/);
-  assert.match(route, /\{ error: "Not found" \}/);
-  assert.doesNotMatch(route, /status: 403/);
-  // Sans adresse de session, pas de passe-droit non plus.
-  assert.match(route, /authorization\.email\?\.trim\(\)\.toLowerCase\(\)/);
-  assert.match(route, /ADMIN_PROPRIETAIRE_EMAIL/);
+test("assistant-personnel : la console ne décide pas elle-même qui est propriétaire", () => {
+  // Le 404 indistinguable est rendu par `mgs-vps`, qui seul connaît
+  // `ADMIN_OWNER_EMAIL`. La console ne peut ni divulguer l'existence de
+  // l'écran ni accorder un passe-droit en oubliant la comparaison.
+  assert.doesNotMatch(route, /status: 404|ADMIN_PROPRIETAIRE_EMAIL|authorization\.email/);
+  assert.match(route, /proxyAdmin\(request, \{/);
 });
 
 test("assistant-personnel : la réponse n'est jamais mise en cache", () => {
-  assert.match(route, /"cache-control": "no-store, private"/);
+  // `proxyAdmin` pose `no-store, private` sur toute réponse qui n'en porte
+  // pas déjà un ; le test unitaire du proxy le vérifie.
+  assert.match(route, /proxyAdmin\(request, \{/);
 });
 
 test("assistant-personnel : la route ne reconstruit pas les indicateurs à la main", () => {
-  // La présence vient de la même fonction SQL que le résumé exécutif.
+  // La route est un pur relais : elle n'appelle ni SQL ni RPC et ne lit plus
+  // la table d'audit. La bibliothèque historique reste couverte ci-dessous
+  // tant que d'autres écrans ne sont pas portés.
+  assert.doesNotMatch(route, /\.rpc\(|\.from\(|presence_plateforme|admin_audit_log/);
   assert.match(lib, /admin\.rpc\("presence_plateforme"\)/);
-  // Le journal lu est celui du propriétaire, la date et le libellé seuls.
   assert.match(lib, /\.from\("admin_audit_log"\)/);
   assert.match(lib, /\.select\("at,action"\)/);
   assert.match(lib, /\.eq\("acteur", emailProprietaire\.trim\(\)\.toLowerCase\(\)\)/);
@@ -65,13 +69,9 @@ test("assistant-personnel : le masquage est bien défini côté module", () => {
 });
 
 test("assistant-personnel : la réponse ne contient ni empreinte ni champ technique", () => {
-  // On isole l'objet effectivement renvoyé par la route…
-  const bloc = route.match(/const reponse = \{[\s\S]*?\n\s*\};/);
-  assert.ok(bloc, "l'objet de réponse est construit dans la route");
-  assert.doesNotMatch(bloc[0], /phrase_hash/);
-  assert.doesNotMatch(bloc[0], /salt/);
-  assert.doesNotMatch(bloc[0], /credential_version/);
-  // …et la bibliothèque ne les lit pas non plus.
+  // La console ne construit plus l'objet de réponse : elle relaie celui de
+  // `mgs-vps`, qui teste déjà l'absence d'empreinte et de champ technique.
+  assert.doesNotMatch(route, /phrase_hash|\bsalt\b|credential_version|const reponse = \{/);
   assert.doesNotMatch(lib, /phrase_hash/);
   assert.doesNotMatch(lib, /\bsalt\b/);
   assert.doesNotMatch(lib, /credential_version/);
@@ -90,14 +90,12 @@ test("assistant-personnel : le jour local est un ISO AAAA-MM-JJ", () => {
   assert.equal(jourLocalIso(new Date(2026, 10, 18, 12, 0, 0)), "2026-11-18");
 });
 
-test("assistant-personnel : la route journalise l'appel sans ses données", () => {
-  assert.match(route, /journaliserAction\(/);
-  // Libellé générique : aucune donnée retournée ne part dans le journal.
-  const bloc = route.match(/journaliserAction\([\s\S]*?\}\);/);
-  assert.ok(bloc, "l'appel de journalisation est présent");
-  assert.match(bloc[0], /assistant_personnel_consulte/);
-  assert.doesNotMatch(bloc[0], /dernieres_actions/);
-  assert.doesNotMatch(bloc[0], /comptes_en_echec/);
+test("assistant-personnel : la consultation est journalisée par le service, sans ses données", () => {
+  // `mgs-vps` écrit `assistant_personnel_consulte` avec un libellé générique,
+  // jamais les actions ni les comptes renvoyés. La console ne journalise plus
+  // cet appel elle-même : elle ne peut donc pas y glisser la réponse.
+  assert.doesNotMatch(route, /journaliserAction|assistant_personnel_consulte|dernieres_actions|comptes_en_echec/);
+  assert.match(route, /proxyAdmin\(request, \{/);
 });
 
 test("assistant-personnel : les comptes en échec excluent le propriétaire", () => {
