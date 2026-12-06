@@ -119,7 +119,10 @@ test("l’inscription est unique et la récupération exige un autre administrat
   assert.match(tableauDeBord, /<DialoguePhraseSecurite ownerAccount=\{dashboard\.admin_compte_proprietaire\}/);
   assert.doesNotMatch(tableauDeBord, /philippefaizsanon@gmail\.com/);
   const routeTableauDeBord = await lire("../app/api/admin/route.ts");
-  assert.match(routeTableauDeBord, /admin_compte_proprietaire: authorization\.email === ADMIN_PROPRIETAIRE_EMAIL/);
+  // Le service calcule `admin_compte_proprietaire` à partir de son propre
+  // registre ; la console ne compare plus l'adresse à une constante locale.
+  assert.match(routeTableauDeBord, /proxyAdmin/);
+  assert.doesNotMatch(routeTableauDeBord, /ADMIN_PROPRIETAIRE_EMAIL|admin_compte_proprietaire/);
   assert.doesNotMatch(tableauDeBord, /demanderReauthentification|onReinitialiserPhrase/);
   assert.match(tableauDeBord, /onConfigurerCode=\{configurerCodeSecurite\}/);
   const registre = await lire("../components/admin-registre.tsx");
@@ -258,18 +261,11 @@ test("les decisions d'argent passent toutes par la confirmation recente", async 
   // modification — et la garde doit etre posee sur les deux : un abonnement
   // s'ouvre par POST et se resilie par PATCH.
   const tableauDeBord = await lire("../app/api/admin/route.ts");
-  assert.equal(
-    (tableauDeBord.match(/await exigerReauthentification\(request, authorization\.email\)/g) ?? []).length,
-    3,
-  );
-  assert.match(tableauDeBord, /const actionCritique/);
-  // Rupture assumee (objectif 2026-11) : la décision ne dépend plus de la
-  // permission mais du diagnostic destructeur partagé — le geste courant
-  // ne demande plus aucun code, seule une mutation de la table destructrice
-  // (résiliation, coupure d'accès, encaissement, suspension, retrait,
-  // archivage) exige la confirmation.
-  assert.match(tableauDeBord, /diagnostiquerActionDestructrice\(/);
-  assert.doesNotMatch(tableauDeBord, /await exigerCodePersonnel\(request, authorization\.email\)/);
+  // Les décisions d'argent du tableau de bord (abonnement, facture, offre)
+  // sont gardées par `mgs-vps` avec le diagnostic destructeur et une session
+  // fraîche. La console relaie sans pouvoir retirer la confirmation.
+  assert.match(tableauDeBord, /proxyAdmin/);
+  assert.doesNotMatch(tableauDeBord, /exigerReauthentification|diagnostiquerActionDestructrice|exigerCodePersonnel/);
 
   const attendus = new Map([
     ["../app/api/admin/agency/formules/route.ts", /await exigerReauthentification\(request, autorisation\.email\)/],
@@ -330,8 +326,10 @@ test("les devis et les actions de demande qui engagent un montant sont couverts"
     assert.doesNotMatch(code, /exig\w*CodePersonnel\(request, agent\.email\)/, chemin);
   }
 
+  // Le retrait d'un administrateur et les suppressions destructrices sont
+  // gardés par `mgs-vps` ; la route racine de la console n'expose plus DELETE.
   const suppression = await lire("../app/api/admin/route.ts");
-  assert.match(suppression, /export async function DELETE[\s\S]*?await exigerReauthentification\(request, authorization\.email\)/);
+  assert.doesNotMatch(suppression, /export async function DELETE|exigerReauthentification/);
 
   // La liste est la seule definition : si une action d'argent est ajoutee
   // ailleurs, elle ne sera pas protegee par accident.

@@ -12,36 +12,34 @@ const permissions = nom("lib/permissions-administration.ts");
 const contrat = nom("components/admin/contrat.ts");
 const bandeau = nom("components/admin/bandeau-mesures.tsx");
 
-test("notifications : chaque alerte designant un element porte sa cible", () => {
-  // Tickets, sites (deploiements, injoignables, domaines) menent a leur ligne.
-  assert.match(notifications, /cible: \{ famille: "ticket", id: String\(ticket\.id\) \}/);
-  assert.match(notifications, /cible: \{ famille: "site", id: site\.id, libelle: site\.name \}/);
-  // Les demandes en attente aussi — c'est l'exemple du cahier des charges.
-  assert.match(notifications, /cible: \{ famille: "demande", id: String\(demande\.id\), libelle: demande\.name \}/);
-  // La pull request ajoute la fiche du site en plus du lien GitHub.
-  assert.match(notifications, /cible: \{ famille: "site", id: site\.id, libelle: site\.name \},\s*\n\s*\}\);/);
+test("notifications : chaque alerte reçue porte une cible validée avant usage", () => {
+  // Les cibles (ticket, site, demande) sont posées par `mgs-vps` ; l'écran
+  // relit la forme au lieu de faire confiance à un identifiant fabriqué.
+  const cible = nom("components/admin/cible-alerte.ts");
+  assert.match(cible, /FAMILLES_CIBLE_ALERTE = \["site", "ticket", "demande"\]/);
+  assert.match(panneau, /lireCibleAlerte\(alerte\.cible\)/);
+  assert.match(notifications, /chemin: "\/v1\/admin\/notifications"/);
+  assert.doesNotMatch(notifications, /cible: \{ famille:/);
 });
 
-test("notifications : les operations de sites en echec produisent une alerte liee a la fiche", () => {
-  assert.match(notifications, /\.from\("site_operations"\)/);
-  assert.match(notifications, /\.in\("status", \["failed", "partial"\]\)/);
-  assert.match(notifications, /Opération de site échouée/);
-  assert.match(notifications, /Opération de site partiellement réussie/);
+test("notifications : une alerte de site ouvre sa fiche, pas seulement l'onglet", () => {
+  assert.match(dashboard, /function ouvrirCibleAlerte/);
+  assert.match(dashboard, /setSiteRechercheId\(cible\.id\)/);
+  assert.match(dashboard, /cible\.famille === "ticket"/);
 });
 
-test("notifications : les jetons GitHub et Vercel sont suivis a 90 jours avec avertissement a 7 jours", () => {
-  // La meme regle que le reste du depot, importee d'un module unique.
-  assert.match(notifications, /jetonsASurveiller\(comptes\)/);
-  assert.match(notifications, /lireComptesVisibles\(email, mode\)/);
-  assert.match(notifications, /token:\$\{compte\.id\}/);
-  assert.match(notifications, /category: "development"/);
+test("notifications : opérations et jetons sont dérivés par le service", () => {
+  // `mgs-vps` lit `site_operations`, `admin_provider_accounts` et applique la
+  // règle des 90 jours. La console ne joint plus ces tables et ne peut pas
+  // inventer une alerte ou exposer un jeton.
+  assert.match(notifications, /chemin: "\/v1\/admin\/notifications"/);
+  assert.doesNotMatch(notifications, /site_operations|jetonsASurveiller|adminProviderAccounts|token/);
 });
 
-test("notifications : aucun jeton n'apparait dans le detail d'une alerte", () => {
-  const lignesDetail = notifications.match(/detail:[^\n]+/g) ?? [];
-  for (const ligne of lignesDetail) {
-    assert.doesNotMatch(ligne, /token_chiffre|token_apercu|MGS_COMPTES_FOURNISSEURS_CLE/);
-  }
+test("notifications : aucun jeton n'apparait dans le panneau", () => {
+  assert.doesNotMatch(panneau, /token_chiffre|token_apercu|MGS_COMPTES_FOURNISSEURS_CLE/);
+  // Le panneau ne rend que les champs du contrat de la cloche.
+  assert.doesNotMatch(panneau, /\.token\b|access_token/);
 });
 
 test("cloche : chaque alerte offre un bouton cliquable vers sa cible, avec un repli sur l'onglet", () => {
@@ -66,9 +64,11 @@ test("cloche : le raccourci Ctrl/Cmd+Maj+K bascule la palette et rien d'autre", 
   assert.match(dashboard, /dialogueModalOuvert\(\)/);
 });
 
-test("mesures : failed_operations est lue a part du RPC et filtree par sites.view", () => {
-  assert.match(routeAdmin, /failed_operations/);
-  assert.match(routeAdmin, /FENETRE_OPERATIONS_ECHOUEES_MS/);
+test("mesures : failed_operations vient du service et reste filtrée par sites.view", () => {
+  // `mgs-vps` calcule la fenêtre d'opérations échouées ; la console relaie la
+  // mesure et l'écran la masque aux rôles sans `sites.view`.
+  assert.match(routeAdmin, /proxyAdmin/);
+  assert.doesNotMatch(routeAdmin, /failed_operations|FENETRE_OPERATIONS_ECHOUEES_MS/);
   assert.match(permissions, /failed_operations: roleAutorisePermission\(role, "sites\.view"\) \? mesures\.failed_operations : null/);
   assert.match(contrat, /failed_operations: number \| null/);
   assert.match(bandeau, /failed_operations: null,/);

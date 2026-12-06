@@ -86,17 +86,13 @@ test("les lots continuent après un échec et ne dépassent jamais la limite", a
 });
 
 test("la mutation exige le contrôle renforcé et l’accès Vercel vérifié", () => {
-  // Rupture assumee (objectif 2026-11 « agir sans confirmation, sauf
-  // destructif ») : le controle renforce ne se decide plus via
-  // `permission === "billing.manage" || payload.kind === "tenant"` mais via
-  // le diagnostic destructeur partage — un espace passe en "suspended" est
-  // destructeur (raison suspension_client), la reactivation ne l'est pas.
+  // `mgs-vps` décide la confirmation (suspension destructrice, réactivation
+  // non), vérifie `vercel.deploy` et applique le statut. La console relaie et
+  // ne peut pas court-circuiter ces contrôles.
   assert.match(route, /export const maxDuration = 60/);
-  assert.match(route, /diagnostiquerActionDestructrice\(payload\)/);
-  assert.match(route, /actionCritique/);
-  assert.match(route, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(route, /roleAutorisePermission\(authorization\.role, "vercel\.deploy"\)/);
-  assert.match(route, /changerStatutTenantPublic\(supabase, id, statut\)/);
+  assert.match(route, /proxyAdmin/);
+  assert.doesNotMatch(route, /diagnostiquerActionDestructrice|exigerReauthentification|changerStatutTenantPublic/);
+  // Le helper de suspension conserve ses refus explicites.
   assert.match(suspension, /sites\.find\(\(site\) => !site\.vercel_project_id\)/);
   assert.match(suspension, /if \(!jetons\.vercelToken\)/);
 });

@@ -211,11 +211,12 @@ test("un autre administrateur autorisé peut remplacer le code et débloquer le 
 });
 
 test("les autres administrateurs reçoivent une alerte et peuvent restaurer le compte", async () => {
+  // La source `admin_security_events`, la sévérité et l'onglet `registre` sont
+  // dérivés par `mgs-vps` dans sa cloche ; la console relaie la réponse et son
+  // écran affiche la famille `security`.
   const notifications = await lire("../app/api/admin/notifications/route.ts");
-  assert.match(notifications, /admin_security_events/);
-  assert.match(notifications, /category: "security"/);
-  assert.match(notifications, /tab: "registre"/);
-  assert.match(notifications, /empreinteIp/);
+  assert.match(notifications, /chemin: "\/v1\/admin\/notifications"/);
+  assert.doesNotMatch(notifications, /admin_security_events|empreinteIp/);
 
   const interfaceNotifications = await lire("../components/admin/centre-notifications.tsx");
   assert.match(interfaceNotifications, /"security"/);

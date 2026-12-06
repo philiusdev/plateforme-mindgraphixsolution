@@ -310,11 +310,9 @@ test("le nettoyage d’un provisionnement échoué supprime les sites avant l’
   assert.match(nettoyage, /\.eq\("id", tenantId\)/);
 });
 
-test("les suppressions directes de sites et d’espaces sont refusées au profit de l’archivage", () => {
-  assert.match(routeAdmin, /kind: z\.literal\("site"\)/);
-  assert.match(routeAdmin, /kind: z\.literal\("tenant"\)/);
-  assert.match(routeAdmin, /Les sites ne peuvent pas être supprimés[\s\S]{0,180}status: 409/);
-  assert.match(routeAdmin, /Les espaces clients ne peuvent pas être supprimés[\s\S]{0,180}status: 409/);
-  assert.doesNotMatch(routeAdmin, /\.from\("sites"\)\s*\.delete\(/);
-  assert.doesNotMatch(routeAdmin, /\.from\("tenants"\)\s*\.delete\(/);
+test("les suppressions directes de sites et d’espaces sont refusées par le service au profit de l’archivage", () => {
+  // `mgs-vps` refuse `kind: site` et `kind: tenant` avec 409. La console ne
+  // contient plus aucun chemin de suppression sur ces tables.
+  assert.match(routeAdmin, /chemin: "\/v1\/admin"/);
+  assert.doesNotMatch(routeAdmin, /\.from\("sites"\)|\.from\("tenants"\)|\.delete\(/);
 });

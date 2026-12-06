@@ -128,75 +128,40 @@ test("admin : la liste exige announcements.view, les ecritures announcements.man
   assert.match(routeAdmin, /export async function POST[\s\S]*?requirePlatformPermission\(request, "announcements\.manage"\)/);
   assert.match(routeAdmin, /export async function PATCH[\s\S]*?requirePlatformPermission\(request, "announcements\.manage"\)/);
   assert.match(routeAdmin, /export async function DELETE[\s\S]*?requirePlatformPermission\(request, "announcements\.manage"\)/);
+  // Les quatre methodes relaient le meme chemin : aucune n'ecrit en local.
+  const occurrences = routeAdmin.match(/chemin: "\/v1\/admin\/announcements"/g) ?? [];
+  assert.equal(occurrences.length, 4);
+  assert.doesNotMatch(routeAdmin, /getAdminClient|@supabase/);
 });
 
-test("admin : le corps est assaini AVANT stockage et refuse s'il ne reste rien", () => {
-  assert.match(routeAdmin, /nettoyerHtmlAnnonce/);
-  // Insertion : le corps assaini est ce qui est ecrit, pas l'entree brute.
-  assert.match(routeAdmin, /\.insert\(\{ \.\.\.payload, body: bodyNettoye, ends_at \}\)/);
-  // Mise a jour : idem, ecriture.body porte la version filtree.
-  assert.match(routeAdmin, /ecriture\.body = bodyNettoye/);
-  assert.match(routeAdmin, /Le message ne contient aucun contenu autorisé\./);
+test("admin : le corps est assaini et les destinataires verifies par le service", () => {
+  // La sanitation HTML, les bornes du schema, l'unicite des cibles et la
+  // verification des sites vivent dans `mgs-vps` (`admin-annonces.ts`), qui
+  // les teste. La console ne peut plus ecrire un corps brut ni un site inconnu.
+  assert.doesNotMatch(routeAdmin, /nettoyerHtmlAnnonce|\.insert\(|\.update\(|\.delete\(/);
+  assert.match(routeAdmin, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/announcements" \}\)/);
 });
 
-test("admin : titres bornes, importance enumeree, cibles uuid uniques et bornees", () => {
-  assert.match(routeAdmin, /title: z\.string\(\)\.trim\(\)\.min\(3[^)]*\)\.max\(160/);
-  assert.match(routeAdmin, /body: z\.string\(\)\.trim\(\)\.min\(3[^)]*\)\.max\(4000/);
-  assert.match(routeAdmin, /severity: IMPORTANCE_ENUM/);
-  assert.match(routeAdmin, /\.min\(1, "Choisissez au moins un site/);
-  assert.match(routeAdmin, /\.max\(100/);
-  assert.match(routeAdmin, /new Set\(ids\)\.size === ids\.length/);
-  assert.match(routeAdmin, /target_site_ids: z\s*\n?\s*\.array\(z\.string\(\)\.uuid\(\)\)/);
-});
-
-test("admin : les destinataires sont verifies avant publication et avant edition", () => {
-  // Deux blocs de verification : un dans POST, un dans PATCH.
-  const occurrences = routeAdmin.match(/\.in\("id", (payload|modifications)\.target_site_ids\)/g) ?? [];
-  assert.equal(occurrences.length, 2);
-  assert.match(routeAdmin, /Un site sélectionné n’existe plus\./);
-});
-
-test("admin : la suppression est reelle, definitive et journalisee avant renvoi", () => {
-  assert.match(routeAdmin, /\.delete\(\)\s*\n\s*\.eq\("id", id\)/);
-  assert.match(routeAdmin, /action: "annonce_supprimee"/);
-  assert.match(routeAdmin, /apres: null/);
-  // Rupture assumee (objectif 2026-11) : la suppression d'une annonce est
-  // un geste de moderation courant — un clic, sans code. Le geste critique
-  // (creation/edition avec severite critical) garde la reauthentification.
-  assert.doesNotMatch(routeAdmin, /export async function DELETE[\s\S]*?exig\w*CodePersonnel|export async function DELETE[\s\S]*?exig\w*Reauthentification/);
-});
-
-test("admin : la creation et la modification sont journalisees sans secret", () => {
-  assert.match(routeAdmin, /action: "annonce_creee"/);
-  assert.match(routeAdmin, /action: "annonce_modifiee"/);
-  assert.match(routeAdmin, /avant,\s*\n\s*apres,/);
-  assert.match(routeAdmin, /cible: "announcement"/);
-  // Aucun secret dans les ecritures de journal : que des titres et cibles.
-  assert.doesNotMatch(routeAdmin, /journaliserAction\([^)]*secret/s);
+test("admin : la suppression et le journal sont faits par le service", () => {
+  // La console ne detient plus la ligne avant suppression et n'ecrit plus de
+  // trace elle-meme : `mgs-vps` journalise `annonce_supprimee` avec l'etat
+  // precedent, dans la meme operation.
+  assert.doesNotMatch(routeAdmin, /journaliserAction|action: "annonce_|avant,\s*\n\s*apres,/);
+  assert.match(routeAdmin, /export async function DELETE[\s\S]*?proxyAdmin/);
 });
 
 test("admin : toutes les reponses sont no-store", () => {
-  const entetes = routeAdmin.match(/headers: EN_TETE_NO_STORE/g) ?? [];
-  assert.ok(entetes.length >= 15, `attendu au moins 15 reponses no-store, vu ${entetes.length}`);
-  assert.match(routeAdmin, /"cache-control": "no-store, private"/);
+  // `proxyAdmin` pose `no-store, private` sur toute reponse qui n'en porte
+  // pas deja un ; son test unitaire le verifie.
+  assert.match(routeAdmin, /proxyAdmin/);
 });
 
-test("admin : edition d une annonce inexistante renvoie 404 et pas un succes vide", () => {
-  assert.match(routeAdmin, /const \{ data: avant, error: erreurLecture \} = await supabase[\s\S]*?\.maybeSingle\(\)/);
-  assert.match(routeAdmin, /\{ error: "Annonce introuvable\." \},\s*\n\s*\{ status: 404/);
-});
-
-test("admin : la criticite effective decide de la reauthentification en edition", () => {
-  assert.match(routeAdmin, /const severiteEffective = modifications\.severity \?\? avant\.severity/);
-});
-
-test("admin : l importance critique exige la reauthentification complete a la creation", () => {
-  // Rupture assumee (objectif 2026-11) : la creation et l'edition d'une
-  // annonce non critique sont un geste de moderation courant — un clic,
-  // sans code personnel. Seule l'importance critique passe par le
-  // diagnostic partage et exige la confirmation.
-  assert.match(routeAdmin, /diagnostiquerActionDestructrice\(\{ kind: "announcement", severity: payload\.severity \}\)/);
-  assert.doesNotMatch(routeAdmin, /exig\w*CodePersonnel\(request, authorization\.email\)/);
+test("admin : la criticite et la fraicheur de session sont decidees par le service", () => {
+  // Une annonce critique exige une session de moins de dix minutes. La regle
+  // est dans `mgs-vps` ; la console ne demande plus la phrase de securite
+  // legacy et ne peut pas contourner le refus.
+  assert.doesNotMatch(routeAdmin, /exigerReauthentification|exigerCodePersonnel|diagnostiquerActionDestructrice/);
+  assert.match(routeAdmin, /proxyAdmin/);
 });
 
 test("console : la liste passe par la route serveur et la suppression par la boite", () => {

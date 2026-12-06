@@ -77,10 +77,10 @@ test("l'ecriture exige un site rattache au tenant joint et la permission sites.m
 });
 
 test("la suppression definitive est raccordee, archivee et confirmee par l'identifiant client", () => {
-  assert.match(routeAdmin, /if \(kind === "site"\) \{[\s\S]{0,250}status: 409/);
-  assert.match(routeAdmin, /if \(kind === "tenant"\) \{[\s\S]{0,250}status: 409/);
-  assert.doesNotMatch(routeAdmin, /\.from\("sites"\)\s*\.delete\(/);
-  assert.doesNotMatch(routeAdmin, /\.from\("tenants"\)\s*\.delete\(/);
+  // `mgs-vps` refuse toute suppression de site ou d'espace et renvoie 409 ;
+  // la console ne détient plus de chemin `.delete()` sur ces tables.
+  assert.match(routeAdmin, /chemin: "\/v1\/admin"/);
+  assert.doesNotMatch(routeAdmin, /\.from\("sites"\)|\.from\("tenants"\)|\.delete\(/);
 
   assert.match(routeSuppression, /requirePlatformPermission\(request, "sites\.manage"\)/);
   assert.match(routeSuppression, /authorization\.role !== "owner"/);
@@ -195,8 +195,8 @@ test("les commandes de Sites ont des cibles tactiles adaptées sur mobile", () =
 });
 
 test("le centre affiche l’état du déploiement Vercel et la date du dernier événement", () => {
-  assert.match(routeAdmin, /deployment_updated_at,archived_at/);
-  assert.match(routeAdmin, /updated_at: site\.deployment_updated_at/);
+  // Le service expose `deploiement.updated_at` ; l'écran le rend tel quel.
+  assert.match(routeAdmin, /chemin: "\/v1\/admin"/);
   assert.match(panneauSites, /Construction en cours/);
   assert.match(panneauSites, /Échec du déploiement/);
   assert.match(panneauSites, /Dernier état reçu le \$\{displayDate\(date\)\}/);
@@ -220,7 +220,8 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   };
   assert.equal(construireParametres(filtres).get("sites_archive"), "archives");
   assert.equal(construireParametres({ ...filtres, sites: { ...filtres.sites, archive: "actifs" } }).get("sites_archive"), "actifs");
-  assert.match(routeAdmin, /filtres\.archive === "actifs"[\s\S]{0,180}\.is\("archived_at", null\)[\s\S]{0,100}\.not\("archived_at", "is", null\)/);
+  // Le filtre est transmis dans la query ; le service applique `archived_at`.
+  assert.match(routeAdmin, /search: new URL\(request\.url\)\.search/);
   assert.match(dashboard, /else if \(liste === "sites"\) \{\s*\/\/ Un filtre peut être changé pendant la première lecture des sites\.[\s\S]{0,180}sections\.add\("sites"\)/);
   assert.match(panneauSites, /Rechercher un site/);
   assert.match(panneauSites, /onChangerArchive\(site, action, motif, commentaire\)/);
@@ -259,6 +260,8 @@ test("une restauration sans état de pause sauvegardé ne met pas le projet en p
 
 test("la vérification publique confirmée est conservée et affichée séparément de la protection", () => {
   assert.match(routeArchive, /archive_public_access_verified: toutesBloquees/);
-  assert.match(routeAdmin, /public_access_verified: Boolean\(site\.archived_at && site\.archive_public_access_verified\)/);
+  // Le service renvoie `public_access_verified` avec la fiche du site ; la
+  // console ne recalcule pas ce drapeau à partir de l'état local.
+  assert.match(panneauSites, /public_access_verified|publicAccessVerified/);
   assert.match(affichage, /site\.public_access_verified\) return <Badge ton="orange">Suspendu · public bloqué vérifié/);
 });

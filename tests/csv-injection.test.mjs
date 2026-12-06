@@ -50,7 +50,10 @@ test("les routes d'export n'interpolent pas les valeurs brutes dans le CSV", asy
   assert.match(rapport, /exporterRapportCSV/);
 
   const admin = await lire("../app/api/admin/membres/export/route.ts");
-  assert.match(admin, /serialiserLigneCsv/);
+  // Le CSV des membres est construit et neutralise par `mgs-vps` ; la console
+  // relaie le flux brut sans interpoler de valeur.
+  assert.match(admin, /brut: true/);
+  assert.doesNotMatch(admin, /serialiserLigneCsv|`\$\{/);
 });
 
 test("le neutraliseur couvre = + - @ et les blancs de tete", () => {

@@ -4,35 +4,35 @@ import test from "node:test";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-test("propositions : le proprietaire voit tout, les autres seulement les leurs", async () => {
+test("propositions : la portée par rôle est décidée par le service", async () => {
   const route = await lire("../app/api/admin/propositions/route.ts");
 
-  // La portee est decidee par le serveur, a partir de l'adresse de session.
-  assert.match(route, /authorization\.email === ADMIN_PROPRIETAIRE_EMAIL/);
-  assert.match(route, /\.eq\("author_email", authorization\.email\)/);
-  assert.match(route, /total: global\.count \?\? 0/);
-  assert.match(route, /est_proprietaire: false/);
-  // Le compte non proprietaire ne recoit jamais le contenu des autres.
-  assert.doesNotMatch(route, /propositions: \(data \?\? \[\]\)/);
+  // `mgs-vps` compare l'adresse de session au propriétaire, filtre les lignes
+  // des autres et renvoie `est_proprietaire`. La console ne peut plus élargir
+  // la portée en oubliant une comparaison.
+  assert.doesNotMatch(route, /ADMIN_PROPRIETAIRE_EMAIL|author_email|est_proprietaire/);
+  assert.match(route, /chemin: "\/v1\/admin\/propositions"/);
+  assert.match(route, /requirePlatformPermission\(request, "dashboard\.view"\)/);
 });
 
-test("propositions : le statut est force par le serveur, jamais recu du client", async () => {
+test("propositions : le statut est forcé par le service, jamais reçu du client", async () => {
   const route = await lire("../app/api/admin/propositions/route.ts");
 
-  // Le schema n'accepte que categorie, titre et description.
-  assert.doesNotMatch(route, /propositionSchema[\s\S]{0,400}statut/);
-  assert.match(route, /statut: "ouverte"/);
-  assert.match(route, /author_email: authorization\.email/);
+  // La console relaie le corps tel quel ; `mgs-vps` ignore tout `statut`
+  // fourni et écrit `ouverte`.
+  assert.doesNotMatch(route, /statut: "ouverte"|propositionSchema|author_email/);
+  assert.match(route, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/propositions" \}\)/);
 });
 
-test("propositions : seul le proprietaire tranche, et le journal ne copie pas le contenu", async () => {
+test("propositions : seul le propriétaire tranche, et le journal ne copie pas le contenu", async () => {
   const route = await lire("../app/api/admin/propositions/[id]/route.ts");
   const panneau = await lire("../components/admin/panneau-propositions.tsx");
 
   assert.match(route, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
-  assert.match(route, /statut: z\.enum\(\["traitee", "refusee"\]\)/);
-  assert.match(route, /avant: \{ statut: \(existante as \{ statut\?: string \}\)\.statut \?\? null \}/);
-  assert.doesNotMatch(route, /titre: proposition\.titre|description: proposition\.description/);
+  assert.match(route, /chemin: `\/v1\/admin\/propositions\/\$\{encodeURIComponent\(id\)\}`/);
+  // La validation du statut et l'état précédent sont lus par `mgs-vps`, qui
+  // journalise sans recopier le titre ni la description.
+  assert.doesNotMatch(route, /statut: z\.enum|avant:|titre: proposition|description: proposition/);
 
   // L'ecran n'affiche les decisions que pour le proprietaire et une ligne ouverte.
   assert.match(panneau, /estProprietaire && proposition\.statut === "ouverte"/);
@@ -47,20 +47,14 @@ test("propositions : reessayer apres une erreur sort du squelette", async () => 
   assert.match(recharger[0], /finally \{[\s\S]{0,900}setChargement\(false\)/);
 });
 
-test("propositions : categories et longueurs sont identiques des deux cotes", async () => {
-  const route = await lire("../app/api/admin/propositions/route.ts");
+test("propositions : le panneau propose les cinq catégories et les bornes attendues", async () => {
   const panneau = await lire("../components/admin/panneau-propositions.tsx");
 
   for (const categorie of ["défaut", "incohérence", "confusion", "manquante", "autre"]) {
-    assertOk(categorie, route);
+    assert.ok(panneau.includes(`"${categorie}"`), `categorie absente du panneau : ${categorie}`);
   }
 
   for (const [nom, valeur] of [["titreMin", 3], ["titreMax", 140], ["descriptionMin", 10], ["descriptionMax", 4000]]) {
-    assert.match(route, new RegExp(`${valeur}[,)]`));
     assert.match(panneau, new RegExp(`${nom}: ${valeur}`));
   }
 });
-
-function assertOk(categorie, route) {
-  assert.ok(route.includes(`"${categorie}"`), `categorie absente du serveur : ${categorie}`);
-}

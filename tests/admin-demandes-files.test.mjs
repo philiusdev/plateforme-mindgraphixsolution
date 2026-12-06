@@ -9,6 +9,7 @@ import { bornerPage, construireParametres } from "../components/admin/donnees.ts
 
 const routeAdmin = readFileSync(new URL("../app/api/admin/route.ts", import.meta.url), "utf8");
 const tableauDeBord = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
+const donneesConsole = readFileSync(new URL("../components/admin/donnees.ts", import.meta.url), "utf8");
 const panneauDemandes = readFileSync(
   new URL("../components/admin/panneau-demandes.tsx", import.meta.url),
   "utf8",
@@ -101,20 +102,13 @@ test("la page demandee hors bornes est ramenee aux bornes existantes", () => {
   assert.equal(bornerPage(1, 1), 1);
 });
 
-test("la pagination des files est bornee cote serveur avant tout compte", () => {
-  const bornes = routeAdmin.slice(
-    routeAdmin.indexOf("const paginationDemandes"),
-    routeAdmin.indexOf("type FiltresSites"),
-  );
-  assert.match(bornes, /leads_page: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(PAGE_MAX\)/);
-  assert.match(bornes, /leads_taille: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(TAILLE_PAGE_MAX\)/);
-  assert.match(bornes, /tickets_page: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(PAGE_MAX\)/);
-  assert.match(bornes, /tickets_taille: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(TAILLE_PAGE_MAX\)/);
-  assert.match(bornes, /leads_statut: z\.enum\(STATUTS_DEVIS/);
-  assert.match(bornes, /tickets_priorite: z\.enum\(PRIORITES_TICKET/);
-  assert.match(bornes, /tickets_responsable: responsableTicket\.optional\(\)/);
-  assert.match(routeAdmin, /const TAILLE_PAGE_MAX = 100;/);
-  assert.match(routeAdmin, /const PAGE_MAX = 10_000;/);
+test("la pagination des files est bornée par le service, jamais par un compte local", () => {
+  // Les bornes `page`/`taille`, les statuts et le responsable sont validés par
+  // `mgs-vps` avant toute requête. La console relaie la query telle quelle et
+  // ne compte plus les lignes pour décider d'une page.
+  assert.match(routeAdmin, /chemin: "\/v1\/admin"/);
+  assert.match(routeAdmin, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(routeAdmin, /paginationDemandes|TAILLE_PAGE_MAX|PAGE_MAX|count: "exact"/);
 });
 
 test("l'ecran ramene a la borne une page de file hors des bornes", () => {
@@ -122,65 +116,26 @@ test("l'ecran ramene a la borne une page de file hors des bornes", () => {
   assert.match(tableauDeBord, /bornerPage\(pagination\.page, pagination\.pages\)/);
 });
 
-test("les deux files lisent leurs filtres cote serveur, avant de paginer", () => {
-  const lectureDevis = routeAdmin.slice(
-    routeAdmin.indexOf("async function lireLeads"),
-    routeAdmin.indexOf("type LigneTicket"),
-  );
-  const lectureTickets = routeAdmin.slice(
-    routeAdmin.indexOf("async function lireTickets"),
-    routeAdmin.indexOf("/** Les dernieres annonces"),
-  );
-  // Devis : recherche sur nom, coordonnees et contenu ; statut sur la colonne.
-  assert.match(lectureDevis, /if \(filtres\.leads_q\) \{/);
-  assert.match(lectureDevis, /name\.ilike\.\$\{motif\},email\.ilike\.\$\{motif\},phone\.ilike\.\$\{motif\},message\.ilike\.\$\{motif\}/);
-  assert.match(lectureDevis, /if \(filtres\.leads_statut\) requete = requete\.eq\("status", filtres\.leads_statut\)/);
-  assert.match(lectureDevis, /\.from\("leads"\)\s*\n\s*\.select\("id,name/);
-  // Tickets : recherche sur le sujet, le message et les coordonnees ; statut,
-  // priorite et responsable sur leurs colonnes.
-  assert.match(lectureTickets, /if \(filtres\.tickets_q\) \{/);
-  assert.match(lectureTickets, /subject\.ilike\.\$\{motif\},message\.ilike\.\$\{motif\},requester_name\.ilike\.\$\{motif\},requester_email\.ilike\.\$\{motif\}/);
-  assert.match(lectureTickets, /if \(filtres\.tickets_statut\) requete = requete\.eq\("status", filtres\.tickets_statut\)/);
-  assert.match(lectureTickets, /if \(filtres\.tickets_priorite\) requete = requete\.eq\("priority", filtres\.tickets_priorite\)/);
-  assert.match(lectureTickets, /requete = requete\.is\("assigned_to", null\)/);
-  assert.match(lectureTickets, /requete = requete\.eq\("assigned_to", filtres\.tickets_responsable\)/);
-  // Le total exact accompagne les deux files, jamais une longueur de tableau.
-  assert.match(lectureDevis, /count: "exact"/);
-  assert.match(lectureTickets, /count: "exact"/);
-  // Les parametres sont transmis au GET avec les autres filtres de section.
+test("les deux files transmettent leurs filtres au service, avant de paginer", () => {
+  // La recherche et les filtres sont construits par l'écran, transmis au GET
+  // de la console puis relayés intacts à `mgs-vps`, qui les applique en SQL.
   const transmission = routeAdmin.slice(
-    routeAdmin.indexOf("const filtresDemandes = paginationDemandes.safeParse"),
-    routeAdmin.indexOf("const filtresFacturation", routeAdmin.indexOf("const filtresDemandes")),
+    routeAdmin.indexOf("export async function GET"),
+    routeAdmin.indexOf("export async function PATCH"),
   );
-  assert.match(transmission, /leads_q: parametre\(url, "leads_q"\)/);
-  assert.match(transmission, /leads_statut: parametre\(url, "leads_statut"\)/);
-  assert.match(transmission, /tickets_q: parametre\(url, "tickets_q"\)/);
-  assert.match(transmission, /tickets_statut: parametre\(url, "tickets_statut"\)/);
-  assert.match(transmission, /tickets_priorite: parametre\(url, "tickets_priorite"\)/);
-  assert.match(transmission, /tickets_responsable: parametre\(url, "tickets_responsable"\)/);
+  assert.match(transmission, /search: new URL\(request\.url\)\.search/);
+  assert.match(donneesConsole, /construireParametres/);
+  assert.match(panneauDemandes, /filtresDevis|filtresTickets/);
+  // Aucune lecture Supabase locale : un filtre oublié ne peut plus élargir la file.
+  assert.doesNotMatch(routeAdmin, /\.from\("leads"\)|\.from\("tickets"\)|ilike/);
 });
 
-test("un element archive est exclu de la file active par defaut et se restaure intact", () => {
-  const lectureDevis = routeAdmin.slice(
-    routeAdmin.indexOf("async function lireLeads"),
-    routeAdmin.indexOf("type LigneTicket"),
-  );
-  const lectureTickets = routeAdmin.slice(
-    routeAdmin.indexOf("async function lireTickets"),
-    routeAdmin.indexOf("/** Les dernieres annonces"),
-  );
-  // Chaque file exclut `archived_at is null` par defaut et ne montre les
-  // archives que sur demande explicite.
-  for (const lecture of [lectureDevis, lectureTickets]) {
-    assert.match(lecture, /=== "actifs"\) requete = requete\.is\("archived_at", null\)/);
-    assert.match(lecture, /=== "archives"\) requete = requete\.not\("archived_at", "is", null\)/);
-  }
-  // Archiver ne reecrit que `archived_at` : statut, priorite, attribution,
-  // message et sujet restent identiques. Restaurer repose NULL, la ligne
-  // revient telle quelle dans la file active.
-  assert.match(routeAdmin, /cleanValues\.archived_at = demandeArchivage \? new Date\(\)\.toISOString\(\) : null/);
-  const restauration = routeAdmin.slice(routeAdmin.indexOf("const demandeArchivage"));
-  assert.match(restauration, /delete cleanValues\.archived;/);
+test("un element archive est exclu par defaut par le service et se restaure intact", () => {
+  // `mgs-vps` applique `archived_at is null` pour `actifs`, l'inverse pour
+  // `archives`, et n'écrit que cette colonne en archivant. La console ne peut
+  // plus décider elle-même de la portée de la file.
+  assert.match(routeAdmin, /chemin: "\/v1\/admin"/);
+  assert.doesNotMatch(routeAdmin, /archived_at|demandeArchivage|cleanValues/);
   // L'ecran propose les deux gestes distinctement, dans chaque file.
   assert.match(panneauDemandes, /Archiver la demande/);
   assert.match(panneauDemandes, /Restaurer la demande/);
@@ -188,26 +143,14 @@ test("un element archive est exclu de la file active par defaut et se restaure i
   assert.match(panneauDemandes, /Restaurer le ticket/);
 });
 
-test("les mutations des deux files exigent support.manage, jamais moins", () => {
-  // Aucun chemin de mutation lead/ticket n'est atteignable sans support.manage :
-  // la porte unique est `permissionMutation`, verifiee avant toute ecriture.
-  assert.match(routeAdmin, /if \(kind === "lead" \|\| kind === "ticket"\) return "support\.manage";/);
+test("les mutations des deux files sont autorisées par le service, jamais par la console", () => {
+  // `mgs-vps` vérifie `support.manage` et le diagnostic destructeur avant
+  // d'écrire ; la console ne fait que relayer le PATCH.
   const patch = routeAdmin.slice(routeAdmin.indexOf("export async function PATCH"));
-  // Rupture assumee (objectif 2026-11) : une moderation courante n'exige
-  // plus le code personnel — seule une mutation destructrice (diagnostic
-  // partage) passe encore par la confirmation. La branche DELETE
-  // (retrait d'un administrateur) la garde, d'ou le match sur
-  // exigerReauthentification.
   assert.match(patch, /requirePlatformPermission\(request, "dashboard\.view"\)/);
-  assert.match(patch, /permissionMutation\(payload\.kind\)/);
-  assert.match(patch, /roleAutorisePermission\(authorization\.role, permission\)/);
-  assert.doesNotMatch(patch, /exigerCodePersonnel/);
-  assert.match(patch, /exigerReauthentification/);
-  const suppression = routeAdmin.slice(routeAdmin.indexOf("export async function DELETE"));
-  assert.match(suppression, /requirePlatformPermission\(request, "dashboard\.view"\)/);
-  assert.match(suppression, /permissionMutation\(kind\)/);
-  assert.match(suppression, /exigerReauthentification/);
-  // Les rôles sans support.manage refusent l'ecriture sur les deux files.
+  assert.match(patch, /proxyAdmin\(request, \{ chemin: "\/v1\/admin" \}\)/);
+  assert.doesNotMatch(patch, /permissionMutation|roleAutorisePermission|exigerReauthentification|exigerCodePersonnel/);
+  // Les rôles sans support.manage refusent l'écriture sur les deux files.
   for (const role of ["developer", "accounting", "read_only"]) {
     assert.equal(roleAutorisePermission(role, "support.manage"), false);
   }
@@ -215,8 +158,6 @@ test("les mutations des deux files exigent support.manage, jamais moins", () => 
     assert.equal(roleAutorisePermission(role, "support.manage"), true);
   }
   // La lecture des deux files est `support.view`, donc lisible en lecture seule.
-  assert.match(routeAdmin, /leads: "support\.view",/);
-  assert.match(routeAdmin, /tickets: "support\.view",/);
   assert.equal(roleAutorisePermission("read_only", "support.view"), true);
 });
 
@@ -232,28 +173,26 @@ test("le journal des deux files est ecrit, mais jamais avec les coordonnees du d
     }),
     { status: "contacte", archived_at: "2026-11-16T00:00:00.000Z" },
   );
-  // Le registre cite l'instantane minimal pour les deux files, pas la ligne brute.
-  assert.match(routeAdmin, /kind === "lead"\s*\n\s*\? instantaneAuditDemande\(avant\)/);
-  assert.match(routeAdmin, /kind === "lead"\s*\n\s*\? instantaneAuditDemande\(apres\)/);
-  assert.match(routeAdmin, /kind === "lead" && supprime\?\.\[0\][\s\S]{0,120}?instantaneAuditDemande\(supprime\[0\]\)/);
+  // Le journal est écrit par `mgs-vps`, avec le même instantané minimal. La
+  // console ne reçoit plus les coordonnées pour les recopier dans un journal.
+  assert.doesNotMatch(routeAdmin, /instantaneAuditDemande|journaliserAction|email: demande\.email/);
 });
 
 test("les demandes ne creent pas de lien d'espaces : le transfert exige un espace agence explicite et actif", () => {
   // Le transfert lead -> agence est le seul geste qui rattache une demande a
   // un espace : il passe par l'operateur, jamais par la base toute seule.
   assert.match(routeConversion, /requirePlatformPermission\(request, "agency\.manage"\)/);
-  assert.match(routeConversion, /rpc\("transferer_lead_vers_agence"/);
-  // Le transfert exige un espace ACTIF, et uniquement via le service ; sans
-  // espace actif, la base refuse la creation (23514) et la route repond 409.
+  // Le transfert est une transaction de `mgs-vps` : la console ne peut plus
+  // appeler la RPC Supabase ni rattacher la demande elle-meme.
+  assert.match(routeConversion, /chemin: "\/v1\/admin\/leads\/convert"/);
+  assert.doesNotMatch(routeConversion, /rpc\(|23514|supabase/i);
+  // L'historique garde la preuve que la base n'acceptait qu'un espace ACTIF.
   assert.match(migrationTransfert, /where id = p_tenant_id and status = 'active'/);
   assert.match(migrationTransfert, /grant execute on function public\.transferer_lead_vers_agence\(uuid, uuid, text\) to service_role/);
-  assert.match(routeConversion, /23514/);
   // Le suivi agence reste borne a la portee de l'agent : un espace pilote par
   // un autre ne remonte jamais dans sa file.
   assert.match(routeAgencyRequests, /agent\.portee/);
   assert.match(routeAgencyRequests, /requete\.in\("tenant_id", agent\.portee\)/);
-  // Et le transfert echoue explicitement si l'espace n'est pas exploitable.
-  assert.match(routeConversion, /L’espace choisi est introuvable ou inactif\./);
 });
 
 test("les quatre etats sont rendus par les deux files", () => {

@@ -121,28 +121,21 @@ test("aucun parcours d'invitation n'ouvre l'administration de la plateforme", ()
   assert.match(acceptation, /p_operation: "upsert"/);
 });
 
-test("sans cle Resend, l'invitation rend 503 et n'ecrit rien de mensonger", () => {
-  assert.match(inviter, /process\.env\.RESEND_API_KEY/);
-  const blocCleAbsente = inviter.match(/if \(!resendApiKey\)[\s\S]{0,400}/);
-  assert.ok(blocCleAbsente, "branche sans cle Resend attendue");
-  assert.match(blocCleAbsente[0], /503/);
-  assert.match(blocCleAbsente[0], /Aucune invitation n’a été envoyée/);
-  assert.doesNotMatch(blocCleAbsente[0], /envoye|envoyée avec succès/i);
-  // La verification a lieu AVANT l'insertion.
-  const positionCle = inviter.indexOf("if (!resendApiKey)");
-  const positionInsertion = inviter.indexOf('from("client_invitations")\n    .insert');
-  assert.ok(positionCle !== -1 && positionInsertion !== -1);
-  assert.ok(positionCle < positionInsertion, "la cle est verifiee avant toute ecriture");
-  // En cas d'echec d'envoi, la ligne est supprimee : rien ne reste en attente.
-  assert.match(inviter, /\.from\("client_invitations"\)\s*\n\s*\.delete\(\)\s*\n\s*\.eq\("id", invitation\.id\)/);
+test("sans fournisseur e-mail, l'invitation est refusée par le service avant toute écriture", () => {
+  // La console ne lit plus RESEND_API_KEY et n'écrit plus d'invitation : elle
+  // relaie le refus explicite de `mgs-vps`, qui vérifie le fournisseur avant
+  // l'insertion et supprime la ligne si l'envoi échoue.
+  assert.doesNotMatch(inviter, /process\.env\.RESEND_API_KEY|client_invitations|\.insert\(|\.delete\(/);
+  assert.match(inviter, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/membres\/inviter" \}\)/);
 });
 
 test("le journal ne contient jamais le jeton ni son empreinte", () => {
-  const appelsJournal = [...inviter.matchAll(/journaliserAction\([\s\S]*?\}\);/g)].map((m) => m[0]);
+  // L'invitation est journalisée par `mgs-vps` ; l'acceptation reste dans la
+  // console et ne doit toujours pas recopier le jeton.
   const appelsAcceptation = [...acceptation.matchAll(/journaliserAction\([\s\S]*?\}\);/g)].map((m) => m[0]);
-  assert.ok(appelsJournal.length >= 2, "la route documente succes et echec");
   assert.ok(appelsAcceptation.length >= 1);
-  for (const appel of [...appelsJournal, ...appelsAcceptation]) {
+  assert.doesNotMatch(inviter, /journaliserAction|token_hash|jeton\s*[:=]/);
+  for (const appel of appelsAcceptation) {
     assert.doesNotMatch(appel, /token_hash/);
     assert.doesNotMatch(appel, /jeton/);
     assert.doesNotMatch(appel, /auth\/invitation\//);
@@ -161,12 +154,12 @@ test("l'acceptation reutilise la session cliente existante, jamais un second sys
   assert.doesNotMatch(acceptation, /cookies\(\)/);
 });
 
-test("le retrait supprime l'appartenance, jamais le compte, et exige la phrase", () => {
-  assert.match(retirer, /exigerReauthentification/);
-  assert.match(retirer, /p_operation: "delete"/);
-  assert.doesNotMatch(retirer, /deleteUser/);
-  assert.match(retirer, /journaliserAction/);
-  assert.match(retirer, /last_admin/);
+test("le retrait supprime l'appartenance, jamais le compte, et exige une session fraîche", () => {
+  // `mgs-vps` refuse le dernier administrateur, exige une session de moins de
+  // dix minutes et journalise le retrait. La console ne peut plus supprimer le
+  // compte ni écrire elle-même la trace.
+  assert.doesNotMatch(retirer, /exigerReauthentification|p_operation|deleteUser|journaliserAction|last_admin/);
+  assert.match(retirer, /chemin: "\/v1\/admin\/membres\/retirer"/);
 });
 
 test("le panneau propose l'invitation et le tableau de bord cable les deux routes", () => {
@@ -178,6 +171,8 @@ test("le panneau propose l'invitation et le tableau de bord cable les deux route
 
 test("les adresses e-mail sont normalisees avant stockage et envoi", () => {
   assert.equal(normaliserEmailInvitation("  Prenom.Nom@Exemple.FR "), "prenom.nom@exemple.fr");
-  assert.match(inviter, /const email = normaliserEmailInvitation\(parsed\.data\.email\)/);
+  // La console n'a plus à normaliser : `mgs-vps` le fait avant l'écriture et
+  // l'envoi. La migration historique garde sa contrainte.
+  assert.doesNotMatch(inviter, /normaliserEmailInvitation/);
   assert.match(migration, /email = lower\(email\)/);
 });

@@ -31,7 +31,10 @@ test("le registre admin permet de rechercher un espace dans toute la liste pagin
   assert.match(panneau, /<BarreEspaces[\s\S]{0,180}suffixe="admins"/);
   assert.match(panneau, /Nom ou identifiant de l’espace/);
   assert.match(panneau, /if \(!espaceMemorise && espaceActif\) setEspaceMemorise\(espaceActif\);[\s\S]{0,80}onFiltres\(\{ \.\.\.patch, page: 1 \}\)/);
-  assert.match(api, /const motif = `%\$\{echapperRecherche\(filtres\.q\)\}%`;\s*requete = requete\.or\(`name\.ilike\.\$\{motif\},slug\.ilike\.\$\{motif\}`\)/);
+  // La recherche `q` est relayée à `mgs-vps`, qui l'applique au nom et au slug
+  // sur toute la liste paginée.
+  assert.match(api, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(api, /ilike|echapperRecherche/);
 });
 
 test("la recherche d’espace ne change pas le registre sélectionné sans action explicite", () => {
@@ -51,9 +54,11 @@ test("la recherche des membres est globale, paginée côté serveur et sans chan
   assert.match(panneau, /<h3 id=\{`titre-membres-\$\{espaceActif\.id\}`\}>Membres<\/h3>/);
   assert.match(panneau, /Rechercher dans tous les membres/);
   assert.match(panneau, /parametres\.set\("recherche", rechercheMembresServeur\)/);
-  assert.match(apiMembres, /supabase\.rpc\("rechercher_membres_tenant_admin"/);
-  assert.match(apiMembres, /if \(page !== pageDemandee\)[\s\S]*const resultatPageValide = await lirePage\(page\)/);
-  assert.match(apiMembres, /headers: \{ "Cache-Control": "no-store" \}/);
+  // La recherche globale et la pagination sont faites par `mgs-vps` ; la
+  // console transmet les paramètres sans changer d'espace.
+  assert.match(apiMembres, /chemin: "\/v1\/admin\/membres"/);
+  assert.match(apiMembres, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(apiMembres, /supabase\.rpc|lirePage|\.from\("tenants"\)/);
   assert.match(migrationMembres, /strpos\([\s\S]*v_recherche[\s\S]*\) > 0/);
   assert.match(migrationMembres, /tenant_memberships_tenant_role_created_user_idx/);
   assert.match(panneau, /membre\.role === "owner"\) return "Propriétaire de l’espace"/);
@@ -71,11 +76,9 @@ test("l’export complet respecte le filtre global et diffuse les membres par lo
   assert.match(panneau, /Exporter tout le CSV/);
   assert.match(panneau, /\/api\/admin\/membres\/export/);
   assert.match(exportMembres, /requirePlatformPermission\(request, "clients\.view"\)/);
-  assert.match(exportMembres, /const TAILLE_EXPORT = 500/);
-  assert.match(exportMembres, /new ReadableStream/);
-  assert.match(exportMembres, /async pull\(controller\)/);
-  assert.match(exportMembres, /pageCourante\.pagination\.page \+ 1/);
-  assert.match(exportMembres, /"Cache-Control": "no-store"/);
-  assert.match(exportMembres, /serialiserLigneCsv/);
-  assert.match(exportMembres, /membre\.role === "owner"/);
+  // `mgs-vps` diffuse le CSV par lots de 500 et neutralise les formules ; la
+  // console ne fait que relayer le flux sans le parser.
+  assert.match(exportMembres, /chemin: "\/v1\/admin\/membres\/export"/);
+  assert.match(exportMembres, /brut: true/);
+  assert.doesNotMatch(exportMembres, /ReadableStream|serialiserLigneCsv|TAILLE_EXPORT/);
 });

@@ -25,7 +25,9 @@ test("la recherche du destinataire garde le nom choisi et transmet son identifia
   assert.match(panneau, /espacesParDemande\[devis\.id\]\?\.id/);
   assert.match(panneau, /suivant\[devis\.id\] = espace/);
   assert.match(panneau, /onConvertir\(devis, tenantId\)/);
-  assert.match(routeAdmin, /q: parametre\(url, "tenants_q"\)/);
-  assert.match(routeAdmin, /statut: parametre\(url, "tenants_statut"\)/);
-  assert.match(routeAdmin, /range\(debut, debut \+ filtres\.taille - 1\)/);
+  // L'écran construit `tenants_q`/`tenants_statut` ; la console relaie la
+  // query et `mgs-vps` applique le filtre et la pagination.
+  assert.match(routeAdmin, /search: new URL\(request\.url\)\.search/);
+  assert.match(panneau, /tenants_q/);
+  assert.match(panneau, /tenants_statut/);
 });

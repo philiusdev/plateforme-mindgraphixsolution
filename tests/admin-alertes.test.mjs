@@ -34,9 +34,10 @@ test("alertes : les comptes suivent exactement le filtre affiche", () => {
   assert.equal(compterAlertes([], "billing"), 0);
 });
 
-test("alertes : les sites archives ne produisent pas de notification injoignable", () => {
-  assert.match(
-    routeNotifications,
-    /\.from\("sites"\)\s*\.select\("id,name,probed_at"\)\s*\.not\("url", "is", null\)\s*\.not\("probed_at", "is", null\)\s*\.eq\("reachable", false\)\s*\.is\("archived_at", null\)/,
-  );
+test("alertes : la dérivation et le filtre des sites archivés sont faits par le service", () => {
+  // `mgs-vps` interroge `sites` avec `archived_at is null` avant de produire
+  // la moindre alerte ; la console ne lit plus la table et ne peut pas
+  // réintroduire un site archivé par un filtre oublié.
+  assert.match(routeNotifications, /chemin: "\/v1\/admin\/notifications"/);
+  assert.doesNotMatch(routeNotifications, /\.from\("sites"\)|archived_at|reachable/);
 });

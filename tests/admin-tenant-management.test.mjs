@@ -51,6 +51,8 @@ test("les mutations de membres sont atomiques et protegees par un verrou par esp
   assert.match(migration, /v_nombre_admins <= 1/);
   assert.match(migration, /outcome', 'last_admin/);
   assert.match(migration, /grant execute on function public\.modifier_membre_tenant[\s\S]*to service_role/);
-  assert.equal((routeAdmin.match(/rpc\("modifier_membre_tenant"/g) ?? []).length, 2);
-  assert.doesNotMatch(routeAdmin, /\.from\("tenant_memberships"\)\s*\.(?:upsert|delete)\(/);
+  // La mutation est faite par `mgs-vps` dans sa transaction ; la console ne
+  // peut plus appeler la RPC ni écrire `memberships` elle-même.
+  assert.match(routeAdmin, /chemin: "\/v1\/admin"/);
+  assert.doesNotMatch(routeAdmin, /modifier_membre_tenant|tenant_memberships|\.rpc\(/);
 });
