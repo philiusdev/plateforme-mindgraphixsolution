@@ -1,47 +1,27 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
-import { exigerReauthentification } from "@/lib/admin-step-up-http";
-import { journaliserAction } from "@/lib/admin-journal";
+import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
-import { getAdminClient } from "@/lib/supabase-admin";
-import { renouvelerIdentifiantsSite } from "@/lib/site-credentials";
 
-const schema = z.object({ site_id: z.string().uuid() });
-
+/**
+ * Rotation des identifiants techniques d'un site.
+ *
+ * `mgs-vps` vérifie `sites.credentials.manage` et `secrets.manage`, exige une
+ * session ouverte depuis moins de 10 minutes (`SESSION_NON_FRAICHE`),
+ * révoque l'ancienne paire dans la même transaction, ne stocke que l'empreinte
+ * SHA-256 du secret et journalise l'opération. La console ne manipule plus la
+ * clé de service Supabase ni la phrase de sécurité historique.
+ */
 export async function POST(request: Request) {
   const authorization = await requirePlatformPermission(request, "sites.credentials.manage");
   if ("response" in authorization) return authorization.response;
   if (!roleAutorisePermission(authorization.role, "secrets.manage")) {
-    return NextResponse.json({ error: "Droits insuffisants pour gérer les secrets.", code: "ACCES_REFUSE" }, { status: 403 });
-  }
-  const reauthentification = await exigerReauthentification(request, authorization.email);
-  if (reauthentification) return reauthentification;
-
-  const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Site invalide." }, { status: 400 });
-
-  const admin = getAdminClient();
-  const rotation = await renouvelerIdentifiantsSite(admin, parsed.data.site_id);
-  if (!rotation.ok) {
-    if (rotation.raison === "site_introuvable") {
-      return NextResponse.json({ error: "Site introuvable." }, { status: 404 });
-    }
-    return NextResponse.json({ error: "Les identifiants du site n’ont pas pu être renouvelés." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Droits insuffisants pour gérer les secrets.", code: "ACCES_REFUSE" },
+      { status: 403 },
+    );
   }
 
-  await journaliserAction(admin, authorization.email, {
-    action: "identifiants_site_renouveles",
-    cible: "site_credentials",
-    cible_id: parsed.data.site_id,
-    avant: null,
-    apres: { key_id: rotation.key, anciennes_cles_revoquees: true },
-    detail: null,
-  });
-
-  return NextResponse.json(
-    { ok: true, credential: { key: rotation.key, secret: rotation.secret } },
-    { status: 200, headers: { "cache-control": "no-store, private" } },
-  );
+  return proxyAdmin(request, { chemin: "/v1/admin/sites/credential" });
 }

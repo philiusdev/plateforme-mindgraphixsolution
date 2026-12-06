@@ -36,13 +36,15 @@ test("un échec de sonde reste visible avec les données précédentes et propos
   assert.match(dashboard, /Réessayer les diagnostics/);
 });
 
-test("la route de santé accepte un recontrôle unitaire avec un identifiant borné", async () => {
+test("la route de santé relaie le recontrôle unitaire à l'API", async () => {
   const route = await readFile(
     new URL("../app/api/admin/sites/readiness/route.ts", import.meta.url),
     "utf8",
   );
 
-  assert.match(route, /searchParams\.get\("site_id"\)/);
-  assert.match(route, /requete = requete\.eq\("id", siteId\)/);
-  assert.match(route, /L’identifiant du site est invalide/);
+  // Le filtrage, la borne d'identifiant et la sonde vivent dans mgs-vps.
+  assert.match(route, /requirePlatformPermission\(request, "sites\.view"\)/);
+  assert.match(route, /chemin: "\/v1\/admin\/sites\/readiness"/);
+  assert.match(route, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(route, /getAdminClient|@supabase/);
 });

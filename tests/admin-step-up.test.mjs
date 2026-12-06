@@ -169,7 +169,6 @@ test("le propriétaire fondateur ne peut être retiré ni rétrogradé", async (
 test("les mutations critiques passent toutes par la garde du code personnel", async () => {
   const attendus = new Map([
     ["../app/api/admin/registre/route.ts", 3],
-    ["../app/api/admin/sites/credential/route.ts", 1],
     ["../app/api/admin/sites/deploy/route.ts", 1],
     ["../app/api/admin/sites/provision/route.ts", 1],
     ["../app/api/admin/sites/suppression/route.ts", 1],
@@ -183,6 +182,13 @@ test("les mutations critiques passent toutes par la garde du code personnel", as
       `${chemin} doit appeler la garde ${minimum} fois`,
     );
   }
+
+  // La rotation des identifiants est portée : mgs-vps exige une session
+  // fraîche (10 minutes) et journalise lui-même l'opération. La console ne
+  // manipule plus la phrase de sécurité ni la clé de service Supabase.
+  const rotation = await lire("../app/api/admin/sites/credential/route.ts");
+  assert.match(rotation, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/sites\/credential" \}\)/);
+  assert.doesNotMatch(rotation, /exigerReauthentification|journaliserAction|getAdminClient|@supabase/);
 
   const code = await lire("../app/api/admin/sites/[siteId]/code/route.ts");
   assert.equal((code.match(/await exigerCodePersonnel\(request, authorization\.email\)/g) ?? []).length, 2);

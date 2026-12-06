@@ -378,8 +378,8 @@ test("la fiche site ouvre un editeur de code dans une section dediee", () => {
   assert.match(ficheSite, /<EditeurCode/);
   assert.match(ficheSite, /canEdit=\{permissions\?\.development_edit === true\}/);
   assert.match(ficheSite, /canMerge=\{permissions\?\.production_deploy === true\}/);
-  assert.match(routeOverview, /development_edit: roleAutorisePermission\(authorization\.role, "development\.edit"\)/);
-  assert.match(routeOverview, /production_deploy: roleAutorisePermission\(authorization\.role, "production\.deploy"\)/);
+  assert.match(routeOverview, /chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/overview`/);
+  assert.doesNotMatch(routeOverview, /getAdminClient|@supabase/);
 });
 
 test("l'editeur reste sur les routes MGS et ne touche jamais la production", () => {
