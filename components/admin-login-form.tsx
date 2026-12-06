@@ -104,8 +104,8 @@ export function AdminLoginForm() {
           </span>
         </div>
         <p className="auth-login-message" role="status">
-          Un lien sécurisé a été envoyé à <strong>{email}</strong>. Ouvrez-le sur cet appareil;
-          vous saisirez ensuite votre code personnel.
+          Un lien sécurisé a été envoyé à <strong>{email}</strong>. Ouvrez-le pour continuer;
+          vous validerez ensuite votre second facteur.
         </p>
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         <Bouton

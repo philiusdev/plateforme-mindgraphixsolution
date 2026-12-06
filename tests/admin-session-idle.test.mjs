@@ -17,12 +17,16 @@ const CLE = "cle-de-test-pour-la-signature-d-activite";
 
 function avecCle(fn) {
   const ancienne = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const dediee = process.env.MGS_ACTIVITE_SECRET;
+  delete process.env.MGS_ACTIVITE_SECRET;
   process.env.SUPABASE_SERVICE_ROLE_KEY = CLE;
   try {
     return fn();
   } finally {
     if (ancienne === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     else process.env.SUPABASE_SERVICE_ROLE_KEY = ancienne;
+    if (dediee === undefined) delete process.env.MGS_ACTIVITE_SECRET;
+    else process.env.MGS_ACTIVITE_SECRET = dediee;
   }
 }
 
@@ -76,13 +80,16 @@ test("toute alteration ferme la session, y compris une prolongation", () => {
 
 test("sans cle de signature, aucune activite n'est reconnue", () => {
   const ancienne = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const dediee = process.env.MGS_ACTIVITE_SECRET;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.MGS_ACTIVITE_SECRET;
   try {
     const valeur = valeurActivite("admin@example.com", Date.now());
     assert.equal(valeur, null);
     assert.equal(activiteRecente("1.abc.def", "admin@example.com", Date.now()), false);
   } finally {
     if (ancienne !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = ancienne;
+    if (dediee !== undefined) process.env.MGS_ACTIVITE_SECRET = dediee;
   }
 });
 
@@ -99,15 +106,24 @@ test("le cookie est lu dans l'en-tete sans dependre de next/headers", () => {
   assert.equal(valeurCookie(casse, NOM_COOKIE_ACTIVITE), null);
 });
 
-test("la garde et l'ecran appliquent la meme echeance", async () => {
+test("la garde et l'ecran interrogent la meme autorite", async () => {
+  // La console ne tient plus sa propre echeance : Better Auth porte la duree
+  // de session, et l'API verifie a chaque appel la signature, la marque TOTP
+  // et le role du registre.
   const garde = await lire("../lib/platform-admin-auth.ts");
-  assert.match(garde, /activiteRecente\(preuveActivite, emailConnecte\)/);
-  assert.match(garde, /fermerSessionInactive\(\)/);
-  assert.match(garde, /rafraichirActivite\(emailConnecte, preuveActivite\)/);
-  assert.match(garde, /Session inactive\. Reconnectez-vous pour continuer\./);
+  assert.match(garde, /verifierSessionAdministrateur/);
+  assert.match(garde, /verifierActiviteAdmin\(request, session\.email\)/);
+
+  const client = await lire("../lib/mgs-api/admin-auth.ts");
+  assert.match(client, /\/v1\/admin\/session/);
+  assert.match(client, /requires_totp/);
+  assert.match(client, /requires_enrollment/);
 
   const page = await lire("../app/page.tsx");
-  assert.match(page, /activiteRecente\(cookieStore\.get\(NOM_COOKIE_ACTIVITE\)/);
+  assert.match(page, /verifierSessionAdministrateur/);
+  assert.match(page, /entetesDepuisCookies/);
+  assert.match(page, /activiteRecente\(activite, resultat\.email\)/);
+  assert.doesNotMatch(page, /@supabase\/|createClient|getAdminClient/);
 });
 
 test("les gardes des demandes partagent les contrôles d'activité et de verrouillage", async () => {
@@ -134,23 +150,17 @@ test("les gardes des demandes partagent les contrôles d'activité et de verroui
   );
 });
 
-test("la connexion pose l'echeance et la deconnexion l'efface", async () => {
+test("la connexion echange le jeton et la deconnexion revoque la session", async () => {
   const session = await lire("../app/api/admin/session/route.ts");
-  assert.match(session, /security_phrase_required: true/);
-  assert.match(session, /security_phrase_configured: codePersonnelConfigure/);
-  assert.doesNotMatch(session, /step_up|demandeStepUp|step_up_confirmed/);
-  assert.match(session, /reponse\.cookies\.set\(NOM_COOKIE_ACTIVITE, "", \{ \.\.\.optionsCookieActivite\(\), maxAge: 0 \}\)/);
-  const dialogue = await lire("../components/admin/reauthentification.tsx");
-  assert.match(dialogue, /x-admin-security-phrase/);
-  assert.doesNotMatch(dialogue, /\/api\/admin\/security-phrase\/verify-login/);
-  const formulaireConnexion = await lire("../components/admin-login-security-form.tsx");
-  assert.match(formulaireConnexion, /\/api\/admin\/security-phrase\/verify-login/);
-  const secondFacteur = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
-  assert.match(secondFacteur, /export async function POST/);
-  assert.match(secondFacteur, /credential_version === 2/);
-  assert.match(secondFacteur, /noter_echec_code_securite_admin/);
-  assert.match(secondFacteur, /reponse\.cookies\.set\(NOM_COOKIE_ACTIVITE, activite, optionsCookieActivite\(\)\)/);
+  assert.match(session, /\/api\/auth\/magic-link\/verify/);
+  assert.match(session, /recopierCookies/);
+  assert.match(session, /requires_totp/);
+  assert.match(session, /requires_enrollment/);
+  assert.match(session, /NOM_COOKIE_ACTIVITE/);
+  assert.match(session, /valeurActivite\(emailAdministrateur/);
 
   const deconnexion = await lire("../app/api/admin/deconnexion/route.ts");
-  assert.match(deconnexion, /reponse\.cookies\.set\(NOM_COOKIE_ACTIVITE, "", \{ \.\.\.optionsCookieActivite\(\), maxAge: 0 \}\)/);
+  assert.match(deconnexion, /\/v1\/admin\/deconnexion/);
+  assert.match(deconnexion, /recopierCookies/);
+  assert.match(deconnexion, /Clear-Site-Data/);
 });

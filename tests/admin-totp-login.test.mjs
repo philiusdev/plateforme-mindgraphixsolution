@@ -166,16 +166,16 @@ test("verify-login exige le second facteur avant toute activation", async () => 
   assert.match(route, /finaliserAvecTotp\(admin, email, corps\.data\.totp_code, corps\.data\.recovery_code\)/);
 });
 
-test("la route session accepte totp_code et n'active jamais sans lui", async () => {
+test("la route session echange le lien magique et ne verifie jamais un code TOTP", async () => {
   const route = await lire("../app/api/admin/session/route.ts");
-  assert.match(route, /totp_code/);
-  assert.match(route, /verifierTotpConnexion/);
-  assert.match(route, /requires_totp: true/);
-  assert.match(route, /pending_totp: adresseConnectee/);
-  assert.match(route, /totp_verification_login_succes/);
-  assert.match(route, /totp_verification_login_echec/);
-  // Cette route n'ouvre jamais la session : le cookie d'activite en sort efface.
-  assert.doesNotMatch(route, /NOM_COOKIE_ACTIVITE, activite/);
+  assert.match(route, /\/api\/auth\/magic-link\/verify/);
+  assert.match(route, /\/v1\/admin\/session/);
+  assert.match(route, /recopierCookies/);
+  assert.match(route, /requires_totp/);
+  // Le code TOTP n'est jamais soumis a cette route : il part vers
+  // `/api/auth/two-factor/verify-totp`, qui appartient a Better Auth.
+  assert.doesNotMatch(route, /totp_code/);
+  assert.doesNotMatch(route, /verifierTotpConnexion/);
 });
 
 test("le formulaire de connexion demande le code de l'application apres le code personnel", async () => {

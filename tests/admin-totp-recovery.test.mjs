@@ -278,11 +278,19 @@ test("verify-login accepte recovery_code et le consomme une seule fois", async (
   assert.match(route, /recoveryCode\?: string/);
 });
 
-test("la route session controle recovery_code sans jamais le consommer", async () => {
+test("le code de secours est verifie par Better Auth, jamais par la console", async () => {
+  // Le jeton du lien magique est echange par `/api/admin/session` ; le code de
+  // secours part vers l'endpoint natif de Better Auth, relaye par le proxy.
   const route = await lire("../app/api/admin/session/route.ts");
-  assert.match(route, /recovery_code/);
-  assert.match(route, /previsualiserCodeRecuperation/);
+  assert.doesNotMatch(route, /recovery_code|previsualiserCodeRecuperation/);
   assert.doesNotMatch(route, /verifierEtConsommerCodeRecuperation/);
+
+  const proxy = await lire("../app/api/auth/[...chemin]/route.ts");
+  assert.match(proxy, /\/api\/auth\//);
+  assert.match(proxy, /recopierCookies/);
+
+  const totp = await lire("../components/admin-login-totp.tsx");
+  assert.match(totp, /\/api\/auth\/two-factor\/verify-backup-code/);
 });
 
 test("la reinitialisation owner exige la permission owner et le code personnel", async () => {

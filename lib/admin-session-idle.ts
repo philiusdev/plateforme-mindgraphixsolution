@@ -45,7 +45,14 @@ export const DUREE_SESSION_MAX_SECONDES = 12 * 60 * 60;
 const TOLERANCE_HORLOGE_MS = 60 * 1000;
 
 function cleSignature(): string | null {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || null;
+  // Secret dedie a la preuve d'activite. Le repli sur la cle de service
+  // Supabase garde les sessions deja ouvertes valides pendant la bascule ;
+  // il disparaitra avec le dernier appel Supabase de la console.
+  return (
+    process.env.MGS_ACTIVITE_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    null
+  );
 }
 
 function signer(valeur: string, cle: string): string {

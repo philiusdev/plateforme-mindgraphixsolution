@@ -3,136 +3,114 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
-import { AdminLoginSecurityForm } from "@/components/admin-login-security-form";
+import { AdminLoginTotp } from "@/components/admin-login-totp";
 import { ChargementConsole } from "@/components/ui/chargement-console";
 
 /**
  * Point d'arrivee du lien de connexion administrateur.
  *
- * Supabase PKCE renvoie un code dans la query string. Les anciens liens peuvent
- * encore porter leurs jetons dans le fragment : les deux formes sont echangees
- * sur le serveur via `/api/admin/session`, qui pose les cookies de session.
+ * `mgs-vps` envoie un lien vers cette page avec un jeton a usage unique dans
+ * la query string. Le jeton est retire de l'adresse avant tout appel reseau,
+ * puis echange cote serveur par `/api/admin/session` : c'est la console qui
+ * parle a l'API, pas le navigateur. La session et le challenge TOTP restent
+ * donc des cookies de premiere partie, sur l'origine de la console.
  *
- * Les messages de Supabase sont traduits en identifiants courts : rien de ce que
- * renvoie le fournisseur n'est affiche tel quel.
+ * Trois issues : session ouverte (retour au tableau de bord), challenge TOTP,
+ * ou enrolement du premier second facteur.
  */
+
+type Etape = "echange" | "challenge" | "enrolement" | "erreur";
+
+type Administrateur = { email?: unknown; role?: unknown } | null;
+
+type CorpsSession = {
+  ok?: unknown;
+  administrateur?: Administrateur;
+  requires_totp?: unknown;
+  requires_enrollment?: unknown;
+  error?: unknown;
+};
+
+function messageErreur(corps: CorpsSession | null, fallback: string): string {
+  if (corps && typeof corps === "object") {
+    if (typeof corps.error === "string" && corps.error.trim()) return corps.error;
+    if (corps.error && typeof corps.error === "object") {
+      const message = (corps.error as { message?: unknown }).message;
+      if (typeof message === "string" && message.trim()) return message;
+    }
+  }
+  return fallback;
+}
+
 export default function Page() {
+  const [etape, setEtape] = useState<Etape>("echange");
   const [message, setMessage] = useState("Ouverture de l’espace administrateur…");
-  const [erreur, setErreur] = useState(false);
-  const [phraseRequise, setPhraseRequise] = useState(false);
-  const [codePersonnelAConfigurer, setCodePersonnelAConfigurer] = useState(false);
+  const [administrateur, setAdministrateur] = useState<Administrateur>(null);
   const parti = useRef(false);
 
   useEffect(() => {
-    // En developpement React rejoue les effets. Le lien est a usage unique : sans
-    // ce verrou, la seconde execution poserait la session puis echouerait, et
-    // l'utilisateur resterait bloque sur cette page.
+    // En developpement React rejoue les effets. Le jeton est a usage unique :
+    // sans ce verrou, la seconde execution echouerait et l'utilisateur
+    // resterait bloque sur cette page.
     if (parti.current) return;
     parti.current = true;
 
     const query = new URLSearchParams(window.location.search);
-    const code = query.get("code");
-    const tokenHash = query.get("token_hash");
-    const tokenType = query.get("type");
-    const queryError = query.get("error_code") ?? query.get("error_description") ?? query.get("error");
-    if (queryError) {
-      nettoyerAdresse();
-      window.location.replace(`/connexion?erreur=${traduire(queryError)}`);
-      return;
-    }
+    const token = query.get("token");
+    const erreur = query.get("error") ?? query.get("error_description");
 
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    // Le jeton quitte la barre d'adresse avant tout appel reseau : il ne doit
+    // ni rester dans l'historique ni partir dans un en-tete Referer.
+    window.history.replaceState(null, "", window.location.pathname);
 
-    const erreur = hash.get("error_code") ?? hash.get("error_description") ?? hash.get("error");
     if (erreur) {
-      effacerLeFragment();
       window.location.replace(`/connexion?erreur=${traduire(erreur)}`);
       return;
     }
 
-    if (code || (tokenHash && tokenType === "magiclink")) {
-      nettoyerAdresse();
-      fetch("/api/admin/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(code ? { code } : { token_hash: tokenHash, type: tokenType }),
-      })
-        .then(async (reponse) => {
-          const corps = await reponse.json().catch(() => null) as
-            | { error?: unknown; security_phrase_required?: boolean; security_phrase_configured?: boolean }
-            | null;
-          if (!reponse.ok) {
-            throw new Error(
-              typeof corps?.error === "string" && corps.error.trim()
-                ? corps.error
-                : "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
-            );
-          }
-          if (corps?.security_phrase_required === true) {
-            setCodePersonnelAConfigurer(corps.security_phrase_configured !== true);
-            setPhraseRequise(true);
-            return;
-          }
-          window.location.replace("/");
-        })
-        .catch((cause: unknown) => {
-          setErreur(true);
-          setMessage(
-            cause instanceof Error && cause.message
-              ? cause.message
-              : "La connexion n’a pas pu être vérifiée. Vérifiez votre connexion puis demandez un nouveau lien.",
-          );
-        });
-      return;
-    }
-
-    const accessToken = hash.get("access_token");
-    const refreshToken = hash.get("refresh_token");
-
-    // Fragment vide : lien deja utilise. Le jeton est a usage unique et ne
-    // revient pas. Meme traitement qu'une erreur.
-    if (!accessToken || !refreshToken) {
-      effacerLeFragment();
+    if (!token) {
       window.location.replace("/connexion?erreur=lien-expire");
       return;
     }
 
-    // Les jetons quittent la barre d'adresse avant tout le reste : s'ils sont
-    // copies ou captures a cet instant, ils ne le sont plus.
-    effacerLeFragment();
-
     fetch("/api/admin/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ access_token: accessToken, refresh_token: refreshToken }),
+      body: JSON.stringify({ token }),
     })
       .then(async (reponse) => {
-        const corps = await reponse.json().catch(() => null) as
-          | { error?: unknown; security_phrase_required?: boolean; security_phrase_configured?: boolean }
-          | null;
+        const corps = (await reponse.json().catch(() => null)) as CorpsSession | null;
         if (!reponse.ok) {
           throw new Error(
-            typeof corps?.error === "string"
-              ? corps.error
-              : "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
+            messageErreur(corps, "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau."),
           );
         }
-        if (corps?.security_phrase_required === true) {
-          setCodePersonnelAConfigurer(corps.security_phrase_configured !== true);
-          setPhraseRequise(true);
+        if (corps?.ok !== true) {
+          throw new Error("La session d’administration n’a pas pu être vérifiée.");
+        }
+
+        setAdministrateur(corps.administrateur ?? null);
+        if (corps.requires_enrollment === true) {
+          setEtape("enrolement");
           return;
         }
-        // Le fragment portait des jetons de session : ils ne doivent pas rester
-        // dans l'historique ni revenir au bouton « précédent ».
+        if (corps.requires_totp === true) {
+          setEtape("challenge");
+          return;
+        }
         window.location.replace("/");
       })
-      .catch(() => {
-        setErreur(true);
-        setMessage("Ce lien n’a pas pu être utilisé. Demande-en un nouveau.");
+      .catch((cause: unknown) => {
+        setEtape("erreur");
+        setMessage(
+          cause instanceof Error && cause.message
+            ? cause.message
+            : "La connexion n’a pas pu être vérifiée. Vérifiez votre connexion puis demandez un nouveau lien.",
+        );
       });
   }, []);
 
-  if (phraseRequise) {
+  if (etape === "challenge" || etape === "enrolement") {
     return (
       <main className="auth-shell auth-shell--security" id="contenu">
         <div className="auth-cadre">
@@ -141,10 +119,10 @@ export default function Page() {
             <span>MindGraphixSolution</span>
           </p>
           <section className="auth-card">
-            <h1>Vérification finale</h1>
-            <AdminLoginSecurityForm
-              setupRequired={codePersonnelAConfigurer}
-              modeConnexion
+            <h1>{etape === "enrolement" ? "Activez le second facteur" : "Vérification finale"}</h1>
+            <AdminLoginTotp
+              mode={etape === "challenge" ? "challenge" : "enrollment"}
+              administrateur={administrateur}
               onSuccess={() => window.location.replace("/")}
             />
           </section>
@@ -162,7 +140,7 @@ export default function Page() {
           <span>MindGraphixSolution</span>
         </p>
         <section className="auth-card">
-          {erreur ? (
+          {etape === "erreur" ? (
             <>
               <h1>Connexion impossible</h1>
               <p className="notice error" role="alert">{message}</p>
@@ -186,17 +164,7 @@ export default function Page() {
   );
 }
 
-/** Retire code PKCE et jetons de l'adresse avant tout appel réseau. */
-function nettoyerAdresse() {
-  window.history.replaceState(null, "", window.location.pathname);
-}
-
-/** Retire le fragment historique sans recharger la page. */
-function effacerLeFragment() {
-  nettoyerAdresse();
-}
-
-/** Codes de GoTrue vers identifiants courts, repris par la page de connexion. */
+/** Codes renvoyes par Better Auth vers les identifiants courts de `/connexion`. */
 function traduire(source: string): string {
   const texte = source.toLowerCase();
   if (texte.includes("expired")) return "lien-expire";

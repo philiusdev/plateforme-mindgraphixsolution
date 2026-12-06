@@ -20,6 +20,7 @@ import {
 } from "@/lib/niveaux-administration";
 import { creerClientServeur } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase-admin";
+import { verifierSessionAdministrateur } from "@/lib/mgs-api/admin-auth";
 import {
   estPermissionAdministration,
   roleAutorisePermission,
@@ -393,76 +394,54 @@ export async function requirePlatformAdmin(
   const origine = verifierOrigineMutation(request);
   if (!origine.autorise) return { response: reponseOrigineRefusee(origine.motif) };
 
-  if (!configuration()) {
-    return {
-      response: NextResponse.json({ error: "L’accès administrateur n’est pas configuré." }, { status: 503 }),
-    };
-  }
+  // L'authentification de la console est faite par `mgs-vps` (Better Auth +
+  // TOTP). L'API verifie la signature de la session, la marque du second
+  // facteur et le role du registre ; la console ne duplique aucune de ces
+  // regles.
+  const entetes = new Headers();
+  const cookie = request.headers.get("cookie");
+  if (cookie) entetes.set("cookie", cookie);
+  const authorization = request.headers.get("authorization");
+  if (authorization) entetes.set("authorization", authorization);
 
-  let session: { supabase: SupabaseClient; email: string | null };
-  try {
-    session = await sessionDeLaRequete(request);
-  } catch (erreur) {
-    console.error("[mgs-admin] Session illisible.", { code: codeErreurJournal(erreur) });
-    return {
-      response: NextResponse.json({ error: "Accès temporairement indisponible." }, { status: 503 }),
-    };
-  }
-
-  if (!session.email) {
-    return {
-      response: NextResponse.json({ error: "Connexion requise." }, { status: 401 }),
-    };
-  }
-
-  const emailConnecte = session.email.trim().toLowerCase();
-  const reponseActivite = await verifierActiviteAdmin(request, emailConnecte);
-  if (reponseActivite) return { response: reponseActivite };
-
-  let role: NiveauAdministration | null;
-  try {
-    role = await roleAdministrationPlateforme(session.supabase, session.email);
-  } catch (erreur) {
-    console.error("[mgs-admin] Lecture du registre impossible.", { code: codeErreurJournal(erreur) });
-    return {
-      response: NextResponse.json({ error: "Accès temporairement indisponible." }, { status: 503 }),
-    };
-  }
-
-  // Session valide, pas d'inscription : 403 et jamais 401. Un 401 dirait a
-  // l'appelant « reconnecte-toi », alors que la session est la bonne — il
-  // tournerait en boucle sur une connexion qui ne lui ouvrira rien.
-  if (!role) {
-    return {
-      response: NextResponse.json({ error: "Ce compte n’est pas administrateur de la plateforme." }, { status: 403 }),
-    };
-  }
-
-  // Un niveau inconnu doit fermer la porte, pas l'ouvrir : il se lit comme la
-  // demande la plus forte, donc la requete est refusee. Une valeur aberrante
-  // venue d'une route ne peut pas suffire a laisser passer un `lecture`.
-  const roleDemande = estNiveauAdministration(niveau) ? niveau : "owner";
-  if (!roleAutoriseNiveau(role, roleDemande)) {
+  const session = await verifierSessionAdministrateur(entetes);
+  if (!session.ok) {
     return {
       response: NextResponse.json(
-        { error: `Droits insuffisants : cette action exige le rôle « ${roleDemande} », le compte est « ${role} ».` },
+        { error: session.message, code: session.code },
+        { status: session.status, headers: { "Cache-Control": "no-store, private" } },
+      ),
+    };
+  }
+
+  // La session Better Auth peut vivre 30 jours ; la console garde sa propre
+  // fenetre d'inactivite d'une heure et sa limite absolue de 12 heures. La
+  // preuve est signee et liee a l'adresse, donc un cookie vole ne la prolonge
+  // pas.
+  const reponseActivite = await verifierActiviteAdmin(request, session.email);
+  if (reponseActivite) return { response: reponseActivite };
+
+  const roleDemande = estNiveauAdministration(niveau) ? niveau : "owner";
+  if (!roleAutoriseNiveau(session.role, roleDemande)) {
+    return {
+      response: NextResponse.json(
+        {
+          error: `Droits insuffisants : cette action exige le rôle « ${roleDemande} », le compte est « ${session.role} ».`,
+        },
         { status: 403 },
       ),
     };
   }
 
-  const reponseVerrouillage = await verifierVerrouillageAdmin(emailConnecte);
-  if (reponseVerrouillage) return { response: reponseVerrouillage };
-
-  // Limite moderee sur toute la console : les routes de connexion et de code
-  // personnel portent la leur, plus stricte ; celle-ci absorbe les rafales
-  // sur les ecrans et couvre toute route admin ajoutee demain sans avoir a
-  // s'en souvenir. Le refus intervient apres les verifications d'acces : il
-  // ne concerne que des requetes qui seraient autrement admises.
-  const reponseDebit = verifierLimiteAdmin(PROFIL_MODEREE, "admin-console", request, emailConnecte);
+  const reponseDebit = verifierLimiteAdmin(
+    PROFIL_MODEREE,
+    "admin-console",
+    request,
+    session.email,
+  );
   if (reponseDebit) return { response: reponseDebit };
 
-  return { email: session.email.trim().toLowerCase(), role };
+  return { email: session.email, role: session.role };
 }
 
 /**

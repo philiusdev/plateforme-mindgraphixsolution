@@ -30,23 +30,22 @@ test("la limitation de connexion est atomique et reservee au service", async () 
   assert.doesNotMatch(migration, /^\s*ip\s+(text|varchar)/m);
 });
 
-test("les routes de connexion comptent avant de parler au prestataire", async () => {
+test("les routes de connexion relaient la limitation a l'API", async () => {
+  // La console ne compte plus les tentatives elle-meme : `mgs-vps` applique
+  // une limite par IP sur `/v1/admin/connexion` (5 par minute) et Better Auth
+  // limite ses propres endpoints. La console ne parle jamais au prestataire
+  // email et n'ouvre aucune session avant l'echange cote serveur.
   const connexion = await lire("../app/api/admin/connexion/route.ts");
-  assert.match(connexion, /consommerLimiteConnexion\("connexion", request, parsed\.data\.email\)/);
-  assert.match(connexion, /reponseLimiteConnexion\(\)/);
-  assert.match(connexion, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
-  // Un envoi reussi n'est pas une authentification : il ne doit pas remettre
-  // le compteur a zero, sinon l'attaquant le remet lui-meme a chaque envoi.
-  assert.doesNotMatch(connexion, /reinitialiserLimiteConnexion/);
+  assert.match(connexion, /\/v1\/admin\/connexion/);
+  assert.match(connexion, /entetesRelayes/);
+  assert.doesNotMatch(connexion, /@supabase\/|createClient/);
+  assert.doesNotMatch(connexion, /resend|sendgrid|smtp/i);
 
   const session = await lire("../app/api/admin/session/route.ts");
-  assert.match(session, /consommerLimiteConnexion\("session", request/);
-  assert.match(session, /reponseLimiteConnexion\(\)/);
-  assert.match(session, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
-  assert.match(session, /reinitialiserLimiteConnexion\("session", adresseConnectee\)/);
-  // Le refus ne doit pas differer selon que l'adresse figure ou non au registre :
-  // le controle du registre a lieu apres la verification du code, jamais avant.
-  assert.doesNotMatch(session, /Vérification du registre avant OTP impossible/);
+  assert.match(session, /\/api\/auth\/magic-link\/verify/);
+  assert.match(session, /\/v1\/admin\/session/);
+  assert.match(session, /recopierCookies/);
+  assert.doesNotMatch(session, /consommerLimiteConnexion/);
 
   const phrase = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
   assert.match(phrase, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
