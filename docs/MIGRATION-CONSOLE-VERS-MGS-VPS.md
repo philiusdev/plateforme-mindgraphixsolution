@@ -74,3 +74,65 @@ Les **P0** listés par la roadmap (`docs/vps-only-roadmap.md`, section
   `api.mindgraphixsolution.com` ne résout pas.
 - La bascule suppose un import de données (Phase 1) qui n'a pas eu lieu : la
   roadmap exige des comptages avant/après par table critique, et un dump réel.
+
+## Mise à jour du 6 décembre 2026 — authentification basculée
+
+Le parcours d'authentification de la console ne dépend plus de Supabase. Les
+changements sont sur la branche `migration/console-better-auth`, commit
+`8a98a74` ; `master` n'est pas modifié et la console publique n'est pas
+redéployée.
+
+| Élément | Avant | Après |
+| --- | --- | --- |
+| Demande de connexion | Edge Function Supabase `auth-email-start` | `POST /v1/admin/connexion` sur `mgs-vps` |
+| Lien reçu | redirection Supabase | `https://…/connexion/termine?token=…` |
+| Échange du jeton | `supabase.auth.verifyOtp` | `GET /api/auth/magic-link/verify`, côté serveur |
+| Second facteur | phrase de sécurité + TOTP maison | Better Auth TOTP + codes de secours |
+| Session | cookies Supabase | cookies Better Auth recopiés same-origin |
+| Garde des routes | Supabase + tables `admin_*` | `POST /v1/admin/session` (signature, marque TOTP, rôle) |
+| Déconnexion | `supabase.auth.signOut` | `POST /v1/admin/deconnexion` |
+| Journal | RPC `journaliser_action` | écrit par `mgs-vps` (`administrateur_connecte` / `administrateur_deconnecte`) |
+
+La console relaie `/api/auth/*` vers l'API : le navigateur ne parle jamais au
+sous-domaine de l'API, donc pas de cookie tiers. `MGS_API_URL` et
+`MGS_ACTIVITE_SECRET` sont documentés dans `.env.example` ; le repli sur
+`SUPABASE_SERVICE_ROLE_KEY` pour la preuve d'activité reste temporaire.
+
+### Vérifications locales
+
+```text
+npx tsc --noEmit                                  OK
+npm run lint                                      OK
+npm run build                                     OK (route /api/auth/[...chemin])
+npm run test:admin                                761 / 761
+node --test tests/*.test.mjs                      1009 / 1009 (1 ignoré)
+```
+
+Test de la route de session contre une API simulée, via `next start` :
+
+```text
+POST /api/admin/session  (jeton valide)           200 + cookies de session
+POST /api/admin/session  (jeton invalide)         401
+POST /api/admin/session  (origine étrangère)      403
+POST /api/admin/deconnexion                       200 + Clear-Site-Data
+```
+
+### Vérifications en production
+
+L'API `mgs-vps` déployée (commit `7be01b8`) a exécuté le parcours complet avec
+un administrateur temporaire : enrôlement TOTP `200`, vérification `200`,
+`/v1/admin/session` `200` avec identité, journal `administrateur_connecte`,
+déconnexion `200`, journal `administrateur_deconnecte`, zéro session restante,
+zéro ligne temporaire après nettoyage. Détail dans
+`mgs-vps/docs/deploiement-connexion-console-2026-12-06.md`.
+
+### Ce qui reste avant de déployer la console
+
+1. Un fournisseur e-mail réel (`RESEND_API_KEY` ou `SMTP_*`) dans
+   `/srv/mgs/infra/.env`.
+2. `MGS_API_URL` et `MGS_ACTIVITE_SECRET` dans l'environnement Vercel.
+3. Un accompagnement TOTP pour chaque administrateur réel : sans enrôlement,
+   les routes admin répondent `403 DOUBLE_AUTHENTIFICATION_REQUISE`.
+4. Le portage des ~40 routes `app/api/admin/*` encore adossées à Supabase
+   (commencer par `sites`, `tenants`, `jobs`).
+5. Le domaine définitif si l'on renonce au proxy same-origin.
