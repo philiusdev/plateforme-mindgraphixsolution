@@ -13,10 +13,10 @@ const composant = readFileSync(
 
 test("la réservation d’une prestation recherche les espaces sur toute la base par pages", () => {
   assert.match(route, /requirePlatformPermission\(request, "agency\.view"\)/);
-  assert.match(route, /\.or\(`name\.ilike\.\$\{motif\},slug\.ilike\.\$\{motif\}`\)/);
-  assert.match(route, /\.range\(debut, debut \+ TAILLE_PAGE - 1\)/);
-  assert.match(route, /pages = Math\.max\(1, Math\.ceil\(total \/ TAILLE_PAGE\)\)/);
-  assert.match(route, /"Cache-Control": "no-store, private"/);
+  // La recherche et la pagination sont faites par `mgs-vps` sur `tenants`.
+  assert.match(route, /chemin: "\/v1\/admin\/agency\/espaces"/);
+  assert.match(route, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(route, /ilike|\.range\(|TAILLE_PAGE|getAdminClient/);
 });
 
 test("une prestation hors page affiche son espace sauvegardé et peut être modifiée par recherche", () => {

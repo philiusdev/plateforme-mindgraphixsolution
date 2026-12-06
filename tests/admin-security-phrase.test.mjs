@@ -84,19 +84,20 @@ test("la modification envoie l’ancien code en en-tête x-admin-security-phrase
   assert.match(tableau, /"Votre code de sécurité a été modifié\."/);
 });
 
-test("la route PATCH exige et vérifie réellement l’ancien code côté serveur avant de l’écraser", async () => {
+test("la route PATCH exige l’ancien code et le fait vérifier par mgs-vps", async () => {
   const route = await lire("../app/api/admin/security-phrase/route.ts");
   assert.match(route, /export async function PATCH/);
-  assert.match(route, /export async function PATCH[\s\S]*?await exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(route, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/security-phrase" \}\)/);
+  assert.doesNotMatch(route, /getAdminClient|supabase-admin|admin_security_phrases/);
 
-  // La garde partagée lit l'en-tête x-admin-security-phrase, le décode en
-  // base64url et compare le code à l'empreinte salée stockée.
+  // La garde partagée relaie l'en-tête x-admin-security-phrase et le cookie
+  // à l'API : c'est elle qui décode, compare l'empreinte scrypt et pose le
+  // verrou après trois échecs.
   const garde = await lire("../lib/admin-step-up-http.ts");
-  assert.match(garde, /request\.headers\.get\("x-admin-security-phrase"\)/);
-  assert.match(garde, /Buffer\.from\(phraseEncodee, "base64url"\)/);
-  assert.match(garde, /verifierPhraseSecurite\(phrase, code\.salt, code\.phrase_hash\)/);
-  assert.match(garde, /CODE_PHRASE_SECURITE_INCORRECTE/);
-  assert.match(garde, /status: 403/);
+  assert.match(garde, /\/v1\/admin\/security-phrase\/verifier/);
+  assert.match(garde, /entetesRelayes\(request\.headers\)/);
+  assert.doesNotMatch(garde, /getAdminClient|supabase-admin|verifierPhraseSecurite/);
+  assert.match(garde, /code = typeof objet\?\.code === "string" \? objet\.code : undefined/);
 
   // Le tableau de bord distingue « ancien code incorrect » des autres erreurs.
   const tableau = await lire("../components/admin-dashboard.tsx");

@@ -4,18 +4,17 @@ import test from "node:test";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-test("les gardes critiques vérifient le code personnel côté serveur", async () => {
+test("les gardes critiques délèguent la vérification du code à mgs-vps", async () => {
   const route = await lire("../lib/admin-step-up-http.ts");
-  assert.match(route, /status: 428/);
+  assert.match(route, /status: reponse\.status/);
   assert.match(route, /"cache-control": "no-store, private"/);
-  assert.match(route, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
-  assert.match(route, /CODE_PHRASE_SECURITE_REQUISE/);
-  assert.match(route, /noter_echec_code_securite_admin/);
-  assert.match(route, /ADMIN_PROPRIETAIRE_EMAIL/);
+  assert.match(route, /\/v1\/admin\/security-phrase\/verifier/);
+  assert.match(route, /entetesRelayes\(request\.headers\)/);
   assert.match(route, /export function exigerReauthentification/);
-  assert.match(route, /return exigerCodeSecurite\(request, email\)/);
-  assert.doesNotMatch(route, /admin_authenticators|TOTP/);
-  assert.match(route, /compte_administrateur_verrouille/);
+  assert.match(route, /return exigerCodePersonnel\(request, email\)/);
+  assert.doesNotMatch(route, /admin_authenticators|TOTP|getAdminClient|supabase|noter_echec/);
+  // Les codes de refus viennent de l'API et sont recopiés tels quels.
+  assert.match(route, /code = typeof objet\?\.code === "string" \? objet\.code : undefined/);
 });
 
 test("le navigateur reconnait le code, demande confirmation puis rejoue la requete", async () => {
@@ -95,25 +94,18 @@ test("le dialogue du code personnel reste sobre et sans matrice animée", async 
 test("l’inscription est unique et la récupération exige un autre administrateur", async () => {
   const route = await lire("../app/api/admin/security-phrase/route.ts");
   assert.match(route, /export async function GET/);
-  assert.match(route, /eq\("credential_version", 2\)/);
   assert.match(route, /export async function POST/);
-  assert.match(route, /\.from\("admin_security_phrases"\)\.insert\(valeursCode\)/);
-  assert.match(route, /error\?\.code === "23505"/);
-  assert.match(route, /phrase_hash: empreinte\.hash/);
-  assert.match(route, /credential_version: 2/);
   assert.match(route, /export async function PATCH/);
-  assert.match(route, /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(route, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/security-phrase" \}\)/);
   assert.doesNotMatch(route, /export async function PUT/);
-  assert.doesNotMatch(route, /detail: \{[^}]*phrase_hash/);
+  assert.doesNotMatch(route, /admin_security_phrases|getAdminClient|phrase_hash/);
 
+  // L'unicite (409), le remplacement verifie et le deverrouillage sont dans
+  // mgs-vps ; la console ne relaie plus aucune empreinte.
   const reset = await lire("../app/api/admin/security-phrase/reset/route.ts");
   assert.match(reset, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
-  assert.match(reset, /exigerCodePersonnel\(request, autorisation\.email\)/);
-  assert.match(reset, /corps\.data\.email === autorisation\.email/);
-  assert.match(reset, /phrase_hash: empreinte\.hash/);
-  assert.match(reset, /deverrouiller_compte_admin/);
-  assert.match(reset, /phrase_securite_reinitialisee_par_administrateur/);
-  assert.doesNotMatch(reset, /phrase_hash[\s\S]{0,80}(?:console|journaliserAction)/);
+  assert.match(reset, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/security-phrase\/reset" \}\)/);
+  assert.doesNotMatch(reset, /corps\.data\.email|phrase_hash|deverrouiller_compte_admin|getAdminClient/);
 
   const tableauDeBord = await lire("../components/admin-dashboard.tsx");
   assert.match(tableauDeBord, /<DialoguePhraseSecurite ownerAccount=\{dashboard\.admin_compte_proprietaire\}/);
@@ -148,7 +140,7 @@ test("le code personnel remplace TOTP pour les actions sensibles", async () => {
   const code = await lire("../lib/admin-security-phrase.ts");
   assert.match(code, /ADMIN_PROPRIETAIRE_EMAIL = "philippefaizsanon@gmail\.com"/);
   const route = await lire("../app/api/admin/security-phrase/route.ts");
-  assert.match(route, /masterAvailable: codeMaitreDisponible/);
+  assert.match(route, /chemin: "\/v1\/admin\/security-phrase"/);
   const menu = await lire("../components/admin/menu-compte.tsx");
   assert.match(menu, /Votre code personnel confirme les actions sensibles/);
   assert.match(menu, /Code personnel à configurer pour les actions sensibles/);
@@ -267,15 +259,23 @@ test("les decisions d'argent passent toutes par la confirmation recente", async 
   assert.match(tableauDeBord, /proxyAdmin/);
   assert.doesNotMatch(tableauDeBord, /exigerReauthentification|diagnostiquerActionDestructrice|exigerCodePersonnel/);
 
-  const attendus = new Map([
-    ["../app/api/admin/agency/formules/route.ts", /await exigerReauthentification\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/contrats/[id]/facture/route.ts", /await exigerReauthentification\(request, agent\.email\)/],
-    ["../app/api/admin/agency/factures/[id]/route.ts", /await exigerReauthentification\(request, agent\.email\)/],
-  ]);
+  // La creation/modification des formules vit encore dans la console : la
+  // garde locale delegue maintenant la verification du code a mgs-vps.
+  const formules = await lire("../app/api/admin/agency/formules/route.ts");
+  assert.match(formules, /await exigerReauthentification\(request, autorisation\.email\)/);
 
-  for (const [chemin, motif] of attendus) {
+  // L'emission et l'encaissement sont relayes : mgs-vps applique la
+  // permission, la session fraiche puis `exigerCodePersonnel` dans la meme
+  // requete, avant toute ecriture.
+  const relayees = new Map([
+    ["../app/api/admin/agency/contrats/[id]/facture/route.ts", /\/v1\/admin\/agency\/contrats\/\$\{encodeURIComponent\(id\)\}\/facture/],
+    ["../app/api/admin/agency/factures/[id]/route.ts", /\/v1\/admin\/agency\/factures\/\$\{encodeURIComponent\(id\)\}/],
+  ]);
+  for (const [chemin, motif] of relayees) {
     const code = await lire(chemin);
+    assert.match(code, /proxyAdmin/, chemin);
     assert.match(code, motif, chemin);
+    assert.doesNotMatch(code, /exigerReauthentification|getAdminClient|journaliserAction/, chemin);
   }
 });
 
@@ -305,14 +305,15 @@ test("les ecrans d'argent utilisent le rejeu", async () => {
 
 test("les devis et les actions de demande qui engagent un montant sont couverts", async () => {
   const devis = await lire("../app/api/admin/agency/devis/route.ts");
-  assert.match(devis, /await exigerReauthentification\(request, agent\.email\)/);
+  assert.match(devis, /proxyAdmin/);
+  assert.doesNotMatch(devis, /exigerReauthentification|getAdminClient|journaliserAction/);
 
   const devisUnitaire = await lire("../app/api/admin/agency/devis/[id]/route.ts");
-  assert.equal(
-    (devisUnitaire.match(/await exigerReauthentification\(request, agent\.email\)/g) ?? []).length,
-    2,
-    "envoyer un devis et enregistrer une decision doivent tous deux confirmer",
-  );
+  assert.match(devisUnitaire, /proxyAdmin/);
+  assert.doesNotMatch(devisUnitaire, /exigerReauthentification|getAdminClient|journaliserAction/);
+  // Envoyer un devis et enregistrer une decision restent des actes d'argent :
+  // `mgs-vps` les garde par le code personnel dans `exigerEcriture`.
+  assert.match(devisUnitaire, /\/v1\/admin\/agency\/devis\/\$\{encodeURIComponent\(id\)\}/);
 
   for (const chemin of [
     "../app/api/admin/agency/requests/route.ts",

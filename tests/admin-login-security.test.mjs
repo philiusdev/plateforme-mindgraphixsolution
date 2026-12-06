@@ -160,16 +160,19 @@ test("les comptes administrateurs ordinaires sont verrouillés après trois code
   assert.match(verificationLogin, /if \([\s\S]*?etatApresEchec\.failed_attempts >= 3[\s\S]*?423[\s\S]*?COMPTE_ADMIN_VERROUILLE/);
   assert.match(verificationLogin, /action: "compte_administrateur_verrouille"/);
 
+  // La console ne tient plus le compteur : elle envoie le code et la session
+  // a mgs-vps, qui applique les trois echecs et le verrou.
   const confirmationSensible = await lire("../lib/admin-step-up-http.ts");
-  assert.match(confirmationSensible, /etatApresEchec\.failed_attempts >= 3/);
+  assert.match(confirmationSensible, /\/v1\/admin\/security-phrase\/verifier/);
+  assert.match(confirmationSensible, /entetesRelayes\(request\.headers\)/);
+  assert.doesNotMatch(confirmationSensible, /failed_attempts|locked_at|locked_until|463|423/);
 
   const garde = await lire("../lib/platform-admin-auth.ts");
   assert.match(garde, /select\("locked_at,locked_until"\)/);
   assert.match(garde, /status: 423/);
 
   const reauth = await lire("../lib/admin-step-up-http.ts");
-  assert.match(reauth, /p_ip_hash: empreinteIpRequete\(request\)/);
-  assert.match(reauth, /p_user_agent: request\.headers\.get\("user-agent"\)/);
+  assert.doesNotMatch(reauth, /p_ip_hash|p_user_agent|empreinteIpRequete/);
 });
 
 test("le verrouillage du second facteur est delegue a l'API", async () => {
@@ -201,9 +204,8 @@ test("un autre administrateur autorisé peut remplacer le code et débloquer le 
   assert.match(routeDeblocage, /action: "compte_administrateur_deverrouille"/);
   const routeReset = await lire("../app/api/admin/security-phrase/reset/route.ts");
   assert.match(routeReset, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
-  assert.match(routeReset, /exigerCodePersonnel\(request, autorisation\.email\)/);
-  assert.match(routeReset, /deverrouiller_compte_admin/);
-  assert.match(routeReset, /phrase_securite_reinitialisee_par_administrateur/);
+  assert.match(routeReset, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/security-phrase\/reset" \}\)/);
+  assert.doesNotMatch(routeReset, /deverrouiller_compte_admin|phrase_securite_reinitialisee|getAdminClient/);
 
   const journal = await lire("../components/admin-journal.tsx");
   assert.match(journal, /compte_administrateur_verrouille: "Compte administrateur verrouillé"/);

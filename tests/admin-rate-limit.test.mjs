@@ -50,8 +50,12 @@ test("les routes de connexion relaient la limitation a l'API", async () => {
   const phrase = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
   assert.match(phrase, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
 
+  // La verification du code personnel est faite par mgs-vps : la console ne
+  // tient plus de compteur local pour cette garde, elle relaie la session et
+  // le code. Le verrou de trois echecs est teste dans mgs-vps.
   const stepUp = await lire("../lib/admin-step-up-http.ts");
-  assert.match(stepUp, /limite === "indisponible"[\s\S]*reponseLimiteConnexionIndisponible/);
+  assert.match(stepUp, /\/v1\/admin\/security-phrase\/verifier/);
+  assert.doesNotMatch(stepUp, /consommerLimiteConnexion|reponseLimiteConnexion/);
 });
 
 test("le compteur ne stocke pas les adresses et journalise sans elles", async () => {
