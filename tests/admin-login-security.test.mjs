@@ -100,30 +100,21 @@ test("la console garde un accent or et des jetons neutres accessibles", async ()
 test("l’écran de connexion conserve le formulaire sans animation en arrière-plan", async () => {
   const connexion = await lire("../app/connexion/page.tsx");
   const formulaire = await lire("../components/admin-login-form.tsx");
-  const secondFacteur = await lire("../components/admin-login-security-form.tsx");
   const styles = await lire("../app/cockpit-design.css");
   assert.match(connexion, /className="auth-shell auth-shell--security"/);
   assert.doesNotMatch(connexion, /SecurityMatrix/);
   assert.match(connexion, /<AdminLoginForm\s*\/>/);
   assert.doesNotMatch(formulaire, /modeConnexion/);
   assert.doesNotMatch(formulaire, /afficherMatrice/);
-  assert.doesNotMatch(secondFacteur, /SecurityMatrix|afficherMatrice/);
   assert.match(styles, /main\.auth-shell\.auth-shell--security::after,[\s\S]*?display:\s*none;/);
-  assert.match(secondFacteur, /MGS · CODE CONFIDENTIEL/);
-  assert.match(secondFacteur, /ÉTAPE 2 · CODE PERSONNEL/);
-  assert.match(secondFacteur, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
-  assert.match(secondFacteur, /"Code requis à chaque connexion · 3 erreurs verrouillent l’accès\."/);
-  assert.match(secondFacteur, /const statutTerminal = modeConnexion\s+\?\s+phrase\.length === 8 \? "CODE PRÊT" : "EN ATTENTE"/);
-  assert.match(secondFacteur, /!\s*modeConnexion && \(\s*<p className=\{styles\.instruction\}/);
-  assert.match(secondFacteur, /modeConnexion && \(\s*<p className=\{styles\.terminalAide\}/);
   const callback = await lire("../app/connexion/termine/page.tsx");
   assert.match(callback, /<AdminLoginTotp/);
   assert.doesNotMatch(callback, /<AdminLoginSecurityForm/);
 });
 
-test("les étapes de connexion distinguent le lien magique du terminal confidentiel", async () => {
+test("les étapes de connexion distinguent le lien magique du second facteur", async () => {
   const formulaire = await lire("../components/admin-login-form.tsx");
-  const codePersonnel = await lire("../components/admin-login-security-form.tsx");
+  const secondFacteur = await lire("../components/admin-login-totp.tsx");
   const cockpit = await lire("../app/cockpit-design.css");
 
   assert.match(formulaire, /auth-login-step--email/);
@@ -132,34 +123,17 @@ test("les étapes de connexion distinguent le lien magique du terminal confident
   assert.doesNotMatch(formulaire, /auth-login-code-count|auth-login-code-field|one-time-code/);
   assert.doesNotMatch(formulaire, /variante="matrix"/);
   assert.match(formulaire, /auth-login-restart/);
-  assert.match(codePersonnel, /auth-login-step--security/);
-  assert.match(codePersonnel, /auth-login-terminal/);
-  assert.match(codePersonnel, /ÉTAPE 2 · CODE PERSONNEL/);
-  assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}/);
-  assert.match(codePersonnel, /variante=\{modeConnexion \? "matrix" : "standard"\}\s+legende="Confirmez votre code personnel"/);
+  assert.match(secondFacteur, /auth-login-step--security/);
+  assert.match(secondFacteur, /Code à 6 chiffres/);
+  assert.match(secondFacteur, /code de secours/i);
 
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card::before,[\s\S]*?display: none;/);
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,[\s\S]*?background: transparent;[\s\S]*?box-shadow: none;/);
   assert.match(cockpit, /\.auth-login-step--email-link\s*\{/);
   assert.doesNotMatch(cockpit, /auth-login-code-field|auth-login-code-count|auth-login-step--email-code/);
-  assert.match(cockpit, /auth-login-step--security \.auth-login-terminal/);
 });
 
-test("les comptes administrateurs ordinaires sont verrouillés après trois codes faux", async () => {
-  const migration = await lire(
-    "../supabase/migrations/202611020005_verification_finale_et_verrouillage_admin.sql",
-  );
-  assert.match(migration, /v_echecs >= 3/);
-  assert.match(migration, /event_type[\s\S]*?account_locked/);
-  assert.match(migration, /locked_at = v_verrouille_le/);
-  assert.match(migration, /admin_security_events/);
-  assert.match(migration, /deverrouiller_compte_admin/);
-  assert.match(migration, /v_email = v_acteur/);
-
-  const verificationLogin = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
-  assert.match(verificationLogin, /if \([\s\S]*?etatApresEchec\.failed_attempts >= 3[\s\S]*?423[\s\S]*?COMPTE_ADMIN_VERROUILLE/);
-  assert.match(verificationLogin, /action: "compte_administrateur_verrouille"/);
-
+test("le verrouillage du code personnel est delegue a mgs-vps", async () => {
   // La console ne tient plus le compteur : elle envoie le code et la session
   // a mgs-vps, qui applique les trois echecs et le verrou.
   const confirmationSensible = await lire("../lib/admin-step-up-http.ts");
@@ -186,22 +160,9 @@ test("le verrouillage du second facteur est delegue a l'API", async () => {
   const totp = await lire("../components/admin-login-totp.tsx");
   assert.match(totp, /messageErreur\(corps/);
   assert.doesNotMatch(totp, /failed_attempts|locked_at|locked_until/);
-
-  // La route historique reste en place jusqu'a son retrait, avec son exemption.
-  const migration = await lire(
-    "../supabase/migrations/202611030001_exemption_verrouillage_proprietaire.sql",
-  );
-  assert.match(migration, /v_echecs >= 3 and v_email <> 'philippefaizsanon@gmail\.com'/);
-  const verificationLogin = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
-  assert.match(verificationLogin, /email !== ADMIN_PROPRIETAIRE_EMAIL/);
 });
 
 test("un autre administrateur autorisé peut remplacer le code et débloquer le compte", async () => {
-  const routeDeblocage = await lire("../app/api/admin/security-phrase/unlock/route.ts");
-  assert.match(routeDeblocage, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
-  assert.match(routeDeblocage, /exigerReauthentification\(request, autorisation\.email\)/);
-  assert.match(routeDeblocage, /deverrouiller_compte_admin/);
-  assert.match(routeDeblocage, /action: "compte_administrateur_deverrouille"/);
   const routeReset = await lire("../app/api/admin/security-phrase/reset/route.ts");
   assert.match(routeReset, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
   assert.match(routeReset, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/security-phrase\/reset" \}\)/);
@@ -226,14 +187,6 @@ test("les autres administrateurs reçoivent une alerte et peuvent restaurer le c
   assert.match(registre, /\/api\/admin\/security-phrase\/reset/);
   assert.match(registre, /Réinitialiser et débloquer/);
   assert.match(registre, /failed_attempts/);
-});
-
-test("les connexions ne sont journalisées qu’après le second facteur validé", async () => {
-  const route = await lire("../app/api/admin/security-phrase/verify-login/route.ts");
-  assert.equal((route.match(/await journaliserConnexion\(admin, email, request\)/g) ?? []).length, 2);
-  assert.match(route, /async function journaliserConnexion[\s\S]*?action: "administrateur_connecte"[\s\S]*?ip_hash: empreinteIpRequete\(request\)/);
-  assert.match(route, /await reinitialiserLimiteConnexion\("verification", email\);[\s\S]*?const reponse = reponseSucces\(email\);[\s\S]*?if \(reponse\.ok\) await journaliserConnexion\(admin, email, request\);/);
-  assert.match(route, /if \(!codePersonnelConfigure\)[\s\S]*?return reponse;[\s\S]*?reinitialise !== true[\s\S]*?return reponse;/);
 });
 
 test("la deconnexion revoque la session aupres de l'API", async () => {

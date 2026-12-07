@@ -8,8 +8,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, EtatVide, Pagination, Squelette } from "@/components/ui";
 
 import styles from "./admin-securite.module.css";
-import { AdminSecuriteKeys } from "./admin-securite-keys";
-import { AdminSecuriteTotp } from "./admin-securite-totp";
 import { displayDate, nombre } from "./admin/affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
@@ -230,14 +228,11 @@ export function AdminSecurite({
 
       <PanneauConsole
         titre="Double authentification (2FA)"
-        description="Second facteur TOTP (Google Authenticator, Authy) pour les administrateurs. Facultative tant que TOTP_ADMIN_POLICY=required n’est pas posée sur le serveur ; la connexion n’exige rien pour l’instant. L’activation est enregistrée côté serveur, le secret n’est jamais réaffiché après enrôlement.">
-        <AdminSecuriteTotp />
-      </PanneauConsole>
-
-      <PanneauConsole
-        titre="Clés API des sites"
-        description="Clés produit « mgs_api_… » des sites : état, dernier usage et ancienneté. Rotation manuelle facultative — rien n’expire tout seul. Seul le préfixe public est affiché ; la confirmation se fait deux fois avant toute rotation.">
-        <AdminSecuriteKeys />
+        description="Le second facteur TOTP est géré par Better Auth à la connexion, jamais par une table de la console. L’enrôlement se fait au premier accès : la console affiche une clé à ajouter à votre application, puis demande un code. Le secret et les codes de secours ne sont affichés qu’une fois ; conservez-les, ils sont le seul recours si le téléphone est perdu.">
+        <p className="muted">
+          Aucun secret TOTP n’est lu ni conservé par la console. Les anciennes tables
+          d’authentification de la console ne sont plus utilisées.
+        </p>
       </PanneauConsole>
 
       {donnees ? (

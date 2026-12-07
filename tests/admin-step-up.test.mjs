@@ -33,6 +33,7 @@ test("les actions sensibles utilisent le dialogue de code personnel", async () =
   const styles = await lire("../components/admin/reauthentification.module.css");
 
   assert.match(connexion, /auth-login-step--email-link/);
+  assert.doesNotMatch(connexion, /CodeSegmente|code personnel/);
   assert.match(actions, /ÉTAPE 2 · CODE PERSONNEL/);
   assert.match(actions, /Ce code personnel confirme les actions sensibles/);
   assert.doesNotMatch(actions, /TOTP|authenticator|longueur=\{6\}/);
@@ -43,13 +44,10 @@ test("les actions sensibles utilisent le dialogue de code personnel", async () =
 });
 
 test("le code personnel utilise une saisie masquée de huit caractères", async () => {
-  const connexion = await lire("../components/admin-login-security-form.tsx");
   const actions = await lire("../components/admin/reauthentification.tsx");
   const stylesCases = await lire("../components/admin/code-segmente.module.css");
   const codeSegmente = await lire("../components/admin/code-segmente.tsx");
 
-  assert.match(connexion, /<CodeSegmente/);
-  assert.match(connexion, /label="Saisissez votre code personnel dans les huit cases du terminal"/);
   assert.match(actions, /<CodeSegmente/);
   assert.match(actions, /label="Saisissez votre code personnel dans les huit cases du terminal"/);
   assert.doesNotMatch(actions, /longueur=\{6\}/);
@@ -72,14 +70,12 @@ test("le code personnel utilise une saisie masquée de huit caractères", async 
 
 test("le dialogue du code personnel reste sobre et sans matrice animée", async () => {
   const pageConnexion = await lire("../app/connexion/page.tsx");
-  const connexion = await lire("../components/admin-login-security-form.tsx");
   const dialogue = await lire("../components/admin/reauthentification.tsx");
   const styles = await lire("../components/admin/reauthentification.module.css");
   const stylesConnexion = await lire("../app/cockpit-design.css");
   const stylesCases = await lire("../components/admin/code-segmente.module.css");
 
   assert.doesNotMatch(pageConnexion, /SecurityMatrix/);
-  assert.match(connexion, /auth-login-step-header--security/);
   assert.match(dialogue, /ÉTAPE 2 · CODE PERSONNEL/);
   assert.doesNotMatch(dialogue, /TOTP|authenticator/);
   assert.doesNotMatch(dialogue, /SecurityMatrix|security-matrix/);

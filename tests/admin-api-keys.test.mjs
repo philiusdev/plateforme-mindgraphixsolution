@@ -492,21 +492,6 @@ test("les routes v1 api-keys filtrent par le site authentifie et n'exposent pas 
   assert.doesNotMatch(rotationAdmin, /key_hash/);
 });
 
-test("la route admin de revocation exige confirmer et journalise sans secret", async () => {
-  const revoke = await lire("../app/api/admin/securite/cles-api/[id]/route.ts");
-  assert.match(revoke, /z\.literal\(true\)/);
-  assert.match(revoke, /revoquerCleApi\(admin/);
-  assert.match(revoke, /journaliserAction\(admin/);
-  assert.match(revoke, /"cle_api_revoquee"|"cle_api_deja_revoquee"/);
-  assert.doesNotMatch(revoke, /key_hash/);
-
-  const liste = await lire("../app/api/admin/securite/cles-api/route.ts");
-  assert.doesNotMatch(liste, /key_hash/);
-  assert.doesNotMatch(liste, /journaliserAction/);
-  assert.match(liste, /alerteInactivite/);
-  assert.match(liste, /clesSansUsage30Jours/);
-});
-
 test("la documentation decrit le branchement x-api-key et l'etat de preuve", async () => {
   const doc = await lire("../docs/acces-api-v1.md");
   assert.match(doc, /x-api-key/);

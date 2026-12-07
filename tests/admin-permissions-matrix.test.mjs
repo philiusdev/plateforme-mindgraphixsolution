@@ -18,7 +18,6 @@ const ROUTES_PUBLIQUES = new Set([
   "app/api/admin/connexion/route.ts",
   "app/api/admin/session/route.ts",
   "app/api/admin/deconnexion/route.ts",
-  "app/api/admin/security-phrase/verify-login/route.ts",
 ]);
 
 /** Niveaux acceptes par requirePlatformAdmin. */

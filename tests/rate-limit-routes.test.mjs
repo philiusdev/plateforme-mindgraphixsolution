@@ -4,20 +4,17 @@ import test from "node:test";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-test("la route de verification TOTP porte la limite stricte", async () => {
-  const totp = await lire("../app/api/admin/securite/totp/route.ts");
-  assert.match(totp, /PROFIL_STRICT/);
-  assert.match(totp, /admin-totp-verification/);
-  assert.match(totp, /verifierLimiteAdmin/);
-  // La limite est consultee avant toute comparaison de code.
-  const indexLimite = totp.indexOf("admin-totp-verification");
-  const indexVerification = totp.indexOf("if (!verifierCodeTotp(");
-  assert.ok(indexLimite > -1 && indexVerification > -1 && indexLimite < indexVerification);
-
-  // La route v1 de verification 2FA verifie aussi avant le code.
+test("la route v1 de verification 2FA porte la limite stricte", async () => {
+  // La route historique de la console a ete retiree avec les tables TOTP
+  // legacy ; la verification des codes de la console est desormais celle de
+  // Better Auth. La route v1 reste protegee par le profil strict.
   const v1 = await lire("../app/api/v1/auth/2fa/verify/route.ts");
   assert.match(v1, /PROFIL_STRICT/);
   assert.match(v1, /v1-2fa-verification/);
+  assert.match(v1, /verifierLimiteAdmin/);
+  const indexLimite = v1.indexOf("v1-2fa-verification");
+  const indexVerification = v1.indexOf("verifierEtActiver2FA(");
+  assert.ok(indexLimite > -1 && indexVerification > -1 && indexLimite < indexVerification);
 });
 
 test("la console entiere porte la limite moderee au point d'appel unique", async () => {
@@ -42,12 +39,13 @@ test("une route sensible est refusee apres N tentatives (simulation du limiter)"
   );
   const magasin = creerMagasinLimite();
   const moment = 1_800_000_000_000;
-  // Simule la route TOTP : chaque tentative consomme un jeton, la douzieme est refusee.
+  // Simule la route v1 de verification 2FA : chaque tentative consomme un
+  // jeton, la douzieme est refusee.
   for (let i = 0; i < 10; i += 1) {
-    const decision = consommerLimite(PROFIL_STRICT, "admin-totp-verification", "operateur@exemple.test", "203.0.113.99", moment + i, magasin);
+    const decision = consommerLimite(PROFIL_STRICT, "v1-2fa-verification", "operateur@exemple.test", "203.0.113.99", moment + i, magasin);
     assert.equal(decision.autorisee, true);
   }
-  const onzieme = consommerLimite(PROFIL_STRICT, "admin-totp-verification", "operateur@exemple.test", "203.0.113.99", moment + 11, magasin);
+  const onzieme = consommerLimite(PROFIL_STRICT, "v1-2fa-verification", "operateur@exemple.test", "203.0.113.99", moment + 11, magasin);
   assert.equal(onzieme.autorisee, false);
   assert.ok(onzieme.retryAfterSecondes > 0);
 });
