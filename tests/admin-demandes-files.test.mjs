@@ -189,10 +189,12 @@ test("les demandes ne creent pas de lien d'espaces : le transfert exige un espac
   // L'historique garde la preuve que la base n'acceptait qu'un espace ACTIF.
   assert.match(migrationTransfert, /where id = p_tenant_id and status = 'active'/);
   assert.match(migrationTransfert, /grant execute on function public\.transferer_lead_vers_agence\(uuid, uuid, text\) to service_role/);
-  // Le suivi agence reste borne a la portee de l'agent : un espace pilote par
-  // un autre ne remonte jamais dans sa file.
-  assert.match(routeAgencyRequests, /agent\.portee/);
-  assert.match(routeAgencyRequests, /requete\.in\("tenant_id", agent\.portee\)/);
+  // Le suivi agence reste borne par le service : `mgs-vps` verifie la
+  // permission et la portee avant de lire. La console ne peut plus elargir la
+  // file avec un filtre qu'elle aurait oublie de transmettre.
+  assert.match(routeAgencyRequests, /proxyAdmin\(request, \{/);
+  assert.match(routeAgencyRequests, /chemin: "\/v1\/admin\/agency\/requests"/);
+  assert.doesNotMatch(routeAgencyRequests, /agent\.portee|\.in\("tenant_id"/);
 });
 
 test("les quatre etats sont rendus par les deux files", () => {

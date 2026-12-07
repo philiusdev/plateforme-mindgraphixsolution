@@ -64,77 +64,48 @@ test("les operations d'ecriture exigent le role agency.manage ; la lecture agenc
   assert.match(extraireFonction(historique, "POST"), /requirePlatformPermission\(request, "agency\.manage"\)/);
 });
 
-test("la restauration exige le code personnel ; la publication est un geste courant", async () => {
-  const route = await lire("../app/api/admin/agency/vitrine/route.ts");
-  const historique = await lire("../app/api/admin/agency/vitrine/historique/route.ts");
-
-  // Rupture assumee (objectif 2026-11 « agir sans confirmation, sauf
-  // destructif ») : publier le contenu assaini et fusionne est un geste de
-  // moderation courant — un clic, sans code. Seule la restauration d'une
-  // version (qui ecrase le contenu publie) garde le code.
-  assert.doesNotMatch(extraireFonction(route, "POST"), /exigerCodePersonnel|exigerReauthentification/);
-  assert.match(extraireFonction(historique, "POST"), /exigerCodePersonnel\(request, autorisation\.email\)/);
-  // L'enregistrement du brouillon et l'abandon ne declenchent pas le code :
-  // aucun geste de l'editeur ne le demande plus.
-  assert.doesNotMatch(extraireFonction(route, "PATCH"), /exigerCodePersonnel|exigerReauthentification/);
-  assert.doesNotMatch(extraireFonction(route, "DELETE"), /exigerCodePersonnel|exigerReauthentification/);
-});
-
-test("l'enregistrement du brouillon n'ecrit jamais le contenu publie", async () => {
-  const route = await lire("../app/api/admin/agency/vitrine/route.ts");
-  const patch = extraireFonction(route, "PATCH");
-
-  assert.match(patch, /draft_content: contenu/);
-  assert.doesNotMatch(patch, /\.update\(\{\s*content:/);
-});
-
-test("la publication assainit, journaliise, consigne une version et se verifie publiquement", async () => {
-  const route = await lire("../app/api/admin/agency/vitrine/route.ts");
-  const post = extraireFonction(route, "POST");
-
-  assert.match(post, /assainirContenuVitrine/);
-  assert.match(post, /journaliserAction/);
-  assert.match(post, /contenu_vitrine_modifie/);
-  assert.match(post, /agency_site_content_versions/);
-  assert.match(route, /NOMBRE_VERSIONS_CONSERVEES = 50/);
-  assert.match(post, /\/api\/v1\/site-content/);
-  assert.match(post, /cache: "no-store"/);
-  assert.match(post, /MESSAGE_PROPAGATION_VITRINE/);
-  assert.match(post, /serialiserStable/);
-  // La publication efface le brouillon dans la meme ecriture.
-  assert.match(post, /draft_content: null/);
-  // La verification couvre les deux cas : prouvee ou renvoyee en delai.
-  assert.match(post, /"verifiee"/);
-  assert.match(post, /"non_verifiee"/);
-});
-
-test("la validation de publication renvoie des erreurs de champ lisibles", async () => {
+test("la vitrine est lue et écrite via mgs-vps, jamais dans Supabase", async () => {
   const route = await lire("../app/api/admin/agency/vitrine/route.ts");
 
-  assert.match(route, /detailsErreursZod\(analyse\.error\)/);
-  assert.match(route, /"Le document n’est pas valide\."/);
-  assert.match(route, /schemaEnveloppeVitrine/);
+  const lecture = extraireFonction(route, "GET");
+  assert.match(lecture, /proxyAdmin\(request/);
+  assert.match(lecture, /\/v1\/admin\/agency\/vitrine/);
+  // `?actualiser=1` doit atteindre l'API : c'est elle qui force la source.
+  assert.match(lecture, /search: new URL\(request\.url\)\.search/);
+
+  for (const methode of ["PATCH", "POST", "DELETE"]) {
+    const code = extraireFonction(route, methode);
+    assert.match(code, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/agency\/vitrine" \}\)/, methode);
+    assert.doesNotMatch(code, /getAdminClient|supabase-admin|journaliserAction|assainirContenuVitrine/, methode);
+  }
+
+  // Aucune écriture directe ni version locale ne subsiste dans la console.
+  assert.doesNotMatch(route, /agency_site_content|draft_content|content:|NOMBRE_VERSIONS_CONSERVEES/);
 });
 
-test("la restauration copie dans le brouillon et ne publie jamais directement", async () => {
+test("la restauration exige le code personnel puis relaie à mgs-vps", async () => {
   const historique = await lire("../app/api/admin/agency/vitrine/historique/route.ts");
   const post = extraireFonction(historique, "POST");
 
-  assert.match(post, /draft_content: brouillon/);
-  assert.doesNotMatch(post, /update\(\{\s*content:/);
-  assert.match(post, /fusionnerProfond/);
-  assert.match(post, /ACTION_RESTAURATION_VITRINE/);
-  assert.match(post, /cible: "brouillon"/);
-  // Fallback explicite quand le journal est la seule source.
-  assert.match(historique, /admin_audit_log/);
+  assert.match(post, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(post, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/agency\/vitrine\/historique" \}\)/);
+  assert.doesNotMatch(post, /draft_content|fusionnerProfond|admin_audit_log|getAdminClient/);
+  // La fusion et l'écriture dans le brouillon sont prouvées par
+  // `mgs-vps/tests/admin-agence-vitrine.test.ts` (« restaure une version dans
+  // le brouillon, jamais directement en public »).
 });
 
-test("l'historique borne la conservation aux 50 dernieres versions", async () => {
+test("la publication, le brouillon et la conservation des versions vivent dans mgs-vps", async () => {
   const route = await lire("../app/api/admin/agency/vitrine/route.ts");
 
-  assert.match(route, /\.delete\(\)/);
-  assert.match(route, /limit\(NOMBRE_VERSIONS_CONSERVEES\)/);
-  assert.match(route, /\.not\("id", "in"/);
+  // La console ne peut plus assainir, journaliser, versionner ni publier :
+  // elle relaie le document, et l'API applique ces règles dans sa transaction.
+  assert.doesNotMatch(route, /assainirContenuVitrine|serialiserStable|agency_site_content_versions/);
+  assert.doesNotMatch(route, /MESSAGE_PROPAGATION_VITRINE|contenu_vitrine_modifie/);
+  assert.doesNotMatch(route, /draft_content: null|"verifiee"|"non_verifiee"/);
+
+  // Preuves métier correspondantes : `admin-agence-vitrine.test.ts` couvre le
+  // brouillon séparé, la publication assainie, les versions et l'abandon.
 });
 
 test("le panneau affiche les quatre etats et l'indication de brouillon non publie", async () => {

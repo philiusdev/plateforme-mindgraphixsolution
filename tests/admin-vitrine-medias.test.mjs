@@ -34,7 +34,7 @@ test("seuls les chemins de fichiers vitrine generes par l’envoi sont acceptes"
   }
 });
 
-test("la lecture des medias exige agency.view et borne le nombre de fichiers", async () => {
+test("la lecture des medias exige agency.view et relaie la fenêtre demandée", async () => {
   const route = await readFile(
     new URL("../app/api/admin/agency/vitrine/medias/route.ts", import.meta.url),
     "utf8",
@@ -42,12 +42,11 @@ test("la lecture des medias exige agency.view et borne le nombre de fichiers", a
   const get = route.slice(route.indexOf("export async function GET"), route.indexOf("export async function DELETE"));
 
   assert.match(get, /requirePlatformPermission\(request, "agency\.view"\)/);
-  assert.match(get, /normaliserJoursMedias\(url\.searchParams\.get\("jours"\)\)/);
-  assert.match(get, /MEDIAS_MAX/);
-  assert.match(get, /getPublicUrl\(chemin\)/);
-  // Un dossier absent ne doit pas rendre toute la bibliotheque indisponible.
-  assert.match(get, /continue;/);
-  assert.doesNotMatch(get, /reponseErreur\("La bibliothèque d’images est momentanément indisponible\.", 503\)/);
+  assert.match(get, /proxyAdmin\(request, \{/);
+  assert.match(get, /\/v1\/admin\/agency\/vitrine\/medias/);
+  // `?jours=30` doit atteindre l'API : la borne et la liste y sont calculées.
+  assert.match(get, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(get, /normaliserJoursMedias|MEDIAS_MAX|getPublicUrl|getAdminClient/);
 });
 
 test("la suppression de media est reservee aux administrateurs et protegee par le code", async () => {
@@ -58,8 +57,22 @@ test("la suppression de media est reservee aux administrateurs et protegee par l
   assert.match(route, /export async function GET/);
   assert.match(route, /export async function DELETE/);
   assert.match(route, /requirePlatformPermission\(request, "agency\.manage"\)/);
-  assert.match(route, /await exigerReauthentification\(request, autorisation\.email\)/);
-  assert.match(route, /\.remove\(\[corps\.data\.chemin\]\)/);
-  assert.match(route, /estCheminMediaValide\(corps\.data\.chemin\)/);
-  assert.match(route, /action: "media_vitrine_supprime"/);
+  assert.match(route, /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(route, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/agency\/vitrine\/medias" \}\)/);
+  assert.doesNotMatch(route, /\.remove\(\[|estCheminMediaValide|media_vitrine_supprime|getAdminClient/);
+});
+
+test("l'envoi d'une image relaie le multipart octet par octet", async () => {
+  const route = await readFile(
+    new URL("../app/api/admin/agency/vitrine/media/route.ts", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(route, /requirePlatformPermission\(request, "agency\.manage"\)/);
+  assert.match(route, /binaire: true/);
+  assert.match(route, /\/v1\/admin\/agency\/vitrine\/media/);
+  // Le corps multipart ne doit jamais passer par `request.text()` ni par un
+  // parseur local : cela détruirait la frontière et les octets de l'image.
+  assert.doesNotMatch(route, /formData\(|request\.text\(|arrayBuffer\(/);
+  assert.doesNotMatch(route, /getAdminClient|supabase-admin|agency-showcase/);
 });

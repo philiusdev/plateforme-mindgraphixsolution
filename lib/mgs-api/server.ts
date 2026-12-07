@@ -76,7 +76,7 @@ export function recopierCookies(source: Headers, destination: Headers): void {
 /** Appel serveur a l'API, sans cache. */
 export async function appelMgs(
   chemin: string,
-  init: { method?: string; headers?: Headers; body?: string } = {},
+  init: { method?: string; headers?: Headers; body?: BodyInit } = {},
 ): Promise<Response> {
   return fetch(`${MGS_API_URL}${chemin}`, {
     method: init.method ?? "GET",

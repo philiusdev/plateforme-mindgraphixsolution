@@ -199,9 +199,9 @@ test("les gestes critiques agence et vitrine gardent le step-up ; les gestes cou
   // code. Les gestes critiques (config agence, restauration d'une
   // version publiee, publication de medias officiels) gardent le code.
   const attentes = new Map([
-    ["../app/api/admin/agency/config/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerCodePersonnel\(request, autorisation\.email\)/],
-    ["../app/api/admin/agency/vitrine/medias/route.ts", /exigerReauthentification\(request, autorisation\.email\)/],
+    ["../app/api/admin/agency/config/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
+    ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
+    ["../app/api/admin/agency/vitrine/medias/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
   ]);
   for (const [chemin, garde] of attentes) {
     assert.match(await lire(chemin), garde, chemin);
@@ -259,10 +259,12 @@ test("les decisions d'argent passent toutes par la confirmation recente", async 
   assert.match(tableauDeBord, /proxyAdmin/);
   assert.doesNotMatch(tableauDeBord, /exigerReauthentification|diagnostiquerActionDestructrice|exigerCodePersonnel/);
 
-  // La creation/modification des formules vit encore dans la console : la
-  // garde locale delegue maintenant la verification du code a mgs-vps.
+  // La creation/modification des formules est relayee : mgs-vps tient le
+  // catalogue, la console garde la confirmation par code avant le relais.
   const formules = await lire("../app/api/admin/agency/formules/route.ts");
-  assert.match(formules, /await exigerReauthentification\(request, autorisation\.email\)/);
+  assert.match(formules, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(formules, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/agency\/formules" \}\)/);
+  assert.doesNotMatch(formules, /getAdminClient|billing_plans|journaliserAction/);
 
   // L'emission et l'encaissement sont relayes : mgs-vps applique la
   // permission, la session fraiche puis `exigerCodePersonnel` dans la meme
@@ -300,7 +302,9 @@ test("les ecrans d'argent utilisent le rejeu", async () => {
   assert.equal((preuves.match(/estAnnulationStepUp\(reponse\)/g) ?? []).length, 2);
 
   const routePreuves = await lire("../app/api/admin/agency/facturation/preuves/[id]/route.ts");
-  assert.match(routePreuves, /await exigerReauthentification\(request, agent\.email\)/);
+  assert.match(routePreuves, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(routePreuves, /proxyAdmin\(request, \{/);
+  assert.doesNotMatch(routePreuves, /getAdminClient|journaliserAction|encaisserFacture/);
 });
 
 test("les devis et les actions de demande qui engagent un montant sont couverts", async () => {
@@ -320,11 +324,11 @@ test("les devis et les actions de demande qui engagent un montant sont couverts"
     "../app/api/admin/agency/requests/[id]/route.ts",
   ]) {
     const code = await lire(chemin);
-    assert.match(code, /actionEngageUnMontant\(charge\.action\)/, chemin);
-    assert.match(code, /await exigerReauthentification\(request, agent\.email\)/, chemin);
+    assert.match(code, /actionEngageUnMontant\(action\)/, chemin);
+    assert.match(code, /await exigerReauthentification\(request, authorization\.email\)/, chemin);
     // Rupture assumee (objectif 2026-11) : hors engagement de montant
     // (chiffrer, accepter, marquer payee), le geste agit en un clic.
-    assert.doesNotMatch(code, /exig\w*CodePersonnel\(request, agent\.email\)/, chemin);
+    assert.doesNotMatch(code, /exig\w*CodePersonnel\(request, authorization\.email\)/, chemin);
   }
 
   // Le retrait d'un administrateur et les suppressions destructrices sont

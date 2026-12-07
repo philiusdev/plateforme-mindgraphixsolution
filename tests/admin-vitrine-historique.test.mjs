@@ -85,43 +85,28 @@ test("versionDepuisLigne convertit l'identifiant et calcule les sections", () =>
   );
 });
 
-test("le GET exige agency.view, ne renvoie ni document complet ni contenu brut", () => {
+test("le GET exige agency.view et relaie l'historique à mgs-vps", () => {
   assert.match(route, /requirePlatformPermission\(request, "agency\.view"\)/);
   const get = route.slice(route.indexOf("export async function GET"), route.indexOf("export async function POST"));
-  // Source de verite : la table des versions bornees aux 50 dernieres ; repli
-  // journal d'audit tant que la migration 202611160008 n'est pas appliquee.
-  assert.match(get, /agency_site_content_versions/);
-  assert.match(get, /select\("id,published_at,published_by,sections"\)/);
-  assert.match(get, /\.eq\("action", ACTION_HISTORIQUE_VITRINE\)/);
-  assert.match(get, /\.order\("at", \{ ascending: false \}\)/);
-  assert.match(get, /\.order\("id", \{ ascending: false \}\)/);
-  assert.match(get, /\.limit\(limite\)/);
-  assert.match(get, /select\("id,at,acteur,avant,apres"\)/);
-
-  const retour = get.match(/return NextResponse\.json\(([\s\S]*?)\);/)?.[1] ?? "";
-  assert.match(retour, /versions/);
-  assert.doesNotMatch(retour, /avant|apres/);
+  assert.match(get, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/agency\/vitrine\/historique" \}\)/);
+  // La table des versions, la borne des 50 entrées et le repli journal sont
+  // lus par l'API ; la console n'en garde aucune requête.
+  assert.doesNotMatch(get, /agency_site_content_versions|admin_audit_log|getAdminClient/);
 });
 
-test("le POST exige agency.manage et refuse une version absente", () => {
+test("le POST exige agency.manage et le code personnel avant de relayer", () => {
   assert.match(route, /requirePlatformPermission\(request, "agency\.manage"\)/);
   const post = route.slice(route.indexOf("export async function POST"));
-  assert.match(post, /ligneJournal\.action === ACTION_HISTORIQUE_VITRINE/);
-  assert.match(post, /Cette version n’est plus disponible\./);
-  assert.match(post, /responseIndisponible\("Cette version n’est plus disponible\.", 404\)/);
+  assert.match(post, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(post, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/agency\/vitrine\/historique" \}\)/);
 });
 
-test("la restauration fusionne le snapshot, borne sa taille, journalise et ecrit DANS LE BROUILLON", () => {
+test("la fusion, la borne et la journalisation de la restauration vivent dans mgs-vps", () => {
   const post = route.slice(route.indexOf("export async function POST"));
-  assert.match(post, /Buffer\.byteLength\(JSON\.stringify\(snapshot\), "utf8"\) > TAILLE_SNAPSHOT_MAX/);
-  assert.match(route, /const TAILLE_SNAPSHOT_MAX = TAILLE_CONTENU_MAX/);
-  assert.match(post, /fusionnerProfond\(avant\.content, snapshot\)/);
-  // Jamais d'ecriture de la version publiee : la restauration vise le brouillon.
-  assert.doesNotMatch(post, /update\(\{\s*content:/);
-  assert.match(post, /draft_content: brouillon/);
-  assert.match(
-    post,
-    /journaliserAction\(supabase, autorisation\.email\.trim\(\), \{[\s\S]*?action: ACTION_RESTAURATION_VITRINE[\s\S]*?cible: "agency_site_content"[\s\S]*?cible_id: "true"[\s\S]*?avant: avant\.content[\s\S]*?apres: brouillon[\s\S]*?detail: \{ version_id: id, cible: "brouillon" \}/,
-  );
-  assert.match(post, /cible: "brouillon"/);
+  // La console ne peut plus écrire une version ni fusionner un document :
+  // elle ne connaît même pas la taille maximale ni le nom de l'action.
+  assert.doesNotMatch(post, /fusionnerProfond|draft_content|TAILLE_SNAPSHOT_MAX/);
+  assert.doesNotMatch(post, /ACTION_RESTAURATION_VITRINE|journaliserAction|getAdminClient/);
+  // Preuve métier : `mgs-vps/tests/admin-agence-vitrine.test.ts` vérifie la
+  // restauration dans le brouillon, la borne de taille et la trace.
 });

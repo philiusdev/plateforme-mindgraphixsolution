@@ -23,6 +23,8 @@ type OptionsProxy = {
   body?: string | null;
   /** Renvoie le corps brut (CSV, fichier) au lieu de tenter de le parser. */
   brut?: boolean;
+  /** Relaie le corps octet par octet (televersement multipart). */
+  binaire?: boolean;
 };
 
 const ENTETES_REPONSE_NON_RELAYABLES = new Set([
@@ -50,18 +52,33 @@ function entetesReponse(source: Headers): Headers {
   return entetes;
 }
 
-function messageErreur(corps: unknown): { message: string; code?: string } {
+function messageErreur(corps: unknown): { message: string; code?: string; champ?: string } {
   if (corps && typeof corps === "object" && "error" in corps) {
     const erreur = (corps as { error?: unknown }).error;
     if (typeof erreur === "string" && erreur.trim()) return { message: erreur };
     if (erreur && typeof erreur === "object") {
-      const objet = erreur as { code?: unknown; message?: unknown };
+      const objet = erreur as {
+        code?: unknown;
+        message?: unknown;
+        details?: { champ?: unknown };
+      };
       const message =
         typeof objet.message === "string" && objet.message.trim()
           ? objet.message
           : "Le service d’administration a refusé la demande.";
       const code = typeof objet.code === "string" ? objet.code : undefined;
-      return code ? { message, code } : { message };
+      // La console historique designe le champ fautif a la racine (`champ`).
+      // L'API le range dans `error.details.champ` : on le remonte sans changer
+      // le reste du contrat.
+      const champ =
+        typeof objet.details?.champ === "string" && objet.details.champ.trim()
+          ? objet.details.champ
+          : undefined;
+      return {
+        message,
+        ...(code ? { code } : {}),
+        ...(champ ? { champ } : {}),
+      };
     }
   }
   return { message: "Le service d’administration a refusé la demande." };
@@ -74,11 +91,15 @@ export async function proxyAdmin(
   const methode = (options.method ?? request.method).toUpperCase();
   const entetes = entetesRelayes(request.headers);
 
-  let corps: string | null | undefined = options.body;
-  if (corps === undefined && methode !== "GET" && methode !== "HEAD") {
+  let corps: BodyInit | null | undefined = options.body;
+  if (options.binaire) {
+    // `request.text()` corromprait un multipart : on garde les octets et le
+    // `content-type` d'origine, y compris sa frontiere.
+    corps = new Uint8Array(await request.arrayBuffer());
+  } else if (corps === undefined && methode !== "GET" && methode !== "HEAD") {
     corps = await request.text();
   }
-  if (corps === null || corps === undefined || corps === "") {
+  if (!options.binaire && (corps === null || corps === undefined || corps === "")) {
     // Un content-type JSON sans corps ferait echouer le parseur Fastify.
     entetes.delete("content-type");
   }
@@ -118,7 +139,11 @@ export async function proxyAdmin(
   if (!resultat.ok) {
     const erreur = messageErreur(corpsReponse);
     return Response.json(
-      { error: erreur.message, ...(erreur.code ? { code: erreur.code } : {}) },
+      {
+        error: erreur.message,
+        ...(erreur.code ? { code: erreur.code } : {}),
+        ...(erreur.champ ? { champ: erreur.champ } : {}),
+      },
       { status: resultat.status, headers: entetesSortie },
     );
   }

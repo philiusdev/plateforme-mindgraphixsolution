@@ -46,13 +46,10 @@ test("les abonnements sont masqués tant qu’aucun espace n’est recherché", 
   assert.match(bloc, /pour la recherche « \$\{rechercheEspace\} »/);
 });
 
-test("la recherche du sélecteur est filtrée et bornée en base par page", () => {
-  const debut = routeAgence.indexOf("async function lireEspaces(");
-  const fin = routeAgence.indexOf("\n}", debut) + 2;
-  assert.ok(debut >= 0 && fin > debut);
-  const lecture = routeAgence.slice(debut, fin);
-
-  assert.match(lecture, /\.or\(`name\.ilike\.\$\{motif\},slug\.ilike\.\$\{motif\}`\)/);
-  assert.match(lecture, /\.range\(debut, debut \+ filtres\.taille - 1\)/);
-  assert.match(routeAgence, /max\(TAILLE_ESPACES_MAX/);
+test("la recherche du sélecteur est transmise paginée à mgs-vps", () => {
+  // La console ne filtre plus en base : elle relaie la query string, et
+  // l'API applique `ilike`, la borne de taille et la pagination.
+  assert.match(routeAgence, /proxyAdmin\(request, \{/);
+  assert.match(routeAgence, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(routeAgence, /lireEspaces|\.or\(|\.range\(|TAILLE_ESPACES_MAX|getAdminClient/);
 });

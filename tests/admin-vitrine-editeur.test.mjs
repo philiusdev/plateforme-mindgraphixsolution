@@ -135,13 +135,15 @@ test("le lien public de la vitrine partage la valeur Site web de Mon agence", ()
 });
 
 test("Site web traverse l'écriture agence et le contrat lu par les sites clients", () => {
-  assert.match(routeConfig, /website: videCommeNull\(siteWeb\)/);
-  assert.match(routeConfig, /website: charge\.website/);
-  assert.match(routeConfig, /website: charge\.website,\s*updated_at: new Date\(\)\.toISOString\(\)/);
-  assert.match(routeConfig, /\.from\("agency_settings"\)\.upsert\(\{ id: true, \.\.\.valeurs \}\)/);
+  // L'écriture de `agency_settings` vit dans mgs-vps ; la console relaie.
+  assert.match(routeConfig, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/agency\/config" \}\)/);
+  assert.doesNotMatch(routeConfig, /website: videCommeNull|\.from\("agency_settings"\)/);
+  // La lecture publique de l'agence garde son contrat : le site client reçoit
+  // toujours `site_web` depuis la même source.
   assert.match(serviceAgence, /\.from\("agency_settings"\)[\s\S]{0,150}COLONNES_AGENCE/);
   assert.match(contratAgence, /site_web: siteWeb/);
   assert.match(routeAgenceClient, /construireReponseAgence\(\s*agence\.valeur/);
+  // Preuve métier de l'écriture : `mgs-vps/tests/admin-agence-config.test.ts`.
 });
 
 test("l'enregistrement de l'identité ne promet pas une propagation immédiate aux sites", () => {
@@ -153,11 +155,10 @@ test("l'enregistrement de l'identité ne promet pas une propagation immédiate a
 });
 
 test("réessayer la lecture force la source et précise son indisponibilité", () => {
-  assert.match(route, /searchParams\.get\("actualiser"\) === "1"/);
-  assert.match(route, /chargerValeursInitiales\(actualiser\)/);
-  assert.match(route, /if \(!forcer && cacheValeursInitiales/);
-  assert.match(route, /HTTP \$\{response\.status\}/);
-  assert.match(route, /MGS_AGENCY_SHOWCASE_URL/);
+  // La console relaie `?actualiser=1` ; c'est mgs-vps qui ignore son cache et
+  // décrit l'échec avec le statut HTTP de la source.
+  assert.match(route, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(route, /chargerValeursInitiales|cacheValeursInitiales|MGS_AGENCY_SHOWCASE_URL/);
   assert.match(editeur, /actualiser \? `\$\{URL_VITRINE\}\?actualiser=1` : URL_VITRINE/);
   assert.match(editeur, /action: \(\) => charger\(true\)/);
   assert.match(editeur, /distincte du lien « Site web » de Mon agence/);

@@ -10,21 +10,25 @@ const migration = await readFile(
   "utf8",
 );
 
-test("la file filtre par defaut les demandes actives et permet de consulter les archives", () => {
-  assert.match(route, /archive:\s*z\.enum\(\["actifs",\s*"archives",\s*"tous"\][\s\S]*?\.default\("actifs"\)/);
-  assert.match(route, /filtres\.archive === "actifs"[\s\S]*?\.is\("archived_at", null\)/);
-  assert.match(route, /filtres\.archive === "archives"[\s\S]*?\.not\("archived_at", "is", null\)/);
+test("la file relaie le filtre d'archive ; le service applique les actifs par defaut", () => {
+  // Le choix actifs / archives / tous et sa borne vivent dans `mgs-vps` :
+  // la console transmet la query telle quelle et ne decide plus de la portee.
+  assert.match(route, /chemin: "\/v1\/admin\/agency\/requests"/);
+  assert.match(route, /search: new URL\(request\.url\)\.search/);
+  assert.doesNotMatch(route, /\.is\("archived_at"|\.not\("archived_at"|z\.enum\(\["actifs"/);
   assert.match(composant, /<option value="archives">Demandes archivées<\/option>/);
   assert.match(composant, /<option value="tous">Toutes les demandes<\/option>/);
   assert.match(composant, /filtres\.archive === "archives" \|\| onglet === "toutes" \? triees : aTraiter/);
 });
 
-test("archiver ou restaurer exige agency.manage et borne lecture et ecriture au tenant", () => {
+test("archiver ou restaurer exige agency.manage et laisse le service ecrire", () => {
   const patch = route.slice(route.indexOf("export async function PATCH"));
-  assert.match(patch, /exigerEspaceAdmin\(request, "agency\.manage"\)/);
-  assert.match(patch, /verification = verification\.in\("tenant_id", agent\.portee\)/);
-  assert.match(patch, /miseAJour = miseAJour\.in\("tenant_id", agent\.portee\)/);
-  assert.match(patch, /archived_at: archived \? new Date\(\)\.toISOString\(\) : null/);
+  assert.match(patch, /requirePlatformPermission\(request, "agency\.manage"\)/);
+  assert.match(patch, /proxyAdmin\(request, \{[\s\S]*?chemin: "\/v1\/admin\/agency\/requests"/);
+  // L'archivage ne vise pas un montant : il part en un clic, le service
+  // verifie la permission et l'existence de chaque demande avant d'ecrire.
+  assert.match(patch, /actionEngageUnMontant\(action\)/);
+  assert.doesNotMatch(patch, /\.update\(|\.from\("agency_requests"\)|tenant_id|agent\.portee/);
   assert.match(composant, /action: "archiver", ids: \[demande\.id\], archived/);
   assert.match(composant, /demande\.archived_at \? "Restaurer dans la file active" : "Archiver la demande"/);
 });
