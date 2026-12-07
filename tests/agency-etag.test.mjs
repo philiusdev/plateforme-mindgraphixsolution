@@ -6,8 +6,11 @@ import { calculerEtagAgence } from "../lib/agency-etag.ts";
 
 const route = await readFile(new URL("../app/api/v1/agency/route.ts", import.meta.url), "utf8");
 
-test("the agency route hashes its complete response", () => {
-  assert.match(route, /calculerEtagAgence\(JSON\.stringify\(reponse\)\)/);
+test("the agency route relays the conditional request to mgs-vps", () => {
+  // L'ETag est calcule par mgs-vps ; la console ne fait que relayer la requete
+  // conditionnelle et la reponse, sans lire Supabase.
+  assert.match(route, /proxySite\(request, "\/api\/v1\/agency"\)/);
+  assert.doesNotMatch(route, /supabase|calculerEtagAgence/);
 });
 
 test("the ETag changes when any agency response data changes", () => {

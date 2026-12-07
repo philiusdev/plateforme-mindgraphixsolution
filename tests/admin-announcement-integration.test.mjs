@@ -110,17 +110,12 @@ test("integration : un corps assaini est bien prepare avant transmission v1", ()
   assert.equal(nettoyerHtmlAnnonce(brute), "<p>Incident majeur</p>lien");
 });
 
-test("v1 : la route applique le post-filtre de ciblage avant d'envoyer", () => {
-  assert.match(routeV1, /filtrerAnnoncesVisibles\(data \?\? \[\], auth\.siteId/);
-  // Le filtre SQL d'origine est toujours en place (premiere barriere).
-  assert.match(routeV1, /target_site_ids\.cs\.\{\$\{auth\.siteId\}\}/);
-  assert.match(routeV1, /target_site_ids\.is\.null/);
-});
-
-test("v1 : la route n'envoie ni corps brut ni identifiants des sites concernes", () => {
-  assert.match(routeV1, /body: nettoyerHtmlAnnonce\(annonce\.body\)/);
-  assert.doesNotMatch(routeV1, /target_site_ids: annonce\.target_site_ids/);
-  assert.match(routeV1, /no-store/);
+test("v1 : la route relaie le ciblage et l'assainissement a mgs-vps", () => {
+  // La preuve metier (filtre de ciblage, retrait du HTML dangereux, absence de
+  // `target_site_ids` dans la reponse) vit dans `mgs-vps/tests/agence-public.test.ts`.
+  // Ici, la console ne doit plus lire Supabase ni reimplementer la regle.
+  assert.match(routeV1, /proxySite\(request, "\/api\/v1\/announcements"\)/);
+  assert.doesNotMatch(routeV1, /supabase|target_site_ids|nettoyerHtmlAnnonce|filtrerAnnoncesVisibles/);
 });
 
 test("admin : la liste exige announcements.view, les ecritures announcements.manage", () => {

@@ -142,8 +142,10 @@ test("Site web traverse l'écriture agence et le contrat lu par les sites client
   // toujours `site_web` depuis la même source.
   assert.match(serviceAgence, /\.from\("agency_settings"\)[\s\S]{0,150}COLONNES_AGENCE/);
   assert.match(contratAgence, /site_web: siteWeb/);
-  assert.match(routeAgenceClient, /construireReponseAgence\(\s*agence\.valeur/);
-  // Preuve métier de l'écriture : `mgs-vps/tests/admin-agence-config.test.ts`.
+  assert.match(routeAgenceClient, /proxySite\(request, "\/api\/v1\/agency"\)/);
+  // Preuve métier de la lecture : `mgs-vps/tests/agence-public.test.ts`. La
+  // console ne fait plus que relayer la requête et l'ETag. Preuve métier de
+  // l'écriture : `mgs-vps/tests/admin-agence-config.test.ts`.
 });
 
 test("l'enregistrement de l'identité ne promet pas une propagation immédiate aux sites", () => {
