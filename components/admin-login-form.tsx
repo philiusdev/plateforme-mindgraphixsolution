@@ -27,6 +27,7 @@ export function AdminLoginForm() {
   });
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoye, setEnvoye] = useState(false);
+  const [indisponible, setIndisponible] = useState(false);
   const [occupe, setOccupe] = useState(false);
 
   useEffect(() => {
@@ -54,9 +55,15 @@ export function AdminLoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
-      const resultat = (await reponse.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      const resultat = (await reponse.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; code?: string }
+        | null;
 
       if (!reponse.ok) {
+        if (resultat?.code === "FOURNISSEUR_EMAIL_ABSENT") {
+          setIndisponible(true);
+          return;
+        }
         // 429 : le message de GoTrue est déjà clair (« laissez passer N
         // secondes »), on l'affiche tel quel plutôt qu'un échec générique.
         setErreur(resultat?.error ?? "La connexion n'a pas abouti.");
@@ -81,6 +88,36 @@ export function AdminLoginForm() {
         titre="Connexion en cours"
         description="Envoi du lien de connexion à votre adresse…"
       />
+    );
+  }
+
+  if (indisponible) {
+    return (
+      <div className="auth-login-step auth-login-step--email-link">
+        <div className="auth-login-email-header">
+          <span className="auth-login-email-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+              <path d="m4.5 7 7.5 6 7.5-6" />
+            </svg>
+          </span>
+          <span className="auth-login-header-copy">
+            <span className="auth-login-code-kicker">ÉTAPE 1 · E-MAIL</span>
+            <strong className="auth-login-step-title">Envoi d’e-mails non configuré</strong>
+          </span>
+        </div>
+        <p className="auth-login-message" role="alert">
+          Ce déploiement n’a pas encore de fournisseur d’e-mails : le lien de connexion ne peut
+          pas être envoyé. Demandez un lien de connexion de secours à l’administrateur de la
+          plateforme. Aucun mot de passe ni aucun code ne doit être transmis par message.
+        </p>
+        <Bouton
+          variante="text"
+          className="auth-login-restart"
+          onClick={() => { setIndisponible(false); setErreur(null); }}>
+          Réessayer avec une autre adresse
+        </Bouton>
+      </div>
     );
   }
 

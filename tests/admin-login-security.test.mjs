@@ -23,7 +23,14 @@ test("la connexion utilise le lien magique puis le second facteur", async () => 
   const formulaire = await lire("../components/admin-login-form.tsx");
   assert.match(formulaire, /auth-login-step--email-link/);
   assert.match(formulaire, /Un lien sécurisé a été envoyé/);
+  assert.match(formulaire, /FOURNISSEUR_EMAIL_ABSENT/);
+  assert.match(formulaire, /Envoi d’e-mails non configuré/);
+  assert.match(formulaire, /lien de connexion de secours/);
   assert.doesNotMatch(formulaire, /AdminLoginSecurityForm|CodeSegmente|Vérifier le code|token:/);
+
+  const connexion = await lire("../app/api/admin/connexion/route.ts");
+  assert.match(connexion, /error\.code/);
+  assert.match(connexion, /code \? \{ code \}/);
 
   // Le second facteur est celui de Better Auth : TOTP et codes de secours.
   const secondFacteur = await lire("../components/admin-login-totp.tsx");

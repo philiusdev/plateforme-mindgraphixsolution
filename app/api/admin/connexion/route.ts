@@ -50,8 +50,9 @@ export async function POST(request: Request) {
     const message = typeof corps?.error?.message === "string" && corps.error.message.trim()
       ? corps.error.message
       : "Le lien de connexion n’a pas pu être envoyé.";
+    const code = typeof corps?.error?.code === "string" ? corps.error.code : undefined;
     return NextResponse.json(
-      { error: message },
+      { error: message, ...(code ? { code } : {}) },
       { status: reponse.status, headers: { "Cache-Control": "no-store" } },
     );
   }
