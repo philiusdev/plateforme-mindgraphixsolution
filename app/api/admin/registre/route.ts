@@ -111,6 +111,7 @@ function presenter(ligne: LigneMgs) {
     locked_at: ligne.verrouilleLe,
     locked_until: ligne.verrouilleJusqua,
     failed_attempts: ligne.tentativesEchouees,
+    two_factor_enabled: ligne.twoFactorEnabled,
   };
 }
 

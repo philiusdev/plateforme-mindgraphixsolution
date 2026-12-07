@@ -132,6 +132,7 @@ type Administrateur = {
   locked_at: string | null;
   locked_until: string | null;
   failed_attempts: number;
+  two_factor_enabled: boolean;
 };
 
 const ADMINISTRATEURS_VIDES: Administrateur[] = [];
@@ -209,6 +210,7 @@ function lireRegistre(corps: unknown): Registre | null {
       locked_at: typeof ligne.locked_at === "string" ? ligne.locked_at : null,
       locked_until: typeof ligne.locked_until === "string" ? ligne.locked_until : null,
       failed_attempts: typeof ligne.failed_attempts === "number" ? ligne.failed_attempts : 0,
+      two_factor_enabled: ligne.two_factor_enabled === true,
     });
   }
 
@@ -250,6 +252,9 @@ export function AdminRegistre() {
   const [codeRemplacement, setCodeRemplacement] = useState("");
   const [confirmationCodeRemplacement, setConfirmationCodeRemplacement] = useState("");
   const [reinitialisationEnCours, setReinitialisationEnCours] = useState(false);
+  const [aReinitialiserTotp, setAReinitialiserTotp] = useState<Administrateur | null>(null);
+  const [raisonTotp, setRaisonTotp] = useState("");
+  const [reinitTotpEnCours, setReinitTotpEnCours] = useState(false);
   const [rechercheRegistre, setRechercheRegistre] = useState("");
   const [roleFiltre, setRoleFiltre] = useState("");
 
@@ -491,6 +496,60 @@ export function AdminRegistre() {
     }
   }, [aDebloquer, codeRemplacement, confirmationCodeRemplacement, recharger, reinitialisationEnCours]);
 
+  const fermerReinitialisationTotp = useCallback(() => {
+    if (reinitTotpEnCours) return;
+    setAReinitialiserTotp(null);
+    setRaisonTotp("");
+  }, [reinitTotpEnCours]);
+
+  const reinitialiserTotp = useCallback(async (evenement: FormEvent<HTMLFormElement>) => {
+    evenement.preventDefault();
+    if (!aReinitialiserTotp || reinitTotpEnCours) return;
+    const raison = raisonTotp.trim();
+    if (raison.length < 20) {
+      setAlerte("La raison doit comporter au moins 20 caractères.");
+      return;
+    }
+    setReinitTotpEnCours(true);
+    setAlerte(null);
+    try {
+      const response = await fetchAvecReauthentification("/api/admin/securite/totp/reinitialiser", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: aReinitialiserTotp.email, raison }),
+      });
+      // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+      if (estAnnulationStepUp(response)) return;
+      const body = await response.json().catch(() => null) as {
+        error?: unknown;
+        reinitialise?: unknown;
+      } | null;
+      if (!response.ok) {
+        throw new Error(
+          typeof body?.error === "string" ? body.error : "La réinitialisation n’a pas abouti.",
+        );
+      }
+      if (body?.reinitialise !== true) {
+        throw new Error("Le serveur n’a pas confirmé la réinitialisation.");
+      }
+      setMessages((current) => [
+        {
+          id: Date.now(),
+          ton: "vert",
+          texte: `La double authentification de ${aReinitialiserTotp.email} a été réinitialisée. Ses sessions ont été fermées ; le titulaire ré-enrôlera son application à la prochaine connexion.`,
+        },
+        ...current,
+      ]);
+      setAReinitialiserTotp(null);
+      setRaisonTotp("");
+      await recharger();
+    } catch (error) {
+      setAlerte(raisonDe(error));
+    } finally {
+      setReinitTotpEnCours(false);
+    }
+  }, [aReinitialiserTotp, raisonTotp, recharger, reinitTotpEnCours]);
+
   const effacerMessage = useCallback((id: number) => {
     setMessages((courants) => courants.filter((message) => message.id !== id));
   }, []);
@@ -627,12 +686,30 @@ export function AdminRegistre() {
         );
         const dateVerrouillage = administrateur.locked_at ?? administrateur.locked_until;
         return (
-          <span>
-            {verrouille
-              ? `Verrouillé${dateVerrouillage ? ` · ${dateFr(dateVerrouillage)}` : ""}`
-              : administrateur.failed_attempts
-                ? `${administrateur.failed_attempts} échec(s) récent(s)`
-                : "Compte actif"}
+          <span className={styles.securite}>
+            <span>
+              {verrouille
+                ? `Verrouillé${dateVerrouillage ? ` · ${dateFr(dateVerrouillage)}` : ""}`
+                : administrateur.failed_attempts
+                  ? `${administrateur.failed_attempts} échec(s) récent(s)`
+                  : "Compte actif"}
+            </span>
+            <small className="muted">
+              {administrateur.two_factor_enabled ? "2FA active" : "2FA à activer"}
+            </small>
+            {administrateur.two_factor_enabled && administrateur.email !== registre?.moi ? (
+              <button
+                type="button"
+                className={`ui-bouton-fantome ${styles.bouton}`}
+                disabled={reinitTotpEnCours}
+                onClick={() => {
+                  setRaisonTotp("");
+                  setAlerte(null);
+                  setAReinitialiserTotp(administrateur);
+                }}>
+                Réinitialiser la 2FA
+              </button>
+            ) : null}
           </span>
         );
       },
@@ -969,6 +1046,52 @@ export function AdminRegistre() {
                 codeRemplacement !== confirmationCodeRemplacement
               }>
               {reinitialisationEnCours ? "Enregistrement…" : "Remplacer le code"}
+            </button>
+          </div>
+        </form>
+      </Drawer>
+      <Drawer
+        open={aReinitialiserTotp !== null}
+        title={
+          aReinitialiserTotp
+            ? `Réinitialiser la 2FA de ${aReinitialiserTotp.email}`
+            : "Réinitialiser la 2FA"
+        }
+        description="Le secret TOTP et les codes de secours seront supprimés, et toutes les sessions de ce compte seront fermées. Le titulaire devra ré-enrôler son application à la prochaine connexion. Votre propre code personnel sera demandé."
+        onClose={fermerReinitialisationTotp}
+        closeDisabled={reinitTotpEnCours}>
+        <form className={styles.ajout} onSubmit={(evenement) => void reinitialiserTotp(evenement)}>
+          <div className={styles.champ}>
+            <label htmlFor={`${idFormulaire}-raison-totp`}>
+              Raison de la réinitialisation (20 caractères minimum)
+            </label>
+            <textarea
+              id={`${idFormulaire}-raison-totp`}
+              value={raisonTotp}
+              onChange={(evenement) => setRaisonTotp(evenement.target.value)}
+              minLength={20}
+              maxLength={500}
+              rows={3}
+              required
+              disabled={reinitTotpEnCours}
+            />
+          </div>
+          <p className={styles.precision}>
+            La raison est conservée dans le journal d’audit ; aucun secret TOTP n’y figure.
+          </p>
+          <div className={styles.action}>
+            <button
+              type="button"
+              className="ui-bouton-fantome"
+              onClick={fermerReinitialisationTotp}
+              disabled={reinitTotpEnCours}>
+              Annuler
+            </button>
+            <button
+              type="submit"
+              className="ui-bouton"
+              disabled={reinitTotpEnCours || raisonTotp.trim().length < 20}>
+              {reinitTotpEnCours ? "Réinitialisation…" : "Réinitialiser la 2FA"}
             </button>
           </div>
         </form>

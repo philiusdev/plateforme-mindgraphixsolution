@@ -18,6 +18,14 @@ const health = readFileSync(
   new URL("../app/api/health/route.ts", import.meta.url),
   "utf8",
 );
+const reinitialisationTotp = readFileSync(
+  new URL("../app/api/admin/securite/totp/reinitialiser/route.ts", import.meta.url),
+  "utf8",
+);
+const ecranRegistre = readFileSync(
+  new URL("../components/admin-registre.tsx", import.meta.url),
+  "utf8",
+);
 
 test("les comptes admin sont provisionnes par mgs-vps, sans creation Supabase", () => {
   // Le registre ne cree plus de compte Auth Supabase : `mgs-vps` resout ou
@@ -44,4 +52,33 @@ test("le declencheur ne rabat pas un tenant explicite inconnu sur Faso Mode", ()
 
 test("la sonde de sante attend la nouvelle migration", () => {
   assert.match(health, /DERNIERE_MIGRATION_ATTENDUE = "202611200001"/);
+});
+
+test("la reinitialisation de la 2FA relaie l'adresse vers mgs-vps", () => {
+  // La console ne detient ni secret TOTP ni acces SQL : elle resout l'adresse
+  // dans le registre puis laisse mgs-vps appliquer ses quatre verrous
+  // (permission, refus de soi-meme, code personnel, journalisation).
+  assert.match(
+    reinitialisationTotp,
+    /requirePlatformPermission\(request, "platform_admins\.manage"\)/,
+  );
+  assert.match(reinitialisationTotp, /\/v1\/admin\/platform-admins/);
+  assert.match(reinitialisationTotp, /\/two-factor\/reset/);
+  assert.match(reinitialisationTotp, /proxyAdmin\(request/);
+  assert.match(reinitialisationTotp, /raison/);
+  assert.doesNotMatch(
+    reinitialisationTotp,
+    /@supabase|getAdminClient|createClient|backup_codes|two_factor\b/,
+  );
+});
+
+test("l'ecran de registre expose la 2FA et sa reinitialisation", () => {
+  assert.match(registre, /two_factor_enabled: ligne\.twoFactorEnabled/);
+  assert.match(ecranRegistre, /Réinitialiser la 2FA/);
+  assert.match(
+    ecranRegistre,
+    /fetchAvecReauthentification\("\/api\/admin\/securite\/totp\/reinitialiser", \{[\s\S]*?body: JSON\.stringify\(\{ email: aReinitialiserTotp\.email, raison \}\)/,
+  );
+  assert.match(ecranRegistre, /administrateur\.email !== registre\?\.moi/);
+  assert.match(ecranRegistre, /La raison doit comporter au moins 20 caractères/);
 });
