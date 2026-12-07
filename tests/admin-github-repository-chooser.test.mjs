@@ -42,5 +42,6 @@ test("le choix masque les comptes desactives et n'affiche aucun depot avant inve
   assert.match(editeur, /Aucun compte GitHub connecté ou partagé n’est accessible/);
   assert.match(editeur, /Aucun dépôt accessible n’a été détecté pour ce compte/);
   assert.match(editeur, /Ajouter un dépôt/);
-  assert.match(inventaire, /jetonCompte\(parsed\.data\.compte_id, authorization\.email, parsed\.data\.provider\)/);
+  // L'inventaire est servi par mgs-vps, qui resout le jeton du compte choisi.
+  assert.match(inventaire, /proxyAdmin\(request, \{[\s\S]{0,120}"\/v1\/admin\/development\/providers"/);
 });

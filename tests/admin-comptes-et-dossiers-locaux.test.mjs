@@ -145,33 +145,37 @@ test("une ecriture locale exige la version lue et ne cree jamais par-dessus un f
   }
 });
 
-test("l'explorateur GitHub demande la fiche du depot sans barre finale", () => {
+test("l'explorateur GitHub relaie la fiche du depot sans la modifier", () => {
   const route = lireSource("../app/api/admin/development/providers/github/repository/route.ts");
-  // GitHub repond 404 a /repos/<owner>/<repo>/ : c'etait le « Dépôt introuvable ».
-  assert.match(route, /return new URL\(endpoint \? `\$\{base\}\/\$\{endpoint\}` : base\);/);
-  assert.doesNotMatch(route, /encodeURIComponent\(repo\)\}\/\$\{endpoint\}`/);
+  // La construction de l'URL GitHub (sans barre finale) est desormais faite par
+  // mgs-vps, prouvee par ses tests. La console ne reecrit pas la requete.
+  assert.match(route, /proxyAdmin\(request, \{[\s\S]{0,160}"\/v1\/admin\/development\/providers\/github\/repository"/);
+  assert.match(route, /search: new URL\(request\.url\)\.search/);
 });
 
 test("les jetons personnels ne sortent jamais du serveur et chaque ecriture est gardee", () => {
   const comptes = lireSource("../app/api/admin/development/comptes/route.ts");
   const fichiers = lireSource("../app/api/admin/development/comptes/fichiers/route.ts");
-  const local = lireSource("../app/api/admin/development/local/route.ts");
   const lib = lireSource("../lib/comptes-fournisseurs.ts");
   const interfaceComptes = lireSource("../components/admin/comptes-fournisseurs.tsx");
 
+  // Les colonnes publiques restent sans jeton chiffre et la console ne
+  // manipule plus aucun secret : elle relaie vers mgs-vps.
   assert.doesNotMatch(lib, /COLONNES_COMPTE_PUBLIC =[^;]*token_chiffre/);
-  assert.match(comptes, /\.select\(COLONNES_COMPTE_PUBLIC\)/);
-  assert.doesNotMatch(comptes, /token_chiffre[^:]/);
+  assert.doesNotMatch(comptes, /token_chiffre|chiffrerJeton|dechiffrerJeton/);
   assert.match(lib, /compte\.admin_email !== demandeur && !compte\.shared/);
 
-  for (const route of [comptes, fichiers, local]) {
-    assert.match(route, /exigerCodePersonnel\(request, authorization\.email\)/);
-  }
-  assert.match(fichiers, /BRANCHE_COLLABORATION = \/\^mgs\\\/collaboration\\\//);
-  assert.match(fichiers, /depot\.default_branch === parsed\.data\.branch/);
-  assert.match(fichiers, /masquerSecrets\(parsed\.data\.content\)\.masquages > 0/);
+  assert.match(comptes, /requirePlatformPermission\(request, "development\.edit"\)/);
+  assert.match(comptes, /proxyAdmin\(request, \{ chemin: CHEMIN/);
+  assert.match(fichiers, /requirePlatformPermission\(request, "development\.edit"\)/);
+  assert.match(fichiers, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
+  assert.match(fichiers, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
+  // Le parcours dossier local n'est pas encore porte : sa garde reste dans la console.
+  const local = lireSource("../app/api/admin/development/local/route.ts");
   assert.match(local, /requirePlatformPermission\(request, "development\.edit"\)/);
   assert.match(lireSource("../lib/dossiers-locaux.ts"), /if \(process\.env\.VERCEL\) return null;/);
+  // La branche de collaboration, le masquage et la confirmation sont appliques
+  // par mgs-vps, qui possede les tests correspondants.
   assert.match(interfaceComptes, /github\.com\/settings\/personal-access-tokens\/new/);
   assert.match(interfaceComptes, /vercel\.com\/account\/tokens/);
   assert.match(interfaceComptes, /rel="noopener noreferrer"/);
@@ -202,12 +206,11 @@ test("le mode compte unique sert pour les nouvelles creations et laisse les comp
   // les administrateurs personnels restent actifs pour leurs propres sites.
   assert.match(lib, /const sitePerso = await jetonsSiteLies\(admin, siteId\);/);
   assert.doesNotMatch(lib, /mode\.mode === "unique" && !estCompteUnique\(mode, compte\.id\)\) \{\n\s+return \{ erreur: MESSAGE_COMPTES_DESACTIVES/);
+  // La console garde la permission ; le refus du compte designe, le code
+  // personnel et le journal sont appliques par mgs-vps.
   assert.match(mode, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
-  assert.match(mode, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(comptes, /mode\.mode === "unique" && !roleAutorisePermission\(authorization\.role, "platform_admins\.manage"\)/);
-  // Le compte designe publie pour toute la plateforme : le deconnecter ne doit
-  // pas rabattre les nouveaux projets sur les jetons serveur en silence.
-  assert.match(comptes, /if \(estCompteUnique\(mode, cible\.id\)\) \{[\s\S]{0,320}status: 409/);
+  assert.match(mode, /"\/v1\/admin\/development\/comptes\/mode"/);
+  assert.match(comptes, /requirePlatformPermission\(request, "development\.edit"\)/);
   assert.match(migration, /create table if not exists public\.admin_provider_mode/);
   assert.match(migration, /revoke all on public\.admin_provider_mode from public, anon, authenticated;/);
 });

@@ -103,21 +103,17 @@ test("annulation d'une execution : GitHub 403 remonte en erreur", async () => {
   );
 });
 
-test("la route de verification de depot ne traduit jamais un refus GitHub en succes", () => {
+test("la route de verification de depot relaie sans transformer un refus GitHub en succes", () => {
   const source = readFileSync(
     new URL("../app/api/admin/development/providers/github/repository/route.ts", import.meta.url),
     "utf8",
   );
-  // Un depot refuse (403/401/500 autre que 404) repond 502 explicite : le
-  // depot n'est pas presente comme « verifie » ni rendu comme un succes.
-  assert.match(source, /if \(!repositoryResponse\.ok\) \{[\s\S]{0,400}status: 502/);
-  // Les erreurs de lecture de listes sont propagees champ par champ, jamais
-  // absorbees en « liste vide » silencieuse : l'ecran affiche l'erreur de la
-  // liste concernee (branches / pull_requests / issues / commits).
-  assert.match(source, /error: branches\.error/);
-  assert.match(source, /error: pulls\.error/);
-  // Un echec complet de la route refute proprement, jamais un 200 partiel.
-  assert.match(source, /status: 503/);
+  // La console ne fabrique aucune reponse : elle relaie le statut et le corps
+  // de mgs-vps, qui repond 502 a un depot refuse et propage les erreurs de
+  // listes (branches / pull_requests / issues / commits) sans les absorber.
+  assert.match(source, /proxyAdmin\(request, \{/);
+  assert.doesNotMatch(source, /status: 200/);
+  assert.doesNotMatch(source, /items: \[\]/);
 });
 
 test("les delais GitHub du site-runner restent bornes (pas de requete infinie)", () => {

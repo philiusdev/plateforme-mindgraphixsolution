@@ -2,6 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+/**
+ * Routes de developpement de la console.
+ *
+ * Depuis la bascule, la console ne parle plus directement a GitHub ni a Vercel :
+ * elle verifie la session et le role, puis relaie vers `mgs-vps`. Les garanties
+ * metier (jetons personnels, limitation fournisseur, verification du depot,
+ * masquage des secrets) sont prouvees par la suite de tests de `mgs-vps`.
+ */
+
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
 const inventaire = lire("../app/api/admin/development/providers/route.ts");
@@ -15,61 +24,48 @@ const fichiers = lire("../app/api/admin/development/comptes/fichiers/route.ts");
 const limites = lire("../lib/admin-provider-rate-limit.ts");
 const migration = lire("../supabase/migrations/202611070002_limiter_acces_fournisseurs_admin.sql");
 
-test("les comptes personnels exposent uniquement les depots de leur compte autorise", () => {
+test("l'inventaire des fournisseurs est garde puis relaye au VPS", () => {
   assert.match(inventaire, /requirePlatformPermission\(request, "development\.view"\)/);
-  assert.match(inventaire, /compte_id: z\.string\(\)\.uuid\(\)\.optional\(\)/);
-  assert.match(inventaire, /jetonCompte\(parsed\.data\.compte_id, authorization\.email/);
-  assert.match(inventaire, /api\.github\.com\/user\/repos/);
-  assert.match(inventaire, /inclure_non_lies: z\.literal\("true"\)\.optional\(\)/);
-  assert.match(inventaire, /parsed\.data\.inclure_non_lies \? undefined : compte\?\.id/);
-  assert.match(inventaire, /parsed\.data\.inclure_non_lies[\s\S]{0,220}"github\.manage"/);
-  assert.match(inventaire, /\.eq\("compte_github_id", compteId\)/);
-  assert.match(inventaire, /!parsed\.data\.inclure_non_lies/);
-  assert.match(inventaire, /depot\.site_associe \|\| !filtrer/);
-  assert.match(inventaire, /api\.vercel\.com\/v9\/projects/);
-  assert.match(inventaire, /verifierLimiteFournisseur\([\s\S]{0,80}"provider_inventory"/);
-  assert.match(inventaire, /signal: AbortSignal\.timeout/);
-  assert.match(inventaire, /RESPONSE_LIMIT/);
-  assert.equal((inventaire.match(/"provider_inventory"/g) ?? []).length, 1);
+  assert.match(inventaire, /proxyAdmin\(request, \{[\s\S]{0,120}"\/v1\/admin\/development\/providers"/);
+  assert.match(inventaire, /search: new URL\(request\.url\)\.search/);
+  // Seul un role autorise a rattacher un depot peut demander tous les depots.
+  assert.match(inventaire, /inclure_non_lies[\s\S]{0,260}"github\.manage"/);
   assert.match(comptesUi, /Aucun dépôt de ce compte n’est associé à un site/);
   assert.match(comptesUi, /Aucun dépôt lié ne correspond à ce filtre/);
 });
 
-test("l'explorateur GitHub valide les depots et limite chaque lecture", () => {
+test("l'explorateur GitHub garde la permission puis relaie la lecture", () => {
   assert.match(depot, /requirePlatformPermission\(request, "development\.view"\)/);
   assert.match(depot, /roleAutorisePermission\(authorization\.role, "github\.view"\)/);
-  assert.match(depot, /repository: z\.string\(\)\.trim\(\)\.min\(3\)\.max\(201\)/);
-  assert.match(depot, /https:\/\/api\.github\.com\/repos\//);
-  assert.match(depot, /verifierLimiteFournisseur\([\s\S]{0,80}"provider_repository"/);
-  assert.match(depot, /LIMITE_REPONSE/);
-  assert.match(depot, /AbortSignal\.timeout/);
+  assert.match(depot, /proxyAdmin\(request, \{[\s\S]{0,140}"\/v1\/admin\/development\/providers\/github\/repository"/);
+  assert.match(depot, /search: new URL\(request\.url\)\.search/);
 });
 
-test("les appels Vercel verifient la permission et sont limites avant le fournisseur", () => {
-  for (const [source, action] of [
-    [deploiements, "provider_deployments"],
-    [logs, "provider_logs"],
+test("les appels Vercel gardent la permission puis relaient au VPS", () => {
+  for (const [source, chemin] of [
+    [deploiements, "/v1/admin/development/providers/deployments"],
+    [logs, "/v1/admin/development/providers/deployments/"],
   ]) {
     assert.match(source, /requirePlatformPermission\(request, "development\.view"\)/);
     assert.match(source, /roleAutorisePermission\(authorization\.role, "vercel\.view"\)/);
-    assert.match(source, /jetonCompte\(parsed\.data\.compte_id, authorization\.email, "vercel"\)/);
-    assert.match(source, /verifierLimiteFournisseur\(/);
-    assert.ok(source.includes(`"${action}"`));
-    assert.match(source, /AbortSignal\.timeout/);
+    assert.ok(source.includes(chemin), `chemin ${chemin}`);
+    assert.match(source, /proxyAdmin\(/);
   }
+  assert.match(logs, /encodeURIComponent\(deploymentId\)/);
+  assert.match(logs, /\/logs`/);
 });
 
-test("les changements de compte et de mode ont step-up et limitation atomique", () => {
+test("les mutations de comptes gardent la permission et delèguent le step-up", () => {
   for (const handler of ["POST", "PATCH", "DELETE"]) {
     const position = comptes.indexOf(`export async function ${handler}`);
     assert.notEqual(position, -1);
     const corps = comptes.slice(position);
-    assert.match(corps, /requirePlatformPermission/);
-    assert.match(corps, /exigerCodePersonnel\(request, authorization\.email\)/);
-    assert.match(corps, /verifierLimiteFournisseur\([\s\S]{0,100}"provider_account_mutation"/);
+    assert.match(corps, /requirePlatformPermission\(request, "development\.edit"\)/);
+    assert.match(corps, /proxyAdmin\(request, \{[\s\S]{0,40}chemin: CHEMIN/);
   }
-  assert.match(mode, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(mode, /verifierLimiteFournisseur\([\s\S]{0,100}"provider_account_mutation"/);
+  assert.match(comptes, /export async function GET[\s\S]{0,200}"development\.view"/);
+  assert.match(mode, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
+  assert.match(mode, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/development\/comptes\/mode"/);
 });
 
 test("le mode compte unique utilise les comptes centraux aussi pour les sites existants", () => {
@@ -91,19 +87,19 @@ test("le mode compte unique utilise les comptes centraux aussi pour les sites ex
 test("remplacer un jeton conserve le réglage de partage existant", () => {
   assert.match(comptesUi, /function basculerFormulaire\(\) \{\s*const ouvrir = !formulaire;\s*if \(ouvrir\) setPartage\(compte\?\.shared \?\? true\);\s*setFormulaire\(ouvrir\);\s*\}/);
   assert.match(comptesUi, /le réglage de partage actuel est conservé/);
-  assert.match(comptes, /onConflict: "admin_email,provider"/);
+  // L'ecriture idempotente (une ligne par administrateur et fournisseur) est
+  // desormais assuree par mgs-vps et prouvee par ses tests d'integration.
 });
 
-test("les ecritures GitHub exigent une branche de collaboration, une confirmation et une limite", () => {
-  assert.match(fichiers, /BRANCHE_COLLABORATION = \/\^mgs\\\/collaboration\\\//);
-  assert.match(fichiers, /depot\.default_branch === parsed\.data\.branch/);
-  assert.match(fichiers, /masquerSecrets\(parsed\.data\.content\)\.masquages > 0/);
-  assert.match(fichiers, /exigerCodePersonnel\(request, authorization\.email\)/);
-  assert.equal((fichiers.match(/"provider_repository_write"/g) ?? []).length, 2);
-  assert.match(fichiers, /Le fichier a changé sur cette branche depuis son chargement/);
+test("les ecritures GitHub gardent la permission et relaient au VPS", () => {
+  assert.match(fichiers, /requirePlatformPermission\(request, "development\.view"\)/);
+  assert.match(fichiers, /roleAutorisePermission\(authorization\.role, "github\.view"\)/);
+  assert.match(fichiers, /requirePlatformPermission\(request, "development\.edit"\)/);
+  assert.match(fichiers, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
+  assert.match(fichiers, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
 });
 
-test("la limitation fournisseur est fail-closed et conserve uniquement des empreintes", () => {
+test("la limitation fournisseur des sites reste fail-closed et conserve uniquement des empreintes", () => {
   assert.match(limites, /createHmac\("sha256", cle\)/);
   assert.match(limites, /empreinteIpRequete\(request\)/);
   assert.match(limites, /consume_admin_provider_rate_limit/);

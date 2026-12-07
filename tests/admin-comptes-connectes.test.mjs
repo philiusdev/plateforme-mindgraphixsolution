@@ -287,9 +287,10 @@ test("le refus sans MGS_COMPTES_FOURNISSEURS_CLE est franc", () => {
     delete process.env.MGS_COMPTES_FOURNISSEURS_CLE;
     assert.equal(chiffrementComptesDisponible(), false);
     assert.throws(() => chiffrerJeton(JETON_GITHUB), /chiffrement des comptes/);
-    // La route dit explicitement quelle variable manque.
-    assert.match(routesComptes, /MGS_COMPTES_FOURNISSEURS_CLE n’est pas configurée côté serveur/);
-    assert.match(routesComptes, /status: 503/);
+    // La route relaie : le refus 503 nommant la variable manquante est rendu
+    // par mgs-vps, qui seul detient la cle de chiffrement.
+    assert.match(routesComptes, /proxyAdmin\(request, \{ chemin: CHEMIN/);
+    assert.doesNotMatch(routesComptes, /chiffrerJeton|dechiffrerJeton/);
   } finally {
     if (precedent === undefined) delete process.env.MGS_COMPTES_FOURNISSEURS_CLE;
     else process.env.MGS_COMPTES_FOURNISSEURS_CLE = precedent;
@@ -314,7 +315,7 @@ test("les roles insuffisants ne peuvent pas connecter ni lire (matrice de permis
   assert.equal(roleAutorisePermission("developer", "platform_admins.manage"), false);
 });
 
-test("les routes comptes gardent leurs permissions et step-ups", () => {
+test("les routes comptes gardent leurs permissions et delèguent le step-up", () => {
   // Lecture pour read_only, ecritures pour development.edit uniquement.
   assert.match(routesComptes, /export async function GET\([\s\S]*?requirePlatformPermission\(request, "development\.view"\)/);
   for (const gestionnaire of ["POST", "PATCH", "DELETE"]) {
@@ -322,18 +323,16 @@ test("les routes comptes gardent leurs permissions et step-ups", () => {
     assert.notEqual(position, -1);
     const corps = routesComptes.slice(position);
     assert.match(corps, /requirePlatformPermission\(request, "development\.edit"\)/);
-    assert.match(corps, /exigerCodePersonnel\(request, authorization\.email\)/);
+    assert.match(corps, /proxyAdmin\(request, \{[\s\S]{0,40}chemin: CHEMIN/);
   }
-  // Reverification a la demande : lecture, limitee, jamais la valeur en sortie.
+  // Reverification a la demande : lecture, relaiee au VPS qui applique la
+  // limite fournisseur et journalise.
   assert.match(routeVerifier, /export async function POST/);
   assert.match(routeVerifier, /requirePlatformPermission\(request, "development\.view"\)/);
-  assert.match(routeVerifier, /verifierLimiteFournisseur\([\s\S]{0,40}"provider_inventory"/);
-  assert.match(routeVerifier, /compte_fournisseur_reverifie/);
-  // Mode compte unique : owner + code personnel + journal.
+  assert.match(routeVerifier, /"\/v1\/admin\/development\/comptes\/verifier"/);
+  // Mode compte unique : owner, puis code personnel et journal dans mgs-vps.
   assert.match(routeMode, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
-  assert.match(routeMode, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(routeMode, /journaliserAction\(/);
-  assert.match(routeMode, /mode_compte_unique_active|mode_comptes_individuels_active/);
+  assert.match(routeMode, /"\/v1\/admin\/development\/comptes\/mode"/);
 });
 
 test("aucune route comptes ne touche aux colonnes ou cles chiffrees", () => {
@@ -342,25 +341,20 @@ test("aucune route comptes ne touche aux colonnes ou cles chiffrees", () => {
     ["comptes/verifier/route.ts", routeVerifier],
     ["comptes/mode/route.ts", routeMode],
   ]) {
-    // Aucune manipulation directe de la valeur en clair : les routes
-    // deleguent a lib/comptes-fournisseurs.ts, qui seul detient le decryptage.
+    // Le chiffrement et le dechiffrement vivent uniquement dans mgs-vps.
     assert.ok(!source.includes("dechiffrerJeton"), `${nom} ne dechiffre pas directement`);
-    // La seule mention autorisee : l'ecriture du bloc chiffre, jamais une lecture.
-    const occurrences = (source.match(/token_chiffre/g) ?? []).length;
-    const autorisee = nom === "comptes/route.ts" ? 1 : 0;
-    assert.equal(occurrences, autorisee, `${nom} : ${occurrences} occurrence(s) de token_chiffre`);
-  }
-  assert.match(routesComptes, /token_chiffre: chiffrerJeton\(token\)/);
-  for (const source of [routeVerifier, routeMode]) {
-    assert.ok(!source.includes("token_chiffre"), "les routes verifier/mode ne lisent pas le bloc chiffre");
+    assert.ok(!source.includes("chiffrerJeton"), `${nom} ne chiffre pas directement`);
+    assert.ok(!source.includes("token_chiffre"), `${nom} ne lit pas le bloc chiffre`);
+    assert.ok(!source.includes("getAdminClient"), `${nom} ne touche pas Supabase`);
   }
 });
 
-test("les echecs de connexion sont journalises sans la valeur du jeton", () => {
-  assert.match(routesComptes, /action: "compte_fournisseur_refuse"/);
-  assert.match(routesComptes, /limite_debit_fournisseur|refus_fournisseur/);
-  assert.match(routesComptes, /Retry-After/);
-  assert.match(routesComptes, /compte_fournisseur_connecte/);
+test("les echecs de connexion sont journalises par le VPS, jamais par la console", () => {
+  // La console ne lit pas le corps et ne journalise pas le jeton : elle relaie.
+  // Le journal `compte_fournisseur_refuse` / `compte_fournisseur_connecte` et
+  // l'en-tete Retry-After sont prouves par les tests de mgs-vps.
+  assert.doesNotMatch(routesComptes, /journaliserAction|console\.log|token_chiffre/);
+  assert.match(routesComptes, /proxyAdmin\(/);
 });
 
 test("l'interface ne propose jamais d'afficher le jeton", () => {

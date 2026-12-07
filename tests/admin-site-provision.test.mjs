@@ -191,9 +191,9 @@ test("le dépôt se choisit depuis une liste GitHub recherchable et paginée", (
   assert.match(stylesCockpit, /main\.dashboard :is\(button, \[role="tab"\], \[role="option"\]\)\[aria-pressed="true"\]/);
   assert.match(stylesCockpit, /main\.dashboard input\[type="radio"\]/);
   assert.match(stylesProvision, /\.optionDepotActive/);
-  assert.match(routeProviders, /parsed\.data\.inclure_non_lies[\s\S]{0,220}"github\.manage"/);
-  assert.match(routeProviders, /parsed\.data\.inclure_non_lies \? undefined : compte\?\.id/);
-  assert.match(routeProviders, /jetonCompte\(parsed\.data\.compte_id, authorization\.email, parsed\.data\.provider\)/);
+  assert.match(routeProviders, /inclure_non_lies[\s\S]{0,260}"github\.manage"/);
+  // L'inventaire (dont la resolution du jeton du compte choisi) est servi par mgs-vps.
+  assert.match(routeProviders, /proxyAdmin\(request, \{[\s\S]{0,120}"\/v1\/admin\/development\/providers"/);
 });
 
 test("le callback central transmet les liens d’invitation et de confirmation au site", () => {

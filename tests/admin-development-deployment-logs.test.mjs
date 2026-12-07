@@ -16,14 +16,13 @@ const panneauDeveloppement = readFileSync(
 );
 const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 
-test("les journaux d'un déploiement global sont authentifiés, bornés et liés au projet vérifié", () => {
+test("les journaux d'un déploiement global sont authentifiés puis relayés au VPS", () => {
   assert.match(routeLogs, /requirePlatformPermission\(request, "development\.view"\)/);
   assert.match(routeLogs, /roleAutorisePermission\(authorization\.role, "vercel\.view"\)/);
-  assert.match(routeLogs, /https:\/\/api\.vercel\.com/);
-  assert.match(routeLogs, /deployment\?\.projectId !== parsed\.data\.project_id/);
-  assert.match(routeLogs, /normaliserEvenementsBuild/);
-  assert.match(routeLogs, /AbortSignal\.timeout/);
-  assert.match(routeLogs, /LIMITE_REPONSE/);
+  assert.match(routeLogs, /proxyAdmin\(request, \{[\s\S]{0,200}deployments\//);
+  assert.match(routeLogs, /encodeURIComponent\(deploymentId\)/);
+  // La liaison au projet verifie, le masquage et la borne de taille sont
+  // appliques par mgs-vps (tests dedies).
 });
 
 test("l'historique de déploiement affiche les logs dans le centre, sans lien d'aperçu externe", () => {
