@@ -60,14 +60,13 @@ test("un compte manquant reste indisponible et les pages reflètent le total exa
   });
 });
 
-test("la route controle chaque section et ne selectionne aucun secret d'identifiant", async () => {
+test("la console relaie le centre de securite sans lire Supabase", async () => {
   const route = await readFile(new URL("../app/api/admin/securite/route.ts", import.meta.url), "utf8");
   assert.match(route, /requirePlatformAdmin\(request,\s*"read_only"\)/);
-  assert.match(route, /autorisationsCentreSecurite\(authorization\.role\)/);
-  assert.match(route, /autorisations\.acces\s*\?\s*lireAcces/);
-  assert.match(route, /autorisations\.identifiants\s*\?/);
-  assert.match(route, /endpoint:\s*endpointSecurise\(ligne\.endpoint\)/);
-  assert.match(route, /totalExact\(accesInitial\?\.count\s*\?\?\s*null\)/);
-  assert.doesNotMatch(route, /secret_hash|request_ip_hash|key_id|error\.message|error\?\.message/);
-  assert.match(route, /\.select\("created_at,rotated_at,revoked_at,site:sites/);
+  assert.match(route, /proxyAdmin\(request, \{/);
+  assert.match(route, /chemin: "\/v1\/admin\/securite"/);
+  assert.match(route, /search: new URL\(request\.url\)\.search/);
+  // Les sections, les totaux exacts et la selection des colonnes vivent dans
+  // `mgs-vps` ; la console ne peut plus exposer une colonne par megarde.
+  assert.doesNotMatch(route, /getAdminClient|@supabase|api_request_log|site_credentials|secret_hash|request_ip_hash/);
 });

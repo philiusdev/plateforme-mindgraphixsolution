@@ -152,8 +152,11 @@ test("le code personnel remplace TOTP pour les actions sensibles", async () => {
 });
 
 test("le propriétaire fondateur ne peut être retiré ni rétrogradé", async () => {
+  // L'invariant est tenu par `mgs-vps` (compte fondateur, anciennete, dernier
+  // proprietaire). La console relaie sans reecrire la regle.
   const route = await lire("../app/api/admin/registre/route.ts");
-  assert.match(route, /Le compte propriétaire principal de Philippe ne peut être retiré ni rétrogradé/);
+  assert.match(route, /\/v1\/admin\/platform-admins/);
+  assert.doesNotMatch(route, /getAdminClient|@supabase|modifier_registre_admin/);
   const ui = await lire("../components/admin-registre.tsx");
   assert.match(ui, /philippefaizsanon@gmail\.com/);
   assert.match(ui, /Propriétaire fondateur protégé/);

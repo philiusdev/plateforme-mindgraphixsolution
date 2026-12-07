@@ -19,11 +19,14 @@ const health = readFileSync(
   "utf8",
 );
 
-test("les comptes admin sont provisionnes avec le tenant mgs", () => {
-  assert.match(
-    registre,
-    /createUser\(\{[\s\S]{0,180}user_metadata: \{ tenant: "mgs" \}/,
-  );
+test("les comptes admin sont provisionnes par mgs-vps, sans creation Supabase", () => {
+  // Le registre ne cree plus de compte Auth Supabase : `mgs-vps` resout ou
+  // cree le compte Better Auth, puis inscrit l'administrateur. La console ne
+  // fait que relayer l'adresse et le role.
+  assert.match(registre, /\/v1\/admin\/platform-admins/);
+  assert.doesNotMatch(registre, /@supabase|createUser\(|user_metadata/);
+  // L'ancien flux Supabase reste documente par sa fonction Edge et sa
+  // migration, sans etre appele par la console.
   assert.match(
     edge,
     /selectedBrand === "mgs"[\s\S]{0,900}user_metadata: \{ tenant: "mgs" \}/,
