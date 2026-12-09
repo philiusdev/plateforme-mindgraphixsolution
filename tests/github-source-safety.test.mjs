@@ -17,6 +17,8 @@ test("path validation rejects traversal and control characters", () => {
   assert.equal(cheminValide("src/../../secrets"), false);
   assert.equal(cheminValide("src\\..\\secrets"), false);
   assert.equal(cheminValide("src/\u0000file.ts"), false);
+  assert.equal(cheminValide("a".repeat(1501)), false);
+  assert.equal(cheminValide("a".repeat(1500)), true);
 });
 
 test("sensitive files and credential directories are excluded", () => {

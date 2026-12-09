@@ -81,11 +81,15 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   // Trop de preuves en attente pour cet espace : eviter le spam a l'admin.
-  const { count } = await admin
+  const { count, error: erreurComptage } = await admin
     .from("payment_proofs")
     .select("id", { count: "exact", head: true })
     .eq("tenant_id", auth.tenantId)
     .eq("status", "en_attente");
+  if (erreurComptage) {
+    console.error("[mgs-paiement] Comptage des preuves en attente impossible.", erreurComptage.message);
+    return NextResponse.json({ error: "Les preuves de paiement sont momentanément indisponibles." }, { status: 503 });
+  }
   if ((count ?? 0) >= MAX_EN_ATTENTE) {
     return NextResponse.json({ error: "Trop de preuves en attente pour cet espace. Patientez la revue d’une précédente." }, { status: 429 });
   }

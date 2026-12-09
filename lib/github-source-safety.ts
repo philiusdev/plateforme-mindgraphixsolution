@@ -16,6 +16,7 @@ const NOMS_INTERDITS = new Set([
 ]);
 const DOSSIERS_INTERDITS = new Set([".ssh", ".aws", ".azure", ".kube", "certificates"]);
 const EXTENSIONS_INTERDITES = /\.(?:pem|key|p12|pfx|keystore|jks|mobileprovision|tfstate)$/i;
+export const LONGUEUR_CHEMIN_MAX = 1_500;
 /**
  * Cles qui n'appartiennent pas au site mais a la plateforme entiere.
  *
@@ -37,7 +38,7 @@ const CLES_PLATEFORME = /^(?:MGS_GITHUB_TOKEN|MGS_VERCEL_TOKEN|MGS_COMPTES_FOURN
 const CLES_PRIVILEGEES = /(?:^|_)(?:SUPABASE_(?:SERVICE_ROLE|SERVICE|SECRET|DB)_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_MANAGEMENT_API_TOKEN|DATABASE_URL|DIRECT_URL|POSTGRES(?:_[A-Z0-9]+)*_(?:URL|PASSWORD)|DB_PASSWORD|SERVICE_ROLE_KEY|ADMIN_(?:KEY|TOKEN)|ROOT_(?:KEY|TOKEN))(?:$|_)/;
 
 export function cheminValide(path: string): boolean {
-  if (path.includes("\\") || path.startsWith("/") || path.endsWith("/") || /[\u0000-\u001f\u007f]/.test(path)) {
+  if (path.length > LONGUEUR_CHEMIN_MAX || path.includes("\\") || path.startsWith("/") || path.endsWith("/") || /[\u0000-\u001f\u007f]/.test(path)) {
     return false;
   }
   const segments = path ? path.split("/") : [];

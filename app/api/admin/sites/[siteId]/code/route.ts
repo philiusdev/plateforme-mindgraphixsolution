@@ -377,6 +377,8 @@ export async function GET(
         if (
           typeof item.name !== "string" ||
           typeof item.path !== "string" ||
+          item.path.length > 1_500 ||
+          !cheminValide(item.path) ||
           (item.type !== "file" && item.type !== "dir") ||
           cheminSensible(item.path)
         ) return [];
