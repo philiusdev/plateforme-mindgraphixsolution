@@ -2470,6 +2470,12 @@ export function AdminDashboard() {
               );
               return true;
             }}
+            onCreateTenant={async (nom, slug) => {
+              const resultat = await ecrire("POST", { nom, slug }, sectionsDe({ kind: "tenant" }), "/api/admin/tenants");
+              if (!resultat.ok) return false;
+              ajouter("vert", `L’espace client « ${nom} » a été créé dans MGS. Votre compte en est le propriétaire initial.`);
+              return true;
+            }}
             onInvite={async (tenantId, email, role) => {
               const resultat = await ecrire(
                 "POST",

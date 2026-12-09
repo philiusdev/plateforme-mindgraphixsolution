@@ -64,6 +64,7 @@ export function PanneauAdmins({
   onNomme,
   onRetire,
   onInvite,
+  onCreateTenant,
   confirmer,
 }: {
   espaces: Tenant[];
@@ -78,6 +79,8 @@ export function PanneauAdmins({
   onRetire: (membre: Membre) => Promise<boolean>;
   /** Rend `true` quand l'e-mail d'invitation est parti. */
   onInvite: (tenantId: string, email: string, role: Droit) => Promise<boolean>;
+  /** Crée un espace client sur MGS et rafraîchit la liste. */
+  onCreateTenant: (nom: string, slug: string) => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
   // La saisie de nomination vit ici, et non dans l'ecran : elle est par espace,
@@ -92,6 +95,7 @@ export function PanneauAdmins({
   const [pageMembres, setPageMembres] = useState(1);
   const [taillePageMembres, setTaillePageMembres] = useState(20);
   const [actualisationMembres, setActualisationMembres] = useState(0);
+  const [nouveauClient, setNouveauClient] = useState({ nom: "", slug: "" });
   const [registre, setRegistre] = useState<{
     cle: string;
     page: number;
@@ -264,6 +268,33 @@ export function PanneauAdmins({
           </>
         }
       />
+      <PanneauConsole
+        titre="Nouveau client"
+        description="Créez l’espace dans MGS. Votre compte devient son propriétaire initial ; les autres accès se gèrent ensuite dans le registre.">
+        <form
+          className={`stack ${styles.formulaireNomination}`}
+          onSubmit={(evenement) => {
+            evenement.preventDefault();
+            const nom = nouveauClient.nom.trim();
+            const slug = nouveauClient.slug.trim().toLowerCase();
+            if (!nom || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return;
+            void onCreateTenant(nom, slug).then((reussi) => {
+              if (reussi) setNouveauClient({ nom: "", slug: "" });
+            });
+          }}>
+          <div className={styles.champsNomination}>
+            <label htmlFor="nouveau-client-nom">
+              Nom du client
+              <input id="nouveau-client-nom" required maxLength={120} placeholder="Ex. Atelier Koudougou" value={nouveauClient.nom} onChange={(evenement) => setNouveauClient((valeur) => ({ ...valeur, nom: evenement.target.value }))} />
+            </label>
+            <label htmlFor="nouveau-client-slug">
+              Identifiant public
+              <input id="nouveau-client-slug" required maxLength={64} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="atelier-koudougou" value={nouveauClient.slug} onChange={(evenement) => setNouveauClient((valeur) => ({ ...valeur, slug: evenement.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-{2,}/g, "-").replace(/^-|-$/g, "") }))} />
+            </label>
+            <button type="submit" disabled={busy || !nouveauClient.nom.trim() || !nouveauClient.slug.trim()}>Créer l’espace client</button>
+          </div>
+        </form>
+      </PanneauConsole>
       <GrilleKpi auto>
         <KpiConsole icone="espaces" ton="bleu" libelle="Espaces affichés" valeur={nombre(espaces.length)} note={`sur ${nombre(pagination.total)} au total`} />
         <KpiConsole
