@@ -17,6 +17,7 @@ Back-office central. Les routes `/api/v1/*` exigent `X-Site-Key` et `Authorizati
 - [`AUDIT-ARCHITECTURE-MGS.md`](docs/AUDIT-ARCHITECTURE-MGS.md) — cartographie initiale des capacités, écarts et priorités d’architecture/sécurité.
 - [`APPLIQUER-MGS-ACCOUNT.md`](docs/APPLIQUER-MGS-ACCOUNT.md) — appliquer ou réappliquer le MGS Account sur le projet commun.
 - [`DIRECTION-ARTISTIQUE-COCKPIT.md`](docs/DIRECTION-ARTISTIQUE-COCKPIT.md) — références, grammaire visuelle et couverture de la refonte cinématique de la console.
+- [`CIBLE-CENTRE-CONTROLE-IDE-VPS.md`](docs/CIBLE-CENTRE-CONTROLE-IDE-VPS.md) — cible fonctionnelle et sécurité de l’IDE hébergé sur le VPS.
 
 ## Première connexion Supabase
 
