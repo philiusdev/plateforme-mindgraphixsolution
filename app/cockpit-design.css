@@ -2661,3 +2661,70 @@ main.dashboard [class*="_heroSite"] {
     outline: none;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Couche centre de contrôle : moins de décor, plus de décision.
+   Les actions primaires ressortent, les listes restent lisibles et les
+   panneaux de détail conservent leur contexte sur les grands écrans.
+   -------------------------------------------------------------------------- */
+main.dashboard .console-page {
+  max-width: 1480px;
+  margin-inline: auto;
+}
+
+main.dashboard .console-page > .console-page-header,
+main.dashboard .console-page > header {
+  position: relative;
+  isolation: isolate;
+  margin-bottom: clamp(1.25rem, 2vw, 2rem);
+  padding: clamp(1.25rem, 2.4vw, 2rem);
+  border: 1px solid var(--hud-file-fort);
+  border-radius: calc(var(--carte-rayon) + 2px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--hud-cyan) 7%, var(--carte)), var(--carte) 52%);
+  box-shadow: 0 18px 42px -32px rgb(0 0 0 / 75%);
+}
+
+main.dashboard .console-page > .console-page-header::after,
+main.dashboard .console-page > header::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 4px;
+  border-radius: inherit;
+  background: var(--hud-cyan);
+  content: "";
+}
+
+main.dashboard .master-detail {
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  main.dashboard .master-detail > :last-child {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+  }
+}
+
+main.dashboard .console-page button:not(.text-button):not(.button-secondary) {
+  font-weight: 650;
+}
+
+main.dashboard .console-page :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--hud-cyan-vif);
+  outline-offset: 3px;
+}
+
+[data-theme="light"] main.dashboard .console-page > .console-page-header,
+[data-theme="light"] main.dashboard .console-page > header {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--hud-cyan) 5%, var(--carte)), var(--carte) 56%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main.dashboard .console-page > .console-page-header,
+  main.dashboard .console-page > header {
+    transition: none;
+  }
+}
