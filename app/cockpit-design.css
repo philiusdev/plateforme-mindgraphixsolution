@@ -2663,6 +2663,175 @@ main.dashboard [class*="_heroSite"] {
 }
 
 /* --------------------------------------------------------------------------
+   Refonte globale du centre de contrôle.
+   Même hiérarchie sur tous les écrans : contexte, indicateurs, travail,
+   confirmation. Les panneaux restent fonctionnels et ne dépendent pas d'un
+   effet décoratif pour transmettre leur état.
+   -------------------------------------------------------------------------- */
+main.dashboard {
+  --console-gouttiere: clamp(1rem, 2.4vw, 2.5rem);
+  --console-surface: color-mix(in srgb, var(--carte) 96%, var(--hud-cyan));
+  --console-surface-2: color-mix(in srgb, var(--surface-2) 94%, var(--hud-cyan));
+}
+
+main.dashboard .navigationConsole {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 5%, var(--surface)), var(--surface) 28%),
+    var(--surface);
+  border-right-color: var(--hud-file);
+}
+
+main.dashboard .navigationConsole .tabs {
+  gap: 0.35rem;
+}
+
+main.dashboard .navigationConsole .tabs button {
+  min-height: 2.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  color: var(--muted);
+  transition: background-color var(--hud-duree) var(--hud-ease), color var(--hud-duree) var(--hud-ease), border-color var(--hud-duree) var(--hud-ease), transform var(--hud-duree) var(--hud-ease);
+}
+
+main.dashboard .navigationConsole .tabs button:hover {
+  border-color: var(--hud-file);
+  background: color-mix(in srgb, var(--hud-cyan) 8%, transparent);
+  color: var(--ink);
+  transform: translateX(2px);
+}
+
+main.dashboard .navigationConsole .tabs button.active {
+  border-color: var(--hud-file-fort);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hud-cyan) 17%, transparent), color-mix(in srgb, var(--hud-cyan) 5%, transparent));
+  color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--hud-cyan), 0 8px 20px -18px var(--hud-cyan);
+}
+
+main.dashboard .navigationConsole .tabs button.active .iconeOnglet {
+  color: var(--hud-cyan-vif);
+  opacity: 1;
+}
+
+main.dashboard .console-page {
+  width: min(100%, 1500px);
+  margin-inline: auto;
+  padding-inline: var(--console-gouttiere);
+}
+
+main.dashboard .console-page > :is(header, .console-page-header) {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 1.25rem;
+  padding: clamp(1.2rem, 2vw, 2rem);
+  border: 1px solid var(--hud-file-fort);
+  border-radius: 1rem;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--hud-cyan) 8%, var(--console-surface)), var(--console-surface) 58%);
+  box-shadow: 0 22px 55px -42px rgb(0 0 0 / 90%), inset 0 1px 0 color-mix(in srgb, white 7%, transparent);
+}
+
+main.dashboard .console-page h1 {
+  max-width: 34ch;
+  font-size: clamp(1.45rem, 2.4vw, 2.25rem);
+  letter-spacing: -0.035em;
+}
+
+main.dashboard .console-page h2 {
+  letter-spacing: -0.025em;
+}
+
+main.dashboard .console-page :is(.panneau, .panel-contenu, .console-card, .console-panel) {
+  border-color: var(--hud-file);
+  background-color: var(--console-surface);
+}
+
+main.dashboard .console-page :is(.panneau, .console-card, .console-panel) {
+  border-radius: 0.9rem;
+  box-shadow: 0 16px 38px -34px rgb(0 0 0 / 85%);
+}
+
+main.dashboard .console-page :is(table, .tableau, [role="table"]) {
+  border-color: var(--hud-file);
+  background: var(--console-surface);
+}
+
+main.dashboard .console-page :is(th, [role="columnheader"]) {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+main.dashboard .console-page :is(td, th, [role="cell"], [role="columnheader"]) {
+  border-bottom-color: var(--hud-file);
+}
+
+main.dashboard .console-page tbody tr:hover,
+main.dashboard .console-page [role="row"]:hover {
+  background: color-mix(in srgb, var(--hud-cyan) 5%, transparent);
+}
+
+main.dashboard .console-page :is(input, select, textarea) {
+  min-height: 2.65rem;
+  border-color: var(--hud-file-fort);
+  border-radius: 0.55rem;
+  background: var(--console-surface-2);
+}
+
+main.dashboard .console-page :is(input, select, textarea):hover {
+  border-color: color-mix(in srgb, var(--hud-cyan) 55%, var(--line-fort));
+}
+
+main.dashboard .console-page :is(input, select, textarea):focus-visible,
+main.dashboard .console-page button:focus-visible {
+  outline: 2px solid var(--hud-cyan-vif);
+  outline-offset: 3px;
+}
+
+main.dashboard .console-page button:not(.text-button):not(.button-secondary) {
+  min-height: 2.65rem;
+  border-radius: 0.55rem;
+  font-weight: 700;
+}
+
+main.dashboard .console-page .notice {
+  border-left: 3px solid var(--hud-cyan);
+  background: color-mix(in srgb, var(--hud-cyan) 7%, var(--console-surface));
+}
+
+main.dashboard .master-detail {
+  align-items: start;
+  gap: clamp(1rem, 1.8vw, 1.5rem);
+}
+
+@media (min-width: 1100px) {
+  main.dashboard .master-detail > :last-child {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  main.dashboard .console-page {
+    padding-inline: 0.85rem;
+  }
+
+  main.dashboard .console-page > :is(header, .console-page-header) {
+    border-radius: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main.dashboard .navigationConsole .tabs button,
+  main.dashboard .console-page * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
    Couche centre de contrôle : moins de décor, plus de décision.
    Les actions primaires ressortent, les listes restent lisibles et les
    panneaux de détail conservent leur contexte sur les grands écrans.
