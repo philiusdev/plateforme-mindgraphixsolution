@@ -7,10 +7,6 @@
     {
       "path": "/api/v1/billing/renouvellement",
       "schedule": "7 4 * * *"
-    },
-    {
-      "path": "/api/v1/jobs/traiter",
-      "schedule": "7 5 * * *"
     }
   ]
 }
