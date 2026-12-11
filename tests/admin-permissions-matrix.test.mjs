@@ -141,5 +141,10 @@ test("la garde plateforme renvoie 403 (jamais 500 ni 200) quand le role ne suffi
     new URL("../lib/agency-requests.ts", import.meta.url),
     "utf8",
   );
-  assert.match(agence, /status:\s*403/);
+  // L'ancienne garde d'espace des demandes est retiree : refus explicite
+  // 503, jamais un acces accorde ; les routes relaiees gardent
+  // requirePlatformPermission (voir le balayage ci-dessus).
+  assert.match(agence, /AGENCE_METIER_NON_PORTE/);
+  assert.match(agence, /status:\s*503/);
+  assert.doesNotMatch(agence, /@supabase\/|getAdminClient|creerClientServeur/);
 });

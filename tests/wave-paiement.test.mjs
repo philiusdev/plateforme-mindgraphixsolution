@@ -430,13 +430,18 @@ test(
   }),
 );
 
-test("la route checkout ne solde jamais une facture (seule la notification signee le fait)", () => {
+test("la route checkout relaie le paiement sans solder ni lire de base", () => {
+  // La variante checkout est un simple relais vers la route paiement de
+  // mgs-vps (pay_url: null, can_pay_online: false) : aucun prestataire
+  // n'est appele par la console et aucune facture n'est soldee ici. Le seul
+  // chemin historique de solde (notification signee) est lui-meme retire et
+  // refuse explicitement (voir app/api/v1/billing/notification/route.ts).
   const source = readFileSync(
     new URL("../app/api/v1/billing/paiement/checkout/route.ts", import.meta.url),
     "utf8",
   );
   assert.doesNotMatch(source, /status:\s*["']paid["']/);
-  assert.doesNotMatch(source, /status:\s*["']paid["']/);
   assert.doesNotMatch(source, /\.update\(\{[^}]*paid_at/);
-  assert.match(source, /encaisserViaProvider/);
-});
+  assert.doesNotMatch(source, /getAdminClient|@supabase\/|\.from\(|\.update\(/);
+  assert.match(source, /proxySite\(request, "\/api\/v1\/billing\/paiement"\)/);
+});;

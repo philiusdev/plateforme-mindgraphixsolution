@@ -35,13 +35,11 @@
  * compilation. Ne pas « corriger » ces imports.
  */
 
-import { getAdminClient } from "../supabase-admin.ts";
 import {
   configurationCheckoutOrangeMoney,
-  recupererSessionOrangeMoney,
   type ResultatSessionOrangeMoney,
 } from "./orange-money.ts";
-import { recupererSessionWave, type ResultatSessionWave } from "./wave.ts";
+import { type ResultatSessionWave } from "./wave.ts";
 
 const DEVISE_SURE = /^[A-Za-z]{3}$/;
 
@@ -349,29 +347,17 @@ async function encaisserOrangeMoney(
   return lireSessionCreee("Orange Money", "ORANGE_MONEY_API_KEY", reponse);
 }
 
-type LigneFactureConfirmation = {
-  id: string;
-  number: string;
-  status: string;
-  amount_cents: number;
-  currency: string;
-  provider_invoice_ref: string | null;
-};
-
 /**
- * Relit la session de paiement d'une facture chez le prestataire et dit si
- * l'argent est vraiment entre. En partant de l'identifiant interne de la
- * facture : la session est connue via `provider_invoice_ref`.
+ * Relit la session de paiement d'une facture chez le prestataire.
  *
- * LECTURE SEULE, sans ecriture : le seul chemin qui solde une facture est la
- * notification signee. `confirme: true` est une INFORMATION de rapprochement
- * (« le prestataire affiche le paiement fini ») ; il n'autorise a lui seul
- * aucune ecriture sur la facture.
+ * `mgs-vps` ne fournit pas de lecture de facture pour ce rapprochement : la
+ * console ne peut donc plus retrouver `provider_invoice_ref` ni comparer le
+ * montant sans revenir a Supabase. La fonction refuse explicitement, sans
+ * supposer un paiement termine et sans ecrire quoi que ce soit.
  *
- * `confirme` exige en outre que tout ce que le prestataire renvoie concorde :
- * montant annonce = montant de la facture, devise identique, reference client
- * identique a `invoiceId` si elle est renvoyee. Un ecart, ou un payload
- * illisible, donne `confirme: false`.
+ * LECTURE SEULE, sans ecriture : le seul chemin qui solde une facture reste la
+ * notification signee, elle-meme non portee (voir
+ * `/api/v1/billing/notification`).
  */
 export async function confirmerEncaissementViaProvider(
   invoiceId: string,
@@ -392,96 +378,11 @@ export async function confirmerEncaissementViaProvider(
     };
   }
 
-  let supabase: ReturnType<typeof getAdminClient>;
-  try {
-    supabase = getAdminClient();
-  } catch {
-    return {
-      ok: false,
-      confirme: false,
-      motif: "Configuration Supabase manquante : la facture ne peut pas etre relue.",
-    };
-  }
-
-  const { data: trouvees, error: erreurFacture } = await supabase
-    .from("billing_invoices")
-    .select("id,number,status,amount_cents,currency,provider_invoice_ref")
-    .eq("id", factureId)
-    .eq("tenant_id", espace)
-    .limit(1);
-
-  if (erreurFacture) {
-    console.error("[mgs-billing] Lecture de la facture impossible.", erreurFacture.message);
-    return { ok: false, confirme: false, motif: "Service momentanement indisponible." };
-  }
-  const facture = (trouvees?.[0] as LigneFactureConfirmation | undefined) ?? null;
-  if (!facture) {
-    // Pas de fuite d'information entre espaces.
-    return { ok: false, confirme: false, motif: "Facture introuvable." };
-  }
-
-  const commun = {
-    factureId: facture.id,
-    montantAttenduCents: facture.amount_cents,
-    deviseAttendue: facture.currency.toUpperCase(),
-  };
-
-  if (!facture.provider_invoice_ref) {
-    return {
-      ...commun,
-      ok: true,
-      confirme: false,
-      sessionId: null,
-      motif: "Aucune session de paiement n'est rattachee a cette facture.",
-    };
-  }
-
-  const reference = facture.provider_invoice_ref;
-  const relecture =
-    choix === "wave"
-      ? await recupererSessionWave(reference)
-      : await recupererSessionOrangeMoney(reference);
-
-  if (!relecture.configure) {
-    return { ...commun, ok: false, confirme: false, sessionId: reference, motif: relecture.motif };
-  }
-  if (!relecture.trouvee || !relecture.session) {
-    return { ...commun, ok: true, confirme: false, sessionId: reference, motif: relecture.motif };
-  }
-
-  const session = relecture.session;
-  const deviseAnnoncee = session.devise;
-  const montantAnnonce = session.montantCents;
-  const referenceAnnoncee = session.clientReferenceId;
-
-  const montantConcorde = montantAnnonce === null || montantAnnonce === facture.amount_cents;
-  const deviseConcorde =
-    deviseAnnoncee === null || deviseAnnoncee === facture.currency.toUpperCase();
-  const referenceConcorde =
-    referenceAnnoncee === null || referenceAnnoncee === facture.id;
-
-  const confirme = relecture.payee && montantConcorde && deviseConcorde && referenceConcorde;
-  let motif: string | undefined;
-  if (!relecture.payee) {
-    motif = "Le prestataire ne confirme pas un paiement termine pour cette session.";
-  } else if (!montantConcorde) {
-    motif = "Le montant annonce par le prestataire differe de la facture.";
-  } else if (!deviseConcorde) {
-    motif = "La devise annoncee par le prestataire differe de la facture.";
-  } else if (!referenceConcorde) {
-    motif = "La reference de la session ne correspond pas a cette facture.";
-  }
-  if (confirme) motif = "Le prestataire confirme le paiement et tout concorde avec la facture.";
-
   return {
-    ...commun,
-    ok: true,
-    confirme,
-    motif,
-    sessionId: reference,
-    montantAnnonceCents: montantAnnonce,
-    deviseAnnoncee,
-    referenceCoherente: referenceAnnoncee === null ? null : referenceConcorde,
-    session,
+    ok: false,
+    confirme: false,
+    motif:
+      "La relève de la facture n'est pas portée par mgs-vps : aucun rapprochement n'est supposé. " +
+      "Le règlement se fait auprès de l'agence.",
   };
 }

@@ -148,9 +148,13 @@ test("le verrouillage du code personnel est delegue a mgs-vps", async () => {
   assert.match(confirmationSensible, /entetesRelayes\(request\.headers\)/);
   assert.doesNotMatch(confirmationSensible, /failed_attempts|locked_at|locked_until|463|423/);
 
+  // La garde ne relit plus la table des tentatives (compteur delegue
+  // ci-dessus) : l'ancien controle de verrouillage refuse explicitement
+  // 503, jamais un acces accorde sur un etat inconnu.
   const garde = await lire("../lib/platform-admin-auth.ts");
-  assert.match(garde, /select\("locked_at,locked_until"\)/);
-  assert.match(garde, /status: 423/);
+  assert.doesNotMatch(garde, /select\("locked_at,locked_until"\)|admin_security_attempts/);
+  assert.match(garde, /VERROUILLAGE_ADMIN_NON_PORTE/);
+  assert.match(garde, /status: 503/);
 
   const reauth = await lire("../lib/admin-step-up-http.ts");
   assert.doesNotMatch(reauth, /p_ip_hash|p_user_agent|empreinteIpRequete/);

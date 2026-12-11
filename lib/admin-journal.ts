@@ -1,6 +1,17 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import { masquerValeursAudit } from "./admin-audit-redaction.ts";
+
+/**
+ * Client minimal attendu pour l'ecriture du journal.
+ *
+ * `mgs-vps` expose une lecture `/v1/admin/journal`, mais aucune route
+ * d'ecriture : la seule porte reste `journaliserAction()` cote API. Les routes
+ * de la console qui ne sont pas encore portees continuent donc d'ecrire dans
+ * Supabase via ce client injecte. Le type structurel evite d'importer le SDK
+ * Supabase ici, sans changer le contrat des appelants existants.
+ */
+type ClientJournal = {
+  rpc: (...args: any[]) => PromiseLike<{ error: { message: string } | null }>;
+};
 
 /**
  * Journal des modifications d'etat de la console d'administration.
@@ -115,7 +126,7 @@ export function masquerValeurAudit(value: unknown): unknown {
  * ecriture qui n'a pas eu lieu.
  */
 export async function journaliserAction(
-  supabase: SupabaseClient<any, any, any>,
+  supabase: ClientJournal,
   acteur: string,
   entree: EntreeAudit,
 ): Promise<void> {
@@ -155,7 +166,7 @@ export type CategorieAccesDonnees = "membres" | "messages" | "factures";
  * Meme contrat que `journaliserAction` : aucun echec ne remonte a l'appelant.
  */
 export async function journaliserAccesDonnees(
-  supabase: SupabaseClient<any, any, any>,
+  supabase: ClientJournal,
   acteur: string,
   acces: {
     categorie: CategorieAccesDonnees;
