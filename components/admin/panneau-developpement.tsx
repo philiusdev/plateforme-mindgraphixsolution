@@ -52,7 +52,7 @@ const TAILLE_PAGE = 10;
 const TAILLES_PAGE = [10, 20, 30];
 
 type PaginationEtat = { page: number; pages: number; total: number };
-type VueDeveloppement = "tout" | "github" | "vercel" | "supabase";
+type VueDeveloppement = "tout" | "github" | "vercel" | "mgs";
 type VueFournisseur = "sites" | "comptes" | "plateforme";
 
 type IntegrationRow = {
@@ -236,7 +236,7 @@ function resumeDeveloppement(rows: IntegrationRow[]) {
     (row.integration?.vercel.deployments ?? []).map((deployment) => ({ site: row.site, deployment })),
   ).sort((a, b) => (b.deployment.created_at ?? 0) - (a.deployment.created_at ?? 0));
   const pullRequests = rows.flatMap((row) => row.integration?.github.repository?.pull_requests ?? []);
-  const supabase = rows.reduce(
+  const mgs = rows.reduce(
     (resume, row) => {
       const compteurs = row.integration?.supabase?.counts;
       return {
@@ -251,7 +251,7 @@ function resumeDeveloppement(rows: IntegrationRow[]) {
   const echecs = deployments.filter(({ deployment }) =>
     ["ERROR", "CANCELED"].includes(deployment.status.toUpperCase()),
   ).length;
-  return { repositories, projetsVercel, deployments, pullRequests, supabase, echecs };
+  return { repositories, projetsVercel, deployments, pullRequests, mgs, echecs };
 }
 
 export function PanneauDeveloppement({
@@ -324,7 +324,7 @@ export function PanneauDeveloppement({
 
       // Le panneau charge l'etat des trois integrations pour chaque site de la
       // page : un site sans depot ni projet Vercel a quand meme des compteurs
-      // Supabase a montrer.
+      // MGS a montrer.
       const integrations = await Promise.all(sites.map(async (site): Promise<IntegrationRow> => {
         try {
           const integrationResponse = await fetch(
@@ -401,7 +401,7 @@ export function PanneauDeveloppement({
   const erreursGitHub = resume.repositories.filter((row) =>
     row.error || row.integration?.github.error,
   );
-  const erreursSupabase = rows.filter((row) =>
+  const erreursMgs = rows.filter((row) =>
     row.error || row.integration?.supabase?.error,
   );
 
@@ -531,8 +531,8 @@ export function PanneauDeveloppement({
 
   const afficherGithub = vue === "tout" || (vue === "github" && vueGitHub === "sites");
   const afficherVercel = vue === "tout" || (vue === "vercel" && vueVercel === "sites");
-  const afficherSupabase = vue === "tout" || vue === "supabase";
-  const afficherRechercheSites = afficherGithub || afficherVercel || afficherSupabase;
+  const afficherMgs = vue === "tout" || vue === "mgs";
+  const afficherRechercheSites = afficherGithub || afficherVercel || afficherMgs;
   const afficherComptesGitHub = vue === "github" && vueGitHub === "comptes";
   const afficherComptesVercel = vue === "vercel" && vueVercel === "comptes";
   const afficherInventaireGitHub = vue === "github" && vueGitHub === "plateforme";
@@ -544,7 +544,7 @@ export function PanneauDeveloppement({
         surtitre="Console · Développement"
         titre="Développement"
         compteur={pagination.total}
-        description="Le poste de pilotage technique : dépôts GitHub, déploiements Vercel et données Supabase, site par site. Les autres administrateurs y accèdent avec leurs permissions."
+        description="Le poste de pilotage technique : dépôts GitHub, déploiements Vercel et données de la plateforme, site par site. Les autres administrateurs y accèdent avec leurs permissions."
         actions={
           <>
             {canProvisionSites && (
@@ -583,7 +583,7 @@ export function PanneauDeveloppement({
         }
       />
 
-      <BaseDeDonneesProduction confirmer={confirmer} canProduction={canMerge} />
+      <BaseDeDonneesProduction />
 
       {afficherRechercheSites && <GrilleKpi auto={vue !== "tout"}>
         <KpiConsole
@@ -623,16 +623,16 @@ export function PanneauDeveloppement({
         />
         <KpiConsole
           icone="journal"
-          ton={!donneesCourantes || erreursSupabase.length > 0 ? "neutre" : "orange"}
-          libelle="Données Supabase (page)"
-          valeur={nombre(donneesCourantes && erreursSupabase.length === 0
-            ? resume.supabase.tickets + resume.supabase.demandes
+          ton={!donneesCourantes || erreursMgs.length > 0 ? "neutre" : "orange"}
+          libelle="Données MGS (page)"
+          valeur={nombre(donneesCourantes && erreursMgs.length === 0
+            ? resume.mgs.tickets + resume.mgs.demandes
             : null)}
           note={!donneesCourantes
             ? error ? "lecture indisponible" : "lecture en cours"
-            : erreursSupabase.length > 0
-              ? compter(erreursSupabase.length, "site sans compteurs lisibles", "sites sans compteurs lisibles")
-              : `${compter(resume.supabase.tickets, "ticket", "tickets")} · ${compter(resume.supabase.demandes, "demande", "demandes")}`}
+            : erreursMgs.length > 0
+              ? compter(erreursMgs.length, "site sans compteurs lisibles", "sites sans compteurs lisibles")
+              : `${compter(resume.mgs.tickets, "ticket", "tickets")} · ${compter(resume.mgs.demandes, "demande", "demandes")}`}
         />
       </GrilleKpi>}
 
@@ -674,7 +674,7 @@ export function PanneauDeveloppement({
             ["tout", "Vue d’ensemble"],
             ["github", "GitHub"],
             ["vercel", "Vercel"],
-            ["supabase", "Supabase"],
+            ["mgs", "Données MGS"],
           ] as const).map(([identifiant, libelle]) => (
             <button
               key={identifiant}
@@ -738,7 +738,7 @@ export function PanneauDeveloppement({
         <>
           <PanneauConsole
             titre="Synthèse par site"
-            description="Une ligne par site : l’état GitHub, le dernier déploiement Vercel et les volumes Supabase."
+            description="Une ligne par site : l’état GitHub, le dernier déploiement Vercel et les données MGS."
             actions={<span className="muted">{compter(rows.length, "site", "sites")} sur cette page</span>}>
             {rows.length === 0 ? (
               <p className="muted">
@@ -755,7 +755,7 @@ export function PanneauDeveloppement({
                       <th scope="col">Site / client</th>
                       <th scope="col">GitHub</th>
                       <th scope="col">Vercel</th>
-                      <th scope="col">Supabase</th>
+                      <th scope="col">Données MGS</th>
                       <th scope="col">Actions</th>
                     </tr>
                   </thead>
@@ -763,8 +763,8 @@ export function PanneauDeveloppement({
                     {rows.map((row) => {
                       const github = row.integration?.github;
                       const dernier = dernierDeploiement(row);
-                      const supabase = row.integration?.supabase;
-                      const compteurs = supabase?.counts;
+                      const mgs = row.integration?.supabase;
+                      const compteurs = mgs?.counts;
                       const depot = github?.repository;
                       return (
                         <tr key={row.site.id}>
@@ -802,8 +802,8 @@ export function PanneauDeveloppement({
                             )}
                           </td>
                           <td>
-                            <Badge ton={tonSupabase(supabase, row.error)}>
-                              {libelleSupabase(supabase, row.error)}
+                            <Badge ton={tonSupabase(mgs, row.error)}>
+                              {libelleSupabase(mgs, row.error)}
                             </Badge>
                             <small>
                               {compter(compteurs?.tickets, "ticket", "tickets")} · {compter(compteurs?.requests, "demande", "demandes")}
@@ -1034,22 +1034,22 @@ export function PanneauDeveloppement({
             </PanneauConsole>
           )}
 
-          {afficherSupabase && (
+          {afficherMgs && (
             <PanneauConsole
-              id="donnees-supabase"
-              titre="Données Supabase"
-              description="Projet partagé par tous les sites : compteurs rattachés à chaque site et état du projet."
+              id="donnees-mgs"
+              titre="Données MGS"
+              description="Base MGS partagée par tous les sites : compteurs rattachés à chaque site et état de la base."
               actions={<span className="muted">{compter(rows.length, "site", "sites")} sur cette page</span>}>
               {rows.length === 0 ? (
                 <p className="muted">Aucun site à afficher pour cette page.</p>
               ) : (
                 <div className="table-wrap">
                   <table>
-                    <caption className="visually-hidden">Projets Supabase des sites affichés</caption>
+                    <caption className="visually-hidden">Données MGS des sites affichés</caption>
                     <thead>
                       <tr>
                         <th scope="col">Site / client</th>
-                        <th scope="col">Projet partagé</th>
+                        <th scope="col">Base MGS partagée</th>
                         <th scope="col">Tickets</th>
                         <th scope="col">Demandes</th>
                         <th scope="col">Prospects</th>
@@ -1060,8 +1060,8 @@ export function PanneauDeveloppement({
                     </thead>
                     <tbody>
                       {rows.map((row) => {
-                        const supabase = row.integration?.supabase;
-                        const compteurs = supabase?.counts;
+                        const mgs = row.integration?.supabase;
+                        const compteurs = mgs?.counts;
                         return (
                           <tr key={row.site.id}>
                             <td>
@@ -1069,8 +1069,8 @@ export function PanneauDeveloppement({
                               <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
                             </td>
                             <td>
-                              <span>{supabase?.project?.ref ?? supabase?.project?.url ?? "—"}</span>
-                              <small>Partagé · latence {latence(supabase?.latency_ms ?? null)}</small>
+                              <span>{mgs?.project?.ref ?? mgs?.project?.url ?? "—"}</span>
+                              <small>Partagé · latence {latence(mgs?.latency_ms ?? null)}</small>
                             </td>
                             <td>{nombre(compteurs?.tickets)}</td>
                             <td>{nombre(compteurs?.requests)}</td>
@@ -1078,11 +1078,11 @@ export function PanneauDeveloppement({
                             <td>{nombre(compteurs?.deployments)}</td>
                             <td>{nombre(compteurs?.credentials)}</td>
                             <td>
-                              <Badge ton={tonSupabase(supabase, row.error)}>
-                                {libelleSupabase(supabase, row.error)}
+                              <Badge ton={tonSupabase(mgs, row.error)}>
+                                {libelleSupabase(mgs, row.error)}
                               </Badge>
-                              {(row.error || supabase?.error) && (
-                                <small>{row.error ?? supabase?.error}</small>
+                              {(row.error || mgs?.error) && (
+                                <small>{row.error ?? mgs?.error}</small>
                               )}
                             </td>
                           </tr>
@@ -1092,10 +1092,10 @@ export function PanneauDeveloppement({
                   </table>
                 </div>
               )}
-              {erreursSupabase.length > 0 && (
+              {erreursMgs.length > 0 && (
                 <p className="notice warning">
-                  Certains compteurs Supabase sont indisponibles :{" "}
-                  {erreursSupabase
+                  Certains compteurs MGS sont indisponibles :{" "}
+                  {erreursMgs
                     .map((row) => `${row.site.name} (${row.error ?? row.integration?.supabase?.error})`)
                     .join(" · ")}
                 </p>
@@ -1290,9 +1290,9 @@ export function PanneauDeveloppement({
               )}
             </section>
 
-            <section className={styles.detailSection} aria-labelledby="detail-supabase">
+            <section className={styles.detailSection} aria-labelledby="detail-mgs">
               <div className={styles.detailEntete}>
-                <h3 id="detail-supabase">Supabase</h3>
+                <h3 id="detail-mgs">Données MGS</h3>
               </div>
               {detailRow.error || detailRow.integration?.supabase?.error ? (
                 <p className="notice warning">
@@ -1301,7 +1301,7 @@ export function PanneauDeveloppement({
               ) : detailRow.integration?.supabase?.configured ? (
                 <>
                   <p className="muted">
-                    Projet partagé dans le Centre : {detailRow.integration.supabase.project?.ref ?? "configuré"} · latence{" "}
+                    Base MGS partagée dans le Centre : {detailRow.integration.supabase.project?.ref ?? "configurée"} · latence{" "}
                     {latence(detailRow.integration.supabase.latency_ms)}
                   </p>
                   <dl className={styles.detailCompteurs}>
@@ -1313,7 +1313,7 @@ export function PanneauDeveloppement({
                   </dl>
                 </>
               ) : (
-                <p className="muted">Le projet Supabase partagé n’est pas configuré.</p>
+                <p className="muted">La base MGS partagée n’est pas configurée.</p>
               )}
             </section>
 

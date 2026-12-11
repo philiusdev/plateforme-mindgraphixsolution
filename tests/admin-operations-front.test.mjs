@@ -39,11 +39,10 @@ test("l'ajout et le retrait d'un domaine confirment avec la saisie du domaine ex
   assert.doesNotMatch(operations, /updateDnsRecord|update_dns|applyDns|setDnsRecord|apidns|registrar_api/i);
 });
 
-test("la carte base de données exige la saisie « migrer » pour les migrations seulement", () => {
-  assert.match(baseDeDonnees, /saisieRequise:\s*\{[^}]*valeur:\s*"migrer"/);
-  assert.match(baseDeDonnees, /lancer\("appliquer_migrations"\)/);
-  assert.match(baseDeDonnees, /lancer\("sauvegarde_complete"\)/);
-  assert.match(baseDeDonnees, /method: "POST"/);
+test("la carte base de données est en lecture seule : sauvegardes et migrations relues, aucun déclenchement", () => {
+  assert.match(baseDeDonnees, /\/api\/admin\/sauvegardes/);
+  assert.match(baseDeDonnees, /\/api\/admin\/systeme/);
+  assert.doesNotMatch(baseDeDonnees, /appliquer_migrations|sauvegarde_complete|fetchAvecReauthentification|method: "POST"/);
 });
 
 test("le bouton Rétablir n'apparaît que sur les READY de production, sous rôle propriétaire", () => {

@@ -45,7 +45,7 @@ test("les comptes et inventaires sont séparés des opérations par site", () =>
   assert.match(panel, /vueGitHub === "plateforme"/);
   assert.match(panel, /vueVercel === "comptes"/);
   assert.match(panel, /vueVercel === "plateforme"/);
-  assert.match(panel, /\{afficherSupabase && \(/);
+  assert.match(panel, /\{afficherMgs && \(/);
   assert.match(panel, /\{afficherRechercheSites &&/);
   assert.match(panelStyles, /\.vues button\.active/);
   assert.match(panelStyles, /\.contexteVue/);
