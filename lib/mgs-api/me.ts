@@ -1,4 +1,4 @@
-import { analyserMe, type MeMgs } from "../espace-client-affichage.ts";
+import { analyserMe, type MeMgs } from "../classification-session.ts";
 import { appelMgs } from "./server.ts";
 
 /**
@@ -7,7 +7,9 @@ import { appelMgs } from "./server.ts";
  *
  * Non destructif : contrairement a `/v1/admin/session`, cet endpoint ne
  * supprime jamais la session d'un compte hors registre — il la relit
- * seulement. C'est donc la lecture de session surs pour un membre.
+ * seulement. C'est donc la lecture de session sure pour distinguer, a la
+ * racine comme a l'echange de connexion, un administrateur plateforme
+ * d'un membre a rediriger vers l'espace client de la vitrine.
  */
 
 export type LectureMe =
@@ -34,7 +36,7 @@ export async function lireMeMgs(entetes: Headers): Promise<LectureMe> {
     return {
       ok: false,
       status: 503,
-      message: "L'espace client est temporairement indisponible.",
+      message: "La vérification de la session est temporairement indisponible.",
     };
   }
 

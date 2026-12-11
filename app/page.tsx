@@ -2,14 +2,17 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { AdminDashboard } from "@/components/admin-dashboard";
-import { MonEspaceClient } from "@/components/espace-client/mon-espace";
 import {
   NOM_COOKIE_ACTIVITE,
   activiteRecente,
 } from "@/lib/admin-session-idle";
-import { aiguillageDepuisMe, type MeMgs } from "@/lib/espace-client-affichage";
+import {
+  URL_ESPACE_CLIENT_VITRINE,
+  aiguillageDepuisMe,
+  type MeMgs,
+} from "@/lib/classification-session";
 import { verifierSessionAdministrateur } from "@/lib/mgs-api/admin-auth";
-import { lireMeMgs } from "@/lib/mgs-api/espace-client";
+import { lireMeMgs } from "@/lib/mgs-api/me";
 import { entetesDepuisCookies } from "@/lib/mgs-api/server";
 
 /**
@@ -23,8 +26,9 @@ import { entetesDepuisCookies } from "@/lib/mgs-api/server";
  *
  * Trois issues : administrateur plateforme prouve (classification +
  * preuve d'activite, comportement historique inchange) vers le tableau
- * de bord ; membre valide vers « Mon espace » ; sinon, redirection vers
- * la connexion existante.
+ * de bord ; membre valide redirige vers l'espace client de la vitrine
+ * (`URL_ESPACE_CLIENT_VITRINE`), seul lieu de l'espace client ; sinon,
+ * redirection vers la connexion existante.
  */
 async function adminConnecte(): Promise<string | null> {
   const cookieStore = await cookies();
@@ -63,7 +67,7 @@ export default async function Page() {
   }
 
   if (me) {
-    return <MonEspaceClient me={me} />;
+    redirect(URL_ESPACE_CLIENT_VITRINE);
   }
 
   redirect("/connexion");

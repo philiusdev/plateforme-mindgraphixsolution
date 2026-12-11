@@ -1,30 +1,25 @@
 import { NextResponse } from "next/server";
 
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
-import { aiguillageDepuisMe } from "@/lib/espace-client-affichage";
-import { lireMeMgs, relayerEspaceClient } from "@/lib/mgs-api/espace-client";
+import { aiguillageDepuisMe } from "@/lib/classification-session";
+import { lireMeMgs } from "@/lib/mgs-api/me";
 import { appelMgs, entetesRelayes, recopierCookies } from "@/lib/mgs-api/server";
 
 /**
- * Session de l'espace client.
- *
- * GET relaie `GET /v1/me` apres la garde habituelle : c'est la relecture
- * que l'ecran fait au chargement.
+ * Echange du lien de connexion et classification de la session.
  *
  * POST echange le jeton a usage unique d'un lien recu par courriel, comme
  * `/api/admin/session` le fait pour l'administrateur, mais sans appeler
  * `/v1/admin/session` : sur le contrat actuel, cet endpoint supprime la
  * session d'un compte hors registre, donc le confronter a un membre
- * detruirait la session au lieu de la classer. L'echange pose les cookies
+ * detruirait la session au lieu de le classer. L'echange pose les cookies
  * de premiere partie, relit `/v1/me` avec la session fraiche, et rend
  * l'aiguillage calcule par `aiguillageDepuisMe` — `/connexion/termine`
  * decide ensuite : classification admin historique si « plateforme »,
- * espace client sinon.
+ * redirection vers l'espace client de la vitrine sinon. La console
+ * n'affiche plus d'espace client : cette route ne sert qu'a classer la
+ * session ouverte par le lien.
  */
-export async function GET(request: Request) {
-  return relayerEspaceClient(request, { chemin: "/v1/me" });
-}
-
 export async function POST(request: Request) {
   const origine = verifierOrigineMutation(request);
   if (!origine.autorise) return reponseOrigineRefusee(origine.motif);
