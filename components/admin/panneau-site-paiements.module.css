@@ -1,25 +1,39 @@
+/* Panneau paiements : formulaire et lignes alignes sur les champs types de la
+   console, bordures fines et focus sur l'accent. */
+
 .zone {
   display: grid;
   gap: var(--espace-3);
 }
 
 .panneau {
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: var(--surface);
-  padding: var(--espace-5);
   display: grid;
   gap: var(--espace-4);
+  min-width: 0;
+  padding: var(--espace-4);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .entete {
   display: grid;
-  gap: var(--espace-1);
+  gap: 4px;
 }
 
 .entete h3 {
-  font-size: var(--ui-text-section-heading);
+  margin: 0;
   color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.entete p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .liste {
@@ -30,13 +44,15 @@
   list-style: none;
 }
 
-.ligne, .ligneBascule {
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  padding: var(--espace-3);
-  background: var(--surface-2);
+.ligne,
+.ligneBascule {
   display: grid;
-  gap: var(--espace-2);
+  gap: var(--espace-3);
+  min-width: 0;
+  padding: var(--espace-3);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--surface-2);
 }
 
 .ligneHaut {
@@ -44,6 +60,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--espace-3);
+  min-width: 0;
+}
+
+.ligneHaut strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .ligneBasse {
@@ -62,62 +86,117 @@
   gap: var(--espace-2);
 }
 
-.champNom, .champ {
-  width: 100%;
-  padding: var(--espace-2) var(--espace-3);
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: var(--ui-text-label);
-  min-height: var(--cible-tactile);
+.champNom,
+.champ {
   box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--carte);
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
-.champNom:focus, .champ:focus {
+.champNom {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+
+.champNom:hover:not(:disabled),
+.champ:hover:not(:disabled) {
+  border-color: var(--line-fort);
+}
+
+.champNom:focus,
+.champ:focus {
+  border-color: var(--focus);
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 1px;
+}
+
+.champNom:disabled,
+.champ:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .bascule {
   display: inline-flex;
   align-items: center;
   gap: var(--espace-2);
+  flex: 0 0 auto;
   color: var(--ink-doux);
-  font-size: var(--ui-text-label);
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 550;
   cursor: pointer;
 }
 
 .bascule input {
+  width: 16px;
+  height: 16px;
   accent-color: var(--primary);
-  width: 20px;
-  height: 20px;
   cursor: pointer;
 }
 
+.bascule input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .boutonSupprimer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
   border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
   background: transparent;
-  color: var(--danger);
-  border-radius: var(--rayon);
-  width: var(--cible-tactile);
-  height: var(--cible-tactile);
-  min-width: var(--cible-tactile);
-  font-size: 20px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
   cursor: pointer;
 }
 
 .boutonSupprimer:hover {
   border-color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.boutonSupprimer:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .pied {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: var(--espace-3);
   border-top: 1px solid var(--line);
   padding-top: var(--espace-3);
+}
+
+@media (max-width: 620px) {
+  .champNom,
+  .champ,
+  .boutonSupprimer {
+    min-height: var(--cible-tactile);
+  }
+
+  .boutonSupprimer {
+    width: var(--cible-tactile);
+    min-width: var(--cible-tactile);
+  }
+
+  .pied {
+    flex-wrap: wrap;
+  }
 }
