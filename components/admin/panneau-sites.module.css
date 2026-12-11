@@ -132,6 +132,7 @@
 
 .boutonPrimaire:focus-visible,
 .boutonSecondaire:focus-visible,
+.boutonProposition:focus-visible,
 .boutonFiche:focus-visible,
 .boutonIcone:focus-visible,
 .sousOnglet:focus-visible,
@@ -505,9 +506,9 @@
   border-bottom: 0;
 }
 
-/* La largeur de ses trois boutons : « Ouvrir », « Gérer » et le menu. */
+/* La largeur de ses boutons : l'action proposee, « Ouvrir », « Gerer » et le menu. */
 .colActions {
-  width: 225px;
+  width: 330px;
   text-align: right;
   white-space: nowrap;
 }
@@ -798,7 +799,33 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--espace-2);
+}
+
+/* L'action corrective proposee par la ligne : le geste a faire en premier. */
+.boutonProposition {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
+  min-height: 36px;
+  padding: 0 var(--espace-3);
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--line));
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--primary-texte);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease,
+    color var(--ui-motion-fast, 150ms) ease;
+}
+
+.boutonProposition:hover {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 18%, var(--surface));
+  color: var(--primary-texte);
 }
 
 .boutonFiche {
@@ -1416,6 +1443,7 @@
 
   .boutonPrimaire,
   .boutonSecondaire,
+  .boutonProposition,
   .boutonEffacerFiltres,
   .sousOnglet,
   .pillEtat,

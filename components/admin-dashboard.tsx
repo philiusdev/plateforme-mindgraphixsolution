@@ -2153,6 +2153,7 @@ export function AdminDashboard() {
             erreurSites={erreurSites}
             onReessayerSites={() => void lire(["sites"])}
             onSynchronisqueSites={() => void lire(["sites"])}
+            onLiaisonMiseAJour={() => void lire(["sites"])}
             espaces={espaces.lignes}
             paginationEspaces={espaces.pagination}
             filtresEspaces={filtresEspaces}

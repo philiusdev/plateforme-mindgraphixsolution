@@ -151,9 +151,9 @@ test("le centre affiche l’état du déploiement Vercel et la date du dernier �
 });
 
 test("les liaisons GitHub et Vercel ne prétendent pas vérifier les connexions", () => {
-  assert.match(panneauSites, /GitHub · \{repo \? "lié" : "absent"\}/);
+  assert.match(panneauSites, /GitHub · \{libelleLiaison\(Boolean\(repo\), urlReelle\)\}/);
   assert.match(panneauSites, /accès et permissions GitHub non vérifiés/);
-  assert.match(panneauSites, /Vercel · \{site\.deploiement\?\.vercel_project_id \? "lié" : "absent"\}/);
+  assert.match(panneauSites, /Vercel · \{libelleLiaison\(Boolean\(site\.deploiement\?\.vercel_project_id\), urlReelle\)\}/);
   assert.match(panneauSites, /accès, domaine et protection publique non vérifiés/);
   assert.doesNotMatch(stylesSites, /\.pointLiaisonActif\s*\{/);
 });
