@@ -1,32 +1,14 @@
-import { NextResponse } from "next/server";
-
-import {
-  STATUT_ENDPOINT_ABSENT,
-  corpsEndpointAbsent,
-} from "@/lib/mgs-api/endpoint-absent";
+import { proxySite } from "@/lib/mgs-api/site-proxy";
 
 /**
- * API Analytics par site : indisponible sans mgs.
+ * Analytics du site authentifie : relaiees a mgs-vps.
  *
- * GET /api/v1/analytics
+ * GET /api/v1/analytics?jours=7|30|90
  *
- * Le rapport lisait `evenements_analytics` dans Supabase, scope par cle
- * de site (`lib/analytics/tracker` et `lib/analytics/reports`,
- * supprimes). mgs-vps agrege l'activite des clients pour la console
- * (`/v1/admin/activite-clients`, session administrateur), mais aucun
- * endpoint equivalent authentifie par cle de site, avec les memes
- * periode, compteurs et conversion. On repond donc 501 explicite :
- * aucun chiffre n'est invente pour remplir l'ancien contrat, et les
- * agregats administrateur existants restent servis par leur route.
+ * mgs agrege le journal de requetes du site de la cle fournie (series
+ * journalieres, par endpoint, totaux). La console relaie tels quels
+ * cle/secret, statut et corps.
  */
-export async function GET() {
-  return NextResponse.json(
-    corpsEndpointAbsent({
-      code: "ANALYTICS_MGS_ABSENTS",
-      raison:
-        "Aucun endpoint analytics par site sur mgs-vps : les événements qui alimentaient ce rapport n'ont plus de source côté console.",
-      remplacement: "/v1/admin/activite-clients (console, session administrateur requise)",
-    }),
-    { status: STATUT_ENDPOINT_ABSENT, headers: { "Cache-Control": "no-store" } },
-  );
+export async function GET(request: Request) {
+  return proxySite(request, "/api/v1/analytics");
 }

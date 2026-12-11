@@ -28,15 +28,14 @@ test("l'export CSV de la recherche neutralise les cellules", () => {
 
 test("les routes d'export n'interpolent pas les valeurs brutes dans le CSV", async () => {
   const analytics = await lire("../app/api/v1/analytics/export/route.ts");
-  // Sans endpoint mgs, l'export repond 501 explicite : il ne construit
-  // plus aucun CSV, donc n'interpole aucune valeur brute.
-  assert.match(analytics, /corpsEndpointAbsent/);
-  assert.match(analytics, /STATUT_ENDPOINT_ABSENT/);
-  assert.doesNotMatch(analytics, /serialiserLigneCsv|`\$\{row\.|evenements_analytics.*from|from\("evenements_analytics"\)/);
+  // L'export est construit et neutralise par `mgs-vps` ; la console relaie
+  // le flux brut sans interpoler de valeur.
+  assert.match(analytics, /proxySite\(request, "\/api\/v1\/analytics\/export"\)/);
+  assert.doesNotMatch(analytics, /corpsEndpointAbsent|serialiserLigneCsv|`\$\{row\.|evenements_analytics.*from|from\("evenements_analytics"\)/);
 
   const rapport = await lire("../app/api/v1/analytics/route.ts");
-  assert.match(rapport, /corpsEndpointAbsent/);
-  assert.doesNotMatch(rapport, /exporterRapportCSV|genererRapportActivite/);
+  assert.match(rapport, /proxySite\(request, "\/api\/v1\/analytics"\)/);
+  assert.doesNotMatch(rapport, /corpsEndpointAbsent|exporterRapportCSV|genererRapportActivite/);
 
   const admin = await lire("../app/api/admin/membres/export/route.ts");
   // Le CSV des membres est construit et neutralise par `mgs-vps` ; la console

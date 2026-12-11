@@ -34,21 +34,26 @@ test("monitoring/health se lit depuis mgs sans Supabase", () => {
   assert.match(verification, /base_mgs/);
 });
 
-test("metrics, alerts et analytics repondent 501 explicite sans Supabase ni auth de site", () => {
-  const routes = [
-    ["../app/api/v1/monitoring/metrics/route.ts", "METRIQUES_MGS_ABSENTES"],
-    ["../app/api/v1/monitoring/alerts/route.ts", "ALERTES_MGS_ABSENTES"],
-    ["../app/api/v1/monitoring/alerts/[id]/route.ts", "ALERTES_MGS_ABSENTES"],
-    ["../app/api/v1/analytics/route.ts", "ANALYTICS_MGS_ABSENTS"],
-    ["../app/api/v1/analytics/export/route.ts", "ANALYTICS_MGS_ABSENTS"],
+test("metrics, alerts, analytics et export sont relayes a mgs par cle de site ; seul le PATCH d'alerte reste 501", () => {
+  const relais = [
+    ["../app/api/v1/monitoring/metrics/route.ts", "/api/v1/monitoring/metrics"],
+    ["../app/api/v1/monitoring/alerts/route.ts", "/api/v1/monitoring/alerts"],
+    ["../app/api/v1/analytics/route.ts", "/api/v1/analytics"],
+    ["../app/api/v1/analytics/export/route.ts", "/api/v1/analytics/export"],
   ];
-  for (const [chemin, code] of routes) {
+  for (const [chemin, cible] of relais) {
     const source = lire(chemin);
-    assert.match(source, /corpsEndpointAbsent/, chemin);
-    assert.match(source, new RegExp(code), chemin);
-    assert.match(source, /STATUT_ENDPOINT_ABSENT/, chemin);
-    assert.doesNotMatch(source, /@supabase|getAdminClient|authenticateSite|supabase-admin/, chemin);
+    assert.match(source, /proxySite\(request, /, chemin);
+    assert.match(source, new RegExp(cible.replaceAll("/", "\\/")), chemin);
+    assert.doesNotMatch(source, /corpsEndpointAbsent|@supabase|getAdminClient|authenticateSite|supabase-admin/, chemin);
   }
+
+  // La résolution d'alerte n'a pas d'équivalent mgs : refus explicite inchangé.
+  const alerteId = lire("../app/api/v1/monitoring/alerts/[id]/route.ts");
+  assert.match(alerteId, /corpsEndpointAbsent/);
+  assert.match(alerteId, /ALERTES_MGS_ABSENTES/);
+  assert.match(alerteId, /STATUT_ENDPOINT_ABSENT/);
+  assert.doesNotMatch(alerteId, /@supabase|getAdminClient|authenticateSite|supabase-admin/);
 });
 
 test("les collecteurs Supabase de monitoring et analytics ont disparu", () => {

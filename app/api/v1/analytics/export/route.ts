@@ -1,29 +1,15 @@
-import { NextResponse } from "next/server";
-
-import {
-  STATUT_ENDPOINT_ABSENT,
-  corpsEndpointAbsent,
-} from "@/lib/mgs-api/endpoint-absent";
+import { proxySite } from "@/lib/mgs-api/site-proxy";
 
 /**
- * Export brut des evenements analytics : indisponible sans mgs.
+ * Export CSV de l'analytics du site authentifie : relaye a mgs-vps.
  *
- * GET /api/v1/analytics/export
+ * GET /api/v1/analytics/export?jours=7|30|90
  *
- * L'export lisait les lignes brutes de `evenements_analytics` dans
- * Supabase. Aucun endpoint mgs ne les expose par cle de site, et un
- * export vide ou partiel serait pire qu'un refus : l'appelant ne
- * distinguerait pas « aucun événement » de « source disparue ». On
- * repond donc 501 explicite, en JSON ou en CSV demande.
+ * mgs produit le CSV (series + par endpoint, neutralisation
+ * anti-formule) borne au site de la cle fournie. La console relaie le
+ * corps tel quel (CSV compris) : aucun export vide ou partiel n'est
+ * fabrique ici.
  */
-export async function GET() {
-  return NextResponse.json(
-    corpsEndpointAbsent({
-      code: "ANALYTICS_MGS_ABSENTS",
-      raison:
-        "Aucun endpoint d'export des événements analytics par site sur mgs-vps : aucune ligne n'a été exportée.",
-      remplacement: "/v1/admin/activite-clients (console, session administrateur requise)",
-    }),
-    { status: STATUT_ENDPOINT_ABSENT, headers: { "Cache-Control": "no-store" } },
-  );
+export async function GET(request: Request) {
+  return proxySite(request, "/api/v1/analytics/export");
 }
