@@ -66,7 +66,7 @@ test("section base de donnees : cartes sauvegardes et migrations branchées en l
   // Aucun bouton d'action invente, aucun appel aux anciens workflows.
   assert.doesNotMatch(base, /appliquer_migrations|sauvegarde_complete|development\/base-de-donnees|fetchAvecReauthentification/);
   assert.doesNotMatch(base, /method:\s*"POST"|confirmer/);
-  assert.match(panneau, /<BaseDeDonneesProduction \/>/);
+  assert.match(panneau, /<BaseDeDonneesProduction[\s\S]{0,160}canViewSauvegardes=\{canViewSauvegardes\}/);
 });
 
 test("carte sauvegardes : derniere sauvegarde, liste recente, SHA-256 et avertissements du serveur", () => {
@@ -106,6 +106,6 @@ test("relais sauvegardes : platform_admins.manage vers /v1/admin/sauvegardes, en
 
 test("relais systeme : security.view vers /v1/admin/systeme, en lecture seule", () => {
   assert.match(relaisSysteme, /requirePlatformPermission\(request, "security\.view"\)/);
-  assert.match(relaisSysteme, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/systeme" \}\)/);
+  assert.match(relaisSysteme, /proxyAdmin\(request, \{[\s\S]{0,80}chemin: "\/v1\/admin\/systeme"/);
   assert.doesNotMatch(relaisSysteme, /export async function (POST|PUT|PATCH|DELETE)/);
 });
