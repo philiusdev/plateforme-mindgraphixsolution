@@ -69,14 +69,15 @@ export function projetVercelValide(valeur: string): boolean {
 }
 
 /**
- * Le mot d'une liaison absente. « Absent » ne se dit que lorsqu'il est exact :
- * sans adresse publique reelle, rien n'attend d'etre lie. Des qu'une vraie
- * adresse existe, le projet ou le depot est « non lie » — il peut etre
- * rattache, il n'a jamais existe sous ce nom.
+ * Le mot d'une liaison manquante. Toujours « non lié » quand le projet ou
+ * le dépôt n'est pas rattaché en base : le mot seul ne suffit pas, la
+ * proposition corrective de la ligne (déployer, lier le détecté,
+ * redéployer) dit quoi faire. L'ancien « absent » ne disait ni le
+ * problème ni la solution — il a disparu.
  */
-export function libelleLiaison(existe: boolean, aUneAdresseReelle: boolean): string {
-  if (existe) return "lié";
-  return aUneAdresseReelle ? "non lié" : "absent";
+export function libelleLiaison(existe: boolean, _aUneAdresseReelle: boolean): string {
+  void _aUneAdresseReelle;
+  return existe ? "lié" : "non lié";
 }
 
 export type PropositionKind = "adresse" | "vercel" | "vercel-lier" | "depot" | "redeployer";

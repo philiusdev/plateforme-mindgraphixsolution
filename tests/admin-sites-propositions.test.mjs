@@ -103,7 +103,7 @@ test("les libelles de liaison disent « non lie » seulement quand une adresse r
   assert.equal(libelleLiaison(true, true), "lié");
   assert.equal(libelleLiaison(true, false), "lié");
   assert.equal(libelleLiaison(false, true), "non lié");
-  assert.equal(libelleLiaison(false, false), "absent");
+  assert.equal(libelleLiaison(false, false), "non lié");
 });
 
 /* ------------------------------------------------------------------ *
