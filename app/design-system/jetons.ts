@@ -43,48 +43,48 @@ export const ORDRE_GROUPES_COULEURS = [
 ] as const;
 
 export const COULEURS: readonly JetonCouleur[] = [
-  // Fonds et surfaces — la clarte des niveaux monte de fond vers surface-3.
-  { nom: "fond", groupe: GROUPE_FONDS, sombre: "#0e1420", clair: "#f5efe0" },
-  { nom: "surface", groupe: GROUPE_FONDS, sombre: "#141b29", clair: "#fdfbf3" },
-  { nom: "surface-2", groupe: GROUPE_FONDS, sombre: "#1b2433", clair: "#f0e9da" },
-  { nom: "surface-3", groupe: GROUPE_FONDS, sombre: "#232f43", clair: "#e4dac6" },
-  { nom: "carte", groupe: GROUPE_FONDS, sombre: "#141b29", clair: "#fdfbf3", note: "identique a --surface" },
+  // Fonds et surfaces zinc neutres — la clarte monte de fond vers surface-3.
+  { nom: "fond", groupe: GROUPE_FONDS, sombre: "#09090b", clair: "#fafafa" },
+  { nom: "surface", groupe: GROUPE_FONDS, sombre: "#101012", clair: "#ffffff" },
+  { nom: "surface-2", groupe: GROUPE_FONDS, sombre: "#17171a", clair: "#f4f4f5" },
+  { nom: "surface-3", groupe: GROUPE_FONDS, sombre: "#232327", clair: "#e4e4e7" },
+  { nom: "carte", groupe: GROUPE_FONDS, sombre: "#141416", clair: "#ffffff", note: "un cran au-dessus de --fond ; ombre quasi nulle" },
 
-  // Texte — trois niveaux de contraste, encre renforcee sur fond sombre.
-  { nom: "ink", groupe: GROUPE_TEXTE, sombre: "#ece4d1", clair: "#2c2418" },
-  { nom: "ink-doux", groupe: GROUPE_TEXTE, sombre: "#c4b9a0", clair: "#55483a" },
-  { nom: "muted", groupe: GROUPE_TEXTE, sombre: "#9d927a", clair: "#6f6350" },
+  // Texte — trois niveaux zinc, chacun a contraste AA sur chaque surface.
+  { nom: "ink", groupe: GROUPE_TEXTE, sombre: "#f4f4f5", clair: "#18181b" },
+  { nom: "ink-doux", groupe: GROUPE_TEXTE, sombre: "#d4d4d8", clair: "#3f3f46" },
+  { nom: "muted", groupe: GROUPE_TEXTE, sombre: "#a1a1aa", clair: "#62626b" },
 
-  // Filets — surfaces separees par des traits fins plutot que des ombres.
-  { nom: "line", groupe: GROUPE_FILETS, sombre: "rgba(201, 162, 75, 0.16)", clair: "rgba(138, 109, 51, 0.2)" },
-  { nom: "line-fort", groupe: GROUPE_FILETS, sombre: "rgba(201, 162, 75, 0.38)", clair: "rgba(138, 109, 51, 0.42)" },
-  { nom: "carte-border", groupe: GROUPE_FILETS, sombre: "rgba(201, 162, 75, 0.22)", clair: "rgba(138, 109, 51, 0.3)" },
+  // Filets neutres — rgba blanc en sombre, rgba noir en clair.
+  { nom: "line", groupe: GROUPE_FILETS, sombre: "rgba(255, 255, 255, 0.08)", clair: "rgba(0, 0, 0, 0.08)" },
+  { nom: "line-fort", groupe: GROUPE_FILETS, sombre: "rgba(255, 255, 255, 0.14)", clair: "rgba(0, 0, 0, 0.14)" },
+  { nom: "carte-border", groupe: GROUPE_FILETS, sombre: "rgba(255, 255, 255, 0.08)", clair: "rgba(0, 0, 0, 0.08)" },
 
-  // Accent — l'orange doux commun a toute la console.
+  // Accent or MGS — reserve au lien actif, au focus et au bouton principal.
   { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#c9a24b", clair: "#8a6d33" },
   { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#e0b95c", clair: "#6f5a26", note: "survol des boutons principaux" },
   { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#e6c87a", clair: "#6f5a26", note: "accent lisible en texte" },
   { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#8a6d33", clair: "#5c4a22" },
-  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#1a1305", clair: "#ffffff", note: "encre sur fond accent" },
-  { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#d0a37a", clair: "#8a5f28", note: "information teintee accent" },
+  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#09090b", clair: "#ffffff", note: "encre sur fond accent" },
+  { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#d0a37a", clair: "#7c521f", note: "information teintee accent" },
 
-  // Etats — tons de texte sur fond theme, avec encre dediee aux pastilles.
+  // Etats — tons de texte lisibles en petit corps, avec encre pour les aplats.
   { nom: "info", groupe: GROUPE_ETATS, sombre: "#7fb4e8", clair: "#1d4ed8" },
-  { nom: "success", groupe: GROUPE_ETATS, sombre: "#7dd3a0", clair: "#15803d" },
-  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#e0b95c", clair: "#6f5a26" },
-  { nom: "danger", groupe: GROUPE_ETATS, sombre: "#f08080", clair: "#dc2626" },
+  { nom: "success", groupe: GROUPE_ETATS, sombre: "#7dd3a0", clair: "#166534" },
+  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#fbbf24", clair: "#92400e", note: "ambre distinct de l'or primaire" },
+  { nom: "danger", groupe: GROUPE_ETATS, sombre: "#f08080", clair: "#b91c1c" },
   { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "#f4a3a3", clair: "#991b1b", note: "bordure danger au survol" },
-  { nom: "neutral", groupe: GROUPE_ETATS, sombre: "#c4b9a0", clair: "#55483a", note: "alias de --ink-doux" },
-  { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#0e1420", clair: "#ffffff", note: "encre sur pastille verte" },
-  { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#0e1420", clair: "#ffffff", note: "encre sur pastille rouge" },
-  { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#1a1305", clair: "#ffffff", note: "encre sur pastille orange" },
+  { nom: "neutral", groupe: GROUPE_ETATS, sombre: "#d4d4d8", clair: "#3f3f46", note: "alias de --ink-doux" },
+  { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#09090b", clair: "#ffffff", note: "encre sur pastille verte" },
+  { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#09090b", clair: "#ffffff", note: "encre sur pastille rouge" },
+  { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#09090b", clair: "#ffffff", note: "encre sur pastille orange" },
   { nom: "focus", groupe: GROUPE_ETATS, sombre: "#c9a24b", clair: "#8a6d33", note: "alias de --primary", anneau: true },
 
-  // Voiles et halos — decoratifs ou de superposition, sans autre information.
-  { nom: "voile", groupe: GROUPE_VOILES, sombre: "rgba(5, 8, 16, 0.72)", clair: "rgba(44, 36, 24, 0.28)", note: "superposition derriere un tiroir" },
-  { nom: "halo-page", groupe: GROUPE_VOILES, sombre: "rgba(201, 162, 75, 0.1)", clair: "rgba(138, 109, 51, 0.08)", note: "decor de fond, sans information" },
-  { nom: "halo-violet", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor de fond, sans information ; herite en clair" },
-  { nom: "halo-corail", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor de fond, sans information ; herite en clair" },
+  // Voiles et halos — superposition ; les halos decoratifs sont transparents.
+  { nom: "voile", groupe: GROUPE_VOILES, sombre: "rgba(0, 0, 0, 0.7)", clair: "rgba(24, 24, 27, 0.32)", note: "superposition derriere un tiroir" },
+  { nom: "halo-page", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor retire ; herite en clair" },
+  { nom: "halo-violet", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor retire ; herite en clair" },
+  { nom: "halo-corail", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor retire ; herite en clair" },
 ];
 
 export type JetonEspacement = {
@@ -131,27 +131,27 @@ export type JetonOmbre = {
 export const OMBRES: readonly JetonOmbre[] = [
   {
     nom: "carte-ombre",
-    sombre: "0 18px 44px -26px rgba(2, 6, 18, 0.6)",
-    clair: "0 1px 2px rgba(44, 36, 24, 0.08)",
-    note: "repos des cartes",
+    sombre: "0 1px 2px rgba(0, 0, 0, 0.35)",
+    clair: "0 1px 2px rgba(0, 0, 0, 0.04)",
+    note: "repos des cartes : ombre quasi nulle",
   },
   {
     nom: "ombre",
-    sombre: "0 2px 10px rgba(2, 6, 18, 0.3)",
-    clair: "0 2px 8px rgba(44, 36, 24, 0.1)",
+    sombre: "0 1px 3px rgba(0, 0, 0, 0.35)",
+    clair: "0 1px 3px rgba(0, 0, 0, 0.08)",
     note: "elevation discrete",
   },
   {
     nom: "ombre-forte",
-    sombre: "0 20px 56px -24px rgba(2, 6, 18, 0.62)",
-    clair: "0 16px 48px -24px rgba(44, 36, 24, 0.26)",
+    sombre: "0 16px 48px -24px rgba(0, 0, 0, 0.62)",
+    clair: "0 16px 48px -24px rgba(0, 0, 0, 0.25)",
     note: "superpositions (tiroirs, dialogues) uniquement",
   },
   {
     nom: "lueur",
-    sombre: "0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent)",
-    clair: "0 0 0 1px rgba(138, 109, 51, 0.18)",
-    note: "contour lumineux accent",
+    sombre: "0 0 0 1px var(--line-fort)",
+    clair: null,
+    note: "anneau neutre ; herite en clair, suit --line-fort du theme",
   },
   {
     nom: "ui-focus-glow",
@@ -161,9 +161,9 @@ export const OMBRES: readonly JetonOmbre[] = [
   },
   {
     nom: "transition",
-    sombre: "180ms",
+    sombre: "120ms",
     clair: null,
-    note: "duree de transition commune",
+    note: "duree de transition commune (survol et focus)",
   },
   {
     nom: "ease",

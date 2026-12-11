@@ -1,10 +1,11 @@
 /* ==========================================================================
    Centre de controle MindGraphixSolution.
-   La « Pharaonique nuit du Nil » : indigo profond bleute pour les fonds,
-   ivoire chaud pour le texte, or discret pour l'accent — les filets fins
-   separent les surfaces plutot que les ombres. Ces valeurs sont la SEULE
-   source effective : `app/design-system/jetons.ts` en est le miroir et
-   la suite de tests verifie que les deux restent alignes.
+   Direction sobre type tableau de bord professionnel : fonds zinc neutres
+   dans les deux themes, filets neutres en rgba blanc ou noir selon le
+   theme, et l'or conserve uniquement comme accent primaire (lien actif,
+   focus, bouton principal). Ces valeurs sont la SEULE source effective :
+   `app/design-system/jetons.ts` en est le miroir et la suite de tests
+   verifie que les deux restent alignes.
    ========================================================================== */
 
 :root {
@@ -19,63 +20,64 @@
      `<select>` ouvert s'affiche en blanc sur blanc. */
   color-scheme: dark;
 
-  /* Le fond est presque noir; les surfaces se distinguent surtout par des filets fins. */
-  --fond: #0e1420;
-  --surface: #141b29;
-  --surface-2: #1b2433;
-  --surface-3: #232f43;
+  /* Fond zinc quasi noir; les surfaces montent par paliers neutres. */
+  --fond: #09090b;
+  --surface: #101012;
+  --surface-2: #17171a;
+  --surface-3: #232327;
 
   /* ---------- Tokens "carte" ---------- */
-  /* Le fond des cartes est un cran au-dessus de la surface : c'est ce
-     contraste, pas une bordure epaisse, qui separe le contenu du fond. */
-  --carte: #141b29;
-  --carte-border: rgba(201, 162, 75, 0.22);
-  --carte-ombre: 0 18px 44px -26px rgba(2, 6, 18, 0.6);
+  /* Le fond des cartes est un cran au-dessus du fond : c'est ce contraste,
+     pas une bordure epaisse, qui separe le contenu du fond. L'ombre est
+     quasi nulle, la separation vient du filet. */
+  --carte: #141416;
+  --carte-border: rgba(255, 255, 255, 0.08);
+  --carte-ombre: 0 1px 2px rgba(0, 0, 0, 0.35);
   --carte-rayon: 10px;
 
-  /* Texte : trois niveaux avec un contraste renforce sur les surfaces sombres. */
-  --ink: #ece4d1;
-  --ink-doux: #c4b9a0;
-  --muted: #9d927a;
+  /* Texte : trois niveaux zinc, chacun a contraste AA sur chaque surface. */
+  --ink: #f4f4f5;
+  --ink-doux: #d4d4d8;
+  --muted: #a1a1aa;
 
-  /* Filets */
-  --line: rgba(201, 162, 75, 0.16);
-  --line-fort: rgba(201, 162, 75, 0.38);
+  /* Filets neutres : rgba blanc en theme sombre. */
+  --line: rgba(255, 255, 255, 0.08);
+  --line-fort: rgba(255, 255, 255, 0.14);
 
-  /* L'accent reste doux sur les longues sessions et commun a la console. */
+  /* L'accent or MGS, reserve au lien actif, au focus et au bouton principal. */
   --primary: #c9a24b;
   --primary-vif: #e0b95c;
   --primary-texte: #e6c87a;
   --primary-profond: #8a6d33;
-  --sur-accent: #1a1305;
+  --sur-accent: #09090b;
 
   /* L'information reste distincte des etats d'alerte. */
   --corail: #d0a37a;
   --info: #7fb4e8;
 
-  /* Etats : tons de texte sur fond sombre, avec une encre dediee aux
-     pastilles pleines. */
+  /* Etats : tons de texte lisibles en petit corps sur fond sombre, avec
+     une encre dediee aux aplats. L'ambre de warning reste distinct de
+     l'or primaire. */
   --success: #7dd3a0;
-  --warning: #e0b95c;
+  --warning: #fbbf24;
   --danger: #f08080;
   --danger-fonce: #f4a3a3;
   --neutral: var(--ink-doux);
-  --sur-succes: #0e1420;
-  --sur-danger: #0e1420;
-  --sur-warning: #1a1305;
+  --sur-succes: #09090b;
+  --sur-danger: #09090b;
+  --sur-warning: #09090b;
   --focus: var(--primary);
 
-  /* Les deux lueurs decoratives du heros de la vitrine. Elles ne portent
-     aucune information : elles donnent au fond sa profondeur. */
+  /* Halos decoratifs retires : les noms sont conserves, la valeur est
+     transparente dans les deux themes. */
   --halo-violet: transparent;
   --halo-corail: transparent;
 
-  /* Voile : assombrit le contenu derriere une superposition. En theme
-     sombre, un voile clair eclairerait au lieu d'assombrir. */
-  --voile: rgba(5, 8, 16, 0.72);
+  /* Voile : assombrit le contenu derriere une superposition. */
+  --voile: rgba(0, 0, 0, 0.7);
 
-  /* Lueur de page discrete pour donner de la profondeur sans decorer les cartes. */
-  --halo-page: rgba(201, 162, 75, 0.1);
+  /* Halo de page retire : aucun fond decore, le fond est uni. */
+  --halo-page: transparent;
 
   /* Forme tactile, coherente avec le site vitrine */
   --rayon: 8px;
@@ -91,60 +93,60 @@
   --espace-6: 32px;
   --espace-7: 48px;
 
-  /* Ombres discretes; les overlays seuls utilisent une elevation marquee. */
-  --ombre: 0 2px 10px rgba(2, 6, 18, 0.3);
-  --ombre-forte: 0 20px 56px -24px rgba(2, 6, 18, 0.62);
-  --lueur: 0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent);
-  --transition: 180ms;
+  /* Ombres quasi nulles au repos; les overlays seuls utilisent une
+     elevation marquee. Lueur : anneau neutre qui suit --line-fort. */
+  --ombre: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --ombre-forte: 0 16px 48px -24px rgba(0, 0, 0, 0.62);
+  --lueur: 0 0 0 1px var(--line-fort);
+  --transition: 120ms;
   --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
 
   --largeur: 1200px;
 
-  /* Fraunces porte l'interface, Bodoni Moda les titres d'affichage,
-     Geist Mono les valeurs techniques. */
-  --font-sans: var(--police-sans, "Fraunces", Georgia, serif);
-  --font-display: var(--police-affichage, "Bodoni Moda", Georgia, serif);
-  --font-accent: var(--police-affichage, "Bodoni Moda", Georgia, serif);
-  --font-mono: var(--police-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  /* Pile systeme sobre, identique pour le corps et les titres : les
+     polices historiques chargees dans le layout ne sont plus consommees
+     ici. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-accent: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* Theme clair : fond leger, surfaces blanches et texte a contraste eleve. */
+/* Theme clair : fond #fafafa, cartes blanches, filets neutres en rgba noir. */
 [data-theme="light"] {
   color-scheme: light;
-  --fond: #f5efe0;
-  --surface: #fdfbf3;
-  --surface-2: #f0e9da;
-  --surface-3: #e4dac6;
-  --carte: #fdfbf3;
-  --carte-border: rgba(138, 109, 51, 0.3);
-  --carte-ombre: 0 1px 2px rgba(44, 36, 24, 0.08);
+  --fond: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --surface-3: #e4e4e7;
+  --carte: #ffffff;
+  --carte-border: rgba(0, 0, 0, 0.08);
+  --carte-ombre: 0 1px 2px rgba(0, 0, 0, 0.04);
   --carte-rayon: 10px;
-  --ink: #2c2418;
-  --ink-doux: #55483a;
-  --muted: #6f6350;
-  --line: rgba(138, 109, 51, 0.2);
-  --line-fort: rgba(138, 109, 51, 0.42);
+  --ink: #18181b;
+  --ink-doux: #3f3f46;
+  --muted: #62626b;
+  --line: rgba(0, 0, 0, 0.08);
+  --line-fort: rgba(0, 0, 0, 0.14);
   --primary: #8a6d33;
   --primary-vif: #6f5a26;
   --primary-texte: #6f5a26;
   --primary-profond: #5c4a22;
   --sur-accent: #ffffff;
-  --corail: #8a5f28;
+  --corail: #7c521f;
   --info: #1d4ed8;
-  --success: #15803d;
-  --warning: #6f5a26;
-  --danger: #dc2626;
+  --success: #166534;
+  --warning: #92400e;
+  --danger: #b91c1c;
   --danger-fonce: #991b1b;
   --neutral: var(--ink-doux);
   --sur-succes: #ffffff;
   --sur-danger: #ffffff;
   --sur-warning: #ffffff;
   --focus: var(--primary);
-  --voile: rgba(44, 36, 24, 0.28);
-  --halo-page: rgba(138, 109, 51, 0.08);
-  --ombre: 0 2px 8px rgba(44, 36, 24, 0.1);
-  --ombre-forte: 0 16px 48px -24px rgba(44, 36, 24, 0.26);
-  --lueur: 0 0 0 1px rgba(138, 109, 51, 0.18);
+  --voile: rgba(24, 24, 27, 0.32);
+  --ombre: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --ombre-forte: 0 16px 48px -24px rgba(0, 0, 0, 0.25);
 }
 
 [data-densite="compact"] {
@@ -172,11 +174,7 @@
 
 body {
   margin: 0;
-  /* Halo de page : un or tres subtil en haut au centre — il n'informe pas,
-     il donne la profondeur. */
-  background:
-    radial-gradient(1200px 520px at 50% -10%, var(--halo-page), transparent 60%),
-    var(--fond);
+  background: var(--fond);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -227,7 +225,7 @@ a:hover { color: var(--primary-texte); text-decoration: underline; text-underlin
 /* Les barres de defilement sont des elements d'interface : elles suivent le
    theme, sinon une zone claire traverse une page sombre. */
 * { scrollbar-color: var(--surface-3) transparent; scrollbar-width: thin; }
-*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb {
   border: 3px solid transparent; border-radius: var(--puce);
@@ -239,8 +237,8 @@ a:hover { color: var(--primary-texte); text-decoration: underline; text-underlin
  *
  * Sans elle, un `<h1>` herite de la taille du navigateur : la page d'erreur
  * et la fiche d'un site affichaient un titre deux fois plus grand que le
- * titre de l'onglet qu'elles ouvrent. Les titres de la console sont en
- * Bodoni Moda, comme ceux de la vitrine. */
+ * titre de l'onglet qu'elles ouvrent. Les titres de la console restent
+ * entre 13 et 20 px, en graisse demi-grasse. */
 h1, h2, h3, h4 {
   margin: 0 0 0.4em;
   color: var(--ink);
@@ -249,10 +247,14 @@ h1, h2, h3, h4 {
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+h3 { font-size: 14px; }
+h4 { font-size: 13px; }
 
 code {
-  padding: 2px 6px; border: 1px solid var(--line-fort); border-radius: var(--rayon);
-  background: var(--surface-2); color: var(--primary-texte);
+  padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--rayon);
+  background: var(--surface-2); color: var(--ink-doux);
   font-size: 12px;
 }
 
@@ -280,8 +282,8 @@ main { max-width: var(--largeur); margin: auto; padding: 24px; }
 .eyebrow {
   display: flex; align-items: center; gap: 8px;
   margin: 0 0 6px;
-  color: var(--muted); font-size: 11px; font-weight: 500;
-  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
 }
 
 /* ---------- Ecran de connexion ---------- */
@@ -305,10 +307,7 @@ main.chargement-route {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(201, 162, 75, 0.055), transparent 36%),
-    var(--fond);
+  background: var(--fond);
 }
 
 main.auth-shell {
@@ -324,23 +323,7 @@ main.auth-shell {
   margin-inline: calc(50% - 50vw);
   padding: 48px 24px;
   box-sizing: border-box;
-  background:
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 48%),
-    radial-gradient(ellipse at 100% 100%, rgba(201, 162, 75, 0.055), transparent 36%),
-    var(--fond);
-}
-
-.auth-shell::before {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  background:
-    linear-gradient(rgba(201, 162, 75, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(201, 162, 75, 0.03) 1px, transparent 1px);
-  background-size: 44px 44px;
-  content: "";
-  mask-image: linear-gradient(to bottom, black, transparent 90%);
-  pointer-events: none;
+  background: var(--fond);
 }
 
 .auth-cadre {
@@ -368,29 +351,22 @@ main.auth-shell {
 .auth-marque img {
   width: 38px;
   height: auto;
-  filter: drop-shadow(0 0 14px rgba(201, 162, 75, 0.18));
 }
 
 .auth-card {
   position: relative;
   overflow: hidden;
   padding: clamp(30px, 6vw, 44px);
-  border: 1px solid rgba(201, 162, 75, 0.22);
+  border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
-  background:
-    linear-gradient(145deg, rgba(201, 162, 75, 0.05), transparent 42%),
-    rgba(20, 27, 41, 0.96);
-  box-shadow:
-    0 28px 90px -38px rgba(0, 0, 0, 0.95),
-    0 0 50px -28px rgba(201, 162, 75, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.035);
-  backdrop-filter: blur(18px);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
 }
 .auth-card h1 {
   margin: 0 0 12px;
   color: var(--ink);
-  font: 650 clamp(34px, 5vw, 44px) / 1.08 var(--font-display);
-  letter-spacing: -0.035em;
+  font: 600 24px / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
 }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
    propre couleur : sur-titre, notice d'état, mention de bas de carte. */
@@ -461,16 +437,13 @@ main.auth-shell {
   border: 1px solid transparent; border-radius: var(--rayon);
   background: var(--primary); color: var(--sur-accent);
   font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
-  transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease);
 }
 .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
 .tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled) {
   background: var(--primary-vif); color: var(--sur-accent);
 }
-.stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
-.panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled),
-.tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):active:not(:disabled) { transform: scale(0.97); }
 
 /* Le bouton secondaire est une classe a part entiere, pas une variante
  * dependante de l'endroit ou il se trouve : il doit avoir la meme allure dans
@@ -484,7 +457,6 @@ main.auth-shell {
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 .button-secondary:hover:not(:disabled) { border-color: var(--line-fort); background: var(--surface-2); color: var(--ink); }
-.button-secondary:active:not(:disabled) { transform: scale(0.99); }
 
 .text-button {
   padding: 4px 6px; border: 0; background: transparent;
@@ -505,10 +477,9 @@ main.auth-shell {
   border: 1px solid var(--primary); border-radius: var(--rayon);
   background: var(--primary); color: var(--sur-accent);
   font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none;
-  transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease), transform var(--transition) var(--ease);
+  transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 .ui-bouton:hover:not(:disabled) { background: var(--primary-vif); border-color: var(--primary-vif); color: var(--sur-accent); }
-.ui-bouton:active:not(:disabled) { transform: scale(0.97); }
 .ui-bouton:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Bouton fantome : sans fond, sans bordure visible, apparait au survol. Pour les actions secondaires discretes. */
@@ -521,7 +492,6 @@ main.auth-shell {
   transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 .ui-bouton-fantome:hover:not(:disabled) { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
-.ui-bouton-fantome:active:not(:disabled) { transform: scale(0.97); }
 .ui-bouton-fantome:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Bouton danger : action destructive, ton rouge. */
@@ -531,9 +501,8 @@ main.auth-shell {
   border: 1px solid var(--danger); border-radius: var(--rayon);
   background: var(--danger); color: var(--sur-danger);
   font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none;
-  transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease), transform var(--transition) var(--ease);
+  transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease);
 }
-.ui-bouton-danger:active:not(:disabled) { transform: scale(0.97); }
 .ui-bouton-danger:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Un lien qui porte l'etat desactive n'a pas d'attribut `disabled` natif. */
@@ -787,11 +756,11 @@ main.dashboard {
 .metrics.auto { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .commerce-card {
   padding: 18px 20px; border: 1px solid var(--carte-border); border-radius: 12px;
-  background: radial-gradient(800px 200px at 50% -10%, rgba(236, 228, 209, 0.02), transparent), var(--carte);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.01) inset;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color var(--transition) var(--ease);
 }
-.commerce-card:hover { border-color: color-mix(in srgb, var(--primary) 26%, var(--carte-border)); box-shadow: 0 0 0 1px rgba(201, 162, 75, 0.055); }
+.commerce-card:hover { border-color: var(--line-fort); }
 
 /* ---------- Onglets ---------- */
 
@@ -811,7 +780,7 @@ main.dashboard {
   background: transparent; color: var(--ink-doux);
   font-size: 13px; font-weight: 500; letter-spacing: -0.01em; text-transform: none;
   white-space: nowrap;
-  transition: border-color 150ms ease, color 150ms ease;
+  transition: border-color var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 .tabs button:hover { color: var(--ink); }
 .tabs button.active {
@@ -847,9 +816,7 @@ main.dashboard {
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
-  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
-.panel:hover { border-color: color-mix(in srgb, var(--primary) 24%, var(--carte-border)); }
 
 .panel h2 {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -897,8 +864,7 @@ main.dashboard {
   display: flex; flex-wrap: wrap; align-items: end; gap: 12px;
   padding: 12px 14px;
   border: 1px solid var(--carte-border); border-radius: calc(var(--carte-rayon) - 2px);
-  background: color-mix(in srgb, var(--surface-2) 58%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 50%, transparent);
+  background: var(--surface-2);
 }
 .toolbar > * { min-width: 0; }
 .toolbar :focus-visible,
@@ -918,38 +884,34 @@ main.dashboard {
 table { width: 100%; border-collapse: collapse; text-align: left; }
 thead th {
   position: sticky; top: 0; z-index: 2;
-  background: color-mix(in srgb, var(--surface-2) 86%, var(--carte));
+  background: var(--surface-2);
   box-shadow: 0 1px 0 var(--carte-border);
-  backdrop-filter: blur(6px);
 }
 th, td { padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-th { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
+th { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
 td strong { color: var(--ink); font-weight: 600; }
-tbody tr { transition: background 150ms ease; }
+tbody tr { transition: background var(--transition) var(--ease); }
 tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 52%, transparent); }
 tbody tr:last-child td { border-bottom: 0; }
 
 .ui-toast-region { position: fixed; right: 16px; bottom: 16px; z-index: 1000; width: min(360px, calc(100vw - 32px)); display: grid; gap: 8px; }
 
-tbody tr:hover { background: var(--surface-3, var(--surface-2)); }
 
 td small, .tenant-row small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; }
 
 /* ---------- Pastilles ---------- */
 
 .badge {
-  display: inline-flex; align-items: center;
-  padding: 2px 8px; border-radius: var(--rayon);
-  background: var(--surface-2); color: var(--ink-doux);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--puce);
+  background: var(--surface-2); color: var(--muted);
   font-size: 11.5px; font-weight: 500;
 }
-.badge.good { background: var(--success); color: var(--sur-succes); }
-/* Panne reelle : l'adresse de la boutique ne repond plus. Ce qui etait
-   annonce « hors ligne » sans que rien ne soit casse.
-   *
-   * Le texte sombre garde un contraste eleve sur le fond rouge lumineux.
-   */
-.badge.danger { background: var(--danger); color: var(--sur-danger); }
+.badge.good::before, .badge.danger::before {
+  width: 6px; height: 6px; flex: none; border-radius: 50%; content: "";
+}
+.badge.good::before { background: var(--success); }
+.badge.danger::before { background: var(--danger); }
 .muted-badge { background: var(--surface-2); color: var(--muted); }
 
 /* ---------- Accès aux clients ---------- */
@@ -1103,10 +1065,9 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   border: 1px solid transparent; border-radius: var(--rayon);
   background: var(--primary); color: var(--sur-accent);
   font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
-  transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition) var(--ease);
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease);
 }
 .ui-bouton:hover:not(:disabled) { background: var(--primary-vif); color: var(--sur-accent); }
-.ui-bouton:active:not(:disabled) { transform: scale(0.99); }
 
 .ui-bouton-fantome { border-color: var(--line); background: transparent; color: var(--ink); }
 .ui-bouton-fantome:hover:not(:disabled) { border-color: var(--line-fort); background: var(--surface-2); color: var(--ink); }
@@ -1266,9 +1227,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   min-height: clamp(280px, 46vh, 460px);
   border: 1px solid var(--line);
   border-radius: var(--ui-radius-large);
-  background:
-    radial-gradient(ellipse at 50% 12%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 60%),
-    var(--surface);
+  background: var(--surface);
   box-shadow: var(--carte-ombre);
 }
 
@@ -1707,28 +1666,27 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 
 /* ---------- Pastilles ---------- */
 
-/* Deux familles de pastilles, deux lectures.
-   - Aplat plein (vert, rouge) : le ton est assez clair pour porter de l'encre,
-     le libelle prend donc `--sur-accent` — l'encre de la marque, pas le blanc.
-   - Fond teinte (neutre, orange, bleu) : le fond est un melange sombre du ton
-     avec la surface, et c'est le ton lui-meme qui sert de texte, lisible
-     4.5:1 sur le fond comme sur la teinte.
-   Dans la console, `app/cockpit-design.css` passe les deux familles en fond
-   teinte. `width: fit-content` : dans une grille ou une colonne flex, une
-   pastille s'etirait sur toute la largeur de sa cellule et se lisait comme une
-   barre d'alerte ; elle garde la largeur de son libelle. */
+/* Pastilles neutres : fond de surface, texte muted, et une pastille
+   d'etat de 6 px seule coloree selon le ton. Le libelle porte le sens ;
+   la couleur ne fait que le confirmer. `width: fit-content` : dans une
+   grille ou une colonne flex, une pastille s'etirerait sur toute la
+   largeur de sa cellule et se lirait comme une barre d'alerte. */
 .ui-badge {
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: 6px;
   width: fit-content; max-width: 100%;
-  padding: 2px 8px; border-radius: var(--puce);
+  padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--puce);
+  background: var(--surface-2); color: var(--muted);
   font-size: 11.5px; font-weight: 500; letter-spacing: 0;
   text-transform: none; white-space: nowrap;
 }
-.ui-badge--neutre { background: var(--surface-3); color: var(--ink-doux); }
-.ui-badge--vert { background: var(--success); color: var(--sur-succes); }
-.ui-badge--orange { background: color-mix(in srgb, var(--warning) 18%, var(--surface)); color: var(--warning); }
-.ui-badge--rouge { background: var(--danger); color: var(--sur-danger); }
-.ui-badge--bleu { background: color-mix(in srgb, var(--info) 14%, var(--surface)); color: var(--info); }
+.ui-badge::before {
+  width: 6px; height: 6px; flex: none; border-radius: 50%;
+  background: var(--muted); content: "";
+}
+.ui-badge--vert::before { background: var(--success); }
+.ui-badge--orange::before { background: var(--warning); }
+.ui-badge--rouge::before { background: var(--danger); }
+.ui-badge--bleu::before { background: var(--info); }
 
 /* ---------- Bandeaux ---------- */
 
@@ -1777,7 +1735,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-toast-region .ui-bandeaux { margin-bottom: 0; }
 .ui-toast-region .ui-bandeau {
   flex-wrap: nowrap; align-items: center;
-  box-shadow: 0 14px 34px color-mix(in srgb, var(--voile, #000) 55%, transparent);
+  box-shadow: var(--ombre-forte);
 }
 .ui-toast-region .ui-bandeau > .ui-bandeau-texte { flex: 1 1 auto; }
 
@@ -1790,7 +1748,6 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   position: fixed; inset: 0; z-index: 90;
   display: grid; place-items: center; padding: 20px;
   background: var(--voile);
-  backdrop-filter: blur(3px);
 }
 .ui-boite {
   width: min(100%, 460px);
@@ -1824,9 +1781,9 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   position: relative; overflow: hidden;
   display: grid; gap: 6px; align-content: start; padding: 18px 20px;
   border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte);
-  transition: border-color 150ms ease, box-shadow 150ms ease; box-shadow: var(--carte-ombre);
+  transition: border-color var(--transition) var(--ease); box-shadow: var(--carte-ombre);
 }
-.ui-stat:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px rgba(201, 162, 75, 0.1); }
+.ui-stat:hover { border-color: var(--line-fort); }
 .ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: var(--ui-text-kpi); font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary-texte); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }
@@ -1884,7 +1841,7 @@ html { scroll-behavior: smooth; }
 }
 
 .table-wrap table td {
-  padding: 12px 14px;
+  padding: 10px 14px;
   vertical-align: middle;
 }
 
@@ -1911,7 +1868,7 @@ html { scroll-behavior: smooth; }
 .table-wrap table td a:hover { color: var(--primary-texte); text-decoration-color: var(--primary-texte); }
 
 .table-wrap table tr:hover td {
-  background: color-mix(in srgb, var(--surface-2) 40%, transparent);
+  background: var(--surface-2);
 }
 
 .table-wrap table tr:last-child td {
