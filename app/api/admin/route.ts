@@ -33,3 +33,27 @@ export async function PATCH(request: Request) {
 
   return proxyAdmin(request, { chemin: "/v1/admin" });
 }
+
+/**
+ * Creations du tableau de bord (annonce, offre, nomination de membre,
+ * abonnement sans identifiant) : meme relais que PATCH. Sans cet export,
+ * Next repond 405 aux POST authentifies alors que mgs sait traiter la
+ * creation (gardes par kind cote API).
+ */
+export async function POST(request: Request) {
+  const authorization = await requirePlatformPermission(request, "dashboard.view");
+  if ("response" in authorization) return authorization.response;
+
+  return proxyAdmin(request, { chemin: "/v1/admin" });
+}
+
+/**
+ * Suppressions du tableau de bord (devis, lead, ticket supprimes par le
+ * diagnostic d'action destructrice) : meme relais que PATCH.
+ */
+export async function DELETE(request: Request) {
+  const authorization = await requirePlatformPermission(request, "dashboard.view");
+  if ("response" in authorization) return authorization.response;
+
+  return proxyAdmin(request, { chemin: "/v1/admin" });
+}

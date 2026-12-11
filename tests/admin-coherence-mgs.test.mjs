@@ -4,6 +4,16 @@ import test from "node:test";
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
+test("mutations du tableau de bord : POST et DELETE sont relayes comme PATCH (jamais 405)", () => {
+  const route = lire("../app/api/admin/route.ts");
+  assert.match(route, /export async function POST\(request: Request\) \{[\s\S]{0,300}proxyAdmin\(request, \{ chemin: "\/v1\/admin" \}\)/);
+  assert.match(route, /export async function DELETE\(request: Request\) \{[\s\S]{0,300}proxyAdmin\(request, \{ chemin: "\/v1\/admin" \}\)/);
+  for (const methode of ["POST", "DELETE"]) {
+    const bloc = route.slice(route.indexOf(`export async function ${methode}`));
+    assert.match(bloc, /requirePlatformPermission\(request, "dashboard\.view"\)/);
+  }
+});
+
 test("sante sans session : sites et activite null s'affichent Indisponible, jamais masques", () => {
   const composant = lire("../components/admin/sante-plateforme.tsx");
   assert.match(composant, /afficherMesure\(sante\.sites\?\.total \?\? null\)/);
