@@ -1,54 +1,44 @@
 # Centre de contrôle MGS — état de la migration hors Supabase
 
-- **Date de mesure** : 11 décembre 2026 (`genereLe` de l'audit : 2026-12-11T00:03:23.645Z).
-- **Base mesurée** : branche `agent/6-console`, commit `ccf2cab` (« Relaie le catalogue agence et les tickets vers mgs »).
+- **Date de mesure** : 11 décembre 2026 au soir (audit exécuté le 2026-12-11, `genereLe` : 2026-12-11T12:11:59.606Z pour la passe non stricte).
+- **Base mesurée** : branche `docs/etat-centre`, commit `39fdfb0` (« Integre l'editeur reconnecte, la section Boutique et l'analytics dans la fiche site »). C'est l'arbre de travail vérifié pour cette mise à jour, pas un déploiement.
 - **Périmètre** : uniquement les sources sous `app/`, `lib/`, `components/` et `services/`. Le script d'audit ne lit jamais `.env.local` ni aucun fichier `.env*`.
 - **Documents liés** : `docs/MIGRATION-CONSOLE-VERS-MGS-VPS.md` (mesure du 28 novembre, bascule d'authentification du 6 décembre), `docs/CIBLE-CENTRE-CONTROLE-IDE-VPS.md` (cible IDE/VPS), `docs/vps-only-roadmap.md` (suppression de Supabase, même auto-hébergé).
 
-Ce document ne remplace pas la feuille de route. Il fige, à un commit donné, ce qui est encore couplé à Supabase, ce qui a déjà été relayé vers `mgs-vps`, et ce qui bloque la fin de la migration.
+Ce document ne remplace pas la feuille de route. Il fige, à un commit donné, ce qui est encore couplé à Supabase, ce qui a déjà été relayé vers `mgs-vps`, ce qui est refusé explicitement, et ce qui exige encore une session réelle pour être prouvé. La mesure du 11 décembre au matin sur `ccf2cab` (« 99 fichiers couplés, 44 routes directes ») est **remplacée** par celle ci-dessous ; elle ne décrit plus cet arbre.
 
-## 1. Résumé chiffré (audit du 11 décembre 2026)
+## 1. Résumé chiffré (audit du 11 décembre 2026 au soir)
 
-Commande de mesure :
+Commandes de mesure exécutées dans cet arbre :
 
 ```bash
+node scripts/audit-supabase.mjs
+node scripts/audit-supabase.mjs --strict
 node scripts/audit-supabase.mjs --json
 ```
 
-Résultat sur `ccf2cab` — le script sort avec le code **1** :
+Résultat sur `39fdfb0` — les deux premières sortent avec le code **0** :
 
 | Mesure | Valeur |
 | --- | ---: |
-| Fichiers sources analysés (`app/`, `lib/`, `components/`, `services/`) | 424 |
-| Fichiers couplés à Supabase | **99** (`app/` : 47, `lib/` : 52, `components/` : 0, `services/` : 0) |
-| Imports Supabase relevés dans ces fichiers | 93 |
-| Appels `.from("…")` dans les fichiers couplés | 238 |
-| Appels `.rpc("…")` | 33 |
-| Appels `.storage.from("…")` | 2 (preuves de paiement) |
-| Routes `app/api/**/route.*` analysées | 141 |
-| Routes API couplées **directement** | **44** |
-| Routes API couplées **indirectement** (helper local) | **72** |
-| Routes API couplées au total | 116 sur 141 |
-| Routes API propres | 25 |
-| Fichiers dont l'import Supabase est un import de type seulement | 35 |
-| Fichiers détectés par un usage client sans import du paquet | 12 |
-| Fichier qui appelle `createServerClient` | 1 (`lib/supabase/server.ts`, socle) |
+| Fichiers sources analysés (`app/`, `lib/`, `components/`, `services/`) | 433 |
+| Fichiers couplés à Supabase | **1** (`lib/admin-journal.ts`, voir §5) |
+| Imports Supabase relevés dans ces fichiers | 0 |
+| Appels `.from("…")` dans les fichiers couplés | 0 |
+| Appels `.rpc("…")` | 1 (dans `lib/admin-journal.ts`) |
+| Appels `.storage.from("…")` | 0 |
+| Routes `app/api/**/route.*` analysées | 167 |
+| Routes API couplées **directement** | **0** |
+| Routes API couplées **indirectement** (helper local) | **0** |
+| Routes API couplées au total | 0 sur 167 |
+| Fichiers dont l'import Supabase est un import de type seulement | 0 dans le périmètre audité (le fichier restant n'importe pas le SDK) |
 
-Décomposition des 116 routes couplées :
+Précisions de lecture, vérifiées dans l'arbre :
 
-- **44 directes** : la route elle-même importe `@supabase/*`, un module local `supabase-admin` / `supabase/server`, appelle `createServerClient`, ou utilise un client reçu sans importer le paquet. Aucune n'est relayée vers `mgs-vps`.
-- **72 indirectes** : la route ne parle pas à Supabase dans son corps, mais importe un helper local encore couplé.
-  - 56 passent par `lib/platform-admin-auth.ts` (la garde console unique). Parmi elles, 55 relayent déjà leur corps vers `mgs-vps` (`proxyAdmin` : 54, `appelMgs` direct : `app/api/admin/registre/route.ts`) ; la 56e, `app/api/admin/agency/royal-shop/readiness/route.ts`, fait des sondes HTTP locales après la garde.
-  - 15 passent par `lib/site-auth.ts` (l'authentification des routes `v1` des sites). Aucune n'est relayée.
-  - 1 passe par `lib/graphql/resolvers.ts` (`app/api/graphql/route.ts`). Aucun relais.
-- **25 propres** :
-  - 21 relayées et propres : 15 par `proxySite` (`lib/mgs-api/site-proxy.ts`), 4 par `appelMgs` direct (connexion, session, deconnexion, `/api/auth/[...chemin]`), 2 par `relayerCron` (`lib/mgs-api/cron-relay.ts` : entretien, renouvellement de facturation).
-  - 4 non relayées mais sans accès Supabase : les 3 routes de l'ancienne file de jobs, qui répondent `410 Gone` (`lib/jobs/file-retiree.ts`), et le stub informatif `app/api/v1/ws/route.ts`.
-
-Deux précisions de lecture :
-
-- 46 fichiers couplés sont des `route.*`, mais seules 44 routes comptent dans les 141 routes `app/api/` : `app/auth/site-callback/route.ts` et `app/auth/invitation/[token]/route.ts` sont hors `app/api/` et ne font donc pas échouer le code de sortie, tout en restant couplées.
-- « 0 fichier couplé dans `components/` et `services/` » ne signifie pas que l'interface a fini : par exemple `components/admin/fiche-site.tsx` affiche encore un état « Supabase » par site, alimenté par le payload de `app/api/admin/sites/integrations/route.ts`, elle-même directe. Le couplage est côté API, pas côté composant.
+- Le seul fichier signalé est `lib/admin-journal.ts` : type structurel `ClientJournal` avec un `.rpc("journaliser_action", …)`, **aucun import `@supabase/*`**, et aucun appelant de production trouvé par `grep` dans `app/`/`lib/`/`components/` hors son propre module. L'écriture du journal d'administration est faite côté `mgs-vps` ; la lecture console passe par `GET /api/admin/journal` → relais `/v1/admin/journal`.
+- Les dépendances `@supabase/supabase-js` et `@supabase/ssr` sont **toujours déclarées** dans `package.json` (lignes 31-32) : elles ne sont plus importées que par des scripts hors production (`scripts/create-site-credential.mjs`, `scripts/detect-account-duplicates.mjs`, plus le script de sauvegarde `scripts/supabase-migration-backup.mjs`). Les retirer de `package.json` reste un nettoyage à faire, pas un fait acquis — l'audit ci-dessus ne les compte pas car il ne scanne pas `scripts/`.
+- `lib/supabase-admin.ts`, `lib/supabase/server.ts` et `lib/site-auth.ts` **n'existent plus** dans cet arbre (`ls` vérifié). La garde console `lib/platform-admin-auth.ts` vérifie la session auprès de `mgs-vps` via `lib/mgs-api/admin-auth.ts` (`verifierSessionAdministrateur()`), sans lire `platform_admins` en Supabase. L'authentification des sites est relayée telle quelle à `mgs-vps` par `lib/mgs-api/site-proxy.ts` (`proxySite`), qui reste seul juge.
+- « 0 route couplée » ne prouve ni un déploiement, ni un parcours authentifié complet : voir §8 pour ce que ces commandes prouvent et ce qui reste à prouver en session réelle.
 
 ## 2. Vision : un centre de contrôle type Vercel, adossé à `mgs-vps`
 
@@ -58,209 +48,58 @@ La cible est celle d'un panneau de projet hébergé (modèle Vercel), avec le VP
 - **Déploiements** : liste, journaux de build, annulation, promotion, redéploiement, aperçu isolé avant publication. Une erreur de build bloque la publication et reste visible ; elle n'est jamais transformée en succès local.
 - **Domaines** : ajout, vérification DNS et suppression par site.
 - **Variables** : variables d'environnement du projet, saisies et modifiées depuis la console, jamais affichées en clair aux endroits sensibles, jamais dans un composant client.
-- **Facturation** : formules, abonnements, factures, preuves de paiement, prestataire actif unique (`prestataireActif()`), refus explicite quand aucun prestataire n'est configuré — jamais de faux encaissement.
+- **Facturation** : formules, abonnements, factures, preuves de paiement, prestataire actif unique côté `mgs-vps`, refus explicite quand aucun prestataire n'est configuré — jamais de faux encaissement.
 - **Agence** : catalogue partagé, demandes, devis, contrats, factures, vitrine et médias, espaces clients.
 - **Membres** : tenants, membres, invitations, export, retrait du dernier administrateur protégé.
 - **Sécurité** : session Better Auth via `mgs-vps`, TOTP, code personnel pour les mutations sensibles, journal d'audit écrit par l'API, une seule porte pour chaque décision (rôle, présence de site, prestataire).
 - **Surveillance (santé + monitoring)** : sonde réelle de santé, métriques et alertes des sites, file de support et présence.
 - **Notifications** : annonces, préférences, courriel et SMS par des routes `v1` authentifiées, sans lecture directe d'une table par la console.
 
-Le motif technique déjà en place dans la console, et à généraliser, est le suivant :
+Le motif technique en place dans la console, généralisé par le portage :
 
-- La console garde ses chemins same-origin `/api/admin/*` et `/api/v1/*` : le navigateur ne parle jamais au sous-domaine de l'API, les cookies restent de première partie, aucun jeton ne passe dans le JavaScript.
-- Chaque route relaie vers un endpoint `mgs-vps` par `lib/mgs-api/admin-proxy.ts` (`proxyAdmin`, chemins `/v1/admin/…`), `lib/mgs-api/site-proxy.ts` (`proxySite`, chemins `/api/v1/…`, la clé de site et le secret sont rélayés tels quels et `mgs-vps` reste seul juge), `lib/mgs-api/cron-relay.ts` (`relayerCron`, le secret Vercel est vérifié puis remplacé par `MGS_CRON_SECRET`), ou `appelMgs` (`lib/mgs-api/server.ts`) quand la réponse doit recopier des cookies.
-- `mgs-vps` authentifie, vérifie le tenant, la permission et le code personnel, tient la base et journalise. La console ne contient plus de client de base de données.
-
-Tant qu'une route lit ou écrit par un client Supabase — directement, ou via `lib/platform-admin-auth.ts` / `lib/site-auth.ts` — elle n'est pas dans cette cible, même si son corps relaie déjà.
+- La console garde ses chemins same-origin `/api/admin/*`, `/api/v1/*` et `/api/espace-client/*` : le navigateur ne parle jamais au sous-domaine de l'API, les cookies restent de première partie, aucun jeton ne passe dans le JavaScript.
+- Chaque route relaie vers un endpoint `mgs-vps` par `lib/mgs-api/admin-proxy.ts` (`proxyAdmin`, chemins `/v1/admin/…`), `lib/mgs-api/site-proxy.ts` (`proxySite`, chemins `/v1/…` côté mgs pour le contrat site, la clé de site et le secret sont rélayés tels quels et `mgs-vps` reste seul juge), `lib/mgs-api/cron-relay.ts` (`relayerCron`, le secret Vercel est vérifié puis remplacé par `MGS_CRON_SECRET`), `lib/mgs-api/espace-client.ts` (`relayerEspaceClient`, garde de session membre puis relais `/v1/me/…`), ou `appelMgs` (`lib/mgs-api/server.ts`) quand la réponse doit recopier des cookies ou relayer un corps brut (webhook Vercel).
+- `mgs-vps` authentifie, vérifie le tenant, la permission et, quand la route l'exige, le code personnel ; il tient la base et journalise. La console ne contient plus de client de base de données en production : le seul `.rpc` restant est le type structurel mort de `lib/admin-journal.ts` (§5).
+- Les surfaces sans équivalent `mgs` ne répondent pas un faux succès : elles répondent un refus explicite et stable — `410 Gone` quand plus aucun consommateur n'appelle la route (corps construits par `lib/arrets-console-payload.ts`), `501` quand la fonction n'existe pas côté mgs (`lib/mgs-api/endpoint-absent.ts`, `STATUT_ENDPOINT_ABSENT = 501`, et les routes IA/assistant/éditeur avec le code `FONCTION_NON_PORTEE`), `503` quand un consommateur réel (cron, runner, Vercel, prestataire) appelle encore mais que l'équivalent manque. Le détail par fonctionnalité est au §10.
 
 ## 3. Statuts utilisés dans la matrice
 
-- **porté** : la route n'a plus aucune dépendance Supabase, ni directe ni indirecte (au sens de `node scripts/audit-supabase.mjs --strict` pour cette route). Corps relayé vers `mgs-vps`, ou logique locale propre sans accès aux données.
-- **à porter** : il reste un import Supabase direct, ou le corps est déjà relayé mais la garde / un helper local importe encore Supabase, ou un module `lib/` du domaine est encore couplé.
-- **retiré** : la surface historique est remplacée par un refus explicite (`410 Gone`) ou un stub sans accès aux données. Aucun faux succès.
-- **bloqué** : la fermeture exige une décision ou un élément manquant hors de la seule console (endpoint `mgs-vps` à créer, prestataire de paiement non branché, stockage des preuves, décision porter/retirer une surface, workspace VPS de la cible IDE). Une ligne peut être « à porter » globalement et « bloquée » sur un sous-cas, indiqué dans la cellule.
+- **livré (porté)** : la route n'a plus aucune dépendance Supabase, ni directe ni indirecte (au sens de `node scripts/audit-supabase.mjs --strict`), et son corps relaie vers un endpoint `mgs-vps` nommé, ou elle est un relais same-origin vers Better Auth. Un test existant dans le dépôt couvre la route ou le composant (nom du fichier de test cité au §10).
+- **refus explicite assumé** : `501` (`FONCTION_NON_PORTEE`, `ALERTES_MGS_ABSENTES`), `503` (`SOURCE_INDISPONIBLE`, `NOTIFICATION_PAIEMENT_NON_PORTEE`, `PREUVE_PAIEMENT_NON_PORTEE`, `SNAPSHOT_RUNNER_INDISPONIBLE`, `SURVEILLANCE_SITES_SUSPENDUS_INDISPONIBLE`, `WEBHOOK_VERCEL_NON_CONFIGURE`, `WEBHOOK_VERCEL_SANS_EQUIVALENT_MGS`, …) ou `410 Gone` (`GRAPHIQL_RETIRE`, `WORKFLOWS_V1_RETIRES`, `CLES_API_V1_RETIRES`, `SAUVEGARDES_V1_RETIREE`, …). Aucun faux succès, aucune donnée inventée. Le code stable est cité au §10 quand il existe dans la route.
+- **lecture seule assumée** : la route relaie une lecture réelle, mais aucun bouton d'écriture n'existe parce qu'aucun contrat ne le porte (tâches admin, sauvegardes admin). Ce n'est pas un refus : c'est le périmètre livré, écrit dans le docblock de la route.
+- **manquante connue** : pas d'équivalent livré dans cet arbre, au-delà des refus ci-dessus (par exemple la résolution d'une alerte monitoring par site, les actions IA de l'éditeur). Quand un refus explicite existe, la ligne est classée « refus explicite assumé » et la fonction manquante y est nommée.
 
-## 4. Matrice fonctionnalité → routes console → backend `mgs` actuel → statut
+## 4. Matrice fonctionnalité → routes console → backend `mgs` → statut
 
-« Routes console » ci-dessous désigne les routes exposées par la console (`app/api/…`), y compris le contrat public `v1` consommé par les sites. « Backend `mgs` actuel » décrit ce que la **console** appelle aujourd'hui sur `ccf2cab` : un relais n'est compté que s'il est visible dans le code de la console (`proxyAdmin`, `proxySite`, `relayerCron`, `appelMgs`).
+« Routes console » = les routes exposées par la console (`app/api/…`), y compris le contrat public `v1` et l'espace client connecté `/api/espace-client/…`. « Backend `mgs` actuel » = l'endpoint appelé depuis cette console, visible dans le code (`proxyAdmin`, `proxySite`, `relayerCron`, `relayerEspaceClient`, `appelMgs`). Le détail ligne par ligne, avec les tests, est au §10 ; cette matrice est la synthèse.
 
-| Fonctionnalité | Routes console concernées | Backend `mgs` actuel (vu depuis la console) | Statut |
-| --- | --- | --- | --- |
-| Sites (dont déploiements, domaines, variables) | `app/api/admin/sites/…` (19 routes directes : provision, deploy, archive, suppression, integrations, `[siteId]/ai`, `[siteId]/assistant`, `[siteId]/code`, `[siteId]/deployments/[deploymentId]/cancel`, `[siteId]/deployments/[deploymentId]/promote`, `[siteId]/domaines`, `[siteId]/domaines/[domaine]`, `[siteId]/domaines/[domaine]/verification`, `[siteId]/env`, `[siteId]/env/[varId]`, `[siteId]/git`, `[siteId]/redeploy`, `deployments/[deploymentId]/logs`) ; `app/api/v1/sites/sync` ; `app/auth/site-callback` ; helpers `lib/site-auth.ts`, `lib/site-operations.ts`, `lib/site-credentials.ts`, `lib/site-presence.ts`, `lib/site-critical.ts`, `lib/hebergement-site.ts` | Aucun relais pour les routes directes : GitHub/Vercel sont appelés depuis la console et l'état du site est lu/écrit en base Supabase (68 `.from()`, 12 `.rpc()` dans le domaine). Seules `overview`, `status`, `operations`, `readiness` et `credential` sont relayées (`/v1/admin/sites/…`), mais restent indirectes via la garde. | **à porter** — bloqué tant qu'il n'existe pas, côté `mgs-vps`, un endpoint par ressource (site, déploiement, domaine, variable, intégrations) pour remplacer ces 19 routes. |
-| Santé | `app/api/health/route.ts` ; `lib/site-availability.ts` | Aucun relais : la sonde teste la base Supabase hébergée (2 `.from()`, 4 `.rpc()`) et les tables attendues. | **à porter** — la sonde doit mesurer `mgs-vps` (qui expose `/health`), pas la base quittée. |
-| Monitoring (surveillance) | `app/api/v1/monitoring/health`, `app/api/v1/monitoring/metrics` (directes) ; `app/api/v1/monitoring/alerts`, `app/api/v1/monitoring/alerts/[id]` (indirectes via `site-auth`) ; `lib/monitoring/alerter.ts`, `collector.ts`, `health-check.ts`, `health/health.ts` | Aucun relais vu depuis la console. | **à porter**. |
-| Analytics | `app/api/v1/analytics/export` (directe) ; `app/api/v1/analytics` (indirecte via `site-auth`) ; `lib/analytics/tracker.ts`, `lib/analytics/reports.ts` | Aucun relais vu depuis la console. | **à porter**. |
-| Facturation | Directes : `app/api/admin/sites/[siteId]/paiements`, `app/api/v1/billing/notification`, `app/api/v1/billing/paiement/checkout`, `app/api/v1/billing/paiement-preuve` (2 `.storage.from()`) ; helpers `lib/billing/payments.ts`, `lib/agency-facturation.ts`, `lib/site-paiements.ts`. Relayées propres : `app/api/v1/billing`, `billing/abonnement`, `billing/catalogue-public`, `billing/paiement`, et `billing/renouvellement` (cron). Indirectes relayées côté agence : preuves et factures admin. | `proxySite` vers `/api/v1/billing/…` pour la situation, l'abonnement, le catalogue public et l'ouverture de paiement ; `relayerCron` pour le renouvellement. Pour `billing/paiement`, la console relaie et `mgs-vps` répond explicitement « aucun prestataire branché » (`pay_url: null`, `can_pay_online: false`). Checkout, notification de prestataire et preuve de paiement restent en Supabase, preuve comprise (stockage). | **à porter** — bloqué partiel : prestataire réel à brancher côté `mgs-vps`, et stockage des preuves à déménager hors du stockage Supabase. |
-| Agence | Admin : `app/api/admin/agency/…` (16 routes couplées, dont 14 indirectes relayées) et `agency/royal-shop/readiness` (indirecte, sondes locales). `v1` : `agency`, `agency/catalogue`, `agency/requests`, `agency/requests/[id]/messages`, `…/reponse` relayées propres ; `agency/requests/[id]/devis` et `…/suivi` directes ; `lib/agency-requests.ts`, `lib/agency-service-couche.ts` | `proxyAdmin` vers `/v1/admin/agency/…` (demandes, devis, contrats, factures, formules, espaces, vitrine, médias, preuves) et `proxySite` vers `/api/v1/agency/…` pour le catalogue et les demandes côté site. | **à porter** — le corps admin et une partie du `v1` sont déjà relayés ; restent les 2 routes `v1` directes, les 2 helpers `lib/` couplés et la garde console. |
-| Membres | `app/api/admin/membres`, `membres/inviter`, `membres/retirer`, `membres/export`, `tenants` (indirectes relayées) ; `app/auth/invitation/[token]` (directe, hors `app/api/`) ; `lib/tenant-public-access.ts`, `lib/admin-membres-cache.ts` | `proxyAdmin` vers `/v1/admin/membres…` et `/v1/tenants`. L'invitation historique émet encore son lien par le mécanisme Supabase. | **à porter**. |
-| Sécurité | Gardes : `lib/platform-admin-auth.ts` (3 imports Supabase, `.from("platform_admins")` ×2, `.from("admin_security_attempts")`) — 56 routes indirectes ; `lib/site-auth.ts` — 15 routes indirectes. Admin : `securite`, `securite/totp/reinitialiser`, `security-phrase`, `security-phrase/reset` relayées indirectes. `v1` : `auth/2fa/enable`, `auth/2fa/disable` directes, `auth/2fa/verify` indirecte. Helpers : `lib/auth/two-factor.ts`, `lib/admin-journal.ts`, `lib/admin-rate-limit.ts`, `lib/admin-provider-rate-limit.ts` | Le parcours de session est déjà porté et propre : `connexion`, `session`, `deconnexion` et le relais same-origin `/api/auth/[...chemin]` (Better Auth sur `mgs-vps`) ne comptent aucune dépendance Supabase. Mais la garde appelée par les routes admin lit encore `platform_admins` en Supabase. | **à porter** — c'est le bloqueur transversal n° 1 : tant que `lib/platform-admin-auth.ts` et `lib/site-auth.ts` importent Supabase, 72 routes restent « couplées indirectement » au sens `--strict`, même relayées. |
-| Webhooks | `app/api/v1/webhooks`, `app/api/v1/webhooks/[id]` (directes), `app/api/v1/webhooks/test` (indirecte), `app/api/webhooks/vercel` (directe) ; `lib/webhooks/registry.ts`, `lib/webhooks/index.ts`, `lib/jobs/handlers/webhook.ts` | Aucun relais vu depuis la console. | **à porter**. |
-| Clés API | `app/api/v1/api-keys` (indirecte), `app/api/v1/api-keys/[id]` (directe : import de type Supabase, lecture runtime via le client fourni par `site-auth`), `app/api/v1/sites/keys`, `[id]` (directes), `app/api/v1/sites/keys/rotate`, `app/api/v1/admin/keys/rotate` (indirectes) ; `lib/api-keys.ts`, `lib/api-keys/manager.ts`, `lib/api-keys/rate-limit.ts`, `lib/key-rotation/notifier.ts`, `lib/key-rotation/scheduler.ts` | Aucun relais : création, lecture, révocation et rotation passent par Supabase, la rotation par RPC atomique (`rotater_cle_api_site`). | **à porter** — la rotation atomique doit devenir un endpoint transactionnel `mgs-vps`, avec la même grâce limitée. |
-| Recherche | `app/api/admin/recherche` (indirecte relayée) ; `app/api/v1/search` (indirecte via `site-auth`) ; `lib/search/indexer.ts`, `lib/search/query.ts` | `proxyAdmin` vers `/v1/admin/recherche` (filtrage par permission et bornes côté API). Le `v1` n'est pas relayé. | **à porter** — corps console déjà relayé ; restent la garde et le `v1`. |
-| GraphQL | `app/api/graphql` (indirecte) ; `lib/graphql/resolvers.ts`, `lib/graphql/auth.ts` | Aucun relais : résolution et authentification en Supabase (3 `.from()`, 1 `.rpc()`). | **bloqué** — décision à prendre : exposer un endpoint GraphQL sur `mgs-vps`, ou retirer la surface. Aucun des deux n'est visible depuis la console. |
-| Notifications | `app/api/admin/notifications`, `annonces`, `annonces/sites` (indirectes relayées) ; `app/api/v1/notifications/email`, `app/api/v1/notifications/sms` (directes) ; `lib/jobs/handlers/email.ts`, `lib/jobs/handlers/sms.ts` | `proxyAdmin` vers `/v1/admin/notifications` et `/v1/admin/announcements…`. Les envois `v1` courriel/SMS appellent encore les fournisseurs et les tables depuis la console. `lib/jobs/file-retiree.ts` indique que la file `email` vit désormais dans `mgs-vps`. | **à porter**. |
-| Développement | Directes : `app/api/admin/development/base-de-donnees`, `app/api/admin/development/local`, `app/api/admin/sites/[siteId]/github-repository` ; relayées indirectes : `development/comptes…`, `development/providers…` ; `lib/comptes-fournisseurs.ts` | `proxyAdmin` vers `/v1/admin/development/comptes…` et `/v1/admin/development/providers…`. `base-de-donnees` (dispatch de workflow GitHub + journal) et `local` (dossiers locaux du serveur) touchent encore la base Supabase via `getAdminClient()` et la garde. | **à porter** — bloqué partiel sur `local`/`base-de-donnees` : ils dépendent du workspace VPS et du dispatch de workflow de la cible IDE (`docs/CIBLE-CENTRE-CONTROLE-IDE-VPS.md`, phases 2-3), pas d'un simple relais. |
-| Sauvegardes | `app/api/v1/backup`, `backup/history`, `backup/restore` (indirectes via `site-auth`) ; `lib/backup/exporter.ts`, `importer.ts`, `scheduler.ts` | Aucun relais vu depuis la console. À ne pas confondre avec l'ancienne sauvegarde de la file de jobs, déjà remplacée par `infra/scripts/backup.sh` sur le VPS (cf. `lib/jobs/file-retiree.ts`). | **à porter** (export/import/restore du contrat `v1` à rebrancher sur `mgs-vps` et son stockage). |
-| Interne | Directes : `app/api/internal/site-runner/snapshot`, `app/api/internal/site-suspendus` ; indirectes : `app/api/v1/workflows`, `workflows/[id]`, `workflows/[id]/execute` (via `site-auth`) ; `lib/jobs/queue.ts`, `worker.ts`, `runtime.ts`, `scheduler.ts`, `lib/workflow/engine.ts`, `rules.ts`. Retirées : `app/api/v1/jobs`, `jobs/[id]`, `jobs/traiter` (410) ; stub propre : `app/api/v1/ws`. | Aucun relais pour snapshot/suspendus/workflows. Les routes `jobs` ne lisent ni n'écrivent plus rien : refus explicite avec le remplacement réel (entretien et renouvellement relayés, sauvegarde par l'infra VPS, courriel par la file `mgs-vps`). | **retiré** pour la file de jobs ; **à porter ou à retirer** pour le reste (snapshot, suspendus, workflows, et les modules `lib/jobs`/`lib/workflow` devenus du code mort s'ils n'ont plus de consommateur). |
-| Autre | Socle : `lib/supabase-admin.ts`, `lib/supabase/server.ts` ; `app/design-system/page.tsx` (garde via `supabase/server`) ; `lib/assistant-personnel.ts`. 8 routes indirectes classées « autre » (`admin`, `admin/registre`, `admin/resume-executif`, `admin/suivi`, `admin/assistant-personnel`, `admin/leads/convert`, `admin/propositions`, `admin/propositions/[id]`), toutes relayées via la garde. | Les routes sont relayées (`/v1/admin`, `/v1/admin/registre`, `/v1/admin/suivi`, …) mais la garde reste couplée. Le socle `supabase-admin`/`supabase/server` ne sert plus qu'aux fichiers encore directs. | **à porter** — le socle se supprime en dernier, quand le dernier importateur aura disparu. |
+| Fonctionnalité | Statut au 11 décembre 2026 (soir) |
+| --- | --- |
+| Vue d'ensemble / santé | **livré** : `/api/admin` → `/v1/admin`, `/api/admin/resume-executif`, `/api/admin/suivi` ; sonde `/api/health` lue depuis mgs (`GET /health` sans session + section `sites` de `/v1/admin` avec session, compteurs seuls, `sites: null` explicite sans session). |
+| Sites (création, déploiement guidé, liaison, détection, domaines, env, git, paiements, pause/archive/suppression, éditeur, boutique, analytics) | **livré par relais**, avec trois refus assumés dans l'éditeur : `POST …/code` (anciennes actions branche/commit groupé/renommage/suppression/PR/merge), `…/ai` et `…/assistant` en `501 FONCTION_NON_PORTEE`. Le reste (provision, deploy, redeploy, cancel/promote, logs, domaines + vérification, env, git/github-repository, paiements, archive, suppression, credential, integrations, readiness, overview/status/suggestions, code/tree+code/file, boutique, analytics par site) relaie vers `/v1/admin/sites/…` (boutique : routes mgs dédiées, §10). |
+| Clients (liste/segments/fiche/lien de connexion) | **livré** : `GET /api/admin/clients?segment=&espace=` → `/v1/admin/clients` ; `GET /api/admin/clients/[userId]/overview` ; renvoi de lien par `POST /api/admin` (`kind: "site_admin"`, step-up compris, côté composant). |
+| Espaces (responsable/membres/sites liés/suspension) | **livré** : `GET /api/admin/tenants` → `/v1/tenants` (responsable, `membres_total`, sites liés, suspension via le changement de statut relayé). |
+| Agence complète | **livré** côté admin (`/v1/admin/agency/…` : demandes, messages, devis, contrats/facture, factures, formules, abonnements, espaces, vitrine/médias/historique, preuves + comptoir, readiness) et côté site (`proxySite` catalogue/demandes/messages/réponse) ; **retiré en 410** côté v1 client : devis (`DEVIS_CLIENT_RETIRE`) et suivi temps réel (`SUIVI_TEMPS_REEL_RETIRE`). |
+| Facturation | **livré par relais** (situation, abonnement, catalogue public, paiement et checkout v1, renouvellement cron, paiements par site, preuves admin) ; **refus explicite** : notification de prestataire v1 `503 NOTIFICATION_PAIEMENT_NON_PORTEE`, preuve de paiement v1 `503 PREUVE_PAIEMENT_NON_PORTEE`. L'effet « prestataire réellement configuré chez mgs » n'est pas prouvé par les commandes locales (§8). |
+| Développement (comptes, providers, tâches, système, sauvegardes/migrations) | **livré** : comptes (liste/mode/vérifier/fichiers), providers (diagnostic, analyse et liaison de dépôt GitHub, déploiements + logs), tâches (`GET /api/admin/jobs`, lecture seule), système (`GET /api/admin/systeme`), sauvegardes admin en lecture (`GET /api/admin/sauvegardes`) et carte base de données alimentée par ces deux lectures réelles. **Refus relayé** : pilotage de la base (`development/base-de-donnees`) et édition locale (`development/local`) reviennent du `503 SOURCE_INDISPONIBLE` de mgs, tel quel. |
+| Sécurité (2FA/code personnel/sessions/inventaire) | **livré** : session/TOTP Better Auth relayés same-origin (`/api/auth/[...chemin]` → `/api/auth/…` mgs), centre de sécurité, sessions (liste + révocation), code personnel (`security-phrase` + reset), réinitialisation TOTP d'un tiers, registre des administrateurs, inventaire des fournisseurs (providers). **Retiré en 410** : les routes v1 2FA (`DEUX_FACTEURS_BETTER_AUTH` sur enable/disable/verify) — le remplacement est le relais Better Auth ci-dessus. |
+| Journal / recherche / notifications / annonces / propositions / assistant | **livré** : journal, recherche admin, notifications admin, annonces (+ annonces par site), propositions (liste + `[id]`), assistant personnel, résumé exécutif, suivi — tous relayés `/v1/admin/…`. **Retiré en 410** côté v1 sans consommateur : recherche v1 (`RECHERCHE_V1_RETIREE`), envoi e-mail v1 (`NOTIFICATIONS_EMAIL_RETIREE`), envoi SMS v1 (`NOTIFICATIONS_SMS_RETIREE`). |
+| Espace client connecté (vue membre) | **livré** : `/api/espace-client/session|sites|achats|agency|demandes|demandes/[id]|demandes/[id]/messages|connexion` gardées par `gardeEspaceClient` (origine + `GET /v1/me` relu à chaque appel, jamais d'identité venue du corps) puis relais `/v1/me/…` (connexion : `/v1/auth/lien`). |
+| Monitoring / analytics par site | **livré** : santé globale v1 lue depuis `GET /health` mgs, métriques et alertes (liste) relayées `/v1/monitoring/…`, analytics v1 et export relayés, analytics par site dans la fiche (`/v1/admin/sites/{siteId}/analytics`). **Refus explicite** : résolution d'alerte v1 `PATCH …/alerts/[id]` en `501 ALERTES_MGS_ABSENTES`. |
+| Retraités sans consommateur (410) | GraphQL (`GRAPHIQL_RETIRE`), workflows v1, synchronisation v1, clés API v1 et rotation par le site, webhooks sortants v1, sauvegardes v1 (export/import/restore console), file de jobs v1. Aucune lecture ni écriture ici ; le corps nomme le remplacement réel quand il existe (`lib/arrets-console-payload.ts`). |
+| Interne / runner | **refus explicite 503** : snapshot du runner (`SNAPSHOT_RUNNER_INDISPONIBLE`, signature HMAC conservée avant le refus) et surveillance des sites suspendus (`SURVEILLANCE_SITES_SUSPENDUS_INDISPONIBLE`, garde cron conservée). Webhook Vercel : livré sous condition de secret, sinon `503 WEBHOOK_VERCEL_NON_CONFIGURE` / refus relayé `WEBHOOK_VERCEL_SANS_EQUIVALENT_MGS`. |
 
-Lecture transversale : les lignes « agence », « membres », « recherche », « notifications » (côté admin) et une partie de « facturation » sont déjà relayées dans leur corps. Leur statut reste « à porter » parce que la définition du fini retenue ici est stricte : une route relayée qui importe encore `platform-admin-auth` peut toujours charger un client Supabase. C'est exactement ce que mesure `node scripts/audit-supabase.mjs --strict`.
+Lecture transversale : le portage du corps **et** des gardes est fait — `platform-admin-auth` ne lit plus Supabase, `site-auth` n'existe plus, et `--strict` sort 0. Le statut « à porter » de la matrice du matin est donc retiré partout où il figurait ; ce qui reste est soit livré, soit un refus explicite nommé, soit une preuve à faire en session réelle (§8).
 
-## 5. Liste exacte des fichiers important encore Supabase, groupés par fonctionnalité
+## 5. Fichier encore signalé par l'audit
 
-Source : `node scripts/audit-supabase.mjs --json` sur `ccf2cab` (99 fichiers). Le script détecte les imports de `@supabase/supabase-js`, `@supabase/ssr` et des modules locaux `supabase-admin`, `supabase/server`, `supabase/client`, les appels `createServerClient(`, et les `.from("…")` / `.rpc("…")` / `.storage.from("…")` sur un client Supabase (y compris un client reçu sans import du paquet). La mention « route `app/api/` directe » identifie les 44 routes qui font passer le code de sortie à 1 ; les deux routes hors `app/api/` sont signalées à part.
+Source : `node scripts/audit-supabase.mjs --json` sur `39fdfb0` (433 fichiers analysés, 167 routes).
 
-### sites — 26 fichier(s) couplé(s), 24 routes couplées (19 directes, 5 indirectes), 68 `.from()`, 12 `.rpc()`
+Un seul fichier est signalé, et aucune route n'est couplée :
 
-- `app/api/admin/sites/[siteId]/ai/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/assistant/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/code/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/deployments/[deploymentId]/cancel/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/deployments/[deploymentId]/promote/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/domaines/[domaine]/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/domaines/[domaine]/verification/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/domaines/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/env/[varId]/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/env/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/git/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/redeploy/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/archive/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/deploy/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/deployments/[deploymentId]/logs/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/integrations/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/provision/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/suppression/route.ts` — route `app/api/` directe
-- `app/api/v1/sites/sync/route.ts` — route `app/api/` directe
-- `app/auth/site-callback/route.ts` — route hors `app/api/` (non comptée dans le code de sortie)
-- `lib/hebergement-site.ts`
-- `lib/site-auth.ts`
-- `lib/site-credentials.ts`
-- `lib/site-critical.ts`
-- `lib/site-operations.ts`
-- `lib/site-presence.ts`
+- `lib/admin-journal.ts` — usage sans import du SDK, 1 `.rpc("journaliser_action", …)` sur un client **injecté** (`ClientJournal` structurel). Aucun appelant de production dans `app/`/`lib/`/`components/` (vérifié par `grep` sur `journaliserAction` : seul le module lui-même le définit). L'audit le classe en fonctionnalité `securite`, état `fichiers-a-porter`, sans route associée. Le supprimer ou le rebrancher sur l'API est un nettoyage de code mort, pas un couplage de route.
 
-### sante — 2 fichier(s) couplé(s), 1 route couplée (1 directe), 3 `.from()`, 4 `.rpc()`
-
-- `app/api/health/route.ts` — route `app/api/` directe
-- `lib/site-availability.ts`
-
-### monitoring — 6 fichier(s) couplé(s), 4 routes couplées (2 directes, 2 indirectes), 11 `.from()`, 1 `.rpc()`
-
-- `app/api/v1/monitoring/health/route.ts` — route `app/api/` directe
-- `app/api/v1/monitoring/metrics/route.ts` — route `app/api/` directe
-- `lib/monitoring/alerter.ts`
-- `lib/monitoring/collector.ts`
-- `lib/monitoring/health-check.ts`
-- `lib/monitoring/health/health.ts`
-
-### analytics — 3 fichier(s) couplés, 3 routes couplées (1 directe, 2 indirectes), 4 `.from()`
-
-- `app/api/v1/analytics/export/route.ts` — route `app/api/` directe
-- `lib/analytics/reports.ts`
-- `lib/analytics/tracker.ts`
-
-### facturation — 7 fichier(s) couplés, 9 routes couplées (4 directes, 5 indirectes), 18 `.from()`, 5 `.rpc()`, 2 `.storage.from()`
-
-- `app/api/admin/sites/[siteId]/paiements/route.ts` — route `app/api/` directe
-- `app/api/v1/billing/notification/route.ts` — route `app/api/` directe
-- `app/api/v1/billing/paiement-preuve/route.ts` — route `app/api/` directe
-- `app/api/v1/billing/paiement/checkout/route.ts` — route `app/api/` directe
-- `lib/agency-facturation.ts`
-- `lib/billing/payments.ts`
-- `lib/site-paiements.ts`
-
-### agence — 4 fichier(s) couplés, 16 routes couplées (2 directes, 14 indirectes), 23 `.from()`, 1 `.rpc()`
-
-- `app/api/v1/agency/requests/[id]/devis/route.ts` — route `app/api/` directe
-- `app/api/v1/agency/requests/[id]/suivi/route.ts` — route `app/api/` directe
-- `lib/agency-requests.ts`
-- `lib/agency-service-couche.ts`
-
-### membres — 3 fichier(s) couplés, 5 routes couplées (5 indirectes), 14 `.from()`, 2 `.rpc()`
-
-- `app/auth/invitation/[token]/route.ts` — route hors `app/api/` (non comptée dans le code de sortie)
-- `lib/admin-membres-cache.ts`
-- `lib/tenant-public-access.ts`
-
-### securite — 7 fichier(s) couplés, 8 routes couplées (2 directes, 6 indirectes), 11 `.from()`, 1 `.rpc()`
-
-- `app/api/v1/auth/2fa/disable/route.ts` — route `app/api/` directe
-- `app/api/v1/auth/2fa/enable/route.ts` — route `app/api/` directe
-- `lib/admin-journal.ts`
-- `lib/admin-provider-rate-limit.ts`
-- `lib/admin-rate-limit.ts`
-- `lib/auth/two-factor.ts`
-- `lib/platform-admin-auth.ts`
-
-### webhooks — 6 fichier(s) couplés, 4 routes couplées (3 directes, 1 indirecte), 18 `.from()`, 2 `.rpc()`
-
-- `app/api/v1/webhooks/[id]/route.ts` — route `app/api/` directe
-- `app/api/v1/webhooks/route.ts` — route `app/api/` directe
-- `app/api/webhooks/vercel/route.ts` — route `app/api/` directe
-- `lib/jobs/handlers/webhook.ts`
-- `lib/webhooks/index.ts`
-- `lib/webhooks/registry.ts`
-
-### cles-api — 8 fichier(s) couplés, 6 routes couplées (3 directes, 3 indirectes), 6 `.from()`, 2 `.rpc()`
-
-- `app/api/v1/api-keys/[id]/route.ts` — route `app/api/` directe
-- `app/api/v1/sites/keys/[id]/route.ts` — route `app/api/` directe
-- `app/api/v1/sites/keys/route.ts` — route `app/api/` directe
-- `lib/api-keys.ts`
-- `lib/api-keys/manager.ts`
-- `lib/api-keys/rate-limit.ts`
-- `lib/key-rotation/notifier.ts`
-- `lib/key-rotation/scheduler.ts`
-
-### recherche — 2 fichier(s) couplés, 2 routes couplées (2 indirectes), 4 `.from()`
-
-- `lib/search/indexer.ts`
-- `lib/search/query.ts`
-
-### graphql — 2 fichier(s) couplés, 1 route couplée (1 indirecte), 3 `.from()`, 1 `.rpc()`
-
-- `lib/graphql/auth.ts`
-- `lib/graphql/resolvers.ts`
-
-### notifications — 4 fichier(s) couplés, 5 routes couplées (2 directes, 3 indirectes), 8 `.from()`
-
-- `app/api/v1/notifications/email/route.ts` — route `app/api/` directe
-- `app/api/v1/notifications/sms/route.ts` — route `app/api/` directe
-- `lib/jobs/handlers/email.ts`
-- `lib/jobs/handlers/sms.ts`
-
-### developpement — 4 fichier(s) couplés, 12 routes couplées (3 directes, 9 indirectes), 13 `.from()`
-
-- `app/api/admin/development/base-de-donnees/route.ts` — route `app/api/` directe
-- `app/api/admin/development/local/route.ts` — route `app/api/` directe
-- `app/api/admin/sites/[siteId]/github-repository/route.ts` — route `app/api/` directe
-- `lib/comptes-fournisseurs.ts`
-
-### sauvegardes — 3 fichier(s) couplés, 3 routes couplées (3 indirectes), 3 `.from()`
-
-- `lib/backup/exporter.ts`
-- `lib/backup/importer.ts`
-- `lib/backup/scheduler.ts`
-
-### interne — 8 fichier(s) couplés, 5 routes couplées (2 directes, 3 indirectes), 27 `.from()`, 1 `.rpc()`
-
-- `app/api/internal/site-runner/snapshot/route.ts` — route `app/api/` directe
-- `app/api/internal/site-suspendus/route.ts` — route `app/api/` directe
-- `lib/jobs/queue.ts`
-- `lib/jobs/runtime.ts`
-- `lib/jobs/scheduler.ts`
-- `lib/jobs/worker.ts`
-- `lib/workflow/engine.ts`
-- `lib/workflow/rules.ts`
-
-### autre — 4 fichier(s) couplés, 8 routes couplées (8 indirectes), 4 `.from()`, 1 `.rpc()`
-
-- `app/design-system/page.tsx`
-- `lib/assistant-personnel.ts`
-- `lib/supabase-admin.ts`
-- `lib/supabase/server.ts`
-
-Hors périmètre de ce comptage (par construction) : `scripts/` (dont `scripts/supabase-migration-backup.mjs`), `supabase/` (les migrations), les tests historiques sous `tests/` (`*.test.mjs`, `*.spec.*`), `node_modules`, `.next` et `.worktrees`. Le retrait de Supabase de ces endroits suit ses propres chantiers (`npm run migrations:verifier`, `test:supabase-backup`) et ne change ni le code de sortie ni les compteurs ci-dessus.
+Hors périmètre de ce comptage (par construction) : `scripts/` (dont `scripts/supabase-migration-backup.mjs`, `scripts/create-site-credential.mjs`, `scripts/detect-account-duplicates.mjs` — les seuls imports `@supabase/*` restants), `supabase/` (les migrations), les tests historiques sous `tests/`, `node_modules`, `.next` et `.worktrees`. Les dépendances `@supabase/*` restent déclarées dans `package.json` pour ces scripts (§1) : tant qu'elles y sont, la phrase « Supabase retiré du dépôt » serait fausse ; la phrase exacte est « aucune route `app/api/` ne dépend de Supabase, directement ou indirectement ».
 
 ## 6. Mode d'emploi de l'audit
 
@@ -286,79 +125,164 @@ Tests de l'audit (dépôts factices en dossier temporaire, le dépôt réel n'es
 node --experimental-strip-types --test tests/audit-supabase.test.mjs
 ```
 
-Cinq cas : détection d'un faux fichier Supabase classé « sites » avec une route directe ; fichier propre ignoré (commentaires et dossiers exclus compris) et secret `.env.local` jamais recopié ; route couplée indirectement par un helper local (code 0 par défaut, 1 avec `--strict`) ; import de type distingué d'un client d'exécution ; module local `supabase/server` et appel `createServerClient` nu détectés. Résultat sur `ccf2cab` : 5/5.
+Cinq cas : détection d'un faux fichier Supabase classé « sites » avec une route directe ; fichier propre ignoré (commentaires et dossiers exclus compris) et secret `.env.local` jamais recopié ; route couplée indirectement par un helper local (code 0 par défaut, 1 avec `--strict`) ; import de type distingué d'un client d'exécution ; module local `supabase/server` et appel `createServerClient` nu détectés. **Résultat vérifié le 11 décembre 2026 au soir sur `39fdfb0` : 5/5.**
 
-## 7. Commandes de vérification après intégration
+## 7. Commandes de vérification — résultats exacts du 11 décembre 2026 (soir)
 
-Après chaque vague de portage (et avant de déclarer la migration terminée), dans cet ordre :
+Exécutées dans cet arbre (`docs/etat-centre`, `39fdfb0`), dans cet ordre, le 11 décembre 2026 au soir. Aucune n'est un déploiement.
 
-```bash
-npx tsc --noEmit
-npm run lint
-npm run build
-node scripts/audit-supabase.mjs
-node scripts/audit-supabase.mjs --strict
-node --experimental-strip-types --test tests/audit-supabase.test.mjs
-```
+| Commande | Résultat exact |
+| --- | --- |
+| `node scripts/audit-supabase.mjs` | **code 0** — « 433 fichiers analyses, 1 couples a Supabase, 0/167 routes API couplees directement, 0 indirectement. 0 appels .from(), 1 appels .rpc(), 0 appels .storage.from(). » |
+| `node scripts/audit-supabase.mjs --strict` | **code 0** — mêmes compteurs (433 fichiers, 1 couplé, 0/167 routes, 0 indirecte). |
+| `npm run test:admin` | **797 tests, 797 pass, 0 fail** (code 0, durée ~4,7 s dans la sortie du harnais). |
+| `npx tsc --noEmit` | **code 0**, aucune sortie. |
+| `npm run lint` | **code 0** (`eslint` sans finding). |
+| `npm run migrations:verifier` | **code 0** — « 135 migrations, de 202609251000 a 202611200001. La sonde /api/health ne lit plus Supabase (sonde mgs-vps) : aucune DERNIERE_MIGRATION_ATTENDUE a comparer. » |
+| `node --experimental-strip-types --test tests/audit-supabase.test.mjs` | **5/5 pass** (code 0). |
 
-- `node scripts/audit-supabase.mjs` doit finir par le code **0** (« aucune route API n'importe Supabase directement ») ; `--strict` doit aussi sortir **0** pour pouvoir dire que plus aucune route n'est couplée, même indirectement.
-- Ajouter les tests ciblés du domaine touché, par exemple : `npm run test:admin` pour les routes `app/api/admin/…`, et le ou les `node --experimental-strip-types --test tests/<domaine>.test.mjs` correspondants pour le contrat `v1`. Les conventions du dépôt demandent en outre `npm run migrations:verifier` tant que des migrations et `DERNIERE_MIGRATION_ATTENDUE` vivent dans ce dépôt.
-- Aucune de ces commandes n'est un déploiement. La preuve en production (parcours de connexion complet, import de données avec comptages avant/après par table critique) reste un chantier séparé, décrit dans `docs/MIGRATION-CONSOLE-VERS-MGS-VPS.md`.
+Ce que ces résultats prouvent, et ne prouvent pas, est séparé au §8. En particulier, `npm run build` n'a **pas** été exécuté dans cette mission et n'est donc pas affirmé ici ; la suite Playwright (`tests/e2e/`) n'a pas non plus été exécutée dans cette mission (elle couvre surtout l'absence de session, voir `docs/e2e-smoke.md`).
 
 ## 8. Critères pour dire « le centre de contrôle est fini »
 
-La migration de la console sera terminée quand **toutes** les conditions suivantes seront vraies, vérifiables pour la plupart par les commandes ci-dessus :
+### 8.1 Ce que les commandes ci-dessus prouvent (vérifié le 11 décembre 2026 au soir)
 
-1. `node scripts/audit-supabase.mjs` sort **0** et `node scripts/audit-supabase.mjs --strict` sort **0** : 0 route `app/api/` directe, 0 route indirecte. C'est la condition qui fait foi ; un tableau « presque propre » ne suffit pas.
-2. Le JSON rapporte **0 fichier couplé** sur l'ensemble scanné (`app/`, `lib/`, `components/`, `services/`) : plus aucun import `@supabase/*`, plus aucun module local `supabase-admin` / `supabase/server`, plus aucun `createServerClient`, plus aucun `.from()` / `.rpc()` / `.storage.from()` Supabase. `lib/supabase-admin.ts` et `lib/supabase/server.ts` sont supprimés, et `@supabase/supabase-js` + `@supabase/ssr` sont retirés des dépendances.
-3. Les deux gardes uniques sont portées : `lib/platform-admin-auth.ts` vérifie la session, le rôle et le TOTP auprès de `mgs-vps` sans lire `platform_admins` en Supabase ; `lib/site-auth.ts` authentifie les sites sans client Supabase (aujourd'hui : 56 + 15 routes indirectes dépendent d'elles).
-4. Chaque zone de la vision a son endpoint `mgs-vps` et sa route same-origin relayée : sites, déploiements (journaux inclus), domaines, variables, facturation (prestataire branché et preuve de paiement hors stockage Supabase), agence (`v1` devis et suivi compris), membres (invitation comprise), sécurité (2FA `v1` comprise), santé/monitoring, notifications (`v1` courriel/SMS compris), clés API (rotation transactionnelle comprise), recherche (`v1` comprise), webhooks, sauvegardes.
-5. Les surfaces sans remplaçant sont tranchées explicitement : GraphQL porté ou retiré, workflows portés ou retirés, modules morts (`lib/jobs`, `lib/backup`, handlers) supprimés plutôt que laissés couplés, et non pas simplement débranchés.
-6. `npx tsc --noEmit`, `npm run lint`, `npm run build` et les tests ciblés passent ; `node --experimental-strip-types --test tests/audit-supabase.test.mjs` passe (5/5 ou plus).
-7. Aucun secret ne transite par le client : pas de variable `SUPABASE_*` lue côté navigateur, pas de clé de service dans un composant, et l'audit continue de ne jamais lire `.env.local`.
-8. La bascule de données a eu lieu avec ses preuves (comptages avant/après par table critique, dump réel), conformément à la feuille de route : éteindre le code ne suffit pas si les données n'ont pas déménagé.
+1. `node scripts/audit-supabase.mjs` sort **0** et `--strict` sort **0** : 0 route `app/api/` directe, 0 route indirecte, sur 167 routes analysées. ✔ vérifié.
+2. Le JSON rapporte **0 fichier couplé importé dans le périmètre audité**, à l'exception du type structurel sans appelant de `lib/admin-journal.ts` (1 `.rpc`, 0 import SDK, lot §5). `lib/supabase-admin.ts`, `lib/supabase/server.ts` et `lib/site-auth.ts` sont supprimés. Restent fausses si on les affirmait sans preuve : « `@supabase/*` retirés de `package.json` » (toujours déclarés pour les scripts, §1/§5) et « 0 fichier signalé » (il en reste 1, sans route).
+3. Les deux gardes uniques sont portées : `lib/platform-admin-auth.ts` vérifie session, rôle et TOTP auprès de `mgs-vps` (`verifierSessionAdministrateur`), sans lire `platform_admins` ; le contrat site est relayé par `proxySite` à `mgs-vps`, seul juge. ✔ vérifié par le code et par `--strict` à 0.
+4. Chaque zone relayée a sa route same-origin et son endpoint mgs nommé (§10) ; les zones sans équivalent répondent un refus explicite avec code stable, jamais un faux succès. ✔ vérifié dans le code des routes.
+5. Les surfaces sans remplaçant sont tranchées : GraphQL retiré en 410, workflows/sync/clés API v1/webhooks sortants/sauvegardes v1/recherche v1/notifications v1 retirés en 410, IA/assistant de l'éditeur et résolution d'alerte en 501, notification de paiement et preuve v1 en 503. Les modules `lib/jobs`, `lib/backup`, `lib/workflow` ne sont plus importés par les routes retirées (elles répondent par `lib/arrets-console-payload.ts`) — leur suppression physique éventuelle reste un nettoyage, pas un couplage actif.
+6. `npx tsc --noEmit`, `npm run lint`, `npm run migrations:verifier`, `npm run test:admin` (797/797) et le test de l'audit (5/5) passent. ✔ vérifié au §7. `npm run build` **non vérifié dans cette mission**.
+7. Aucun secret ne transite par le client dans le code relevé : les routes relaient les cookies/headers de session à mgs, reconstruisent les corps métier, et l'audit ne lit jamais `.env.local`. ✔ vérifié pour le périmètre audité ; un scan de secrets sur tout le dépôt n'a pas été exécuté dans cette mission.
 
-Tant que le point 1 n'est pas atteint, le centre de contrôle est « en cours de portage », même si la majorité des écrans relayent déjà leur corps vers `mgs-vps`.
+### 8.2 Ce qui exige une session authentifiée réelle (E2E restants, nommés)
 
-## 9. Priorités d'intégration (ordre proposé)
+Ces parcours ne sont prouvés ni par l'audit, ni par `test:admin` (qui lit le code et des doubles, pas un compte réel) :
 
-1. **Porter `lib/platform-admin-auth.ts`** (garde console) : vérification de session/rôle/TOTP par `mgs-vps`, journalisation par l'API. Débloque à lui seul 56 routes indirectes, dont la quasi-totalité des écrans admin déjà relayés.
-2. **Porter `lib/site-auth.ts`** (authentification des sites) : authentification par clé/secret sans client Supabase, présence et limites côté `mgs-vps`. Débloque 15 routes `v1` indirectes et tous les helpers `v1` qui reçoivent le client.
-3. **Sites — lecture/écriture de base** : endpoints `mgs-vps` pour provision, profil de site, archive et suppression (avec leurs RPC actuelles traduites en transactions), puis relayer les routes admin correspondantes. Le domaine est le plus gros (26 fichiers, 19 routes directes).
-4. **Sites — déploiemments, domaines, variables** : journaux de déploiement, cancel/promote/redeploy, domaines et vérification, variables d'environnement par site, intégrations GitHub/Vercel. Sans ces endpoints, les routes `[siteId]/domaines`, `[siteId]/env`, `[siteId]/deployments` et `integrations` ne peuvent pas être relayées.
-5. **Santé et monitoring** : sonde `/api/health` rebranchée sur `mgs-vps`, puis `v1/monitoring/health`, `metrics` et `alerts` relayés par `proxySite`, helpers `lib/monitoring` rebranchés ou supprimés au profit de l'API.
-6. **Facturation `v1`** : checkout, notification de prestataire et preuve de paiement (sortie du stockage Supabase, 2 `.storage.from()`), en gardant le refus explicite tant qu'aucun prestataire n'est branché côté `mgs-vps`.
-7. **Agence `v1` et invitations** : `agency/requests/[id]/devis` et `suivi`, `lib/agency-requests.ts` / `agency-service-couche.ts`, et la route d'invitation `app/auth/invitation/[token]` (émission du lien par `mgs-vps`), puis `lib/tenant-public-access.ts`.
-8. **Clés API et 2FA `v1`** : création/lecture/révocation/rotation transactionnelle des clés, et `auth/2fa/enable|disable|verify`, sur le socle des gardes portées (priorités 1-2).
-9. **Webhooks, notifications `v1`, analytics, recherche `v1`, sauvegardes `v1`** : relayer par `proxySite` une fois les gardes portées, et décider du sort des helpers (`lib/webhooks`, `lib/analytics`, `lib/search`, `lib/backup`, handlers `lib/jobs/handlers/*`).
-10. **Décisions et nettoyage final** : GraphQL (porter ou retirer), workflows et modules morts (`lib/jobs`, `lib/workflow`, snapshot/suspendus internes), routes `development/base-de-donnees` et `development/local` selon la cible IDE/VPS, page `design-system` rebranchée sur la session portée ; en dernier, supprimer `lib/supabase-admin.ts`, `lib/supabase/server.ts` et les dépendances `@supabase/*`, puis exiger l'audit `--strict` à 0.
+1. **Connexion administrateur complète** : lien e-mail réel reçu, session Better Auth créée chez mgs, challenge TOTP vérifié (`/api/auth/[...chemin]`), code personnel exigé sur une mutation (step-up), expiration de session inactif. La spec `tests/e2e/connexion-locale.spec.ts` (« connexion + code confidentiel + accès console ») existe mais n'a pas été jouée dans cette mission ; `tests/e2e/connexion.spec.ts` ne joue que le formulaire sans compte de test.
+2. **Onglets authentifiés rendus** : `GET /` avec session réelle → les onglets (vue d'ensemble, sites, clients, espaces, agence, facturation, développement, sécurité) affichent leurs données mgs, pas seulement les refus sans session couverts par `tests/e2e/admin-sans-session.spec.ts` et `tests/e2e/403-503-specs.spec.ts`.
+3. **Déploiement réel d'un site** : provision guidée → création du projet/dépôt, variables `MGS_*` posées, premier déploiement (`deploy`), journaux de build, annulation/promotion/redéploiement réels, domaine ajouté et vérifié en DNS, liaison au projet/dépôt **détecté** acceptée depuis la liste ou la fiche.
+4. **Éditeur réel** : ouvrir l'arbre d'un dépôt lié, lire un fichier, enregistrer une modification (branche dédiée + pull request créée chez GitHub, lien PR affiché), et constater le refus `501 FONCTION_NON_PORTEE` sur l'assistant IA, le multi-étapes et l'ancien `POST` d'actions.
+5. **Envois e-mail réels** : lien de connexion d'un compte client (onglet Clients et provision), lien d'espace client (`/api/espace-client/connexion`), invitation de membre. Aucun de ces envois n'est prouvé par les tests unitaires ; ils dépendent de la configuration e-mail de mgs, non vérifiée dans cette mission.
+6. **Cycle de vie d'un site** : suspension/archive réelle (vérification des URLs publiques et blocage Vercel affichés), restauration, suppression, rotation d'identifiant de site (`credential`), et refus `503` des services réseau quand un fournisseur est injoignable.
+7. **Facturation réelle** : ouverture d'un paiement chez un prestataire configuré côté mgs, retour de notification signé (aujourd'hui `503 NOTIFICATION_PAIEMENT_NON_PORTEE` côté console v1 — le règlement réel se fait chez mgs/agence, pas prouvé ici), preuve de paiement admin relue (`/v1/admin/agency/facturation/preuves…`), facture marquée payée par régularisation.
+8. **Boutique et analytics réels** : snapshot Royal Shop, produits/commandes Faso Mode et Royal Shop lus et modifiés (avec code personnel), preuves de boutique relues, analytics par site sur une fenêtre 7/30/90 jours avec trafic réel.
+9. **Espace client connecté réel** : un compte membre (famille) se connecte dans la console, voit ses sites/achats/demandes/agence, poste un message sur une demande, et un autre compte ne voit pas ses données (`gardeEspaceClient` + filtrage mgs).
+10. **Monitoring réel** : sonde `/api/health` avec session (compteurs de sites sondés en HTTP direct), métriques et alertes d'un site réel, et constat du `501 ALERTES_MGS_ABSENTES` à la résolution.
+11. **Exploitation VPS réelle** : tâches et système affichés depuis mgs, liste des sauvegardes quotidiennes et migrations appliquées relues (carte base de données), webhook Vercel signé accepté et journalisé chez mgs, et — hors console — une sauvegarde puis une restauration VPS complètes.
 
-## Solde du 11 decembre 2026
+Tant qu'un point du §8.2 n'a pas été joué avec un compte réel, la formulation exacte est : **centre porté et vérifié statiquement (audit 0 route, types, lint, 797 tests), parcours authentifiés restant à prouver en conditions réelles** — et non « fini » au sens d'un déploiement éprouvé de bout en bout.
 
-Integre et deploye (mgs `d278f8c`, console `282d72a`) :
+## 9. Reste à faire (ordre proposé, après le portage)
 
-- Audit : **392 fichiers analyses, 0 route /api coupee directement ou
-  indirectement** (`node scripts/audit-supabase.mjs` et `--strict` a 0).
-  Reste un seul fichier signale : `lib/admin-journal.ts`, type structurel
-  sans import du SDK et sans appelant de production (l'ecriture du journal
-  est faite par mgs-vps).
-- Les dependances `@supabase/*` ne sont plus importees que par deux scripts
-  hors production (`scripts/create-site-credential.mjs`,
-  `scripts/detect-account-duplicates.mjs`), le kit de secours.
-- Invitations clientes : creation, acceptation atomique, appartenance et
-  lien magique sont faits par mgs-vps (`POST /v1/invitations/accept`) ; la
-  console relaie le clic et la page lue par la personne invitee.
-- Callback de connexion des sites : resolution par mgs-vps
-  (`GET /v1/public/sites/:siteId/resolution`), jeton magique Better Auth
-  transmis au callback du site.
-- Routes retirees sans consommateur, en `410` explicite : workflows v1,
-  synchronisation v1, rotation de cle API par le site.
-- Jetons Vercel/GitHub de la plateforme poses sur le VPS et verifies depuis
-  le serveur (GitHub `GET /user` 200, Vercel `GET /v9/projects` 200) : les
-  routes d'ecriture des sites ne repondent plus `503 PROVIDER_ABSENT` faute
-  de configuration. Le jeton Vercel copie depuis le `.env.local` de la
-  console renvoyait `403 Not authorized` ; il a ete remplace par le jeton
-  du CLI Vercel local, a renouveler par un jeton dedie a terme.
-- Reste bloque par le DNS Resend : l'envoi d'e-mails exige les quatre
-  enregistrements de `mindgraphix.com` chez Spaceship (verification
-  `email:verifier-resend` puis pose de `RESEND_API_KEY` sur le VPS).
+1. **Preuves §8.2** : jouer les E2E authentifiés nommés, en commençant par la connexion+TOTP+code personnel, puis un déploiement réel complet d'un site jetable, puis l'envoi réel des liens e-mail. Consigner les résultats dans ce document avec date et commit.
+2. **Nettoyage du reliquat** : supprimer ou rebrancher `lib/admin-journal.ts` (dernier fichier signalé, sans appelant), retirer `@supabase/*` de `package.json` quand les scripts de secours auront leur propre périmètre, et supprimer les modules morts éventuels (`lib/jobs`, `lib/backup`, `lib/workflow`, handlers) s'ils n'ont plus aucun importateur — en vérifiant par `grep` avant chaque suppression.
+3. **Combler ou assumer les refus** : trancher fonction par fonction entre « porter chez mgs » et « retrait définitif » pour la résolution d'alerte monitoring (501), les actions IA/assistant de l'éditeur (501), l'ancien `POST` d'actions de l'éditeur (501), la notification de paiement et la preuve v1 (503), l'édition locale et le pilotage de la base (503 relayé de mgs), le snapshot du runner et la surveillance des sites suspendus (503 internes).
+4. **Build et suite Playwright** : exécuter `npm run build` et `npm run test:e2e` dans un environnement complet, et ajouter, si un compte de test est fourni, la preuve des onglets authentifiés (§8.2 point 2).
+
+## 10. État au 11 décembre 2026 (soir)
+
+Vérifié dans l'arbre `docs/etat-centre` (`39fdfb0`) par lecture des routes, des composants et des payloads d'arrêt, et par les commandes du §7. « Livré » signifie que le relais console → endpoint mgs existe dans le code et qu'un test du dépôt le couvre (nom du fichier cité, sauf mention contraire dans la ligne) ; cela ne prouve pas le comportement de mgs en production (§8.2).
+
+### Vue d'ensemble, santé, surveillance
+
+| Fonctionnalité | Route console → endpoint mgs | Tests existants | Statut |
+| --- | --- | --- | --- |
+| Vue d'ensemble | `GET /api/admin` → `proxyAdmin` `/v1/admin` ; résumé exécutif et suivi relayés de même (`/v1/admin/resume-executif`, `/v1/admin/suivi`) ; barre de santé globale et accueil côté composants | `tests/admin-vue-ensemble-navigation.test.mjs`, `tests/admin-console-pro.test.mjs`, `tests/admin-overview-missing-metric.test.mjs`, `tests/admin-central-access.test.mjs` | livré |
+| Santé plateforme | `GET /api/health` : sonde `GET /health` mgs (sans session) + lecture `GET /v1/admin?sections=sites…` avec la session relayée ; sans session `sites: null` explicite, compteurs seulement, jamais de nom/URL. Santé globale v1 (`GET /api/v1/monitoring/health`) lue via `verifierSanteGlobale()` sur la même sonde mgs | `tests/admin-site-health-contract.test.mjs`, `tests/admin-site-health-dashboard.test.mjs`, `tests/health-active-sites.test.mjs`, `tests/sonde-invalidation.test.mjs`, `tests/monitoring-analytics-mgs.test.mjs` ; spec `tests/e2e/sante.spec.ts` (existante, non jouée ici) | livré ; la mesure des sites exige une session (§8.2) |
+| Monitoring par site (v1) | `GET /api/v1/monitoring/metrics` et `GET /api/v1/monitoring/alerts` → `proxySite` `/v1/monitoring/…` (clé/secret du site relayés) | `tests/monitoring-analytics-mgs.test.mjs` | livré pour métriques et liste d'alertes |
+| Résolution d'alerte (v1) | `PATCH /api/v1/monitoring/alerts/[id]` → aucun équivalent mgs | `tests/monitoring-analytics-mgs.test.mjs` | **refus explicite 501** `ALERTES_MGS_ABSENTES` (`STATUT_ENDPOINT_ABSENT`, remplacement indiqué : `/v1/admin/notifications` en console) ; fonction manquante connue |
+
+### Sites
+
+| Fonctionnalité | Route console → endpoint mgs | Tests existants | Statut |
+| --- | --- | --- | --- |
+| Création / provision guidée | `POST /api/admin/sites/provision` → `proxyAdmin` `/v1/admin/sites/provision` (garde + code personnel selon le rôle) ; composant `components/admin/provisionner-site.tsx` (wizard, analyse de contrat, rattachement au dépôt et au projet Vercel existant) | `tests/admin-site-provision.test.mjs`, `tests/provision-reliage.test.mjs`, `tests/wizard-analyse-contrat.test.mjs`, `tests/admin-provision-recovery.test.mjs`, `tests/site-provision-policy.test.mjs` | livré (relais) ; déploiement réel à prouver (§8.2) |
+| Premier déploiement / déploiement guidé | `POST /api/admin/sites/deploy` → `/v1/admin/sites/deploy` ; `POST …/[siteId]/redeploy` → `/v1/admin/sites/{siteId}/redeploy` ; annulation et promotion `…/deployments/[deploymentId]/cancel|promote` ; journaux `GET /api/admin/sites/deployments/[deploymentId]/logs` et, côté développement, `…/development/providers/deployments/[deploymentId]/logs` | `tests/admin-site-premier-deploiement.test.mjs`, `tests/admin-site-retry.test.mjs`, `tests/admin-development-deployment-logs.test.mjs`, `tests/vercel-build-logs.test.mjs`, `tests/echec-vercel.test.mjs`, `tests/echec-github.test.mjs` | livré (relais) |
+| Liaison manuelle | `PATCH /api/admin/sites/[siteId]` → `/v1/admin/sites/{siteId}` (adresse publique, dépôt GitHub, projet Vercel ; `sites.manage`, origine vérifiée) | `tests/admin-sites-corrections.test.mjs`, `tests/site-public-verification.test.mjs`, `tests/site-public-access.test.mjs` | livré |
+| Détection automatique | `GET /api/admin/sites/[siteId]/suggestions` → `/v1/admin/sites/{siteId}/suggestions` (projet Vercel et dépôt GitHub détectés par mgs, proposés dans la liste et dans la fiche, liaison en un clic sans champ à taper) | `tests/admin-sites-corrections.test.mjs` (« suggestions pas encore chargées… », « la route relais suggestions exige sites.manage… ») | livré |
+| Domaines | `GET|POST /api/admin/sites/[siteId]/domaines` → `/v1/admin/sites/{siteId}/domaines` ; `DELETE …/domaines/[domaine]` ; `POST …/domaines/[domaine]/verification` | `tests/admin-site-tout-controle.test.mjs`, `tests/admin-hebergement-operations.test.mjs` | livré (relais) |
+| Variables d'environnement | `GET|POST /api/admin/sites/[siteId]/env` et `PATCH|DELETE …/env/[varId]` → `/v1/admin/sites/{siteId}/env…` ; garde « Droits insuffisants pour gérer les secrets » (`ACCES_REFUSE`) côté console avant relais | `tests/admin-site-tout-controle.test.mjs`, `tests/secret-inventory.test.mjs` | livré (relais) |
+| Git / dépôt GitHub | `GET /api/admin/sites/[siteId]/git` → `/v1/admin/sites/{siteId}/git` ; `GET|PUT /api/admin/sites/[siteId]/github-repository` → `/v1/admin/sites/{siteId}/github-repository` ; analyse et liaison côté providers (§ développement) | `tests/admin-github-repository-chooser.test.mjs`, `tests/github-source-safety.test.mjs`, `tests/admin-mgs-source-safety.test.mjs` | livré (relais) |
+| Intégrations / readiness / opérations | `GET /api/admin/sites/integrations` → `/v1/admin/sites/integrations` ; `/readiness`, `/operations` relayés de même ; `GET …/[siteId]/overview` et `…/[siteId]/status` | `tests/admin-site-readiness.test.mjs`, `tests/admin-site-health-contract.test.mjs`, `tests/admin-development-supabase.test.mjs`, `tests/admin-sans-supabase-ui.test.mjs` | livré |
+| Paiements d'un site | `GET|POST /api/admin/sites/[siteId]/paiements` → `/v1/admin/sites/{siteId}/paiements` | `tests/site-paiements.test.mjs`, `tests/admin-payment-proofs.test.mjs` | livré (relais) |
+| Pause / archive / restauration | `GET|POST /api/admin/sites/archive` → `/v1/admin/sites/archive` (inventaire `{ urls }` pour la confirmation, `sites.manage` + `vercel.deploy` + code personnel ; le blocage public est appliqué et vérifié chez mgs) | `tests/admin-site-archive.test.mjs`, `tests/admin-site-suspension-template.test.mjs`, `tests/admin-site-suspendus.test.mjs` (pour la surveillance, voir § interne) | livré (relais) ; effet public réel à prouver (§8.2) |
+| Suppression | `POST /api/admin/sites/suppression` → `/v1/admin/sites/suppression` | `tests/admin-mutation-destructive.test.mjs`, `tests/admin-site-archive.test.mjs` | livré (relais) |
+| Identifiant de site | `POST /api/admin/sites/credential` → `/v1/admin/sites/credential` ; l'ancien contrat v1 d'auto-gestion des clés est retiré en 410 (§ retraités) | `tests/admin-api-keys.test.mjs`, `tests/api-keys.test.mjs` | livré pour l'émission admin ; v1 retiré en 410 `CLES_API_V1_RETIRES` |
+| Éditeur de code (lecture/écriture fichier) | `GET …/code/tree` → `/v1/admin/sites/{siteId}/code/tree` ; `GET|PUT …/code/file` → `/v1/admin/sites/{siteId}/code/file` (l'enregistrement crée chez mgs une branche dédiée et une pull request) ; ancienne route `…/code` conservée en compatibilité de chemin (GET traduit `branch`/`path` → `ref`/`path`, PUT relayé en `code/file`) ; composant `components/admin/editeur-code.tsx` | `tests/admin-site-code.test.mjs`, `tests/admin-site-tout-controle.test.mjs` (code/tree, code/file, branche dédiée et PR dans l'éditeur) | livré (relais) ; fusion de PR sur GitHub, pas dans la console |
+| Éditeur — anciennes actions, IA, assistant | `POST /api/admin/sites/[siteId]/code` (création de branche, commit groupé, renommage, suppression, création/fusion de PR) ; `GET|POST …/[siteId]/ai` ; `GET|POST …/[siteId]/assistant` | `tests/admin-site-code.test.mjs`, `tests/admin-site-tout-controle.test.mjs` (« La fusion de pull request n’est pas portée », aucune ancienne action `create_branch`/`merge_pull_request`/`commit_files`/`rename_file`/`delete_file` dans l'éditeur) | **refus explicites 501 `FONCTION_NON_PORTEE`** sur les trois routes (après leurs gardes d'origine 403/400) ; fonctions manquantes connues |
+| Boutique (fiche site) | Snapshot Royal Shop : `GET …/boutique/snapshot` → résolution du slug vers `tenantId` via `GET /v1/tenants` puis `proxyAdmin` `/v1/royal-shop/admin/snapshot` (sans session mgs joignable : **503** propre de la route). Faso Mode : produits `…/boutique/produits[/[productId]]` → `/v1/admin/faso/products…`, commandes `…/boutique/commandes[/[orderId]]` → `/v1/me/faso/orders…`. Royal Shop produit/commande : `/v1/products/{id}`, `/v1/orders/{id}`. Preuves : `PATCH …/boutique/preuves/[proofId]` → `/v1/payment-proofs/{id}/review`. Section affichée seulement pour les sites de type boutique | `tests/admin-site-tout-controle.test.mjs` (snapshot, produits/commandes Faso, écritures avec code personnel, panneau boutique en lecture ou écriture gardée) | livré (relais) |
+| Analytics par site | `GET /api/admin/sites/[siteId]/analytics?jours=7\|30\|90` → `/v1/admin/sites/{siteId}/analytics` ; panneau `components/admin/panneau-site-analytics.tsx` (barres CSS, dégradé explicite si mesure absente) | `tests/admin-site-tout-controle.test.mjs`, `tests/monitoring-analytics-mgs.test.mjs` | livré (relais) |
+
+### Clients, espaces, agence, facturation
+
+| Fonctionnalité | Route console → endpoint mgs | Tests existants | Statut |
+| --- | --- | --- | --- |
+| Clients — liste et segments | `GET /api/admin/clients?recherche=&page=&taille=&segment=&espace=` → `proxyAdmin` `/v1/admin/clients` ; segments servis au serveur (`tous`, `a_relancer` à 30 jours, etc., `SEGMENTS_CLIENTS` dans `components/admin/contrat.ts`), panneau `components/admin/panneau-clients.tsx` | `tests/admin-clients-liste.test.mjs`, `tests/admin-clients-logique.test.mjs`, `tests/admin-client-activity-empty-state.test.mjs`, `tests/admin-client-activity-responsive.test.mjs`, `tests/admin-client-activity-scalability.test.mjs` | livré |
+| Clients — fiche | `GET /api/admin/clients/[userId]/overview` → `/v1/admin/clients/{userId}/overview` (espaces, sites, achats, démarches, tickets) ; composant `components/admin/fiche-client.tsx` | `tests/admin-client-overview.test.mjs` | livré |
+| Clients — lien de connexion | Renvoi depuis la fiche : `POST /api/admin` avec `kind: "site_admin"` (choix de l'espace, step-up code personnel compris — `fetchAvecReauthentification`), même nomination que le registre | `tests/admin-clients-logique.test.mjs` (« LE RENVOI DE LIEN DE CONNEXION »), `tests/admin-step-up.test.mjs`, `tests/admin-login-security.test.mjs` | livré (relais) ; envoi e-mail réel à prouver (§8.2) |
+| Activité clients | `GET /api/admin/activite-clients` → `/v1/admin/activite-clients` | `tests/admin-activite-agregat-route.test.mjs`, `tests/admin-activite-calculs.test.mjs`, `tests/admin-support-tenant-search.test.mjs` | livré |
+| Espaces — responsable, membres, sites liés | `GET /api/admin/tenants` → `/v1/tenants` ; la liste (`components/admin/liste-espaces.tsx`) affiche responsable nommé (ou « Aucun responsable rattaché », jamais inventé), nombre de membres (`membres_total`), badges de liaison GitHub/Vercel et sites liés quand le payload les porte ; ouverture de la fiche du responsable | `tests/admin-espace-client-famille.test.mjs`, `tests/admin-member-space-search.test.mjs`, `tests/admin-agency-space-search.test.mjs`, `tests/admin-tenant-public-access.test.mjs`, `tests/site-public-access.test.mjs` | livré (additif : sans les champs enrichis, la liste reste fonctionnelle) |
+| Espaces — suspension | Changement de statut depuis la liste (`suspended`/`active`, confirmation décrite dans `components/admin/suspension.tsx` : sites publics protégés par Vercel, échec si un site public n'a ni projet ni identifiants gérables) relayé par les routes admin de tenants/sites (`/v1/tenants`, archive § sites) | `tests/admin-tenant-management.test.mjs`, `tests/admin-site-suspension-template.test.mjs` | livré (relais) ; effet réel à prouver (§8.2) |
+| Membres (administration) | `GET /api/admin/membres`, `POST …/membres/inviter`, `…/membres/retirer`, `GET …/membres/export` → `/v1/admin/membres…` ; invitation cliente acceptée côté mgs (`POST /v1/invitations/accept`) | `tests/admin-invitation-scope.test.mjs`, `tests/admin-tenant-management.test.mjs`, `tests/admin-csv.test.mjs`, `tests/admin-demandes-csv.test.mjs` | livré (relais) |
+| Agence — demandes, devis, contrats, factures | Admin : `agency/requests[/[id]]`, `agency/demandes/[id]/messages`, `agency/devis[/[id]]`, `agency/contrats/[id]/facture`, `agency/factures/[id]`, `agency/abonnements`, `agency/formules`, `agency/config` → `proxyAdmin` `/v1/admin/agency/…` | `tests/admin-agency-archive.test.mjs`, `tests/agency-service-pricing.test.mjs`, `tests/agency-etag.test.mjs`, `tests/admin-demandes-files.test.mjs` | livré (relais) |
+| Agence — espaces, vitrine, médias, preuves, readiness | `agency/espaces`, `agency/vitrine`, `agency/vitrine/medias`, `agency/vitrine/media`, `agency/vitrine/historique`, `agency/facturation/preuves[/[id]]`, `…/preuves/comptoir`, `agency/royal-shop/readiness` → `/v1/admin/agency/…` | `tests/admin-agency-offers-error.test.mjs`, `tests/admin-vitrine-routes.test.mjs`, `tests/admin-vitrine-medias.test.mjs`, `tests/admin-vitrine-historique.test.mjs`, `tests/admin-vitrine-publication.test.mjs`, `tests/admin-vitrine-sanitisation.test.mjs`, `tests/admin-vitrine-diagnostic.test.mjs`, `tests/admin-vitrine-editeur.test.mjs`, `tests/admin-royal-readiness.test.mjs`, `tests/admin-payment-proofs.test.mjs` | livré (relais) |
+| Agence — contrat site (v1) | `GET /api/v1/agency`, `GET …/agency/catalogue`, `GET|POST …/agency/requests`, messages et réponse (`…/requests/[id]/messages|reponse`) → `proxySite` `/api/v1/agency…` ; enveloppe relue par `/api/espace-client/agency` pour un membre connecté | `tests/contrat-partage.test.mjs`, `tests/agency-etag.test.mjs`, `tests/agency-subscription-display.test.mjs` | livré (relais) |
+| Agence — devis et suivi côté client (v1) | `POST /api/v1/agency/requests/[id]/devis` ; `GET …/[id]/suivi` | `tests/jobs-retiree.test.mjs` (contrat retiré), `tests/admin-securite.test.mjs` (références au contrat retiré) | **retirés en 410** : `DEVIS_CLIENT_RETIRE`, `SUIVI_TEMPS_REEL_RETIRE` ; le devis et le suivi vivent côté admin/agence, pas côté site |
+| Facturation — situation, abonnement, catalogue, paiement | `GET /api/v1/billing`, `POST …/billing/abonnement`, `GET …/billing/catalogue-public` → `proxySite` `/api/v1/billing…` ; `POST …/billing/paiement` et `POST …/billing/paiement/checkout` (checkout relayé vers l'endpoint paiement de mgs) ; renouvellement cron `…/billing/renouvellement` → `relayerCron` | `tests/jobs-retiree.test.mjs` (renouvellement relayé), `tests/wave-paiement.test.mjs`, `tests/admin-billing-unavailable.test.mjs`, `tests/admin-billing-scalability.test.mjs`, `tests/site-paiements.test.mjs` | livré comme relais ; l'état « prestataire branché » est celui de mgs et n'est pas prouvé ici (§8.2) |
+| Facturation — notification prestataire, preuve v1 | `POST /api/v1/billing/notification` ; `POST /api/v1/billing/paiement-preuve` | `tests/wave-paiement.test.mjs`, `tests/admin-billing-unavailable.test.mjs` | **refus explicites 503** : `NOTIFICATION_PAIEMENT_NON_PORTEE` (aucune facture marquée payée ici), `PREUVE_PAIEMENT_NON_PORTEE`. Les preuves administrées côté agence (§ agence) sont, elles, relayées |
+| Facturation — formules admin | `agency/formules` et `agency/abonnements` (§ agence) et panneau facturation relayés `/v1/admin/agency/…` | `tests/admin-billing-scalability.test.mjs`, `tests/agency-subscription-display.test.mjs` | livré (relais) |
+
+### Développement, sécurité, exploitation
+
+| Fonctionnalité | Route console → endpoint mgs | Tests existants | Statut |
+| --- | --- | --- | --- |
+| Comptes fournisseurs | `GET|POST /api/admin/development/comptes`, `…/comptes/mode`, `…/comptes/verifier`, `…/comptes/fichiers` → `/v1/admin/development/comptes…` | `tests/admin-comptes-et-dossiers-locaux.test.mjs`, `tests/admin-development-provider-access.test.mjs`, `tests/admin-provider-rotation.test.mjs` | livré (relais) |
+| Providers (diagnostic, dépôts, déploiements) | `GET /api/admin/development/providers` → `/v1/admin/development/providers` ; `…/providers/github/analyser`, `…/providers/github/repository`, `…/providers/deployments`, `…/providers/deployments/[deploymentId]/logs` ; inventaire fournisseurs dans l'écran sécurité/développement (`components/admin/inventaire-fournisseurs.tsx`) | `tests/admin-development-provider-access.test.mjs`, `tests/admin-development-deployment-logs.test.mjs`, `tests/admin-provider-resources-error.test.mjs`, `tests/admin-anciennete-jetons.test.mjs`, `tests/secret-inventory.test.mjs` | livré (relais) ; les codes de refus fournisseur (502/503) viennent de mgs tels quels |
+| Tâches (jobs) | `GET /api/admin/jobs` → `/v1/admin/jobs` (lecture seule : files et tâches récentes, **aucun bouton de relance**, aucun contrat ne le porte) ; composant `components/admin/vue-taches-systeme.tsx` | `tests/admin-console-pro.test.mjs`, `tests/admin-operations-front.test.mjs` | livré en lecture seule assumée |
+| Système | `GET /api/admin/systeme` → `/v1/admin/systeme` (`security.view` : charge, mémoire, disque, fournisseurs, migrations appliquées ; un champ absent s'affiche « Non renseigné », jamais estimé) | `tests/admin-console-pro.test.mjs`, `tests/admin-sans-supabase-ui.test.mjs` | livré (relais, lecture) |
+| Sauvegardes et migrations (écran) | `GET /api/admin/sauvegardes` → `/v1/admin/sauvegardes` (`platform_admins.manage`, lecture seule : dumps quotidiens, tailles, empreintes présentes, avertissements nommés ; **aucun déclenchement proposé**) ; carte `components/admin/base-de-donnees-production.tsx` alimentée par cette lecture et par `/api/admin/systeme` (migrations appliquées) | `tests/admin-console-pro.test.mjs`, `tests/arrets-console.test.mjs` | livré en lecture seule assumée ; sauvegarde/restauration réelles = infra VPS (§8.2) |
+| Sauvegardes — contrat v1 | `GET|POST /api/v1/backup`, `GET …/backup/history`, `POST …/backup/restore` | `tests/arrets-console.test.mjs` | **retirés en 410** `SAUVEGARDES_V1_RETIREE` (remplacement nommé : `infra/scripts/backup.sh` / `restore.sh` sur le VPS) |
+| Pilotage de la base / édition locale | `GET|POST /api/admin/development/base-de-donnees` → `/v1/admin/development/base-de-donnees` ; `GET|PUT /api/admin/development/local` → `/v1/admin/development/local` (gardes et code personnel conservés côté console) | `tests/admin-development-supabase.test.mjs`, `tests/admin-comptes-et-dossiers-locaux.test.mjs` | **refus relayé** : mgs répond `503 SOURCE_INDISPONIBLE` sur les deux chemins (docblocks des routes) ; aucun workflow lancé, aucun fichier local lu/écrit. Manquante connue tant que mgs n'expose pas d'équivalent |
+| 2FA / TOTP | Session Better Auth relayée same-origin : `GET|POST /api/auth/[...chemin]` → `appelMgs` `/api/auth/…` (challenge TOTP et cookies de première partie) ; réinitialisation TOTP d'un administrateur : `POST /api/admin/securite/totp/reinitialiser` → `/v1/admin/platform-admins/{userId}/two-factor/reset` | `tests/admin-login-security.test.mjs`, `tests/admin-securite.test.mjs`, `tests/admin-step-up.test.mjs` ; spec `tests/e2e/connexion-locale.spec.ts` (existante, non jouée ici) | livré (relais) ; parcours réel à prouver (§8.2) |
+| 2FA — ancien contrat v1 | `POST /api/v1/auth/2fa/enable`, `…/disable`, `…/verify` | `tests/arrets-console.test.mjs` | **retirés en 410** `DEUX_FACTEURS_BETTER_AUTH` (remplacement : le relais Better Auth ci-dessus) |
+| Code personnel | `GET|POST|PATCH /api/admin/security-phrase` → `/v1/admin/security-phrase` ; `POST …/security-phrase/reset` → `/v1/admin/security-phrase/reset` ; exigé par les routes sensibles (`exigerReauthentification` / `exigerCodePersonnel`, composants `reauthentification.tsx` + `code-segmente.tsx`) | `tests/admin-security-phrase.test.mjs`, `tests/admin-step-up.test.mjs`, `tests/secret-inventory.test.mjs` | livré (relais) |
+| Sessions | `GET /api/admin/securite/sessions` et `DELETE …/securite/sessions/[id]` → `/v1/admin/securite/sessions…` ; vue `components/admin/vue-sessions.tsx` | `tests/admin-console-pro.test.mjs`, `tests/admin-session-idle.test.mjs` | livré (relais) |
+| Centre de sécurité / inventaire | `GET /api/admin/securite?jours=&page=&taille=` → `/v1/admin/securite` (`security.view`/`secrets.view` côté mgs : événements d'API, identifiants de site, inventaire des variables) ; registre : `GET|POST|PATCH|DELETE /api/admin/registre` → `/v1/admin/platform-admins` | `tests/admin-securite.test.mjs`, `tests/admin-security-empty-error-panels.test.mjs`, `tests/admin-registry-read-error.test.mjs`, `tests/secret-inventory.test.mjs`, `tests/admin-audit-redaction.test.mjs` | livré (relais) |
+| Journal | `GET /api/admin/journal` → `/v1/admin/journal` (lecture ; l'écriture est faite par mgs — voir le reliquat §5) ; écran `components/admin-journal.tsx` | `tests/admin-journal.test.mjs`, `tests/admin-journal-lecture.test.mjs`, `tests/admin-audit-redaction.test.mjs` | livré (relais) |
+| Recherche | Admin : `GET /api/admin/recherche` → `/v1/admin/recherche` (filtrage par permission et bornes côté mgs). v1 site : `GET /api/v1/search` | `tests/admin-search-access.test.mjs`, `tests/admin-development-search.test.mjs`, `tests/arrets-console.test.mjs` | livré côté admin ; **v1 retiré en 410** `RECHERCHE_V1_RETIREE` |
+| Notifications / annonces | Admin : `GET|POST /api/admin/notifications` → `/v1/admin/notifications` ; `…/admin/annonces` et `…/admin/annonces/sites` → `/v1/admin/announcements…` ; alerte cliquable vers sa cible (`centre-notifications.tsx`, `cible-alerte.ts`). v1 : `POST /api/v1/notifications/email|sms`, `GET /api/v1/announcements` (lecture relayée `proxySite`) | `tests/admin-notifications.test.mjs`, `tests/admin-announcement-integration.test.mjs`, `tests/admin-announcement-state.test.mjs`, `tests/admin-announcement-xss.test.mjs`, `tests/admin-alertes.test.mjs`, `tests/admin-cible-alerte.test.mjs` | livré côté admin et lecture v1 ; **envois v1 retirés en 410** `NOTIFICATIONS_EMAIL_RETIREE`, `NOTIFICATIONS_SMS_RETIREE` |
+| Propositions | `GET|POST /api/admin/propositions`, `GET|… /api/admin/propositions/[id]` → `proxyAdmin` `/v1/admin/propositions…` (mgs compare l'adresse de session au propriétaire et force le statut `ouverte` à la création) ; panneau `components/admin/panneau-propositions.tsx` ; propositions par site dans la fiche (`…/[siteId]/suggestions` pour les liaisons, distinct) | `tests/admin-propositions.test.mjs`, `tests/admin-sites-propositions.test.mjs` | livré (relais) |
+| Assistant (propriétaire) | `GET|POST /api/admin/assistant-personnel` → `/v1/admin/assistant-personnel` ; panneau `panneau-assistant-proprietaire.tsx` (distinct de l'assistant de code de l'éditeur, en 501) | aucun test dédié relevé dans `tests/admin-*.test.mjs` (vérifié par recherche du nom de route) | livré comme relais, **sans test dédié relevé** — à couvrir |
+| Invitation cliente / callback de site (hors `app/api/`) | `app/auth/invitation/[token]/route.ts` → `appelMgs` `POST /v1/invitations/accept` ; `app/auth/site-callback/route.ts` → `GET /v1/public/sites/{siteId}/resolution` | `tests/admin-invitation-scope.test.mjs`, `tests/admin-tenant-public-access.test.mjs` | livré (relais) ; ces deux routes sont hors `app/api/` et ne comptent donc pas dans les 167 routes de l'audit |
+| File de support / demandes | Panneau demandes relayé via agence/admin (`/v1/admin/agency/requests…`, suivi admin) ; tickets v1 `GET /api/v1/tickets` → `proxySite` `/api/v1/tickets` | `tests/admin-ticket-policy.test.mjs`, `tests/admin-support-errors.test.mjs`, `tests/admin-support-tenant-search.test.mjs` | livré (relais) |
+
+### Espace client connecté, monitoring/analytics (suite), retraits et interne
+
+| Fonctionnalité | Route console → endpoint mgs | Tests existants | Statut |
+| --- | --- | --- | --- |
+| Espace client — session membre | `GET /api/espace-client/session` → `lireMeMgs` `GET /v1/me` (lecture non destructive, sans suppression de session hors registre) ; garde `gardeEspaceClient` : origine sur mutation + session relue à chaque appel, identité jamais venue du corps ou de la query | `tests/espace-client-console.test.mjs`, `tests/admin-espace-client-famille.test.mjs` | livré |
+| Espace client — sites, achats, agence | `GET /api/espace-client/sites` → `relayerEspaceClient` `/v1/me/sites` ; `…/achats` → `/v1/me/achats` (filtres bornés côté route) ; `…/agency` → `/v1/me/agency` | `tests/espace-client-console.test.mjs` | livré |
+| Espace client — demandes et messages | `GET|POST /api/espace-client/demandes` → `/v1/me/demandes` puis repli `/v1/me/agency/requests` selon la route ; `GET …/demandes/[id]` → `/v1/me/demandes/{id}` ; `POST …/demandes/[id]/messages` → `/v1/me/demandes/{id}/messages` (corps reconstruit : seul `message` métier est relayé) ; connexion membre : `POST /api/espace-client/connexion` → `/v1/auth/lien` | `tests/espace-client-console.test.mjs`, `tests/admin-espace-client-famille.test.mjs` | livré ; connexion réelle d'un membre à prouver (§8.2) |
+| Analytics v1 | `GET /api/v1/analytics` et `GET /api/v1/analytics/export` → `proxySite` `/v1/analytics…` | `tests/monitoring-analytics-mgs.test.mjs`, `tests/csv-injection.test.mjs` | livré (relais) |
+| Présence / heartbeat | `POST /api/v1/heartbeat` → `proxySite` `/api/v1/heartbeat` (déclare `template_version` ; la présence est notée par l'authentification site côté mgs) | `tests/admin-securite.test.mjs` (référence au contrat) | livré (relais) |
+| Webhook Vercel entrant | `POST /api/webhooks/vercel` : secret absent/court → **503** `WEBHOOK_VERCEL_NON_CONFIGURE` avant tout corps ; signature SHA-1 vérifiée, événement valide relayé **brut** par `appelMgs` vers `/v1/webhooks/vercel` ; mgs en 503 → **503** `WEBHOOK_VERCEL_SANS_EQUIVALENT_MGS` ; types ignorés → 202 | `tests/vercel-webhook.test.mjs`, `tests/arrets-console.test.mjs` | livré sous condition de secret configuré des deux côtés ; sinon refus explicite ci-dessus |
+| Webhooks sortants (v1) | `GET|POST /api/v1/webhooks`, `PATCH|DELETE …/webhooks/[id]`, `POST …/webhooks/test` | `tests/webhooks-request.test.mjs`, `tests/webhooks-url.test.mjs`, `tests/arrets-console.test.mjs` | **retirés en 410** `WEBHOOKS_V1_RETIRES` (aucun consommateur ; la vérification de signatures reste dans `lib/webhooks/signing.ts`) |
+| Clés API (v1) et rotation par le site | `GET|POST /api/v1/api-keys`, `PATCH|DELETE …/api-keys/[id]`, `GET|POST …/sites/keys`, `DELETE …/sites/keys/[id]`, `POST …/sites/keys/rotate`, `POST /api/v1/admin/keys/rotate` | `tests/api-keys.test.mjs`, `tests/arrets-console.test.mjs` | **retirés en 410** `CLES_API_V1_RETIRES` (remplacement nommé : `POST /api/admin/sites/credential`, paire clé/secret inchangée) |
+| Workflows, synchronisation, GraphQL, jobs v1 | `…/v1/workflows[/[id][/execute]]` ; `POST /api/v1/sites/sync` ; `POST /api/graphql` ; `GET|POST /api/v1/jobs[/[id]\|/traiter]` | `tests/arrets-console.test.mjs`, `tests/jobs-retiree.test.mjs`, `tests/admin-workflow-data-minimization.test.mjs` | **retirés en 410** : `WORKFLOWS_V1_RETIRES`, `SYNCHRONISATION_V1_RETIREE`, `GRAPHIQL_RETIRE`, file de jobs v1 (remplacements nommés : worker mgs, enveloppe `GET /api/v1/agency`, REST `/api/v1/*`, entretien/renouvellement relayés) |
+| Annonces publiques (v1) | `GET /api/v1/announcements` → `proxySite` `/api/v1/announcements` | `tests/admin-announcement-integration.test.mjs` | livré (relais, lecture) |
+| Interne — snapshot du runner | `POST /api/internal/site-runner/snapshot` (corps borné 4 Ko + signature HMAC vérifiés avant refus) | `tests/arrets-console.test.mjs` ; services `services/site-runner/*.test.mjs` (runner lui-même, hors cette route) | **refus explicite 503** `SNAPSHOT_RUNNER_INDISPONIBLE` (aucun ticket consommé, aucun fichier lu) ; manquante connue tant que mgs n'expose pas les tickets |
+| Interne — sites suspendus | `GET /api/internal/site-suspendus` (garde cron conservée, 401 si non autorisé) | `tests/arrets-console.test.mjs`, `tests/admin-site-suspendus.test.mjs` | **refus explicite 503** `SURVEILLANCE_SITES_SUSPENDUS_INDISPONIBLE` (aucune sonde lancée) ; manquante connue |
+| WebSocket v1 | `GET /api/v1/ws` : stub informatif (endpoint, protocole), aucune connexion temps réel portée par cette route | — (aucun test dédié relevé) | stub propre assumé, pas un canal livré ; à classer « manquante connue » si un consommateur temps réel apparaît |
+
+### Affirmations retirées ou corrigées par cette mise à jour
+
+- « 99 fichiers couplés, 44 routes directes, 116 routes couplées sur 141 » (mesure du matin sur `ccf2cab`) : **remplacée** par les compteurs du §1 sur `39fdfb0` (433 fichiers, 1 signalé sans appelant, 0/167 routes).
+- « La garde lit encore `platform_admins` en Supabase » et « `lib/site-auth.ts` couple 15 routes » : **fausses sur cet arbre** — `lib/platform-admin-auth.ts` délègue à `verifierSessionAdministrateur()` (mgs) et `lib/site-auth.ts` n'existe plus.
+- « `lib/supabase-admin.ts` et `lib/supabase/server.ts` existent encore » : **faux**, fichiers absents (vérifié par `ls`).
+- « Les dépendances `@supabase/*` sont retirées » : **faux**, elles restent dans `package.json` pour les scripts (§1).
+- « GraphQL bloqué, décision à prendre », « workflows à porter ou retirer », « monitoring/analytics/sauvegardes/webhooks/clés API à porter » : **périmées** — chacune est désormais soit relayée, soit retirée en 410/501/503 avec code (§10).
+- Les affirmations du précédent « Solde » sur des jetons fournisseurs vérifiés en production et sur un blocage DNS e-mail ne sont **pas reprises** : non vérifiables depuis cet arbre sans secret ni accès réseau dans cette mission. Elles sont remplacées par la liste des E2E restants (§8.2), dont l'envoi e-mail réel.
+- La section « design-system via `supabase/server` » est périmée : la page lit la session via `verifierSessionAdministrateur()` (vérifié dans `app/design-system/page.tsx`).
+
+Limites de cette mise à jour : elle vérifie le code de cette console et ses tests locaux ; elle ne prouve ni le déploiement, ni le comportement de `mgs-vps` en production, ni un parcours authentifié réel (§8.2). Aucun secret ni valeur d'environnement n'est reproduit dans ce document.
