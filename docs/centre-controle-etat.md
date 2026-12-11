@@ -332,3 +332,30 @@ Tant que le point 1 n'est pas atteint, le centre de contrôle est « en cours de
 8. **Clés API et 2FA `v1`** : création/lecture/révocation/rotation transactionnelle des clés, et `auth/2fa/enable|disable|verify`, sur le socle des gardes portées (priorités 1-2).
 9. **Webhooks, notifications `v1`, analytics, recherche `v1`, sauvegardes `v1`** : relayer par `proxySite` une fois les gardes portées, et décider du sort des helpers (`lib/webhooks`, `lib/analytics`, `lib/search`, `lib/backup`, handlers `lib/jobs/handlers/*`).
 10. **Décisions et nettoyage final** : GraphQL (porter ou retirer), workflows et modules morts (`lib/jobs`, `lib/workflow`, snapshot/suspendus internes), routes `development/base-de-donnees` et `development/local` selon la cible IDE/VPS, page `design-system` rebranchée sur la session portée ; en dernier, supprimer `lib/supabase-admin.ts`, `lib/supabase/server.ts` et les dépendances `@supabase/*`, puis exiger l'audit `--strict` à 0.
+
+## Solde du 11 decembre 2026
+
+Integre et deploye (mgs `d278f8c`, console `282d72a`) :
+
+- Audit : **392 fichiers analyses, 0 route /api coupee directement ou
+  indirectement** (`node scripts/audit-supabase.mjs` et `--strict` a 0).
+  Reste un seul fichier signale : `lib/admin-journal.ts`, type structurel
+  sans import du SDK et sans appelant de production (l'ecriture du journal
+  est faite par mgs-vps).
+- Les dependances `@supabase/*` ne sont plus importees que par deux scripts
+  hors production (`scripts/create-site-credential.mjs`,
+  `scripts/detect-account-duplicates.mjs`), le kit de secours.
+- Invitations clientes : creation, acceptation atomique, appartenance et
+  lien magique sont faits par mgs-vps (`POST /v1/invitations/accept`) ; la
+  console relaie le clic et la page lue par la personne invitee.
+- Callback de connexion des sites : resolution par mgs-vps
+  (`GET /v1/public/sites/:siteId/resolution`), jeton magique Better Auth
+  transmis au callback du site.
+- Routes retirees sans consommateur, en `410` explicite : workflows v1,
+  synchronisation v1, rotation de cle API par le site.
+- Jetons Vercel/GitHub de la plateforme poses sur le VPS : les routes
+  d'ecriture des sites ne repondent plus `503 PROVIDER_ABSENT` en
+  production (verifie par le controle `GET /v1/admin/sites/deploy`).
+- Reste bloque par le DNS Resend : l'envoi d'e-mails exige les quatre
+  enregistrements de `mindgraphix.com` chez Spaceship (verification
+  `email:verifier-resend` puis pose de `RESEND_API_KEY` sur le VPS).
