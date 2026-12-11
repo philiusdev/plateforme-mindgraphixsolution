@@ -583,6 +583,10 @@ export function FicheSite({
     });
   };
   const permissions = donnees?.permissions;
+  /* Compteurs discrets des onglets Facturation et Tickets : visibles seulement
+     quand la lecture de la fiche connait le nombre de lignes. */
+  const compteurFactures = donnees?.invoices?.length ?? 0;
+  const compteurTickets = donnees?.tickets?.length ?? 0;
   const integrationsDuSite =
     donneesIntegrations && donneesIntegrations.siteId === site?.id ? donneesIntegrations.valeur : null;
   // Une adresse fictive (.invalid, illisible) reste affichee telle quelle,
@@ -644,6 +648,12 @@ export function FicheSite({
               aria-current={section === item.id ? "page" : undefined}
               onClick={() => setSection(item.id)}>
               {item.label}
+              {item.id === "billing" && compteurFactures > 0 ? (
+                <span className={styles.compteurOnglet}>{compteurFactures}</span>
+              ) : null}
+              {item.id === "tickets" && compteurTickets > 0 ? (
+                <span className={styles.compteurOnglet}>{compteurTickets}</span>
+              ) : null}
             </button>
           ))}
         </nav>
@@ -790,7 +800,7 @@ export function FicheSite({
                 )}
                 {role === "owner" && detail.archived_at && (
                   <button
-                    className={styles.action}
+                    className={`${styles.action} ${styles.actionDanger}`}
                     type="button"
                     onClick={() => {
                       if (!site) return;
@@ -815,7 +825,7 @@ export function FicheSite({
                 )}
                 {role === "owner" && detail.archived_at && (
                   <button
-                    className={styles.action}
+                    className={`${styles.action} ${styles.actionDanger}`}
                     type="button"
                     onClick={() => {
                       if (!site) return;
@@ -840,7 +850,7 @@ export function FicheSite({
                 )}
                 {role === "owner" && (
                   <button
-                    className={styles.action}
+                    className={`${styles.action} ${styles.actionDanger}`}
                     type="button"
                     disabled={!detail.archived_at || !detail.tenant?.slug}
                     onClick={() => {

@@ -36,9 +36,9 @@
 }
 
 .surtitre {
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -48,10 +48,10 @@
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: clamp(26px, 2.4vw, 32px);
-  font-weight: 650;
+  font-size: 22px;
+  font-weight: 600;
   line-height: 1.1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
 
@@ -64,11 +64,11 @@
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--surface-3);
+  background: var(--surface-2);
   color: var(--ink-doux);
-  font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
 
@@ -76,7 +76,7 @@
   max-width: 66ch;
   margin: 0;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -103,20 +103,18 @@
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease,
-    color var(--ui-motion-fast, 150ms) ease, transform var(--ui-motion-fast, 150ms) ease;
+    color var(--ui-motion-fast, 150ms) ease;
 }
 
 .boutonPrimaire {
   border: 1px solid transparent;
   background: var(--primary);
   color: var(--sur-accent);
-  box-shadow: 0 8px 20px -14px color-mix(in srgb, var(--primary) 70%, transparent);
 }
 
 .boutonPrimaire:hover:not(:disabled) {
   background: var(--primary-vif);
   color: var(--sur-accent);
-  transform: translateY(-1px);
 }
 
 .boutonSecondaire {
@@ -162,17 +160,15 @@
   align-items: flex-start;
   gap: 12px;
   min-width: 0;
-  padding: 16px 17px;
+  padding: var(--espace-4);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
-  transition: border-color var(--ui-motion-fast, 150ms) ease, transform var(--ui-motion-fast, 150ms) ease;
 }
 
 .kpiCard:hover {
-  border-color: color-mix(in srgb, var(--primary) 28%, var(--carte-border));
-  transform: translateY(-1px);
+  border-color: var(--line-fort);
 }
 
 .kpiIcone {
@@ -186,21 +182,18 @@
 }
 
 .kpiIconeBleu {
-  color: var(--primary-texte);
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--primary) 24%, var(--line));
+  color: var(--ink-doux);
+  background: var(--surface-2);
 }
 
 .kpiIconeVert {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--success) 24%, var(--line));
+  color: var(--ink-doux);
+  background: var(--surface-2);
 }
 
 .kpiIconeOrange {
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--warning) 24%, var(--line));
+  color: var(--ink-doux);
+  background: var(--surface-2);
 }
 
 .kpiIconeNeutre {
@@ -225,8 +218,8 @@
 
 .kpiValeur {
   color: var(--ink);
-  font-size: 28px;
-  font-weight: 650;
+  font-size: 22px;
+  font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
@@ -258,7 +251,7 @@
   gap: var(--espace-3);
   padding: var(--espace-3) var(--espace-4);
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 72%, var(--carte)), transparent 100%);
+  background: transparent;
 }
 
 .sousOnglets {
@@ -293,8 +286,8 @@
 }
 
 .sousOngletActif {
-  border-color: color-mix(in srgb, var(--primary) 30%, var(--line-fort));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 16%, var(--surface-3)), var(--surface-3));
+  border-color: var(--line-fort);
+  background: var(--surface-3);
   color: var(--ink);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
 }
@@ -309,9 +302,9 @@
   border-radius: var(--puce);
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink-doux);
-  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .barreNavigationDroite {
@@ -354,12 +347,13 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--primary);
-  color: var(--sur-accent);
-  font-family: var(--font-mono);
+  background: var(--surface-3);
+  color: var(--ink);
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Filtres ---------- */
@@ -387,9 +381,9 @@
 
 .groupeLabel {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.09em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -425,9 +419,9 @@
 }
 
 .pillEtatActif {
-  border-color: color-mix(in srgb, var(--primary) 38%, var(--line));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 18%, var(--surface)), var(--surface-2));
-  color: var(--primary-texte);
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -436,7 +430,7 @@
 .tableauCarte {
   overflow: hidden;
   border: 1px solid var(--carte-border);
-  border-radius: 12px;
+  border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
 }
@@ -474,19 +468,19 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--carte-border);
-  background: color-mix(in srgb, var(--surface-2) 72%, var(--carte));
+  background: var(--surface-2);
   color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.09em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
 .tableau tbody td {
-  padding: 14px 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--line);
   color: var(--ink-doux);
   font-size: 12.5px;
@@ -499,7 +493,7 @@
 }
 
 .tableau tbody tr:hover {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 4%, transparent), transparent 30%);
+  background: var(--surface-2);
 }
 
 .tableau tbody tr:last-child td {
@@ -540,7 +534,7 @@
 }
 
 .flecheTri {
-  color: var(--primary-texte);
+  color: var(--muted);
   font-size: 9px;
   line-height: 1;
 }
@@ -574,26 +568,26 @@
 }
 
 .avatar[data-type="boutique"] {
-  border-color: color-mix(in srgb, var(--primary) 26%, var(--line));
-  background: color-mix(in srgb, var(--primary) 11%, var(--surface));
-  color: var(--primary-texte);
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
 }
 
 .avatar[data-type="vitrine"] {
-  border-color: color-mix(in srgb, var(--success) 26%, var(--line));
-  background: color-mix(in srgb, var(--success) 11%, var(--surface));
-  color: var(--success);
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
 }
 
 .avatar[data-type="application"] {
-  border-color: color-mix(in srgb, var(--warning) 26%, var(--line));
-  background: color-mix(in srgb, var(--warning) 11%, var(--surface));
-  color: var(--warning);
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
 }
 
 .avatar[data-type="custom"] {
-  border-color: color-mix(in srgb, var(--ink) 18%, var(--line));
-  background: var(--surface-3);
+  border-color: var(--line);
+  background: var(--surface-2);
   color: var(--ink-doux);
 }
 
@@ -624,9 +618,9 @@
 
 .noteArchive {
   margin-top: 2px;
-  color: var(--warning);
+  color: var(--muted);
   font-size: 10.5px;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 /* ---------- Cellule Statut / Liaison ---------- */
@@ -694,7 +688,7 @@
   gap: 4px;
   min-width: 0;
   overflow: hidden;
-  color: var(--primary-texte);
+  color: var(--ink-doux);
   font-family: var(--font-mono);
   font-size: 12px;
   text-overflow: ellipsis;
@@ -722,6 +716,7 @@
 .dateMeta {
   color: var(--muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -752,7 +747,6 @@
 
 .pointActiviteActif {
   background: var(--success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 16%, transparent);
 }
 
 .activiteTexte {
@@ -770,6 +764,7 @@
 .activiteDate {
   color: var(--muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -803,6 +798,20 @@
   gap: var(--espace-2);
 }
 
+/* Colonne d'actions discrete au repos : pleine au survol de la ligne ou au
+   focus dans la ligne. Les pointeurs tactiles gardent les boutons pleins. */
+@media (hover: hover) and (pointer: fine) {
+  .actionsGroupe {
+    opacity: 0.65;
+    transition: opacity var(--ui-motion-fast, 150ms) ease;
+  }
+
+  .tableau tbody tr:hover .actionsGroupe,
+  .tableau tbody tr:focus-within .actionsGroupe {
+    opacity: 1;
+  }
+}
+
 /* L'action corrective proposee par la ligne : le geste a faire en premier. */
 .boutonProposition {
   display: inline-flex;
@@ -810,10 +819,10 @@
   gap: var(--espace-1);
   min-height: 36px;
   padding: 0 var(--espace-3);
-  border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--line));
+  border: 1px solid var(--line-fort);
   border-radius: var(--rayon);
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
-  color: var(--primary-texte);
+  background: var(--surface-2);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
@@ -823,9 +832,9 @@
 }
 
 .boutonProposition:hover {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 18%, var(--surface));
-  color: var(--primary-texte);
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--ink);
 }
 
 .boutonFiche {
@@ -897,8 +906,8 @@
 .boutonMenuActions:hover,
 .boutonMenuActions[aria-expanded="true"] {
   border-color: var(--line-fort);
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
-  color: var(--primary-texte);
+  background: var(--surface-3);
+  color: var(--ink);
 }
 
 /* ---------- Menu d'actions ---------- */
@@ -916,18 +925,6 @@
   border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--ombre-forte);
-  animation: menuApparition 120ms var(--ease, ease-out);
-}
-
-@keyframes menuApparition {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
 }
 
 .menuEntete {
@@ -1015,7 +1012,7 @@
 }
 
 .menuItemDanger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
   color: var(--danger-fonce);
 }
 
@@ -1064,8 +1061,8 @@
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--line-fort);
-  border-radius: 12px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--carte) 97%, transparent), var(--carte));
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
   box-shadow: var(--carte-ombre);
 }
 
@@ -1086,15 +1083,15 @@
 }
 
 .banniereIconeOrange {
-  border-color: color-mix(in srgb, var(--warning) 28%, var(--line));
-  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
-  color: var(--warning);
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
 }
 
 .banniereIconeVert {
-  border-color: color-mix(in srgb, var(--success) 28%, var(--line));
-  background: color-mix(in srgb, var(--success) 14%, var(--surface));
-  color: var(--success);
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
 }
 
 .banniereTitre {
@@ -1447,7 +1444,7 @@
   }
 
   .titreBloc h2 {
-    font-size: 23px;
+    font-size: 20px;
   }
 
   .actionsEntete {
@@ -1531,42 +1528,20 @@
   margin-top: 5px;
 }
 
-/* Le dialogue d'edition est un portail hors main.dashboard : meme peau HUD
-   pour ses deux boutons que celle appliquee avant la conversion du <dialog>
-   natif (rayon, espacement des lettres, transition). */
+/* Le dialogue d'edition est un portail hors main.dashboard : ses champs
+   reprennent la peau neutre du module (bordures fines, focus accent), sans
+   lueur ni gradient supplementaire. Ses boutons gardent les styles du
+   module, deja appliques par leurs classes. */
 
-.editionSite .boutonPrimaire,
-.editionSite .boutonSecondaire {
-  border-radius: 5px;
-  letter-spacing: 0.035em;
-  transition:
-    color var(--hud-duree) var(--hud-ease),
-    background-color var(--hud-duree) var(--hud-ease),
-    border-color var(--hud-duree) var(--hud-ease),
-    box-shadow var(--hud-duree) var(--hud-ease),
-    transform var(--hud-duree) var(--hud-ease);
-}
-
-/* La peau HUD des champs (bornee au portail). */
 .editionSite input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="reset"], [type="button"]) {
-  border-color: var(--hud-file);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 3%, transparent), transparent),
-    var(--surface-2);
-  transition:
-    border-color var(--hud-duree) var(--hud-ease),
-    box-shadow var(--hud-duree) var(--hud-ease),
-    background var(--hud-duree) var(--hud-ease);
+  border-color: var(--line-fort);
+  background: var(--surface-2);
 }
 
 .editionSite input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="reset"], [type="button"]):focus-visible {
-  border-color: var(--hud-cyan);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--hud-cyan) 4%, transparent), transparent),
-    var(--surface-2);
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--hud-cyan) 14%, transparent),
-    0 0 22px -10px var(--hud-cyan);
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
