@@ -36,10 +36,10 @@ test("monitoring/health se lit depuis mgs sans Supabase", () => {
 
 test("metrics, alerts, analytics et export sont relayes a mgs par cle de site ; seul le PATCH d'alerte reste 501", () => {
   const relais = [
-    ["../app/api/v1/monitoring/metrics/route.ts", "/api/v1/monitoring/metrics"],
-    ["../app/api/v1/monitoring/alerts/route.ts", "/api/v1/monitoring/alerts"],
-    ["../app/api/v1/analytics/route.ts", "/api/v1/analytics"],
-    ["../app/api/v1/analytics/export/route.ts", "/api/v1/analytics/export"],
+    ["../app/api/v1/monitoring/metrics/route.ts", "/v1/monitoring/metrics"],
+    ["../app/api/v1/monitoring/alerts/route.ts", "/v1/monitoring/alerts"],
+    ["../app/api/v1/analytics/route.ts", "/v1/analytics"],
+    ["../app/api/v1/analytics/export/route.ts", "/v1/analytics/export"],
   ];
   for (const [chemin, cible] of relais) {
     const source = lire(chemin);

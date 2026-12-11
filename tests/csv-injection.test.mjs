@@ -30,11 +30,11 @@ test("les routes d'export n'interpolent pas les valeurs brutes dans le CSV", asy
   const analytics = await lire("../app/api/v1/analytics/export/route.ts");
   // L'export est construit et neutralise par `mgs-vps` ; la console relaie
   // le flux brut sans interpoler de valeur.
-  assert.match(analytics, /proxySite\(request, "\/api\/v1\/analytics\/export"\)/);
+  assert.match(analytics, /proxySite\(request, "\/v1\/analytics\/export"\)/);
   assert.doesNotMatch(analytics, /corpsEndpointAbsent|serialiserLigneCsv|`\$\{row\.|evenements_analytics.*from|from\("evenements_analytics"\)/);
 
   const rapport = await lire("../app/api/v1/analytics/route.ts");
-  assert.match(rapport, /proxySite\(request, "\/api\/v1\/analytics"\)/);
+  assert.match(rapport, /proxySite\(request, "\/v1\/analytics"\)/);
   assert.doesNotMatch(rapport, /corpsEndpointAbsent|exporterRapportCSV|genererRapportActivite/);
 
   const admin = await lire("../app/api/admin/membres/export/route.ts");

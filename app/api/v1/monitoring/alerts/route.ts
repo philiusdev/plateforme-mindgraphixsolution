@@ -3,7 +3,7 @@ import { proxySite } from "@/lib/mgs-api/site-proxy";
 /**
  * Alertes de monitoring du site authentifie : relaiees a mgs-vps.
  *
- * GET /api/v1/monitoring/alerts
+ * GET /v1/monitoring/alerts
  *
  * mgs derive les alertes de l'etat sonde du site (injoignable au dernier
  * sondage) et les renvoie pour la cle fournie. La console relaie tels
@@ -12,5 +12,5 @@ import { proxySite } from "@/lib/mgs-api/site-proxy";
  * explicite dans sa propre route.
  */
 export async function GET(request: Request) {
-  return proxySite(request, "/api/v1/monitoring/alerts");
+  return proxySite(request, "/v1/monitoring/alerts");
 }

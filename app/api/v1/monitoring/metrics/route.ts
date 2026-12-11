@@ -3,7 +3,7 @@ import { proxySite } from "@/lib/mgs-api/site-proxy";
 /**
  * Metriques du site authentifie : relaiees a mgs-vps.
  *
- * GET /api/v1/monitoring/metrics
+ * GET /v1/monitoring/metrics
  *
  * mgs expose les compteurs de la derniere heure pour le site de la cle
  * fournie (requetes, erreurs, par endpoint, depuis son journal de
@@ -12,5 +12,5 @@ import { proxySite } from "@/lib/mgs-api/site-proxy";
  * lisible par l'appelant.
  */
 export async function GET(request: Request) {
-  return proxySite(request, "/api/v1/monitoring/metrics");
+  return proxySite(request, "/v1/monitoring/metrics");
 }

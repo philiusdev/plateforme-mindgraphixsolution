@@ -32,7 +32,9 @@ export async function proxySite(
   chemin: string,
   options: { method?: string; body?: string | null } = {},
 ): Promise<Response> {
-  if (!chemin.startsWith("/api/v1/")) {
+  // Les routes mgs vivent sous /v1 (montage historique) ou /api/v1 selon
+  // leur fichier d'enregistrement : les deux prefixe sont relayes tels quels.
+  if (!chemin.startsWith("/api/v1/") && !chemin.startsWith("/v1/")) {
     return Response.json(
       { error: "Route de site invalide." },
       { status: 500, headers: { "cache-control": "no-store" } },

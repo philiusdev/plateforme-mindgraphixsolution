@@ -3,7 +3,7 @@ import { proxySite } from "@/lib/mgs-api/site-proxy";
 /**
  * Export CSV de l'analytics du site authentifie : relaye a mgs-vps.
  *
- * GET /api/v1/analytics/export?jours=7|30|90
+ * GET /v1/analytics/export?jours=7|30|90
  *
  * mgs produit le CSV (series + par endpoint, neutralisation
  * anti-formule) borne au site de la cle fournie. La console relaie le
@@ -11,5 +11,5 @@ import { proxySite } from "@/lib/mgs-api/site-proxy";
  * fabrique ici.
  */
 export async function GET(request: Request) {
-  return proxySite(request, "/api/v1/analytics/export");
+  return proxySite(request, "/v1/analytics/export");
 }
