@@ -7,9 +7,9 @@ import { proxySite } from "@/lib/mgs-api/site-proxy";
  *
  * mgs derive les alertes de l'etat sonde du site (injoignable au dernier
  * sondage) et les renvoie pour la cle fournie. La console relaie tels
- * quels cle/secret, statut et corps. La resolution d'une alerte
- * (`PATCH .../alerts/[id]`) n'a pas d'equivalent mgs et reste un refus
- * explicite dans sa propre route.
+ * quels cle/secret, statut et corps. L'acquittement d'une alerte
+ * (`PATCH .../alerts/[id]`) est relaye par sa propre route vers
+ * `PATCH /v1/monitoring/alerts/:type` de mgs-vps.
  */
 export async function GET(request: Request) {
   return proxySite(request, "/v1/monitoring/alerts");

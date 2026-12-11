@@ -34,7 +34,7 @@ test("monitoring/health se lit depuis mgs sans Supabase", () => {
   assert.match(verification, /base_mgs/);
 });
 
-test("metrics, alerts, analytics et export sont relayes a mgs par cle de site ; seul le PATCH d'alerte reste 501", () => {
+test("metrics, alerts, analytics, export et le PATCH d'acquittement sont relayes a mgs par cle de site", () => {
   const relais = [
     ["../app/api/v1/monitoring/metrics/route.ts", "/v1/monitoring/metrics"],
     ["../app/api/v1/monitoring/alerts/route.ts", "/v1/monitoring/alerts"],
@@ -48,11 +48,21 @@ test("metrics, alerts, analytics et export sont relayes a mgs par cle de site ; 
     assert.doesNotMatch(source, /corpsEndpointAbsent|@supabase|getAdminClient|authenticateSite|supabase-admin/, chemin);
   }
 
-  // La résolution d'alerte n'a pas d'équivalent mgs : refus explicite inchangé.
+  // L'acquittement est relayé en PATCH vers mgs : le type d'alerte (`id`)
+  // est borné côté console (non vide, longueur limitée) puis encodé dans le
+  // chemin `/v1/monitoring/alerts/:type` lu dans le montage mgs (`/v1`).
+  // Contrat lu dans `monitoring-analytics.ts` de mgs (PATCH
+  // `/monitoring/alerts/:id` sous le montage `/v1`, corps vide accepté,
+  // réponse `{ ok, type, acquitte_le }`). Dégradé explicite si un backend
+  // déployé ne porte pas encore la route : le relais ne fabrique rien, son
+  // 404 repart tel quel via `proxySite`.
   const alerteId = lire("../app/api/v1/monitoring/alerts/[id]/route.ts");
-  assert.match(alerteId, /corpsEndpointAbsent/);
-  assert.match(alerteId, /ALERTES_MGS_ABSENTES/);
-  assert.match(alerteId, /STATUT_ENDPOINT_ABSENT/);
+  assert.match(alerteId, /export async function PATCH\(/);
+  assert.match(alerteId, /proxySite\(request, `\/v1\/monitoring\/alerts\/\$\{encodeURIComponent\(id\)\}`\)/);
+  assert.match(alerteId, /LONGUEUR_MAX_TYPE_ALERTE/);
+  assert.match(alerteId, /!id\.trim\(\)/);
+  assert.match(alerteId, /status: 400/);
+  assert.doesNotMatch(alerteId, /corpsEndpointAbsent|STATUT_ENDPOINT_ABSENT|ALERTES_MGS_ABSENTES/);
   assert.doesNotMatch(alerteId, /@supabase|getAdminClient|authenticateSite|supabase-admin/);
 });
 
