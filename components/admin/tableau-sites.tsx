@@ -39,6 +39,7 @@ import {
   type OptionsSuppressionSite,
 } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
+import { FicheClient, type CibleFicheClient } from "./fiche-client";
 import { FicheSite, type SectionFicheSite } from "./fiche-site";
 import {
   adressePubliqueInvalide,
@@ -336,6 +337,9 @@ export function PanneauSites({
   const [actionEnCours, setActionEnCours] = useState<string | null>(null);
   const [siteFiche, setSiteFiche] = useState<Site | null>(null);
   const [sectionFicheDemandee, setSectionFicheDemandee] = useState<SectionFicheSite | null>(null);
+  // Meme montage que le registre et l'onglet Clients : une seule fiche client
+  // dans le panneau, ouverte par la liste des espaces sur son responsable.
+  const [ficheClientResponsable, setFicheClientResponsable] = useState<CibleFicheClient | null>(null);
   const siteRecherche = siteRechercheId
     ? sites.find((ligne) => ligne.id === siteRechercheId) ?? null
     : null;
@@ -1605,6 +1609,7 @@ export function PanneauSites({
                 peutGerer={peutGererClients}
                 onStatut={onStatutEspace}
                 confirmer={confirmer}
+                onVoirFicheResponsable={(cible) => setFicheClientResponsable(cible)}
               />
             )}
           </div>
@@ -1703,6 +1708,8 @@ export function PanneauSites({
           onProvisioned={() => onFiltres({ page: 1 })}
           confirmer={confirmer}
         />
+
+        <FicheClient client={ficheClientResponsable} onClose={() => setFicheClientResponsable(null)} />
 
         <FicheSite
           key={ficheSiteActive?.id ?? "aucune-fiche"}

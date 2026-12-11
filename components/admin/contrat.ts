@@ -32,8 +32,57 @@ import type { Facturation } from "../admin-billing";
  * LES LIGNES
  * ========================================================================= */
 
-/** Espace client. `status` ne porte que ce que la base sait dire. */
-export type Tenant = { id: string; slug: string; name: string; status: "active" | "suspended"; created_at: string };
+/**
+ * Le responsable rattache a un espace, tel que le backend le renvoie.
+ *
+ * `nom` est nullable : quand il est absent, l'ecran montre l'adresse `email`,
+ * jamais un nom invente. `role` porte les trois droits reels d'un espace
+ * (`proprietaire`, `admin`, `membre`).
+ */
+export type ResponsableEspace = {
+  user_id: string;
+  email: string;
+  nom: string | null;
+  role: "proprietaire" | "admin" | "membre";
+};
+
+/**
+ * Un site directement relie a l'espace, dans la liste des espaces.
+ *
+ * `url`, `github_repository` et `vercel_project_id` sont null quand le site
+ * n'a pas d'adresse reelle ou pas de liaison : ce sont des etats, pas des
+ * absences de lecture, et les badges GitHub/Vercel les disent tels quels.
+ */
+export type SiteEspace = {
+  id: string;
+  name: string;
+  slug: string;
+  url: string | null;
+  status: string;
+  type: string;
+  github_repository: string | null;
+  vercel_project_id: string | null;
+};
+
+/**
+ * Espace client. `status` ne porte que ce que la base sait dire.
+ *
+ * `responsable`, `membres_total` et `sites` sont les champs ADDITIFS du
+ * contrat enrichi : optionnels tant que l'ancien backend ne les renvoie pas.
+ * Leur absence se lit « Non renseigne » a l'ecran, et `responsable: null`
+ * (present mais vide) se lit « Aucun responsable rattache » — deux faits
+ * differents que l'ecran ne doit pas confondre.
+ */
+export type Tenant = {
+  id: string;
+  slug: string;
+  name: string;
+  status: "active" | "suspended";
+  created_at: string;
+  responsable?: ResponsableEspace | null;
+  membres_total?: number;
+  sites?: SiteEspace[];
+};
 
 /**
  * Une boutique, avec l'etat de liaison reellement mesure.
