@@ -17,14 +17,21 @@
  * ---------------------------------------------------------------------------
  * CE QUE LE SERVEUR RENVOIE, ET RIEN D'AUTRE
  * ---------------------------------------------------------------------------
- * Contrat appele : `GET /api/admin/clients?recherche=&page=&taille=`, qui
- * relaie `GET /v1/admin/clients` de `mgs-vps` apres la garde `clients.view`.
- * Reponse : `{ clients, total, page, pages }`. La console ne filtre pas la
- * liste aux administrateurs de plateforme : un compte dont l'appartenance
- * dans un espace est `membre` apparait des que le serveur le renvoie. Aucun
- * chiffre n'est calcule a partir de la page affichee : le total, la page et
- * le nombre de pages viennent de la reponse, et un champ absent s'affiche
- * « Non renseigné » plutot qu'un zero de remplacement.
+ * Contrat appele : `GET /api/admin/clients?recherche=&page=&taille=&segment=&espace=`,
+ * qui relaie `GET /v1/admin/clients` de `mgs-vps` apres la garde
+ * `clients.view`. Reponse : `{ clients, total, page, pages }`. La console ne
+ * filtre pas la liste aux administrateurs de plateforme : un compte dont
+ * l'appartenance dans un espace est `membre` apparait des que le serveur le
+ * renvoie. Aucun chiffre n'est calcule a partir de la page affichee : le
+ * total, la page et le nombre de pages viennent de la reponse, et un champ
+ * absent s'affiche « Non renseigné » plutot qu'un zero de remplacement.
+ *
+ * Les filtres de segment et d'espace partent au serveur comme la recherche :
+ * changer de segment repart en page 1 et le filtrage porte sur toute la
+ * liste avant pagination. Les badges de synthese d'une ligne (« À relancer »,
+ * « Aucun achat », « Sans TOTP ») ne derivent que des champs renvoyés pour
+ * cette ligne, avec la meme regle des 30 jours que le segment `a_relancer` :
+ * ils nomment ce qui est affiche, ils ne filtrent rien.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -41,9 +48,23 @@ import {
   type Ton,
 } from "@/components/ui";
 
-import { compter, displayDate, LIBELLES_ROLES, nombre } from "./affichage";
+import { compter, displayDate, Horodatage, LIBELLES_ROLES, nombre } from "./affichage";
+import {
+  aucunAchatConnu,
+  badgesClient,
+  dateDernierAchatValeur,
+  fusionnerEspacesVus,
+  type EspaceVu,
+} from "./clients-logique";
 import { EnTeteConsole, PanneauConsole } from "./console-ui";
-import { bornerRecherche, TAILLES_PAGE, TAILLE_PAGE_DEFAUT } from "./contrat";
+import {
+  bornerRecherche,
+  SEGMENT_CLIENT_DEFAUT,
+  SEGMENTS_CLIENTS,
+  TAILLES_PAGE,
+  TAILLE_PAGE_DEFAUT,
+  type SegmentClient,
+} from "./contrat";
 import { FicheClient } from "./fiche-client";
 import styles from "./panneau-clients.module.css";
 
@@ -273,6 +294,9 @@ function paginationLue(corps: unknown, tailleDemandee: number): ListeClients | n
 
 export function PanneauClients() {
   const [rechercheServeur, setRechercheServeur] = useState("");
+  const [segment, setSegment] = useState<SegmentClient>(SEGMENT_CLIENT_DEFAUT);
+  const [espace, setEspace] = useState("");
+  const [espacesVus, setEspacesVus] = useState<EspaceVu[]>([]);
   const [page, setPage] = useState(1);
   const [taille, setTaille] = useState(TAILLE_PAGE_DEFAUT);
   const [actualisation, setActualisation] = useState(0);
@@ -281,7 +305,7 @@ export function PanneauClients() {
   const [erreurListe, setErreurListe] = useState<{ cle: string; message: string } | null>(null);
   const sequenceClients = useRef(0);
 
-  const cleRequete = `${page}:${taille}:${actualisation}:${rechercheServeur}`;
+  const cleRequete = `${page}:${taille}:${actualisation}:${rechercheServeur}:${segment}:${espace}`;
   const chargement = liste?.cle !== cleRequete && erreurListe?.cle !== cleRequete;
   const messageErreur = erreurListe?.cle === cleRequete ? erreurListe.message : null;
   const clientsActifs = liste?.cle === cleRequete ? liste.clients : [];
@@ -299,6 +323,8 @@ export function PanneauClients() {
     });
     const recherche = rechercheServeur.trim();
     if (recherche) parametres.set("recherche", recherche);
+    if (segment !== SEGMENT_CLIENT_DEFAUT) parametres.set("segment", segment);
+    if (espace) parametres.set("espace", espace);
 
     void fetch(`/api/admin/clients?${parametres.toString()}`, {
       credentials: "same-origin",
@@ -318,6 +344,7 @@ export function PanneauClients() {
         }
         if (!actif || sequence !== sequenceClients.current) return;
         setListe({ ...lue, cle });
+        setEspacesVus((actuels) => fusionnerEspacesVus(actuels, lue.clients));
         if (lue.page !== page) setPage(lue.page);
       })
       .catch((cause: unknown) => {
@@ -335,7 +362,18 @@ export function PanneauClients() {
       actif = false;
       controleur.abort();
     };
-  }, [cleRequete, page, rechercheServeur, taille]);
+  }, [cleRequete, espace, page, rechercheServeur, segment, taille]);
+
+  /** Changer de segment ou d'espace repart en page 1 : la page affichee ne vaut plus rien. */
+  function changerSegment(valeur: SegmentClient) {
+    setSegment(valeur);
+    setPage(1);
+  }
+
+  function changerEspace(valeur: string) {
+    setEspace(valeur);
+    setPage(1);
+  }
 
   function ouvrirFiche(client: ClientListe) {
     if (!client.id) return;
@@ -418,6 +456,32 @@ export function PanneauClients() {
       rendu: (client) => <span className={styles.achats}>{renduAchats(client)}</span>,
     },
     {
+      cle: "activite",
+      titre: "Activité",
+      rendu: (client) => {
+        const dernier = dateDernierAchatValeur(client.dernier_achat);
+        if (dernier) return <Horodatage valeur={dernier} />;
+        return aucunAchatConnu(client) ? "Jamais" : NON_RENSEIGNE;
+      },
+    },
+    {
+      cle: "synthese",
+      titre: "Synthèse",
+      rendu: (client) => {
+        const badges = badgesClient(client);
+        if (!badges.length) return "—";
+        return (
+          <span className={styles.badges}>
+            {badges.map((badge) => (
+              <Badge key={badge.cle} ton={badge.ton}>
+                {badge.libelle}
+              </Badge>
+            ))}
+          </span>
+        );
+      },
+    },
+    {
       cle: "totp",
       titre: "TOTP",
       rendu: (client) => {
@@ -450,6 +514,9 @@ export function PanneauClients() {
   ];
 
   const rechercheEnCours = rechercheServeur.trim();
+  const filtresActifs = Boolean(
+    rechercheEnCours || segment !== SEGMENT_CLIENT_DEFAUT || espace,
+  );
   const totalAffiche = pagination ? nombre(pagination.total) : "—";
 
   return (
@@ -486,6 +553,43 @@ export function PanneauClients() {
           </p>
         </div>
 
+        <div className={styles.filtres}>
+          <div role="group" aria-label="Filtrer les clients par segment" className={styles.segments}>
+            {SEGMENTS_CLIENTS.map((segmentChoisi) => (
+              <button
+                key={segmentChoisi.valeur}
+                type="button"
+                className={
+                  segment === segmentChoisi.valeur
+                    ? `${styles.segment} ${styles.segmentActif}`
+                    : styles.segment
+                }
+                aria-pressed={segment === segmentChoisi.valeur}
+                onClick={() => changerSegment(segmentChoisi.valeur)}>
+                {segmentChoisi.libelle}
+              </button>
+            ))}
+          </div>
+          <label className={styles.filtreEspace}>
+            <span>Espace</span>
+            <select
+              value={espace}
+              aria-label="Filtrer les clients par espace"
+              onChange={(evenement) => changerEspace(evenement.target.value)}>
+              <option value="">Tous les espaces</option>
+              {espacesVus.map((espaceVu) => (
+                <option key={espaceVu.id} value={espaceVu.id}>
+                  {espaceVu.nom}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className={styles.aideFiltre}>
+            Le segment filtre toute la liste côté serveur. L’espace se choisit parmi les espaces
+            des clients chargés dans cette session.
+          </p>
+        </div>
+
         {chargement ? (
           <Squelette lignes={6} colonnes={5} titre="Chargement des clients" />
         ) : messageErreur ? (
@@ -512,23 +616,33 @@ export function PanneauClients() {
               resume="comptes clients"
               carteMobile={{
                 titre: (client) => nomAffiche(client),
-                colonnes: ["email", "espaces", "sites", "achats", "totp", "cree_le", "fiche"],
+                colonnes: ["email", "espaces", "sites", "achats", "activite", "synthese", "totp", "cree_le", "fiche"],
               }}>
               <EtatVide
-                titre={rechercheEnCours ? "Aucun résultat pour cette recherche" : "Aucun client"}
+                titre={
+                  rechercheEnCours
+                    ? "Aucun résultat pour cette recherche"
+                    : filtresActifs
+                      ? "Aucun client pour ces filtres"
+                      : "Aucun client"
+                }
                 description={
                   rechercheEnCours
                     ? "Aucun compte client ne correspond à cette recherche dans toute la liste."
-                    : "Aucun compte client n’a encore été renvoyé par le serveur."
+                    : filtresActifs
+                      ? "Aucun compte client ne correspond au segment ou à l’espace choisi."
+                      : "Aucun compte client n’a encore été renvoyé par le serveur."
                 }>
-                {rechercheEnCours ? (
+                {filtresActifs ? (
                   <Bouton
                     variante="text"
                     onClick={() => {
                       setRechercheServeur("");
+                      setSegment(SEGMENT_CLIENT_DEFAUT);
+                      setEspace("");
                       setPage(1);
                     }}>
-                    Effacer la recherche
+                    Effacer les filtres
                   </Bouton>
                 ) : null}
               </EtatVide>

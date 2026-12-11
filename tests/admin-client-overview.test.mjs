@@ -46,8 +46,14 @@ test("la fiche affiche identite, espaces et sites, achats, demarches et tickets"
   assert.match(fiche, /Réponse invalide lors du chargement de la fiche du client/);
 });
 
-test("la fiche client est en lecture seule", () => {
-  assert.doesNotMatch(fiche, /method:\s*"(POST|PUT|PATCH|DELETE)"/);
+test("la fiche client est en lecture seule, sauf le renvoi de lien par la nomination existante", () => {
+  // Un seul POST : le renvoi de lien de connexion, par le meme chemin que la
+  // nomination de membre (`POST /api/admin`, kind `site_admin`, step-up).
+  assert.equal((fiche.match(/method:\s*"POST"/g) ?? []).length, 1);
+  assert.match(fiche, /fetchAvecReauthentification\("\/api\/admin", \{/);
+  assert.match(fiche, /kind: "site_admin",/);
+  assert.match(fiche, /estAnnulationStepUp\(reponse\)/);
+  assert.doesNotMatch(fiche, /method:\s*"(PUT|PATCH|DELETE)"/);
   assert.doesNotMatch(fiche, /<form[\s>]/);
   assert.doesNotMatch(fiche, />\s*(Retirer|Supprimer|Enregistrer|Valider)\s*</);
 });
