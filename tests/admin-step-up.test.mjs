@@ -335,9 +335,12 @@ test("les devis et les actions de demande qui engagent un montant sont couverts"
   }
 
   // Le retrait d'un administrateur et les suppressions destructrices sont
-  // gardés par `mgs-vps` ; la route racine de la console n'expose plus DELETE.
+  // gardés par `mgs-vps` ; la route racine de la console relaie DELETE vers
+  // mgs (sans DELETE, le tableau de bord recevait 405 sur les suppressions
+  // de devis/lead/ticket). Le step-up reste côté mgs, pas dans la console.
   const suppression = await lire("../app/api/admin/route.ts");
-  assert.doesNotMatch(suppression, /export async function DELETE|exigerReauthentification/);
+  assert.match(suppression, /export async function DELETE\(request: Request\) \{[\s\S]{0,300}proxyAdmin\(request, \{ chemin: "\/v1\/admin" \}\)/);
+  assert.doesNotMatch(suppression, /exigerReauthentification/);
 
   // La liste est la seule definition : si une action d'argent est ajoutee
   // ailleurs, elle ne sera pas protegee par accident.
