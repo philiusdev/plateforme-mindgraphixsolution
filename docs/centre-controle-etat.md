@@ -353,9 +353,12 @@ Integre et deploye (mgs `d278f8c`, console `282d72a`) :
   transmis au callback du site.
 - Routes retirees sans consommateur, en `410` explicite : workflows v1,
   synchronisation v1, rotation de cle API par le site.
-- Jetons Vercel/GitHub de la plateforme poses sur le VPS : les routes
-  d'ecriture des sites ne repondent plus `503 PROVIDER_ABSENT` en
-  production (verifie par le controle `GET /v1/admin/sites/deploy`).
+- Jetons Vercel/GitHub de la plateforme poses sur le VPS et verifies depuis
+  le serveur (GitHub `GET /user` 200, Vercel `GET /v9/projects` 200) : les
+  routes d'ecriture des sites ne repondent plus `503 PROVIDER_ABSENT` faute
+  de configuration. Le jeton Vercel copie depuis le `.env.local` de la
+  console renvoyait `403 Not authorized` ; il a ete remplace par le jeton
+  du CLI Vercel local, a renouveler par un jeton dedie a terme.
 - Reste bloque par le DNS Resend : l'envoi d'e-mails exige les quatre
   enregistrements de `mindgraphix.com` chez Spaceship (verification
   `email:verifier-resend` puis pose de `RESEND_API_KEY` sur le VPS).
