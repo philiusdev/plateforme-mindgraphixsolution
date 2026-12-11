@@ -4,6 +4,17 @@ import test from "node:test";
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
+test("lecture seule agence : la configuration et la vitrine sont desactivees sans agency.manage, transmis par le tableau de bord", () => {
+  const dashboard = lire("../components/admin-dashboard.tsx");
+  assert.match(dashboard, /peutGerer=\{roleAutorisePermission\(dashboard\.admin_role, "agency\.manage"\)\}/g);
+  const config = lire("../components/admin-agency-config.tsx");
+  assert.match(config, /<fieldset disabled=\{!peutGerer\}/);
+  assert.match(config, /Lecture seule : les modifications de la configuration exigent le droit de gestion de l’agence\./);
+  const vitrine = lire("../components/admin-vitrine.tsx");
+  assert.match(vitrine, /<fieldset disabled=\{!peutGerer\}/);
+  assert.match(vitrine, /Lecture seule : les modifications de la vitrine exigent le droit de gestion de l’agence\./);
+});
+
 test("mutations du tableau de bord : POST et DELETE sont relayes comme PATCH (jamais 405)", () => {
   const route = lire("../app/api/admin/route.ts");
   assert.match(route, /export async function POST\(request: Request\) \{[\s\S]{0,300}proxyAdmin\(request, \{ chemin: "\/v1\/admin" \}\)/);

@@ -2094,8 +2094,11 @@ function EditeurVitrine({
 
 export function AdminVitrine({
   confirmer,
+  peutGerer = true,
 }: {
   confirmer: (demande: DemandeConfirmation) => void;
+  /** Faux = lecture seule : les écritures vitrine exigent `agency.manage`. */
+  peutGerer?: boolean;
 }) {
   const [contenu, setContenu] = useState<ContenuVitrine | null>(null);
   const [initial, setInitial] = useState("");
@@ -2451,6 +2454,12 @@ export function AdminVitrine({
 
   return (
     <div className="console-page">
+      {!peutGerer ? (
+        <p className="notice warning" role="note">
+          Lecture seule : les modifications de la vitrine exigent le droit de gestion de l’agence.
+        </p>
+      ) : null}
+      <fieldset disabled={!peutGerer} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <EnTeteConsole
         surtitre="Console · Agence"
         titre="Vitrine"
@@ -2572,6 +2581,7 @@ export function AdminVitrine({
         </fieldset>
       ) : null}
       </PanneauConsole>
+      </fieldset>
     </div>
   );
 }

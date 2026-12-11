@@ -471,6 +471,7 @@ export function AdminAgencyPanel({
   onAction,
   onMessage,
   confirmer,
+  peutGerer = true,
 }: {
   offres: AgencyOffer[] | null;
   busy: boolean;
@@ -479,6 +480,8 @@ export function AdminAgencyPanel({
   onAction: ActionAgence;
   onMessage: (texte: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
+  /** Faux = lecture seule pour la configuration (droit `agency.manage`). */
+  peutGerer?: boolean;
 }) {
   return (
     <div className="console-page">
@@ -497,7 +500,7 @@ export function AdminAgencyPanel({
 
       <AdminAgencyDevis />
 
-      <AdminAgencyConfig confirmer={confirmer} />
+      <AdminAgencyConfig confirmer={confirmer} peutGerer={peutGerer} />
 
       <AdminAgencyAbonnements />
 

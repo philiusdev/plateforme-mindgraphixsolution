@@ -938,8 +938,11 @@ function BlocSuppression({
 
 export function AdminAgencyConfig({
   confirmer,
+  peutGerer = true,
 }: {
   confirmer: (demande: DemandeConfirmation) => void;
+  /** Faux = lecture seule : la route d'écriture exige `agency.manage`. */
+  peutGerer?: boolean;
 }) {
   // `null` signifie « on ne sait pas encore ». Tant que la configuration n'est
   // pas lue, aucun formulaire n'affiche de valeur : un champ vide pendant le
@@ -1120,6 +1123,13 @@ export function AdminAgencyConfig({
   }
 
   return (
+    <>
+      {!peutGerer ? (
+        <p className="notice warning" role="note">
+          Lecture seule : les modifications de la configuration exigent le droit de gestion de l’agence.
+        </p>
+      ) : null}
+      <fieldset disabled={!peutGerer} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     <PanneauConsole
       id="configuration-agence"
       className="pleine-largeur"
@@ -1619,5 +1629,7 @@ export function AdminAgencyConfig({
         </>
       ) : null}
     </PanneauConsole>
+      </fieldset>
+    </>
   );
 }

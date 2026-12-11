@@ -2386,7 +2386,10 @@ export function AdminDashboard() {
 
       {onglet === "vitrine" && pret("vitrine") && (
         <PanneauOnglet id="vitrine" occupe={rafraichit}>
-          <AdminVitrine confirmer={demander} />
+          <AdminVitrine
+            confirmer={demander}
+            peutGerer={roleAutorisePermission(dashboard.admin_role, "agency.manage")}
+          />
         </PanneauOnglet>
       )}
 
@@ -2400,6 +2403,7 @@ export function AdminDashboard() {
             onAction={(methode, corps) => ecrireSimple(methode, corps, sectionsDe(corps))}
             onMessage={(texte) => ajouter("neutre", texte)}
             confirmer={demander}
+            peutGerer={roleAutorisePermission(dashboard.admin_role, "agency.manage")}
           />
         </PanneauOnglet>
       )}
