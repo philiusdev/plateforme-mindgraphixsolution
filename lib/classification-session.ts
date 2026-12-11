@@ -35,6 +35,8 @@
  *    « plateforme ».
  */
 
+import type { LectureMe } from "./mgs-api/me.ts";
+
 /** Adresse publique de l'espace client, uniquement sur la vitrine. */
 export const URL_ESPACE_CLIENT_VITRINE = "https://mindgraphix.com/espace-client";
 
@@ -169,4 +171,26 @@ export function aiguillageDepuisMe(me: MeMgs | null): "plateforme" | "membre" | 
   if (!me) return "anonyme";
   if (me.rolePlateforme || me.administrateurPlateforme) return "plateforme";
   return "membre";
+}
+
+/**
+ * Vrai seulement pour le refus `403 DOUBLE_AUTHENTIFICATION_REQUISE` de
+ * `/v1/me`.
+ *
+ * Ce refus peut etre lu comme un signal « plateforme » fiable :
+ * `exigerSession` de `mgs-vps` ne le produit que pour un compte present au
+ * registre plateforme, avec second facteur actif, dont la session vient
+ * d'etre ouverte par le lien et n'a pas encore la marque TOTP. Un membre ou
+ * un compte hors registre ne peut pas le produire.
+ *
+ * Il ne contourne rien : il ne donne aucun acces. Il remplace seulement
+ * l'aiguillage, pour que `/connexion/termine` appelle ensuite la
+ * classification historique (`/api/admin/session`, registre + challenge ou
+ * enrolement TOTP, suppression hors registre inchangees cote mgs), qui reste
+ * la seule porte du tableau de bord.
+ */
+export function refusSecondFacteurMe(lecture: LectureMe): boolean {
+  return (
+    !lecture.ok && lecture.status === 403 && lecture.code === "DOUBLE_AUTHENTIFICATION_REQUISE"
+  );
 }
