@@ -4,26 +4,30 @@ import test from "node:test";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-test("la route v1 de verification 2FA porte la limite stricte", async () => {
+test("la route v1 de verification 2FA est retiree au profit de Better Auth", async () => {
   // La route historique de la console a ete retiree avec les tables TOTP
   // legacy ; la verification des codes de la console est desormais celle de
-  // Better Auth. La route v1 reste protegee par le profil strict.
+  // Better Auth via /api/auth/two-factor/*. La limite stricte vit cote
+  // Better Auth / mgs-vps, pas dans cette route supprimee : elle repond 410
+  // explicite et ne controle aucun code.
   const v1 = await lire("../app/api/v1/auth/2fa/verify/route.ts");
-  assert.match(v1, /PROFIL_STRICT/);
-  assert.match(v1, /v1-2fa-verification/);
-  assert.match(v1, /verifierLimiteAdmin/);
-  const indexLimite = v1.indexOf("v1-2fa-verification");
-  const indexVerification = v1.indexOf("verifierEtActiver2FA(");
-  assert.ok(indexLimite > -1 && indexVerification > -1 && indexLimite < indexVerification);
+  assert.match(v1, /DEUX_FACTEURS_BETTER_AUTH/);
+  assert.match(v1, /status:\s*410/);
+  assert.doesNotMatch(v1, /verifierEtActiver2FA\(|PROFIL_STRICT|verifierLimiteAdmin|@supabase\//);
 });
 
 test("la console entiere porte la limite moderee au point d'appel unique", async () => {
   const auth = await lire("../lib/platform-admin-auth.ts");
   assert.match(auth, /PROFIL_MODEREE/);
   assert.match(auth, /admin-console/);
+  // L'ancienne garde agence (agency-requests) est retiree : les routes
+  // agence relaiees passent par requirePlatformPermission, donc par ce
+  // meme point d'appel unique, et ne portent plus leur propre limite.
   const agence = await lire("../lib/agency-requests.ts");
-  assert.match(agence, /PROFIL_MODEREE/);
-  assert.match(agence, /agence-console/);
+  assert.match(agence, /AGENCE_METIER_NON_PORTE/);
+  assert.doesNotMatch(agence, /PROFIL_MODEREE|agence-console|@supabase\//);
+  const routeDemandes = await lire("../app/api/admin/agency/requests/route.ts");
+  assert.match(routeDemandes, /requirePlatformPermission/);
 });
 
 test("le pont HTTP rend un 429 avec Retry-After, jamais un 200 ou un 500", async () => {

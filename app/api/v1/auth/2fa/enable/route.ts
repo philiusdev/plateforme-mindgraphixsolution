@@ -1,40 +1,21 @@
 import { NextResponse } from "next/server";
 
-import { authenticateSite } from "@/lib/site-auth";
-import { preparerActivation2FA } from "@/lib/auth/two-factor";
-
 /**
- * Active la préparation du 2FA pour l'utilisateur connecté.
+ * Activation historique du 2FA : retiree.
  *
- * Génère un secret TOTP et retourne l'URI QR code à scanner.
- * Le 2FA n'est pas encore activé : l'utilisateur doit appeler `/verify`
- * avec un code valide pour l'activer définitivement.
+ * Le second facteur de la console est porte par Better Auth (`/api/auth/*`) et
+ * verifie par mgs-vps a chaque connexion. Cette route Supabase n'est plus le
+ * chemin de connexion et aucune interface ne l'appelle.
  */
-export async function POST(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-  const { supabase, siteId } = auth;
-
-  // Récupérer l'email de l'utilisateur depuis la session/profil
-  const { data: profil } = await supabase
-    .from("profiles")
-    .select("email")
-    .eq("id", siteId)
-    .maybeSingle();
-
-  const email = profil?.email || `site-${siteId}@mgs.local`;
-
-  const { qrCodeUri, erreur } = await preparerActivation2FA(supabase, siteId, email);
-
-  if (erreur) {
-    return NextResponse.json({ error: erreur }, { status: 500 });
-  }
-
-  // Ne jamais renvoyer le secret en clair dans la réponse finale,
-  // seul le QR code URI doit être affiché à l'utilisateur.
-  return NextResponse.json({
-    qrCodeUri,
-    message: "Scannez le QR code avec votre application d'authentification, puis vérifiez avec un code.",
-  });
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: "L’activation historique du second facteur est retirée.",
+      code: "DEUX_FACTEURS_BETTER_AUTH",
+      detail:
+        "Le second facteur est géré par Better Auth via /api/auth/two-factor/enable. " +
+        "Aucun secret TOTP n’a été créé.",
+    },
+    { status: 410, headers: { "Cache-Control": "no-store, private" } },
+  );
 }

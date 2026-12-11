@@ -22,9 +22,6 @@ test("les routes admin agency deleguent toutes les donnees a MGS", async () => {
 
   for (const path of routes) {
     const route = relative(join(ROOT, "..", "..", "..", ".."), path);
-    // Cette sonde appelle un site client externe ; elle ne lit ni n'ecrit la base.
-    if (route === "app/api/admin/agency/royal-shop/readiness/route.ts") continue;
-
     const source = await readFile(path, "utf8");
     assert.match(source, /from ["']@\/lib\/mgs-api\/admin-proxy["']/, `${route} doit utiliser proxyAdmin`);
     assert.doesNotMatch(source, /getAdminClient|supabase\/admin|from ["'][^"']*supabase/, `${route} ne doit pas ecrire directement dans Supabase`);

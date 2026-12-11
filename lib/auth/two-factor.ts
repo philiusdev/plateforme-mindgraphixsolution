@@ -1,13 +1,14 @@
-// Middleware d'authentification à deux facteurs (2FA).
+// Ancien middleware d'authentification a deux facteurs, cote console.
 //
-// Vérifie qu'un utilisateur a configuré et validé son 2FA avant d'accéder
-// aux routes sensibles de la plateforme.
+// Le second facteur est desormais porte par Better Auth (`/api/auth/*`) et
+// verifie par `mgs-vps` a chaque session : aucun secret TOTP n'est plus lu,
+// genere, active ni desactive ici. Les fonctions historiques refusent donc
+// explicitement, jamais un faux « active » ni un code suppose valide. Seule
+// la generation d'un code de secours local, pure, est conservee.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
-import { genererSecretTOTP, genererURITOTP, verifierCodeTOTP } from "./totp";
 
-/** Résultat d'une vérification 2FA. */
+/** Resultat d'une verification 2FA. */
 export type Verification2FA = {
   valide: boolean;
   code?: string;
@@ -16,159 +17,90 @@ export type Verification2FA = {
   erreur?: string;
 };
 
+/** Message commun aux anciens acces au second facteur. */
+const MESSAGE_NON_PORTE =
+  "Le second facteur est géré par Better Auth et mgs-vps : aucun état TOTP n’a été lu ni modifié ici.";
+
 /**
- * Vérifie si un utilisateur a le 2FA activé.
+ * Verifie si un utilisateur a le 2FA active.
+ *
+ * Sans lecture des comptes, la console ne peut rien affirmer : `false`,
+ * jamais un « active » suppose.
  */
 export async function est2FAActive(
-  supabase: SupabaseClient,
-  utilisateurId: string,
+  _clientIgnore: unknown,
+  _utilisateurId: string,
 ): Promise<boolean> {
-  const { data } = await supabase
-    .from("users_2fa")
-    .select("actif")
-    .eq("utilisateur_id", utilisateurId)
-    .maybeSingle();
-  return data?.actif === true;
+  return false;
 }
 
 /**
- * Génère un nouveau secret TOTP pour un utilisateur.
+ * Prepare l'activation du 2FA.
  *
- * Ne l'active pas encore : l'utilisateur doit d'abord vérifier un code
- * avec `verifierEtActiver2FA`.
+ * Aucun secret n'est genere : l'enrolement passe par
+ * `/api/auth/two-factor/enable` cote Better Auth.
  */
 export async function preparerActivation2FA(
-  supabase: SupabaseClient,
-  utilisateurId: string,
-  email: string,
+  _clientIgnore: unknown,
+  _utilisateurId: string,
+  _email: string,
 ): Promise<{ secret: string; qrCodeUri: string; erreur?: string }> {
-  const secret = genererSecretTOTP();
-  const qrCodeUri = genererURITOTP(secret, email);
-
-  const { error } = await supabase
-    .from("users_2fa")
-    .upsert({
-      utilisateur_id: utilisateurId,
-      secret,
-      actif: false,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
-
-  if (error) {
-    return { secret, qrCodeUri, erreur: error.message };
-  }
-
-  return { secret, qrCodeUri };
+  return { secret: "", qrCodeUri: "", erreur: MESSAGE_NON_PORTE };
 }
 
 /**
- * Vérifie un code TOTP et active le 2FA pour l'utilisateur.
+ * Verifie un code TOTP et active le 2FA.
  *
- * À appeler après que l'utilisateur a scanné le QR code et saisi le premier code.
+ * Aucun code n'est controle ici : `valide: false`, jamais une activation.
  */
 export async function verifierEtActiver2FA(
-  supabase: SupabaseClient,
-  utilisateurId: string,
-  codeSaisi: string,
+  _clientIgnore: unknown,
+  _utilisateurId: string,
+  _codeSaisi: string,
 ): Promise<Verification2FA> {
-  const { data } = await supabase
-    .from("users_2fa")
-    .select("secret, actif")
-    .eq("utilisateur_id", utilisateurId)
-    .maybeSingle();
-
-  if (!data || !data.secret) {
-    return { valide: false, erreur: "Aucun secret TOTP configuré." };
-  }
-
-  const valide = verifierCodeTOTP(data.secret, codeSaisi);
-  if (!valide) {
-    return { valide: false, erreur: "Code invalide ou expiré." };
-  }
-
-  const { error } = await supabase
-    .from("users_2fa")
-    .update({ actif: true, updated_at: new Date().toISOString() })
-    .eq("utilisateur_id", utilisateurId);
-
-  if (error) {
-    return { valide: false, erreur: error.message };
-  }
-
-  return { valide: true };
+  return { valide: false, erreur: MESSAGE_NON_PORTE };
 }
 
 /**
- * Désactive le 2FA pour un utilisateur.
+ * Desactive le 2FA pour un utilisateur.
+ *
+ * Aucune desactivation n'est faite ici : `ok: false`, jamais un faux succes.
  */
 export async function desactiver2FA(
-  supabase: SupabaseClient,
-  utilisateurId: string,
+  _clientIgnore: unknown,
+  _utilisateurId: string,
 ): Promise<{ ok: boolean; erreur?: string }> {
-  const { error } = await supabase
-    .from("users_2fa")
-    .delete()
-    .eq("utilisateur_id", utilisateurId);
-
-  if (error) {
-    return { ok: false, erreur: error.message };
-  }
-  return { ok: true };
+  return { ok: false, erreur: MESSAGE_NON_PORTE };
 }
 
 /**
- * Vérifie un code TOTP lors d'une connexion (2FA au login).
+ * Verifie un code TOTP lors d'une connexion.
  *
- * Retourne `true` si le code est valide, `false` sinon.
+ * Aucun code n'est controle ici : `false`.
  */
 export async function verifierCodeConnexion(
-  supabase: SupabaseClient,
-  utilisateurId: string,
-  codeSaisi: string,
+  _clientIgnore: unknown,
+  _utilisateurId: string,
+  _codeSaisi: string,
 ): Promise<boolean> {
-  const { data } = await supabase
-    .from("users_2fa")
-    .select("secret, actif")
-    .eq("utilisateur_id", utilisateurId)
-    .maybeSingle();
-
-  if (!data || !data.actif || !data.secret) {
-    return false;
-  }
-
-  return verifierCodeTOTP(data.secret, codeSaisi);
+  return false;
 }
 
 /**
- * Middleware pour protéger une route avec 2FA.
+ * Ancienne porte de route protegee par 2FA.
  *
- * À utiliser dans les routes API qui requièrent l'authentification 2FA.
- * Vérifie que l'utilisateur a le 2FA activé et que le code fourni est valide.
+ * La protection reelle est la marque TOTP de la session Better Auth, verifiee
+ * par `mgs-vps` dans `requirePlatformAdmin` : rien n'est autorise ici.
  */
 export async function exiger2FA(
-  supabase: SupabaseClient,
-  utilisateurId: string,
-  codeSaisi?: string,
+  _clientIgnore: unknown,
+  _utilisateurId: string,
+  _codeSaisi?: string,
 ): Promise<{ autorise: boolean; erreur?: string }> {
-  const active = await est2FAActive(supabase, utilisateurId);
-  if (!active) {
-    return { autorise: false, erreur: "L'authentification à deux facteurs n'est pas activée." };
-  }
-
-  if (!codeSaisi) {
-    return { autorise: false, erreur: "Un code 2FA est requis." };
-  }
-
-  const valide = await verifierCodeConnexion(supabase, utilisateurId, codeSaisi);
-  if (!valide) {
-    return { autorise: false, erreur: "Code 2FA invalide." };
-  }
-
-  return { autorise: true };
+  return { autorise: false, erreur: MESSAGE_NON_PORTE };
 }
 
-/** Génère un code de secours (backup code) à usage unique. */
+/** Genere un code de secours (backup code) a usage unique. */
 export function genererCodeSecours(): string {
   return randomBytes(4).toString("hex").toUpperCase();
 }

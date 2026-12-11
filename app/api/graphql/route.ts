@@ -1,56 +1,24 @@
 import { NextResponse } from "next/server";
-import { graphql } from "graphql";
-
-import { graphqlSchema } from "@/lib/graphql/schema";
-import {
-  resolversQuery,
-  resolversMutation,
-  creerContexteGraphQL,
-} from "@/lib/graphql/resolvers";
 
 /**
- * Endpoint GraphQL unique de la plateforme MGS.
+ * Endpoint GraphQL historique : retire.
  *
- * POST /api/graphql
+ * Aucun site client ne l'appelle et `mgs-vps` n'expose pas de schema GraphQL :
+ * les contrats REST `/api/v1/*` sont la seule source. Le laisser branche
+ * obligerait a lire Supabase (`agency-service-couche`) en contournant mgs.
  *
- * Body : { query: "...", variables: {...} }
- *
- * Authentification : authenticateSite (clé + secret du site).
- *
- * Le rootValue contient les résolveurs Query et Mutation. Le contextValue
- * contient le contexte d'exécution (supabase, siteId, tenantId).
+ * On repond `410 Gone` avec le remplacement REST, jamais une erreur opaque ni
+ * un faux resultat vide.
  */
-export async function POST(request: Request) {
-  const { contexte, error } = await creerContexteGraphQL(request);
-  if (error) {
-    return NextResponse.json({ errors: [{ message: error }] }, { status: 401 });
-  }
-
-  const { query, variables } = await request.json().catch(() => ({}));
-
-  if (!query) {
-    return NextResponse.json(
-      { errors: [{ message: "Query GraphQL requise." }] },
-      { status: 400 },
-    );
-  }
-
-  try {
-    const resultat = await graphql({
-      schema: graphqlSchema,
-      source: query,
-      rootValue: { ...resolversQuery, ...resolversMutation },
-      contextValue: contexte,
-      variableValues: variables,
-    });
-
-    return NextResponse.json(resultat, {
-      headers: { "Cache-Control": "no-store" },
-    });
-  } catch (erreur) {
-    return NextResponse.json(
-      { errors: [{ message: erreur instanceof Error ? erreur.message : String(erreur) }] },
-      { status: 500 },
-    );
-  }
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: "L’API GraphQL est retirée.",
+      code: "GRAPHIQL_RETIRE",
+      detail:
+        "Les contrats REST /api/v1/* portés par mgs-vps sont la seule source. " +
+        "Aucune requête GraphQL n’a été exécutée.",
+    },
+    { status: 410, headers: { "Cache-Control": "no-store, private" } },
+  );
 }

@@ -1,4 +1,3 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
@@ -18,26 +17,23 @@ import {
   roleAutoriseNiveau,
   type NiveauAdministration,
 } from "@/lib/niveaux-administration";
-import { creerClientServeur } from "@/lib/supabase/server";
-import { getAdminClient } from "@/lib/supabase-admin";
 import { verifierSessionAdministrateur } from "@/lib/mgs-api/admin-auth";
 import {
   estPermissionAdministration,
   roleAutorisePermission,
   type PermissionAdministration,
 } from "@/lib/permissions-administration";
-import { roleDepuisRegistre } from "@/lib/roles-administration";
-import { ADMIN_PROPRIETAIRE_EMAIL } from "@/lib/admin-security-phrase";
 import { verifierLimiteAdmin, PROFIL_MODEREE } from "@/lib/rate-limit-admin-http";
 
 /**
  * La porte unique de l'administration de la plateforme : qui a le droit
  * d'entrer dans la console, et a quel niveau.
  *
- * La source de verite est `public.platform_admins`, et non une variable
- * d'environnement : c'est le meme registre que celui que consultent les
- * politiques RLS de FasoMode et Royal Shop. Une seule adresse pilote donc
- * tous les espaces, et un administrateur ajoute une fois l'est partout.
+ * La source de verite est le registre tenu par `mgs-vps` (Better Auth + TOTP),
+ * interroge par `verifierSessionAdministrateur()` a chaque requete gardee :
+ * la console ne lit plus aucun registre en direct et ne duplique aucune de
+ * ses regles. Les anciennes lectures par client base de donnees injecte sont
+ * retirees ci-dessous et refusent explicitement.
  *
  * ---------------------------------------------------------------------------
  * LA REGLE DES NIVEAUX N'EST PAS ICI
@@ -83,84 +79,48 @@ export type ResultatGarde =
 /**
  * Verifie qu'une adresse authentifiee a un role dans le registre.
  *
- * Une adresse absente n'a aucun acces. Si le registre est illisible, l'erreur
- * remonte afin que la garde refuse l'acces plutot que d'accorder un secours.
+ * Lecture historique par client injecte : retiree. Le registre est lu par
+ * `mgs-vps` via `verifierSessionAdministrateur(entetes)`, qui exige les
+ * en-tetes de la requete (cookie ou jeton) : sans eux, la console ne peut
+ * rien affirmer sur l'adresse. Plutot qu'un faux role, refus explicite :
+ * `false`, jamais un acces accorde sur une lecture absente. Les pages qui
+ * appellent encore cette fonction doivent passer par
+ * `verifierSessionAdministrateur`, comme `app/page.tsx`.
  */
 export async function estAdministrateurPlateforme(
-  supabase: SupabaseClient,
+  _clientIgnore: unknown,
   email: string | null | undefined,
 ): Promise<boolean> {
-  return (await roleAdministrationPlateforme(supabase, email)) !== null;
+  return (await roleAdministrationPlateforme(_clientIgnore, email)) !== null;
 }
 
 /**
  * Role d'administration d'une adresse, ou `null` si elle n'est pas au registre.
  *
- * `supabase` doit etre un client dont les requetes partent avec le jeton de
- * l'utilisateur : la politique RLS du registre n'autorise `authenticated`, et
- * la cle anonyme seule ne verrait aucune ligne. C'est aussi pourquoi
- * `droits_administration()` n'est pas appelee ici : elle est reservee a la cle
- * `service_role`, et la garde n'a pas a la possessionner pour lire la seule
- * ligne que l'administrateur a le droit de lire.
- *
- * Le registre est la seule source de droits. Une adresse absente n'est jamais
- * autorisee par une variable d'environnement ou par un compte Supabase seul.
- *
- * Une valeur de role illisible — valeur hors liste ou schema inattendu — ne
- * donne aucun acces. Le defaut de la colonne ne s'applique qu'a la creation
- * d'une ligne, jamais a l'interpretation d'une ligne existante.
- *
- * Le role remonte tel quel : une route qui exige `admin` doit refuser un
- * compte `lecture`, et c'est la seule facon de le faire puisque la garde est
- * aussi la seule porte.
+ * Meme retrait que ci-dessus : le premier parametre (ancien client de base)
+ * est ignore et aucun role n'est deduit d'une adresse seule. Le role fait foi
+ * uniquement dans la reponse de session de `mgs-vps`, relue par
+ * `requirePlatformAdmin`.
  */
 export async function roleAdministrationPlateforme(
-  supabase: SupabaseClient,
-  email: string | null | undefined,
+  _clientIgnore: unknown,
+  _email: string | null | undefined,
 ): Promise<NiveauAdministration | null> {
-  const adresse = email?.trim().toLowerCase();
-  if (!adresse) return null;
-
-  try {
-    const { data, error } = await supabase
-      .from("platform_admins")
-      .select("role")
-      .eq("email", adresse)
-      .maybeSingle();
-    if (error) throw error;
-    // Le registre a repondu et connait l'adresse : son role fait foi, meme
-    // s'il vaut `lecture`.
-    if (data) {
-      const role = niveauLisible(data.role);
-      if (!role) throw new Error("Rôle de registre illisible.");
-      return role;
-    }
-  } catch (erreur) {
-    console.error("[mgs-admin] Registre des administrateurs illisible.", {
-      code: codeErreurJournal(erreur),
-    });
-    throw erreur;
-  }
-
   return null;
 }
 
 /**
- * Verifie l'inscription d'une adresse avant d'envoyer un lien. Cette lecture
- * cote serveur rend le refus independant de l'existence d'un utilisateur
- * Supabase et interdit toute inscription implicite.
+ * Verifie l'inscription d'une adresse avant d'envoyer un lien.
+ *
+ * Retiree avec la lecture directe du registre : `POST /v1/admin/connexion`
+ * cote `mgs-vps` est la seule porte, avec la meme reponse pour une adresse
+ * connue et inconnue (anti-enumeration). Sans requete a relayer, la console
+ * ne peut donc rien confirmer : `false`, jamais une inscription supposee.
  */
-export async function emailInscritAuRegistre(email: string | null | undefined): Promise<boolean> {
-  const adresse = email?.trim().toLowerCase();
-  if (!adresse) return false;
-
-  const { data, error } = await getAdminClient()
-    .from("platform_admins")
-    .select("email")
-    .eq("email", adresse)
-    .maybeSingle();
-  if (error) throw error;
-  return Boolean(data);
+export async function emailInscritAuRegistre(
+  _email: string | null | undefined,
+): Promise<boolean> {
+  return false;
 }
 
 /**
@@ -172,69 +132,6 @@ export async function emailInscritAuRegistre(email: string | null | undefined): 
  */
 export const MESSAGE_ACCES_REFUSE =
   "Accès refusé. Contactez un administrateur si vous pensez que vos accès devraient être actifs.";
-
-/** Configuration Supabase du deploiement, ou `null` si elle manque. */
-function configuration() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const cleAnonyme = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  return url && cleAnonyme ? { url, cleAnonyme } : null;
-}
-
-/** Traduit la valeur de la colonne en un niveau du code, sans jamais l'inventer. */
-function niveauLisible(valeur: unknown): NiveauAdministration | null {
-  const role = roleDepuisRegistre(valeur);
-  if (role) return role;
-  console.warn("[mgs-admin] Rôle d’administration illisible au registre.");
-  return null;
-}
-
-function codeErreurJournal(erreur: unknown): string | undefined {
-  if (!erreur || typeof erreur !== "object" || !("code" in erreur)) return undefined;
-  const code = (erreur as { code?: unknown }).code;
-  return typeof code === "string" && /^[A-Z0-9_-]{1,32}$/.test(code) ? code : undefined;
-}
-
-/**
- * Retrouve la session de la personne connectee.
- *
- * Deux sources, dans cet ordre :
- *
- *  1. Le cookie `httpOnly` pose par `/api/admin/session`. C'est la source
- *     normale, celle du tableau de bord. Le cookie n'est pas lisible en
- *     JavaScript : une faille XSS ne peut pas voler la session.
- *  2. L'en-tete `Authorization: Bearer`, pour les appels d'API faits depuis un
- *     script ou un autre poste.
- *
- * Les deux ne doivent pas pouvoir diverger : c'etait precisement le probleme
- * quand la page lisait le cookie et l'API le seul en-tete Bearer — l'ecran
- * pouvait s'afficher alors que toutes les requetes etaient refusees.
- */
-async function sessionDeLaRequete(request: Request): Promise<{
-  supabase: SupabaseClient;
-  email: string | null;
-}> {
-  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-  const config = configuration();
-  if (!config) throw new Error("configuration absente");
-
-  if (token) {
-    const supabase = createClient(config.url, config.cleAnonyme, {
-      auth: { autoRefreshToken: false, persistSession: false },
-      // La cle anonyme ne suffit pas : sans cet en-tete, la lecture du registre
-      // partirait en role `anon` et la politique RLS, reservee a
-      // `authenticated`, renverrait zero ligne.
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
-    const { data } = await supabase.auth.getUser(token);
-    return { supabase, email: data.user?.email ?? null };
-  }
-
-  // Le client serveur lit les cookies de la requete et renvoie le jeton dans
-  // l'en-tete de chaque appel : la RLS voit bien `authenticated`.
-  const supabase = await creerClientServeur();
-  const { data } = await supabase.auth.getUser();
-  return { supabase, email: data.user?.email ?? null };
-}
 
 /**
  * Refus d'une session devenue inactive.
@@ -251,7 +148,7 @@ function reponseSessionInactive(): NextResponse {
 }
 
 /**
- * Efface les cookies de la session Supabase quand l'inactivite est constatee.
+ * Efface le cookie d'activite (et les anciens cookies `sb-*` historiques) quand l'inactivite est constatee.
  *
  * Sans cette suppression, le jeton resterait dans le navigateur : la garde le
  * refuserait a chaque appel, mais un autre onglet pourrait le presenter a une
@@ -272,23 +169,6 @@ async function fermerSessionInactive(): Promise<void> {
     // navigateur sera redirige vers la connexion.
     /* volontaire : best-effort */
     console.debug("[platform-admin-auth] Effacement des cookies impossible en lecture seule ; la reponse 401 suffit.");
-  }
-}
-
-/** Efface aussi les preuves locales quand le compte est verrouillé. */
-async function fermerSessionVerrouillee(): Promise<void> {
-  try {
-    const magasin = await cookies();
-    for (const cookie of magasin.getAll()) {
-      if (
-        cookie.name.startsWith("sb-") ||
-        cookie.name === NOM_COOKIE_ACTIVITE
-      ) {
-        magasin.delete(cookie.name);
-      }
-    }
-  } catch {
-    // Un rendu en lecture seule n'a pas de cookie à effacer sur sa réponse.
   }
 }
 
@@ -336,39 +216,26 @@ export async function verifierActiviteAdmin(
 }
 
 /**
- * Refuse les sessions dont le compte administrateur est verrouillé.
+ * Refuse les sessions dont le compte administrateur est verrouille.
+ *
+ * Lecture historique directe de la table des tentatives : retiree. Le
+ * verrouillage est desormais applique par `mgs-vps` sur les actions sensibles
+ * (code personnel, reinitialisation TOTP) et expose pour la gestion dans
+ * `/v1/admin/platform-admins` ; la reponse de session ne le porte pas. Plutot
+ * qu'accorder l'acces sur un etat inconnu, tout appelant historique recoit un
+ * refus explicite `503`. La garde vivante `requirePlatformAdmin` ne depend
+ * pas de cette lecture : elle est portee par la session verifiee cote API.
  */
-export async function verifierVerrouillageAdmin(email: string): Promise<NextResponse | null> {
-  const emailConnecte = email.trim().toLowerCase();
-  let verrouillage: { locked_at: string | null; locked_until: string | null } | null = null;
-  try {
-    const { data: etatSecurite, error: erreurSecurite } = await getAdminClient()
-      .from("admin_security_attempts")
-      .select("locked_at,locked_until")
-      .eq("admin_email", emailConnecte)
-      .maybeSingle();
-    if (erreurSecurite) throw erreurSecurite;
-    verrouillage = etatSecurite;
-  } catch (erreur) {
-    console.error("[mgs-admin] État de verrouillage illisible.", { code: codeErreurJournal(erreur) });
-    return NextResponse.json(
-      { error: "Vérification de sécurité temporairement indisponible." },
-      { status: 503, headers: { "Cache-Control": "no-store, private" } },
-    );
-  }
-  if (
-    emailConnecte !== ADMIN_PROPRIETAIRE_EMAIL &&
-    (verrouillage?.locked_at ||
-      (typeof verrouillage?.locked_until === "string" && Date.parse(verrouillage.locked_until) > Date.now()))
-  ) {
-    await fermerSessionVerrouillee();
-    return NextResponse.json(
-      { error: "Compte administrateur verrouillé. Un autre administrateur doit le débloquer.", code: "COMPTE_ADMIN_VERROUILLE" },
-      { status: 423, headers: { "Cache-Control": "no-store, private" } },
-    );
-  }
-
-  return null;
+export async function verifierVerrouillageAdmin(
+  _email: string,
+): Promise<NextResponse | null> {
+  return NextResponse.json(
+    {
+      error: "Vérification de sécurité temporairement indisponible.",
+      code: "VERROUILLAGE_ADMIN_NON_PORTE",
+    },
+    { status: 503, headers: { "Cache-Control": "no-store, private" } },
+  );
 }
 
 /**

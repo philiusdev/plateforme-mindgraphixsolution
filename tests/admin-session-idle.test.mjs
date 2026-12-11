@@ -126,28 +126,26 @@ test("la garde et l'ecran interrogent la meme autorite", async () => {
   assert.doesNotMatch(page, /@supabase\/|createClient|getAdminClient/);
 });
 
-test("les gardes des demandes partagent les contrôles d'activité et de verrouillage", async () => {
+test("l'ancienne garde des demandes ne lit plus ni session locale ni verrouillage direct", async () => {
+  // Le metier des demandes vit dans mgs-vps : la console relaie les routes
+  // agence avec requirePlatformPermission, qui applique activite et limite
+  // au point d'appel unique. L'ancienne lecture de session, du registre et
+  // des appartenances dans agency-requests est retiree.
   const gardePlateforme = await lire("../lib/platform-admin-auth.ts");
   const gardeAgence = await lire("../lib/agency-requests.ts");
-  const session = gardeAgence.indexOf("session = await lireSession(request)");
-  const activite = gardeAgence.indexOf("verifierActiviteAdmin(request, session.email)");
-  const role = gardeAgence.indexOf("roleAdministrationPlateforme(session.supabase, session.email)");
-  const verrouillagePlateforme = gardeAgence.indexOf("verifierVerrouillageAdmin(session.email)");
-  const memberships = gardeAgence.indexOf('.from("tenant_memberships")');
-  const verrouillageTenant = gardeAgence.lastIndexOf("verifierVerrouillageAdmin(session.email)");
+  const routeDemandes = await lire("../app/api/admin/agency/requests/route.ts");
 
   assert.match(gardePlateforme, /export async function verifierActiviteAdmin/);
   assert.match(gardePlateforme, /export async function verifierVerrouillageAdmin/);
   assert.match(gardePlateforme, /activiteRecente\(preuveActivite, emailConnecte\)/);
-  assert.match(gardePlateforme, /\.from\("admin_security_attempts"\)/);
-  assert.ok(
-    session >= 0 &&
-      session < activite &&
-      activite < role &&
-      role < verrouillagePlateforme &&
-      verrouillagePlateforme < memberships &&
-      memberships < verrouillageTenant,
-  );
+  assert.match(gardePlateforme, /VERROUILLAGE_ADMIN_NON_PORTE/);
+  assert.doesNotMatch(gardePlateforme, /\.from\("admin_security_attempts"\)|@supabase\/|getAdminClient|creerClientServeur/);
+
+  assert.match(gardeAgence, /AGENCE_METIER_NON_PORTE/);
+  assert.match(gardeAgence, /status:\s*503/);
+  assert.doesNotMatch(gardeAgence, /lireSession\(request\)|\.from\("tenant_memberships"\)|@supabase\/|getAdminClient|creerClientServeur/);
+  assert.match(routeDemandes, /requirePlatformPermission\(request, "agency\.view"\)/);
+  assert.match(routeDemandes, /requirePlatformPermission\(request, "agency\.manage"\)/);
 });
 
 test("la connexion echange le jeton et la deconnexion revoque la session", async () => {
