@@ -1,0 +1,123 @@
+.contenu {
+  display: grid;
+  align-content: start;
+  gap: var(--espace-4);
+}
+
+.panneau {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  padding: var(--ui-space-4);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+}
+
+.panneau h3,
+.panneau h4,
+.panneau p {
+  margin: 0;
+}
+
+.sousTitre {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.panneau dl {
+  display: grid;
+  gap: var(--espace-2);
+  margin: 0;
+}
+
+.panneau dl > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+  gap: var(--espace-3);
+  padding-block: var(--espace-2);
+  border-bottom: 1px solid var(--carte-border);
+}
+
+.panneau dt {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.panneau dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.liste,
+.sites {
+  display: grid;
+  gap: var(--espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.espace,
+.ligneSuivi,
+.site {
+  display: grid;
+  gap: var(--espace-2);
+  padding: var(--espace-3);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+}
+
+.espaceEntete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.site small,
+.espace small,
+.ligneSuivi small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.ligneSuivi {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.ligneSuivi small {
+  grid-column: 1 / -1;
+}
+
+.action {
+  min-height: var(--cible-tactile);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--ui-radius);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.action:hover {
+  background: var(--carte);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .panneau dl > div {
+    grid-template-columns: 1fr;
+    gap: var(--espace-1);
+  }
+}

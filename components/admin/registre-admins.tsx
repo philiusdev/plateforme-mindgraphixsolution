@@ -29,6 +29,7 @@ import { compter, displayDate, libelleMembre, nombre, precisionMembre } from "./
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { TAILLES_PAGE, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { FicheClient } from "./fiche-client";
 import { BarreEspaces } from "./liste-espaces";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
@@ -96,6 +97,7 @@ export function PanneauAdmins({
   const [taillePageMembres, setTaillePageMembres] = useState(20);
   const [actualisationMembres, setActualisationMembres] = useState(0);
   const [nouveauClient, setNouveauClient] = useState({ nom: "", slug: "" });
+  const [ficheClient, setFicheClient] = useState<{ userId: string; libelle?: string } | null>(null);
   const [registre, setRegistre] = useState<{
     cle: string;
     page: number;
@@ -570,13 +572,24 @@ export function PanneauAdmins({
                           />
                         </div>
                       </div>
-                      <button
-                        className="text-button danger"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => demanderRetrait(espaceActif, membre)}>
-                        Retirer
-                      </button>
+                      <div className={styles.actionsMembre}>
+                        {membre.user_id ? (
+                          <button
+                            className="text-button"
+                            type="button"
+                            aria-label={`Voir la fiche de ${identite.principal}`}
+                            onClick={() => setFicheClient({ userId: membre.user_id, libelle: identite.principal })}>
+                            Voir la fiche
+                          </button>
+                        ) : null}
+                        <button
+                          className="text-button danger"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => demanderRetrait(espaceActif, membre)}>
+                          Retirer
+                        </button>
+                      </div>
                     </article>
                   );
                 })}
@@ -611,6 +624,7 @@ export function PanneauAdmins({
           </PanneauConsole>
         ) : null}
       </div>
+      <FicheClient client={ficheClient} onClose={() => setFicheClient(null)} />
     </section>
   );
 }
