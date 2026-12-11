@@ -1,25 +1,20 @@
-import { NextResponse } from "next/server";
-
-import { authenticateSite } from "@/lib/site-auth";
-
-const MESSAGE_PLATEFORME =
-  "Les sauvegardes globales sont réservées à la plateforme.";
+import { ARRET_SAUVEGARDES_V1 } from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
 
 /**
- * API de sauvegarde globale.
+ * Sauvegardes globales depuis une cle de site : retirees.
  *
- * La table `backups` ne porte aucune colonne de site et le job exporte toutes
- * les tables de la plateforme. Une cle de site ne peut donc ni declencher cette
- * operation ni lire son historique.
+ * Elles etaient deja refusees aux cles de site (403) ; la table `backups`
+ * et la file de jobs sont retirees. Les sauvegardes reelles sont produites
+ * sur le VPS (`infra/scripts/backup.sh`) : `410 Gone` explicite, aucune
+ * sauvegarde declenchee ni lue ici.
  */
-export async function POST(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  return NextResponse.json({ error: MESSAGE_PLATEFORME }, { status: 403 });
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  return arretConsole(ARRET_SAUVEGARDES_V1);
 }
 
-export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  return NextResponse.json({ error: MESSAGE_PLATEFORME }, { status: 403 });
+export async function POST() {
+  return arretConsole(ARRET_SAUVEGARDES_V1);
 }

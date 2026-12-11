@@ -1,9 +1,9 @@
-// Registre des webhooks configurés par site.
-// Gère l'enregistrement, la récupération et la suppression des configurations
-// de webhooks pour chaque site client. Persiste en Supabase pour survivre
-// aux redémarrages, avec un cache en mémoire pour les lectures fréquentes.
+// Registre des webhooks configures par site : retire avec la table
+// `webhooks_config`. Aucun equivalent n'existe sur mgs et les routes v1
+// repondent `410` (voir `lib/arrets-console-payload.ts`). Chaque fonction
+// conserve sa forme historique mais refuse explicitement, sans lire le
+// client recu en premier parametre.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { genererWebhookId } from "./signing";
 
 export { genererWebhookId };
@@ -23,199 +23,91 @@ export type WebhookConfig = {
   updated_at: string;
 };
 
-// Cache en mémoire (invalide via purgerCache).
-const cacheParSite = new Map<string, WebhookConfig[]>();
+const REGISTRE_RETIRE =
+  "WEBHOOKS_V1_RETIRES: le registre des webhooks de la console est arrêté, aucune configuration n'a été lue ni écrite.";
 
-/** Invalide le cache des webhooks d'un site. */
-function purgerCache(siteId: string): void {
-  cacheParSite.delete(siteId);
-}
-
-/** Enregistre une configuration de webhook en base Supabase. */
+/** Enregistre une configuration de webhook : refuse, registre retire. */
 export async function enregistrerWebhook(
-  supabase: SupabaseClient,
-  config: Omit<WebhookConfig, "id" | "created_at" | "updated_at" | "dernier_envoi" | "nombre_envois" | "nombre_echecs">,
+  _client: unknown,
+  _config: Omit<WebhookConfig, "id" | "created_at" | "updated_at" | "dernier_envoi" | "nombre_envois" | "nombre_echecs">,
 ): Promise<{ webhook: WebhookConfig | null; error: string | null }> {
-  const id = genererWebhookId();
-  const maintenant = new Date().toISOString();
-
-  const { data, error } = await supabase
-    .from("webhooks_config")
-    .insert({
-      id,
-      site_id: config.site_id,
-      url: config.url,
-      secret: config.secret,
-      evenements: config.evenements,
-      actif: config.actif ?? true,
-      dernier_envoi: null,
-      nombre_envois: 0,
-      nombre_echecs: 0,
-      created_at: maintenant,
-      updated_at: maintenant,
-    })
-    .select()
-    .single();
-
-  if (error || !data) {
-    return { webhook: null, error: error?.message ?? "Impossible d'enregistrer le webhook." };
-  }
-
-  purgerCache(config.site_id);
-  return { webhook: data as unknown as WebhookConfig, error: null };
+  void _client;
+  void _config;
+  return { webhook: null, error: REGISTRE_RETIRE };
 }
 
-/** Récupère toutes les configurations de webhooks pour un site. */
+/** Recupere toutes les configurations d'un site : refuse, registre retire. */
 export async function obtenirWebhooksParSite(
-  supabase: SupabaseClient,
-  siteId: string,
+  _client: unknown,
+  _siteId: string,
 ): Promise<{ webhooks: WebhookConfig[]; error: string | null }> {
-  const COLONNES_WEBHOOK = "id,site_id,url,secret,evenements,actif,dernier_envoi,nombre_envois,nombre_echecs,created_at,updated_at";
-  const cache = cacheParSite.get(siteId);
-  if (cache) return { webhooks: cache, error: null };
-
-  const { data, error } = await supabase
-    .from("webhooks_config")
-    .select(COLONNES_WEBHOOK)
-    .eq("site_id", siteId)
-    .order("created_at", { ascending: false });
-
-  if (error) return { webhooks: [], error: error.message };
-
-  const webhooks = (data ?? []) as unknown as WebhookConfig[];
-  cacheParSite.set(siteId, webhooks);
-  return { webhooks, error: null };
+  void _client;
+  void _siteId;
+  return { webhooks: [], error: REGISTRE_RETIRE };
 }
 
-/** Récupère une configuration de webhook par son ID. */
+/** Recupere une configuration par son ID : refuse, registre retire. */
 export async function obtenirWebhookParId(
-  supabase: SupabaseClient,
-  id: string,
+  _client: unknown,
+  _id: string,
 ): Promise<{ webhook: WebhookConfig | null; error: string | null }> {
-  const COLONNES_WEBHOOK = "id,site_id,url,secret,evenements,actif,dernier_envoi,nombre_envois,nombre_echecs,created_at,updated_at";
-  const { data, error } = await supabase
-    .from("webhooks_config")
-    .select(COLONNES_WEBHOOK)
-    .eq("id", id)
-    .maybeSingle();
-
-  if (error) return { webhook: null, error: error.message };
-  if (!data) return { webhook: null, error: "Webhook introuvable." };
-
-  const webhook = data as unknown as WebhookConfig;
-  purgerCache(webhook.site_id);
-  return { webhook, error: null };
+  void _client;
+  void _id;
+  return { webhook: null, error: REGISTRE_RETIRE };
 }
 
-/** Met à jour la configuration d'un webhook. */
+/** Met a jour une configuration : refuse, registre retire. */
 export async function mettreAJourWebhook(
-  supabase: SupabaseClient,
-  id: string,
-  misesAJour: Partial<Omit<WebhookConfig, "id" | "site_id" | "created_at">>,
+  _client: unknown,
+  _id: string,
+  _misesAJour: Partial<Omit<WebhookConfig, "id" | "site_id" | "created_at">>,
 ): Promise<{ webhook: WebhookConfig | null; error: string | null }> {
-  const { data: existant, error: errLecture } = await supabase
-    .from("webhooks_config")
-    .select("site_id")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (errLecture || !existant) {
-    return { webhook: null, error: errLecture?.message ?? "Webhook introuvable." };
-  }
-
-  const { data, error } = await supabase
-    .from("webhooks_config")
-    .update({
-      ...misesAJour,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id)
-    .select()
-    .single();
-
-  if (error || !data) {
-    return { webhook: null, error: error?.message ?? "Impossible de mettre à jour le webhook." };
-  }
-
-  purgerCache((existant as { site_id: string }).site_id);
-  return { webhook: data as unknown as WebhookConfig, error: null };
+  void _client;
+  void _id;
+  void _misesAJour;
+  return { webhook: null, error: REGISTRE_RETIRE };
 }
 
-/** Supprime une configuration de webhook. */
+/** Supprime une configuration : refuse, registre retire. */
 export async function supprimerWebhook(
-  supabase: SupabaseClient,
-  id: string,
+  _client: unknown,
+  _id: string,
 ): Promise<{ ok: boolean; error: string | null }> {
-  const { data: existant, error: errLecture } = await supabase
-    .from("webhooks_config")
-    .select("site_id")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (errLecture || !existant) {
-    return { ok: false, error: errLecture?.message ?? "Webhook introuvable." };
-  }
-
-  const { error } = await supabase.from("webhooks_config").delete().eq("id", id);
-  if (error) return { ok: false, error: error.message };
-
-  purgerCache((existant as { site_id: string }).site_id);
-  return { ok: true, error: null };
+  void _client;
+  void _id;
+  return { ok: false, error: REGISTRE_RETIRE };
 }
 
-/** Compte le nombre de webhooks actifs pour un site. */
+/** Compte les webhooks actifs d'un site : refuse, registre retire. */
 export async function compterWebhooksActifs(
-  supabase: SupabaseClient,
-  siteId: string,
+  _client: unknown,
+  _siteId: string,
 ): Promise<{ count: number; error: string | null }> {
-  const { count, error } = await supabase
-    .from("webhooks_config")
-    .select("id", { count: "exact", head: true })
-    .eq("site_id", siteId)
-    .eq("actif", true);
-
-  if (error) return { count: 0, error: error.message };
-  return { count: count ?? 0, error: null };
+  void _client;
+  void _siteId;
+  return { count: 0, error: REGISTRE_RETIRE };
 }
 
-/** Met à jour l'état après une livraison de webhook. */
+/** Note le resultat d'une livraison : refuse en levant, jamais en silence. */
 export async function enregistrerResultatLivraison(
-  supabase: SupabaseClient,
-  webhookId: string,
-  succes: boolean,
-  erreur?: string | null,
+  _client: unknown,
+  _webhookId: string,
+  _succes: boolean,
+  _erreur?: string | null,
 ): Promise<void> {
-  const maintenant = new Date().toISOString();
-
-  if (succes) {
-    await supabase
-      .from("webhooks_config")
-      .update({ dernier_envoi: maintenant, updated_at: maintenant })
-      .eq("id", webhookId);
-  } else {
-    await supabase.rpc("incrementer_echecs_webhook", {
-      webhook_id: webhookId,
-      dernier_envoi: maintenant,
-      last_error: erreur ?? null,
-    });
-  }
+  void _client;
+  void _webhookId;
+  void _succes;
+  void _erreur;
+  throw new Error(REGISTRE_RETIRE);
 }
 
-/** Nettoie les anciens enregistrements de webhooks inactifs. */
+/** Nettoie les anciens webhooks inactifs : refuse, registre retire. */
 export async function nettoyerAnciens(
-  supabase: SupabaseClient,
-  ageMaxMs = 365 * 24 * 60 * 60_000,
+  _client: unknown,
+  _ageMaxMs = 365 * 24 * 60 * 60_000,
 ): Promise<{ supprimes: number; error: string | null }> {
-  const dateLimite = new Date(Date.now() - ageMaxMs).toISOString();
-
-  const { count, error } = await supabase
-    .from("webhooks_config")
-    .delete()
-    .lt("created_at", dateLimite)
-    .select();
-
-  if (error) return { supprimes: 0, error: error.message };
-  cacheParSite.clear();
-  return { supprimes: count ?? 0, error: null };
+  void _client;
+  void _ageMaxMs;
+  return { supprimes: 0, error: REGISTRE_RETIRE };
 }
-

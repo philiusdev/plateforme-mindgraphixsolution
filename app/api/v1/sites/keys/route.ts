@@ -1,43 +1,15 @@
-import { NextResponse } from "next/server";
-
-import { requirePlatformAdmin } from "@/lib/platform-admin-auth";
-import { roleAutorisePermission } from "@/lib/permissions-administration";
-import { getAdminClient } from "@/lib/supabase-admin";
-import { listerClesApi } from "@/lib/api-keys";
-
-const SANS_CACHE = { "Cache-Control": "no-store, private" } as const;
+import { ARRET_CLES_API_V1 } from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
 
 /**
- * GET /api/v1/sites/keys
+ * Liste plate des cles API (console) : retiree.
  *
- * Liste plate des cles API (actives comme revoquees), tous espaces
- * confondus : la console s'en sert pour montrer l'etat des cles sans ouvrir
- * la base. Permission exigee : `billing.view` ou `sites.view`.
- *
- * Le hash de la cle n'est jamais renvoye ; le prefixe public suffit a
- * reconnaitre une cle.
+ * Aucune cle active n'est connue en base et mgs n'expose pas ce contrat :
+ * `410 Gone` explicite, aucune liste lue ici. La rotation des identifiants
+ * d'un site passe par `POST /api/admin/sites/credential` (relais mgs).
  */
-export async function GET(request: Request) {
-  const autorisation = await requirePlatformAdmin(request, "read_only");
-  if ("response" in autorisation) return autorisation.response;
-  if (
-    !roleAutorisePermission(autorisation.role, "billing.view") &&
-    !roleAutorisePermission(autorisation.role, "sites.view")
-  ) {
-    return NextResponse.json(
-      { error: "Droits insuffisants : cette liste exige le rôle « billing.view » ou « sites.view »." },
-      { status: 403, headers: SANS_CACHE },
-    );
-  }
+export const dynamic = "force-dynamic";
 
-  const supabase = getAdminClient();
-  const { cles, error } = await listerClesApi(supabase);
-  if (error) {
-    return NextResponse.json(
-      { error: "Impossible de lire les clés API." },
-      { status: 503, headers: SANS_CACHE },
-    );
-  }
-
-  return NextResponse.json({ cles }, { headers: SANS_CACHE });
+export async function GET() {
+  return arretConsole(ARRET_CLES_API_V1);
 }

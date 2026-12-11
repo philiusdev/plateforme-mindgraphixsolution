@@ -1,9 +1,9 @@
-// Import et restauration de données depuis une sauvegarde.
+// Import et restauration de donnees : refuses depuis la console.
 //
-// Restaure les tables exportées dans la base de données.
-// Utilise des upsert pour éviter les doublons et préserver l'intégrité.
+// Restaurer passe par le VPS (`infra/scripts/restore.sh`), jamais par un
+// upsert depuis la console. `restaurerDonnees` leve un refus explicite au
+// lieu de rapporter des tables restaurees qui ne le seraient pas.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ExportComplet, TableExport } from "./exporter";
 
 /** Résultat d'une importation. */
@@ -14,47 +14,19 @@ export type ResultatImport = {
 };
 
 /**
- * Restaure les données d'un export dans la base de données.
- *
- * Chaque table est restaurée avec un upsert (insert ou update si existe).
+ * Restaure les donnees d'un export : refuse, la restauration depuis la
+ * console est arretee. Le premier parametre est conserve pour les
+ * appelants historiques ; aucune table n'est ecrite ici.
  */
 export async function restaurerDonnees(
-  supabase: SupabaseClient,
-  exportData: ExportComplet,
+  _client: unknown,
+  _exportData: ExportComplet,
 ): Promise<ResultatImport> {
-  const erreurs: string[] = [];
-  let tablesRestaurees = 0;
-  let lignesRestaurees = 0;
-
-  for (const table of exportData.tables) {
-    try {
-      if (table.donnees.length === 0) {
-        tablesRestaurees += 1;
-        continue;
-      }
-
-      // Utilise upsert pour chaque ligne (primary key nécessaire)
-      const { error } = await supabase.from(table.nom).upsert(table.donnees, {
-        onConflict: "id",
-      });
-
-      if (error) {
-        erreurs.push(`${table.nom}: ${error.message}`);
-        continue;
-      }
-
-      tablesRestaurees += 1;
-      lignesRestaurees += table.donnees.length;
-    } catch (erreur) {
-      erreurs.push(`${table.nom}: ${erreur instanceof Error ? erreur.message : String(erreur)}`);
-    }
-  }
-
-  return {
-    tablesRestaurees,
-    lignesRestaurees,
-    erreurs,
-  };
+  void _client;
+  void _exportData;
+  throw new Error(
+    "SAUVEGARDES_V1_RETIREE: la restauration depuis la console est refusée ; utilisez infra/scripts/restore.sh sur le VPS.",
+  );
 }
 
 /**

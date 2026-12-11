@@ -12,50 +12,31 @@ const workflow = readFileSync(
   "utf8",
 );
 
-test("la route exige CRON_SECRET avant toute lecture", () => {
+test("la route exige CRON_SECRET avant tout arret explicite", () => {
   assert.match(route, /import \{ autoriserCron \} from "@\/lib\/cron-auth"/);
   assert.match(route, /if \(!autoriserCron\(request\)\)/);
   assert.match(route, /status: 401/);
-  // Le refus doit preceder toute lecture ou ecriture : le controle est la
-  // premiere instruction du GET.
   const auth = route.indexOf("if (!autoriserCron(request))");
-  const lecture = route.indexOf('.from("sites")');
+  const arret = route.indexOf("arretConsole(ARRET_SITE_SUSPENDUS)");
   assert.notEqual(auth, -1);
-  assert.notEqual(lecture, -1);
-  assert.ok(auth < lecture, "le controle CRON_SECRET doit preceder la premiere requete");
+  assert.notEqual(arret, -1);
+  assert.ok(auth < arret, "le controle CRON_SECRET doit preceder le refus 503");
 });
 
-test("la route ne touche jamais aux sites actifs", () => {
-  // Toutes les lectures de `sites` filtrent les archives, jamais l'inverse.
-  assert.match(route, /\.not\("archived_at", "is", null\)/);
-  assert.doesNotMatch(route, /\.is\("archived_at", null\)/);
-  assert.doesNotMatch(route, /\.eq\("archived_at",/);
-  // Aucun retour arriere sur les protections : la suspension reste.
+test("la surveillance est un 503 explicite sans aucune lecture de sites", () => {
+  assert.match(route, /arretConsole\(ARRET_SITE_SUSPENDUS\)/);
+  const payload = readFileSync(
+    new URL("../lib/arrets-console-payload.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(payload, /SURVEILLANCE_SITES_SUSPENDUS_INDISPONIBLE/);
+  assert.match(payload, /ARRET_SITE_SUSPENDUS[\s\S]*?statut: 503/);
+  // Aucune lecture, aucune sonde, aucune ecriture : le fichier ne contient
+  // plus que la garde cron et le corps d'arret documente.
+  assert.doesNotMatch(route, /supabase|getAdminClient|journaliserAction/);
+  assert.doesNotMatch(route, /\.from\(|\.rpc\(/);
+  assert.doesNotMatch(route, /sonderSiteHttp|archived_at/);
   assert.doesNotMatch(route, /archived_at:\s*null/);
-});
-
-test("la route sonde au plus 20 archives par appel et n'ecrit rien ailleurs que le journal", () => {
-  assert.match(route, /const TAILLE_LOT = 20/);
-  assert.match(route, /\.range\(decalage, decalage \+ TAILLE_LOT - 1\)/);
-  // La seule ecriture consentie est le journal ; aucune colonne de `sites`
-  // n'est mise a jour.
-  assert.doesNotMatch(route, /\.update\(/);
-  assert.doesNotMatch(route, /\.insert\(/);
-  assert.doesNotMatch(route, /\.delete\(/);
-});
-
-test("un site archive redevenu joignable pose une ligne de journal, sans re-suspension", () => {
-  assert.match(route, /import \{ journaliserAction \} from "@\/lib\/admin-journal"/);
-  const boucle = route.indexOf("for (const resultat of redevenusJoignables)");
-  const appel = route.indexOf("await journaliserAction(", boucle === -1 ? 0 : boucle);
-  assert.notEqual(boucle, -1);
-  assert.notEqual(appel, -1);
-  assert.ok(appel > boucle, "journaliserAction est appele dans la branche des redevenus");
-  assert.match(route, /action: "site_suspendus_alerte"/);
-  assert.match(route, /cible: "sites"/);
-  assert.match(route, /cron:surveillance-suspendus/);
-  // Aucun appel Vercel de re-suspension : la decision reste humaine.
-  assert.doesNotMatch(route, /poserSiteSuspended|supprimerSiteSuspended|vercel-suspension/);
 });
 
 test("le workflow planifie sur master n'expose aucun secret aux PR", () => {
