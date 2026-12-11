@@ -745,6 +745,19 @@
   padding-inline: 10px;
 }
 
+.actionsMembre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+}
+
+.actionsMembre > button {
+  min-height: 36px;
+  padding-inline: 10px;
+}
+
 .formulaireNomination {
   max-width: none;
   margin-top: 22px;
@@ -799,7 +812,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .carteMembre > button {
+  .carteMembre > button,
+  .actionsMembre {
     justify-self: start;
   }
 
