@@ -1,30 +1,21 @@
 import { NextResponse } from "next/server";
 
+import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 
 /**
- * Proposition de code par un fournisseur IA depuis l'editeur.
+ * Fournisseurs IA de l'assistant de code de l'editeur.
  *
- * Aucun equivalent dans `mgs-vps` a ce jour : la route ne lit plus la base
- * et ne parle plus aux fournisseurs IA. Elle garde ses refus d'habilitation
- * (`development.edit` + role `github.manage`, 400 si l'identifiant est
- * invalide) puis refuse explicitement en 501 `FONCTION_NON_PORTEE`, forme
- * `{ error, code }` que l'editeur affiche tel quel.
+ * Relais fin vers `mgs-vps` (`GET` et `POST /v1/admin/sites/:siteId/ai`) :
+ * la console garde ses refus d'habilitation (`development.edit` + role
+ * `github.manage`, 400 si l'identifiant est invalide) puis relaie la
+ * requete telle quelle. Corps et statuts du service (400 de validation,
+ * 502, 503) sont relayes tels quels a l'editeur.
  */
 export const maxDuration = 60;
 
 const SITE_ID_ECART = /^[0-9a-f-]{36}$/i;
-
-function reponseNonPortee(): NextResponse {
-  return NextResponse.json(
-    {
-      error: "Cette fonction n’est pas encore portée par le service d’administration.",
-      code: "FONCTION_NON_PORTEE",
-    },
-    { status: 501, headers: { "Cache-Control": "no-store, private" } },
-  );
-}
 
 async function autoriser(
   request: Request,
@@ -48,7 +39,10 @@ export async function GET(
 ) {
   const refus = await autoriser(request, context);
   if (refus) return refus;
-  return reponseNonPortee();
+  const { siteId } = await context.params;
+  return proxyAdmin(request, {
+    chemin: `/v1/admin/sites/${encodeURIComponent(siteId)}/ai`,
+  });
 }
 
 export async function POST(
@@ -57,5 +51,8 @@ export async function POST(
 ) {
   const refus = await autoriser(request, context);
   if (refus) return refus;
-  return reponseNonPortee();
+  const { siteId } = await context.params;
+  return proxyAdmin(request, {
+    chemin: `/v1/admin/sites/${encodeURIComponent(siteId)}/ai`,
+  });
 }
