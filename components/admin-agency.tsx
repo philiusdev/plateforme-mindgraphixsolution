@@ -109,6 +109,8 @@ function AgencyOfferEditor({
   busy,
   isFirst,
   isLast,
+  peutGerer = true,
+  peutGererSuivi = true,
   onSave,
   onToggle,
   onMove,
@@ -120,12 +122,17 @@ function AgencyOfferEditor({
   busy: boolean;
   isFirst: boolean;
   isLast: boolean;
+  /** Faux = lecture seule : les offres exigent `agency.manage` (kind `offer` cote mgs). */
+  peutGerer?: boolean;
+  /** Faux = suivi en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
+  peutGererSuivi?: boolean;
   onSave: (id: string, values: AgencyOfferDraft) => Promise<boolean>;
   onToggle: (offer: AgencyOffer) => Promise<boolean>;
   onMove: (offer: AgencyOffer, offset: number) => Promise<boolean>;
   demanderSuppression: (offer: AgencyOffer) => void;
   demanderMasquage: (offer: AgencyOffer) => void;
 }) {
+  const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
   const [draft, setDraft] = useState<AgencyOfferDraft>({
     title: offer.title,
     description: offer.description,
@@ -173,7 +180,7 @@ function AgencyOfferEditor({
             : "Prestation payante · sur devis"}
       </small>
       <small>{offer.whatsapp_message ? `Message WhatsApp : ${offer.whatsapp_message}` : "Aucun message enregistré : le commerçant reçoit une phrase construite à partir du titre."}</small>
-      <SelecteurSuivi id={offer.id} libelle={`l’offre ${offer.title}`} />
+      <SelecteurSuivi id={offer.id} libelle={`l’offre ${offer.title}`} lectureSeule={!peutGererSuivi} />
       {open ? (
         <form
           className="stack"
@@ -239,7 +246,7 @@ function AgencyOfferEditor({
           />
           {!valid ? <p className="notice warning">Titre : 3 à 120 caractères. Description : 3 à 280 caractères. Message : 500 caractères maximum. Un tarif entier est requis pour un prix fixe ou un renouvellement.</p> : null}
           <div className="tenant-row">
-            <button disabled={busy || !valid || !changed} type="submit">Enregistrer</button>
+            <button disabled={busy || !peutGerer || !valid || !changed} title={titreLectureSeule} type="submit">Enregistrer</button>
             <Bouton
               variante="text"
               type="button"
@@ -260,12 +267,13 @@ function AgencyOfferEditor({
         </form>
       ) : null}
       <div className="actions">
-        <Bouton variante="text" type="button" disabled={busy || isFirst} onClick={() => void onMove(offer, -1)}>↑ Monter</Bouton>
-        <Bouton variante="text" type="button" disabled={busy || isLast} onClick={() => void onMove(offer, 1)}>↓ Descendre</Bouton>
+        <Bouton variante="text" type="button" disabled={busy || !peutGerer || isFirst} title={titreLectureSeule} onClick={() => void onMove(offer, -1)}>↑ Monter</Bouton>
+        <Bouton variante="text" type="button" disabled={busy || !peutGerer || isLast} title={titreLectureSeule} onClick={() => void onMove(offer, 1)}>↓ Descendre</Bouton>
         <Bouton
           variante="text"
           type="button"
-          disabled={busy}
+          disabled={busy || !peutGerer}
+          title={titreLectureSeule}
           onClick={() => {
             // Le meme tri que la suspension d'un espace : on demande pour le sens
             // qui retire, on ecrit pour le sens qui rend.
@@ -274,11 +282,12 @@ function AgencyOfferEditor({
           }}>
           {offer.active ? "Masquer" : "Afficher"}
         </Bouton>
-        <Bouton variante="text" type="button" disabled={busy} onClick={() => setOpen((current) => !current)}>{open ? "Fermer" : "Modifier"}</Bouton>
+        <Bouton variante="text" type="button" disabled={busy || !peutGerer} title={titreLectureSeule} onClick={() => setOpen((current) => !current)}>{open ? "Fermer" : "Modifier"}</Bouton>
         <Bouton
           variante="text" danger
           type="button"
-          disabled={busy}
+          disabled={busy || !peutGerer}
+          title={titreLectureSeule}
           onClick={() => demanderSuppression(offer)}>
           Supprimer
         </Bouton>
@@ -298,16 +307,23 @@ function AgencyOfferEditor({
 function ReglagesAgence({
   offres,
   busy,
+  peutGerer = true,
+  peutGererSuivi = true,
   onAction,
   onMessage,
   confirmer,
 }: {
   offres: AgencyOffer[];
   busy: boolean;
+  /** Faux = lecture seule : les offres exigent `agency.manage` (kind `offer` cote mgs). */
+  peutGerer?: boolean;
+  /** Faux = suivi en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
+  peutGererSuivi?: boolean;
   onAction: ActionAgence;
   onMessage: (texte: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
+  const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
   const [titre, setTitre] = useState("");
   const [description, setDescription] = useState("");
 
@@ -407,15 +423,20 @@ function ReglagesAgence({
 
   return (
     <>
+      {!peutGerer ? (
+        <p className="notice warning" role="note">
+          Lecture seule : les offres exigent le droit de gestion de l’agence.
+        </p>
+      ) : null}
       <PanneauConsole
         titre="Ajouter une offre"
         description="Apparaît dans « Nos autres services » sur tous les sites clients. Écrivez simplement, comme au commerçant.">
         <form className="stack" onSubmit={creerOffre}>
           <label htmlFor="offer-title">Titre de l’offre</label>
-          <input id="offer-title" required minLength={3} maxLength={120} value={titre} onChange={(event) => setTitre(event.target.value)} />
+          <input id="offer-title" required minLength={3} maxLength={120} disabled={!peutGerer} title={titreLectureSeule} value={titre} onChange={(event) => setTitre(event.target.value)} />
           <label htmlFor="offer-description">Description courte</label>
-          <textarea id="offer-description" required minLength={3} maxLength={280} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
-          <button className="ui-bouton" disabled={busy} type="submit">Ajouter l’offre</button>
+          <textarea id="offer-description" required minLength={3} maxLength={280} rows={3} disabled={!peutGerer} title={titreLectureSeule} value={description} onChange={(event) => setDescription(event.target.value)} />
+          <button className="ui-bouton" disabled={busy || !peutGerer} title={titreLectureSeule} type="submit">Ajouter l’offre</button>
         </form>
       </PanneauConsole>
 
@@ -431,6 +452,8 @@ function ReglagesAgence({
             offer={offer}
             position={index + 1}
             busy={busy}
+            peutGerer={peutGerer}
+            peutGererSuivi={peutGererSuivi}
             isFirst={index === 0}
             isLast={index === offres.length - 1}
             onSave={enregistrerOffre}
@@ -472,6 +495,8 @@ export function AdminAgencyPanel({
   onMessage,
   confirmer,
   peutGerer = true,
+  peutFacturer = true,
+  peutGererSuivi = true,
 }: {
   offres: AgencyOffer[] | null;
   busy: boolean;
@@ -480,8 +505,19 @@ export function AdminAgencyPanel({
   onAction: ActionAgence;
   onMessage: (texte: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
-  /** Faux = lecture seule pour la configuration (droit `agency.manage`). */
+  /**
+   * Faux = lecture seule pour les demandes, les devis (envoi/decision), la
+   * configuration et les offres : ces ecritures exigent `agency.manage`.
+   */
   peutGerer?: boolean;
+  /**
+   * Faux = pas de facturation : l'emission de la facture d'un contrat et son
+   * encaissement exigent `billing.manage`, pas `agency.manage`. Un role
+   * `accounting` garde donc ces deux gestes sans pouvoir gerer l'agence.
+   */
+  peutFacturer?: boolean;
+  /** Faux = suivi de dossier en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
+  peutGererSuivi?: boolean;
 }) {
   return (
     <div className="console-page">
@@ -496,9 +532,9 @@ export function AdminAgencyPanel({
           traite pas. Les sections s'empilent ensuite dans l'ordre de lecture,
           chacune sur toute la largeur : une colonne etroite au milieu d'un
           onglet large se lit comme un bloc reste en travers. */}
-      <AdminAgencyRequests />
+      <AdminAgencyRequests peutGerer={peutGerer} peutGererSuivi={peutGererSuivi} />
 
-      <AdminAgencyDevis />
+      <AdminAgencyDevis peutGerer={peutGerer} peutFacturer={peutFacturer} peutGererSuivi={peutGererSuivi} />
 
       <AdminAgencyConfig confirmer={confirmer} peutGerer={peutGerer} />
 
@@ -508,6 +544,8 @@ export function AdminAgencyPanel({
         <ReglagesAgence
           offres={offres}
           busy={busy}
+          peutGerer={peutGerer}
+          peutGererSuivi={peutGererSuivi}
           onAction={onAction}
           onMessage={onMessage}
           confirmer={confirmer}

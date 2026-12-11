@@ -50,7 +50,17 @@ function messageErreur(response: Response, body: unknown): string {
   return `Le serveur n’a pas pu traiter la demande (code ${response.status}).`;
 }
 
-export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: string; reference: string }) {
+export function MessagesDemandeAdmin({
+  demandeId,
+  reference,
+  peutGerer = true,
+}: {
+  demandeId: string;
+  reference: string;
+  /** Faux = lecture seule : l'envoi exige `agency.manage` (POST de la route messages), la lecture reste possible. */
+  peutGerer?: boolean;
+}) {
+  const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
   const idChamp = useId();
   const [ouvert, setOuvert] = useState(false);
   const [messages, setMessages] = useState<Message[] | null>(null);
@@ -185,6 +195,11 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
                   ))}
                 </ol>
               )}
+              {!peutGerer ? (
+                <p className="muted">
+                  Lecture seule : répondre au client exige le droit de gestion de l’agence. La conversation reste consultable.
+                </p>
+              ) : null}
               <form className={styles.messagesFormulaire} onSubmit={(event) => void envoyer(event)}>
                 <label htmlFor={idChamp}>Répondre au client</label>
                 <textarea
@@ -192,6 +207,8 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
                   rows={3}
                   maxLength={2000}
                   required
+                  disabled={!peutGerer}
+                  title={titreLectureSeule}
                   value={contenu}
                   onChange={(event) => setContenu(event.target.value)}
                   aria-invalid={erreur !== null}
@@ -199,7 +216,7 @@ export function MessagesDemandeAdmin({ demandeId, reference }: { demandeId: stri
                 />
                 <div className="actions">
                   <small>{contenu.length}/2000</small>
-                  <Bouton type="submit" disabled={envoi || contenu.trim() === ""}>
+                  <Bouton type="submit" disabled={envoi || !peutGerer || contenu.trim() === ""} title={titreLectureSeule}>
                     {envoi ? "Envoi…" : "Envoyer"}
                   </Bouton>
                 </div>

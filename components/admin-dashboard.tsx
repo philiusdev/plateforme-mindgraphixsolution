@@ -2519,6 +2519,8 @@ export function AdminDashboard() {
             onMessage={(texte) => ajouter("neutre", texte)}
             confirmer={demander}
             peutGerer={roleAutorisePermission(dashboard.admin_role, "agency.manage")}
+            peutFacturer={roleAutorisePermission(dashboard.admin_role, "billing.manage")}
+            peutGererSuivi={roleAutorisePermission(dashboard.admin_role, "dossier_tracking.manage")}
           />
         </PanneauOnglet>
       )}

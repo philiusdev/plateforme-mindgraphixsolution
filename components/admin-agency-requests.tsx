@@ -1082,8 +1082,17 @@ type Motifs = Record<string, string>;
  */
 const DEMANDES_VIDES: Demande[] = [];
 
-export function AdminAgencyRequests() {
+export function AdminAgencyRequests({
+  peutGerer = true,
+  peutGererSuivi = true,
+}: {
+  /** Faux = lecture seule : toute transition (et l'archivage) exige `agency.manage` (PATCH des routes demandes). */
+  peutGerer?: boolean;
+  /** Faux = suivi de dossier en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
+  peutGererSuivi?: boolean;
+} = {}) {
   const idFiltres = useId();
+  const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
 
   /**
    * Les filtres, et la page demandee.
@@ -1467,6 +1476,12 @@ export function AdminAgencyRequests() {
 
       <FileMessages messages={messages} onEffacer={retirer} />
 
+      {!peutGerer ? (
+        <p className="notice warning" role="note">
+          Lecture seule : les transitions des demandes et leur archivage exigent le droit de gestion de l’agence.
+        </p>
+      ) : null}
+
       {panne ? (
         <>
           <p className="notice warning" role="alert">
@@ -1773,7 +1788,7 @@ export function AdminAgencyRequests() {
                     <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
                   </span>
                 </div>
-                <SelecteurSuivi id={demande.id} libelle={`la demande ${demande.subject}`} />
+                <SelecteurSuivi id={demande.id} libelle={`la demande ${demande.subject}`} lectureSeule={!peutGererSuivi} />
 
                 <p>
                   {demande.requester_name}
@@ -1821,22 +1836,22 @@ export function AdminAgencyRequests() {
                   <div className="actions">
                     {close ? <span className="muted">Demande close : plus aucune transition possible.</span> : null}
                     {(demande.status === "nouvelle" || demande.status === "en_attente_client") && !demande.formation_initiale_incluse ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "chiffrer")}>
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "chiffrer")}>
                         {demande.quoted_price_cents === null ? "Chiffrer" : "Modifier le devis"}
                       </Bouton>
                     ) : null}
                     {demande.status === "en_attente_client" && demande.quoted_price_cents !== null ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "accepter")}>
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "accepter")}>
                         {LIBELLE_ACTION.accepter}
                       </Bouton>
                     ) : null}
                     {demande.status === "nouvelle" ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "mettre_en_cours")}>
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "mettre_en_cours")}>
                         {LIBELLE_ACTION.mettre_en_cours}
                       </Bouton>
                     ) : null}
                     {payante && !demande.is_paid && (ouverte || demande.status === "livree") ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "marquer_payee")}>
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "marquer_payee")}>
                         {LIBELLE_ACTION.marquer_payee}
                       </Bouton>
                     ) : null}
@@ -1847,16 +1862,16 @@ export function AdminAgencyRequests() {
                           type="button"
                           // Le blocage est annonce avant le clic, pas apres : un
                           // agent qui ne comprend pas la regle la contourne.
-                          disabled={autreActionEnCours || !livrable}
-                          title={livrable ? undefined : motif ?? undefined}
+                          disabled={autreActionEnCours || !peutGerer || !livrable}
+                          title={!peutGerer ? titreLectureSeule : livrable ? undefined : motif ?? undefined}
                           aria-describedby={livrable ? undefined : identifiantMotif}
                           onClick={() => ouvrirFormulaire(demande, "livrer")}>
                           {LIBELLE_ACTION.livrer}
                         </Bouton>
-                        <Bouton variante="text" danger type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "refuser")}>
+                        <Bouton variante="text" danger type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "refuser")}>
                           {LIBELLE_ACTION.refuser}
                         </Bouton>
-                        <Bouton variante="text" danger type="button" disabled={autreActionEnCours} onClick={() => ouvrirFormulaire(demande, "annuler")}>
+                        <Bouton variante="text" danger type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "annuler")}>
                           {LIBELLE_ACTION.annuler}
                         </Bouton>
                       </>
@@ -1876,7 +1891,8 @@ export function AdminAgencyRequests() {
                   <Bouton
                     variante="text"
                     type="button"
-                    disabled={enTraitement}
+                    disabled={enTraitement || !peutGerer}
+                    title={titreLectureSeule}
                     onClick={() => demanderChangementArchive(demande)}>
                     {demande.archived_at ? "Restaurer dans la file active" : "Archiver la demande"}
                   </Bouton>
@@ -1916,7 +1932,7 @@ export function AdminAgencyRequests() {
                   />
                 </Drawer>
 
-                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} />
+                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} />
               </div>
             );
           })}

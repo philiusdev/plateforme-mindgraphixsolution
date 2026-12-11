@@ -130,7 +130,22 @@ function jour(valeur: string | null): string {
   return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(date);
 }
 
-export function AdminAgencyDevis() {
+export function AdminAgencyDevis({
+  peutGerer = true,
+  peutFacturer = true,
+  peutGererSuivi = true,
+}: {
+  /** Faux = lecture seule pour l'envoi et la decision du devis : ces ecritures exigent `agency.manage`. */
+  peutGerer?: boolean;
+  /**
+   * Faux = pas de facturation : l'emission de la facture d'un contrat et son
+   * encaissement exigent `billing.manage`, pas `agency.manage` — un role
+   * `accounting` garde donc ces deux gestes.
+   */
+  peutFacturer?: boolean;
+  /** Faux = suivi de dossier en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
+  peutGererSuivi?: boolean;
+} = {}) {
   const [devis, setDevis] = useState<Devis[] | null>(null);
   const [page, setPage] = useState(1);
   const [taille, setTaille] = useState(TAILLE_DEFAUT);
@@ -235,7 +250,7 @@ export function AdminAgencyDevis() {
       rendu: (l) => (
         <>
           <Badge ton={TON[l.status]}>{LIBELLE[l.status]}</Badge>
-          <SelecteurSuivi id={l.id} libelle={`le devis ${l.number}`} />
+          <SelecteurSuivi id={l.id} libelle={`le devis ${l.number}`} lectureSeule={!peutGererSuivi} />
         </>
       ),
     },
@@ -314,6 +329,9 @@ export function AdminAgencyDevis() {
       {ouvert ? (
         <DevisDetail
           devisId={ouvert}
+          peutGerer={peutGerer}
+          peutFacturer={peutFacturer}
+          peutGererSuivi={peutGererSuivi}
           onRappele={async () => {
             if (!await charger()) throw new Error("La liste des devis n’a pas pu être actualisée.");
           }}
@@ -333,13 +351,24 @@ export function AdminAgencyDevis() {
  */
 function DevisDetail({
   devisId,
+  peutGerer = true,
+  peutFacturer = true,
+  peutGererSuivi = true,
   onRappele,
   onFermer,
 }: {
   devisId: string;
+  /** Faux = lecture seule pour l'envoi et la decision du devis (`agency.manage`). */
+  peutGerer?: boolean;
+  /** Faux = pas de facturation : emission et encaissement de la facture exigent `billing.manage`. */
+  peutFacturer?: boolean;
+  /** Faux = suivi de dossier en lecture seule (`dossier_tracking.manage`). */
+  peutGererSuivi?: boolean;
   onRappele: () => Promise<void>;
   onFermer: () => void;
 }) {
+  const titreLectureSeuleAgence = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
+  const titreLectureSeuleFacturation = peutFacturer ? undefined : "Lecture seule : le droit de facturation est requis.";
   const [detail, setDetail] = useState<Detail | null>(null);
   const [occupe, setOccupe] = useState<string | null>(null);
   const { messages, ajouter, retirer } = useFileMessages();
@@ -529,7 +558,7 @@ function DevisDetail({
               Contrat <strong>{contrat.number}</strong> signé par {contrat.signed_by_name} le{" "}
               {jour(contrat.signed_at)}.
             </p>
-            <SelecteurSuivi id={contrat.id} libelle={`le contrat ${contrat.number}`} />
+            <SelecteurSuivi id={contrat.id} libelle={`le contrat ${contrat.number}`} lectureSeule={!peutGererSuivi} />
           </SuiviDossiers>
         ) : null}
 
@@ -539,7 +568,7 @@ function DevisDetail({
               Facture <strong>{factureEmise.number}</strong> — {factureEmise.status === "payee" ? "payée" : "émise, non encaissée"}{" "}
               ({montant(factureEmise.total_cents, devis.currency)}).
             </p>
-            <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} />
+            <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} lectureSeule={!peutGererSuivi} />
           </SuiviDossiers>
         ) : null}
 
@@ -559,11 +588,23 @@ function DevisDetail({
           </p>
         ) : null}
 
+        {!peutGerer ? (
+          <p className="muted">
+            Lecture seule : l’envoi du devis et l’enregistrement de la décision du client exigent le droit de gestion de l’agence.
+          </p>
+        ) : null}
+        {!peutFacturer ? (
+          <p className="muted">
+            Lecture seule : l’émission de la facture et son encaissement exigent le droit de facturation.
+          </p>
+        ) : null}
+
         <div className={styles.actions}>
           {devis.status === "brouillon" ? (
             <Bouton
               type="button"
-              disabled={lignes.length === 0 || occupe !== null || lecturePerimee}
+              disabled={lignes.length === 0 || occupe !== null || lecturePerimee || !peutGerer}
+              title={titreLectureSeuleAgence}
               onClick={() => setConfirmer("envoyer")}
             >
               Envoyer au client
@@ -572,7 +613,7 @@ function DevisDetail({
 
           {devis.status === "envoye" ? (
             <>
-              <Bouton type="button" disabled={occupe !== null || lecturePerimee} onClick={() => setConfirmer("encaisser")} variante="text">
+              <Bouton type="button" disabled={occupe !== null || lecturePerimee || !peutGerer} title={titreLectureSeuleAgence} onClick={() => setConfirmer("encaisser")} variante="text">
                 {confirmer === "encaisser" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
               </Bouton>
             </>
@@ -582,7 +623,8 @@ function DevisDetail({
             <Bouton
               type="button"
               chargement={occupe === "facture"}
-              disabled={occupe !== null || lecturePerimee}
+              disabled={occupe !== null || lecturePerimee || !peutFacturer}
+              title={titreLectureSeuleFacturation}
               onClick={async () => {
                 await appeler(`/api/admin/agency/contrats/${contrat.id}/facture`, "POST", { jours_echeance: 15 }, "facture");
               }}
@@ -595,7 +637,8 @@ function DevisDetail({
             <Bouton
               type="button"
               chargement={occupe === "encaisser"}
-              disabled={occupe !== null || lecturePerimee}
+              disabled={occupe !== null || lecturePerimee || !peutFacturer}
+              title={titreLectureSeuleFacturation}
               onClick={() => setConfirmer("encaisser")}
             >
               {occupe === "encaisser" ? "Enregistrement…" : "Enregistrer l’encaissement"}
@@ -645,7 +688,7 @@ function DevisDetail({
             )}
             {fauteDecision ? <p className="muted">{fauteDecision}</p> : null}
             <div className={styles.actions}>
-              <Bouton type="button" disabled={occupe !== null} onClick={() => void enregistrerDecision()}>
+              <Bouton type="button" disabled={occupe !== null || !peutGerer} title={titreLectureSeuleAgence} onClick={() => void enregistrerDecision()}>
                 Enregistrer la décision
               </Bouton>
               <Bouton type="button" variante="text" onClick={() => setConfirmer(null)}>
