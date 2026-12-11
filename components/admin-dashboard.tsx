@@ -2338,6 +2338,7 @@ export function AdminDashboard() {
             onChangerArchive={changerArchiveSite}
             confirmer={demander}
             canViewSysteme={roleAutorisePermission(role, "security.view")}
+            canViewSauvegardes={roleAutorisePermission(role, "platform_admins.manage")}
           />
         </PanneauOnglet>
       )}

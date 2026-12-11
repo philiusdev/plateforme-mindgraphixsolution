@@ -67,7 +67,6 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   // Le panneau des propositions n'a pas de champ de recherche : la liste se lit
   // en entier, et « / » reste lie a la recherche globale.
   propositions: null,
-  plateforme: null,
   guide: null,
 };
 

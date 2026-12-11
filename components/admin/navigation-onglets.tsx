@@ -61,7 +61,6 @@ function IconeOnglet({ id }: { id: Tab }) {
       case "security":
         return <><circle cx="8" cy="15" r="4" /><path d="m10.8 12.2 8.2-8.2M17 4l3 3M15 6l3 3" /></>;
       case "registre":
-      case "plateforme":
         return <><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3z" /><path d="m9 12 2 2 4-4" /></>;
       default:
         return <circle cx="12" cy="12" r="8" />;

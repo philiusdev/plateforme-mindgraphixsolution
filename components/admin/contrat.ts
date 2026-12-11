@@ -290,7 +290,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 export type Tab =
   | "home" | "sites" | "clients" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
-  | "plateforme" | "development" | "guide" | "resume" | "propositions";
+  | "development" | "guide" | "resume" | "propositions";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -351,7 +351,6 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
   // Tout administrateur du registre peut remonter une proposition : sa garde
   // est celle de la console elle-meme, pas une permission de gestion.
   propositions: "dashboard.view",
-  plateforme: "platform_admins.manage",
 };
 
 /**
@@ -396,7 +395,6 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   propositions: [],
   security: [],
   client_activity: [],
-  plateforme: [],
   guide: [],
 };
 

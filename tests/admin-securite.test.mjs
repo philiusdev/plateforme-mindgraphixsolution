@@ -62,7 +62,7 @@ test("un compte manquant reste indisponible et les pages reflètent le total exa
 
 test("la console relaie le centre de securite sans lire Supabase", async () => {
   const route = await readFile(new URL("../app/api/admin/securite/route.ts", import.meta.url), "utf8");
-  assert.match(route, /requirePlatformAdmin\(request,\s*"read_only"\)/);
+  assert.match(route, /requirePlatformPermission\(request, "security\.view"\)/);
   assert.match(route, /proxyAdmin\(request, \{/);
   assert.match(route, /chemin: "\/v1\/admin\/securite"/);
   assert.match(route, /search: new URL\(request\.url\)\.search/);

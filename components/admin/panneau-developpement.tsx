@@ -261,6 +261,7 @@ export function PanneauDeveloppement({
   canManageSites,
   canProvisionSites,
   canViewSysteme = false,
+  canViewSauvegardes = false,
   onChangerArchive,
   confirmer,
 }: {
@@ -270,6 +271,8 @@ export function PanneauDeveloppement({
   canProvisionSites: boolean;
   /** La vue systeme exige `security.view` : le relais garde la meme porte. */
   canViewSysteme?: boolean;
+  /** Les sauvegardes exigent `platform_admins.manage` (proprietaire seul). */
+  canViewSauvegardes?: boolean;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
@@ -587,7 +590,7 @@ export function PanneauDeveloppement({
         }
       />
 
-      <BaseDeDonneesProduction />
+      <BaseDeDonneesProduction canViewSauvegardes={canViewSauvegardes} canViewSysteme={canViewSysteme} />
 
       <VueTaches />
       {canViewSysteme ? <VueSysteme /> : null}

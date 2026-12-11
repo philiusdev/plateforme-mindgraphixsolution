@@ -72,3 +72,18 @@ test("paiements du site : sans sites.manage, le panneau reste en lecture seule",
   const fiche = lire("../components/admin/fiche-site.tsx");
   assert.match(fiche, /peutGerer=\{permissions\?\.sites_manage === true\}/);
 });
+
+test("onglet plateforme fantome retire et carte base de donnees gatee par permission", () => {
+  const contrat = lire("../components/admin/contrat.ts");
+  assert.doesNotMatch(contrat, /\|\s*"plateforme"/);
+  assert.doesNotMatch(contrat, /plateforme:\s*"platform_admins\.manage"/);
+  assert.doesNotMatch(contrat, /^\s*plateforme:\s*\[\],/m);
+  const base = lire("../components/admin/base-de-donnees-production.tsx");
+  assert.match(base, /canViewSauvegardes/);
+  assert.match(base, /canViewSysteme/);
+  assert.match(base, /Réservé aux propriétaires de la plateforme\./);
+  const dev = lire("../components/admin/panneau-developpement.tsx");
+  assert.match(dev, /canViewSauvegardes=\{canViewSauvegardes\}/);
+  const dashboard = lire("../components/admin-dashboard.tsx");
+  assert.match(dashboard, /canViewSauvegardes=\{roleAutorisePermission\(role, "platform_admins\.manage"\)\}/);
+});

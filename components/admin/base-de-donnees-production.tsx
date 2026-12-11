@@ -76,7 +76,15 @@ function formaterTaille(tailleBytes: number | null | undefined): string {
   return `${formatee} ${unites[unite]}`;
 }
 
-export function BaseDeDonneesProduction() {
+export function BaseDeDonneesProduction({
+  canViewSauvegardes = false,
+  canViewSysteme = false,
+}: {
+  /** Sauvegardes : `platform_admins.manage` (proprietaire seul) cote serveur. */
+  canViewSauvegardes?: boolean;
+  /** Migrations via systeme : `security.view` cote relais et API. */
+  canViewSysteme?: boolean;
+} = {}) {
   const [sauvegardes, setSauvegardes] = useState<ReponseSauvegardes | null>(null);
   const [erreurSauvegardes, setErreurSauvegardes] = useState<string | null>(null);
   const [systeme, setSysteme] = useState<ReponseSysteme | null>(null);
@@ -86,8 +94,12 @@ export function BaseDeDonneesProduction() {
   const lire = useCallback(async () => {
     setChargement(true);
     const [sauvegardesResultat, systemeResultat] = await Promise.allSettled([
-      lireJson<ReponseSauvegardes>("/api/admin/sauvegardes", "Les sauvegardes sont indisponibles."),
-      lireJson<ReponseSysteme>("/api/admin/systeme", "Les migrations sont indisponibles."),
+      canViewSauvegardes
+        ? lireJson<ReponseSauvegardes>("/api/admin/sauvegardes", "Les sauvegardes sont indisponibles.")
+        : Promise.resolve(null),
+      canViewSysteme
+        ? lireJson<ReponseSysteme>("/api/admin/systeme", "Les migrations sont indisponibles.")
+        : Promise.resolve(null),
     ]);
     if (sauvegardesResultat.status === "fulfilled") {
       setSauvegardes({
@@ -121,7 +133,7 @@ export function BaseDeDonneesProduction() {
       );
     }
     setChargement(false);
-  }, []);
+  }, [canViewSauvegardes, canViewSysteme]);
 
   useEffect(() => {
     /** Le chargement demarre hors de la passe de rendu de l'effet (react-hooks/set-state-in-effect). */
@@ -155,7 +167,9 @@ export function BaseDeDonneesProduction() {
             Sauvegardes automatiques quotidiennes sur le VPS, avec empreinte SHA-256 quand elle est présente.
             Lecture seule : aucune sauvegarde ne se déclenche depuis la console.
           </p>
-          {chargement && !sauvegardes && !erreurSauvegardes ? (
+          {!canViewSauvegardes ? (
+            <p className="notice warning" role="note">Réservé aux propriétaires de la plateforme.</p>
+          ) : chargement && !sauvegardes && !erreurSauvegardes ? (
             <p className={styles.run}>Lecture des sauvegardes…</p>
           ) : erreurSauvegardes ? (
             <p className="notice error" role="alert">{erreurSauvegardes}</p>
@@ -196,7 +210,9 @@ export function BaseDeDonneesProduction() {
           <p className={styles.note}>
             Migrations appliquées automatiquement à chaque déploiement de la plateforme.
           </p>
-          {chargement && !systeme && !erreurSysteme ? (
+          {!canViewSysteme ? (
+            <p className="notice warning" role="note">Réservé aux rôles disposant du droit de consultation de sécurité.</p>
+          ) : chargement && !systeme && !erreurSysteme ? (
             <p className={styles.run}>Lecture des migrations…</p>
           ) : erreurSysteme ? (
             <p className="notice error" role="alert">{erreurSysteme}</p>
