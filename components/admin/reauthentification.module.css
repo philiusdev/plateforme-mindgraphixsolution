@@ -207,7 +207,7 @@
   font-size: 12px;
 }
 
-".ecranSecurite {
+.ecranSecurite {
   --terminal-orange: var(--primary);
   --terminal-ambre: var(--primary-vif);
   position: relative;

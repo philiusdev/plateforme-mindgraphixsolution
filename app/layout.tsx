@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Bodoni_Moda, Fraunces, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
@@ -8,36 +7,18 @@ import "@/components/ui/tokens.css";
 import "./cockpit-design.css";
 
 /*
-  DEUX FAMILLES, SELON L'OFFICE DU TEXTE.
+  POLICES SYSTEME UNIQUEMENT.
 
-  `Bodoni_Moda` porte l'affichage — titres, grandes valeurs — et `Fraunces`
-  le corps de l'interface : la console parle la nuit du Nil, avec du mordant
-  d'imprimeur, sans renoncer a la lecture dense. `Geist Mono` garde seul les
-  valeurs techniques. `next/font/google` embarque les fontes au build : la
-  CSP n'a pas a ouvrir le moindre host externe.
+  La refonte sobre du 11/12 a retire les familles chargees (Fraunces,
+  Bodoni Moda, Geist Mono) : plus aucun style ne consommait les variables
+  --police-*. La pile systeme est posee par les jetons --font-* de
+  globals.css, sans chargement web ni host externe sous CSP.
 */
-const fraunces = Fraunces({
-  subsets: ["latin", "latin-ext"],
-  variable: "--police-sans",
-  display: "swap",
-});
-
-const bodoniModa = Bodoni_Moda({
-  subsets: ["latin", "latin-ext"],
-  variable: "--police-affichage",
-  display: "swap",
-});
-
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--police-mono",
-  display: "swap",
-});
 
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0e1420",
+  themeColor: "#09090b",
   colorScheme: "light dark",
 };
 
@@ -64,10 +45,7 @@ export default async function Layout({ children }: Readonly<{ children: React.Re
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    <html
-      lang="fr"
-      className={`${fraunces.variable} ${bodoniModa.variable} ${geistMono.variable}`}
-      suppressHydrationWarning>
+    <html lang="fr" suppressHydrationWarning>
       <head>
         <script
           nonce={nonce}
