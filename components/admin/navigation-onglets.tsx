@@ -36,6 +36,8 @@ function IconeOnglet({ id }: { id: Tab }) {
         return <><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.3 1.4-2.1 1.5-2.1 3.5M12 17.5h.01" /></>;
       case "sites":
         return <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>;
+      case "clients":
+        return <><circle cx="12" cy="8" r="4" /><path d="M4 21v-1.5a8 8 0 0 1 16 0V21" /></>;
       case "development":
         return <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16" /></>;
       case "commerce":
