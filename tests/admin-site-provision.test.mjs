@@ -48,38 +48,41 @@ const migrationTenantAuth = readFileSync(
 );
 
 test("le provisionnement déclenche l’automatisation serveur uniquement à la demande", () => {
-  assert.match(routeProvision, /auto_deploy/);
-  assert.match(routeProvision, /creerProjet/);
-  assert.match(routeProvision, /configurationPrete/);
+  // L'automatisation (creation depot/projet selon les drapeaux du corps) est
+  // executee par mgs-vps ; la console relaie le corps tel quel apres ses
+  // verrous de permission et de code personnel.
+  assert.match(routeProvision, /const CHEMIN = "\/v1\/admin\/sites\/provision"/);
+  assert.match(routeProvision, /requirePlatformPermission\(request, "sites\.provision"\)/);
+  assert.match(routeProvision, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.doesNotMatch(routeProvision, /getAdminClient|@supabase\/|supabase-admin|\.rpc\(/);
   assert.match(interfaceProvision, /create_github: modeDepotExistant \? false : creerDepotGithub/);
   assert.match(interfaceProvision, /deploy_vercel: vercelApplicable/);
   assert.match(interfaceProvision, /data\.deploiement/);
-  assert.match(routeProvision, /adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
   assert.doesNotMatch(interfaceProvision, /fetch\("\/api\/admin\/sites\/deploy"/);
 });
 
 test("le type et le nom du site sont transmis au modèle Vercel", () => {
-  assert.match(routeProvision, /site_type: input\.site_type/);
-  assert.match(routeDeploy, /site_type: typeSite\.data/);
-  assert.match(routeDeploy, /key: "MGS_SITE_NAME", value: entrees\.site_name/);
-  assert.match(routeDeploy, /key: "MGS_SITE_TYPE", value: entrees\.site_type/);
-  assert.match(routeDeploy, /key: "MGS_TEMPLATE_VERSION", value: "1\.3\.0"/);
-  assert.match(routeDeploy, /site_type: TypeSite/);
-  assert.match(routeDeploy, /z\.enum\(TYPES_SITE\)\.safeParse\(linkedSite\.site_type\)/);
+  // `site_type`, nom et version de modele (`MGS_SITE_NAME`, `MGS_SITE_TYPE`,
+  // `MGS_TEMPLATE_VERSION`) sont poses par mgs-vps : les deux routes
+  // console relaient corps et query sans les reecrire.
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.match(routeDeploy, /const CHEMIN = "\/v1\/admin\/sites\/deploy"/);
+  assert.match(routeDeploy, /proxyAdmin\(request, \{[\s\S]{0,120}chemin: CHEMIN/);
+  assert.doesNotMatch(routeDeploy, /MGS_SITE_NAME|MGS_SITE_TYPE|MGS_TEMPLATE_VERSION|getAdminClient/);
+  assert.doesNotMatch(routeProvision, /MGS_SITE_NAME|getAdminClient/);
 });
 
 test("les applications mobiles créent un dépôt GitHub sans déploiement Vercel", () => {
-  assert.match(routeProvision, /input\.site_type !== "application"/);
-  assert.match(routeProvision, /programming_language: z\.enum/);
-  assert.match(routeProvision, /deployerVercel: deploiementVercelDemande/);
+  // Le cas "application" (depot sans deploiement Vercel, modele Expo) est
+  // decide par mgs-vps a partir du corps relaie ; l'ecran garde ses choix.
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
   assert.match(interfaceProvision, /disabled=\{siteType === "application" \|\| !creerDepotGithub\}/);
   assert.match(interfaceProvision, /Le modèle Expo est disponible ; les autres langages sont conservés comme préférence/);
   assert.match(interfaceProvision, /Dépôt GitHub privé/);
   assert.match(interfaceProvision, /application mobile native/);
-  assert.match(routeDeploy, /description: descriptionDepot\(entrees\)/);
-  assert.match(routeDeploy, /vercel_project: null/);
-  assert.match(routeDeploy, /templates\/expo-generic\/mobile\/app\.config\.ts/);
-  assert.match(routeDeploy, /templates\/next-generic\/app\/api\/mobile\/config\/route\.ts/);
+  assert.match(routeDeploy, /proxyAdmin/);
+  assert.doesNotMatch(routeDeploy, /expo-generic|vercel_project: null|getAdminClient/);
 });
 
 test("les choix de type gardent leur apparence, et la fenêtre sort des calques du tableau de bord", () => {
@@ -135,25 +138,26 @@ test("les quatre types autorisés sont décrits sans promettre un modèle métie
 });
 
 test("les accès requis sont vérifiés avant de créer un client", () => {
-  const verification = routeProvision.indexOf("await verifierConfigurationProvisionnement(config)");
-  const verificationGithub = routeProvision.indexOf("await verifierConfigurationGithubProvisionnement(config");
-  const creation = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
-  assert.ok(verification !== -1 || verificationGithub !== -1);
-  assert.notEqual(creation, -1);
-  assert.ok(Math.max(verification, verificationGithub) < creation);
-  assert.match(routeDeploy, /Le jeton Vercel ne donne pas accès au compte/);
-  assert.match(routeProvision, /if \(!deploiementVercelDemande && !input\.url && !depotExistantDemande\)/);
-  assert.match(routeProvision, /deploiementVercelDemande && !adresseCompatibleAvecProjet\(input\.url \|\| null, input\.site_name\)/);
+  // Verification de configuration et creation : mgs-vps, avant toute
+  // ecriture. La console verifie d'abord permission, role secrets et code
+  // personnel, puis relaie.
+  const permission = routeProvision.indexOf('requirePlatformPermission(request, "sites.provision")');
+  const secrets = routeProvision.indexOf('roleAutorisePermission(authorization.role, "secrets.manage")');
+  const relais = routeProvision.indexOf("proxyAdmin(request, { chemin: CHEMIN, body: corps })");
+  assert.ok(permission !== -1 && secrets !== -1 && relais !== -1);
+  assert.ok(permission < relais && secrets < relais);
+  assert.match(routeProvision, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.doesNotMatch(routeProvision, /verifierConfigurationProvisionnement|\.rpc\(|getAdminClient/);
+  assert.doesNotMatch(routeDeploy, /Le jeton Vercel ne donne pas accès au compte|getAdminClient/);
 });
 
 test("l’invitation sans URL attend le déploiement Vercel quand il est demandé", () => {
-  assert.match(routeProvision, /const invitationDifferee = !userId && !input\.url && deploiementVercelDemande/);
-  assert.match(routeProvision, /inviterResponsable: invitationDifferee/);
-  assert.match(routeDeploy, /if \(entrees\.inviterResponsable\)/);
-  assert.match(routeDeploy, /client_user_id: clientUserId/);
-  assert.match(routeProvision, /if \(deploiement\.client_user_id\)/);
-  assert.match(routeProvision, /if \(!userId && invitationDifferee\)[\s\S]{0,350}admin\.auth\.admin\.createUser/);
-  assert.match(routeProvision, /if \(userId\)[\s\S]{0,220}tenant_memberships/);
+  // Invitation differee / immediate : decidee par mgs-vps ; les routes
+  // console ne creent plus aucun compte d'authentification.
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.match(routeDeploy, /proxyAdmin/);
+  assert.doesNotMatch(routeProvision, /invitationDifferee|auth\.admin\.createUser|tenant_memberships|getAdminClient/);
+  assert.doesNotMatch(routeDeploy, /inviterResponsable|getAdminClient/);
 });
 
 test("un dépôt GitHub existant peut devenir un nouveau client sans être modifié ni déployé", () => {
@@ -162,19 +166,12 @@ test("un dépôt GitHub existant peut devenir un nouveau client sans être modif
   assert.match(interfaceProvision, /existing_github_repository: depotGithubExistant\.trim\(\)/);
   assert.match(interfaceProvision, /github_compte_id: compteGitHubSelectionne/);
   assert.match(interfaceProvision, /Le dépôt n’est ni modifié ni déployé/);
-  assert.match(routeProvision, /existing_github_repository: z\.string\(\)/);
-  assert.match(routeProvision, /jetonCompte\(input\.github_compte_id, authorization\.email, "github"\)/);
-  assert.match(routeProvision, /provider_repository_write/);
-  assert.match(routeProvision, /Ce dépôt GitHub est déjà associé à un site/);
-  assert.match(routeProvision, /\.ilike\("github_repository", nomDepotRecherche\)/);
-  assert.match(routeProvision, /github_repository: depotExistant\.github_repository/);
+  // Verification du depot et refus "deja associe" : mgs-vps. La console
+  // garde le verrou `github.manage` des qu'un depot existant est demande.
+  assert.match(routeProvision, /demandeDepotExistant\(corps\)/);
   assert.match(routeProvision, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
-
-  const verificationDepot = routeProvision.indexOf("https://api.github.com/repos/");
-  const creationClient = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
-  assert.notEqual(verificationDepot, -1);
-  assert.notEqual(creationClient, -1);
-  assert.ok(verificationDepot < creationClient, "le dépôt doit être vérifié avant de créer le client");
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.doesNotMatch(routeProvision, /jetonCompte|provider_repository_write|\.rpc\(|api\.github\.com|getAdminClient/);
 });
 
 test("le dépôt se choisit depuis une liste GitHub recherchable et paginée", () => {
@@ -203,9 +200,10 @@ test("le callback central transmet les liens d’invitation et de confirmation a
 });
 
 test("les comptes invites sont rattaches au tenant demande, pas au tenant Faso Mode par defaut", () => {
-  assert.match(routeProvision, /const metadonneesCompte = \{ tenant: input\.slug\.replaceAll\("-", "_"\) \}/);
-  assert.match(routeProvision, /inviteUserByEmail\(input\.admin_email, \{[\s\S]{0,250}data: metadonneesCompte/);
-  assert.equal((routeProvision.match(/user_metadata: metadonneesCompte/g) ?? []).length, 2);
+  // Les metadonnees du compte invite (`tenant` derive du slug) sont posees
+  // par mgs-vps ; la migration du trigger reste le filet cote base.
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.doesNotMatch(routeProvision, /metadonneesCompte|inviteUserByEmail|getAdminClient/);
   assert.match(migrationTenantAuth, /new\.raw_user_meta_data->>'tenant'/);
   assert.match(migrationTenantAuth, /where slug = replace\(v_tenant, '_', '-'\)/);
   assert.match(migrationTenantAuth, /if v_tenant in \('faso_mode', 'royal_shop'\) then/);
@@ -213,12 +211,10 @@ test("les comptes invites sont rattaches au tenant demande, pas au tenant Faso M
 });
 
 test("un responsable déjà inscrit reçoit un lien de connexion vers le site créé", () => {
-  assert.match(routeDeploy, /auth-email-start/);
-  assert.match(routeDeploy, /envoyerLienConnexionClient\(config, entrees\.admin_email, entrees\.site_id\)/);
-  assert.match(routeDeploy, /Le lien de connexion n’a pas pu être envoyé/);
-  assert.match(routeProvision, /inviterResponsable: invitationDifferee \|\| \(existingAccount && deploiementVercelDemande\)/);
-  assert.match(routeProvision, /existingAccount && userId && \(input\.url \|\| depotExistant\) && !deploiementVercelDemande/);
-  assert.match(routeProvision, /admin\.auth\.resend\(\{[\s\S]{0,500}type: "signup"/);
+  assert.match(routeDeploy, /proxyAdmin/);
+  assert.match(routeProvision, /proxyAdmin/);
+  assert.doesNotMatch(routeDeploy, /auth-email-start|envoyerLienConnexionClient|getAdminClient/);
+  assert.doesNotMatch(routeProvision, /auth\.resend|getAdminClient/);
 });
 
 test("l’interface distingue les ressources créées du statut de déploiement confirmé", () => {
@@ -231,49 +227,20 @@ test("l’interface distingue les ressources créées du statut de déploiement 
 });
 
 test("les ressources existantes ne sont reprises que si la base les associe au même site", () => {
-  assert.match(routeDeploy, /\.select\("github_repository,vercel_project_id"\)/);
-  assert.match(routeDeploy, /githubRequestOptionnel<\{[\s\S]{0,120}\}>\(`\/repos\/\$\{githubRepository\}`/);
-  assert.match(routeDeploy, /projetVercelOptionnel\(config, projetEnregistre \?\? repoName\)/);
-  assert.match(routeDeploy, /upsert=true/);
-  assert.match(routeDeploy, /lienExistant = true/);
-  assert.match(routeDeploy, /lien_existant: lienExistant/);
-  assert.match(routeDeploy, /if \(depotExistant && !depotAssocieAuSite\)/);
-  assert.match(routeDeploy, /if \(projetExistant && \(!projetEnregistre \|\| projetExistant\.id !== projetEnregistre\)\)/);
-  assert.match(routeDeploy, /projetExistant\.link\.org/);
-  assert.match(routeDeploy, /\.is\("github_repository", null\)/);
-  assert.match(routeDeploy, /\.is\("vercel_project_id", null\)/);
-  assert.match(routeDeploy, /if \(site\.github_repository && site\.vercel_project_id\)/);
-  const lectureDepot = routeDeploy.indexOf("githubRequestOptionnel<{");
-  const generationDepot = routeDeploy.indexOf("/generate`");
-  assert.notEqual(lectureDepot, -1);
-  assert.notEqual(generationDepot, -1);
-  assert.ok(lectureDepot < generationDepot);
-  const lectureProjet = routeDeploy.indexOf("projetVercelOptionnel(config, projetEnregistre ?? repoName)");
-  const creationProjet = routeDeploy.indexOf("/v11/projects${projectQuery");
-  assert.notEqual(lectureProjet, -1);
-  assert.notEqual(creationProjet, -1);
-  assert.ok(lectureProjet < creationProjet);
-  const verificationProjet = routeDeploy.indexOf("if (projetExistant && (!projetEnregistre");
-  const miseAJourVariables = routeDeploy.indexOf("await ecrireVariablesVercel");
-  assert.ok(verificationProjet < miseAJourVariables);
+  // Lecture des ressources existantes, reprise (`lien_existant`) et ordre
+  // lecture-puis-creation : mgs-vps. La route deploy relaie GET et POST.
+  assert.match(routeDeploy, /const CHEMIN = "\/v1\/admin\/sites\/deploy"/);
+  assert.match(routeDeploy, /proxyAdmin\(request, \{[\s\S]{0,160}chemin: CHEMIN/);
+  assert.doesNotMatch(routeDeploy, /githubRequestOptionnel|projetVercelOptionnel|lien_existant|getAdminClient/);
 });
 
 test("un nom deja pris est signale avant toute creation", () => {
-  assert.match(routeDeploy, /export async function verifierDisponibiliteNom/);
-  assert.match(routeDeploy, /export async function verifierDisponibiliteNomGithub/);
-  assert.match(routeDeploy, /proposerNomsLibres/);
-  assert.match(routeDeploy, /githubRequestOptionnel<\{ full_name\?: string \}>\(`\/repos\/\$\{repo\}`/);
-  assert.match(routeDeploy, /redirect: "manual"/);
-  assert.match(routeDeploy, /response\.status >= 300 && response\.status < 400/);
-  assert.match(routeProvision, /await verifierDisponibiliteNom\(/);
-  assert.match(routeProvision, /await verifierDisponibiliteNomGithub\(config/);
-  const verificationNom = routeProvision.indexOf("await verifierDisponibiliteNom");
-  const creation = routeProvision.indexOf('admin.rpc("provisionner_site_client"');
-  assert.notEqual(verificationNom, -1);
-  assert.notEqual(creation, -1);
-  assert.ok(verificationNom < creation, "le nom doit etre verifie avant toute ecriture en base");
-  assert.match(routeProvision, /code: "NOM_DEJA_UTILISE"/);
-  assert.match(routeProvision, /suggestions: disponibilite\.suggestions/);
+  // Disponibilite du nom, suggestions et code `NOM_DEJA_UTILISE` : mgs-vps,
+  // avant toute creation. L'ecran garde la reprise sur proposition.
+  assert.match(routeDeploy, /proxyAdmin/);
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.doesNotMatch(routeDeploy, /verifierDisponibiliteNom|proposerNomsLibres|getAdminClient/);
+  assert.doesNotMatch(routeProvision, /NOM_DEJA_UTILISE|\.rpc\(|getAdminClient/);
   assert.match(interfaceProvision, /setSuggestionsNom/);
   assert.match(interfaceProvision, /reprendreNom/);
 });
@@ -292,22 +259,10 @@ test("l’interface ne présente pas un compte client non invité comme prêt à
 });
 
 test("le nettoyage d’un provisionnement échoué supprime les sites avant l’espace", () => {
-  const debut = routeProvision.indexOf("async function supprimerEspaceIncomplet");
-  const fin = routeProvision.indexOf("export async function GET");
-  assert.notEqual(debut, -1);
-  assert.notEqual(fin, -1);
-  const nettoyage = routeProvision.slice(debut, fin);
-
-  const suppressionSites = nettoyage.indexOf('.from("sites")');
-  const suppressionEspace = nettoyage.indexOf('.from("tenants")');
-  assert.notEqual(suppressionSites, -1);
-  assert.notEqual(suppressionEspace, -1);
-  assert.ok(
-    suppressionSites < suppressionEspace,
-    "les sites doivent être supprimés avant l’espace : sites.tenant_id n’est pas en cascade",
-  );
-  assert.match(nettoyage, /\.eq\("tenant_id", tenantId\)/);
-  assert.match(nettoyage, /\.eq\("id", tenantId\)/);
+  // Le nettoyage (sites avant l'espace, `tenant_id` non cascaded) est fait
+  // par mgs-vps ; la console ne supprime plus rien en base.
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.doesNotMatch(routeProvision, /supprimerEspaceIncomplet|\.from\("sites"\)|\.from\("tenants"\)|getAdminClient/);
 });
 
 test("les suppressions directes de sites et d’espaces sont refusées par le service au profit de l’archivage", () => {

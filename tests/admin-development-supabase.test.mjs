@@ -16,18 +16,20 @@ const styles = readFileSync(
 );
 
 test("les integrations exposent le projet Supabase partage et les compteurs du site", () => {
-  assert.match(route, /const supabase = \{/);
-  assert.match(route, /shared: true/);
-  assert.match(route, /from\("tickets"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("site_id", site\.id\)/);
-  assert.match(route, /from\("agency_requests"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("site_id", site\.id\)/);
-  assert.match(route, /from\("leads"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("site_id", site\.id\)/);
-  assert.match(route, /from\("site_credentials"\).*\.is\("revoked_at", null\)/s);
-  assert.match(route, /supabase\.counts = \{/);
-  assert.match(route, /supabase,\n\s+limitations:/);
+  // Le bloc `supabase` (projet partage, compteurs tickets/demandes/prospects/
+  // cles actives) n'est plus calcule par la console : il doit venir de
+  // mgs-vps, qui sert la meme forme. En attendant, aucun compteur n'est
+  // invente ici et la route relaie la reponse de l'API.
+  assert.match(route, /proxyAdmin\(request, \{[\s\S]{0,120}chemin: "\/v1\/admin\/sites\/integrations"/);
+  assert.match(route, /requirePlatformPermission\(request, "development\.view"\)/);
+  assert.doesNotMatch(route, /getAdminClient|@supabase\/|supabase-admin|from\("tickets"\)|from\("site_credentials"\)/);
 });
 
 test("un site sans GitHub ni Vercel garde ses compteurs Supabase lisibles", () => {
-  assert.match(route, /indisponibles\.length === 2 && !supabase\.configured \? 503 : 200/);
+  // Le statut 503 historique (GitHub et Vercel absents, Supabase non
+  // configure) est decide par mgs-vps ; la console relaie le statut.
+  assert.match(route, /proxyAdmin/);
+  assert.doesNotMatch(route, /indisponibles\.length === 2/);
   assert.doesNotMatch(
     panel,
     /if \(!site\.deploiement\?\.github_repository && !site\.deploiement\?\.vercel_project_id\)/,

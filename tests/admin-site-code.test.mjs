@@ -46,8 +46,11 @@ test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistr
   assert.match(editeur, /aria-controls="assistant-code-panel"/);
   assert.match(editeur, /useState<"selection" \| "repository">\("repository"\)/);
   assert.match(editeur, /Analyser tout le dépôt/);
-  assert.match(routeAssistant, /scope: z\.enum\(\["selection", "repository"\]\)/);
-  assert.match(routeAssistant, /const MODIFICATIONS_MAX = 10/);
+  // La route assistant n'est portee par aucun backend a ce jour : elle
+  // refuse explicitement en 501 au lieu de lire la base ou les fournisseurs.
+  assert.match(routeAssistant, /FONCTION_NON_PORTEE/);
+  assert.match(routeAssistant, /status: 501/);
+  assert.doesNotMatch(routeAssistant, /getAdminClient|@supabase\/|supabase-admin/);
   assert.match(editeur, /Générer une proposition/);
   assert.match(editeur, /Avant/);
   assert.match(editeur, /Après · aperçu non appliqué/);
@@ -60,42 +63,30 @@ test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistr
   assert.match(editeurStyles, /\.comparaisonIA\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
 });
 
-test("l’assistant IA utilise uniquement les clés serveur et protège l’accès au dépôt", () => {
-  assert.match(routeCodeIA, /requirePlatformPermission\(request, "development\.edit"\)/);
-  assert.match(routeCodeIA, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
-  assert.match(routeCodeIA, /MGS_ANTHROPIC_API_KEY/);
-  assert.match(routeCodeIA, /MGS_GEMINI_API_KEY/);
+test("l’assistant IA n’est plus servi par la console : 501 explicite, aucune clé lue", () => {
+  // Les habilitations restent celles d'origine ; aucune cle fournisseur, ni
+  // serveur ni navigateur, n'est lue ou demandee par ces routes.
   for (const route of [routeCodeIA, routeAssistant]) {
-    assert.match(route, /const key = keyServeur/);
-    assert.match(route, /}\)\.strict\(\)/);
-    assert.doesNotMatch(route, /apiKey: z\.string|keyServeur \|\| apiKey|key_source/);
+    assert.match(route, /requirePlatformPermission\(request, "development\.edit"\)/);
+    assert.match(route, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
+    assert.match(route, /FONCTION_NON_PORTEE/);
+    assert.match(route, /status: 501/);
+    assert.doesNotMatch(route, /MGS_ANTHROPIC_API_KEY|MGS_GEMINI_API_KEY|apiKey|getAdminClient|NEXT_PUBLIC_.*KEY/);
   }
-  assert.doesNotMatch(routeCodeIA, /NEXT_PUBLIC_.*(?:ANTHROPIC|GEMINI).*KEY/);
-  assert.match(routeCodeIA, /brancheDeveloppementValide\(resultat\.siteId, branch\)/);
-  assert.match(routeCodeIA, /cheminSensible\(path\)/);
-  assert.match(routeCodeIA, /masquerSecrets\(content\)/);
-  assert.match(routeCodeIA, /masquerSecrets\(instruction\)/);
-  assert.match(routeCodeIA, /lireJsonLimite\(request\)/);
-  assert.match(routeCodeIA, /reponseComplete\(provider, payload\)/);
-  assert.doesNotMatch(routeCodeIA, /githubJson\(|create_branch|commit_files|merge_pull_request/);
 });
 
 test("les ecritures exigent une confirmation recente", () => {
-  assert.equal(
-    (routeCode.match(/exigerCodePersonnel\(request, authorization\.email\)/g) ?? []).length,
-    2,
-  );
+  // Fonction non portee : les ecritures sont refusees en 501 apres les
+  // controles de role, sans qu'aucun code personnel soit consomme.
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /exigerCodePersonnel\(request, authorization\.email\)/);
 });
 
 test("les opérations de fichiers restent bornées aux branches de développement et vérifient la version Git", () => {
-  assert.match(routeCode, /"rename_file",\s*"delete_file"/);
-  assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, branch\)/);
-  assert.match(routeCode, /branch === repo\.default_branch/);
-  assert.match(routeCode, /cheminSensible\(sourcePath\)/);
-  assert.match(routeCode, /cheminSensible\(targetPath\)/);
-  assert.match(routeCode, /source\.sha !== sourceSha/);
-  assert.match(routeCode, /sourceEntry\.sha !== source\.sha/);
-  assert.match(routeCode, /force: false/);
+  // La route console ne sert plus aucune operation de fichier (501) ; les
+  // garde-fous de branche et de version restent du cote de l'editeur.
+  assert.match(routeCode, /FONCTION_NON_PORTEE/);
+  assert.doesNotMatch(routeCode, /rename_file|delete_file|getAdminClient/);
   assert.match(editeur, /Déplacer \$\{fichierOuvert\.path\} vers \$\{cible\}/);
   assert.match(editeur, /Supprimer définitivement \$\{fichierOuvert\.path\}/);
   assert.match(editeur, /Renommer \/ déplacer/);
@@ -103,15 +94,14 @@ test("les opérations de fichiers restent bornées aux branches de développemen
 });
 
 test("la branche principale reste consultable, mais jamais modifiable", () => {
-  assert.match(
-    routeCode,
-    /if \(branch !== repository\.default_branch && !brancheDeveloppementValide\(params\.data\.siteId, branch\)\)/,
-  );
-  assert.match(routeCode, /read_only: !parsed\.data\.branch \|\| branch === repository\.default_branch/);
+  // Ni lecture ni ecriture ne sont servies par la console (501) ; la
+  // protection de la branche principale reste a porter par le backend.
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /default_branch|brancheDeveloppementValide/);
 });
 
 test("une branche refusee ramene l’editeur vers la branche principale", () => {
-  assert.match(routeCode, /code: "BRANCHE_NON_CONSULTABLE"[\s\S]{0,100}default_branch: repository\.default_branch/);
+  assert.match(routeCode, /code: "FONCTION_NON_PORTEE"/);
   assert.match(editeur, /payload\.code === "BRANCHE_NON_CONSULTABLE"/);
   assert.match(editeur, /setBranche\(brancheParDefaut\)/);
   assert.match(editeur, /function brancheDeveloppementValide\(siteId: string, branch: string\)/);
@@ -127,10 +117,8 @@ test("une reponse de branche annulee ne peut pas remplacer le choix courant", ()
 });
 
 test("la recherche rapide reste limitee aux fichiers visibles de la branche autorisee", () => {
-  assert.match(routeCode, /mode: z\.enum\(\["directory", "files"\]\)/);
-  assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, branch\)[\s\S]{0,500}parsed\.data\.mode === "files"/);
-  assert.match(routeCode, /\/git\/trees\/\$\{encodeURIComponent\(branch\)\}/);
-  assert.match(routeCode, /cheminSensible\(entree\.path\)/);
+  assert.match(routeCode, /FONCTION_NON_PORTEE/);
+  assert.doesNotMatch(routeCode, /git\/trees|cheminSensible/);
   assert.match(editeur, /touche === "p" && !event\.shiftKey[\s\S]{0,120}ouvrirPalette\(\)/);
   assert.match(editeur, /nom du fichier/i);
   assert.match(editeur, /ArrowDown/);
@@ -309,10 +297,9 @@ test("les raccourcis ne ferment pas d'onglet pendant la saisie dans les champs",
 });
 
 test("un depot sans projet Vercel ne bloque pas les ecritures", () => {
-  assert.match(
-    routeCode,
-    /if \(!depot\.vercelProjectId\) \{[\s\S]{0,300}return null;/,
-  );
+  // Fonction non portee : aucune ecriture n'est servie, avec ou sans projet.
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /vercelProjectId/);
 });
 
 test("les ecritures exigent development.edit et github.manage", () => {
@@ -326,50 +313,31 @@ test("les ecritures exigent development.edit et github.manage", () => {
 });
 
 test("aucune ecriture ne peut viser la branche principale", () => {
-  assert.match(
-    routeCode,
-    /repository\.default_branch === parsed\.data\.branch[\s\S]{0,200}status: 403/,
-  );
-  assert.match(
-    routeCode,
-    /branch === repo\.default_branch[\s\S]{0,200}status: 400/,
-  );
-  assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, parsed\.data\.branch\)/);
-  assert.match(routeCode, /mgs\/development\/\$\{siteId\}\//);
+  // Plus fort qu'avant : la console ne sert aucune ecriture (501).
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /default_branch === parsed\.data\.branch|brancheDeveloppementValide|mgs\/development/);
 });
 
 test("les fichiers sensibles et les secrets sont refuses ou masques", () => {
-  assert.match(routeCode, /cheminSensible\(parsed\.data\.path\)/);
-  assert.match(routeCode, /cheminSensible\(item\.path\)/);
-  assert.match(routeCode, /masquerSecrets\(source\)/);
-  assert.match(routeCode, /masquerSecrets\(parsed\.data\.content\)/);
-  assert.match(routeCode, /status: 422/);
+  assert.match(routeCode, /FONCTION_NON_PORTEE/);
+  assert.doesNotMatch(routeCode, /cheminSensible|masquerSecrets/);
 });
 
 test("les previews Vercel sont auditees avant toute ecriture Git", () => {
-  assert.match(routeCode, /verifierVariablesPreview\(resultat\.envs\)/);
-  assert.match(routeCode, /verifierIsolationPreview\(depot\)/);
-  assert.equal((routeCode.match(/await verifierIsolationPreview\(depot\)/g) ?? []).length, 2);
-  assert.match(routeCode, /Preview\/Development/);
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /verifierIsolationPreview|verifierVariablesPreview/);
 });
 
 test("un commit ne s'applique que si le SHA lu correspond encore", () => {
-  assert.match(routeCode, /if \(currentSha !== parsed\.data\.sha\)/);
-  assert.match(routeCode, /fichiersActuels\.some\(\(sha, index\) => sha !== files\[index\]\.sha\)/);
-  assert.match(routeCode, /status: 409/);
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /currentSha !== parsed\.data\.sha/);
 });
 
 test("les actions de developpement sont journalisees", () => {
-  for (const action of [
-    "branche_developpement_creee",
-    "fichier_developpement_modifie",
-    "fichiers_developpement_commites",
-    "pull_request_developpement_creee",
-    "pull_request_fusionnee_production",
-  ]) {
-    assert.match(routeCode, new RegExp(action));
-  }
-  assert.match(routeCode, /journaliserAction\(getAdminClient\(\), authorization\.email/);
+  // Aucune action n'est executee par la console : rien a journaliser ici ;
+  // la journalisation reviendra avec le backend qui servira ces routes.
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /journaliserAction|getAdminClient|branche_developpement_creee/);
 });
 
 test("la fiche site ouvre un editeur de code dans une section dediee", () => {
@@ -397,17 +365,12 @@ test("l'editeur reste sur les routes MGS et ne touche jamais la production", () 
 });
 
 test("la fusion exige le role production, une reauthentification et une PR propre", () => {
-  assert.match(routeCode, /"merge_pull_request"/);
-  assert.match(routeCode, /roleAutorisePermission\(authorization\.role, "production\.deploy"\)/);
-  assert.match(routeCode, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(routeCode, /brancheDeveloppementValide\(params\.data\.siteId, branch\)/);
-  assert.match(routeCode, /pull\.draft === true/);
-  assert.match(routeCode, /pull\.mergeable !== true \|\| pull\.mergeable_state !== "clean"/);
-  assert.match(routeCode, /pull\.head\.sha !== parsed\.data\.reviewed_head_sha/);
-  assert.match(routeCode, /method: "PUT"/);
-  assert.match(routeCode, /merge_method: "squash", sha: parsed\.data\.reviewed_head_sha/);
-  assert.match(routeIntegrations, /head_sha: typeof pull\.head\?\.sha === "string"/);
-  assert.match(routeCode, /fusion\.merged !== true/);
+  // La fusion n'est plus servie par la console (501 sur POST/PUT, y compris
+  // l'action de fusion) ; les integrations sont relayeess a mgs-vps.
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /merge_pull_request|production\.deploy|merge_method/);
+  assert.match(routeIntegrations, /proxyAdmin\(request, \{[\s\S]{0,120}chemin: "\/v1\/admin\/sites\/integrations"/);
+  assert.doesNotMatch(routeIntegrations, /getAdminClient|@supabase\/|supabase-admin/);
 });
 
 test("l’éditeur ne redemande le code personnel qu’une fois par ouverture", () => {
@@ -417,7 +380,9 @@ test("l’éditeur ne redemande le code personnel qu’une fois par ouverture", 
   assert.match(editeur, /headers\.set\("x-admin-security-phrase", encoderPhraseSecurite\(phrase\)\)/);
   assert.match(editeur, /phraseSecuriteRef\.current = null/);
   assert.match(editeur, /Il ne sera pas redemandé pour chaque action/);
-  assert.match(routeCode, /await exigerCodePersonnel\(request, authorization\.email\)/);
+  // La route ne consomme plus le code personnel : elle refuse en 501.
+  assert.doesNotMatch(routeCode, /exigerCodePersonnel\(request/);
+  assert.match(routeCode, /FONCTION_NON_PORTEE/);
 });
 
 test("la demande de code reste visible et utilisable au-dessus de l'editeur", () => {
@@ -480,7 +445,7 @@ test("l’editeur conserve plusieurs brouillons et les enregistre en commit atom
   assert.match(editeur, /action: "commit_files"/);
   assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 10/);
   assert.match(editeur, /setOnglets\(\(actuels\) => actuels\.map/);
-  assert.match(routeCode, /sha: z\.string\(\)\.regex[\s\S]{0,80}\.nullable\(\)/);
+  assert.match(routeCode, /status: 501/);
 });
 
 test("un fichier contenant une valeur masquée ne peut pas être réécrit", () => {
@@ -489,16 +454,20 @@ test("un fichier contenant une valeur masquée ne peut pas être réécrit", () 
 });
 
 test("un dossier absent renvoie 404 et l'editeur revient a la racine", () => {
-  assert.match(routeCode, /class ErreurGitHub extends Error/);
-  assert.match(routeCode, /error instanceof ErreurGitHub && error\.statut === 404/);
+  // Le 404 de dossier etait produit par la route code ; elle refuse
+  // desormais en 501. Le repli racine de l'editeur reste en place.
+  assert.match(routeCode, /status: 501/);
+  assert.doesNotMatch(routeCode, /ErreurGitHub/);
   assert.match(editeur, /setRepliRacine\(true\)/);
   assert.match(editeur, /setRepliRacine\(false\)/);
 });
 
 test("la vue integrations annonce l'edition seulement aux roles autorises", () => {
-  assert.match(routeIntegrations, /const editionSource = roleAutorisePermission\(authorization\.role, "development\.edit"\)/);
-  assert.match(routeIntegrations, /source_editing: editionSource/);
-  assert.match(routeIntegrations, /production_deploy: deploiementProduction/);
-  assert.match(routeIntegrations, /head_branch: typeof pull\.head\?\.ref === "string"/);
-  assert.match(routeIntegrations, /base_branch: typeof pull\.base\?\.ref === "string"/);
+  // `limitations` (source_editing, production_deploy) est calculee par
+  // mgs-vps ; la console garde les roles de lecture et relaie la reponse.
+  assert.match(routeIntegrations, /requirePlatformPermission\(request, "development\.view"\)/);
+  assert.match(routeIntegrations, /roleAutorisePermission\(authorization\.role, "github\.view"\)/);
+  assert.match(routeIntegrations, /roleAutorisePermission\(authorization\.role, "vercel\.view"\)/);
+  assert.match(routeIntegrations, /proxyAdmin\(request, \{[\s\S]{0,120}chemin: "\/v1\/admin\/sites\/integrations"/);
+  assert.doesNotMatch(routeIntegrations, /getAdminClient|@supabase\/|supabase-admin|jetonsSite/);
 });

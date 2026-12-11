@@ -1,33 +1,14 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-
-import { journaliserAction } from "@/lib/admin-journal";
-import { chargerSiteVercel, estErreurChargement } from "@/lib/hebergement-site";
-import {
-  ErreurVercel,
-  verifierDomaineProjet,
-} from "@/lib/vercel-operations";
+import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
-import { getAdminClient } from "@/lib/supabase-admin";
 
 /**
- * Relance la verification d'un domaine personnalise : Vercel re-controle les
- * enregistrements DNS ou le challenge TXT. Operation idempotente, lecture +
- * controle — ouverte a `vercel.view`.
+ * Relance la verification d'un domaine personnalise.
+ *
+ * Operation idempotente de lecture et de controle, ouverte a `vercel.view`
+ * comme avant : `mgs-vps` re-controle les enregistrements exiges par Vercel
+ * et rend `{ verified, verification }` a `operations-site.tsx`.
  */
-
 export const maxDuration = 60;
-
-const DOMAINE_ECART = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-
-const paramsSchema = z.object({
-  siteId: z.string().uuid(),
-  domaine: z.string().trim().toLowerCase().regex(DOMAINE_ECART, "Domaine invalide."),
-});
-
-function reponse(corps: unknown, status = 200): NextResponse {
-  return NextResponse.json(corps, { status, headers: { "Cache-Control": "no-store, private" } });
-}
 
 export async function POST(
   request: Request,
@@ -36,32 +17,8 @@ export async function POST(
   const authorization = await requirePlatformPermission(request, "vercel.view");
   if ("response" in authorization) return authorization.response;
 
-  const parsed = paramsSchema.safeParse(await params.catch(() => null));
-  if (!parsed.success) return reponse({ error: "Domaine invalide." }, 400);
-
-  const chargement = await chargerSiteVercel(parsed.data.siteId);
-  if (estErreurChargement(chargement)) return chargement.response;
-  const admin = getAdminClient();
-
-  const acces = { token: chargement.jetons.vercelToken as string, teamId: chargement.jetons.vercelTeamId };
-  try {
-    const resultat = await verifierDomaineProjet(chargement.site.vercelProjectId, acces, parsed.data.domaine);
-
-    await journaliserAction(admin, authorization.email, {
-      action: "domaine_projet_verifie",
-      cible: "sites",
-      cible_id: parsed.data.siteId,
-      avant: { domaine: parsed.data.domaine },
-      apres: { domaine: parsed.data.domaine, verifie: resultat.verified },
-      detail: { site_name: chargement.site.name, projet: chargement.site.vercelProjectId },
-    });
-
-    return reponse(resultat);
-  } catch (erreur) {
-    if (erreur instanceof ErreurVercel) {
-      return reponse({ error: erreur.message }, 502);
-    }
-    console.error("[mgs-domaines] Vérification du domaine impossible.", erreur);
-    return reponse({ error: "La vérification du domaine a échoué." }, 503);
-  }
+  const { siteId, domaine } = await params;
+  return proxyAdmin(request, {
+    chemin: `/v1/admin/sites/${encodeURIComponent(siteId)}/domaines/${encodeURIComponent(domaine)}/verification`,
+  });
 }

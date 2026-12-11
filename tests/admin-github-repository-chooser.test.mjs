@@ -12,24 +12,17 @@ test("le rattachement exige les permissions, le code personnel et un compte GitH
   assert.match(route, /requirePlatformPermission\(request, "development\.edit"\)/);
   assert.match(route, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
   assert.match(route, /exigerCodePersonnel\(request, authorization\.email\)/);
-  assert.match(route, /jetonCompte\(parsed\.data\.compte_id, authorization\.email, "github"\)/);
-  assert.match(route, /provider_repository_write/);
-  assert.match(route, /AbortSignal\.timeout/);
+  // Resolution du jeton du compte choisi et limite fournisseur : mgs-vps.
+  assert.doesNotMatch(route, /jetonCompte|provider_repository_write|getAdminClient|@supabase\/|supabase-admin/);
+  assert.match(route, /proxyAdmin\(request, \{[\s\S]{0,160}github-repository/);
 });
 
 test("le depot est valide avec le compte choisi puis rattache sans ecraser une modification concurrente", () => {
-  assert.match(route, /repository: repoSchema/);
-  assert.match(route, /depot\.full_name\.toLowerCase\(\) !== parsed\.data\.repository\.toLowerCase\(\)/);
-  assert.match(route, /confirm_switch/);
-  assert.match(route, /expected_repository/);
-  assert.match(route, /expected_compte_id/);
-  assert.match(route, /update\(\{ github_repository: depot\.full_name, compte_github_id: parsed\.data\.compte_id \}\)/);
-  assert.match(route, /update\.is\("github_repository", null\)/);
-  assert.match(route, /update\.eq\("github_repository", precedente\.github_repository\)/);
-  assert.match(route, /update\.is\("compte_github_id", null\)/);
-  assert.match(route, /update\.eq\("compte_github_id", precedente\.compte_github_id\)/);
-  assert.match(route, /if \(\s*!data \|\|/);
-  assert.match(route, /journaliserAction\(admin, authorization\.email/);
+  // Validation du depot (`full_name`), comparaison attendue
+  // (`expected_repository` / `expected_compte_id`, `confirm_switch`) et
+  // rattachement sans ecrasement : mgs-vps, qui journalise l'ecriture.
+  assert.match(route, /proxyAdmin/);
+  assert.doesNotMatch(route, /repoSchema|confirm_switch:|journaliserAction|\.from\("sites"\)\.update|update\.is\(|update\.eq\(/);
 });
 
 test("le choix masque les comptes desactives et n'affiche aucun depot avant inventaire", () => {

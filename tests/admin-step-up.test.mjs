@@ -185,7 +185,11 @@ test("les mutations critiques passent toutes par la garde du code personnel", as
   assert.doesNotMatch(rotation, /exigerReauthentification|journaliserAction|getAdminClient|@supabase/);
 
   const code = await lire("../app/api/admin/sites/[siteId]/code/route.ts");
-  assert.equal((code.match(/await exigerCodePersonnel\(request, authorization\.email\)/g) ?? []).length, 2);
+  // Editeur non porte par mgs-vps : la route refuse en 501 apres les
+  // controles de role, sans consommer le code personnel.
+  assert.equal((code.match(/await exigerCodePersonnel\(request, authorization\.email\)/g) ?? []).length, 0);
+  assert.match(code, /status: 501/);
+  assert.match(code, /FONCTION_NON_PORTEE/);
   const archivage = await lire("../app/api/admin/sites/archive/route.ts");
   assert.match(archivage, /await exigerReauthentification\(request, authorization\.email\)/);
 });

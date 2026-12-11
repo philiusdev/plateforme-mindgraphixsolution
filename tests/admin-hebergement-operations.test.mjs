@@ -40,8 +40,9 @@ test("le helper d’hébergement lie le site à ses propres jetons", () => {
 test("le redéploiement exige le droit Vercel, le code personnel et journalise", () => {
   assert.match(redeploy, /requirePlatformPermission\(request, "vercel\.deploy"\)/);
   assert.match(redeploy, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(redeploy, /journaliserAction/);
-  assert.match(redeploy, /site_redeploie_production/);
+  // Journalisation (`site_redeploie_production`) : mgs-vps.
+  assert.match(redeploy, /proxyAdmin\(request, \{[\s\S]{0,140}redeploy/);
+  assert.doesNotMatch(redeploy, /journaliserAction|site_redeploie_production|getAdminClient/);
   assert.match(vercelOps, /AbortSignal\.timeout/);
   // Redeploiement de la derniere production READY, jamais d’une tete de branche arbitraire.
   assert.match(vercelOps, /deploymentId/);
@@ -54,31 +55,36 @@ test("la liste des variables est ouverte à la lecture, l’écriture est double
   assert.match(env, /requirePlatformPermission\(request, "sites\.credentials\.manage"\)/);
   assert.match(env, /roleAutorisePermission\(authorization\.role, "secrets\.manage"\)/);
   assert.match(env, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(env, /journaliserAction/);
-  assert.match(env, /encrypted/);
-  assert.match(env, /CLE_ENV_ECART/);
-  // Les cibles de la variable sont restreintes aux trois environnements Vercel.
-  assert.match(env, /z\.enum\(CIBLES_ENV\)/);
+  // Cle, cibles (`CIBLES_ENV`) et chiffrement (`encrypted`) sont controles
+  // par mgs-vps et `lib/vercel-operations` ; journalisation cote API.
+  assert.match(env, /proxyAdmin/);
+  assert.match(vercelOps, /CIBLES_ENV/);
+  assert.doesNotMatch(env, /journaliserAction|encrypted|CLE_ENV_ECART|getAdminClient/);
 });
 
 test("la mise à jour et la suppression d’une variable reprennent le même double garde-fou", () => {
   assert.match(envVar, /requirePlatformPermission\(request, "sites\.credentials\.manage"\)/);
   assert.match(envVar, /secrets\.manage/);
   assert.match(envVar, /exigerReauthentification/);
-  assert.match(envVar, /variable_env_modifiee/);
-  assert.match(envVar, /variable_env_supprimee/);
+  assert.match(envVar, /export async function PATCH/);
+  assert.match(envVar, /export async function DELETE/);
+  assert.match(envVar, /proxyAdmin/);
+  assert.doesNotMatch(envVar, /variable_env_modifiee|variable_env_supprimee|journaliserAction|getAdminClient/);
 });
 
 test("les domaines se listent sans code personnel mais s’écrivent avec", () => {
   assert.match(domaines, /requirePlatformPermission\(request, "vercel\.view"\)/);
   assert.match(domaines, /requirePlatformPermission\(request, "sites\.manage"\)/);
   assert.match(domaines, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(domaines, /journaliserAction/);
   assert.match(domaine, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(domaine, /domaine_projet_retire/);
   assert.match(verificationDomaine, /vercel\.view/);
-  assert.match(verificationDomaine, /domaine_projet_verifie/);
+  // Journalisation (`domaine_projet_*`) et appel Vercel : mgs-vps.
   // Le DNS n’est jamais modifie par l’API : seul Vercel est appele.
+  assert.match(domaines, /proxyAdmin/);
+  assert.match(domaine, /proxyAdmin/);
+  assert.match(verificationDomaine, /proxyAdmin/);
+  assert.doesNotMatch(domaines, /journaliserAction|domaine_projet_ajoute|getAdminClient/);
+  assert.doesNotMatch(verificationDomaine, /domaine_projet_verifie|journaliserAction/);
   assert.doesNotMatch(domaines, /registrar|dns_update|update_dns/i);
   assert.doesNotMatch(domaine, /registrar|dns_update|update_dns/i);
 });
@@ -86,11 +92,10 @@ test("les domaines se listent sans code personnel mais s’écrivent avec", () =
 test("la branche par défaut ne peut pas être supprimée depuis la console", () => {
   assert.match(git, /requirePlatformPermission\(request, "github\.manage"\)/);
   assert.match(git, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(git, /default_branch/);
-  assert.match(git, /403/);
-  assert.match(git, /branche_developpement_supprimee/);
-  assert.match(git, /pull_request_fermee/);
-  assert.match(git, /AbortSignal\.timeout/);
+  // Refus de la branche par defaut (403) et journalisation
+  // (`branche_developpement_supprimee`, `pull_request_fermee`) : mgs-vps.
+  assert.match(git, /proxyAdmin\(request, \{[\s\S]{0,140}git/);
+  assert.doesNotMatch(git, /default_branch|branche_developpement_supprimee|pull_request_fermee|getAdminClient/);
 });
 
 test("les workflows de production ne partent que du dépôt maître, sous propriétaire", () => {
@@ -129,12 +134,10 @@ test("le workflow de sauvegarde est en lecture seule et à confirmation explicit
 test("rétablir la production exige le propriétaire, vérifie le projet et journalise", () => {
   assert.match(promote, /requirePlatformPermission\(request, "production\.deploy"\)/);
   assert.match(promote, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(promote, /deploiement\.projectId !== site\.vercelProjectId/);
-  assert.match(promote, /target !== "production"/);
-  assert.match(promote, /readyState !== "READY"/);
-  assert.match(promote, /production_retablie_sur_deploiement/);
-  // Le deploymentId doit etre un identifiant Vercel bien forme.
-  assert.match(promote, /\^dpl_\[A-Za-z0-9\]/);
+  // Appartenance au projet, cible production, etat READY, forme `dpl_…` et
+  // journalisation (`production_retablie_sur_deploiement`) : mgs-vps.
+  assert.match(promote, /proxyAdmin\(request, \{[\s\S]{0,200}promote/);
+  assert.doesNotMatch(promote, /projectId !== site\.vercelProjectId|production_retablie_sur_deploiement|journaliserAction|getAdminClient/);
   // L'operation ne declenche jamais de rebuild : elle repinte uniquement les alias.
   assert.match(vercelOps, /promote\/\{deploiement\}/);
 });
@@ -142,9 +145,10 @@ test("rétablir la production exige le propriétaire, vérifie le projet et jour
 test("annuler un déploiement en cours ne vise jamais un déploiement d’un autre projet", () => {
   assert.match(annulation, /requirePlatformPermission\(request, "vercel\.deploy"\)/);
   assert.match(annulation, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(annulation, /deploiement\.projectId !== site\.vercelProjectId/);
-  assert.match(annulation, /deploiement_annule/);
-  assert.match(annulation, /\^dpl_\[A-Za-z0-9\]/);
+  // Appartenance au projet, forme `dpl_…` et journalisation
+  // (`deploiement_annule`) : mgs-vps.
+  assert.match(annulation, /proxyAdmin\(request, \{[\s\S]{0,200}cancel/);
+  assert.doesNotMatch(annulation, /projectId !== site\.vercelProjectId|deploiement_annule|journaliserAction|getAdminClient/);
   assert.match(vercelOps, /deployments\/\{varId\}\/cancel/);
   assert.match(vercelOps, /method: "PATCH"/);
 });

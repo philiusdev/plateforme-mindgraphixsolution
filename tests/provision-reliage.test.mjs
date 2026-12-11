@@ -27,8 +27,10 @@ const interfaceProvision = readFileSync(
  */
 
 test("(a) le schéma zod du provision accepte relier_vercel_projet (nom de projet Vercel existant)", () => {
-  assert.match(routeProvision, /relier_vercel_projet:/);
-  assert.match(routeProvision, /relier_vercel_projet:\s*z\.string\(\)\.trim\(\)\.min\(1\)\.max\(100\)\.optional\(\)/);
+  // Le schema qui accepte `relier_vercel_projet` vit dans mgs-vps ; la
+  // route console relaie le corps du wizard tel quel apres ses verrous.
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.doesNotMatch(routeProvision, /relier_vercel_projet:\s*z\.string|getAdminClient/);
 });
 
 test("(b) le wizard contient la case « Relier » cochée par défaut si un projet est détecté", () => {
@@ -55,20 +57,11 @@ test("(d) le wizard pre-remplit l’adresse depuis le projet Vercel lie, sans ec
 });
 
 test("(c) la provision applique upsert=true aux variables d’env du projet existant", () => {
-  // La provision réutilise la fonction partagée du déploiement, elle ne la copie pas.
-  assert.match(routeProvision, /ecrireVariablesVercel\(liaisonVercel, liaisonVercel\.projetId/);
-  assert.doesNotMatch(routeProvision, /function ecrireVariablesVercel/);
-  assert.match(routeDeploy, /export async function ecrireVariablesVercel/);
-  assert.match(routeDeploy, /\/v10\/projects\/\$\{projetId\}\/env\?upsert=true/);
-  assert.match(routeDeploy, /upsert=true/);
-  // Le projet existant n'est ni recréé ni renommé : aucune création côté Vercel.
-  assert.doesNotMatch(routeProvision, /v11\/projects/);
-  // Le provision renvoie la liaison, pas une création.
-  assert.match(routeProvision, /via_projet_existant: true/);
-  // La vérification du projet (et de sa liaison au dépôt) se fait AVANT toute écriture.
-  const preflight = routeProvision.indexOf("for (const candidat of candidats)");
-  const ecriture = routeProvision.indexOf("ecrireVariablesVercel(liaisonVercel");
-  assert.notEqual(preflight, -1);
-  assert.notEqual(ecriture, -1);
-  assert.ok(preflight < ecriture);
+  // `upsert=true` sur les variables du projet existant, absence de creation
+  // Vercel (`v11/projects`) et reponse `via_projet_existant` : mgs-vps.
+  // Les routes console ne parlent plus a Vercel.
+  assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.match(routeDeploy, /proxyAdmin/);
+  assert.doesNotMatch(routeProvision, /ecrireVariablesVercel|via_projet_existant|v11\/projects|getAdminClient/);
+  assert.doesNotMatch(routeDeploy, /ecrireVariablesVercel|upsert=true|getAdminClient/);
 });

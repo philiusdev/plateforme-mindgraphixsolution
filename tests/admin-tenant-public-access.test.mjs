@@ -98,7 +98,10 @@ test("la mutation exige le contrôle renforcé et l’accès Vercel vérifié", 
 });
 
 test("un site archivé reste protégé pendant la suspension de son espace", () => {
-  assert.match(archiveRoute, /action === "restaurer" && tenantStatus !== "active"/);
+  // Le refus de restaurer tant que l'espace est suspendu (`restaurer` +
+  // statut du tenant) est applique par mgs-vps ; la console relaie.
+  assert.match(archiveRoute, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
+  assert.doesNotMatch(archiveRoute, /tenantStatus !== "active"|getAdminClient/);
   assert.match(suspension, /groupe\.sites\.some\(\(site\) => site\.archived_at !== null\)/);
   assert.match(interfaceEspaces, /confirmer\(reactiver\(espace, onStatut\)\)/);
   assert.match(interfaceEspaces, /Sécuriser les liens/);

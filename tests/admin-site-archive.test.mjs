@@ -43,13 +43,14 @@ test("archiver puis restaurer conserve une transition reversible et idempotente"
 });
 
 test("une base en echec conserve les blocages Vercel et enregistre la suspension partielle", () => {
-  // Contrat "suspension_partielle" : on ne defait jamais les blocages appliques
-  // sans demande explicite, l'operation reste reprenable, le journal garde la trace.
-  assert.match(routeArchive, /journaliserEtape\(admin, operation\.id, "base", "failed"/);
-  assert.match(routeArchive, /terminerOperation\(admin, operation\.id, "failed", \{ verification \}\)/);
-  assert.match(routeArchive, /Rien n’a été défait côté Vercel/);
-  assert.match(routeArchive, /site_archive_echec/);
-  assert.doesNotMatch(routeArchive, /retablirProtectionApresEchec\(projectId, token, pauseAvant\)/);
+  // Contrat "suspension_partielle" porte par mgs-vps : la console relaie
+  // l'inventaire (GET) et l'action (POST) sans base ni Vercel locaux.
+  assert.match(routeArchive, /proxyAdmin\(request, \{[\s\S]{0,120}chemin: CHEMIN/);
+  assert.match(routeArchive, /const CHEMIN = "\/v1\/admin\/sites\/archive"/);
+  assert.match(routeArchive, /requirePlatformPermission\(request, "sites\.view"\)/);
+  assert.match(routeArchive, /requirePlatformPermission\(request, "sites\.manage"\)/);
+  assert.match(routeArchive, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.doesNotMatch(routeArchive, /getAdminClient|@supabase\/|supabase-admin|journaliserEtape|terminerOperation/);
 });
 
 test("un site archive ne peut pas s'authentifier et un site restaure le peut", () => {
@@ -59,21 +60,15 @@ test("un site archive ne peut pas s'authentifier et un site restaure le peut", (
 });
 
 test("l'ecriture exige un site rattache au tenant joint et la permission sites.manage", () => {
+  // La politique d'espace reste partagee ; son application (site rattache au
+  // tenant, blocages Vercel, verification publique) est faite par mgs-vps.
   assert.equal(sitePossedeEspace("tenant-a", "tenant-a"), true);
   assert.equal(sitePossedeEspace("tenant-a", "tenant-b"), false);
   assert.equal(sitePossedeEspace(null, "tenant-a"), false);
   assert.match(routeArchive, /requirePlatformPermission\(request, "sites\.manage"\)/);
-  assert.match(routeArchive, /tenant:tenants!inner\(id,status\)/);
-  assert.match(routeArchive, /\.eq\("tenant_id", tenantId\)/);
-  assert.match(routeArchive, /journaliserAction/);
-  assert.match(routeArchive, /if \(site\.url && !projectId\)[\s\S]{0,250}status: 409/);
-  assert.match(routeArchive, /reglerPauseVercel\(projectId, token, true\)/);
-  assert.match(routeArchive, /reglerPauseVercel\(projectId, token, false\)/);
-  assert.match(routeArchive, /verifierUrlsPubliquesBloquees\(/);
-  assert.match(routeArchive, /prendreEmpreintes\(/);
-  assert.match(routeArchive, /verifierUrlPubliqueAccessible\(site\.url\)/);
-  assert.match(routeArchive, /archive_suspension_reason/);
-  assert.doesNotMatch(routeArchive, /\.delete\(/);
+  assert.match(routeArchive, /roleAutorisePermission\(authorization\.role, "vercel\.deploy"\)/);
+  assert.match(routeArchive, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
+  assert.doesNotMatch(routeArchive, /getAdminClient|@supabase\/|supabase-admin|\.delete\(|reglerPauseVercel/);
 });
 
 test("la suppression definitive est raccordee, archivee et confirmee par l'identifiant client", () => {
@@ -82,31 +77,14 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(routeAdmin, /chemin: "\/v1\/admin"/);
   assert.doesNotMatch(routeAdmin, /\.from\("sites"\)|\.from\("tenants"\)|\.delete\(/);
 
+  // La suppression (archive obligatoire, ordre GitHub puis Vercel, etapes)
+  // est executee par mgs-vps ; la console garde permission, proprietaire et
+  // confirmation par code personnel, puis relaie le corps tel quel.
   assert.match(routeSuppression, /requirePlatformPermission\(request, "sites\.manage"\)/);
   assert.match(routeSuppression, /authorization\.role !== "owner"/);
-  assert.match(routeSuppression, /archived_at === null/);
-  assert.match(routeSuppression, /sites\.some\(\(site\) => site\.archived_at === null\)/);
-  assert.match(routeSuppression, /method: "DELETE"/);
-  assert.match(routeSuppression, /response\.status !== 404 && response\.status !== 410/);
-  assert.match(routeSuppression, /error\.status === 401 \|\| error\.status === 403/);
-  assert.match(routeSuppression, /error\.status === 429/);
-  assert.match(routeSuppression, /Administration : écriture/);
-  assert.match(routeSuppression, /accès au projet et à l’équipe associée/);
-  assert.match(routeSuppression, /error instanceof ErreurSuppressionRessource[\s\S]{0,100}messageEchecSuppression\(error\)/);
-  assert.match(routeSuppression, /messageEchecSuppression\(error\)/);
-  assert.match(routeSuppression, /État partiel possible : vérifiez GitHub et Vercel avant de réessayer/);
-  assert.match(routeSuppression, /État partiel possible : les sites restent archivés, mais des ressources externes peuvent déjà avoir été supprimées/);
-  assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v7\/deployments`\)/);
-  assert.match(routeSuppression, /new URL\(`\$\{API_VERCEL\}\/v13\/deployments\//);
-  assert.match(routeSuppression, /supprimerDeploiementVercel/);
-  assert.match(routeSuppression, /deploiements = await lireDeploiementsVercel/);
-  assert.match(routeSuppression, /for \(const entree of deploiementsExistants\)[\s\S]*?supprimerDeploiementVercel/);
-  assert.match(routeSuppression, /\.in\("vercel_project_id", projetsUniques\)/);
-  assert.match(routeSuppression, /depotGitHubUtiliseAilleurs\(admin, depot, \{ tenantId: cible\.tenant_id \}\)/);
-  assert.match(routeSuppression, /\.ilike\("github_repository", depot\)/);
-  assert.match(routeSuppression, /site\.github_repository\.toLowerCase\(\) === depotNormalise/);
-  assert.match(routeSuppression, /supprimer_espace_client_definitivement/);
-  assert.doesNotMatch(routeSuppression, /\.delete\(/);
+  assert.match(routeSuppression, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(routeSuppression, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/sites\/suppression" \}\)/);
+  assert.doesNotMatch(routeSuppression, /getAdminClient|@supabase\/|supabase-admin|\.delete\(|supprimerDeploiementVercel|supprimer_espace_client_definitivement/);
   assert.match(panneauSites, /onSupprimerEspace/);
   assert.match(panneauSites, /Supprimer le client définitivement/);
   assert.match(panneauSites, /tous ses sites archivés et leurs données de plateforme/);
@@ -123,42 +101,25 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
 });
 
 test("les dépôts sont comparés sans casse et supprimés avant les ressources Vercel", () => {
-  const comparaisonSite = routeSuppression.indexOf(
-    "depotGitHubUtiliseAilleurs(admin, cible.github_repository, { siteId: cible.id })",
-  );
-  assert.notEqual(comparaisonSite, -1);
-  assert.match(routeSuppression, /\.ilike\("github_repository", depot\)/);
-
-  const suppressionDepotSite = routeSuppression.indexOf(
-    "await supprimerDepotGitHub(depot, identifiantsGitHub.token)",
-  );
-  const suppressionDeploiementSite = routeSuppression.indexOf(
-    "await supprimerDeploiementVercel(",
-    suppressionDepotSite,
-  );
-  assert.ok(suppressionDepotSite >= 0 && suppressionDepotSite < suppressionDeploiementSite);
-
-  const depotsClient = routeSuppression.indexOf("for (const entree of depotsExistants)");
-  const deploiementsClient = routeSuppression.indexOf("for (const entree of deploiementsExistants)", depotsClient);
-  assert.ok(depotsClient >= 0 && depotsClient < deploiementsClient);
+  // L'ordre (comparaison insensible a la casse, depots GitHub avant
+  // deploiements Vercel) est applique par mgs-vps : la console ne le rejoue
+  // plus et ne supprime rien directement.
+  assert.match(routeSuppression, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/sites\/suppression" \}\)/);
+  assert.doesNotMatch(routeSuppression, /supprimerDepotGitHub|supprimerDeploiementVercel|depotGitHubUtiliseAilleurs/);
 });
 
 test("un site archive peut être supprimé sans supprimer les autres projets du client", () => {
-  assert.match(routeSuppression, /portee: z\.enum\(\["site", "client"\]\)\.default\("client"\)/);
-  assert.match(routeSuppression, /if \(corps\.data\.portee === "site"\)/);
-  assert.match(routeSuppression, /cible\.archived_at === null/);
-  assert.match(routeSuppression, /corps\.data\.confirmation !== cible\.name/);
-  assert.match(routeSuppression, /\.neq\("id", cible\.id\)/);
-  assert.match(routeSuppression, /supprimer_site_archive_definitivement/);
+  // Portee site/client, archivage obligatoire et conservation eventuelle du
+  // projet Vercel sont arbitres par mgs-vps ; les choix de l'ecran
+  // (`conserver_projet_vercel`) partent dans le corps relaie.
+  assert.match(routeSuppression, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/sites\/suppression" \}\)/);
+  assert.doesNotMatch(routeSuppression, /getAdminClient|@supabase\/|supabase-admin|supprimer_site_archive_definitivement/);
   assert.match(migrationSuppressionSite, /auth\.role\(\).*service_role/);
   assert.match(migrationSuppressionSite, /and archived_at is not null/);
   assert.match(migrationSuppressionSite, /on function public\.supprimer_site_archive_definitivement\(uuid\)\s+to service_role/);
   assert.match(panneauSites, /Supprimer le site définitivement/);
   assert.match(panneauSites, /onSupprimerSite\(site, site\.name, lireOptionsSuppressionSite/);
   assert.match(ficheSite, /onSupprimerSite\(site, site\.name, lireOptionsSuppressionSite/);
-  assert.match(routeSuppression, /conserver_projet_vercel: z\.boolean\(\)\.optional\(\)\.default\(false\)/);
-  assert.match(routeSuppression, /cible\.vercel_project_id && !projetPartage && projetVercelASupprimer/);
-  assert.match(routeSuppression, /projet_vercel_conserve: conserverProjetVercel && Boolean\(cible\.vercel_project_id\)/);
   assert.match(dashboard, /conserver_projet_vercel: !options\.supprimer_projet_vercel/);
   assert.match(ficheSite, /Supprimer la fiche et le dépôt, conserver Vercel/);
   assert.match(ficheSite, /lireOptionsSuppressionSite\(options, true\)/);
@@ -166,23 +127,10 @@ test("un site archive peut être supprimé sans supprimer les autres projets du 
 });
 
 test("les dépôts GitHub sont supprimés avant Vercel et le refus nomme le dépôt", () => {
-  const debutSite = routeSuppression.indexOf('if (corps.data.portee === "site")');
-  const finSite = routeSuppression.indexOf("\n  if (cible.archived_at === null)", debutSite);
-  const fluxSite = routeSuppression.slice(debutSite, finSite);
-  assert.ok(
-    fluxSite.indexOf("await supprimerDepotGitHub") < fluxSite.indexOf("await supprimerDeploiementVercel"),
-  );
-
-  const debutClient = routeSuppression.indexOf("const depotsExistants:");
-  const finClient = routeSuppression.indexOf("const { error: erreurSuppression }", debutClient);
-  const fluxClient = routeSuppression.slice(debutClient, finClient);
-  assert.ok(
-    fluxClient.indexOf("for (const entree of depotsExistants)") <
-      fluxClient.indexOf("for (const entree of deploiementsExistants)"),
-  );
-
-  assert.match(routeSuppression, /error\.ressource/);
-  assert.match(routeSuppression, /Administration : écriture/);
+  // Ordre d'execution et message de refus nommant la ressource : mgs-vps.
+  // La console relaie le corps et rend tel quel `{ error, code }` de l'API.
+  assert.match(routeSuppression, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/sites\/suppression" \}\)/);
+  assert.doesNotMatch(routeSuppression, /supprimerDepotGitHub|supprimerDeploiementVercel|error\.ressource/);
 });
 
 test("les commandes de Sites ont des cibles tactiles adaptées sur mobile", () => {
@@ -252,16 +200,17 @@ test("réessayer Archives relit les sites et expose un diagnostic de rendu", () 
 });
 
 test("une restauration sans état de pause sauvegardé ne met pas le projet en pause", () => {
-  assert.match(
-    routeArchive,
-    /if \(site\.archive_vercel_pause_state_saved\) \{\s*try \{\s*await reglerPauseVercel\(projectId, token, true\)/,
-  );
+  // L'etat de pause sauvegarde est relu et rejoue par mgs-vps ; la console
+  // ne pilote plus Vercel directement.
+  assert.match(routeArchive, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
+  assert.doesNotMatch(routeArchive, /reglerPauseVercel|archive_vercel_pause_state_saved|getAdminClient/);
 });
 
 test("la vérification publique confirmée est conservée et affichée séparément de la protection", () => {
-  assert.match(routeArchive, /archive_public_access_verified: toutesBloquees/);
-  // Le service renvoie `public_access_verified` avec la fiche du site ; la
-  // console ne recalcule pas ce drapeau à partir de l'état local.
+  // mgs-vps calcule `public_access_verified` et le renvoie avec la fiche ;
+  // la console ne recalcule pas ce drapeau à partir de l'état local.
+  assert.doesNotMatch(routeArchive, /archive_public_access_verified/);
+  assert.match(routeArchive, /proxyAdmin/);
   assert.match(panneauSites, /public_access_verified|publicAccessVerified/);
   assert.match(affichage, /site\.public_access_verified\) return <Badge ton="orange">Suspendu · public bloqué vérifié/);
 });
