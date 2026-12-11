@@ -9,7 +9,8 @@
  * Les deux vues sont en lecture seule et vivent sur leurs propres relais :
  * `GET /api/admin/jobs` (`development.view`) pour les files et les taches
  * recentes, `GET /api/admin/systeme` (`security.view`) pour la charge, la
- * memoire et le disque. Le parent ne monte la vue systeme que pour un role
+ * memoire, le disque et le diagnostic des connexions fournisseurs.
+ * Le parent ne monte la vue systeme que pour un role
  * qui porte `security.view` ; le relais garde la meme permission. Un champ
  * absent se lit « Non renseigne » : aucune jauge n'est remplie sans mesure.
  */
@@ -20,14 +21,20 @@ import { Badge, Bouton, ChargementConsole, EtatVide } from "@/components/ui";
 
 import { displayDate } from "./affichage";
 import {
+  detailEquipeVercel,
+  detailOrganisationGithub,
+  erreurFournisseur,
+  etatFournisseur,
   formaterOctets,
   formaterUptime,
+  ligneCompteFournisseur,
   nombreOuNonRenseigne,
   nombreReelOuNonRenseigne,
   pourcentage,
   tonEtatTache,
   tronquerTexte,
   valeurTexte,
+  type FournisseursSysteme,
   type ReponseJobs,
   type ReponseSysteme,
 } from "./console-pro";
@@ -276,6 +283,75 @@ function Jauge({
   );
 }
 
+type FournisseurAffichable = {
+  acces?: boolean | null;
+  erreur?: string | null;
+  compte?: string | null;
+} | null | undefined;
+
+function LigneFournisseur({
+  nom,
+  fournisseur,
+  detail,
+}: {
+  nom: string;
+  fournisseur: FournisseurAffichable;
+  detail: string;
+}) {
+  const etat = etatFournisseur(fournisseur);
+  const compte = ligneCompteFournisseur(fournisseur?.compte);
+  const erreur = erreurFournisseur(fournisseur);
+  return (
+    <CarteConsole
+      titre={nom}
+      actions={<Badge ton={etat.ton}>{etat.libelle}</Badge>}>
+      {compte ? <p className={styles.fournisseurDetail}>{compte}</p> : null}
+      <p className={styles.fournisseurDetail}>{detail}</p>
+      {erreur ? <p className={styles.fournisseurErreur}>{erreur}</p> : null}
+    </CarteConsole>
+  );
+}
+
+/**
+ * Connexions fournisseurs (Vercel, GitHub) lues dans `/v1/admin/systeme`.
+ * Sans le champ `fournisseurs` (ancien backend), la section se degrade
+ * en « Fournisseurs : Non renseigne » ; elle ne remplace jamais l'erreur
+ * globale de chargement de la vue, qui prime en amont.
+ */
+function ConnexionsFournisseurs({
+  fournisseurs,
+}: {
+  fournisseurs?: FournisseursSysteme | null;
+}) {
+  if (!fournisseurs || typeof fournisseurs !== "object") {
+    return (
+      <div className={styles.fournisseurs}>
+        <h4 className={styles.fournisseursTitre}>Connexions fournisseurs</h4>
+        <p className="muted">Fournisseurs : Non renseigné</p>
+      </div>
+    );
+  }
+  const vercel = fournisseurs.vercel ?? null;
+  const github = fournisseurs.github ?? null;
+  return (
+    <div className={styles.fournisseurs}>
+      <h4 className={styles.fournisseursTitre}>Connexions fournisseurs</h4>
+      <GrilleCartes>
+        <LigneFournisseur
+          nom="Vercel"
+          fournisseur={vercel}
+          detail={detailEquipeVercel(vercel)}
+        />
+        <LigneFournisseur
+          nom="GitHub"
+          fournisseur={github}
+          detail={detailOrganisationGithub(github)}
+        />
+      </GrilleCartes>
+    </div>
+  );
+}
+
 export function VueSysteme() {
   const [donnees, setDonnees] = useState<ReponseSysteme | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -377,6 +453,7 @@ export function VueSysteme() {
       ) : null}
 
       {donnees ? (
+        <>
         <div className={styles.jauges}>
           <div className={styles.jaugeBloc}>
             <Jauge
@@ -440,6 +517,8 @@ export function VueSysteme() {
             </div>
           </dl>
         </div>
+        <ConnexionsFournisseurs fournisseurs={donnees.fournisseurs} />
+        </>
       ) : null}
     </PanneauConsole>
   );

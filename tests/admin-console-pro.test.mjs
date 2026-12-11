@@ -4,8 +4,13 @@ import test from "node:test";
 
 import {
   deriverEtatBarreSante,
+  detailEquipeVercel,
+  detailOrganisationGithub,
+  erreurFournisseur,
+  etatFournisseur,
   formaterOctets,
   formaterUptime,
+  ligneCompteFournisseur,
   nombreOuNonRenseigne,
   pourcentage,
   tonEtatTache,
@@ -192,6 +197,149 @@ test("systeme : jauges seulement avec mesure, uptime humain, coeurs optionnels d
   assert.match(vue, /formaterUptime\(donnees\.uptime_sec\)/);
   assert.match(vue, /typeof donnees\.coeurs === "number"/);
   assert.match(vue, /charge_moyenne/);
+});
+
+/* ========================================================================= *
+ * CONNEXIONS FOURNISSEURS (diagnostic de /v1/admin/systeme)
+ * ========================================================================= */
+
+test("fournisseurs : badge vert seulement si acces confirme, orange sinon", () => {
+  assert.deepEqual(etatFournisseur({ acces: true }), {
+    ton: "vert",
+    libelle: "Connecté",
+  });
+  for (const fournisseur of [
+    { acces: false },
+    { acces: null },
+    { acces: undefined },
+    {},
+    null,
+    undefined,
+  ]) {
+    assert.deepEqual(etatFournisseur(fournisseur), {
+      ton: "orange",
+      libelle: "À vérifier",
+    });
+  }
+});
+
+test("fournisseurs : le compte ne s'affiche que s'il est present", () => {
+  assert.equal(ligneCompteFournisseur("compte-mgs"), "Compte : compte-mgs");
+  assert.equal(ligneCompteFournisseur(null), null);
+  assert.equal(ligneCompteFournisseur(undefined), null);
+  assert.equal(ligneCompteFournisseur(""), null);
+  assert.equal(ligneCompteFournisseur("   "), null);
+});
+
+test("fournisseurs : equipe Vercel configuree, accessibilite seulement si booleen present", () => {
+  assert.equal(
+    detailEquipeVercel({ equipe_configuree: "equipe-1", equipe_accessible: true }),
+    "Équipe configurée : equipe-1 · accessible",
+  );
+  assert.equal(
+    detailEquipeVercel({ equipe_configuree: "equipe-1", equipe_accessible: false }),
+    "Équipe configurée : equipe-1 · non accessible",
+  );
+  // Sans booleen, aucune accessibilite inventee : le nom seul est dit.
+  assert.equal(
+    detailEquipeVercel({ equipe_configuree: "equipe-1", equipe_accessible: null }),
+    "Équipe configurée : equipe-1",
+  );
+  assert.equal(detailEquipeVercel({ equipe_configuree: "equipe-1" }), "Équipe configurée : equipe-1");
+  // Sans equipe configuree, jamais « accessible » pour une equipe inconnue.
+  assert.equal(
+    detailEquipeVercel({ equipe_configuree: null, equipe_accessible: true }),
+    "Équipe configurée : Non renseigné",
+  );
+  assert.equal(detailEquipeVercel({}), "Équipe configurée : Non renseigné");
+  assert.equal(detailEquipeVercel(null), "Équipe configurée : Non renseigné");
+  assert.equal(detailEquipeVercel(undefined), "Équipe configurée : Non renseigné");
+});
+
+test("fournisseurs : organisation GitHub configuree, coherence seulement si booleen present", () => {
+  assert.equal(
+    detailOrganisationGithub({
+      organisation_configuree: "org-1",
+      organisation_coherente: true,
+    }),
+    "Organisation : org-1 · cohérente",
+  );
+  assert.equal(
+    detailOrganisationGithub({
+      organisation_configuree: "org-1",
+      organisation_coherente: false,
+    }),
+    "Organisation : org-1 · différente du jeton",
+  );
+  assert.equal(
+    detailOrganisationGithub({
+      organisation_configuree: "org-1",
+      organisation_coherente: null,
+    }),
+    "Organisation : org-1",
+  );
+  assert.equal(
+    detailOrganisationGithub({
+      organisation_configuree: null,
+      organisation_coherente: true,
+    }),
+    "Organisation : Non renseigné",
+  );
+  assert.equal(detailOrganisationGithub({}), "Organisation : Non renseigné");
+  assert.equal(detailOrganisationGithub(null), "Organisation : Non renseigné");
+  assert.equal(detailOrganisationGithub(undefined), "Organisation : Non renseigné");
+});
+
+test("fournisseurs : l'erreur du backend est affichee telle quelle, seulement sans acces confirme", () => {
+  const message = "Jeton Vercel invalide ou expire : regenerez le jeton du compte connecte.";
+  assert.equal(erreurFournisseur({ acces: false, erreur: message }), message);
+  // Acces confirme : aucune erreur affichee, meme si le champ trainait.
+  assert.equal(erreurFournisseur({ acces: true, erreur: message }), null);
+  // Sans message serveur, rien n'est reformule ni invente.
+  assert.equal(erreurFournisseur({ acces: false, erreur: null }), null);
+  assert.equal(erreurFournisseur({ acces: false, erreur: "   " }), null);
+  assert.equal(erreurFournisseur({ acces: false }), null);
+  assert.equal(erreurFournisseur(null), null);
+  assert.equal(erreurFournisseur(undefined), null);
+});
+
+test("fournisseurs : la section Connexions fournisseurs vit dans VueSysteme, sans nouveau polling", () => {
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  const debut = vue.indexOf("export function VueSysteme()");
+  const blocSysteme = vue.slice(debut);
+  assert.match(blocSysteme, /<ConnexionsFournisseurs fournisseurs=\{donnees\.fournisseurs\} \/>/);
+  assert.match(blocSysteme, /fetch\("\/api\/admin\/systeme"/);
+  assert.doesNotMatch(blocSysteme, /setInterval/);
+  // L'erreur globale de chargement prime : comportement inchange en amont de la section.
+  assert.match(blocSysteme, /Les mesures système sont momentanément indisponibles\./);
+
+  assert.match(vue, /Connexions fournisseurs/);
+  assert.match(vue, /Fournisseurs : Non renseigné/);
+  assert.match(vue, /nom="Vercel"/);
+  assert.match(vue, /nom="GitHub"/);
+  assert.match(vue, /<GrilleCartes>/);
+  assert.match(vue, /<CarteConsole/);
+  assert.match(vue, /etatFournisseur\(fournisseur\)/);
+  assert.match(vue, /ligneCompteFournisseur\(fournisseur\?\.compte\)/);
+  assert.match(vue, /detailEquipeVercel\(vercel\)/);
+  assert.match(vue, /detailOrganisationGithub\(github\)/);
+  // L'erreur serveur est rendue telle quelle, jamais tronquee ni reformulee ici.
+  assert.match(vue, /erreurFournisseur\(fournisseur\)/);
+  assert.match(vue, /\{erreur\}/);
+  assert.doesNotMatch(vue, /tronquerTexte\(erreur/);
+});
+
+test("fournisseurs : le type de reponse systeme porte le contrat optionnel sans casser l'existant", () => {
+  const pro = lire("../components/admin/console-pro.ts");
+  assert.match(pro, /fournisseurs\?: FournisseursSysteme \| null;/);
+  assert.match(pro, /vercel\?: FournisseurVercelSysteme \| null;/);
+  assert.match(pro, /github\?: FournisseurGithubSysteme \| null;/);
+  assert.match(pro, /equipe_configuree\?: string \| null;/);
+  assert.match(pro, /equipe_accessible\?: boolean \| null;/);
+  assert.match(pro, /organisation_configuree\?: string \| null;/);
+  assert.match(pro, /organisation_coherente\?: boolean \| null;/);
+  assert.match(pro, /acces\?: boolean \| null;/);
+  assert.match(pro, /compte\?: string \| null;/);
 });
 
 /* ========================================================================= *

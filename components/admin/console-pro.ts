@@ -47,6 +47,34 @@ export type ReponseJobs = {
   avertissements?: string[];
 };
 
+/**
+ * Diagnostic d'un fournisseur rendu par `/v1/admin/systeme` : `acces`
+ * resume jeton absent ou invalide, equipe inaccessible ou organisation
+ * incoherente ; le detail corrigeable vit dans `erreur`, message serveur
+ * prete a afficher. Tous les champs sont optionnels et defensifs : un
+ * ancien backend peut ne renvoyer aucun d'eux.
+ */
+export type FournisseurVercelSysteme = {
+  acces?: boolean | null;
+  erreur?: string | null;
+  compte?: string | null;
+  equipe_configuree?: string | null;
+  equipe_accessible?: boolean | null;
+};
+
+export type FournisseurGithubSysteme = {
+  acces?: boolean | null;
+  erreur?: string | null;
+  compte?: string | null;
+  organisation_configuree?: string | null;
+  organisation_coherente?: boolean | null;
+};
+
+export type FournisseursSysteme = {
+  vercel?: FournisseurVercelSysteme | null;
+  github?: FournisseurGithubSysteme | null;
+};
+
 export type ReponseSysteme = {
   charge_moyenne: (number | null)[];
   memoire: {
@@ -62,6 +90,8 @@ export type ReponseSysteme = {
   } | null;
   uptime_sec: number | null;
   genere_le: string | null;
+  /** Diagnostic fournisseurs : absent chez un ancien backend. */
+  fournisseurs?: FournisseursSysteme | null;
   avertissements?: string[];
   /** Champ defensif : seulement si le backend le renvoie un jour. */
   coeurs?: number | null;
@@ -162,6 +192,96 @@ export function tonEtatTache(
   if (/(actif|running|en_cours|cours)/.test(valeur)) return "bleu";
   if (/(attente|pending|queued|retry|retard)/.test(valeur)) return "orange";
   return "neutre";
+}
+
+/** Texte present tel quel, ou `null` quand il manque : l'appelant decide de l'afficher. */
+export function valeurTexteOuNull(valeur: unknown): string | null {
+  return typeof valeur === "string" && valeur.trim() ? valeur : null;
+}
+
+/**
+ * Badge d'un fournisseur : vert seulement quand `acces` vaut exactement
+ * `true`. Tout le reste (faux, absent, objet manquant) se lit
+ * « A verifier » plutot que deviner une connexion.
+ */
+export function etatFournisseur(
+  fournisseur: { acces?: boolean | null } | null | undefined,
+): { ton: "vert" | "orange"; libelle: string } {
+  return fournisseur?.acces === true
+    ? { ton: "vert", libelle: "Connecté" }
+    : { ton: "orange", libelle: "À vérifier" };
+}
+
+/** Ligne « Compte : x », seulement quand le compte est present. */
+export function ligneCompteFournisseur(
+  compte: string | null | undefined,
+): string | null {
+  const valeur = valeurTexteOuNull(compte);
+  return valeur ? `Compte : ${valeur}` : null;
+}
+
+/**
+ * Equipe Vercel configuree et son accessibilite, en texte simple. Le
+ * suffixe d'accessibilite n'apparait que si le booleen est present ;
+ * sans equipe configuree, la ligne dit « Non renseigne » sans qualifier
+ * une equipe inconnue.
+ */
+export function detailEquipeVercel(
+  fournisseur: FournisseurVercelSysteme | null | undefined,
+): string {
+  const equipe = valeurTexteOuNull(
+    fournisseur && typeof fournisseur === "object"
+      ? fournisseur.equipe_configuree
+      : null,
+  );
+  if (!equipe) return "Équipe configurée : Non renseigné";
+  const base = `Équipe configurée : ${equipe}`;
+  if (fournisseur?.equipe_accessible === true) return `${base} · accessible`;
+  if (fournisseur?.equipe_accessible === false) return `${base} · non accessible`;
+  return base;
+}
+
+/**
+ * Organisation GitHub configuree et sa coherence avec le jeton. Meme
+ * regle que l'equipe Vercel : pas de suffixe sans booleen, pas de nom
+ * invente sans configuration.
+ */
+export function detailOrganisationGithub(
+  fournisseur: FournisseurGithubSysteme | null | undefined,
+): string {
+  const organisation = valeurTexteOuNull(
+    fournisseur && typeof fournisseur === "object"
+      ? fournisseur.organisation_configuree
+      : null,
+  );
+  if (!organisation) return "Organisation : Non renseigné";
+  const base = `Organisation : ${organisation}`;
+  if (fournisseur?.organisation_coherente === true) return `${base} · cohérente`;
+  if (fournisseur?.organisation_coherente === false) {
+    return `${base} · différente du jeton`;
+  }
+  return base;
+}
+
+/**
+ * Message d'erreur du backend, affiche tel quel quand l'acces n'est pas
+ * confirme. Un acces confirme ne montre aucune erreur, meme si le champ
+ * trainait dans la reponse ; sans message serveur, rien n'est invente.
+ */
+export function erreurFournisseur(
+  fournisseur:
+    | { acces?: boolean | null; erreur?: string | null }
+    | null
+    | undefined,
+): string | null {
+  if (
+    !fournisseur ||
+    typeof fournisseur !== "object" ||
+    fournisseur.acces === true
+  ) {
+    return null;
+  }
+  return valeurTexteOuNull(fournisseur.erreur);
 }
 
 export type EtatBarreSante = {
