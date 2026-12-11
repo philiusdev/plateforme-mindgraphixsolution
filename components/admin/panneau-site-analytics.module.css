@@ -1,18 +1,32 @@
+/* Panneau analytics : cartes de totaux uniformes, graphique et tableau denses.
+   Les donnees des barres restent celles du composant ; seul l'habillage change. */
+
 .panneau {
   display: grid;
-  gap: var(--ui-space-3);
-  padding-top: var(--espace-3);
-  border-top: 1px solid var(--carte-border);
+  gap: var(--espace-4);
+  min-width: 0;
+  padding-top: var(--espace-4);
+  border-top: 1px solid var(--line);
 }
 
-.panneau h4,
-.panneau p {
+.panneau h4 {
   margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.panneau p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .entete {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--espace-3);
@@ -20,69 +34,118 @@
 
 .fenetre {
   display: grid;
-  gap: var(--ui-space-1);
+  gap: 6px;
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
 }
 
 .fenetre select {
-  min-height: var(--cible-tactile);
-  padding: var(--espace-2) var(--espace-3);
-  border: 1px solid var(--line-fort);
+  min-height: 36px;
+  padding: 0 32px 0 11px;
+  border: 1px solid var(--line);
   border-radius: var(--ui-radius);
-  background: var(--carte);
+  background-color: var(--surface-2);
   color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.fenetre select:hover {
+  border-color: var(--line-fort);
+  background-color: var(--surface-3);
+}
+
+.fenetre select:focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 .action {
-  min-height: var(--cible-tactile);
-  padding: var(--espace-2) var(--espace-3);
-  border: 1px solid var(--line-fort);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
   border-radius: var(--ui-radius);
   background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.action:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
   color: var(--ink);
 }
 
+.action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Cartes de totaux : libelle discret en haut, grand chiffre tabulaire en bas. */
 .totaux {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--ui-space-2);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--espace-2);
   margin: 0;
 }
 
 .totaux > div {
   display: grid;
-  gap: var(--ui-space-1);
-  padding: var(--espace-2) var(--espace-3);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--espace-3);
   border: 1px solid var(--carte-border);
-  border-radius: var(--ui-radius);
+  border-radius: var(--carte-rayon);
   background: var(--carte);
 }
 
 .totaux dt {
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
 }
 
 .totaux dd {
   margin: 0;
   color: var(--ink);
-  font-size: var(--ui-text-emphasis);
+  font-size: var(--ui-text-section-heading);
   font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
+/* Conteneur du graphique : surface de carte, place reservee aux dates. */
 .graphique {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  min-height: 132px;
-  padding: var(--espace-3);
+  min-height: 140px;
+  padding: var(--espace-3) var(--espace-3) 26px;
   border: 1px solid var(--carte-border);
-  border-radius: var(--ui-radius);
-  background: var(--surface-2);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
   overflow-x: auto;
 }
 
@@ -113,29 +176,67 @@
 
 .dateColonne {
   position: absolute;
-  bottom: -18px;
+  bottom: -20px;
   left: 50%;
   transform: translateX(-50%);
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 9px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+/* Tableau par point d'acces : en-tete en capitales sobres, chiffres a droite. */
 .tableau {
   width: 100%;
-  border-collapse: collapse;
-  font-size: var(--ui-text-small);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background: var(--carte);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .tableau th,
 .tableau td {
-  padding: var(--espace-2) var(--espace-2);
-  border-bottom: 1px solid var(--carte-border);
+  padding: 7px 11px;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   overflow-wrap: anywhere;
 }
 
+.tableau tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .tableau th {
+  background: var(--surface-2);
   color: var(--muted);
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.tableau th:nth-child(2),
+.tableau th:nth-child(3),
+.tableau td:nth-child(2),
+.tableau td:nth-child(3) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tableau td code {
+  color: var(--ink-doux);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+@media (max-width: 620px) {
+  .fenetre select,
+  .action {
+    min-height: var(--cible-tactile);
+  }
 }

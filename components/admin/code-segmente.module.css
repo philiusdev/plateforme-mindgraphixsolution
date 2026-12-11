@@ -1,5 +1,7 @@
 /* Saisie segmentee des codes courts : un seul champ porte la valeur, les huit
-   cases n'en sont que le rendu visuel. */
+   cases n'en sont que le rendu visuel. Variante standard sobre : filets fins
+   et focus accent, sans lueur. Les jetons terminaux restent declares pour la
+   variante matrix, dont le rendu est verrouille par les tests de securite. */
 
 .champ {
   --terminal-orange: #ff7900;
@@ -14,10 +16,10 @@
 }
 
 .legende {
-  color: var(--ink-doux);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 
@@ -38,65 +40,45 @@
   place-items: center;
   min-width: 0;
   min-height: 52px;
-  border: 1px solid color-mix(in srgb, var(--terminal-orange) 46%, var(--line-fort));
-  border-radius: 3px 8px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 5%, transparent), transparent 72%),
-    var(--surface-2);
+  border: 1px solid var(--line-fort);
+  border-radius: 6px;
+  background: var(--surface-2);
   color: var(--ink);
-  font: 700 clamp(16px, 4vw, 21px) / 1 var(--font-mono);
+  font: 600 clamp(16px, 4vw, 21px) / 1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  transition:
-    border-color var(--hud-duree) var(--hud-ease),
-    background var(--hud-duree) var(--hud-ease),
-    box-shadow var(--hud-duree) var(--hud-ease),
-    color var(--hud-duree) var(--hud-ease);
 }
 
 .cases > span[data-etat="remplie"] {
-  border-color: color-mix(in srgb, var(--terminal-orange) 68%, var(--line-fort));
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 12%, transparent), transparent 74%),
-    var(--surface-2);
-  color: var(--terminal-ambre);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--terminal-orange) 55%, transparent);
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--ink);
 }
 
 .cases > span[data-etat="suivante"] {
-  border-color: color-mix(in srgb, var(--terminal-orange) 72%, var(--line-fort));
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--terminal-orange) 26%, transparent),
-    0 0 20px -12px var(--terminal-orange);
+  border-color: var(--focus);
 }
 
 .champ:focus-within .cases > span {
-  border-color: color-mix(in srgb, var(--terminal-orange) 58%, var(--line-fort));
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--terminal-orange) 8%, transparent), transparent 74%),
-    var(--surface-2);
+  border-color: var(--line-fort);
+  background: var(--surface-2);
 }
 
 .champ:focus-within .cases > span[data-etat="suivante"] {
-  border-color: var(--terminal-orange);
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--terminal-orange) 20%, transparent),
-    0 0 24px -10px var(--terminal-orange);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
   animation: code-case-pulse 1.8s ease-in-out infinite;
 }
 
 @keyframes code-case-pulse {
   50% {
-    box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--terminal-orange) 10%, transparent),
-      0 0 13px -10px var(--terminal-orange);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--focus) 45%, transparent);
   }
 }
 
 .champ:focus-within .cases > span[data-etat="suivante"]::after {
   width: 2px;
   height: 58%;
-  background: var(--terminal-ambre);
-  box-shadow: 0 0 9px var(--terminal-orange);
+  background: var(--focus);
   content: "";
   animation: curseur-terminal 950ms steps(2, start) infinite;
 }

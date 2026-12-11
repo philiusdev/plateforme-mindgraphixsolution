@@ -1,6 +1,10 @@
+/* Panneau boutique : onglets sobres, cartes denses et champs alignes sur les
+   controles de la console. Jetons uniquement, aucun decor anime. */
+
 .panneau {
   display: grid;
-  gap: var(--ui-space-3);
+  gap: var(--espace-4);
+  min-width: 0;
 }
 
 .entete {
@@ -11,55 +15,111 @@
   gap: var(--espace-3);
 }
 
-.entete h3,
-.entete p {
+.entete h3 {
   margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.entete p {
+  margin: 4px 0 0;
+  max-width: 66ch;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .action,
 .actionSecondaire {
-  min-height: var(--cible-tactile);
-  padding: var(--espace-2) var(--espace-3);
-  border: 1px solid var(--line-fort);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
   border-radius: var(--ui-radius);
   background: var(--surface-2);
-  color: var(--ink);
+  color: var(--ink-doux);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.action:hover:not(:disabled),
+.actionSecondaire:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.entete .action {
+  font-weight: 550;
+}
+
+/* Dans une carte, l'action principale porte l'accent ; le reste reste neutre. */
+.carte .action {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--sur-accent);
+  font-weight: 600;
+  justify-self: end;
+}
+
+.carte .action:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--primary-vif);
+  color: var(--sur-accent);
+}
+
+.action:focus-visible,
+.actionSecondaire:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .action:disabled,
 .actionSecondaire:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .onglets {
   display: flex;
-  gap: var(--espace-2);
+  gap: 2px;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--carte-border);
-  padding-bottom: var(--espace-2);
+  border-bottom: 1px solid var(--line);
 }
 
 .onglets button {
-  min-height: var(--cible-tactile);
-  padding: var(--espace-2) var(--espace-3);
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius);
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
   background: transparent;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
   cursor: pointer;
 }
 
-.onglets button[data-actif="true"] {
-  border-color: var(--primary);
+.onglets button:hover {
   color: var(--ink);
-  font-weight: 650;
+  background: var(--surface-2);
+}
+
+.onglets button[data-actif="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--primary);
 }
 
 .liste {
   display: grid;
-  gap: var(--espace-3);
+  gap: var(--espace-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -67,11 +127,13 @@
 
 .carte {
   display: grid;
-  gap: var(--espace-2);
+  gap: var(--espace-3);
+  min-width: 0;
   padding: var(--espace-3);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
+  font-variant-numeric: tabular-nums;
 }
 
 .carte p {
@@ -87,9 +149,18 @@
   gap: var(--espace-2);
 }
 
+.carteEntete strong {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
 .champs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: var(--espace-3);
   margin: 0;
   padding: 0;
@@ -99,28 +170,82 @@
 .champs label,
 .motif {
   display: grid;
-  gap: var(--ui-space-1);
+  gap: 6px;
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.champs label:has(> input[type="checkbox"]) {
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .champs input,
 .champs select,
 .motif input,
 .ligneAction select {
-  min-height: var(--cible-tactile);
-  padding: var(--espace-2) var(--espace-3);
-  border: 1px solid var(--line-fort);
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
   border-radius: var(--ui-radius);
-  background: var(--carte);
+  background: var(--surface-2);
   color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.champs input:hover:not(:disabled),
+.champs select:hover:not(:disabled),
+.motif input:hover:not(:disabled),
+.ligneAction select:hover:not(:disabled) {
+  border-color: var(--line-fort);
+}
+
+.champs input:focus,
+.champs select:focus,
+.motif input:focus,
+.ligneAction select:focus {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.champs input:disabled,
+.champs select:disabled,
+.motif input:disabled,
+.ligneAction select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.champs input[type="number"] {
+  font-variant-numeric: tabular-nums;
 }
 
 .coche {
   display: flex !important;
   align-items: center;
   gap: var(--espace-2);
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink-doux);
+}
+
+.coche input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--primary);
 }
 
 .stock,
@@ -129,19 +254,75 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--espace-2);
+  color: var(--ink-doux);
+  font-size: 12.5px;
+}
+
+.stock strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .ligneAction label {
   display: grid;
-  gap: var(--ui-space-1);
+  gap: 6px;
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
 }
 
+.carte a {
+  color: var(--primary-texte);
+  font-size: 13px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.carte a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Lignes d'une commande : rangees serrees, prix alignes en chiffres tabulaires. */
 .lignes {
+  display: grid;
   margin: 0;
-  padding-left: var(--espace-4);
+  padding: 0;
+  list-style: none;
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lignes li {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.lignes li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+@media (max-width: 620px) {
+  .action,
+  .actionSecondaire,
+  .onglets button {
+    min-height: var(--cible-tactile);
+  }
+
+  .champs input,
+  .champs select,
+  .motif input,
+  .ligneAction select {
+    min-height: var(--cible-tactile);
+  }
+
+  .carte .action {
+    justify-self: stretch;
+  }
 }
