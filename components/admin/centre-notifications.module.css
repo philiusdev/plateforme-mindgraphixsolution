@@ -32,17 +32,10 @@
   stroke-width: 1.7;
 }
 
-/* La cloche bouge une fois a l'arrivee d'une alerte : le son peut etre coupe,
-   le mouvement dit la meme chose a qui regarde l'ecran. */
+/* Classe conservee pour le composant : l'arrivee d'une alerte se signale par
+   le compteur et le son, sans animation de la cloche. */
 .sonne {
   transform-origin: 50% 12%;
-  animation: sonnerie var(--transition) ease-in-out 1;
-}
-
-@keyframes sonnerie {
-  0%, 100% { transform: rotate(0); }
-  40% { transform: rotate(8deg); }
-  75% { transform: rotate(-4deg); }
 }
 
 .bouton:focus-visible,
@@ -55,8 +48,8 @@
   outline-offset: var(--ui-space-1);
 }
 
-/* Le compteur est rouge seulement quand une alerte critique attend : un
-   compteur toujours rouge finit par ne plus rien dire. */
+/* Compteur sobre : neutre au repos, rouge seulement quand une alerte critique
+   attend — un compteur toujours colore finit par ne plus rien dire. */
 .compteur {
   position: absolute;
   top: var(--ui-space-1);
@@ -66,16 +59,20 @@
   height: var(--ui-space-4);
   place-items: center;
   padding-inline: var(--ui-space-1);
+  border: 1px solid var(--line-fort);
   border-radius: var(--puce);
-  background: var(--warning);
-  color: var(--sur-danger);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
+  background: var(--surface-3);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .bouton[data-critique] .compteur {
+  border-color: var(--danger);
   background: var(--danger);
+  color: var(--sur-danger);
 }
 
 /* Le panneau est rendu dans un portail sur `body`, en `position: fixed` sous la
@@ -103,9 +100,7 @@
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
-  box-shadow:
-    0 24px 70px -24px rgba(0, 0, 0, 0.55),
-    0 8px 24px -12px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--ombre-forte);
 }
 
 /* Le focus est pose par le code a l'ouverture : l'anneau autour du panneau
@@ -129,7 +124,7 @@
   padding: var(--ui-space-3) var(--ui-space-3) var(--ui-space-2);
   border-bottom: 1px solid var(--line);
   border-radius: var(--carte-rayon) var(--carte-rayon) 0 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 70%, var(--carte)), var(--carte));
+  background: var(--carte);
 }
 
 .entetePanneau strong {
@@ -137,17 +132,9 @@
   align-items: center;
   gap: var(--ui-space-2);
   font-size: var(--ui-text-body);
-  font-weight: 650;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--ink);
-}
-
-.entetePanneau strong::before {
-  content: "";
-  width: 3px;
-  height: 18px;
-  border-radius: 2px;
-  background: var(--primary);
 }
 
 .actionsEntete {
@@ -171,9 +158,9 @@
 }
 
 .lienAction:hover {
-  color: var(--primary-vif);
-  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
-  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--surface-2);
 }
 
 .lienAction:disabled,
@@ -226,8 +213,10 @@
 .preferences legend {
   padding: 0 var(--ui-space-1);
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .optionsPreferences {
@@ -251,13 +240,13 @@
 }
 
 .optionPreference:hover {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 5%, var(--surface-3)), var(--surface-3));
-  border-color: color-mix(in srgb, var(--primary) 18%, var(--line-fort));
+  background: var(--surface-3);
+  border-color: var(--line-fort);
 }
 
 .optionPreference:has(input:checked) {
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--line-fort));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), var(--surface-2));
+  border-color: var(--line-fort);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-2));
 }
 
 .optionPreference input {
@@ -303,7 +292,7 @@
 
 .confirmationPreferences {
   margin: 0;
-  color: var(--success, var(--primary));
+  color: var(--success);
   font-size: var(--ui-text-small);
 }
 
@@ -392,9 +381,9 @@
   margin: var(--ui-space-1) 0 var(--ui-space-1);
   padding-inline: var(--ui-space-1);
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -404,9 +393,10 @@
   min-width: var(--ui-space-5);
   height: 18px;
   padding-inline: var(--ui-space-2);
+  border: 1px solid var(--line);
   border-radius: var(--puce);
-  background: color-mix(in srgb, var(--primary) 16%, var(--surface-2));
-  color: var(--primary-texte);
+  background: var(--surface-2);
+  color: var(--ink-doux);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   text-transform: none;
@@ -436,7 +426,7 @@
    le fond teinte reste au-dessus du voile texte-sur-fond, la lisibilite du
    titre (--ink) et du detail (--ink-doux) est inchangee. */
 .alerte:not([data-lue]) {
-  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface-2));
 }
 
 .corps {
@@ -466,7 +456,7 @@
 }
 
 .alerte:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .alerte[data-lue]::before {
@@ -477,28 +467,24 @@
   opacity: 0.55;
 }
 
-/* La tuile de l'icone suit la severite de la ligne : la nature de l'alerte se
-   lit avant son titre, dans les trois cas. Le detail garde --ink-doux. */
+/* Tuile neutre : seule l'icone porte la couleur de severite, le fond reste
+   plat. Le filet de gauche de la ligne garde la meme information. */
 .icone {
   display: grid;
   place-items: center;
   width: var(--ui-space-6);
   height: var(--ui-space-6);
-  border: 1px solid color-mix(in srgb, var(--info) 32%, transparent);
+  border: 1px solid var(--line);
   border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--info) 10%, var(--surface));
+  background: var(--surface-2);
   color: var(--info);
 }
 
 .alerte[data-severite="critique"] .icone {
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
-  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
   color: var(--danger);
 }
 
 .alerte[data-severite="attention"] .icone {
-  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
-  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
   color: var(--warning);
 }
 
@@ -534,7 +520,7 @@
 }
 
 .ligne:hover .titre {
-  color: var(--primary-texte);
+  color: var(--ink);
 }
 
 /* Un titre long se reduit aux points de suspension plutot que de pousser
@@ -669,6 +655,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sonne {
-    animation: none;
+    transform: none;
   }
 }

@@ -1,7 +1,8 @@
 /* L'aide des raccourcis : une liste de couples touche / action.
-
-   Le tiroir est un panneau de lecture, pas un formulaire : la liste se lit de
-   haut en bas, et chaque touche reste alignee avec sa description. */
+ *
+ * Le tiroir est un panneau de lecture, pas un formulaire : la liste se lit de
+ * haut en bas, et chaque touche reste alignee avec sa description. Liste dense
+ * sur la grille d'espacement partagee, touches en pastilles neutres bordees. */
 
 .liste {
   display: grid;
@@ -13,8 +14,8 @@
   display: grid;
   grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
-  padding: 10px 0;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-2) 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -26,14 +27,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: var(--ui-space-1);
   margin: 0;
 }
 
 .toucheGroupe {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--ui-space-1);
 }
 
 .touche {
@@ -41,10 +42,10 @@
   place-items: center;
   min-width: 28px;
   min-height: 26px;
-  padding: 2px 7px;
+  padding: 2px var(--ui-space-2);
   border: 1px solid var(--line-fort);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--surface-2);
   color: var(--ink);
   font: 600 12px / 1.2 var(--font-sans);
@@ -59,21 +60,22 @@
 .description {
   margin: 0;
   color: var(--ink-doux);
+  font-size: var(--ui-text-label);
   line-height: 1.55;
 }
 
 .note {
-  margin: 14px 0 0;
-  padding-top: 12px;
+  margin: var(--ui-space-4) 0 0;
+  padding-top: var(--ui-space-3);
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--ui-text-small);
   line-height: 1.6;
 }
 
 @media (max-width: 520px) {
   .ligne {
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: var(--ui-space-1);
   }
 }

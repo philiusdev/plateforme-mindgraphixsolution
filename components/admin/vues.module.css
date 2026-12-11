@@ -25,8 +25,8 @@
 }
 
 .bouton svg {
-  width: 16px;
-  height: 16px;
+  width: var(--ui-space-4);
+  height: var(--ui-space-4);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -36,7 +36,7 @@
 
 .panneau {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + var(--ui-space-2));
   right: 0;
   z-index: 60;
   display: grid;
@@ -46,7 +46,7 @@
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
-  box-shadow: var(--carte-ombre);
+  box-shadow: var(--ombre);
   transition: border-color 150ms ease;
 }
 
@@ -54,6 +54,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--ui-space-2);
 }
 
 .lien {
@@ -61,20 +62,20 @@
   background: none;
   color: var(--primary-texte);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .enregistrer {
   display: grid;
-  gap: 6px;
+  gap: var(--ui-space-2);
 }
 
 .input {
   min-height: 34px;
-  padding: 0 8px;
+  padding: 0 var(--ui-space-2);
   border: 1px solid var(--line-fort);
-  border-radius: 8px;
+  border-radius: var(--rayon);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -88,7 +89,7 @@
 
 .liste {
   display: grid;
-  gap: 4px;
+  gap: var(--ui-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -97,20 +98,21 @@
 .ligne {
   display: flex;
   align-items: center;
-  gap: 6px;
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
+  gap: var(--ui-space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
   overflow: hidden;
-  background: var(--carte);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  background: var(--surface-2);
+  transition: border-color 150ms ease, background 150ms ease;
 }
-.ligne:hover { border-color: var(--line-fort); box-shadow: var(--carte-ombre), 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
+.ligne:hover { border-color: var(--line-fort); background: var(--surface-3); }
 
 .ouvrir {
   flex: 1 1 auto;
   display: grid;
-  gap: 1px;
-  padding: 6px 8px;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--ui-space-2);
   border: 0;
   background: none;
   color: inherit;
@@ -119,17 +121,18 @@
 }
 
 .ouvrir:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .titreVue {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--ui-text-small);
+  font-weight: 600;
 }
 
 .meta {
   color: var(--muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .supprimer {
@@ -147,12 +150,20 @@
   color: var(--danger);
 }
 
+.lien:focus-visible,
+.input:focus-visible,
+.ouvrir:focus-visible,
+.supprimer:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 @media (max-width: 760px) {
   .panneau {
     position: fixed;
     top: 127px;
-    right: 12px;
-    left: 12px;
+    right: var(--ui-space-3);
+    left: var(--ui-space-3);
     width: auto;
     max-height: calc(100dvh - 220px);
     overflow: auto;

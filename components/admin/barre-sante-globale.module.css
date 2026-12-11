@@ -19,6 +19,7 @@
 
 .barre:hover {
   border-color: var(--line-fort);
+  background: var(--surface-3);
 }
 
 .barre:focus-visible {
@@ -47,7 +48,7 @@
 }
 
 .pastille_neutre {
-  background: var(--muted);
+  background: var(--neutral);
 }
 
 .libelle {

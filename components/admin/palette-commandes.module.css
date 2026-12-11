@@ -1,8 +1,8 @@
 /* Palette de commandes.
  *
- * Meme grammaire visuelle que les boites de dialogue de `globals.css` : voile,
- * surface, filet fort, rayon large et ombre forte. Aucune couleur propre au
- * module, donc le theme clair fonctionne sans seconde palette. */
+ * Modale sobre : voile neutre par jeton, carte bordee plate, item actif sur
+ * fond sureleve. Aucune couleur propre au module, donc le theme clair
+ * fonctionne sans seconde palette. */
 
 .fond {
   position: fixed;
@@ -11,9 +11,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: max(10vh, calc(env(safe-area-inset-top) + 16px)) 16px 16px;
+  padding: max(10vh, calc(env(safe-area-inset-top) + var(--ui-space-4))) var(--ui-space-4);
   background: var(--voile);
-  backdrop-filter: blur(6px);
 }
 
 .boite {
@@ -22,16 +21,16 @@
   width: min(36rem, 100%);
   max-height: min(70dvh, 560px);
   overflow: hidden;
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
   box-shadow: var(--ombre-forte);
 }
 
 .champ {
   width: 100%;
   min-height: var(--cible-tactile);
-  padding: 12px 16px;
+  padding: var(--ui-space-3) var(--ui-space-4);
   border: 0;
   border-bottom: 1px solid var(--line);
   background: transparent;
@@ -52,7 +51,7 @@
 .liste {
   flex: 1;
   margin: 0;
-  padding: 6px;
+  padding: var(--ui-space-2);
   overflow-y: auto;
   list-style: none;
   overscroll-behavior: contain;
@@ -62,15 +61,15 @@
   display: grid;
   grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  padding: var(--ui-space-2) var(--ui-space-3);
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border-radius: var(--rayon);
+  background: transparent;
   color: var(--muted);
   font-size: 13px;
   cursor: pointer;
-  transition: border-color var(--ui-motion-fast) ease, color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease;
+  transition: color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease;
 }
 
 .item:hover {
@@ -78,9 +77,9 @@
   color: var(--ink);
 }
 
+/* Item actif : fond sureleve d'un cran au-dessus de la carte, sans lisere. */
 .itemActif {
-  border-bottom-color: var(--primary);
-  background: transparent;
+  background: var(--surface-2);
   color: var(--ink);
   font-weight: 600;
 }
@@ -89,8 +88,8 @@
   min-width: 5rem;
   color: var(--muted);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -107,10 +106,11 @@
   background: var(--surface-2);
   color: var(--muted);
   font: 600 10px / 1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .vide {
-  padding: 24px 16px;
+  padding: var(--ui-space-5) var(--ui-space-4);
   color: var(--muted);
   font-size: 13px;
   text-align: center;
@@ -118,7 +118,7 @@
 
 .aide {
   margin: 0;
-  padding: 10px 16px;
+  padding: var(--ui-space-2) var(--ui-space-4);
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 11px;
@@ -126,30 +126,30 @@
 }
 
 .groupeEntete {
-  margin-top: 4px;
-  padding: 12px 12px 6px;
+  margin-top: var(--ui-space-1);
+  padding: var(--ui-space-3) var(--ui-space-3) var(--ui-space-2);
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   list-style: none;
 }
 
 .groupeEntete:first-child {
   margin-top: 0;
-  padding-top: 6px;
+  padding-top: var(--ui-space-2);
   border-top: 0;
 }
 
 @media (max-width: 480px) {
   .fond {
-    padding: 8px;
+    padding: var(--ui-space-2);
   }
 
   .boite {
-    max-height: calc(100dvh - 16px);
+    max-height: calc(100dvh - var(--ui-space-4));
   }
 
   .groupe {

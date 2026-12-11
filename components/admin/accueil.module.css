@@ -1,6 +1,7 @@
 /* ==========================================================================
    Vue d'ensemble — titre et action, indicateurs, priorites et acces rapides,
-   avec le journal dans la colonne voisine.
+   avec le journal dans la colonne voisine. Cartes bordees sans ombre marquee,
+   fonds plats sur les jetons, accent or reserve a l'action principale.
    ========================================================================== */
 
 .accueil {
@@ -13,9 +14,10 @@
   display: grid;
   gap: var(--ui-space-3);
   padding: var(--ui-space-4) var(--ui-space-5);
-  border: 1px solid var(--line);
+  border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
+  box-shadow: none;
 }
 
 .heroContenu {
@@ -87,7 +89,7 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: none;
@@ -99,7 +101,7 @@
   justify-content: space-between;
   gap: var(--ui-space-3);
   padding: var(--ui-space-4) var(--ui-space-5);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--carte-border);
   background: transparent;
 }
 
@@ -111,8 +113,10 @@
 
 .surtitrePanneau {
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .titrePanneau h3 {
@@ -122,7 +126,7 @@
   margin: 0;
   color: var(--ink);
   font-size: var(--ui-text-heading);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -141,12 +145,13 @@
   height: 24px;
   padding: 0 var(--ui-space-2);
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-3);
+  border-radius: var(--puce);
+  background: var(--surface-2);
   color: var(--ink-doux);
   font-family: var(--font-mono);
   font-size: var(--ui-text-small);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
 
@@ -174,16 +179,16 @@
 }
 
 .priorite:hover {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 6%, transparent), color-mix(in srgb, var(--surface-2) 52%, transparent));
+  background: var(--surface-2);
 }
 
 .priorite[data-ton="rouge"] {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 8%, transparent), transparent 40%);
+  background: color-mix(in srgb, var(--danger) 6%, var(--carte));
   box-shadow: inset 2px 0 var(--danger);
 }
 
 .priorite[data-ton="orange"] {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--warning) 8%, transparent), transparent 40%);
+  background: color-mix(in srgb, var(--warning) 6%, var(--carte));
   box-shadow: inset 2px 0 var(--warning);
 }
 
@@ -204,27 +209,20 @@
   height: var(--ui-space-4);
 }
 
+/* Tuile neutre : seule l'icone porte la couleur d'etat, sans teinte de fond. */
 .priorite[data-ton="rouge"] .iconePriorite {
-  border-color: color-mix(in srgb, var(--danger) 28%, var(--line));
-  background: color-mix(in srgb, var(--danger) 10%, var(--surface-2));
   color: var(--danger);
 }
 
 .priorite[data-ton="orange"] .iconePriorite {
-  border-color: color-mix(in srgb, var(--warning) 28%, var(--line));
-  background: color-mix(in srgb, var(--warning) 10%, var(--surface-2));
   color: var(--warning);
 }
 
 .priorite[data-ton="bleu"] .iconePriorite {
-  border-color: color-mix(in srgb, var(--info) 28%, var(--line));
-  background: color-mix(in srgb, var(--info) 10%, var(--surface-2));
   color: var(--info);
 }
 
 .priorite[data-ton="vert"] .iconePriorite {
-  border-color: color-mix(in srgb, var(--success) 28%, var(--line));
-  background: color-mix(in srgb, var(--success) 10%, var(--surface-2));
   color: var(--success);
 }
 
@@ -279,6 +277,7 @@
 
 .corpsActivite :global(.ui-timeline-content time) {
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .corpsActivite :global(.ui-timeline-content > div) {
@@ -333,7 +332,7 @@
 .boutonLigne:focus-visible,
 .raccourci:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .boutonLigne:disabled {
@@ -359,15 +358,15 @@
   padding: var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--ui-radius);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 72%, var(--carte)), var(--surface-2));
+  background: var(--surface-2);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
 }
 
 .raccourci:hover {
-  border-color: color-mix(in srgb, var(--primary) 34%, var(--line));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 9%, var(--surface-2)), var(--surface-2));
+  border-color: var(--line-fort);
+  background: var(--surface-3);
 }
 
 .iconeRaccourci {
@@ -383,8 +382,8 @@
 }
 
 .raccourci:hover .iconeRaccourci {
-  border-color: color-mix(in srgb, var(--primary) 32%, var(--line));
-  color: var(--primary-texte);
+  border-color: var(--line-fort);
+  color: var(--ink);
 }
 
 .iconeRaccourci svg {
@@ -418,7 +417,7 @@
 }
 
 .raccourci:hover .chevronRaccourci {
-  color: var(--primary-texte);
+  color: var(--ink);
 }
 
 /* ---------- Responsive ---------- */
@@ -440,15 +439,15 @@
 
   .entetePanneau,
   .corpsPanneau {
-    padding-inline: 16px;
+    padding-inline: var(--ui-space-4);
   }
 
   .corpsActivite {
-    padding-inline: 16px;
+    padding-inline: var(--ui-space-4);
   }
 
   .priorite {
-    padding-inline: 16px;
+    padding-inline: var(--ui-space-4);
   }
 
 }
