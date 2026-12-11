@@ -108,6 +108,135 @@ async function lireErreur(reponse: Response, defaut: string): Promise<string> {
   return corps && typeof corps.error === "string" ? corps.error : defaut;
 }
 
+/** Resultat utile d'un redeploiement demarre, tel que mgs le rend. */
+export type RedeploiementDemarre = {
+  id: string | null;
+  readyState: string | null;
+  message: string;
+};
+
+/**
+ * Premier deploiement (reprise) demande depuis la fiche OU la liste des
+ * sites : un seul demandeur partage, pour que les deux ecrans aient la
+ * meme confirmation (renouvellement des identifiants annonce), le meme
+ * code personnel (`fetchAvecReauthentification`) et le meme payload
+ * `{ site_id, reprise: true }`. L'annulation du code personnel est
+ * silencieuse ; tout refus de mgs remonte tel quel via `onErreur`.
+ */
+export function demanderPremierDeploiement(args: {
+  site: { id: string; name: string };
+  confirmer: (demande: DemandeConfirmation) => void;
+  onDebut?: () => void;
+  onEnCours?: (enCours: boolean) => void;
+  onErreur?: (message: string) => void;
+  onResultat?: (resultat: PremierDeploiement) => void;
+  onSucces?: () => void;
+}) {
+  args.confirmer({
+    titre: `Déployer « ${args.site.name} » sur Vercel ?`,
+    description:
+      "Ce site n’a pas encore de projet Vercel. Les identifiants techniques du site seront renouvelés (l’ancien secret cessera de fonctionner), le dépôt GitHub et le projet Vercel seront créés, les variables de connexion y seront posées et un premier déploiement production démarrera.",
+    libelleConfirmer: "Déployer sur Vercel",
+    ton: "rouge",
+    action: async () => {
+      args.onDebut?.();
+      args.onEnCours?.(true);
+      try {
+        const reponse = await fetchAvecReauthentification("/api/admin/sites/deploy", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ site_id: args.site.id, reprise: true }),
+        });
+        // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+        if (estAnnulationStepUp(reponse)) return;
+        const corps = (await reponse.json().catch(() => null)) as
+          | {
+              website_url?: unknown;
+              deployment_status?: unknown;
+              already_configured?: unknown;
+              avertissement?: unknown;
+              error?: unknown;
+            }
+          | null;
+        if (!reponse.ok) {
+          throw new Error(typeof corps?.error === "string" ? corps.error : "Le premier déploiement a échoué.");
+        }
+        // Seuls le lien, l'etat et l'avertissement sont exploites : la reponse
+        // de reprise contient aussi les identifiants renouveles, qui ne sont
+        // ni lus ni affiches ici (mgs les a deja poses sur Vercel).
+        args.onResultat?.({
+          website_url: typeof corps?.website_url === "string" ? corps.website_url : null,
+          deployment_status: typeof corps?.deployment_status === "string" ? corps.deployment_status : null,
+          already_configured: corps?.already_configured === true,
+          avertissement: typeof corps?.avertissement === "string" ? corps.avertissement : null,
+        });
+        args.onSucces?.();
+      } catch (cause) {
+        args.onErreur?.(cause instanceof Error ? cause.message : "Le premier déploiement a échoué.");
+      } finally {
+        args.onEnCours?.(false);
+      }
+    },
+  });
+}
+
+/**
+ * Redeploiement de production demande depuis la fiche OU la liste : meme
+ * demandeur partage que ci-dessus (confirmation + code personnel + route
+ * `POST /api/admin/sites/{id}/redeploy`), jamais duplique par ecran.
+ */
+export function demanderRedeploiement(args: {
+  site: { id: string; name: string };
+  confirmer: (demande: DemandeConfirmation) => void;
+  onDebut?: () => void;
+  onEnCours?: (enCours: boolean) => void;
+  onErreur?: (message: string) => void;
+  onResultat?: (resultat: RedeploiementDemarre) => void;
+  onSucces?: () => void;
+}) {
+  args.confirmer({
+    titre: `Redéployer « ${args.site.name} » en production ?`,
+    description:
+      "Vercel reconstruira le dernier déploiement de production réussi, sans modifier le code, avec la configuration actuelle du projet (variables, build). Le redéploiement démarre dès confirmation ; comptez quelques minutes avant que la vitrine ne serve la nouvelle version.",
+    libelleConfirmer: "Redéployer en production",
+    ton: "rouge",
+    action: async () => {
+      args.onDebut?.();
+      args.onEnCours?.(true);
+      try {
+        const reponse = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(args.site.id)}/redeploy`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        });
+        // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+        if (estAnnulationStepUp(reponse)) return;
+        const corps = (await reponse.json().catch(() => null)) as
+          | { deployment?: { id?: unknown; readyState?: unknown }; error?: unknown }
+          | null;
+        if (!reponse.ok) {
+          throw new Error(typeof corps?.error === "string" ? corps.error : "Le redéploiement a échoué.");
+        }
+        const deployment = corps?.deployment;
+        const id = deployment && typeof deployment.id === "string" ? deployment.id : null;
+        args.onResultat?.({
+          id,
+          readyState:
+            deployment && typeof deployment.readyState === "string" ? deployment.readyState : null,
+          message: id
+            ? `Redéploiement démarré (${id}). Le statut apparaîtra dans la fiche et dans les intégrations.`
+            : "Redéploiement démarré.",
+        });
+        args.onSucces?.();
+      } catch (cause) {
+        args.onErreur?.(cause instanceof Error ? cause.message : "Le redéploiement a échoué.");
+      } finally {
+        args.onEnCours?.(false);
+      }
+    },
+  });
+}
+
 export function OperationsSite({ site, vercelProjectId, permissions, confirmer, onOperationsChange, premierDeploiement = null, onPremierDeploiementChange }: Props) {
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -116,102 +245,48 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
   const [redeploiementEnCours, setRedeploiementEnCours] = useState(false);
   const [dernierRedeploiement, setDernierRedeploiement] = useState<{ id: string; readyState: string | null } | null>(null);
 
-  const demanderRedeploiement = () => {
-    confirmer({
-      titre: `Redéployer « ${site.name} » en production ?`,
-      description:
-        "Vercel reconstruira le dernier déploiement de production réussi, sans modifier le code, avec la configuration actuelle du projet (variables, build). Le redéploiement démarre dès confirmation ; comptez quelques minutes avant que la vitrine ne serve la nouvelle version.",
-      libelleConfirmer: "Redéployer en production",
-      ton: "rouge",
-      action: async () => {
-        setRedeploiementEnCours(true);
+  const lancerRedeploiement = () => {
+    demanderRedeploiement({
+      site,
+      confirmer,
+      onDebut: () => {
         setErreur(null);
         setInfo(null);
-        try {
-          const reponse = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(site.id)}/redeploy`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: "{}",
-          });
-          // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
-          if (estAnnulationStepUp(reponse)) return;
-          const corps = (await reponse.json().catch(() => null)) as
-            | { deployment?: { id?: unknown; readyState?: unknown }; error?: unknown }
-            | null;
-          if (!reponse.ok) {
-            throw new Error(typeof corps?.error === "string" ? corps.error : "Le redéploiement a échoué.");
-          }
-          const deployment = corps?.deployment;
-          if (deployment && typeof deployment.id === "string") {
-            setDernierRedeploiement({
-              id: deployment.id,
-              readyState: typeof deployment.readyState === "string" ? deployment.readyState : null,
-            });
-            setInfo(`Redéploiement démarré (${deployment.id}). Le statut apparaîtra dans la fiche et dans les intégrations.`);
-          } else {
-            setInfo("Redéploiement démarré.");
-          }
-          onOperationsChange?.();
-        } catch (cause) {
-          setErreur(cause instanceof Error ? cause.message : "Le redéploiement a échoué.");
-        } finally {
-          setRedeploiementEnCours(false);
-        }
       },
+      onEnCours: setRedeploiementEnCours,
+      onErreur: (message) => setErreur(message),
+      onResultat: (resultat) => {
+        if (resultat.id) {
+          setDernierRedeploiement({ id: resultat.id, readyState: resultat.readyState });
+        }
+        setInfo(resultat.message);
+      },
+      onSucces: onOperationsChange,
     });
   };
 
   /* ---------------- Premier deploiement (aucun projet Vercel) ---------------- */
   const [premierDeploiementEnCours, setPremierDeploiementEnCours] = useState(false);
 
-  const demanderPremierDeploiement = () => {
-    confirmer({
-      titre: `Déployer « ${site.name} » sur Vercel ?`,
-      description:
-        "Ce site n’a pas encore de projet Vercel. Les identifiants techniques du site seront renouvelés (l’ancien secret cessera de fonctionner), le dépôt GitHub et le projet Vercel seront créés, les variables de connexion y seront posées et un premier déploiement production démarrera.",
-      libelleConfirmer: "Déployer sur Vercel",
-      ton: "rouge",
-      action: async () => {
-        setPremierDeploiementEnCours(true);
+  const lancerPremierDeploiement = () => {
+    demanderPremierDeploiement({
+      site,
+      confirmer,
+      onDebut: () => {
         setErreur(null);
         setInfo(null);
         onPremierDeploiementChange?.(null);
-        try {
-          const reponse = await fetchAvecReauthentification("/api/admin/sites/deploy", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ site_id: site.id, reprise: true }),
-          });
-          // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
-          if (estAnnulationStepUp(reponse)) return;
-          const corps = (await reponse.json().catch(() => null)) as
-            | {
-                website_url?: unknown;
-                deployment_status?: unknown;
-                already_configured?: unknown;
-                avertissement?: unknown;
-                error?: unknown;
-              }
-            | null;
-          if (!reponse.ok) {
-            throw new Error(typeof corps?.error === "string" ? corps.error : "Le premier déploiement a échoué.");
-          }
-          // Seuls le lien, l'etat et l'avertissement sont exploites : la reponse
-          // de reprise contient aussi les identifiants renouveles, qui ne sont
-          // ni lus ni affiches ici (mgs les a deja poses sur Vercel).
-          onPremierDeploiementChange?.({
-            website_url: typeof corps?.website_url === "string" ? corps.website_url : null,
-            deployment_status: typeof corps?.deployment_status === "string" ? corps.deployment_status : null,
-            already_configured: corps?.already_configured === true,
-            avertissement: typeof corps?.avertissement === "string" ? corps.avertissement : null,
-          });
-          onOperationsChange?.();
-        } catch (cause) {
-          setErreur(cause instanceof Error ? cause.message : "Le premier déploiement a échoué.");
-        } finally {
-          setPremierDeploiementEnCours(false);
-        }
       },
+      onEnCours: setPremierDeploiementEnCours,
+      onErreur: (message) => setErreur(message),
+      onResultat: (resultat) =>
+        onPremierDeploiementChange?.({
+          website_url: resultat.website_url,
+          deployment_status: resultat.deployment_status,
+          already_configured: resultat.already_configured,
+          avertissement: resultat.avertissement,
+        }),
+      onSucces: onOperationsChange,
     });
   };
 
@@ -524,7 +599,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
             className={`ui-bouton ${styles.actionPrimaire}`}
             disabled={!permissions.sitesProvision || premierDeploiementEnCours}
             title={permissions.sitesProvision ? undefined : "Réservé aux rôles autorisés à provisionner les sites et gérer les secrets."}
-            onClick={demanderPremierDeploiement}>
+            onClick={lancerPremierDeploiement}>
             {premierDeploiementEnCours ? "Déploiement…" : "Déployer sur Vercel"}
           </button>
           {!permissions.sitesProvision ? (
@@ -561,7 +636,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
           className={styles.actionRouge}
           disabled={!permissions.vercelDeploy || redeploiementEnCours}
           title={permissions.vercelDeploy ? undefined : "Réservé aux rôles autorisés à déployer sur Vercel."}
-          onClick={demanderRedeploiement}>
+          onClick={lancerRedeploiement}>
           {redeploiementEnCours ? "Redéploiement…" : "Redéployer en production"}
         </button>
         {!permissions.vercelDeploy ? <p className={styles.roleRequis}>Déploiement Vercel réservé à votre niveau d’accès.</p> : null}

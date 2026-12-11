@@ -43,14 +43,21 @@ import { FicheClient, type CibleFicheClient } from "./fiche-client";
 import { FicheSite, type SectionFicheSite } from "./fiche-site";
 import {
   adressePubliqueInvalide,
+  chargerSuggestionsSite,
   corpsLiaisonAdresse,
   corpsLiaisonDepot,
   corpsLiaisonProjet,
+  corpsLiaisonSuggestionGithub,
+  corpsLiaisonSuggestionVercel,
+  demanderLiaisonDetectee,
   libelleLiaison,
   patchLiaisonSite,
-  propositionsSite,
-  type PropositionSite,
+  propositionsExecutables,
+  type PropositionExecutable,
+  type ReponseLiaison,
+  type SuggestionsSite,
 } from "./liaison-site";
+import { demanderPremierDeploiement, demanderRedeploiement } from "./operations-site";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 import { ProvisionnerSite } from "./provisionner-site";
 
@@ -335,6 +342,24 @@ export function PanneauSites({
   const [projetCree, setProjetCree] = useState<{ site: Site; projet: ProjetCree } | null>(null);
   const [copie, setCopie] = useState<"renouveles" | "projet" | null>(null);
   const [actionEnCours, setActionEnCours] = useState<string | null>(null);
+  // Suggestions detectees par mgs, chargees a la demande (ouverture du menu
+  // Options d'une ligne, ou resolution au clic sur l'action primaire) —
+  // jamais une requete par ligne au chargement de la liste. Le cache vit
+  // pour la page affichee et est oublie apres une correction reussie.
+  const [suggestionsParSite, setSuggestionsParSite] = useState<Record<string, SuggestionsSite>>({});
+  const [suggestionsChargeesPour, setSuggestionsChargeesPour] = useState<Record<string, boolean>>({});
+  const [suggestionsEnChargementPour, setSuggestionsEnChargementPour] = useState<Record<string, boolean>>({});
+  const [suggestionsErreurParSite, setSuggestionsErreurParSite] = useState<Record<string, string>>({});
+  const suggestionsEnCoursRef = useRef<Map<string, Promise<SuggestionsSite>>>(new Map());
+  // Resultat d'une correction executee depuis la liste : le message (et le
+  // lien quand mgs en rend un) survit a la relecture de la liste.
+  const [correctionResultat, setCorrectionResultat] = useState<{
+    site: Site;
+    message: string;
+    lien: string | null;
+    detail: string | null;
+  } | null>(null);
+  const [correctionErreur, setCorrectionErreur] = useState<string | null>(null);
   const [siteFiche, setSiteFiche] = useState<Site | null>(null);
   const [sectionFicheDemandee, setSectionFicheDemandee] = useState<SectionFicheSite | null>(null);
   // Meme montage que le registre et l'onglet Clients : une seule fiche client
@@ -749,6 +774,22 @@ export function PanneauSites({
     const top = Math.min(rect.bottom + 6, Math.max(12, window.innerHeight - 472));
     setMenuPosition({ top, left });
     setMenuOuvertId(site.id);
+    // Detection paresseuse : a l'ouverture du menu seulement, et seulement
+    // pour une ligne qui a un projet ou un depot non lie a proposer, avec
+    // le droit que la route suggestions exige (`sites.manage`). Aucune
+    // requete de suggestions au chargement de la liste.
+    const aUnChampNonLie =
+      !site.archived_at &&
+      (!site.deploiement?.vercel_project_id || !site.deploiement?.github_repository);
+    if (
+      aUnChampNonLie &&
+      roleAutorisePermission(role, "sites.manage") &&
+      !suggestionsParSite[site.id]
+    ) {
+      void chargerSuggestions(site).catch(() => {
+        // L'erreur est memorisee pour le menu ; elle s'y affiche telle quelle.
+      });
+    }
   }
 
   const peutModifierSites = roleAutorisePermission(role, "sites.manage");
@@ -764,25 +805,66 @@ export function PanneauSites({
     else onReessayerSites();
   }
 
+  /**
+   * Charge (une fois par site affiche) les suggestions detectees par mgs.
+   * Appelee uniquement a l'ouverture du menu Options d'une ligne qui a un
+   * champ non lie a proposer, ou au clic sur l'action primaire pas encore
+   * resolue — jamais au chargement de la liste. Le refus est leve apres
+   * avoir ete memorise pour le menu : l'appelant « resoudre » l'affiche en
+   * banniere, l'ouverture du menu le montre dans le menu lui-meme.
+   */
+  async function chargerSuggestions(site: Site): Promise<SuggestionsSite> {
+    const enCache = suggestionsParSite[site.id];
+    if (enCache) return enCache;
+    const enCours = suggestionsEnCoursRef.current.get(site.id);
+    if (enCours) return enCours;
+    const promesse = (async (): Promise<SuggestionsSite> => {
+      setSuggestionsEnChargementPour((courant) => ({ ...courant, [site.id]: true }));
+      setSuggestionsErreurParSite((courant) => {
+        const suivant = { ...courant };
+        delete suivant[site.id];
+        return suivant;
+      });
+      try {
+        const suggestions = await chargerSuggestionsSite(site.id);
+        setSuggestionsParSite((courant) => ({ ...courant, [site.id]: suggestions }));
+        setSuggestionsChargeesPour((courant) => ({ ...courant, [site.id]: true }));
+        return suggestions;
+      } catch (cause) {
+        const message =
+          cause instanceof Error ? cause.message : "La détection du projet Vercel et du dépôt GitHub a échoué.";
+        setSuggestionsErreurParSite((courant) => ({ ...courant, [site.id]: message }));
+        setSuggestionsChargeesPour((courant) => ({ ...courant, [site.id]: true }));
+        throw new Error(message);
+      } finally {
+        suggestionsEnCoursRef.current.delete(site.id);
+        setSuggestionsEnChargementPour((courant) => ({ ...courant, [site.id]: false }));
+      }
+    })();
+    suggestionsEnCoursRef.current.set(site.id, promesse);
+    return promesse;
+  }
+
+  /** Apres une correction reussie, la detection de cette ligne repart de zero a la prochaine ouverture. */
+  function oublierSuggestions(siteId: string) {
+    setSuggestionsParSite((courant) => {
+      const suivant = { ...courant };
+      delete suivant[siteId];
+      return suivant;
+    });
+    setSuggestionsChargeesPour((courant) => {
+      const suivant = { ...courant };
+      delete suivant[siteId];
+      return suivant;
+    });
+  }
+
   function ouvrirFiche(site: Site, section?: SectionFicheSite) {
     setSectionFicheDemandee(section ?? null);
     setSiteFiche(site);
   }
 
-  function propositionActionnable(proposition: PropositionSite): boolean {
-    switch (proposition.kind) {
-      case "adresse":
-      case "depot":
-      case "vercel-lier":
-        return peutModifierSites;
-      case "vercel":
-        return peutProvisionnerSites;
-      case "redeployer":
-        return peutDeployerVercel;
-    }
-  }
-
-  function iconeProposition(kind: PropositionSite["kind"]): NomIcone {
+  function iconeProposition(kind: PropositionExecutable["kind"]): NomIcone {
     switch (kind) {
       case "adresse":
         return "alerte";
@@ -798,28 +880,167 @@ export function PanneauSites({
   }
 
   /**
-   * Lance la proposition choisie sur une ligne. Les corrections de liaison
-   * ouvrent la boite d'edition existante (memes etats, memes styles) ; le
-   * deploiement et le redeploiement menent a la section operations de la
-   * fiche, ou vivent leurs confirmations et leur code personnel — rien n'est
-   * duplique ici.
+   * Execute la correction choisie sur une ligne, sans quitter la liste.
+   *
+   * Deployer et redeployer passent par les demandeurs partages
+   * d'`operations-site.tsx` (meme confirmation, meme code personnel que la
+   * fiche) ; lier le projet ou le depot detecte passe par
+   * `demanderLiaisonDetectee` (PATCH direct, aucun champ a taper) ; le
+   * manuel ouvre la boite d'edition existante, en repli seulement
+   * (« saisir un autre »). Tout succes affiche son message — et le lien
+   * rendu par mgs quand il y en a un — puis relit la liste ; tout refus
+   * s'affiche tel quel, aucun lien n'est invente.
    */
-  function lancerProposition(site: Site, proposition: PropositionSite) {
+  async function lancerExecutable(site: Site, executable: PropositionExecutable) {
     setMenuOuvertId(null);
-    switch (proposition.kind) {
-      case "adresse":
-        setEdition({ site, champ: "adresse", valeur: site.url ?? "", viaLiaison: true });
+    switch (executable.mode) {
+      case "deployer":
+        demanderPremierDeploiement({
+          site: { id: site.id, name: site.name },
+          confirmer,
+          onDebut: () => {
+            setCorrectionResultat(null);
+            setCorrectionErreur(null);
+          },
+          onEnCours: (enCours) => setActionEnCours(enCours ? site.id : null),
+          onErreur: (message) => setCorrectionErreur(message),
+          onResultat: (resultat) => {
+            setCorrectionResultat({
+              site,
+              message: resultat.already_configured
+                ? `Projet déjà configuré pour « ${site.name} ».`
+                : `Premier déploiement lancé pour « ${site.name} » sur Vercel.`,
+              lien: urlHttpExterne(resultat.website_url),
+              detail: resultat.avertissement,
+            });
+            oublierSuggestions(site.id);
+          },
+          onSucces: () => rafraichirApresLiaison(),
+        });
         return;
-      case "depot":
-        setEdition({ site, champ: "depot", valeur: "" });
-        return;
-      case "vercel-lier":
-        setEdition({ site, champ: "projet", valeur: "" });
-        return;
-      case "vercel":
       case "redeployer":
+        demanderRedeploiement({
+          site: { id: site.id, name: site.name },
+          confirmer,
+          onDebut: () => {
+            setCorrectionResultat(null);
+            setCorrectionErreur(null);
+          },
+          onEnCours: (enCours) => setActionEnCours(enCours ? site.id : null),
+          onErreur: (message) => setCorrectionErreur(message),
+          onResultat: (resultat) =>
+            setCorrectionResultat({ site, message: resultat.message, lien: null, detail: null }),
+          onSucces: () => rafraichirApresLiaison(),
+        });
+        return;
+      case "lier-detecte": {
+        const enCours = (valeur: boolean) => setActionEnCours(valeur ? site.id : null);
+        const surSucces = (message: string) => (reponse: ReponseLiaison) => {
+          setCorrectionResultat({
+            site,
+            message,
+            lien: urlHttpExterne(reponse.url_publique),
+            detail: null,
+          });
+          oublierSuggestions(site.id);
+          rafraichirApresLiaison();
+        };
+        if (executable.suggestionVercel) {
+          const corps = corpsLiaisonSuggestionVercel(executable.suggestionVercel);
+          if (!corps) {
+            setCorrectionErreur("Le projet Vercel détecté ne peut pas être lié : son identifiant est invalide.");
+            return;
+          }
+          const domaines = executable.suggestionVercel.domaines.length
+            ? ` Domaines détectés : ${executable.suggestionVercel.domaines.join(", ")}.`
+            : "";
+          demanderLiaisonDetectee({
+            site: { id: site.id, name: site.name },
+            confirmer,
+            libelleDetecte: executable.suggestionVercel.nom,
+            nature: "Le projet Vercel",
+            description: `Le projet Vercel détecté « ${executable.suggestionVercel.nom} » (${executable.suggestionVercel.id}) sera vérifié auprès de Vercel à l’enregistrement, puis relié à ce site.${domaines} Aucun identifiant n’est à saisir.`,
+            corps,
+            onEnCours: enCours,
+            onErreur: setCorrectionErreur,
+            onSucces: surSucces(`Projet Vercel détecté lié à « ${site.name} ».`),
+          });
+          return;
+        }
+        if (executable.suggestionGithub) {
+          const corps = corpsLiaisonSuggestionGithub(executable.suggestionGithub);
+          if (!corps) {
+            setCorrectionErreur("Le dépôt GitHub détecté ne peut pas être lié : son nom est invalide.");
+            return;
+          }
+          const descriptionDepot = executable.suggestionGithub.description
+            ? ` ${executable.suggestionGithub.description}`
+            : "";
+          demanderLiaisonDetectee({
+            site: { id: site.id, name: site.name },
+            confirmer,
+            libelleDetecte: executable.suggestionGithub.full_name,
+            nature: "Le dépôt GitHub",
+            description: `Le dépôt GitHub détecté « ${executable.suggestionGithub.full_name} » sera vérifié auprès de GitHub à l’enregistrement, puis relié à ce site.${descriptionDepot} Aucun identifiant n’est à saisir.`,
+            corps,
+            onEnCours: enCours,
+            onErreur: setCorrectionErreur,
+            onSucces: surSucces(`Dépôt GitHub détecté lié à « ${site.name} ».`),
+          });
+          return;
+        }
+        return;
+      }
+      case "manuel":
+        if (executable.kind === "adresse") {
+          setEdition({ site, champ: "adresse", valeur: site.url ?? "", viaLiaison: true });
+        } else if (executable.kind === "vercel-lier") {
+          setEdition({ site, champ: "projet", valeur: "" });
+        } else if (executable.kind === "depot") {
+          setEdition({ site, champ: "depot", valeur: "" });
+        }
+        return;
+      case "fiche":
         ouvrirFiche(site, "development");
         return;
+      case "resoudre": {
+        // Suggestions pas encore chargees : on les charge au clic (une seule
+        // ligne, a la demande), puis on lie le candidat detecte ou on
+        // renvoie a la fiche. Un refus de detection s'affiche tel quel.
+        setActionEnCours(site.id);
+        setCorrectionErreur(null);
+        try {
+          const suggestions = await chargerSuggestions(site);
+          if (executable.kind === "vercel-lier" && suggestions.vercel) {
+            setActionEnCours(null);
+            await lancerExecutable(site, {
+              kind: "vercel-lier",
+              mode: "lier-detecte",
+              libelle: `Lier le projet détecté : ${suggestions.vercel.nom}`,
+              suggestionVercel: suggestions.vercel,
+            });
+            return;
+          }
+          if (executable.kind === "depot" && suggestions.github) {
+            setActionEnCours(null);
+            await lancerExecutable(site, {
+              kind: "depot",
+              mode: "lier-detecte",
+              libelle: `Lier ${suggestions.github.full_name}`,
+              suggestionGithub: suggestions.github,
+            });
+            return;
+          }
+          ouvrirFiche(site, "development");
+        } catch (cause) {
+          setCorrectionErreur(
+            cause instanceof Error ? cause.message : "La détection du projet Vercel et du dépôt GitHub a échoué.",
+          );
+        } finally {
+          setActionEnCours(null);
+        }
+        return;
+      }
     }
   }
 
@@ -1156,12 +1377,19 @@ export function PanneauSites({
                         !repo &&
                         !site.deploiement?.vercel_project_id;
                       const urlReelle = !adressePubliqueInvalide(site.url);
-                      const toutesPropositions = propositionsSite(site);
-                      const primaire =
-                        toutesPropositions.find((proposition) => propositionActionnable(proposition)) ?? null;
-                      const propositionsSecondaires = toutesPropositions.filter(
-                        (proposition) => proposition !== primaire && propositionActionnable(proposition),
+                      const suggestionsSite = suggestionsParSite[site.id] ?? null;
+                      const executables = propositionsExecutables(
+                        site,
+                        {
+                          peutProvisionner: peutProvisionnerSites,
+                          peutModifier: peutModifierSites,
+                          peutDeployer: peutDeployerVercel,
+                        },
+                        suggestionsChargeesPour[site.id] === true,
+                        suggestionsSite,
                       );
+                      const primaire = executables[0] ?? null;
+                      const propositionsSecondaires = executables.slice(1);
 
                       return (
                         <tr key={site.id}>
@@ -1323,9 +1551,10 @@ export function PanneauSites({
                                 <button
                                   className={styles.boutonProposition}
                                   type="button"
+                                  disabled={actionEnCours === site.id}
                                   title={`Action proposée pour ${site.name} : ${primaire.libelle}`}
                                   aria-label={`Action proposée pour ${site.name} : ${primaire.libelle}`}
-                                  onClick={() => lancerProposition(site, primaire)}>
+                                  onClick={() => void lancerExecutable(site, primaire)}>
                                   <Icone nom={iconeProposition(primaire.kind)} taille={14} />
                                   {primaire.libelle}
                                 </button>
@@ -1387,6 +1616,22 @@ export function PanneauSites({
                                   <span>{site.tenant?.name ?? "Client"}</span>
                                 </div>
 
+                                {suggestionsEnChargementPour[site.id] && (
+                                  <p className={styles.menuSuggestionNote} role="status">
+                                    Détection du projet Vercel et du dépôt GitHub…
+                                  </p>
+                                )}
+                                {suggestionsErreurParSite[site.id] && (
+                                  <p className={styles.menuSuggestionErreur} role="alert">
+                                    {suggestionsErreurParSite[site.id]}
+                                  </p>
+                                )}
+                                {suggestionsSite?.avertissements.map((avertissement) => (
+                                  <p key={avertissement} className={styles.menuSuggestionNote}>
+                                    {avertissement}
+                                  </p>
+                                ))}
+
                                 <button
                                   className={styles.menuItem}
                                   type="button"
@@ -1401,11 +1646,12 @@ export function PanneauSites({
 
                                 {propositionsSecondaires.map((proposition) => (
                                   <button
-                                    key={proposition.kind}
+                                    key={`${proposition.kind}-${proposition.mode}`}
                                     className={styles.menuItem}
                                     type="button"
                                     role="menuitem"
-                                    onClick={() => lancerProposition(site, proposition)}>
+                                    disabled={actionEnCours === site.id}
+                                    onClick={() => void lancerExecutable(site, proposition)}>
                                     <Icone nom={iconeProposition(proposition.kind)} taille={14} />
                                     {proposition.libelle}
                                   </button>
@@ -1699,6 +1945,52 @@ export function PanneauSites({
                 Fermer le résultat
               </button>
             </div>
+          </div>
+        )}
+
+        {correctionResultat && (
+          <div className={styles.banniere} role="status">
+            <div className={styles.banniereEntete}>
+              <span className={`${styles.banniereIcone} ${styles.banniereIconeVert}`}>
+                <Icone nom="check" taille={17} />
+              </span>
+              <div>
+                <strong className={styles.banniereTitre}>
+                  Correction appliquée pour « {correctionResultat.site.name} »
+                </strong>
+                <p className={styles.banniereTexte}>{correctionResultat.message}</p>
+                {correctionResultat.detail ? (
+                  <p className={styles.banniereTexte}>{correctionResultat.detail}</p>
+                ) : null}
+              </div>
+            </div>
+            {correctionResultat.lien && (
+              <div className={styles.banniereLiens}>
+                <span>
+                  Lien rendu par la plateforme :{" "}
+                  <a href={correctionResultat.lien} target="_blank" rel="noreferrer noopener">
+                    {correctionResultat.lien}
+                  </a>
+                </span>
+              </div>
+            )}
+            <div className={styles.banniereActions}>
+              <button
+                className={styles.boutonSecondaire}
+                type="button"
+                onClick={() => setCorrectionResultat(null)}>
+                Fermer le résultat
+              </button>
+            </div>
+          </div>
+        )}
+
+        {correctionErreur && (
+          <div className="notice error" role="alert">
+            <p>{correctionErreur}</p>
+            <button className={styles.boutonSecondaire} type="button" onClick={() => setCorrectionErreur(null)}>
+              Fermer
+            </button>
           </div>
         )}
 

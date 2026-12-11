@@ -14,16 +14,22 @@
  *
  * La priorite est fixe et totale, du plus bloquant au moins bloquant :
  *
- *   1. adresse invalide   — rien d'autre n'a de sens sans adresse reelle ;
- *   2. pas de projet Vercel (avec une vraie adresse) — deployer, ou lier ;
- *   3. pas de depot GitHub — lier le depot existant ;
- *   4. ne repond pas avec un projet lie — redeployer depuis la fiche.
+ *   1. adresse invalide sans projet — deployer : la reprise cree la vraie
+ *      adresse (mgs refuse `Corriger l'adresse` en `.invalid` inventee, et
+ *      le deploiement donne son URL reelle au site) ;
+ *   2. pas de projet Vercel — deployer (reprise), ou lier le projet detecte ;
+ *   3. pas de depot GitHub — lier le depot detecte, sinon la fiche ;
+ *   4. ne repond pas avec un projet lie — redeployer directement.
  *
  * Une seule action primaire par ligne : la premiere de cette liste que le
- * role de l'operateur autorise. Les suivantes restent dans le menu Options.
+ * role de l'operateur autorise, rendue executable (`propositionsExecutables`
+ * ci-dessous). Les suivantes restent dans le menu Options, toujours
+ * executables aussi : le manuel n'est qu'un repli (« saisir un autre »),
+ * jamais le geste principal quand une correction directe existe.
  */
 
 import type { Site } from "./contrat";
+import type { DemandeConfirmation } from "./etats";
 
 /** Une adresse HTTPS reelle, normalisee en son origine — ou `null` si illisible. */
 export function normaliserAdressePublique(valeur: string): string | null {
@@ -98,12 +104,20 @@ export function propositionsSite(site: Site): PropositionSite[] {
   const aProjetVercel = Boolean(site.deploiement?.vercel_project_id);
   const aDepot = Boolean(site.deploiement?.github_repository);
 
-  if (!urlReelle) {
-    propositions.push({ kind: "adresse", libelle: LIBELLES_PROPOSITIONS.adresse });
-  }
-  if (!aProjetVercel && urlReelle) {
+  if (!aProjetVercel) {
+    // Sans projet, le deploiement est la correction de l'adresse fictive
+    // autant que du projet absent : la reprise accepte `.invalid` et mgs
+    // rend la vraie URL Vercel creee. « Corriger l'adresse » en repli
+    // manuel vient ensuite, puis le depot.
     propositions.push({ kind: "vercel", libelle: LIBELLES_PROPOSITIONS.vercel });
     propositions.push({ kind: "vercel-lier", libelle: LIBELLES_PROPOSITIONS["vercel-lier"] });
+    if (!urlReelle) {
+      propositions.push({ kind: "adresse", libelle: LIBELLES_PROPOSITIONS.adresse });
+    }
+  } else if (!urlReelle) {
+    // Projet lie mais adresse fictive : deployer n'a plus de sens (un projet
+    // existe deja), seule la correction manuelle de l'adresse reste.
+    propositions.push({ kind: "adresse", libelle: LIBELLES_PROPOSITIONS.adresse });
   }
   if (!aDepot) {
     propositions.push({ kind: "depot", libelle: LIBELLES_PROPOSITIONS.depot });
@@ -178,4 +192,289 @@ export async function patchLiaisonSite(
     github_repository: typeof payload?.github_repository === "string" ? payload.github_repository : null,
     vercel_project_id: typeof payload?.vercel_project_id === "string" ? payload.vercel_project_id : null,
   };
+}
+
+/* ========================================================================= *
+ * SUGGESTIONS DETECTEES PAR MGS — jamais affichees quand elles n'existent.  *
+ * ========================================================================= */
+
+/** Le projet Vercel detecte par mgs (`GET /v1/admin/sites/{siteId}/suggestions`). */
+export type SuggestionVercel = { id: string; nom: string; domaines: string[] };
+
+/** Le depot GitHub detecte par mgs, par nom de depot. */
+export type SuggestionGithub = {
+  full_name: string;
+  url: string | null;
+  description: string | null;
+};
+
+export type SuggestionsSite = {
+  vercel: SuggestionVercel | null;
+  github: SuggestionGithub | null;
+  avertissements: string[];
+};
+
+function chaineNettoyee(valeur: unknown): string | null {
+  return typeof valeur === "string" && valeur.trim() ? valeur.trim() : null;
+}
+
+/**
+ * Relit la reponse de detection sans rien inventer : un candidat illisible
+ * ou hors format (projet sans `prj_`, depot sans `proprietaire/depot`) vaut
+ * `null`, exactement comme « aucun candidat » ou « candidat ambigu » cote
+ * mgs. Seules les valeurs relues ici peuvent etre proposees a la liaison.
+ */
+export function analyserSuggestionsSite(corps: unknown): SuggestionsSite | null {
+  if (!corps || typeof corps !== "object") return null;
+  const source = corps as Record<string, unknown>;
+
+  let vercel: SuggestionVercel | null = null;
+  const vercelBrut = source.vercel;
+  if (vercelBrut && typeof vercelBrut === "object") {
+    const candidat = vercelBrut as Record<string, unknown>;
+    const id = chaineNettoyee(candidat.id);
+    if (id && projetVercelValide(id)) {
+      vercel = {
+        id,
+        nom: chaineNettoyee(candidat.nom) ?? id,
+        domaines: Array.isArray(candidat.domaines)
+          ? candidat.domaines.filter((domaine): domaine is string => typeof domaine === "string" && domaine.trim().length > 0)
+          : [],
+      };
+    }
+  }
+
+  let github: SuggestionGithub | null = null;
+  const githubBrut = source.github;
+  if (githubBrut && typeof githubBrut === "object") {
+    const candidat = githubBrut as Record<string, unknown>;
+    const fullName = chaineNettoyee(candidat.full_name);
+    if (fullName && depotValide(fullName)) {
+      github = {
+        full_name: fullName,
+        url: chaineNettoyee(candidat.url),
+        description: chaineNettoyee(candidat.description),
+      };
+    }
+  }
+
+  return {
+    vercel,
+    github,
+    avertissements: Array.isArray(source.avertissements)
+      ? source.avertissements.filter(
+          (avertissement): avertissement is string =>
+            typeof avertissement === "string" && avertissement.trim().length > 0,
+        )
+      : [],
+  };
+}
+
+/**
+ * `GET /api/admin/sites/{siteId}/suggestions` (relais `sites.manage` vers
+ * mgs). Le refus est leve avec son message, tel quel : l'appelant affiche
+ * l'erreur au lieu d'une suggestion inventee ou d'un succes silencieux.
+ */
+export async function chargerSuggestionsSite(siteId: string): Promise<SuggestionsSite> {
+  const reponse = await fetch(`/api/admin/sites/${encodeURIComponent(siteId)}/suggestions`, {
+    cache: "no-store",
+  });
+  const payload = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
+  if (!reponse.ok) {
+    throw new Error(
+      typeof payload?.error === "string" && payload.error.trim()
+        ? payload.error
+        : "La détection du projet Vercel et du dépôt GitHub a échoué.",
+    );
+  }
+  const suggestions = analyserSuggestionsSite(payload);
+  if (!suggestions) {
+    throw new Error("La détection du projet Vercel et du dépôt GitHub a échoué.");
+  }
+  return suggestions;
+}
+
+/** Le corps exact de la liaison d'un projet Vercel detecte : son `id` relu. */
+export function corpsLiaisonSuggestionVercel(
+  suggestion: SuggestionVercel,
+): { vercel_project_id: string } | null {
+  return corpsLiaisonProjet(suggestion.id);
+}
+
+/** Le corps exact de la liaison d'un depot detecte : son `full_name` relu. */
+export function corpsLiaisonSuggestionGithub(
+  suggestion: SuggestionGithub,
+): { github_repository: string } | null {
+  return corpsLiaisonDepot(suggestion.full_name);
+}
+
+/* ========================================================================= *
+ * PROPOSITIONS EXECUTABLES — une correction, pas un formulaire.              *
+ * ========================================================================= */
+
+export type ModePropositionExecutable =
+  | "deployer"
+  | "lier-detecte"
+  | "manuel"
+  | "fiche"
+  | "resoudre"
+  | "redeployer";
+
+export type PropositionExecutable = {
+  kind: PropositionKind;
+  mode: ModePropositionExecutable;
+  libelle: string;
+  suggestionVercel?: SuggestionVercel;
+  suggestionGithub?: SuggestionGithub;
+};
+
+export type DroitsCorrectionsSite = {
+  /** `sites.provision` + `secrets.manage` : les deux droits de la reprise. */
+  peutProvisionner: boolean;
+  /** `sites.manage` : liaison (detectee ou manuelle) et correction d'adresse. */
+  peutModifier: boolean;
+  /** `vercel.deploy` : redéploiement de production. */
+  peutDeployer: boolean;
+};
+
+/**
+ * Les corrections executables d'une ligne, dans l'ordre de priorite de
+ * `propositionsSite`, filtrees par les droits reels de l'operateur — aucun
+ * bouton n'est donc rendu sans le droit que sa route exige.
+ *
+ * - `deployer` et `redeployer` s'executent depuis la liste (confirmation +
+ *   code personnel dans les demandeurs d'`operations-site.tsx`) ;
+ * - `lier-detecte` appelle le PATCH de liaison avec la valeur detectee,
+ *   sans champ a taper (`demanderLiaisonDetectee` ci-dessous) ;
+ * - `resoudre` (suggestions pas encore chargees) charge la detection au
+ *   clic, puis lie le candidat ou renvoie a la fiche — la detection n'est
+ *   jamais lancee pour toutes les lignes au chargement de la liste ;
+ * - `fiche` (detection chargee, aucun candidat) renvoie a la section
+ *   Developpement de la fiche, libelle honnetement ;
+ * - `manuel` (« saisir un autre ») garde la boite d'edition existante, en
+ *   repli seulement.
+ */
+export function propositionsExecutables(
+  site: Site,
+  droits: DroitsCorrectionsSite,
+  suggestionsChargees: boolean,
+  suggestions: SuggestionsSite | null,
+): PropositionExecutable[] {
+  const executables: PropositionExecutable[] = [];
+  for (const proposition of propositionsSite(site)) {
+    switch (proposition.kind) {
+      case "vercel":
+        if (droits.peutProvisionner) {
+          executables.push({ kind: "vercel", mode: "deployer", libelle: LIBELLES_PROPOSITIONS.vercel });
+        }
+        break;
+      case "vercel-lier": {
+        if (!droits.peutModifier) break;
+        if (suggestions?.vercel) {
+          executables.push({
+            kind: "vercel-lier",
+            mode: "lier-detecte",
+            libelle: `Lier le projet détecté : ${suggestions.vercel.nom}`,
+            suggestionVercel: suggestions.vercel,
+          });
+        } else if (suggestionsChargees) {
+          executables.push({
+            kind: "vercel-lier",
+            mode: "fiche",
+            libelle: "Lier le projet depuis la fiche",
+          });
+        } else {
+          executables.push({
+            kind: "vercel-lier",
+            mode: "resoudre",
+            libelle: LIBELLES_PROPOSITIONS["vercel-lier"],
+          });
+        }
+        executables.push({
+          kind: "vercel-lier",
+          mode: "manuel",
+          libelle: "Saisir un autre projet",
+        });
+        break;
+      }
+      case "adresse":
+        if (droits.peutModifier) {
+          executables.push({ kind: "adresse", mode: "manuel", libelle: LIBELLES_PROPOSITIONS.adresse });
+        }
+        break;
+      case "depot": {
+        if (!droits.peutModifier) break;
+        if (suggestions?.github) {
+          executables.push({
+            kind: "depot",
+            mode: "lier-detecte",
+            libelle: `Lier ${suggestions.github.full_name}`,
+            suggestionGithub: suggestions.github,
+          });
+        } else if (suggestionsChargees) {
+          executables.push({
+            kind: "depot",
+            mode: "fiche",
+            libelle: "Lier le dépôt depuis la fiche",
+          });
+        } else {
+          executables.push({
+            kind: "depot",
+            mode: "resoudre",
+            libelle: LIBELLES_PROPOSITIONS.depot,
+          });
+        }
+        executables.push({
+          kind: "depot",
+          mode: "manuel",
+          libelle: "Saisir un autre dépôt",
+        });
+        break;
+      }
+      case "redeployer":
+        if (droits.peutDeployer) {
+          executables.push({ kind: "redeployer", mode: "redeployer", libelle: LIBELLES_PROPOSITIONS.redeployer });
+        }
+        break;
+    }
+  }
+  return executables;
+}
+
+/**
+ * Lie directement la reference detectee, apres confirmation. Le PATCH de
+ * liaison n'exige pas de code personnel (la route console ne l'impose pas,
+ * contrairement au deploiement) : la confirmation nomme la valeur qui sera
+ * verifiee par mgs aupres du fournisseur. Le succes rend la reponse de mgs
+ * telle quelle ; le refus remonte tel quel, aucun faux succes.
+ */
+export function demanderLiaisonDetectee(args: {
+  site: { id: string; name: string };
+  confirmer: (demande: DemandeConfirmation) => void;
+  libelleDetecte: string;
+  nature: string;
+  description?: string;
+  corps: Record<string, string>;
+  onEnCours?: (enCours: boolean) => void;
+  onSucces?: (reponse: ReponseLiaison) => void;
+  onErreur?: (message: string) => void;
+}) {
+  args.confirmer({
+    titre: `Lier ${args.libelleDetecte} à « ${args.site.name} » ?`,
+    description:
+      args.description ??
+      `${args.nature} détectée par la plateforme sera vérifiée auprès de son fournisseur à l’enregistrement, puis reliée à ce site. Aucun identifiant n’est à saisir.`,
+    libelleConfirmer: "Lier",
+    action: async () => {
+      args.onEnCours?.(true);
+      try {
+        const reponse = await patchLiaisonSite(args.site.id, args.corps);
+        args.onSucces?.(reponse);
+      } catch (cause) {
+        args.onErreur?.(cause instanceof Error ? cause.message : "La liaison n’a pas été enregistrée.");
+      } finally {
+        args.onEnCours?.(false);
+      }
+    },
+  });
 }

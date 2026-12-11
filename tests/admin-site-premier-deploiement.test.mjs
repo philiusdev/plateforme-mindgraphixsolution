@@ -27,9 +27,12 @@ test("le guide de premier déploiement ne s'affiche que sans projet Vercel", () 
 });
 
 test("le payload de reprise est minimal et passe par le code personnel", () => {
+  // Le demandeur partage (operations-site.tsx, appele par la fiche et par
+  // la liste) porte le payload exact de la reprise.
+  assert.match(operations, /export function demanderPremierDeploiement\(/);
   assert.match(
     operations,
-    /fetchAvecReauthentification\("\/api\/admin\/sites\/deploy", \{[\s\S]{0,200}body: JSON\.stringify\(\{ site_id: site\.id, reprise: true \}\)/,
+    /fetchAvecReauthentification\("\/api\/admin\/sites\/deploy", \{[\s\S]{0,200}body: JSON\.stringify\(\{ site_id: args\.site\.id, reprise: true \}\)/,
   );
   // Échap de la boîte de code : ni succès ni erreur affichés.
   assert.match(operations, /if \(estAnnulationStepUp\(reponse\)\) return;/);
@@ -78,7 +81,10 @@ test("le succès affiche le lien renvoyé (website_url) et l'état, jamais un id
 });
 
 test("après succès, la fiche se recharge (overview + intégrations) via onOperationsChange", () => {
-  assert.match(operations, /onOperationsChange\?\.\(\);/);
+  // Le demandeur partage rend la main via onSucces ; la fiche y branche
+  // son onOperationsChange, la liste son rechargement de page.
+  assert.match(operations, /args\.onSucces\?\.\(\);/);
+  assert.match(operations, /onSucces: onOperationsChange,/);
   assert.match(
     fiche,
     /onOperationsChange=\{\(\) => \{\s*\n?\s*setTentative\(\(valeur\) => valeur \+ 1\);/,
@@ -93,7 +99,8 @@ test("les erreurs mgs sont propagées telles quelles, sans faux succès", () => 
     operations,
     /throw new Error\(typeof corps\?\.error === "string" \? corps\.error : "Le premier déploiement a échoué\."\);/,
   );
-  assert.match(operations, /setErreur\(cause instanceof Error \? cause\.message : "Le premier déploiement a échoué\."\);/);
+  assert.match(operations, /args\.onErreur\?\.\(cause instanceof Error \? cause\.message : "Le premier déploiement a échoué\."\)/);
+  assert.match(operations, /onErreur: \(message\) => setErreur\(message\),/);
   assert.match(trancheGuide, /role="alert"/);
   // Aucun lien n'est inventé côté client.
   assert.doesNotMatch(operations, /`https:\/\/\$\{[^}]*\}\.vercel\.app`/);
