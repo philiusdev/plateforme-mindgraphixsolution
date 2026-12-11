@@ -1,13 +1,13 @@
+/* Base de donnees de production : cartes sauvegarde et migration uniformes. */
+
 .bloc {
   display: grid;
   gap: var(--ui-space-3);
   margin-bottom: var(--ui-space-4);
   padding: var(--ui-space-4);
-  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--line));
-  border-radius: var(--ui-radius-large);
-  background:
-    radial-gradient(ellipse at 0% 0, color-mix(in srgb, var(--primary) 10%, transparent), transparent 50%),
-    var(--surface-2);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .entete {
@@ -22,11 +22,13 @@
   margin: 0 0 var(--ui-space-1);
   color: var(--ink);
   font-size: var(--ui-text-label);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .note {
   margin: 0;
-  max-width: 72ch;
+  max-width: 65ch;
   color: var(--ink-doux);
   font-size: var(--ui-text-small);
   line-height: 1.55;
@@ -44,22 +46,32 @@
   align-content: start;
   padding: var(--ui-space-3);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--surface);
+  border-radius: var(--carte-rayon);
+  background: var(--surface-2);
 }
 
 .carte h4 {
   margin: 0;
-  color: var(--ink);
-  font-size: var(--ui-text-small);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
 }
 
 .run {
   margin: 0;
   color: var(--muted);
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.run code,
+.liste code {
+  color: var(--ink-doux);
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  overflow-wrap: anywhere;
 }
 
 .liste {
@@ -70,6 +82,7 @@
   color: var(--muted);
   font-size: var(--ui-text-small);
   line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
 .actionFantome {
@@ -79,9 +92,9 @@
   min-height: var(--ui-target);
   padding: 0 var(--ui-space-3);
   border: 1px solid var(--line-fort);
-  border-radius: var(--ui-radius);
+  border-radius: var(--rayon);
   background: var(--surface-2);
-  color: var(--ink);
+  color: var(--ink-doux);
   cursor: pointer;
   font-size: var(--ui-text-small);
   font-weight: 600;
@@ -89,6 +102,17 @@
   transition: background 150ms, color 150ms, border-color 150ms;
 }
 
-.actionFantome { border-color: transparent; background: transparent; color: var(--muted); }
-.actionFantome:hover { color: var(--ink); }
-.actionFantome:disabled { opacity: 0.6; cursor: not-allowed; }
+.actionFantome:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-3);
+}
+
+.actionFantome:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.actionFantome:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

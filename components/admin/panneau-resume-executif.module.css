@@ -1,4 +1,4 @@
-/* Résumé exécutif — état agrégé de la plateforme, vue analyste. */
+/* Resume executif — etat agrege de la plateforme, vue analyste. */
 .zone {
   display: grid;
   gap: var(--ui-space-4);
@@ -6,7 +6,7 @@
 }
 
 .panneau {
-  border: 1px solid var(--line);
+  border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
   padding: var(--ui-space-4) var(--ui-space-5);
@@ -15,9 +15,9 @@
 .panneau h4 {
   margin: 0 0 var(--ui-space-3);
   color: var(--ink);
-  font-size: var(--ui-text-section-heading);
+  font-size: var(--ui-text-label);
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 
 .tableau {
@@ -33,17 +33,22 @@
 .tableau th,
 .tableau td {
   text-align: left;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
 
 .tableau thead th {
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tableau tbody tr:hover {
+  background: var(--surface-2);
 }
 
 .tableau tbody tr:last-child th,
@@ -58,9 +63,11 @@
 
 .total th {
   color: var(--ink);
+  border-top: 1px solid var(--line-fort);
 }
 
 .total td {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
+  border-top: 1px solid var(--line-fort);
 }

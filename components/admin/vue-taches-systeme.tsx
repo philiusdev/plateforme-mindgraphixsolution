@@ -314,8 +314,12 @@ function LigneFournisseur({
   return (
     <CarteConsole
       titre={nom}
-      actions={<Badge ton={etat.ton}>{etat.libelle}</Badge>}>
-      {compte ? <p className={styles.fournisseurDetail}>{compte}</p> : null}
+      actions={
+        <span className={styles.badgeEtat}>
+          <Badge ton={etat.ton}>{etat.libelle}</Badge>
+        </span>
+      }>
+      {compte ? <p className={styles.fournisseurCompte}>{compte}</p> : null}
       <p className={styles.fournisseurDetail}>{detail}</p>
       {erreur ? <p className={styles.fournisseurErreur}>{erreur}</p> : null}
     </CarteConsole>
@@ -486,7 +490,11 @@ function CarteOpenRouter({
   return (
     <CarteConsole
       titre="Assistant IA (OpenRouter)"
-      actions={<Badge ton={etat.ton}>{etat.libelle}</Badge>}>
+      actions={
+        <span className={styles.badgeEtat}>
+          <Badge ton={etat.ton}>{etat.libelle}</Badge>
+        </span>
+      }>
       <p className={styles.fournisseurDetail}>
         Clé et modèle de l’assistant IA de l’éditeur. La clé n’est jamais affichée : seul
         un masque est relu. Laisser le champ de clé vide garde la clé en place ; seul un
@@ -495,11 +503,11 @@ function CarteOpenRouter({
       <dl className={styles.meta}>
         <div>
           <dt>État de la clé</dt>
-          <dd>{etat.libelle}</dd>
+          <dd className={styles.metaValeurMono}>{etat.libelle}</dd>
         </div>
         <div>
           <dt>Modèle</dt>
-          <dd>{valeurTexte(modeleRelu)}</dd>
+          <dd className={styles.metaValeurMono}>{valeurTexte(modeleRelu)}</dd>
         </div>
       </dl>
       <form

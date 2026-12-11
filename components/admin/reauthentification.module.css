@@ -1,4 +1,5 @@
-/* Dialogue de confirmation recente des actions sensibles. */
+/* Dialogue de confirmation recente des actions sensibles : modale sobre
+   centree, carte bordee, champ code en mono, aucun decor anime. */
 
 .overlay {
   position: fixed;
@@ -15,60 +16,46 @@
 }
 
 .overlay[data-mode="saisir"] {
-  background: var(--fond);
+  background: var(--voile);
 }
 
 .boite {
-  --terminal-orange: #ff7900;
-  --terminal-ambre: #ff9d00;
-  --hud-cyan: var(--terminal-orange);
-  --hud-cyan-vif: var(--terminal-ambre);
-  --primary: var(--terminal-orange);
-  --primary-vif: var(--terminal-ambre);
-  --sur-accent: #100900;
-  --warning: #ffb454;
-  --sur-warning: #100900;
+  --terminal-orange: var(--primary);
+  --terminal-ambre: var(--primary-vif);
+  --hud-cyan: var(--primary);
+  --hud-cyan-vif: var(--primary-vif);
   width: 100%;
   max-width: 440px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 24px;
-  background: var(--surface);
-  border: 1px solid var(--line-fort);
-  border-radius: 14px;
-  box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.75);
+  background: var(--carte);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  box-shadow: var(--ombre-forte);
 }
 
 .overlay[data-mode="email"] {
-  background: #050505;
-  backdrop-filter: none;
-}
-
-.overlay[data-mode="email"]:has(.boite[data-mode="saisir"]) {
   background: var(--voile);
-  backdrop-filter: blur(5px);
+  backdrop-filter: none;
 }
 
 .boite[data-mode="email"] {
   display: grid;
   max-width: 520px;
   gap: 14px;
-  /* Fond toujours proche du noir (boite « terminal »), hors bascule de theme :
-     l'encre de base est donc une encre claire figee, lisible sur #080808 en
-     sombre ET en clair (les enfants reprennent tous cette meme teinte). */
-  color: #f0e7de;
+  color: var(--ink);
   padding: clamp(16px, 3.5vw, 22px);
-  border: 1px solid rgba(200, 141, 109, 0.3);
-  border-radius: 10px;
-  background: linear-gradient(145deg, rgba(200, 141, 109, 0.07), transparent 52%), #080808;
-  box-shadow: 0 18px 48px -36px rgba(200, 141, 109, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.035);
-  animation: security-panel-enter var(--transition) var(--hud-ease) both;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--ombre-forte);
 }
 
 .boite[data-mode="email"] h2 {
   margin: 0;
-  color: #f0e7de;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0;
@@ -76,12 +63,12 @@
 }
 
 .boite[data-mode="email"] .texte {
-  color: #c8c0b7;
+  color: var(--muted);
   text-align: left;
 }
 
 .boite[data-mode="email"] .texte strong {
-  color: #f0e7de;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -94,19 +81,18 @@
 .boite[data-mode="email"] .confirmer {
   grid-column: 1 / -1;
   min-height: 42px;
-  border: 1px solid rgba(200, 141, 109, 0.58);
-  border-radius: 999px;
-  background: rgba(12, 11, 10, 0.9);
-  color: #f0e7de;
-  font: 600 11px/1.3 var(--font-mono);
-  letter-spacing: 0.08em;
-  transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  border: 1px solid var(--primary);
+  border-radius: var(--rayon);
+  background: var(--primary);
+  color: var(--sur-accent);
+  font: 600 13px/1.3 var(--font-sans);
+  transition: background 160ms ease, border-color 160ms ease;
 }
 
 .boite[data-mode="email"] .confirmer:hover:not(:disabled) {
-  border-color: #d7a07b;
-  color: #e4b895;
-  box-shadow: 0 0 22px -12px rgba(215, 160, 123, 0.7);
+  border-color: var(--primary-vif);
+  background: var(--primary-vif);
+  color: var(--sur-accent);
 }
 
 .boite[data-mode="email"] .confirmer:disabled {
@@ -114,13 +100,13 @@
 }
 
 .boite[data-mode="email"] .confirmer:focus-visible {
-  outline: 2px solid #d7a07b;
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
 .boite[data-mode="email"] .auth-login-restart {
   justify-self: end;
-  color: #d7a07b;
+  color: var(--primary-texte);
   font-size: 11px;
 }
 
@@ -131,7 +117,7 @@
 .boite h2 {
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
   letter-spacing: -0.02em;
 }
@@ -152,7 +138,7 @@
 .info {
   margin: 0;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--rayon);
   border: 1px solid var(--line);
   background: var(--surface-2);
   font-size: 13px;
@@ -168,7 +154,10 @@
 .champ {
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -180,17 +169,23 @@
 .champ input {
   width: 100%;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--rayon);
   border: 1px solid var(--line-fort);
   background: var(--surface-2);
   color: var(--ink);
+  font-family: var(--font-mono);
   font-size: 18px;
   letter-spacing: 0.28em;
   text-align: center;
+  text-transform: none;
+}
+
+.champ input:hover {
+  border-color: var(--primary);
 }
 
 .champ input:focus-visible {
-  outline: 2px solid var(--terminal-orange);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -212,67 +207,16 @@
   font-size: 12px;
 }
 
-.ecranSecurite {
-  --terminal-orange: #ff7900;
-  --terminal-ambre: #ff9d00;
+".ecranSecurite {
+  --terminal-orange: var(--primary);
+  --terminal-ambre: var(--primary-vif);
   position: relative;
-  overflow: hidden;
-  isolation: isolate;
   display: grid;
   gap: 14px;
   padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--terminal-orange) 40%, var(--line-fort));
-  border-radius: 12px;
-  background:
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--terminal-orange) 12%, transparent), transparent 70%),
-    var(--surface);
-  box-shadow:
-    inset 0 0 34px color-mix(in srgb, var(--terminal-orange) 8%, transparent),
-    0 0 30px -12px color-mix(in srgb, var(--terminal-orange) 28%, transparent);
-}
-
-.ecranSecurite::before,
-.ecranSecurite::after {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  content: "";
-}
-
-.ecranSecurite > * {
-  position: relative;
-  z-index: 1;
-}
-
-.ecranSecurite::before {
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--terminal-ambre) 82%, transparent) 0 1px, transparent 2px) 13% 22% / 100% 44px,
-    radial-gradient(circle, color-mix(in srgb, var(--terminal-orange) 70%, transparent) 0 1px, transparent 2px) 84% 60% / 100% 58px;
-  opacity: 0.42;
-  animation: terminal-particules 11s linear infinite;
-}
-
-.ecranSecurite::after {
-  inset: 12% 0;
-  background:
-    linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--terminal-orange) 24%, transparent) 42%, transparent 78%) 0 28% / 100% 1px no-repeat,
-    linear-gradient(90deg, transparent 22%, color-mix(in srgb, var(--terminal-ambre) 20%, transparent) 62%, transparent 96%) 0 74% / 100% 1px no-repeat,
-    linear-gradient(180deg, transparent, color-mix(in srgb, var(--terminal-orange) 22%, transparent), transparent) 16% 0 / 1px 68% no-repeat,
-    linear-gradient(180deg, transparent, color-mix(in srgb, var(--terminal-orange) 18%, transparent), transparent) 88% 30% / 1px 70% no-repeat;
-  opacity: 0.45;
-  animation: terminal-circuits 8s ease-in-out infinite alternate;
-}
-
-@keyframes terminal-particules {
-  from { background-position: 13% 22%, 84% 60%; }
-  to { background-position: 13% 68%, 84% 14%; }
-}
-
-@keyframes terminal-circuits {
-  from { opacity: 0.22; transform: translateY(3px); }
-  to { opacity: 0.62; transform: translateY(-3px); }
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
 }
 
 .ecranEntete,
@@ -280,9 +224,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--terminal-orange);
-  font: 600 10px/1.4 var(--font-mono);
-  letter-spacing: 0.09em;
+  color: var(--primary-texte);
+  font: 600 11px/1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .ecranEntete {
@@ -305,13 +250,12 @@
   height: 7px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--terminal-orange);
-  box-shadow: 0 0 10px var(--terminal-orange);
+  background: var(--primary);
 }
 
 .compteur {
-  color: var(--terminal-ambre);
-  font: 700 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink);
+  font: 600 15px/1 var(--font-mono);
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -334,9 +278,9 @@
   position: relative;
   min-height: 30px;
   padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--terminal-orange) 24%, var(--line));
-  color: var(--terminal-orange);
-  font-size: 9px;
+  border-top: 1px solid var(--line);
+  color: var(--primary-texte);
+  font-size: 11px;
 }
 
 .instruction {
@@ -354,41 +298,33 @@
 }
 
 form.auth-security-form button.boutonAutoriser {
-  --terminal-orange: #ff7900;
-  --terminal-ambre: #ff9d00;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 48px;
-  border: 1px solid color-mix(in srgb, var(--terminal-orange) 72%, var(--line-fort));
-  border-radius: 8px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, #ffffff 12%, transparent), transparent 62%),
-    var(--terminal-orange);
-  color: #100900;
+  min-height: 44px;
+  border: 1px solid var(--primary);
+  border-radius: var(--rayon);
+  background: var(--primary);
+  color: var(--sur-accent);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.01em;
-  box-shadow:
-    0 8px 26px -14px color-mix(in srgb, var(--terminal-orange) 72%, transparent),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 22%, transparent);
-  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  transition: background 150ms ease, border-color 150ms ease;
 }
 
 form.auth-security-form button.boutonAutoriser:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow:
-    0 10px 32px -13px color-mix(in srgb, var(--terminal-orange) 82%, transparent),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 28%, transparent);
+  border-color: var(--primary-vif);
+  background: var(--primary-vif);
 }
 
-form.auth-security-form button.boutonAutoriser:active:not(:disabled) {
-  transform: translateY(1px);
+form.auth-security-form button.boutonAutoriser:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 form.auth-security-form button.boutonAutoriser:disabled {
-  filter: saturate(0.55);
+  opacity: 0.55;
 }
 
 .indicateurSecurite {
@@ -396,25 +332,29 @@ form.auth-security-form button.boutonAutoriser:disabled {
   height: 7px;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--terminal-orange);
-  box-shadow: 0 0 9px var(--terminal-orange);
+  background: var(--success);
 }
 
 .ecranSecurite button.boutonTerminal {
   min-height: 28px;
   padding: 3px 9px;
-  border: 1px solid color-mix(in srgb, var(--terminal-orange) 52%, var(--line-fort));
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--terminal-orange) 7%, var(--surface-2));
-  color: var(--terminal-ambre);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink-doux);
   font: inherit;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   cursor: pointer;
 }
 
+.ecranSecurite button.boutonTerminal:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--ink);
+}
+
 .ecranSecurite button.boutonTerminal:focus-visible {
-  outline: 2px solid var(--terminal-orange);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -455,26 +395,15 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .boutonVisibilite:focus-visible {
-  outline: 2px solid #ff7900;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ecranSecurite::before,
-  .ecranSecurite::after {
-    animation: none;
-  }
-
-}
-
 .boite[data-mode="saisir"] {
-  --terminal-orange: var(--corail);
-  --terminal-ambre: var(--primary-texte);
-  --hud-cyan: var(--corail);
-  --hud-cyan-vif: var(--primary-texte);
-  --primary: var(--corail);
-  --primary-vif: var(--primary-texte);
-  --sur-accent: #ffffff;
+  --terminal-orange: var(--primary);
+  --terminal-ambre: var(--primary-vif);
+  --hud-cyan: var(--primary);
+  --hud-cyan-vif: var(--primary-vif);
   position: relative;
   z-index: 1;
   display: grid;
@@ -482,16 +411,10 @@ form.auth-security-form button.boutonAutoriser:disabled {
   max-width: 520px;
   gap: 14px;
   padding: clamp(16px, 3.5vw, 22px);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
   box-shadow: var(--ombre-forte);
-  animation: terminal-apparition 180ms var(--ease) both;
-}
-
-@keyframes terminal-apparition {
-  from { opacity: 0; transform: translateY(8px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .boite[data-mode="saisir"] :global(.auth-login-terminal) {
@@ -500,21 +423,6 @@ form.auth-security-form button.boutonAutoriser:disabled {
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
-  box-shadow: none;
-}
-
-.boite[data-mode="saisir"] .ecranSecurite {
-  --terminal-orange: var(--corail);
-  --terminal-ambre: var(--primary-texte);
-}
-
-.boite[data-mode="saisir"] .ecranSecurite::before,
-.boite[data-mode="saisir"] .ecranSecurite::after {
-  display: none;
-}
-
-.boite[data-mode="saisir"] .ecranSecurite .terminalLed,
-.boite[data-mode="saisir"] .ecranSecurite .indicateurSecurite {
   box-shadow: none;
 }
 
@@ -581,8 +489,8 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .boite[data-mode="saisir"] [data-variante="matrix"] {
-  --terminal-orange: var(--corail);
-  --terminal-ambre: var(--primary-texte);
+  --terminal-orange: var(--primary);
+  --terminal-ambre: var(--primary-vif);
 }
 
 .boite[data-mode="saisir"] [data-variante="matrix"] [class*="_cases"] > span[data-etat="remplie"],
@@ -612,29 +520,28 @@ form.auth-security-form button.boutonAutoriser:disabled {
   width: min(100%, 220px);
   min-height: var(--cible-tactile, 44px);
   justify-self: center;
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--primary);
   border-radius: var(--rayon);
-  background: var(--surface-2);
-  color: var(--primary-texte);
+  background: var(--primary);
+  color: var(--sur-accent);
   font: 600 13px/1.3 var(--font-sans);
   box-shadow: none;
-  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+  transition: background 160ms ease, border-color 160ms ease;
 }
 
 .boite[data-mode="saisir"] :global(button.auth-login-submit:hover:not(:disabled)) {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 8%, var(--surface-2));
-  color: var(--primary-texte);
+  border-color: var(--primary-vif);
+  background: var(--primary-vif);
+  color: var(--sur-accent);
+}
+
+.boite[data-mode="saisir"] :global(button.auth-login-submit:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .boite[data-mode="saisir"] :global(button.auth-login-submit:disabled) {
   opacity: 0.5;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .boite[data-mode="saisir"] {
-    animation: none;
-  }
 }
 
 @media (max-width: 480px) {

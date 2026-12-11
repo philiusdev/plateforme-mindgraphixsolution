@@ -1,17 +1,35 @@
-/* Vue Sessions : lignes denses, appareil tronque proprement. */
+/* Vue Sessions : lignes denses, appareil et IP en mono discret. */
 
 .badgeSession {
   display: inline-flex;
+  align-items: center;
   margin-left: var(--ui-space-2);
+  vertical-align: middle;
+}
+
+.badgeSession :global(.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--ui-space-1);
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .appareil {
   display: inline-block;
   max-width: 22rem;
   overflow-wrap: anywhere;
+  color: var(--ink-doux);
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
 }
 
 .ip {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
