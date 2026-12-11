@@ -75,10 +75,10 @@ test("proxySite rend un 503 explicite quand mgs-vps est injoignable", async () =
   }
 });
 
-test("proxySite refuse un chemin hors /api/v1", async () => {
+test("proxySite refuse un chemin hors des API mgs (/api/v1 et /v1)", async () => {
   const reponse = await proxySite(
     new Request("https://console.test/api/v1/agency"),
-    "/v1/admin/platform-admins",
+    "/admin/platform-admins",
   );
   assert.equal(reponse.status, 500);
 });

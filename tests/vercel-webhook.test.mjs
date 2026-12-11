@@ -77,7 +77,7 @@ test("la route console relaie le corps brut signe a la reception mgs apres verif
   const route = readFileSync(new URL("../app/api/webhooks/vercel/route.ts", import.meta.url), "utf8");
   assert.match(route, /appelMgs\("\/v1\/webhooks\/vercel"/);
   assert.match(route, /"x-vercel-signature": request\.headers\.get\("x-vercel-signature"\)/);
-  assert.match(route, /body: rawBody/);
+  assert.match(route, /body: new Uint8Array\(rawBody\)/);
   assert.match(route, /RECEPTION_MGS_INDISPONIBLE/);
   assert.match(route, /RECEPTION_MGS_REFUSEE/);
   // Les types ignores et les evenements invalides ne sont jamais relayes.
