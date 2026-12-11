@@ -77,3 +77,89 @@
   display: grid;
   gap: 2px;
 }
+
+/* Filtres de segment et d'espace : le segment part au serveur, l'espace se
+   choisit parmi les espaces des clients charges dans la session. */
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espace-3);
+  margin-bottom: var(--ui-space-4);
+}
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+  padding: var(--espace-1);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.segment {
+  min-height: 36px;
+  padding: 0 var(--espace-3);
+  border: 1px solid transparent;
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--ui-motion-fast, 150ms) ease, color var(--ui-motion-fast, 150ms) ease,
+    border-color var(--ui-motion-fast, 150ms) ease;
+}
+
+.segment:hover {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.segment:focus-visible,
+.filtreEspace select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.segmentActif {
+  border-color: color-mix(in srgb, var(--primary) 38%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 18%, var(--surface)), var(--surface-2));
+  color: var(--primary-texte);
+  font-weight: 600;
+}
+
+.filtreEspace {
+  display: grid;
+  gap: var(--espace-1);
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 700;
+}
+
+.filtreEspace select {
+  min-height: 36px;
+  max-width: 18rem;
+  padding: 0 var(--espace-2);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--carte);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.aideFiltre {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+}

@@ -4,8 +4,9 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 /**
  * Liste des comptes clients de la famille.
  *
- * La recherche, la pagination et l'agregation espaces, sites et achats sont
- * faites par `mgs-vps` (`GET /v1/admin/clients?recherche=&page=&taille=`).
+ * La recherche, les filtres de segment (`segment=`) et d'espace (`espace=`),
+ * la pagination et l'agregation espaces, sites et achats sont faites par
+ * `mgs-vps` (`GET /v1/admin/clients?recherche=&page=&taille=&segment=&espace=`).
  * La console ne joint aucune table : elle verifie la permission `clients.view`,
  * puis relaie la query string telle quelle, comme pour les membres.
  */

@@ -11,17 +11,36 @@
  * ses demarches et ses tickets. Tout vient de `GET /v1/admin/clients/:userId/overview`
  * relayee par la console : la console ne joint aucune table et n'invente aucune
  * valeur. Un champ absent s'affiche « Non renseigné », une liste absente vaut
- * liste vide explicite. Aucune action d'ecriture n'est proposee ici : fermer et
- * reessayer la lecture sont les seuls gestes.
+ * liste vide explicite.
+ *
+ * Une section « Activité récente » fusionne les trois listes deja presentes
+ * dans cette reponse (achats, demarches, tickets), triees par date : aucun
+ * appel supplementaire, aucune ligne inventee quand une liste est absente.
+ *
+ * Le seul geste d'ecriture est le renvoi d'un lien de connexion, et il passe
+ * par le chemin de nomination de membre existant — meme route, meme `kind`,
+ * meme step-up — limite aux espaces ou le role du client se traduit sans
+ * ecrasement dans les droits que la nomination accepte. Fermer et reessayer
+ * la lecture restent les autres gestes.
  */
 
 import { useEffect, useState } from "react";
 
-import { Badge, Drawer, EtatVide, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import {
+  Badge,
+  Drawer,
+  EtatVide,
+  ListeDeroulante,
+  Squelette,
+  TableauDonnees,
+  type ColonneTableau,
+} from "@/components/ui";
 import { formaterMontant } from "@/lib/agency-shared-contract";
 import { urlHttpExterne } from "@/lib/http-url";
 
 import { displayDate, LIBELLES_ROLES } from "./affichage";
+import { activiteUnifiee, espacesEligiblesPourLien, type TypeActivite } from "./clients-logique";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./fiche-client.module.css";
 import { libelleTypeSite } from "./type-site";
 
@@ -195,6 +214,12 @@ function SiteLigne({ site }: { site: SiteClient }) {
   );
 }
 
+const LIBELLES_ACTIVITE: Record<TypeActivite, string> = {
+  achat: "Achat",
+  demande: "Démarche",
+  ticket: "Ticket",
+};
+
 function LignesSuivi({ lignes, vide }: { lignes: LigneClient[]; vide: string }) {
   if (!lignes.length) return <p className="muted">{vide}</p>;
   return (
@@ -221,6 +246,11 @@ export function FicheClient({
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [tentative, setTentative] = useState(0);
+  const [espaceLienId, setEspaceLienId] = useState("");
+  const [lienEnCours, setLienEnCours] = useState(false);
+  const [lienResultat, setLienResultat] = useState<
+    { ton: "vert" | "orange" | "rouge"; message: string } | null
+  >(null);
 
   const userId = client?.userId ?? null;
 
@@ -234,6 +264,9 @@ export function FicheClient({
       setChargement(true);
       setErreur(null);
       setDonnees(null);
+      setEspaceLienId("");
+      setLienEnCours(false);
+      setLienResultat(null);
       try {
         const reponse = await fetch(`/api/admin/clients/${encodeURIComponent(idClient)}/overview`, {
           credentials: "same-origin",
@@ -274,6 +307,87 @@ export function FicheClient({
   const demandes = listeOuVide(donnees?.demandes);
   const tickets = listeOuVide(donnees?.tickets);
   const rolePlateforme = donnees ? libelleRolePlateforme(donnees.role_plateforme) : null;
+  // La timeline ne lit que les listes deja presentes dans l'overview : une
+  // liste absente ou null y est ignoree, jamais remplacee par une ligne.
+  const activite = activiteUnifiee({
+    achats: donnees?.achats,
+    demandes: donnees?.demandes,
+    tickets: donnees?.tickets,
+  });
+  // Le bouton de renvoi n'existe que pour un espace ou le role du client se
+  // traduit sans ecrasement dans les droits de la nomination : role absent
+  // ou non traduisible, pas de bouton.
+  const espacesLien = espacesEligiblesPourLien(donnees?.espaces, utilisateur?.email);
+  const espaceLienChoisi =
+    espacesLien.find((espace) => espace.tenantId === espaceLienId) ?? espacesLien[0] ?? null;
+
+  /**
+   * Renvoi d'un lien de connexion par le chemin de nomination existant :
+   * `POST /api/admin` avec `kind: "site_admin"`, step-up compris, exactement
+   * comme le geste « Nommer » du registre. L'erreur du serveur s'affiche
+   * telle quelle — y compris un 503 sans fournisseur e-mail.
+   */
+  async function envoyerLienConnexion() {
+    const email = typeof utilisateur?.email === "string" ? utilisateur.email.trim() : "";
+    if (!espaceLienChoisi || !email || lienEnCours) return;
+    const espaceChoisi = espaceLienChoisi;
+    setLienEnCours(true);
+    setLienResultat(null);
+    try {
+      const reponse = await fetchAvecReauthentification("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "site_admin",
+          tenant_id: espaceChoisi.tenantId,
+          email,
+          role: espaceChoisi.roleNomination,
+        }),
+      });
+      if (estAnnulationStepUp(reponse)) return;
+      const corps = (await reponse.json().catch(() => null)) as {
+        error?: unknown;
+        invitation_envoyee?: unknown;
+        invitation_avertissement?: unknown;
+      } | null;
+      if (!reponse.ok) {
+        setLienResultat({
+          ton: "rouge",
+          message:
+            corps && typeof corps.error === "string" && corps.error.trim()
+              ? corps.error
+              : "L’envoi du lien de connexion a échoué.",
+        });
+        return;
+      }
+      const invitationEnvoyee = corps?.invitation_envoyee === true;
+      const avertissement =
+        corps && typeof corps.invitation_avertissement === "string" && corps.invitation_avertissement.trim()
+          ? corps.invitation_avertissement
+          : "L’envoi du lien n’a pas été confirmé.";
+      setLienResultat(
+        invitationEnvoyee
+          ? {
+              ton: "vert",
+              message: `Lien de connexion envoyé à ${email} pour l’espace « ${espaceChoisi.nom} ».`,
+            }
+          : {
+              ton: "orange",
+              message: `Le lien de connexion de ${email} pour l’espace « ${espaceChoisi.nom} » n’a pas été confirmé. ${avertissement}`,
+            },
+      );
+    } catch (cause) {
+      setLienResultat({
+        ton: "rouge",
+        message:
+          cause instanceof Error && cause.message
+            ? cause.message
+            : "L’envoi du lien de connexion a échoué.",
+      });
+    } finally {
+      setLienEnCours(false);
+    }
+  }
 
   const colonnesAchats: ColonneTableau<AchatClient>[] = [
     {
@@ -311,7 +425,7 @@ export function FicheClient({
     <Drawer
       open={Boolean(client)}
       title={titre}
-      description="Lecture seule · espaces, sites, achats, démarches et tickets du client"
+      description="Espaces, sites, achats, démarches et tickets du client · renvoi de lien de connexion possible"
       onClose={onClose}
       size="wide">
       <div className={styles.contenu}>
@@ -385,6 +499,73 @@ export function FicheClient({
                 </ul>
               ) : (
                 <p className="muted">Aucun espace rattaché à ce client</p>
+              )}
+            </section>
+
+            {espaceLienChoisi ? (
+              <section className={styles.panneau} aria-labelledby="fiche-client-lien">
+                <h3 id="fiche-client-lien">Lien de connexion</h3>
+                <p className="muted">
+                  Envoyer à {texteOuNonRenseigne(utilisateur.email)} un nouveau lien de connexion
+                  pour l’espace où ce client est membre.
+                </p>
+                {espacesLien.length > 1 ? (
+                  <ListeDeroulante
+                    libelle="Espace du lien de connexion"
+                    valeur={espaceLienChoisi.tenantId}
+                    onChange={setEspaceLienId}
+                    options={espacesLien.map((espace) => ({
+                      valeur: espace.tenantId,
+                      libelle: espace.nom,
+                    }))}
+                  />
+                ) : (
+                  <p className="muted">
+                    Espace : <strong>{espaceLienChoisi.nom}</strong>
+                  </p>
+                )}
+                <div>
+                  <button
+                    className={styles.action}
+                    type="button"
+                    disabled={lienEnCours}
+                    onClick={() => void envoyerLienConnexion()}>
+                    {lienEnCours ? "Envoi en cours…" : "Envoyer un lien de connexion"}
+                  </button>
+                </div>
+                {lienResultat ? (
+                  <p
+                    className={
+                      lienResultat.ton === "rouge"
+                        ? "notice error"
+                        : lienResultat.ton === "orange"
+                          ? "notice warning"
+                          : "notice"
+                    }
+                    role={lienResultat.ton === "rouge" ? "alert" : "status"}>
+                    {lienResultat.message}
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
+
+            <section className={styles.panneau} aria-labelledby="fiche-client-activite">
+              <h3 id="fiche-client-activite">Activité récente</h3>
+              {activite.length ? (
+                <ul className={styles.liste}>
+                  {activite.map((entree) => (
+                    <li key={entree.cle} className={styles.ligneSuivi}>
+                      <strong>{entree.libelle}</strong>
+                      <span className={styles.activiteBadges}>
+                        <Badge>{LIBELLES_ACTIVITE[entree.type]}</Badge>
+                        {entree.statut ? <Badge>{entree.statut}</Badge> : null}
+                      </span>
+                      <small>{dateOuNonRenseignee(entree.date)}</small>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">Aucune activité récente à afficher.</p>
               )}
             </section>
 

@@ -613,6 +613,27 @@ export const ETATS_ESPACE = [
 ];
 
 /**
+ * Les segments de l'onglet Clients, tels que `GET /v1/admin/clients` les
+ * accepte dans `?segment=`.
+ *
+ * La valeur par defaut (`tous`) est le comportement historique : sans
+ * parametre, le serveur renvoie tous les comptes. Le filtrage par segment
+ * est fait par le serveur, sur toute la liste avant pagination ; l'ecran ne
+ * recalcule que les badges qui nomment une ligne deja affichee.
+ */
+export const SEGMENTS_CLIENTS = [
+  { valeur: "tous", libelle: "Tous" },
+  { valeur: "avec_achats", libelle: "Avec achats" },
+  { valeur: "sans_achat", libelle: "Sans achat" },
+  { valeur: "a_relancer", libelle: "À relancer" },
+  { valeur: "sans_totp", libelle: "Sans TOTP" },
+] as const;
+
+export type SegmentClient = (typeof SEGMENTS_CLIENTS)[number]["valeur"];
+
+export const SEGMENT_CLIENT_DEFAUT: SegmentClient = "tous";
+
+/**
  * Les etats que la base sait nommer, rendus en francais.
  *
  * Le serveur ne renvoie que la cle (`nouveau`, `en_cours`, `info`) : l'afficher
