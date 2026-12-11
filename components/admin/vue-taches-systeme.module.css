@@ -1,4 +1,4 @@
-/* Taches et systeme : compteurs de files et jauges sans invention. */
+/* Taches et systeme : compteurs de files et jauges sobres, sans invention. */
 
 .avertissements {
   margin: 0;
@@ -15,25 +15,32 @@
 .compteurs div {
   display: grid;
   gap: var(--ui-space-1);
+  min-width: 0;
+  padding: var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .compteurs dt {
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .compteurs dd {
   margin: 0;
   color: var(--ink);
   font-size: var(--ui-text-section-heading);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .jauges {
   display: grid;
-  gap: var(--ui-space-4);
+  gap: var(--ui-space-3);
 }
 
 .jaugeBloc {
@@ -44,6 +51,7 @@
 .jaugeBloc p {
   margin: 0;
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .jauge {
@@ -61,25 +69,28 @@
 .jaugeEntete strong {
   color: var(--ink);
   font-size: var(--ui-text-label);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .jaugeEntete span {
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: var(--ui-text-small);
   font-variant-numeric: tabular-nums;
 }
 
 .jaugePiste {
-  height: 0.55rem;
+  height: 4px;
   overflow: hidden;
-  border: 1px solid var(--line);
   border-radius: var(--puce);
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .jaugeRemplissage {
   display: block;
   height: 100%;
+  border-radius: var(--puce);
   background: var(--primary);
 }
 
@@ -98,37 +109,101 @@
 
 .fournisseursTitre {
   margin: 0;
-  color: var(--ink);
-  font-size: var(--ui-text-label);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .fournisseurDetail {
   margin: 0;
   color: var(--muted);
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fournisseurCompte {
+  margin: 0;
+  color: var(--ink-doux);
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
 .fournisseurErreur {
   margin: 0;
-  color: var(--ink);
+  color: var(--danger);
   font-size: var(--ui-text-small);
-  font-weight: 600;
+  font-weight: 550;
   overflow-wrap: anywhere;
+}
+
+.badgeEtat {
+  display: inline-flex;
+  align-items: center;
+}
+
+.badgeEtat :global(.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--ui-space-1);
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .openRouterForm {
   display: grid;
   gap: var(--ui-space-3);
   margin-top: var(--ui-space-3);
+  padding-top: var(--ui-space-3);
+  border-top: 1px solid var(--line);
 }
 
 .openRouterForm label {
   display: grid;
   gap: var(--ui-space-1);
-  color: var(--ink);
-  font-size: var(--ui-text-label);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.openRouterForm input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--ui-text-label);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.openRouterForm input[type="password"] {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+}
+
+.openRouterForm input::placeholder {
+  color: var(--muted);
+}
+
+.openRouterForm input:hover {
+  border-color: var(--line-fort);
+}
+
+.openRouterForm input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .openRouterActions {
@@ -151,16 +226,25 @@
 
 .meta dt {
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .meta dd {
   margin: 0;
   color: var(--ink);
   font-size: var(--ui-text-label);
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.metaValeurMono {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 520px) {

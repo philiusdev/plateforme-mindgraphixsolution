@@ -1,3 +1,4 @@
+/* Guide du centre de controle : lecture resserree, sections separees par des filets fins. */
 .conteneur {
   display: flex;
   flex-direction: column;
@@ -10,17 +11,17 @@
   grid-template-columns: minmax(0, 1fr) minmax(240px, 0.65fr);
   gap: var(--ui-space-4);
   padding: var(--ui-space-5);
-  border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--line));
-  border-radius: var(--ui-radius-large);
-  background:
-    radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--primary) 13%, transparent), transparent 55%),
-    var(--surface-2);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .intro h3 {
   margin: 0 0 var(--ui-space-2);
   color: var(--ink);
   font-size: var(--ui-text-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .intro p,
@@ -32,7 +33,7 @@
 
 .intro p {
   margin: 0;
-  max-width: 72ch;
+  max-width: 65ch;
 }
 
 .intro ul {
@@ -46,8 +47,8 @@
   align-self: start;
   padding: var(--ui-space-4);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border-radius: var(--carte-rayon);
+  background: var(--surface-2);
 }
 
 .profil strong {
@@ -87,8 +88,8 @@
   min-width: 0;
   padding: var(--ui-space-4);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--surface-2);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .scenario h3 {
@@ -102,9 +103,10 @@
 
 .scenario h3 span {
   flex: none;
-  color: var(--primary-texte);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .scenario ol {
@@ -112,6 +114,7 @@
   gap: var(--ui-space-2);
   margin: 0;
   padding-left: var(--ui-space-5);
+  max-width: 65ch;
   color: var(--ink-doux);
   font-size: var(--ui-text-small);
   line-height: 1.6;
@@ -123,8 +126,8 @@
   min-width: 0;
   padding: var(--ui-space-4);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--surface-2);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .numero {
@@ -133,23 +136,27 @@
   flex: 0 0 var(--ui-space-6);
   width: var(--ui-space-6);
   height: var(--ui-space-6);
-  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--line));
-  border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: var(--ui-text-small);
-  font-weight: 650;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .etape h3 {
   margin: var(--ui-space-1) 0;
   color: var(--ink);
   font-size: var(--ui-text-label);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .etape p {
   margin: 0;
+  max-width: 65ch;
   color: var(--muted);
   font-size: var(--ui-text-small);
   line-height: 1.55;
@@ -179,9 +186,9 @@
 .vigilance {
   margin: var(--ui-space-3) 0 0;
   padding: var(--ui-space-2) var(--ui-space-3);
-  border-left: 2px solid var(--warning);
-  border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
-  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+  border-left: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
   color: var(--ink-doux);
   font-size: var(--ui-text-small);
   line-height: 1.55;
@@ -208,12 +215,13 @@
 .raccourcis kbd {
   flex: none;
   padding: var(--ui-space-1) var(--ui-space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--surface-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 700px) {
@@ -225,12 +233,9 @@
 
 .hero {
   padding: var(--ui-space-5);
-  border-radius: var(--ui-radius-large);
-  background:
-    radial-gradient(ellipse at 0% 0%, var(--accent) 0%, transparent 38%),
-    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--primary) 17%, transparent), transparent 55%),
-    var(--surface-2);
-  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--line));
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  border: 1px solid var(--carte-border);
 }
 
 .heroCorps {
@@ -247,33 +252,44 @@
 }
 
 .badgeTour {
-  display: inline-block;
-  padding: var(--ui-space-1) var(--ui-space-3);
-  border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: var(--ui-text-small);
-  font-weight: 800;
-  letter-spacing: 0.2em;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+  width: fit-content;
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-3);
+  color: var(--ink-doux);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.badgeTour::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
 }
 
 .heroTitre {
   margin: var(--ui-space-3) 0 var(--ui-space-2);
   color: var(--ink);
-  font-size: clamp(1.6rem, 3vw, 2.4rem);
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
+  font-size: var(--ui-text-page-heading);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
 .heroLegende {
-  max-width: 60ch;
+  max-width: 65ch;
   margin: 0 0 var(--ui-space-4);
   color: var(--ink-doux);
-  font-size: var(--ui-text-normal);
+  font-size: var(--ui-text-label);
   line-height: 1.6;
 }
 
@@ -290,51 +306,53 @@
   gap: var(--ui-space-2);
   padding: var(--ui-space-4);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--surface);
+  border-radius: var(--carte-rayon);
+  background: var(--surface-2);
 }
 
 .jaugeLibelle {
-  color: var(--ink-doux);
-  font-family: var(--font-mono);
-  font-size: var(--ui-text-small);
-  letter-spacing: 0.15em;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .jaugeAccru {
-  color: var(--accent) !important;
+  color: var(--ink) !important;
   font-family: var(--font-mono);
-  font-size: 1.4rem !important;
-  font-weight: 800;
+  font-size: var(--ui-text-section-heading) !important;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .jaugeRail {
   width: 100%;
-  height: 12px;
+  height: 4px;
   background: var(--surface-3);
-  border-radius: 999px;
+  border-radius: var(--puce);
   overflow: hidden;
 }
 
 .jaugeRemplissage {
   height: 100%;
-  background: linear-gradient(90deg, var(--primary), var(--warning));
-  border-radius: 999px;
-  transition: width 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--primary);
+  border-radius: var(--puce);
 }
 
 .jaugeCompte {
-  color: var(--ink-doux);
+  color: var(--muted);
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .etapeXP {
   margin-top: var(--ui-space-2);
-  color: var(--accent);
+  color: var(--primary-texte);
   font-family: var(--font-mono);
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .situation {
@@ -371,15 +389,30 @@
 
 .boutonCertifier:hover { background: var(--surface-2); color: var(--ink); }
 
+.boutonCertifier:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .boutonCertifie {
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-  border-color: var(--accent);
-  color: var(--accent-vif);
+  background: var(--surface-3);
+  border-color: var(--line-fort);
+  color: var(--ink);
+}
+
+.boutonCertifie::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--ui-space-1);
+  border-radius: 50%;
+  background: var(--success);
 }
 
 .rubriqueValidee {
-  border-color: var(--accent-bouton) !important;
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)) !important;
+  border-color: var(--success) !important;
+  background: var(--surface-2) !important;
 }
 
 .quizListe {
@@ -395,13 +428,13 @@
   gap: var(--ui-space-3);
   padding: var(--ui-space-4);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--surface-2);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
-.quizItemBon { border-color: color-mix(in srgb, var(--succes) 45%, var(--line)); }
+.quizItemBon { border-color: color-mix(in srgb, var(--success) 55%, var(--line)); }
 
-.quizItemMauvais { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.quizItemMauvais { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); }
 
 .quizNumero {
   display: grid;
@@ -409,12 +442,14 @@
   flex: 0 0 var(--ui-space-6);
   width: var(--ui-space-6);
   height: var(--ui-space-6);
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--line));
-  color: var(--primary-texte);
+  border-radius: 50%;
+  border: 1px solid var(--line-fort);
+  background: var(--surface-2);
+  color: var(--muted);
   font-family: var(--font-mono);
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .quizContenu { flex: 1; min-width: 0; }
@@ -449,7 +484,12 @@
 .quizOptionSelected {
   border-color: var(--primary);
   color: var(--ink) !important;
-  background: color-mix(in srgb, var(--primary) 10%, var(--surface)) !important;
+  background: var(--surface-3) !important;
+}
+
+.quizOption:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .quizFeedback {
@@ -460,22 +500,23 @@
   font-size: var(--ui-text-small) !important;
 }
 
-.quizFeedbackBon { background: color-mix(in srgb, var(--succes) 14%, var(--surface)); border-left: 3px solid var(--succes); color: var(--ink) !important; }
+.quizFeedbackBon { background: var(--surface-2); border-left: 1px solid var(--success); color: var(--ink) !important; }
 .quizFeedbackMauvais { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-left: 3px solid var(--danger); color: var(--ink) !important; }
 
 .quizBilan {
   margin-top: var(--ui-space-4);
   padding: var(--ui-space-4);
-  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--line));
-  border-radius: var(--ui-radius-large);
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface-2));
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--surface-2);
 }
 
 .quizBilan strong {
   display: block;
   margin-bottom: var(--ui-space-1);
-  color: var(--accent-vif) !important;
+  color: var(--ink) !important;
   font-size: var(--ui-text-heading) !important;
+  font-weight: 600;
 }
 
 .quizBilan p {
@@ -499,14 +540,17 @@
   place-items: center;
   width: 44px; height: 44px;
   border: 1px solid transparent;
-  border-radius: var(--ui-radius);
+  border-radius: var(--rayon);
   background: transparent;
-  color: var(--line-fort);
+  color: var(--muted);
   font-size: 28px;
   cursor: pointer;
-  transition: transform 150ms;
 }
-.noteEtoile:hover { transform: scale(1.15); }
+.noteEtoile:hover { color: var(--ink); background: var(--surface-2); }
+.noteEtoile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .noteEtoileAcquise { color: var(--warning); }
 
 .heroTexte {

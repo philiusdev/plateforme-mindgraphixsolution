@@ -22,14 +22,13 @@
   align-content: start;
   gap: var(--ui-space-2);
   padding: var(--ui-space-3);
-  border: 1px solid var(--carte-border);
-  border-left: 2px solid var(--line-fort);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .carteConnectee {
-  border-left-color: var(--origine-moi);
+  border-color: var(--line-fort);
 }
 
 .carte header {
@@ -54,11 +53,22 @@
 
 .details dt {
   color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .details dd {
   margin: 0;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.details code {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
 }
 
 .actionsCarte,
@@ -88,15 +98,18 @@
 }
 
 .lienJeton:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
 .formulaire label {
   display: grid;
   gap: var(--ui-space-1);
-  font-size: var(--ui-text-small);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .formulaire input:not([type="checkbox"]),
@@ -104,17 +117,36 @@
 .branche input {
   min-height: 36px;
   padding: 0 var(--ui-space-2);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--ink);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.formulaire input:not([type="checkbox"]):hover,
+.filtre input:hover,
+.branche input:hover {
+  border-color: var(--line-fort);
+}
+
+.formulaire input:not([type="checkbox"]):focus-visible,
+.filtre input:focus-visible,
+.branche input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .formulaire .caseACocher {
   display: flex;
   align-items: flex-start;
   gap: var(--ui-space-2);
+  color: var(--ink-doux);
+  font-size: var(--ui-text-small);
   font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .legende {
@@ -138,9 +170,10 @@
 .pastilleMoi,
 .pastillePartage,
 .pastilleLocal {
-  width: var(--ui-space-3);
-  height: var(--ui-space-3);
-  border-radius: var(--ui-space-1);
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
 .pastillePlateforme { background: var(--info); }
@@ -159,10 +192,9 @@
   display: grid;
   gap: var(--ui-space-1);
   padding: var(--ui-space-2) var(--ui-space-3);
-  border: 1px solid var(--carte-border);
-  border-left-width: 2px;
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface);
+  background: var(--carte);
   color: var(--ink);
   font-size: var(--ui-text-small);
   font-weight: 600;
@@ -170,17 +202,27 @@
   cursor: pointer;
 }
 
+.ongletCompte:hover {
+  border-color: var(--line-fort);
+  background: var(--surface-2);
+}
+
+.ongletCompte:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .ongletCompte small {
   color: var(--muted);
   font-weight: 500;
 }
 
-.ongletMoi { border-left-color: var(--origine-moi); }
-.ongletPartage { border-left-color: var(--origine-partage); }
+.ongletMoi { border-color: var(--line-fort); }
+.ongletPartage { border-color: var(--line-fort); }
 
 .ongletActif {
   background: var(--surface-3);
-  outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  border-color: var(--line-fort);
 }
 
 .ressources {
@@ -201,36 +243,41 @@
   max-width: 360px;
 }
 
-.origineMoi { border-left: 2px solid var(--origine-moi); }
-.originePartage { border-left: 2px solid var(--origine-partage); }
-.origineLocal { border-left: 2px solid var(--origine-local); }
+.origineMoi { border-left: 1px solid var(--line-fort); }
+.originePartage { border-left: 1px solid var(--line-fort); }
+.origineLocal { border-left: 1px solid var(--line-fort); }
 
 .badgeMoi,
 .badgePartage,
 .badgeLocal {
   display: inline-flex;
   align-items: center;
+  gap: var(--ui-space-1);
   padding: var(--ui-space-1) var(--ui-space-2);
-  border-radius: 999px;
-  font-size: var(--ui-text-small);
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-3);
+  color: var(--ink-doux);
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
-.badgeMoi {
-  background: color-mix(in srgb, var(--origine-moi) 18%, var(--surface));
-  color: color-mix(in srgb, var(--origine-moi) 75%, var(--ink));
+.badgeMoi::before,
+.badgePartage::before,
+.badgeLocal::before,
+.badgeUnique::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
 }
 
-.badgePartage {
-  background: color-mix(in srgb, var(--origine-partage) 18%, var(--surface));
-  color: color-mix(in srgb, var(--origine-partage) 75%, var(--ink));
-}
-
-.badgeLocal {
-  background: color-mix(in srgb, var(--origine-local) 18%, var(--surface));
-  color: var(--origine-local);
-}
+.badgeMoi::before { background: var(--origine-moi); }
+.badgePartage::before { background: var(--origine-partage); }
+.badgeLocal::before { background: var(--origine-local); }
 
 .branche {
   display: flex;
@@ -245,31 +292,40 @@
 }
 
 /* Compte unique de la plateforme (mode « compte unique »). */
-.pastilleUnique { background: var(--origine-unique); }
-.ongletUnique { border-left-color: var(--origine-unique); }
-.origineUnique { border-left: 2px solid var(--origine-unique); }
+.pastilleUnique {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--origine-unique);
+}
+.ongletUnique { border-color: var(--line-fort); }
+.origineUnique { border-left: 1px solid var(--line-fort); }
 
 .badgeUnique {
   display: inline-flex;
   align-items: center;
+  gap: var(--ui-space-1);
   padding: var(--ui-space-1) var(--ui-space-2);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--origine-unique) 18%, var(--surface));
-  color: color-mix(in srgb, var(--origine-unique) 75%, var(--ink));
-  font-size: var(--ui-text-small);
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-3);
+  color: var(--ink-doux);
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
 }
+
+.badgeUnique::before { background: var(--origine-unique); }
 
 .mode {
   display: grid;
   gap: var(--ui-space-2);
   margin-bottom: var(--ui-space-4);
   padding: var(--ui-space-3) var(--ui-space-4);
-  border: 1px solid var(--carte-border);
-  border-left: 2px solid var(--origine-moi);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
   font-size: var(--ui-text-label);
 }
 
@@ -278,14 +334,14 @@
 }
 
 .modeUnique {
-  border-left-color: var(--origine-unique);
+  border-color: var(--line-fort);
 }
 
 .configurationDetails {
   overflow: hidden;
-  border: 1px solid var(--carte-border);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .configurationDetails > summary {
@@ -300,6 +356,11 @@
 
 .configurationDetails > summary::-webkit-details-marker {
   display: none;
+}
+
+.configurationDetails > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
 .configurationDetails > summary > span:first-child {
@@ -342,17 +403,27 @@
 .choixUniques label {
   display: grid;
   gap: var(--ui-space-1);
-  font-size: var(--ui-text-small);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .choixUniques select {
   min-height: 36px;
   padding: 0 var(--ui-space-2);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--ink);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.choixUniques select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 @media (max-width: 700px) {

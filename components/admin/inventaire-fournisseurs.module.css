@@ -13,24 +13,30 @@
 }
 
 .commandes label {
-  color: var(--ink-doux);
-  font-size: var(--ui-text-small);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .commandes input {
   width: 100%;
   min-height: var(--ui-target);
   padding: 0 var(--ui-space-3);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--ink);
 }
 
+.commandes input:hover {
+  border-color: var(--line-fort);
+}
+
 .commandes input:focus-visible {
-  outline: 2px solid var(--ui-focus-ring);
-  outline-offset: var(--ui-space-1);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .actions {
@@ -64,9 +70,9 @@
   gap: var(--ui-space-2);
   min-width: 0;
   padding: var(--ui-space-4);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .connexionFournisseur p {
@@ -75,24 +81,40 @@
 }
 
 .connexionFournisseur label {
-  color: var(--ink-doux);
-  font-size: var(--ui-text-small);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .connexionFournisseur input {
   width: 100%;
   min-height: var(--ui-target);
   padding: 0 var(--ui-space-3);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--carte);
+  background: var(--surface-2);
   color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.connexionFournisseur input:hover {
+  border-color: var(--line-fort);
 }
 
 .connexionFournisseur input:focus-visible {
-  outline: 2px solid var(--ui-focus-ring);
-  outline-offset: var(--ui-space-1);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.connexionFournisseur code {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
 }
 
 .note {
@@ -108,9 +130,9 @@
   gap: var(--ui-space-3);
   margin-top: var(--ui-space-4);
   padding: var(--ui-space-4);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .explorateurGitHub header p {
@@ -138,7 +160,11 @@
   cursor: pointer;
 }
 
-.explorateurOnglets button:hover,
+.explorateurOnglets button:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
 .explorateurOnglets .explorateurOngletActif {
   border-bottom-color: var(--primary);
   color: var(--ink);
@@ -146,8 +172,8 @@
 
 .explorateurOnglets button:focus-visible,
 .explorateurEntree summary:focus-visible {
-  outline: 2px solid var(--ui-focus-ring);
-  outline-offset: var(--ui-space-1);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .explorateurListe {
@@ -162,9 +188,15 @@
   gap: var(--ui-space-2);
   min-width: 0;
   padding: var(--ui-space-2) var(--ui-space-3);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--carte);
+  background: var(--surface-2);
+}
+
+.explorateurEntree code {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
 }
 
 .explorateurEntree summary {
@@ -211,9 +243,9 @@
   gap: var(--ui-space-3);
   margin-top: var(--ui-space-4);
   padding: var(--ui-space-4);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 .historiqueEntete,
@@ -243,9 +275,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   padding: var(--ui-space-2);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--carte);
+  background: var(--surface-2);
+}
+
+.listeDeploiements time {
+  font-variant-numeric: tabular-nums;
 }
 
 .listeDeploiements li > div:first-child {
@@ -284,9 +320,13 @@
   justify-content: start;
   gap: var(--ui-space-2);
   padding: var(--ui-space-2) var(--ui-space-3);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface);
+  background: var(--carte);
+}
+
+.deploiementLogs time {
+  font-variant-numeric: tabular-nums;
 }
 
 .deploiementLogs li > span,
@@ -331,9 +371,9 @@
 }
 
 /* Origine d'une ressource : la plateforme MGS se distingue des comptes
-   personnels (voir comptes-fournisseurs.module.css) par un filet bleu. */
+   personnels (voir comptes-fournisseurs.module.css) par son badge texte. */
 .originePlateforme {
-  border-left: 3px solid var(--info);
+  border-left: 1px solid var(--line-fort);
 }
 
 .originePlateforme :global(.ui-badge) {
