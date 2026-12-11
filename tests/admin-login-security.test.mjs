@@ -58,16 +58,21 @@ test("la console garde un accent or et des jetons neutres accessibles", async ()
   assert.match(global, /--primary-vif:\s*#e0b95c/i);
   assert.match(global, /--primary-texte:\s*#e6c87a/i);
   assert.match(global, /--primary:\s*#8a6d33/i);
-  assert.match(global, /--warning:\s*#e0b95c/i);
-  assert.match(global, /--fond:\s*#0e1420/i);
-  assert.match(global, /--halo-page:\s*rgba\(201,\s*162,\s*75,\s*0\.1\)/i);
-  assert.match(global, /\[data-theme="light"\][\s\S]*?--halo-page:\s*rgba\(138,\s*109,\s*51,\s*0\.08\)/i);
+  assert.match(global, /--warning:\s*#fbbf24/i);
+  assert.match(global, /--fond:\s*#09090b/i);
+  assert.match(global, /--fond:\s*#fafafa/i);
+  assert.match(global, /--halo-page:\s*transparent/i);
+  assert.match(global, /--line:\s*rgba\(255,\s*255,\s*255,\s*0\.08\)/i);
+  assert.match(global, /--line:\s*rgba\(0,\s*0,\s*0,\s*0\.08\)/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
-  assert.match(cockpit, /--hud-cyan:\s*#c9a24b/i);
-  assert.match(cockpit, /--hud-cyan:\s*#6f5a26/i);
-  assert.match(cockpit, /--hud-violet:\s*#e0b95c/i);
+  assert.match(cockpit, /--hud-cyan:\s*var\(--primary\)/i);
+  assert.match(cockpit, /--hud-violet:\s*var\(--warning\)/i);
   assert.doesNotMatch(cockpit, /#c4b5fd|#6d28d9/i);
+  // La direction sobre retire balayages, grilles et matrice animee : le
+  // cockpit ne porte plus aucune de ces animations decoratives.
+  assert.doesNotMatch(cockpit, /@keyframes hud-|security-matrix-fall|security-matrix-glow|security-circuit-travel/);
+  assert.match(cockpit, /\.security-matrix,\s*\.security-circuit-lines\s*\{\s*display:\s*none;/s);
 
   const vitrine = await lire("../components/admin-vitrine.module.css");
   assert.doesNotMatch(vitrine, /#8ab4f8/i);
@@ -81,8 +86,7 @@ test("la console garde un accent or et des jetons neutres accessibles", async ()
   const editeur = await lire("../components/admin/editeur-code.module.css");
   assert.doesNotMatch(editeur, /--(?:primary|surface|ink):\s*#/i);
   assert.match(editeur, /background:\s*var\(--surface\)/);
-  assert.match(cockpit, /--hud-cyan:\s*#c9a24b/i);
-  assert.match(cockpit, /security-matrix-fall/);
+  assert.match(cockpit, /--hud-cyan:\s*var\(--primary\)/i);
 
   const cases = await lire("../components/admin/code-segmente.module.css");
   assert.match(cases, /--terminal-orange:\s*#ff7900/);
@@ -96,12 +100,13 @@ test("la console garde un accent or et des jetons neutres accessibles", async ()
   assert.match(matrice, /security-circuit-pulse/);
   assert.match(matrice, /createPortal/);
   assert.match(matrice, /document\.querySelector<HTMLElement>\("main\.auth-shell"\)/);
-  assert.match(cockpit, /grid-template-columns:\s*repeat\(10,/);
-  assert.match(cockpit, /@keyframes security-circuit-travel/);
-  assert.match(cockpit, /@keyframes security-matrix-glow/);
-  assert.match(cockpit, /prefers-reduced-motion:\s*reduce[\s\S]*?security-matrix span/);
-  assert.match(cockpit, /prefers-reduced-motion:\s*reduce[\s\S]*?security-circuit-pulse/);
-  assert.match(cockpit, /main\.auth-shell\.auth-shell--security::before[\s\S]*?background:\s*radial-gradient/);
+  // La matrice historique n'est plus stylee ni animee : ses classes sont
+  // neutralisees, et l'ecran de securite ne recoit aucun degrade decoratif.
+  assert.doesNotMatch(cockpit, /grid-template-columns:\s*repeat\(10,/);
+  assert.doesNotMatch(cockpit, /@keyframes security-circuit-travel/);
+  assert.doesNotMatch(cockpit, /@keyframes security-matrix-glow/);
+  assert.doesNotMatch(cockpit, /radial-gradient/);
+  assert.match(cockpit, /main\.auth-shell,\s*main\.chargement-route,\s*\.auth-transition\s*\{[\s\S]*?background-color:\s*var\(--fond\)/);
 });
 
 test("l’écran de connexion conserve le formulaire sans animation en arrière-plan", async () => {
