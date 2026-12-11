@@ -4,7 +4,12 @@
   border-top: 1px solid var(--carte-border);
 }
 
-.formulaire h3 { margin: 0; font: 600 15px / 1.35 var(--font-sans); letter-spacing: -0.015em; }
+.formulaire h3 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 15px / 1.35 var(--font-sans);
+  letter-spacing: -0.015em;
+}
 
 .grille {
   display: grid;
@@ -16,6 +21,8 @@
   display: grid;
   gap: 6px;
   min-width: 0;
+  color: var(--ink-doux);
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -23,6 +30,45 @@
 .grille select,
 .grille textarea { width: 100%; min-width: 0; }
 .grille textarea { resize: vertical; }
+
+.grille input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.grille fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.grille legend {
+  padding: 0 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.grille fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.grille fieldset input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--primary);
+}
+
 .large { grid-column: 1 / -1; }
 
 .liste {
@@ -36,18 +82,90 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 18px;
-  padding: 16px 0;
+  padding: 14px 8px;
   border-top: 1px solid var(--line);
 }
 
-.resume { min-width: 0; overflow-wrap: anywhere; }
+.ligne:hover {
+  background: var(--surface-2);
+}
+
+.resume { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .nom { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.resume code { display: inline-block; margin-top: 4px; color: var(--muted); }
+.nom strong { color: var(--ink); font-weight: 600; }
+.resume code {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
 .resume p { margin: 5px 0; }
-.prix { font-weight: 700; }
+.prix { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .caracteristiques { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 8px 0; padding-left: 18px; }
 .caracteristiques li { font-size: 13px; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
+
+/*
+ * Portee du panneau. La pastille de statut est neutre : fond et texte sobres,
+ * seule la pastille avant le libelle porte la couleur du ton. Les boutons
+ * desactives gardent un texte lisible en ton attenue, et l'action de retrait
+ * n'affiche sa couleur qu'au survol.
+ */
+.panneau :global(.ui-badge.ui-badge--neutre),
+.panneau :global(.ui-badge.ui-badge--vert),
+.panneau :global(.ui-badge.ui-badge--orange),
+.panneau :global(.ui-badge.ui-badge--rouge),
+.panneau :global(.ui-badge.ui-badge--bleu) {
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.panneau :global(.ui-badge)::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+
+.panneau :global(.ui-badge--vert)::before { background: var(--success); }
+.panneau :global(.ui-badge--orange)::before { background: var(--warning); }
+.panneau :global(.ui-badge--rouge)::before { background: var(--danger); }
+.panneau :global(.ui-badge--bleu)::before { background: var(--info); }
+
+.panneau :global(button:disabled) {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  opacity: 1;
+}
+
+.panneau :global(.text-button:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.panneau :global(.text-button.danger) {
+  color: var(--ink-doux);
+}
+
+.panneau :global(.text-button.danger:hover:not(:disabled)) {
+  color: var(--danger);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.panneau :global(.text-button.danger:disabled) {
+  color: var(--muted);
+}
 
 @media (max-width: 760px) {
   .ligne { flex-direction: column; }

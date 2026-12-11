@@ -1458,7 +1458,7 @@ export function AdminAgencyRequests({
   return (
     <PanneauConsole
       id="file-demandes"
-      className="pleine-largeur"
+      className={`pleine-largeur ${styles.panneau}`}
       titre="Demandes de prestation"
       description="File de traitement de l’agence, filtrée et paginée côté serveur."
       actions={
@@ -1816,7 +1816,7 @@ export function AdminAgencyRequests({
 
                 {demande.description ? <p>{demande.description}</p> : null}
 
-                <div className="badges">
+                <div className={`badges ${styles.prixLigne}`}>
                   <LignePrix demande={demande} />
                 </div>
 

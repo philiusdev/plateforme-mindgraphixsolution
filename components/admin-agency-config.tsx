@@ -1131,7 +1131,7 @@ export function AdminAgencyConfig({
       ) : null}
     <PanneauConsole
       id="configuration-agence"
-      className="pleine-largeur"
+      className={`pleine-largeur ${styles.panneau}`}
       titre="Identité, bouton flottant et prestations"
       description="Réglages communs à tous les sites de l’agence : identité et bouton flottant sont globaux, les prestations peuvent être réservées à un espace."
       actions={
