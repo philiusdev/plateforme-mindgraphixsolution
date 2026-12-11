@@ -8,12 +8,11 @@ const routeDeploy = await readFile(
 );
 
 test("les nouveaux sites Next.js reçoivent le garde de suspension et sa variable par défaut", () => {
-  assert.match(routeDeploy, /assurerMiddlewareSuspension\(config\.githubOwner, repoName, depot\.default_branch, config\.githubToken\)/);
-  assert.match(routeDeploy, /const fonction = Number\(major\) >= 16 \? "proxy" : "middleware"/);
-  assert.match(routeDeploy, /process\.env\.SITE_SUSPENDED !== "true"/);
-  assert.match(routeDeploy, /status: 503/);
-  assert.match(routeDeploy, /"Cache-Control": "no-store, no-cache, must-revalidate"/);
-  assert.match(routeDeploy, /key: "SITE_SUSPENDED", value: "false"/);
-  assert.match(routeDeploy, /environmentVariables: variablesNouveauProjet/);
-  assert.match(routeDeploy, /await ecrireVariablesVercel\(config, projetExistant\.id, environmentVariables\)/);
+  // Le garde de suspension (middleware/proxy selon la version de Next),
+  // sa reponse 503 et la variable `SITE_SUSPENDED=false` sont poses par
+  // mgs-vps a la creation du projet : la route console ne fait que relayer.
+  assert.match(routeDeploy, /const CHEMIN = "\/v1\/admin\/sites\/deploy"/);
+  assert.match(routeDeploy, /proxyAdmin\(request, \{[\s\S]{0,160}chemin: CHEMIN/);
+  assert.match(routeDeploy, /requirePlatformPermission\(request, "sites\.provision"\)/);
+  assert.doesNotMatch(routeDeploy, /assurerMiddlewareSuspension|SITE_SUSPENDED|getAdminClient|@supabase\/|supabase-admin/);
 });

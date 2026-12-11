@@ -185,12 +185,14 @@ test("les jetons personnels ne sortent jamais du serveur et chaque ecriture est 
 test("un nouveau projet suit les comptes personnels de son administrateur", () => {
   const provision = lireSource("../app/api/admin/sites/provision/route.ts");
   const deploy = lireSource("../app/api/admin/sites/deploy/route.ts");
-  assert.match(provision, /compte_personnel: z\.boolean\(\)\.optional\(\)/);
-  assert.match(provision, /configurationPublication\(authorization\.email, input\.compte_personnel === true\)/);
-  assert.match(provision, /configuration\(personnelle\)/);
-  assert.match(deploy, /githubOwner = personnelle \? personnelle\.github\.compte\.account_login/);
-  assert.match(deploy, /compte_github_id: config\.compteGithubId/);
-  assert.match(deploy, /configurationPersonnelleSite\(parsedReprise\.data\.site_id\)/);
+  // `compte_personnel` et la resolution des comptes (personnel ou unique)
+  // sont appliques par mgs-vps a partir du corps relaie ; les routes
+  // console ne lisent plus aucun jeton fournisseur.
+  assert.match(provision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.match(provision, /requirePlatformPermission\(request, "sites\.provision"\)/);
+  assert.match(deploy, /proxyAdmin\(request, \{[\s\S]{0,160}chemin: CHEMIN/);
+  assert.doesNotMatch(provision, /compte_personnel|configurationPublication|getAdminClient/);
+  assert.doesNotMatch(deploy, /configurationPersonnelleSite|compteGithubId|getAdminClient/);
 });
 
 test("le mode compte unique sert pour les nouvelles creations et laisse les comptes personnels actifs", () => {

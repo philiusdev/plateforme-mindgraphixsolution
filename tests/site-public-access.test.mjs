@@ -40,19 +40,18 @@ test("la politique de fermeture protège tous les déploiements et permet le ret
   assert.deepEqual(PROTECTION_VERCEL_TOUT, { deploymentType: "all" });
   assert.equal(protectionVercelIdentique({ deploymentType: "all" }, PROTECTION_VERCEL_TOUT), true);
   assert.equal(protectionVercelIdentique(null, PROTECTION_VERCEL_TOUT), false);
-  assert.match(route, /ssoProtection: protection/);
-  assert.match(route, /PROTECTION_VERCEL_TOUT/);
-  assert.match(route, /archive_vercel_sso_protection: protectionAvant/);
-  assert.match(route, /retablirProtectionApresEchec/);
-  assert.match(route, /Diagnostic Vercel : \$\{diagnostic\}/);
-  assert.match(route, /lireCodeErreurVercel\(payload\)/);
+  // Pose/retrait de la protection et diagnostic Vercel : mgs-vps. La
+  // politique partagee (`PROTECTION_VERCEL_TOUT`) reste definie ici.
+  assert.match(route, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
+  assert.doesNotMatch(route, /ssoProtection: protection|retablirProtectionApresEchec|archive_vercel_sso_protection: protectionAvant|getAdminClient/);
   assert.match(migration, /archive_vercel_sso_protection jsonb/);
   assert.match(migration, /archive_vercel_protection_saved boolean not null default false/);
   assert.match(migrationPause, /archive_vercel_project_paused_before boolean/);
   assert.match(migrationPause, /archive_vercel_pause_state_saved boolean not null default false/);
   assert.match(migrationPause, /archive_suspension_reason text/);
   assert.match(migrationPause, /check \(not archive_vercel_pause_state_saved or archived_at is not null\)/);
-  assert.match(route, /archive_public_access_verified: toutesBloquees/);
+  assert.doesNotMatch(route, /archive_public_access_verified: toutesBloquees/);
+  assert.match(route, /proxyAdmin/);
   assert.match(dashboard, /suspendu et vérifié/);
   assert.match(verificationPublique, /lookupDns\(hostname, \{ all: true, family: 4, verbatim: true \}\)/);
   assert.match(verificationPublique, /adresseIpv4Publique/);
@@ -72,9 +71,11 @@ test("les diagnostics Vercel ne conservent qu’un code d’erreur sûr", () => 
 test("les modifications Vercel sont limitées aux rôles autorisés et vérifiées avant confirmation", () => {
   assert.match(route, /requirePlatformPermission\(request, "sites\.manage"\)/);
   assert.match(route, /roleAutorisePermission\(authorization\.role, "vercel\.deploy"\)/);
-  assert.match(route, /await reglerProtectionVercel\(projectId, token, PROTECTION_VERCEL_TOUT\)/);
-  assert.match(route, /if \(!protectionVercelIdentique\(verifiee\.protection, protection\)\)/);
-  assert.doesNotMatch(route, /\.delete\(/);
+  // Application et reverification de la protection : mgs-vps, apres le
+  // code personnel exige par la console.
+  assert.match(route, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(route, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
+  assert.doesNotMatch(route, /reglerProtectionVercel|protectionVercelIdentique\(verifiee|\.delete\(|getAdminClient/);
   assert.match(panneauSites, /Archiver le site/);
 });
 

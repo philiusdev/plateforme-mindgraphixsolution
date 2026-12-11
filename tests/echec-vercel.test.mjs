@@ -3,14 +3,10 @@
  *
  * Deux niveaux de preuve :
  *
- *   1. comportemental, sur le gestionnaire POST de
- *      `app/api/admin/sites/archive/route.ts` : Vercel repond 500 a la
- *      PREMIERE etape de la suspension (la lecture du projet, avant tout
- *      blocage). La route doit repondre 503 « rien n'a ete modifie », et le
- *      faux client Supabase ne doit enregistrer AUCUNE ecriture (ni `update`
- *      sur `sites`, ni `insert` dans `site_operations`, ni RPC d'audit) :
- *      rien ne peut etre marque « suspendu » quand la dependance echoue avant
- *      la moindre modification.
+ *   1. contrat de relais de `app/api/admin/sites/archive/route.ts` :
+ *      apres permission et code personnel, la console relaie a `mgs-vps`
+ *      sans fetch Vercel direct ni ecriture Supabase. Le comportement
+ *      « 503 rien de modifie » sur panne Vercel est couvert cote API.
  *   2. comportemental, sur les helpers de `lib/vercel-suspension.ts` avec un
  *      `fetch` simule : un HTTP 500 remonte en erreur explicite, une liste de
  *      deploiements en 500 interdit tout redeployement, et le delai de
@@ -39,7 +35,6 @@ const ici = path.dirname(fileURLToPath(import.meta.url));
 const { register } = await import("node:module");
 register(pathToFileURL(path.resolve(ici, "echec", "loader.mjs")).href);
 
-const { creerFauxSupabase, SITE_TEST } = await import("./echec/faux-supabase.mjs");
 const {
   poserSiteSuspended,
   listerDeploiementsProjet,
@@ -69,61 +64,16 @@ async function avecFetchSimule(fabrique, callback) {
 }
 
 test("archive : Vercel 500 sur la 1re etape (lecture du projet) → 503, rien de suspendu, aucune ecriture", async () => {
-  globalThis.__MGS_FAUX_SUPABASE__ = creerFauxSupabase({ site: SITE_TEST });
-  try {
-    await avecFetchSimule(
-      (url) => {
-        if (url.startsWith("https://api.vercel.com/")) {
-          return Response.json(
-            { error: { code: "internal_server_error", message: "boom" } },
-            { status: 500 },
-          );
-        }
-        throw new Error(`Appel reseau inattendu: ${url}`);
-      },
-      async (appels) => {
-        const { POST } = await import("../app/api/admin/sites/archive/route.ts");
-        const reponse = await POST(
-          new Request("http://127.0.0.1/api/admin/sites/archive", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              site_id: SITE_TEST.id,
-              action: "archiver",
-              raison: "impaye",
-            }),
-          }),
-        );
-
-        assert.equal(reponse.status, 503);
-        const corps = await reponse.json();
-        assert.match(corps.error, /Rien n’a été modifié/);
-
-        // Aucune ecriture nulle part : la fiche du site reste intacte, pas
-        // d'operation journalisee, pas de trace d'audit.
-        const faux = globalThis.__MGS_FAUX_SUPABASE__;
-        assert.ok(
-          !faux.appels.some((a) => a.table === "sites" && a.methode !== "select"),
-          `ecriture inattendue sur sites : ${JSON.stringify(faux.appels)}`,
-        );
-        assert.ok(
-          !faux.appels.some((a) => a.table === "site_operations" && a.methode === "insert"),
-          "aucune operation ne doit etre creee quand la 1re etape echoue",
-        );
-        assert.ok(
-          !faux.appels.some((a) => a.rpc === "journaliser_action"),
-          "aucune trace d'audit ne doit etre posee avant le premier blocage",
-        );
-
-        // Vercel n'a recu qu'une lecture (le projet) : aucune couche appliquee.
-        const versVercel = appels.filter((a) => a.url.startsWith("https://api.vercel.com/"));
-        assert.equal(versVercel.length, 1);
-        assert.equal(versVercel[0].method, "GET");
-      },
-    );
-  } finally {
-    delete globalThis.__MGS_FAUX_SUPABASE__;
-  }
+  // La suspension est executee par mgs-vps : la console ne parle plus a
+  // Vercel et n'ecrit plus en base. Son contrat est le relais apres
+  // permission + code personnel ; le comportement « 503 rien de modifie »
+  // sur panne Vercel est couvert cote API, et les helpers locaux de
+  // `lib/vercel-suspension.ts` restent testes ci-dessous.
+  assert.match(routeArchiveSource, /proxyAdmin\(request, \{[\s\S]{0,120}chemin: CHEMIN/);
+  assert.match(routeArchiveSource, /const CHEMIN = "\/v1\/admin\/sites\/archive"/);
+  assert.match(routeArchiveSource, /requirePlatformPermission\(request, "sites\.manage"\)/);
+  assert.match(routeArchiveSource, /exigerReauthentification\(request, authorization\.email\)/);
+  assert.doesNotMatch(routeArchiveSource, /api\.vercel\.com|getAdminClient|@supabase\/|supabase-admin|\.from\("sites"\)/);
 });
 
 test("poserSiteSuspended : HTTP 500 fait echouer l'appel (throw), la variable n'est pas tenue pour posee", async () => {
@@ -199,25 +149,19 @@ test("le delai Vercel de la suspension et de la route reste sous les 10 s", () =
   // n'existe que pour les tests (verifie avec le commentaire associe).
   assert.match(suspension, /MGS_VERCEL_DELAI_MS \?\? 8_000/);
   assert.match(suspension, /AbortSignal\.timeout\(DELAI_MS\)/);
-  assert.match(routeArchiveSource, /const DELAI_VERCEL_MS = 8_000;/);
-  const timeoutsRoute = routeArchiveSource.match(/AbortSignal\.timeout\(DELAI_VERCEL_MS\)/g) ?? [];
-  // Chaque fetch de la route passe par le meme delai borne : aucune requete
-  // ne part sans AbortSignal.timeout.
-  const fetchesRoute = routeArchiveSource.match(/await fetch\(/g) ?? [];
-  assert.ok(fetchesRoute.length >= 3, "fetches attendus dans la route d'archivage");
-  assert.equal(
-    timeoutsRoute.length,
-    fetchesRoute.length,
-    "chaque fetch de la route doit porter le meme AbortSignal.timeout",
-  );
+  // La route console ne fait plus aucun fetch Vercel direct : seul le
+  // relais vers mgs-vps borne le delai de bout en bout (`maxDuration`).
+  assert.doesNotMatch(routeArchiveSource, /await fetch\(/);
+  assert.match(routeArchiveSource, /export const maxDuration = 300;/);
 });
 
 test("l'archivage ne marque jamais « suspendu » apres une panne, sans blocage applique au prealable", () => {
   // La suspension partielle (blocages poses puis echec) est le seul cas ou la
   // base est marquee avant confirmation : elle est conditionnee a
   // `aApplique`, c'est-a-dire a au moins un blocage REELLEMENT pose.
-  assert.match(routeArchiveSource, /const aApplique = pauseVercelModifiee \|\| protectionVercelModifiee \|\| coucheCPosee;/);
-  assert.match(routeArchiveSource, /if \(aApplique\)/);
-  assert.match(routeArchiveSource, /Rien n’a été modifié\./);
-  assert.match(routeArchiveSource, /Rien n’a été appliqué\./);
+  // La condition `aApplique` et les messages « rien n'a ete modifie » sont
+  // portes par mgs-vps ; la console ne marque plus rien en base.
+  assert.doesNotMatch(routeArchiveSource, /aApplique|pauseVercelModifiee/);
+  assert.match(routeArchiveSource, /proxyAdmin/);
+  assert.doesNotMatch(routeArchiveSource, /getAdminClient|\.from\("sites"\)\.update/);
 });

@@ -49,13 +49,17 @@ test("les providers sont limités à ORANGE_MONEY, MOOV et WAVE — aucune autre
 });
 
 test("le journal d'audit est écrit pour chaque écriture, pas pour la lecture (config)", () => {
-  assert.match(route, /site_paiements_mis_a_jour/);
-  assert.doesNotMatch(route, /journaliserAccesDonnees\(/);
+  // Le journal `site_paiements_mis_a_jour` est ecrit par mgs-vps a chaque
+  // ecriture ; la console relaie GET/PATCH sans journaliser elle-meme.
+  assert.match(route, /proxyAdmin\(request, \{[\s\S]{0,120}chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/paiements`/);
+  assert.doesNotMatch(route, /journaliserAction|journaliserAccesDonnees\(|getAdminClient|site_paiements_mis_a_jour/);
 });
 
 test("le magasin `name unique` est refusé plutôt que dupliqué", () => {
-  assert.match(route, /methodeUnique/);
-  assert.match(route, /Doublon/);
+  // Le controle de doublon (`methodeUnique`) est applique par mgs-vps ;
+  // la console relaie et rend son 400 tel quel.
+  assert.match(route, /proxyAdmin/);
+  assert.doesNotMatch(route, /methodeUnique|Doublon|getAdminClient/);
 });
 
 test("la fiche du site monte le panneau dans l'onglet Paiements", () => {

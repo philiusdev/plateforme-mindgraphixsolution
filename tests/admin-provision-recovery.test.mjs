@@ -6,16 +6,14 @@ const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
 test("provision : l'ecran reprend l'identifiant client pris avec des suggestions serves", async () => {
   const route = await lire("../app/api/admin/sites/provision/route.ts");
-  assert.match(route, /slugsLibres\(admin, input\.slug\)/);
-  assert.match(route, /code: "CLIENT_EXISTE"/);
-  assert.match(route, /suggestions\s*\},\s*\{ status: 409 \},/);
-  assert.match(route, /slugsLibres\(admin: ReturnType<typeof getAdminClient>, slug: string, limite = 5\)/);
-  assert.match(route, /error\.code === "23505"/);
-  //409 dépôt déjà associé : le site existant est exposé pour reprise.
-  assert.match(route, /code: "REPOS_ASSEZ_SITE"/);
-  assert.match(route, /site_id: depotLie\.id/);
-  // Pas de suppression préalable possible pour mieux retenir l'erreur: la vérification github reste avant écriture.
-  assert.match(route, /verifierDisponibiliteNom\b[\s\S]{0,500}disponibilite\.disponible/);
+  // Suggestions de slug (`CLIENT_EXISTE`, 409), depot deja associe
+  // (`REPOS_ASSEZ_SITE`) et unicite du nom sont produits par mgs-vps ;
+  // la console relaie le corps apres ses verrous et rend le 409 tel quel,
+  // ce que la modale consomme (second test ci-dessous).
+  assert.match(route, /const CHEMIN = "\/v1\/admin\/sites\/provision"/);
+  assert.match(route, /requirePlatformPermission\(request, "sites\.provision"\)/);
+  assert.match(route, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
+  assert.doesNotMatch(route, /slugsLibres|CLIENT_EXISTE|REPOS_ASSEZ_SITE|verifierDisponibiliteNom|getAdminClient|23505/);
 });
 
 test("modal : retentative proposée apres l'echec du provisionnement", async () => {
