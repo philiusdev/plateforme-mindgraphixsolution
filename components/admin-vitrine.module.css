@@ -9,18 +9,26 @@
 .source {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .editeur {
   display: grid;
   gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .editeur small {
   color: var(--muted);
+  font-size: 12px;
   font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .urlImage {
@@ -42,19 +50,26 @@
   width: 100%;
   min-height: 500px;
   padding: 14px;
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
   line-height: 1.55;
   resize: vertical;
   tab-size: 2;
 }
 
+.editeur textarea:hover {
+  border-color: var(--line-fort);
+}
+
 .editeur textarea:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -77,9 +92,11 @@
 }
 
 .champ > span {
-  color: var(--ink-doux);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .champ small {
@@ -101,7 +118,10 @@
 .enteteSousListe strong {
   margin: 0;
   color: var(--ink);
-  font-size: 13.5px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .enteteListe p {
@@ -121,8 +141,8 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
   background: var(--surface-2);
 }
 
@@ -140,11 +160,13 @@
   justify-content: center;
   width: 24px;
   height: 24px;
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface-3);
   color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .listeChaines {
@@ -164,8 +186,8 @@
   display: grid;
   gap: 12px;
   padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
   background: var(--surface);
 }
 
@@ -362,7 +384,7 @@
   padding: 12px;
   border: 1px solid var(--carte-border);
   border-radius: var(--rayon);
-  background: var(--surface-2);
+  background: var(--surface);
 }
 
 .champImage > label {
@@ -371,9 +393,11 @@
 }
 
 .champImage > label > span {
-  color: var(--ink-doux);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .champImageActions {
@@ -394,16 +418,17 @@
   color: var(--ink);
   cursor: pointer;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
 }
 
 .boutonFichier:hover {
-  border-color: var(--primary);
+  border-color: var(--line-fort);
+  background: var(--surface-2);
 }
 
 .boutonFichier:focus-within {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -463,7 +488,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgb(0 0 0 / 0.55);
+  background: var(--voile);
 }
 
 .fenetre {
@@ -488,6 +513,10 @@
 
 .fenetreEntete h3 {
   margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .fenetreEntete p {
@@ -521,7 +550,12 @@
 }
 
 .mediaChoix:hover {
-  border-color: var(--primary);
+  border-color: var(--line-fort);
+}
+
+.mediaChoix:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .mediaChoix img {
@@ -556,7 +590,7 @@
   align-items: center;
   gap: 16px;
   padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--warning) 24%, var(--line));
   border-radius: var(--rayon-lg);
   background: color-mix(in srgb, var(--warning) 5%, var(--surface));
 }
@@ -566,7 +600,7 @@
   width: 40px;
   height: 40px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--warning) 26%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--warning) 22%, var(--line));
   border-radius: var(--rayon);
   background: color-mix(in srgb, var(--warning) 10%, var(--surface));
   color: var(--warning);
@@ -677,9 +711,48 @@
 }
 
 .listeErreurs code {
+  font-variant-numeric: tabular-nums;
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-2);
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+.diagnostic :global(.ui-badge.ui-badge),
+.barreEtat :global(.ui-badge.ui-badge) {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-weight: 500;
+}
+
+.diagnostic :global(.ui-badge.ui-badge)::before,
+.barreEtat :global(.ui-badge.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.diagnostic :global(.ui-badge--vert.ui-badge)::before,
+.barreEtat :global(.ui-badge--vert.ui-badge)::before {
+  background: var(--success);
+}
+
+.diagnostic :global(.ui-badge--orange.ui-badge)::before,
+.barreEtat :global(.ui-badge--orange.ui-badge)::before {
+  background: var(--warning);
+}
+
+.diagnostic :global(.ui-badge--rouge.ui-badge)::before,
+.barreEtat :global(.ui-badge--rouge.ui-badge)::before {
+  background: var(--danger);
+}
+
+.diagnostic :global(.ui-badge--bleu.ui-badge)::before,
+.barreEtat :global(.ui-badge--bleu.ui-badge)::before {
+  background: var(--info);
 }

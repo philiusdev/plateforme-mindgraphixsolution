@@ -694,7 +694,7 @@ export function AdminRegistre() {
                   ? `${administrateur.failed_attempts} échec(s) récent(s)`
                   : "Compte actif"}
             </span>
-            <small className="muted">
+            <small className={`muted${administrateur.two_factor_enabled ? ` ${styles.totpActif}` : ""}`}>
               {administrateur.two_factor_enabled ? "2FA active" : "2FA à activer"}
             </small>
             {administrateur.two_factor_enabled && administrateur.email !== registre?.moi ? (

@@ -32,8 +32,8 @@
   width: min(600px, calc(100vw - 32px));
   max-height: min(70vh, 640px);
   overflow-y: auto;
-  padding: 10px;
-  border: 1px solid var(--line-fort);
+  padding: var(--espace-2);
+  border: 1px solid var(--carte-border);
   border-radius: var(--rayon-lg);
   background: var(--surface);
   box-shadow: var(--ombre-forte);
@@ -51,8 +51,8 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 6px;
-  font: 700 9.5px / 1.2 var(--font-sans);
-  letter-spacing: 0.12em;
+  font: 600 11px / 1.2 var(--font-sans);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -67,9 +67,9 @@
 
 .resultat {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   width: 100%;
-  padding: 7px 9px;
+  padding: 6px 8px;
   border: 1px solid transparent;
   border-radius: var(--rayon);
   background: transparent;
@@ -83,15 +83,25 @@
  * porte l'information, la couleur ne doit jamais en porter. Et comme le focus
  * reel est pose sur ce bouton, `:focus-visible` de `globals.css` fait le reste.
  */
-.resultat:hover,
-.resultat[data-actif="oui"] {
+.resultat:hover {
   background: var(--surface-2);
-  border-color: var(--line-fort);
+  border-color: var(--line);
+}
+
+/* Resultat actif au clavier : fond d'accent tres leger, via le jeton. */
+.resultat[data-actif="oui"] {
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+}
+
+.resultat:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 .titre {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -118,8 +128,8 @@
   background: transparent;
   color: var(--primary-texte);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -161,4 +171,25 @@
     width: calc(100vw - 24px);
     max-height: 70vh;
   }
+}
+
+/* Compteur de famille sobre : fond neutre, le point seul porte le ton. */
+.familleTitre :global(.ui-badge.ui-badge) {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-weight: 500;
+}
+
+.familleTitre :global(.ui-badge.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.familleTitre :global(.ui-badge--orange.ui-badge)::before {
+  background: var(--warning);
 }

@@ -15,8 +15,10 @@
   min-width: min(100%, 280px);
   gap: var(--ui-space-1);
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .rechercheBoutique input {
@@ -28,10 +30,13 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+  font-size: var(--ui-text-body);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .rechercheBoutique input:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -60,7 +65,7 @@
 }
 
 .selecteurBoutiques button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -68,8 +73,16 @@
   color: var(--muted);
 }
 
+.selecteurBoutiques button:hover {
+  background: var(--surface-2);
+}
+
 .selecteurBoutiques .boutiqueActive {
-  border-color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--line));
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+
+.selecteurBoutiques .boutiqueActive:hover {
   background: color-mix(in srgb, var(--primary) 12%, var(--surface));
 }
 
@@ -79,8 +92,10 @@
   min-width: min(100%, 280px);
   gap: var(--ui-space-1);
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .recherche input {
@@ -92,10 +107,13 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+  font-size: var(--ui-text-body);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .recherche input:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -107,6 +125,7 @@
   color: var(--muted);
   font-size: var(--ui-text-small);
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .articles {
@@ -129,8 +148,10 @@
   display: grid;
   gap: var(--ui-space-1);
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .selecteurPeriode select {
@@ -141,10 +162,13 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+  font-size: var(--ui-text-body);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .selecteurPeriode select:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -179,10 +203,12 @@
   justify-content: center;
   min-width: 2rem;
   min-height: 2rem;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
-  color: var(--ink);
-  font-weight: 700;
+  background: var(--surface-3);
+  color: var(--ink-doux);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .topBoutiquesNom {
@@ -196,8 +222,9 @@
 
 .topBoutiquesMontant {
   grid-area: montant;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .topBoutiquesDetail {
@@ -245,4 +272,56 @@
     white-space: normal;
   }
 
+}
+
+/* Premiere colonne des tableaux : la date, en muted tabulaire. */
+.tableau tbody td:first-child {
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Le tableau agrege ouvre sur le nom de l'espace, pas une date : il garde
+   des retours a la ligne possibles. */
+.tableau tbody td:first-child strong,
+.tableau tbody td:first-child small {
+  white-space: normal;
+}
+
+.tableau :global(tfoot td),
+.tableau :global(tfoot th) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pastilles de statut sobres : fond neutre, seul le point porte le ton. */
+.tableau :global(.ui-badge.ui-badge) {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-weight: 500;
+}
+
+.tableau :global(.ui-badge.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.tableau :global(.ui-badge--vert.ui-badge)::before {
+  background: var(--success);
+}
+
+.tableau :global(.ui-badge--orange.ui-badge)::before {
+  background: var(--warning);
+}
+
+.tableau :global(.ui-badge--rouge.ui-badge)::before {
+  background: var(--danger);
+}
+
+.tableau :global(.ui-badge--bleu.ui-badge)::before {
+  background: var(--info);
 }

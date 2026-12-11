@@ -263,7 +263,7 @@ export function AdminSecurite({
                   <tr key={`${identifiant.created_at}-${identifiant.site_name}-${index}`}>
                     <td>{identifiant.tenant_name} · {identifiant.site_name}</td>
                     <td>{displayDate(identifiant.created_at)}</td>
-                    <td>
+                    <td className={styles.statut}>
                       <Badge ton={identifiant.revoked_at ? "neutre" : "vert"}>
                         {identifiant.revoked_at ? "Révoqué" : "Actif"}
                       </Badge>
