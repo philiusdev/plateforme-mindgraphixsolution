@@ -6,14 +6,10 @@
 
 .navigation {
   display: flex;
-  gap: var(--espace-2);
+  gap: var(--espace-1);
   overflow-x: auto;
-  padding-bottom: var(--espace-1);
-}
-
-.navigation {
   border-bottom: 1px solid var(--line);
-  padding: 0 0 var(--ui-space-1);
+  padding: 0;
 }
 
 .navigation button,
@@ -26,13 +22,38 @@
   border-radius: 0;
   background: transparent;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.navigation button {
+  min-height: 36px;
 }
 
 .navigation button[aria-current="page"] {
-  border-bottom-color: var(--primary);
+  border-bottom-color: var(--ink);
   background: transparent;
   color: var(--ink);
   font-weight: 600;
+}
+
+/* Compteur discret d'une section (factures, tickets) : chiffre seul, sans
+   fond colore, en tabular-nums comme le reste de la fiche. */
+.compteurOnglet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: var(--espace-2);
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .navigation button:hover,
@@ -56,13 +77,18 @@
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
-  transition: border-color var(--transition) var(--ease);
 }
-.panneau:hover { border-color: var(--line-fort); }
 
 .panneau h3,
 .panneau p {
   margin: 0;
+}
+
+.panneau h3 {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .heroSite {
@@ -71,9 +97,9 @@
   align-items: center;
   gap: var(--espace-3);
   min-width: 0;
-  padding: var(--espace-3);
+  padding: var(--espace-4);
   border: 1px solid var(--carte-border);
-  border-radius: var(--ui-radius);
+  border-radius: var(--carte-rayon);
   background: var(--surface-2);
 }
 
@@ -82,10 +108,10 @@
   width: 48px;
   height: 48px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--line));
+  border: 1px solid var(--line-fort);
   border-radius: var(--rayon);
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
-  color: var(--primary-texte);
+  background: var(--carte);
+  color: var(--ink-doux);
   font-size: var(--ui-text-section-heading);
   font-weight: 600;
 }
@@ -106,11 +132,17 @@
 .identiteSite > strong {
   color: var(--ink);
   font-size: var(--ui-text-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
+/* Fil d'Ariane visuel leger : l'espace client en libelle discret, sous le nom. */
 .identiteSite > span {
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .badgesSite {
@@ -124,16 +156,11 @@
   align-items: center;
   min-height: 24px;
   padding: var(--ui-space-1) var(--ui-space-2);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--carte);
-  color: var(--ink-doux);
-  font-size: var(--ui-text-small);
-  font-weight: 650;
-}
-
-.typeSite {
   color: var(--muted);
+  font-size: 11px;
   font-weight: 500;
 }
 
@@ -143,26 +170,27 @@
   gap: var(--ui-space-1);
   min-height: var(--cible-tactile);
   padding-inline: var(--ui-space-2);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line-fort);
   border-radius: var(--ui-radius);
-  color: var(--primary-texte);
+  background: var(--carte);
+  color: var(--ink);
   font-size: var(--ui-text-small);
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .lienSite:hover {
-  border-color: var(--primary);
-  background: var(--carte);
+  border-color: var(--line-fort);
+  background: var(--surface-3);
 }
 
 .sousTitreSite {
   margin: 0;
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -177,12 +205,18 @@
   grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
   gap: var(--espace-3);
   padding-block: var(--espace-2);
-  border-bottom: 1px solid var(--carte-border);
+  border-bottom: 1px solid var(--line);
+}
+
+.panneau dl > div:last-child {
+  border-bottom: 0;
 }
 
 .panneau dt {
   color: var(--muted);
-  font-weight: 700;
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .panneauActions {
@@ -200,6 +234,7 @@
 .panneauActions h4 {
   color: var(--ink);
   font-size: var(--ui-text-label);
+  font-weight: 600;
 }
 
 .panneauActions p,
@@ -222,6 +257,19 @@
   color: var(--ink);
 }
 
+/* Action destructrice : rouge sobre en texte et en bordure, jamais en aplat.
+   La classe `.actionDanger` est posee par les boutons de suppression de la
+   fiche ; l'ancien `:last-child` reste pour les groupes sans classe. */
+.actionsSite .actionDanger {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  background: transparent;
+  color: var(--danger);
+}
+
+.actionsSite .actionDanger:hover {
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+}
+
 .actionsSite .action:last-child:not(:first-child) {
   border-color: color-mix(in srgb, var(--danger) 38%, var(--line));
   color: var(--danger);
@@ -235,6 +283,8 @@
 .panneau dd {
   min-width: 0;
   margin: 0;
+  color: var(--ink-doux);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
@@ -293,7 +343,7 @@
   min-width: 0;
   padding: var(--espace-3);
   border: 1px solid var(--carte-border);
-  border-radius: var(--ui-radius);
+  border-radius: var(--carte-rayon);
   background: var(--surface-2);
 }
 
@@ -307,9 +357,9 @@
 .integrationEntete h4 {
   margin: 0;
   color: var(--ink);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -321,7 +371,7 @@
 
 .lienIntegration {
   overflow: hidden;
-  color: var(--primary-texte);
+  color: var(--ink);
   font-size: var(--ui-text-label);
   font-weight: 650;
   text-decoration: none;
@@ -425,9 +475,9 @@
 
 .panneau .compteursSite dt {
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -489,8 +539,10 @@
 
 .liaisonChamp span {
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .liaisonChamp input {
@@ -498,8 +550,14 @@
   padding: var(--espace-2) var(--espace-3);
   border: 1px solid var(--line-fort);
   border-radius: var(--ui-radius);
-  background: var(--carte);
+  background: var(--surface-2);
   color: var(--ink);
+}
+
+.liaisonChamp input:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 .liaisonChamp input:disabled {

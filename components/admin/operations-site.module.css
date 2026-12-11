@@ -11,8 +11,8 @@
   gap: var(--ui-space-2);
   min-width: 0;
   padding: var(--ui-space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
   background: var(--surface-2);
 }
 
@@ -28,12 +28,13 @@
   margin: 0;
   color: var(--ink);
   font-size: var(--ui-text-label);
+  font-weight: 600;
 }
 
 .noteBloc {
   margin: 0;
   max-width: 72ch;
-  color: var(--ink-doux);
+  color: var(--muted);
   font-size: var(--ui-text-small);
   line-height: 1.55;
 }
@@ -58,16 +59,26 @@
 }
 
 .actionSecondaire:hover { background: var(--surface-3); }
+
+.actionSecondaire:focus-visible,
+.actionFantome:focus-visible,
+.actionDanger:focus-visible,
+.actionRouge:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
 .actionFantome { border-color: transparent; background: transparent; color: var(--muted); }
 .actionFantome:hover { color: var(--ink); }
 
+/* Le redeploiement est sensible mais non destructeur : rouge sobre en
+   texte et en bordure, jamais en aplat sature. */
 .actionRouge {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--line-fort));
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line-fort));
+  background: transparent;
   color: var(--danger);
   justify-self: start;
 }
-.actionRouge:hover { background: color-mix(in srgb, var(--danger) 20%, var(--surface)); }
+.actionRouge:hover { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
 .actionRouge:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .actionDanger {
@@ -100,6 +111,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .tableau th,
@@ -111,8 +123,9 @@
 }
 
 .tableau th {
+  border-bottom-color: var(--line-fort);
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -122,6 +135,10 @@
   font-family: var(--font-mono);
   font-size: var(--ui-text-small);
   color: var(--ink);
+}
+
+.tableau td {
+  color: var(--ink-doux);
 }
 
 .actionsLigne {
@@ -151,13 +168,15 @@
 }
 
 .cibleLabel:hover { border-color: var(--line-fort); color: var(--ink); }
+.cibleLabel:has(input:checked) { border-color: var(--line-fort); background: var(--surface-3); color: var(--ink); }
+.cibleLabel:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .cibleLabel input { accent-color: var(--primary); }
 
 .formulaire {
   display: grid;
   gap: var(--ui-space-2);
   padding: var(--ui-space-3);
-  border: 1px dashed var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--ui-radius);
   background: var(--surface);
 }
@@ -171,25 +190,28 @@
 
 .label {
   color: var(--muted);
-  font-size: var(--ui-text-small);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .saisie {
   min-height: var(--ui-target);
   flex: 1 1 180px;
   padding: 0 var(--ui-space-3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-fort);
   border-radius: var(--ui-radius);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: var(--ui-text-small);
 }
 .saisie::placeholder { color: var(--muted); }
 .saisie:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 .defis {
@@ -198,7 +220,7 @@
   padding: var(--ui-space-3);
   border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--line));
   border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+  background: var(--surface);
 }
 
 .defis ul {
