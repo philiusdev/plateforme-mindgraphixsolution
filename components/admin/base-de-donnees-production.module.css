@@ -62,15 +62,17 @@
   font-size: var(--ui-text-small);
 }
 
-.run a {
-  color: var(--primary-texte);
-  text-decoration: none;
+.liste {
+  display: grid;
+  gap: var(--ui-space-1);
+  margin: 0;
+  padding-left: var(--ui-space-4);
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  line-height: 1.55;
 }
-.run a:hover { text-decoration: underline; }
 
-.actionSecondaire,
-.actionFantome,
-.actionRouge {
+.actionFantome {
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-1);
@@ -87,23 +89,6 @@
   transition: background 150ms, color 150ms, border-color 150ms;
 }
 
-.actionSecondaire:hover { background: var(--surface-3); }
 .actionFantome { border-color: transparent; background: transparent; color: var(--muted); }
 .actionFantome:hover { color: var(--ink); }
-.actionSecondaire:disabled,
-.actionFantome:disabled,
-.actionRouge:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.actionRouge {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--line-fort));
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
-  color: var(--danger);
-}
-.actionRouge:hover { background: color-mix(in srgb, var(--danger) 20%, var(--surface)); }
-
-.roleRequis {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-style: italic;
-}
+.actionFantome:disabled { opacity: 0.6; cursor: not-allowed; }

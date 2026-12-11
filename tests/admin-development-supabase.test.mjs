@@ -36,12 +36,12 @@ test("un site sans GitHub ni Vercel garde ses compteurs Supabase lisibles", () =
   );
 });
 
-test("le panneau developpement affiche un tableau Supabase par site", () => {
-  assert.match(panel, /id="donnees-supabase"/);
-  assert.match(panel, /Projet partagé par tous les sites/);
-  assert.match(panel, /supabase\.counts/);
-  assert.match(panel, /supabase\.project\?\.ref/);
-  assert.match(panel, /supabase\?\.latency_ms/);
+test("le panneau developpement affiche un tableau de donnees MGS par site", () => {
+  assert.match(panel, /id="donnees-mgs"/);
+  assert.match(panel, /Base MGS partagée par tous les sites/);
+  assert.match(panel, /integration\?\.supabase|integration\.supabase\.counts/);
+  assert.match(panel, /mgs\?\.project\?\.ref/);
+  assert.match(panel, /mgs\?\.latency_ms/);
   assert.match(panel, /<th scope="col">Tickets<\/th>/);
   assert.match(panel, /<th scope="col">Demandes<\/th>/);
   assert.match(panel, /<th scope="col">Clés API<\/th>/);
@@ -52,7 +52,7 @@ test("le panneau resume les integrations dans des cartes et reste responsive", (
   assert.match(panel, /<KpiConsole/);
   assert.match(panel, /Dépôts GitHub/);
   assert.match(panel, /Déploiements Vercel/);
-  assert.match(panel, /Données Supabase/);
+  assert.match(panel, /Données MGS \(page\)/);
   assert.match(styles, /grid-template-columns: repeat\(auto-fit, minmax\(110px, 1fr\)\)/);
   assert.match(styles, /@media \(max-width: 700px\)/);
 });
@@ -63,6 +63,6 @@ test("les KPI de développement ne transforment pas le chargement ou une panne f
     panel,
     /valeur=\{nombre\(donneesCourantes && erreursVercel\.length === 0 \? resume\.deployments\.length : null\)\}/,
   );
-  assert.match(panel, /resume\.supabase\.tickets \+ resume\.supabase\.demandes\s*: null/);
+  assert.match(panel, /resume\.mgs\.tickets \+ resume\.mgs\.demandes\s*: null/);
   assert.match(panel, /états GitHub indisponibles/);
 });
