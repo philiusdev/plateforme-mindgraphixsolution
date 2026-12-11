@@ -2,7 +2,6 @@ import Image from "next/image";
 import { Suspense } from "react";
 
 import { AdminLoginForm } from "@/components/admin-login-form";
-import { ConnexionEspaceClient } from "@/components/espace-client/connexion-espace-client";
 import { ChargementConsole } from "@/components/ui/chargement-console";
 
 export const metadata = {
@@ -31,10 +30,6 @@ export default function Page() {
             }>
             <AdminLoginForm />
           </Suspense>
-        </section>
-        <section className="auth-card" aria-labelledby="titre-espace-client">
-          <h2 id="titre-espace-client">Espace client</h2>
-          <ConnexionEspaceClient />
         </section>
       </div>
     </main>

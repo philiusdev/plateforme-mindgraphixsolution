@@ -5,14 +5,18 @@ import { useEffect, useRef, useState } from "react";
 
 import { AdminLoginTotp } from "@/components/admin-login-totp";
 import { ChargementConsole } from "@/components/ui/chargement-console";
-import { aiguillageDepuisMe, analyserMe } from "@/lib/espace-client-affichage";
+import {
+  URL_ESPACE_CLIENT_VITRINE,
+  aiguillageDepuisMe,
+  analyserMe,
+} from "@/lib/classification-session";
 
 /**
- * Point d'arrivee des liens de connexion (administrateur ou espace client).
+ * Point d'arrivee des liens de connexion administrateur.
  *
  * `mgs-vps` envoie un lien vers cette page avec un jeton a usage unique dans
  * la query string. Le jeton est retire de l'adresse avant tout appel reseau,
- * puis echange cote serveur par `/api/espace-client/session` : c'est la
+ * puis echange cote serveur par `/api/connexion/session` : c'est la
  * console qui parle a l'API, pas le navigateur. La session et le challenge
  * TOTP restent donc des cookies de premiere partie, sur l'origine de la
  * console.
@@ -21,9 +25,10 @@ import { aiguillageDepuisMe, analyserMe } from "@/lib/espace-client-affichage";
  * rend l'aiguillage. Si l'aiguillage dit « plateforme », la classification
  * historique `/api/admin/session` (sans jeton, session deja ouverte) decide
  * ensuite — session ouverte, challenge TOTP ou enrolement. Sinon, le membre
- * est redirige vers la racine, qui affiche son espace. Cet ordre evite
- * d'appeler `/v1/admin/session` pour un membre : sur le contrat actuel,
- * cet endpoint supprime la session d'un compte hors registre.
+ * est redirige vers l'espace client de la vitrine, seul lieu de l'espace
+ * client. Cet ordre evite d'appeler `/v1/admin/session` pour un membre :
+ * sur le contrat actuel, cet endpoint supprime la session d'un compte
+ * hors registre.
  */
 
 type Etape = "echange" | "challenge" | "enrolement" | "erreur";
@@ -80,7 +85,7 @@ export default function Page() {
       return;
     }
 
-    fetch("/api/espace-client/session", {
+    fetch("/api/connexion/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
@@ -106,7 +111,8 @@ export default function Page() {
           throw new Error("La session n’a pas pu être vérifiée.");
         }
         if (aiguillage === "membre") {
-          window.location.replace("/");
+          // L'espace client se vit sur la vitrine, jamais dans la console.
+          window.location.replace(URL_ESPACE_CLIENT_VITRINE);
           return;
         }
 
