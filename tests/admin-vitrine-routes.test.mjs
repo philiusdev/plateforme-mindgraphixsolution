@@ -22,7 +22,10 @@ function extraireFonction(source, nom) {
 test("la route publique n'expose que le contenu publie, jamais le brouillon", async () => {
   const route = await lire("../app/api/v1/site-content/route.ts");
 
-  assert.match(route, /\.select\("content,updated_at"\)/);
+  // La lecture vit dans mgs-vps : la console relaie, sans projeter de
+  // colonne — ni `content` seul, ni a fortiori le brouillon.
+  assert.match(route, /proxySite\(request, "\/api\/v1\/site-content"\)/);
+  assert.doesNotMatch(route, /\.select\(/);
   const corps = route.slice(route.indexOf("export async function GET"));
   assert.doesNotMatch(corps, /draft_content/);
   assert.doesNotMatch(corps, /draft_updated/);
@@ -36,13 +39,14 @@ test("les migrations de la vitrine creent le brouillon et la table des versions,
   assert.match(migration, /agency_site_content_versions \(published_at desc/i);
   assert.match(migration, /revoke all on public\.agency_site_content_versions from anon, authenticated/i);
   assert.match(migration, /agency_site_content_draft_object/);
-  // DERNIERE_MIGRATION_ATTENDUE doit nommer la derniere migration livree.
+  // La sonde ne compare plus les migrations Supabase depuis la bascule mgs :
+  // la table n'a plus a figurer dans sa liste de tables attendues.
   const sonde = await lire("../app/api/health/route.ts");
-  assert.match(sonde, /DERNIERE_MIGRATION_ATTENDUE = "202611200001"/);
-  assert.match(sonde, /"agency_site_content_versions"/);
+  assert.doesNotMatch(sonde, /DERNIERE_MIGRATION_ATTENDUE|"agency_site_content_versions"/);
+  assert.match(sonde, /sonderMgs\(\)/);
 });
 
-test("la migration est la derniere livree et migrations:verifier la reconnait", async () => {
+test("la derniere migration livree reste la derniere du dossier", async () => {
   const { readdirSync } = await import("node:fs");
   const versions = readdirSync(new URL("../supabase/migrations", import.meta.url))
     .filter((nom) => nom.endsWith(".sql"))

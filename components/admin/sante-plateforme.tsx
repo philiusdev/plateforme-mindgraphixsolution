@@ -17,9 +17,16 @@ type Sante = {
   resume: string;
   duree_ms: number;
   verifications: Verification[];
-  sites: { total: number; injoignables: number; sans_adresse: number; non_verifies: number; tests_perimes: number } | null;
+  // Chaque mesure peut etre `null` : la sonde dit alors « indisponible »
+  // plutot que d'inventer un compteur sans source (sonde publique sans
+  // session, mgs injoignable, ou mesure sans equivalent chez mgs comme
+  // `tests_perimes`). Le bloc entier vaut `null` quand rien n'a pu etre lu.
+  sites: { total: number | null; injoignables: number | null; sans_adresse: number | null; non_verifies: number | null; tests_perimes: number | null } | null;
   activite: { fenetre_minutes: number; actives: number; inactives: number } | null;
 };
+
+/** Une mesure sans source s'affiche « Indisponible », jamais comme un zero. */
+const afficherMesure = (valeur: number | null): string => (valeur === null ? "Indisponible" : String(valeur));
 
 type DiagnosticSite = {
   site_id: string;
@@ -341,10 +348,11 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
 
           {sante.sites && (
             <div className={styles.mesures}>
-              <div><span>Sites</span><strong>{sante.sites.total}</strong></div>
-              <div><span>Injoignables</span><strong>{sante.sites.injoignables}</strong></div>
-              <div><span>Sans adresse</span><strong>{sante.sites.sans_adresse}</strong></div>
-              <div><span>Non vérifiés</span><strong>{sante.sites.non_verifies}</strong></div>
+              <div><span>Sites</span><strong>{afficherMesure(sante.sites.total)}</strong></div>
+              <div><span>Injoignables</span><strong>{afficherMesure(sante.sites.injoignables)}</strong></div>
+              <div><span>Sans adresse</span><strong>{afficherMesure(sante.sites.sans_adresse)}</strong></div>
+              <div><span>Non vérifiés</span><strong>{afficherMesure(sante.sites.non_verifies)}</strong></div>
+              <div><span>Tests de joignabilité à renouveler</span><strong>{afficherMesure(sante.sites.tests_perimes)}</strong></div>
             </div>
           )}
 

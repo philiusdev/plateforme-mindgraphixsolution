@@ -8,7 +8,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { exporterToutesLesDonnees } from "@/lib/backup/exporter";
-import { genererRapportActivite } from "@/lib/analytics/reports";
 import { executerWorkflow, type Workflow } from "@/lib/workflow/engine";
 
 import {
@@ -224,32 +223,24 @@ async function executerSauvegarde(
   }
 }
 
-/** Genere un rapport d'activite sur la periode demandee. */
+/**
+ * Rapport d'activite demande : indisponible sans endpoint mgs.
+ *
+ * L'ancienne implementation lisait `evenements_analytics` dans Supabase
+ * (`lib/analytics/reports`, supprime avec la bascule). Aucun endpoint
+ * `/v1/admin/*` ne porte ce rapport par site avec une cle de site : les
+ * agregats administrateur vivent sur `/v1/admin/activite-clients`, avec
+ * une session plateforme. Plutot que de fabriquer un rapport vide, ce
+ * handler echoue explicitement — la file de jobs elle-meme est retiree
+ * (`lib/jobs/file-retiree.ts`), ce code n'est plus atteint par une route.
+ */
 async function executerRapport(
-  supabase: SupabaseClient,
-  job: Job,
+  _supabase: SupabaseClient,
+  _job: Job,
 ): Promise<Record<string, unknown>> {
-  const fin = typeof job.payload.dateFin === "string"
-    ? job.payload.dateFin
-    : new Date().toISOString();
-  const debut = typeof job.payload.dateDebut === "string"
-    ? job.payload.dateDebut
-    : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  // Le rattachement du job prime sur le payload : une boutique ne doit pas
-  // demander le rapport d'une autre en changeant `payload.siteId`.
-  const siteId = job.siteId
-    ?? (typeof job.payload.siteId === "string" ? job.payload.siteId : undefined);
-
-  const { rapport, error } = await genererRapportActivite(supabase, debut, fin, siteId);
-  if (error) throw new Error(error);
-
-  return {
-    statut: "genere",
-    periode: rapport.periode,
-    demandes: rapport.demandes.total,
-    devis: rapport.devis.envoyes,
-    paiements: rapport.paiements.totalMontant,
-  };
+  throw new Error(
+    "Rapport d'activité indisponible : aucun endpoint mgs équivalent (agrégats administrateur sur /v1/admin/activite-clients).",
+  );
 }
 
 /** Execute un workflow porte par le payload. */

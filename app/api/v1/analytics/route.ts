@@ -1,82 +1,32 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
-import { authenticateSite } from "@/lib/site-auth";
-import { compterEvenementsParType } from "@/lib/analytics/tracker";
-import { genererRapportActivite, exporterRapportCSV } from "@/lib/analytics/reports";
-
-const schemaQuery = z.object({
-  dateDebut: z.string().datetime().optional(),
-  dateFin: z.string().datetime().optional(),
-  format: z.enum(["json", "csv"]).optional(),
-});
+import {
+  STATUT_ENDPOINT_ABSENT,
+  corpsEndpointAbsent,
+} from "@/lib/mgs-api/endpoint-absent";
 
 /**
- * API Analytics.
+ * API Analytics par site : indisponible sans mgs.
  *
  * GET /api/v1/analytics
  *
- * Query params :
- *   - dateDebut : date de début (ISO)
- *   - dateFin : date de fin (ISO)
- *   - format : json (défaut) ou csv
- *
- * Le perimetre vient uniquement de la cle de site authentifiee. Un `siteId`
- * fourni par l'appelant ne peut donc pas elargir la lecture a un autre espace.
+ * Le rapport lisait `evenements_analytics` dans Supabase, scope par cle
+ * de site (`lib/analytics/tracker` et `lib/analytics/reports`,
+ * supprimes). mgs-vps agrege l'activite des clients pour la console
+ * (`/v1/admin/activite-clients`, session administrateur), mais aucun
+ * endpoint equivalent authentifie par cle de site, avec les memes
+ * periode, compteurs et conversion. On repond donc 501 explicite :
+ * aucun chiffre n'est invente pour remplir l'ancien contrat, et les
+ * agregats administrateur existants restent servis par leur route.
  */
-export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-  const { supabase } = auth;
-  const { searchParams } = new URL(request.url);
-  const parsed = schemaQuery.safeParse({
-    dateDebut: searchParams.get("dateDebut") ?? undefined,
-    dateFin: searchParams.get("dateFin") ?? undefined,
-    format: searchParams.get("format") ?? "json",
-  });
-
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
-  }
-
-  const dateDebut = parsed.data.dateDebut ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const dateFin = parsed.data.dateFin ?? new Date().toISOString();
-
-  const { stats, error: statsError } = await compterEvenementsParType(supabase, {
-    siteId: auth.siteId,
-    dateDebut,
-    dateFin,
-  });
-
-  if (statsError) {
-    return NextResponse.json({ error: "Impossible de calculer les statistiques." }, { status: 500 });
-  }
-
-  const { rapport, error: rapportError } = await genererRapportActivite(
-    supabase,
-    dateDebut,
-    dateFin,
-    auth.siteId,
+export async function GET() {
+  return NextResponse.json(
+    corpsEndpointAbsent({
+      code: "ANALYTICS_MGS_ABSENTS",
+      raison:
+        "Aucun endpoint analytics par site sur mgs-vps : les événements qui alimentaient ce rapport n'ont plus de source côté console.",
+      remplacement: "/v1/admin/activite-clients (console, session administrateur requise)",
+    }),
+    { status: STATUT_ENDPOINT_ABSENT, headers: { "Cache-Control": "no-store" } },
   );
-
-  if (rapportError) {
-    return NextResponse.json({ error: "Impossible de générer le rapport." }, { status: 500 });
-  }
-
-  if (parsed.data.format === "csv") {
-    const csv = exporterRapportCSV(rapport);
-    return new NextResponse(csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="rapport_activite_${dateDebut}_${dateFin}.csv"`,
-      },
-    });
-  }
-
-  return NextResponse.json({
-    periode: { debut: dateDebut, fin: dateFin },
-    stats,
-    rapport,
-  });
 }

@@ -97,7 +97,8 @@ test("la migration est idempotente, unique sur le hash, et documente son retour 
   assert.match(migration, /drop table if exists public\.client_invitations/);
   assert.match(migration, /DERNIERE_MIGRATION_ATTENDUE/);
   assert.equal(existsSync(new URL("../supabase/migrations/202611160005_invitations_clients.sql", import.meta.url)), true);
-  assert.match(sante, /DERNIERE_MIGRATION_ATTENDUE = "202611200001"/);
+  // La sonde ne compare plus les migrations Supabase depuis la bascule mgs.
+  assert.doesNotMatch(sante, /DERNIERE_MIGRATION_ATTENDUE/);
 });
 
 test("les routes admin exigent clients.manage et refusent les roles de lecture", () => {

@@ -50,8 +50,9 @@ test("le declencheur ne rabat pas un tenant explicite inconnu sur Faso Mode", ()
   assert.match(migration, /if v_tenant in \('faso_mode', 'royal_shop'\) then/);
 });
 
-test("la sonde de sante attend la nouvelle migration", () => {
-  assert.match(health, /DERNIERE_MIGRATION_ATTENDUE = "202611200001"/);
+test("la sonde de sante ne lit plus les migrations Supabase (sonde mgs)", () => {
+  assert.doesNotMatch(health, /DERNIERE_MIGRATION_ATTENDUE/);
+  assert.match(health, /sonderMgs\(\)/);
 });
 
 test("la reinitialisation de la 2FA relaie l'adresse vers mgs-vps", () => {
