@@ -194,9 +194,13 @@ test("le dépôt se choisit depuis une liste GitHub recherchable et paginée", (
 });
 
 test("le callback central transmet les liens d’invitation et de confirmation au site", () => {
-  assert.match(routeSiteCallback, /value === "magiclink" \|\| value === "invite" \|\| value === "signup"/);
-  assert.match(routeSiteCallback, /destination\.searchParams\.set\("token_hash", tokenHash\)/);
+  // Le site est resolu aupres de mgs-vps par son UUID ; le jeton transmis
+  // au callback du site est le jeton magique Better Auth (`token`),
+  // jamais l'ancien token_hash Supabase.
+  assert.match(routeSiteCallback, /\/v1\/public\/sites\//);
+  assert.match(routeSiteCallback, /destination\.searchParams\.set\("token", token\)/);
   assert.match(routeSiteCallback, /destination\.searchParams\.set\("next", "\/admin"\)/);
+  assert.doesNotMatch(routeSiteCallback, /token_hash|typeOtpAutorise|getAdminClient/);
 });
 
 test("les comptes invites sont rattaches au tenant demande, pas au tenant Faso Mode par defaut", () => {

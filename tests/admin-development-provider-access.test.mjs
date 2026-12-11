@@ -21,7 +21,6 @@ const comptes = lire("../app/api/admin/development/comptes/route.ts");
 const comptesUi = lire("../components/admin/comptes-fournisseurs.tsx");
 const mode = lire("../app/api/admin/development/comptes/mode/route.ts");
 const fichiers = lire("../app/api/admin/development/comptes/fichiers/route.ts");
-const limites = lire("../lib/admin-provider-rate-limit.ts");
 const migration = lire("../supabase/migrations/202611070002_limiter_acces_fournisseurs_admin.sql");
 
 test("l'inventaire des fournisseurs est garde puis relaye au VPS", () => {
@@ -68,18 +67,12 @@ test("les mutations de comptes gardent la permission et delèguent le step-up", 
   assert.match(mode, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/development\/comptes\/mode"/);
 });
 
-test("le mode compte unique utilise les comptes centraux aussi pour les sites existants", () => {
-  const lib = lire("../lib/comptes-fournisseurs.ts");
+test("le mode compte unique est relaye a mgs-vps", () => {
+  // La logique des comptes centraux vit dans mgs-vps
+  // (`/v1/admin/development/comptes/mode`) ; la console relaie et l'interface
+  // explique les effets du mode aux administrateurs.
+  assert.match(mode, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/development\/comptes\/mode"/);
   const interfaceComptes = lire("../components/admin/comptes-fournisseurs.tsx");
-  const jetonsSite = lib.slice(lib.indexOf("export async function jetonsSite"));
-
-  assert.match(jetonsSite, /if \(mode\.mode === "unique"\)/);
-  assert.match(jetonsSite, /const sitePerso = await jetonsSiteLies\(admin, siteId\);/);
-  assert.match(jetonsSite, /if \(sitePerso\) return sitePerso;/);
-  assert.match(jetonsSite, /compteAvecJeton\(mode\.compte_github_id, "github"\)/);
-  assert.match(jetonsSite, /compteAvecJeton\(mode\.compte_vercel_id, "vercel"\)/);
-  assert.match(jetonsSite, /Promise\.allSettled/);
-  assert.match(jetonsSite, /resultat\.vercelTeamId = lectureVercel\.value\.compte\.team_id/);
   assert.match(interfaceComptes, /Nouvelles créations et projets non rattachés/);
   assert.match(interfaceComptes, /ne basculera pas vers un compte individuel/);
 });
@@ -99,11 +92,10 @@ test("les ecritures GitHub gardent la permission et relaient au VPS", () => {
   assert.match(fichiers, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
 });
 
-test("la limitation fournisseur des sites reste fail-closed et conserve uniquement des empreintes", () => {
-  assert.match(limites, /createHmac\("sha256", cle\)/);
-  assert.match(limites, /empreinteIpRequete\(request\)/);
-  assert.match(limites, /consume_admin_provider_rate_limit/);
-  assert.match(limites, /reponseLimiteFournisseurIndisponible/);
+test("la migration de limitation fournisseur reste dans l'archive des migrations", () => {
+  // Le compteur fournisseur est applique par mgs-vps
+  // (`domain/admin-provider-rate-limit`) ; la console ne compte plus rien.
+  // La migration Supabase historique reste lue comme preuve d'origine.
   assert.match(migration, /enable row level security/);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /interval '15 minutes'/);
@@ -112,3 +104,4 @@ test("la limitation fournisseur des sites reste fail-closed et conserve uniqueme
   assert.match(migration, /grant execute on function public\.consume_admin_provider_rate_limit\(text, text, text\)\s+to service_role/);
   assert.doesNotMatch(migration, /^\s*(?:email|ip)\s+(?:text|varchar)/m);
 });
+

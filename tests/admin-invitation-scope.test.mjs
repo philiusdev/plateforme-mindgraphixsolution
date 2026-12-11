@@ -64,9 +64,10 @@ test("une invitation ne se consomme qu'une fois : le second usage est refuse", (
   const tardif = new Date(maintenant.getTime() + 10 * 24 * 60 * 60 * 1000);
   assert.equal(etatInvitationClient(consommee, tardif), "utilisee");
 
-  // La consommation atomique est dans le SQL de la route, pas dans une lecture.
-  assert.match(acceptation, /\.is\("utilise_le", null\)/);
-  assert.match(acceptation, /if \(!consomme \|\| consomme\.length === 0\)/);
+  // La consommation atomique est faite par mgs-vps : la console relaie le
+  // jeton a POST /v1/invitations/accept, sans lire ni ecrire la table.
+  assert.match(acceptation, /\/v1\/invitations\/accept/);
+  assert.doesNotMatch(acceptation, /utilise_le|client_invitations/);
 });
 
 test("une invitation expiree est refusee", () => {
@@ -74,7 +75,7 @@ test("une invitation expiree est refusee", () => {
   const expiree = { utilise_le: null, expire_le: new Date(maintenant.getTime() - 1).toISOString() };
   assert.equal(etatInvitationClient(expiree, maintenant), "expiree");
   assert.equal(expirationInvitation(maintenant).getTime() - maintenant.getTime(), DUREE_INVITATION_CLIENT_JOURS * 24 * 60 * 60 * 1000);
-  assert.match(acceptation, /« Lien expiré »|Lien expiré/);
+  assert.match(acceptation, /invalide ou a expiré/);
 });
 
 test("la liste fermee des droits invitables ne contient que des droits d'espace", () => {
@@ -117,9 +118,10 @@ test("aucun parcours d'invitation n'ouvre l'administration de la plateforme", ()
     assert.doesNotMatch(source, /\/api\/admin\/securite/, `${nom} ne doit pas toucher la sécurité`);
     assert.doesNotMatch(source, /platform-admin-auth.*admin\b/);
   }
-  // Le role pose n'ouvre rien hors de l'espace : c'est tenant_memberships, cible du parcours.
-  assert.match(acceptation, /tenant_memberships/);
-  assert.match(acceptation, /p_operation: "upsert"/);
+  // Le role pose n'ouvre rien hors de l'espace : mgs-vps le pose apres
+  // consommation atomique ; la console ne connait que le relais.
+  assert.match(acceptation, /\/v1\/invitations\/accept/);
+  assert.doesNotMatch(acceptation, /tenant_memberships|p_operation|platform_admins/);
 });
 
 test("sans fournisseur e-mail, l'invitation est refusée par le service avant toute écriture", () => {
@@ -131,25 +133,24 @@ test("sans fournisseur e-mail, l'invitation est refusée par le service avant to
 });
 
 test("le journal ne contient jamais le jeton ni son empreinte", () => {
-  // L'invitation est journalisée par `mgs-vps` ; l'acceptation reste dans la
-  // console et ne doit toujours pas recopier le jeton.
-  const appelsAcceptation = [...acceptation.matchAll(/journaliserAction\([\s\S]*?\}\);/g)].map((m) => m[0]);
-  assert.ok(appelsAcceptation.length >= 1);
+  // L'invitation et son acceptation sont journalisees par `mgs-vps` ; la
+  // console ne journalise plus rien elle-meme et ne recopie jamais le jeton
+  // ailleurs que dans le corps envoye a l'endpoint d'acceptation.
+  assert.doesNotMatch(acceptation, /journaliserAction/);
   assert.doesNotMatch(inviter, /journaliserAction|token_hash|jeton\s*[:=]/);
-  for (const appel of appelsAcceptation) {
-    assert.doesNotMatch(appel, /token_hash/);
-    assert.doesNotMatch(appel, /jeton/);
-    assert.doesNotMatch(appel, /auth\/invitation\//);
-    assert.doesNotMatch(appel, /https?:\/\//);
-  }
+  assert.match(acceptation, /body: JSON\.stringify\(\{ token \}\)/);
 });
 
 test("l'acceptation reutilise la session cliente existante, jamais un second systeme", () => {
-  assert.match(acceptation, /generateLink\(\{\s*\n\s*type: "magiclink"/);
-  assert.match(acceptation, /\/auth\/site-callback/);
-  assert.match(acceptation, /site_id/);
-  assert.match(siteCallback, /token_hash/);
-  assert.match(siteCallback, /typeOtpAutorise/);
+  // La console relaie le clic a mgs-vps : consommation atomique, creation
+  // du compte au besoin, appartenance et lien magique sont faits la-bas.
+  // Le lien magique revient ensuite par le relais site-callback, qui
+  // transmet le jeton Better Auth au callback du site client.
+  assert.match(acceptation, /\/v1\/invitations\/accept/);
+  assert.doesNotMatch(acceptation, /generateLink|token_hash|getAdminClient/);
+  assert.match(siteCallback, /\/v1\/public\/sites\//);
+  assert.match(siteCallback, /searchParams\.set\("token", token\)/);
+  assert.doesNotMatch(siteCallback, /token_hash|typeOtpAutorise|getAdminClient/);
   // Pas de mot de passe invente, pas de cookie pose a la main ici.
   assert.doesNotMatch(acceptation, /password/i);
   assert.doesNotMatch(acceptation, /cookies\(\)/);

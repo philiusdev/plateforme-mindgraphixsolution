@@ -5,7 +5,6 @@ import { appliquerParLots } from "../lib/parallele-borne.ts";
 
 const route = await readFile(new URL("../app/api/admin/route.ts", import.meta.url), "utf8");
 const dashboard = await readFile(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
-const suspension = await readFile(new URL("../lib/tenant-public-access.ts", import.meta.url), "utf8");
 const vercel = await readFile(new URL("../lib/vercel-protection.ts", import.meta.url), "utf8");
 const parallel = await readFile(new URL("../lib/parallele-borne.ts", import.meta.url), "utf8");
 const archiveRoute = await readFile(
@@ -20,47 +19,6 @@ const migration = await readFile(
   new URL("../supabase/migrations/202611090003_proteger_liens_publics_suspendus.sql", import.meta.url),
   "utf8",
 );
-
-test("une suspension publique conserve l’état Vercel d’origine par site", () => {
-  assert.match(migration, /tenant_suspension_vercel_sso_protection jsonb/);
-  assert.match(migration, /tenant_suspension_vercel_protection_saved boolean/);
-  assert.match(suspension, /tenant_suspension_vercel_protection_saved/);
-  assert.match(suspension, /PROTECTION_VERCEL_TOUT/);
-  assert.match(vercel, /reglerProtectionProjetVercel/);
-  assert.match(suspension, /verifierUrlPubliqueSuspendue/);
-  assert.match(suspension, /verifierUrlPubliqueAccessible/);
-  assert.ok(
-    suspension.indexOf("verifierUrlPubliqueSuspendue") <
-      suspension.indexOf('changerStatutEnBase(admin, tenantId, "active", "suspended")'),
-  );
-  assert.ok(
-    suspension.indexOf("verifierUrlPubliqueAccessible") <
-      suspension.indexOf('changerStatutEnBase(admin, tenantId, "suspended", "active")'),
-  );
-});
-
-test("la suspension inclut chaque projet associé et refuse les projets partagés", () => {
-  assert.match(suspension, /Boolean\(site\.vercel_project_id\)/);
-  assert.match(suspension, /verifierProjetsVercelIsoles\(admin, tenantId, groupes\)/);
-  assert.match(suspension, /\.neq\("tenant_id", tenantId\)[\s\S]*?\.in\("vercel_project_id", lot\)/);
-  assert.match(suspension, /\.is\("tenant_id", null\)[\s\S]*?\.in\("vercel_project_id", lot\)/);
-  assert.match(suspension, /Un projet Vercel est rattaché à un autre espace ou sans espace client/);
-});
-
-test("une erreur Vercel isolée ne bloque pas la tentative sur les autres projets", () => {
-  assert.match(suspension, /let premiereErreur: string \| null = null;/);
-  assert.match(suspension, /appliquerParLots\(groupes,/);
-  assert.match(parallel, /Promise\.allSettled\(lot\.map\(operation\)\)/);
-  assert.match(suspension, /for \(const resultat of resultats\)[\s\S]*?premiereErreur \?\?=/);
-  assert.match(suspension, /return premiereErreur;/);
-});
-
-test("les changements et rollbacks Vercel sont parallèles mais bornés", () => {
-  assert.match(suspension, /const CONCURRENCE_PROJETS_VERCEL = 8/);
-  assert.match(suspension, /appliquerParLots\(sitesAvecProjet, CONCURRENCE_PROJETS_VERCEL/);
-  assert.match(suspension, /appliquerParLots\(groupes, CONCURRENCE_PROJETS_VERCEL/);
-  assert.match(suspension, /annulerModifications[\s\S]*?appliquerParLots\(aRetablir/);
-});
 
 test("les lots continuent après un échec et ne dépassent jamais la limite", async () => {
   let actifs = 0;
@@ -83,30 +41,6 @@ test("les lots continuent après un échec et ne dépassent jamais la limite", a
     "fulfilled",
     "fulfilled",
   ]);
-});
-
-test("la mutation exige le contrôle renforcé et l’accès Vercel vérifié", () => {
-  // `mgs-vps` décide la confirmation (suspension destructrice, réactivation
-  // non), vérifie `vercel.deploy` et applique le statut. La console relaie et
-  // ne peut pas court-circuiter ces contrôles.
-  assert.match(route, /export const maxDuration = 60/);
-  assert.match(route, /proxyAdmin/);
-  assert.doesNotMatch(route, /diagnostiquerActionDestructrice|exigerReauthentification|changerStatutTenantPublic/);
-  // Le helper de suspension conserve ses refus explicites.
-  assert.match(suspension, /sites\.find\(\(site\) => !site\.vercel_project_id\)/);
-  assert.match(suspension, /if \(!jetons\.vercelToken\)/);
-});
-
-test("un site archivé reste protégé pendant la suspension de son espace", () => {
-  // Le refus de restaurer tant que l'espace est suspendu (`restaurer` +
-  // statut du tenant) est applique par mgs-vps ; la console relaie.
-  assert.match(archiveRoute, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
-  assert.doesNotMatch(archiveRoute, /tenantStatus !== "active"|getAdminClient/);
-  assert.match(suspension, /groupe\.sites\.some\(\(site\) => site\.archived_at !== null\)/);
-  assert.match(interfaceEspaces, /confirmer\(reactiver\(espace, onStatut\)\)/);
-  assert.match(interfaceEspaces, /Sécuriser les liens/);
-  assert.match(suspension, /Cliquez d’abord sur « Sécuriser les liens »/);
-  assert.match(suspension, /statutAvant === statut && statut === "active"/);
 });
 
 test("sécuriser les liens ne confirme pas à tort une nouvelle suspension", () => {

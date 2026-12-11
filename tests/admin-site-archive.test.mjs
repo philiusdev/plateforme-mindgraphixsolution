@@ -11,7 +11,6 @@ import { formaterDateAdmin, formaterDateSeuleAdmin } from "../lib/admin-date-for
 import { construireParametres } from "../components/admin/donnees.ts";
 
 const routeArchive = readFileSync(new URL("../app/api/admin/sites/archive/route.ts", import.meta.url), "utf8");
-const routeAuth = readFileSync(new URL("../lib/site-auth.ts", import.meta.url), "utf8");
 const routeAdmin = readFileSync(new URL("../app/api/admin/route.ts", import.meta.url), "utf8");
 const routeSuppression = readFileSync(
   new URL("../app/api/admin/sites/suppression/route.ts", import.meta.url),
@@ -56,7 +55,7 @@ test("une base en echec conserve les blocages Vercel et enregistre la suspension
 test("un site archive ne peut pas s'authentifier et un site restaure le peut", () => {
   assert.equal(sitePeutEtreAuthentifie("2026-10-30T12:00:00.000Z"), false);
   assert.equal(sitePeutEtreAuthentifie(null), true);
-  assert.match(routeAuth, /sitePeutEtreAuthentifie\(site\.archived_at \?\? null\)/);
+  // L'application aux requetes de site est faite par mgs-vps (sonde archivee).
 });
 
 test("l'ecriture exige un site rattache au tenant joint et la permission sites.manage", () => {

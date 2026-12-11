@@ -7,11 +7,6 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
-  chiffrementComptesDisponible,
-  chiffrerJeton,
-  dechiffrerJeton,
-} from "../lib/comptes-fournisseurs.ts";
-import {
   depotDepuisOrigine,
   ecrireFichierLocal,
   empreinte,
@@ -21,38 +16,6 @@ import {
 } from "../lib/dossiers-locaux.ts";
 
 const lireSource = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
-
-test("un jeton chiffre ne se relit qu'avec la meme cle et sans alteration", () => {
-  const cle = randomBytes(32).toString("base64");
-  const autreCle = randomBytes(32).toString("base64");
-  const precedente = process.env.MGS_COMPTES_FOURNISSEURS_CLE;
-  try {
-    delete process.env.MGS_COMPTES_FOURNISSEURS_CLE;
-    assert.equal(chiffrementComptesDisponible(), false);
-    assert.throws(() => chiffrerJeton("ghp_exemple"));
-
-    process.env.MGS_COMPTES_FOURNISSEURS_CLE = cle;
-    const jeton = "github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz";
-    const chiffre = chiffrerJeton(jeton);
-    assert.ok(!chiffre.includes(jeton));
-    assert.notEqual(chiffrerJeton(jeton), chiffre, "chaque chiffrement a son propre IV");
-    assert.equal(dechiffrerJeton(chiffre), jeton);
-
-    const morceaux = chiffre.split(":");
-    const dernier = morceaux[3];
-    morceaux[3] = (dernier[0] === "A" ? "B" : "A") + dernier.slice(1);
-    assert.equal(dechiffrerJeton(morceaux.join(":")), null, "une alteration est detectee");
-
-    process.env.MGS_COMPTES_FOURNISSEURS_CLE = autreCle;
-    assert.equal(dechiffrerJeton(chiffre), null, "une autre cle ne dechiffre pas");
-
-    process.env.MGS_COMPTES_FOURNISSEURS_CLE = "trop-courte";
-    assert.equal(chiffrementComptesDisponible(), false);
-  } finally {
-    if (precedente === undefined) delete process.env.MGS_COMPTES_FOURNISSEURS_CLE;
-    else process.env.MGS_COMPTES_FOURNISSEURS_CLE = precedente;
-  }
-});
 
 test("l'origine Git d'un dossier local donne le depot GitHub", () => {
   assert.equal(depotDepuisOrigine("https://github.com/philiusdev/FasoMode.git\n"), "philiusdev/FasoMode");
@@ -156,15 +119,11 @@ test("l'explorateur GitHub relaie la fiche du depot sans la modifier", () => {
 test("les jetons personnels ne sortent jamais du serveur et chaque ecriture est gardee", () => {
   const comptes = lireSource("../app/api/admin/development/comptes/route.ts");
   const fichiers = lireSource("../app/api/admin/development/comptes/fichiers/route.ts");
-  const lib = lireSource("../lib/comptes-fournisseurs.ts");
   const interfaceComptes = lireSource("../components/admin/comptes-fournisseurs.tsx");
 
-  // Les colonnes publiques restent sans jeton chiffre et la console ne
-  // manipule plus aucun secret : elle relaie vers mgs-vps.
-  assert.doesNotMatch(lib, /COLONNES_COMPTE_PUBLIC =[^;]*token_chiffre/);
+  // Les jetons personnels sont chiffres et gardes par mgs-vps ; la console
+  // ne manipule plus aucun secret : elle relaie vers mgs-vps.
   assert.doesNotMatch(comptes, /token_chiffre|chiffrerJeton|dechiffrerJeton/);
-  assert.match(lib, /compte\.admin_email !== demandeur && !compte\.shared/);
-
   assert.match(comptes, /requirePlatformPermission\(request, "development\.edit"\)/);
   assert.match(comptes, /proxyAdmin\(request, \{ chemin: CHEMIN/);
   assert.match(fichiers, /requirePlatformPermission\(request, "development\.edit"\)/);
@@ -196,18 +155,13 @@ test("un nouveau projet suit les comptes personnels de son administrateur", () =
 });
 
 test("le mode compte unique sert pour les nouvelles creations et laisse les comptes personnels actifs", () => {
-  const lib = lireSource("../lib/comptes-fournisseurs.ts");
   const mode = lireSource("../app/api/admin/development/comptes/mode/route.ts");
   const comptes = lireSource("../app/api/admin/development/comptes/route.ts");
   const migration = lireSource("../supabase/migrations/202611070001_comptes_fournisseurs_admin.sql");
 
-  // Le compte unique de l'entreprise sert pour les NOUVEAUTES (provisionnement) :
-  // configurationPublication ignore les choix personnels en mode unique.
-  assert.match(lib, /if \(mode\.mode === "unique"\) \{\n\s+if \(!mode\.compte_github_id\) return \{ mode, personnelle: null \};/);
-  // Existants d'abord, puis le compte unique, puis les jetons serveur :
-  // les administrateurs personnels restent actifs pour leurs propres sites.
-  assert.match(lib, /const sitePerso = await jetonsSiteLies\(admin, siteId\);/);
-  assert.doesNotMatch(lib, /mode\.mode === "unique" && !estCompteUnique\(mode, compte\.id\)\) \{\n\s+return \{ erreur: MESSAGE_COMPTES_DESACTIVES/);
+  // Le compte unique de l'entreprise sert pour les NOUVEAUTES et les comptes
+  // personnels restent actifs pour leurs propres sites : la resolution vit
+  // dans mgs-vps (`jetonsSite`), prouvee par ses tests d'integration.
   // La console garde la permission ; le refus du compte designe, le code
   // personnel et le journal sont appliques par mgs-vps.
   assert.match(mode, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);

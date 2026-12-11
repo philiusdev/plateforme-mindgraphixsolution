@@ -5,7 +5,6 @@ import test from "node:test";
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
 const vercelOps = lire("../lib/vercel-operations.ts");
-const hebergement = lire("../lib/hebergement-site.ts");
 const redeploy = lire("../app/api/admin/sites/[siteId]/redeploy/route.ts");
 const env = lire("../app/api/admin/sites/[siteId]/env/route.ts");
 const envVar = lire("../app/api/admin/sites/[siteId]/env/[varId]/route.ts");
@@ -30,11 +29,6 @@ test("les valeurs des variables d'environnement ne quittent jamais le serveur", 
   assert.doesNotMatch(vercelOps, /return\s*\{[^}]*\bvalue\b/);
   // La valeur ne part jamais dans un log (ni a la creation ni au remplacement).
   assert.doesNotMatch(vercelOps, /console\.(log|info|debug|error)\([^)]*(coros|vars?|value)/i);
-});
-
-test("le helper d’hébergement lie le site à ses propres jetons", () => {
-  assert.match(hebergement, /jetonsSite\(site\.id\)/);
-  assert.match(hebergement, /vercel_project_id/);
 });
 
 test("le redéploiement exige le droit Vercel, le code personnel et journalise", () => {

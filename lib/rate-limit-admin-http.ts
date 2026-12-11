@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 
-import { adresseIpRequete } from "./admin-rate-limit.ts";
 import {
   consommerLimite,
   PROFIL_MODEREE,
@@ -20,6 +19,23 @@ import {
  */
 
 export { PROFIL_MODEREE, PROFIL_STRICT };
+
+/**
+ * Adresse IP de l'appelant, telle que le proxy la presente.
+ *
+ * Vercel renseigne `x-vercel-forwarded-for` ; les autres proxies utilisent
+ * `x-forwarded-for`, puis `x-real-ip`. Une valeur absente donne une cle
+ * commune a tous les appels sans IP : le compteur par IP devient alors plus
+ * severe, jamais plus permissif. La premiere valeur d'une liste est la seule
+ * qui designe le client reel.
+ */
+export function adresseIpRequete(request: Request): string {
+  const entete = request.headers.get("x-vercel-forwarded-for")
+    ?? request.headers.get("x-forwarded-for")
+    ?? request.headers.get("x-real-ip")
+    ?? "inconnue";
+  return entete.split(",")[0]?.trim() || "inconnue";
+}
 
 export function reponseLimiteAdmin(decision: DecisionLimite): NextResponse | null {
   if (decision.autorisee) return null;

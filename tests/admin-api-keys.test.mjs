@@ -5,13 +5,10 @@ import test from "node:test";
 import {
   genererCleApi,
   hacherCleApi,
-  listerClesApi,
-  listerClesSite,
   revoquerCleApi,
   rotaterCleApi,
   verifierCleApi,
 } from "../lib/api-keys.ts";
-import { authentifierRequete } from "../lib/site-auth.ts";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
@@ -229,100 +226,6 @@ test("verifierCleApi : aller-retour generation, empreinte, verification", () => 
   }
 });
 
-test("mgs_api est acceptee pour le site A et l'identite vient de la cle, jamais de la requete", async () => {
-  const { client, etat, insererCle } = creerFauxAuth();
-  const cleA = genererCleApi();
-  insererCle({ siteId: SITE_A, tenantId: TENANT_A, cle: cleA });
-
-  // La requete tente de pousser une identite du site B : elle n'est pas lue.
-  const res = await authentifierRequete(requete({
-    headers: { "x-api-key": cleA, "x-site-id": SITE_B, "x-tenant-id": TENANT_B },
-    url: `${ENDPOINT}?site_id=${SITE_B}`,
-  }), {}, client);
-
-  assert.equal("error" in res, false, JSON.stringify(res));
-  if ("error" in res) return;
-  assert.equal(res.siteId, SITE_A);
-  assert.equal(res.tenantId, TENANT_A);
-
-  // La note d'usage est retiree avec la table des cles : le chemin cle API
-  // n'incremente plus aucun compteur, et ne le presente pas comme fait.
-  const ligne = etat.lignes.find((l) => l.site_id === SITE_A);
-  assert.equal(ligne.last_used_at, null, "aucune note d'usage ne doit etre posee");
-  assert.equal(ligne.last_usage_request_count, 0);
-});
-
-test("les donnees du site B sont inatteignables avec la cle du site A", async () => {
-  const { client, insererCle } = creerFauxAuth();
-  const cleA = genererCleApi();
-  const cleB = genererCleApi();
-  insererCle({ siteId: SITE_A, tenantId: TENANT_A, cle: cleA });
-  insererCle({ siteId: SITE_B, tenantId: TENANT_B, cle: cleB });
-
-  const auth = await authentifierRequete(requete({ headers: { "x-api-key": cleA } }), {}, client);
-  if ("error" in auth) return assert.fail("la cle du site A doit etre acceptee");
-  assert.equal(auth.siteId, SITE_A);
-
-  // La liste des cles est retiree : refus explicite, donc aucune ligne du
-  // site B (ni du site A) ne peut apparaitre depuis l'identite A.
-  const { cles, error } = await listerClesSite(client, auth.siteId);
-  assert.equal(error, "liste_indisponible");
-  assert.deepEqual(cles, []);
-});
-
-test("la cle du site B seule authentifie le site B (jamais le site A)", async () => {
-  const { client, insererCle } = creerFauxAuth();
-  const cleB = genererCleApi();
-  insererCle({ siteId: SITE_B, tenantId: TENANT_B, cle: cleB });
-
-  const res = await authentifierRequete(requete({ headers: { "x-api-key": cleB } }), {}, client);
-  if ("error" in res) return assert.fail("la cle du site B doit etre acceptee");
-  assert.equal(res.siteId, SITE_B);
-  assert.equal(res.tenantId, TENANT_B);
-});
-
-test("un refus mgs_api est un 401 sans detail et chaque refus est journalise sans la cle", async () => {
-  const { client, insererCle } = creerFauxAuth();
-  const cleA = genererCleApi();
-  insererCle({ siteId: SITE_A, tenantId: TENANT_A, cle: cleA });
-
-  const cleInconnue = genererCleApi();
-  const res = await authentifierRequete(requete({ headers: { "x-api-key": cleInconnue } }), {}, client);
-  assert.equal(res.status, 401);
-  assert.equal(res.error, "Non autorisé");
-  assert.equal(JSON.stringify(res).includes("mgs_api_"), false, "aucune fuite du prefixe dans le 401");
-
-  // Meme forme de reponse pour une cle revoquee : indistinguable.
-  const cleRevoquee = genererCleApi();
-  insererCle({ siteId: SITE_A, tenantId: TENANT_A, cle: cleRevoquee, revoked_at: new Date().toISOString(), active: false });
-  const res2 = await authentifierRequete(requete({ headers: { "x-api-key": cleRevoquee } }), {}, client);
-  assert.equal(res2.status, 401);
-  assert.equal(res2.error, res.error, "le 401 ne distingue pas cle inconnue et cle revoquee");
-});
-
-test("les refus sont journalises (cle_api_refusee) sans la cle ni son prefixe ni son empreinte", async () => {
-  const { client, etat, insererCle } = creerFauxAuth();
-  const cleA = genererCleApi();
-  insererCle({ siteId: SITE_A, tenantId: TENANT_A, cle: cleA });
-
-  const cleInconnue = genererCleApi();
-  await authentifierRequete(requete({ headers: { "x-api-key": cleInconnue } }), {}, client);
-  await authentifierRequete(requete({ headers: { "x-api-key": "mgs_api_trop-court" } }), {}, client);
-
-  const entrees = etat.journal.filter((j) => j.p_action === "cle_api_refusee");
-  assert.equal(entrees.length, 2);
-  for (const entree of entrees) {
-    const json = JSON.stringify(entree);
-    assert.equal(json.includes(cleInconnue), false, "la cle presentee n'est pas journalisee");
-    assert.equal(json.includes(cleInconnue.slice(0, 16)), false, "le prefixe n'est pas journalise");
-    assert.equal(json.includes(hacherCleApi(cleInconnue)), false, "l'empreinte n'est pas journalisee");
-    assert.equal(json.includes("mgs_api_trop-court"), false, "la forme invalide n'est pas journalisee");
-    assert.ok(["cle_introuvable", "format_invalide"].includes(entree.p_detail?.raison));
-    assert.equal(entree.p_cible, "api_keys");
-    assert.equal(entree.p_acteur, "api_key");
-  }
-});
-
 test("revocation retiree : la fonction refuse explicitement sans modifier la ligne", async () => {
   const { client, insererCle } = creerFauxAuth();
   const cleA = genererCleApi();
@@ -347,88 +250,6 @@ test("rotation retiree : refus explicite, aucune nouvelle cle creee", async () =
   assert.equal(JSON.stringify(rotation).includes(cleA), false);
 });
 
-test("meme limite de debit pour les deux chemins d'authentification", async () => {
-  const { client, insererCle } = creerFauxAuth({ admis: false });
-  const cleA = genererCleApi();
-  insererCle({ siteId: SITE_A, tenantId: TENANT_A, cle: cleA });
-
-  const mgs = await authentifierRequete(requete({ headers: { "x-api-key": cleA } }), {}, client);
-  assert.equal(mgs.status, 429);
-
-  const legacy = await authentifierRequete(
-    requete({ headers: { "x-site-key": "mgs_site_a", authorization: `Bearer ${SECRET_LEGACY}` } }),
-    {},
-    client,
-  );
-  assert.equal(legacy.status, 429);
-});
-
-test("meme suspension d'espace pour les deux chemins", async () => {
-  const { client, insererCle } = creerFauxAuth({ tenantAStatut: "suspended" });
-  const cleA = genererCleApi();
-  insererCle({ siteId: SITE_A, tenantId: TENANT_A, cle: cleA });
-
-  const mgs = await authentifierRequete(requete({ headers: { "x-api-key": cleA } }), {}, client);
-  assert.equal(mgs.status, 403);
-
-  const legacy = await authentifierRequete(
-    requete({ headers: { "x-site-key": "mgs_site_a", authorization: `Bearer ${SECRET_LEGACY}` } }),
-    {},
-    client,
-  );
-  assert.equal(legacy.status, 403);
-});
-
-test("le chemin legacy x-site-key + Bearer reste inchange", async () => {
-  const { client } = creerFauxAuth();
-  const res = await authentifierRequete(
-    requete({ headers: { "x-site-key": "mgs_site_a", authorization: `Bearer ${SECRET_LEGACY}` } }),
-    {},
-    client,
-  );
-  assert.equal("error" in res, false);
-  if ("error" in res) return;
-  assert.equal(res.siteId, SITE_A);
-  assert.equal(res.cleApiId, undefined, "le chemin legacy n'expose pas de cleApiId");
-});
-
-test("aucun payload JSON ne contient de cle en clair ni d'empreinte stockee (fuzz)", async () => {
-  const { client, etat, insererCle } = creerFauxAuth();
-
-  const secretsConnus = [];
-  for (let i = 0; i < 5; i += 1) {
-    const cle = genererCleApi();
-    // Le prefixe public (16 premiers caracteres) est affiche volontairement
-    // par la console et les listes : il n'est pas secret. Ce qui ne doit
-    // jamais apparaitre : le jeton complet et son empreinte stockee.
-    secretsConnus.push(cle, hacherCleApi(cle));
-    insererCle({ siteId: SITE_A, tenantId: TENANT_A, cle });
-  }
-
-  const rotation = await rotaterCleApi(client, { siteId: SITE_A, tenantId: TENANT_A, graceHeures: 24 });
-  assert.deepEqual(rotation, { ok: false, raison: "rotation_refusee" });
-
-  const { cles: clesAdmin, error: erreurAdmin } = await listerClesApi(client);
-  const { cles: clesSite, error: erreurSite } = await listerClesSite(client, SITE_A);
-  assert.equal(erreurAdmin, "liste_indisponible");
-  assert.equal(erreurSite, "liste_indisponible");
-  const revocation = await revoquerCleApi(client, etat.lignes[0].id);
-
-  const payloads = [
-    { nom: "liste admin", valeur: { cles: clesAdmin } },
-    { nom: "liste site", valeur: { cles: clesSite } },
-    { nom: "revocation", valeur: revocation },
-    { nom: "rotation", valeur: rotation },
-  ];
-
-  for (const { nom, valeur } of payloads) {
-    const json = JSON.stringify(valeur);
-    for (const secret of secretsConnus) {
-      assert.equal(json.includes(secret), false, `${nom} ne doit pas contenir de secret`);
-    }
-  }
-});
-
 test("les routes v1 api-keys sont arretees en 410 et la rotation admin refuse sans secret", async () => {
   const liste = await lire("../app/api/v1/api-keys/route.ts");
   assert.match(liste, /ARRET_CLES_API_V1/);
@@ -439,8 +260,8 @@ test("les routes v1 api-keys sont arretees en 410 et la rotation admin refuse sa
   assert.doesNotMatch(detail, /auth\.supabase|key_hash|\.eq\("site_id"/);
 
   const rotationAdmin = await lire("../app/api/v1/admin/keys/rotate/route.ts");
-  assert.match(rotationAdmin, /rotaterCleApi\(auth\.supabase/);
-  assert.doesNotMatch(rotationAdmin, /key_hash/);
+  assert.match(rotationAdmin, /ARRET_CLES_API_V1/);
+  assert.doesNotMatch(rotationAdmin, /key_hash|rotaterCleApi/);
 });
 
 test("la documentation decrit le branchement x-api-key et l'etat de preuve", async () => {

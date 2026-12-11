@@ -13,6 +13,8 @@ const {
   ARRET_SITE_SUSPENDUS,
   ARRET_WEBHOOK_VERCEL_SANS_EQUIVALENT,
   ARRET_WEBHOOK_VERCEL_NON_CONFIGURE,
+  ARRET_WORKFLOWS_V1,
+  ARRET_SYNC_V1,
   construireCorpsArretConsole,
 } = await import("../lib/arrets-console-payload.ts");
 
@@ -23,6 +25,8 @@ const ARRETS_410 = [
   [ARRET_NOTIFICATION_EMAIL_V1, "NOTIFICATIONS_EMAIL_RETIREE"],
   [ARRET_NOTIFICATION_SMS_V1, "NOTIFICATIONS_SMS_RETIREE"],
   [ARRET_SAUVEGARDES_V1, "SAUVEGARDES_V1_RETIREE"],
+  [ARRET_WORKFLOWS_V1, "WORKFLOWS_V1_RETIRES"],
+  [ARRET_SYNC_V1, "SYNCHRONISATION_V1_RETIREE"],
 ];
 
 test("les fonctions sans consommateur ni equivalent mgs rendent un 410 explicite", () => {

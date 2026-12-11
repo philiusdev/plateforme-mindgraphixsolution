@@ -22,12 +22,9 @@ import {
   NOM_COOKIE_ACTIVITE,
   activiteRecente,
 } from "@/lib/admin-session-idle";
-import {
-  estAdministrateurPlateforme,
-  roleAdministrationPlateforme,
-} from "@/lib/platform-admin-auth";
+import { verifierSessionAdministrateur } from "@/lib/mgs-api/admin-auth";
+import { entetesDepuisCookies } from "@/lib/mgs-api/server";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
-import { creerClientServeur } from "@/lib/supabase/server";
 import {
   COULEURS,
   DIMENSIONS_CARTES,
@@ -70,22 +67,18 @@ async function verdictAcces(): Promise<VerdictAcces> {
   const cookieStore = await cookies();
   if (!cookieStore.getAll().length) return "connexion";
 
-  // Le client serveur lit les memes cookies que `/api/admin`, donc l'ecran et
-  // l'API ne peuvent pas diverger sur l'identite reellement connectee.
-  const supabase = await creerClientServeur();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user?.email) return "connexion";
+  // Meme porte que `app/page.tsx` : l'API mgs est la seule autorite sur la
+  // session, le second facteur et le role du registre.
+  const session = await verifierSessionAdministrateur(
+    entetesDepuisCookies(cookieStore.getAll()),
+  );
+  if (!session.ok) return "connexion";
 
-  const email = data.user.email.trim().toLowerCase();
-  // Seule source de droits : le registre `public.platform_admins`.
-  const autorise = await estAdministrateurPlateforme(supabase, email);
-  if (!autorise) return "connexion";
-
+  const email = session.email;
   // Meme echeance d'inactivite que la garde des routes.
   if (!activiteRecente(cookieStore.get(NOM_COOKIE_ACTIVITE)?.value, email)) return "connexion";
 
-  const role = await roleAdministrationPlateforme(supabase, email);
-  if (!role || !roleAutorisePermission(role, "platform_admins.manage")) return "refuse";
+  if (!roleAutorisePermission(session.role, "platform_admins.manage")) return "refuse";
   return "ok";
 }
 

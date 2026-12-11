@@ -139,3 +139,27 @@ export const ARRET_WEBHOOK_VERCEL_NON_CONFIGURE: ArretConsole = {
   detail:
     "Le secret du webhook Vercel est absent ou trop court sur ce déploiement : refus avant tout accès à une base de données.",
 };
+
+/** Workflows d'automatisation v1 : aucun consommateur trouve, aucun equivalent mgs. */
+export const ARRET_WORKFLOWS_V1: ArretConsole = {
+  statut: 410,
+  code: "WORKFLOWS_V1_RETIRES",
+  error: "Les workflows d'automatisation v1 sont arrêtés.",
+  detail:
+    "Aucun consommateur de cette API n'a été trouvé dans la console, friperie-app, FasoMode ni la vitrine, et mgs n'expose pas ce contrat : aucun workflow n'a été créé, lu, modifié, exécuté ni supprimé ici.",
+  remplacement: {
+    aucun_equivalent: "aucun endpoint mgs équivalent — les tâches réelles vivent dans le worker de mgs-vps",
+  },
+};
+
+/** Synchronisation incrementale v1 : aucun consommateur trouve, mgs sert l'enveloppe. */
+export const ARRET_SYNC_V1: ArretConsole = {
+  statut: 410,
+  code: "SYNCHRONISATION_V1_RETIREE",
+  error: "La synchronisation v1 est arrêtée.",
+  detail:
+    "Aucun consommateur de cette route n'a été trouvé dans la console, friperie-app, FasoMode ni la vitrine : aucune donnée n'a été lue ni synchronisée ici.",
+  remplacement: {
+    enveloppe: "GET /api/v1/agency (console, relais mgs) : le contenu complet du site",
+  },
+};

@@ -123,13 +123,15 @@ test("l'echelle typographique est celle de components/ui/tokens.css", () => {
 });
 
 test("la page garde le meme protocole que la page d'accueil de la console", () => {
-  assert.match(page, /creerClientServeur\(\)/);
-  assert.match(page, /estAdministrateurPlateforme\(/);
+  // Meme porte que `app/page.tsx` : la session est verifiee aupres de
+  // mgs-vps, qui est la seule autorite sur le role du registre.
+  assert.match(page, /verifierSessionAdministrateur\(/);
+  assert.match(page, /entetesDepuisCookies\(cookieStore\.getAll\(\)\)/);
+  assert.doesNotMatch(page, /creerClientServeur|estAdministrateurPlateforme|roleAdministrationPlateforme/);
   assert.match(page, /activiteRecente\(/);
   assert.match(page, /redirect\("\/connexion"\)/);
   // L'escalade propre a cette page : la reserve au proprietaire.
-  assert.match(page, /roleAdministrationPlateforme\(/);
-  assert.match(page, /roleAutorisePermission\(role, "platform_admins\.manage"\)/);
+  assert.match(page, /roleAutorisePermission\(session\.role, "platform_admins\.manage"\)/);
   assert.match(page, /platform_admins\.manage`? n'est accordee qu'au role `owner`/);
 });
 

@@ -1,96 +1,20 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-
-import { authenticateSite } from "@/lib/site-auth";
-import {
-  enregistrerWorkflow,
-  type Workflow,
-} from "@/lib/workflow/engine";
-
-const schemaCreer = z.object({
-  nom: z.string().min(1, "Le nom est requis.").max(100, "Le nom est trop long."),
-  description: z.string().optional(),
-  declencheur: z.enum([
-    "facture_impayee_7j",
-    "facture_impayee_30j",
-    "abonnement_expirant_7j",
-    "nouvelle_demande",
-    "demande_acceptee",
-    "nouveau_client",
-    "paiement_echec",
-  ]),
-  actions: z.array(z.enum([
-    "envoyer_email",
-    "envoyer_sms",
-    "envoyer_webhook",
-    "creer_ticket",
-    "notifier_admin",
-  ])).min(1, "Au moins une action requise."),
-  parametres: z.record(z.string(), z.unknown()).optional(),
-  actif: z.boolean().optional(),
-});
+import { ARRET_WORKFLOWS_V1 } from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
 
 /**
- * API des workflows d'automatisation.
+ * Workflows d'automatisation v1 : retires.
  *
- * GET  : liste tous les workflows (ou filtrés par déclencheur)
- * POST : crée un nouveau workflow
+ * Aucun consommateur de la console ni des sites friperie-app, FasoMode,
+ * site-vitrine n'appelle cette route (verifie par grep) et mgs n'expose pas
+ * ce contrat : `410 Gone` explicite, sans lecture ni ecriture en base.
+ * Les automatisations reelles vivent dans le worker de mgs-vps.
  */
-export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+export const dynamic = "force-dynamic";
 
-  const { searchParams } = new URL(request.url);
-  const declencheur = searchParams.get("declencheur") as
-    | "facture_impayee_7j" | "facture_impayee_30j" | "abonnement_expirant_7j"
-    | "nouvelle_demande" | "demande_acceptee" | "nouveau_client" | "paiement_echec"
-    | undefined;
-
-  const tous = Array.from(
-    ((globalThis as any).__mgsWorkflows ?? new Map()).values?.() ?? [],
-  ).filter((workflow) => {
-    const w = workflow as Workflow;
-    return w.siteId === auth.siteId &&
-      (!declencheur || w.declencheur === declencheur);
-  });
-
-  return NextResponse.json({ workflows: tous, total: tous.length });
+export async function GET() {
+  return arretConsole(ARRET_WORKFLOWS_V1);
 }
 
-export async function POST(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-  const parsed = schemaCreer.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Données invalides.", champs: parsed.error.issues },
-      { status: 400 },
-    );
-  }
-
-  const id = `wf_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-  const maintenant = new Date().toISOString();
-
-  const workflow: Workflow = {
-    id,
-    nom: parsed.data.nom,
-    description: parsed.data.description ?? "",
-    declencheur: parsed.data.declencheur,
-    actions: parsed.data.actions,
-    parametres: parsed.data.parametres ?? {},
-    actif: parsed.data.actif ?? true,
-    siteId: auth.siteId,
-    createdAt: maintenant,
-    updatedAt: maintenant,
-  };
-
-  // Stocke en mémoire (et en base via une table dédiée si nécessaire)
-  if (!(globalThis as any).__mgsWorkflows) {
-    (globalThis as any).__mgsWorkflows = new Map();
-  }
-  (globalThis as any).__mgsWorkflows.set(id, workflow);
-  enregistrerWorkflow(workflow);
-
-  return NextResponse.json({ workflow }, { status: 201 });
+export async function POST() {
+  return arretConsole(ARRET_WORKFLOWS_V1);
 }

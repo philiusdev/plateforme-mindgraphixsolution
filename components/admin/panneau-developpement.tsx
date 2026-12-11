@@ -238,7 +238,7 @@ function resumeDeveloppement(rows: IntegrationRow[]) {
   const pullRequests = rows.flatMap((row) => row.integration?.github.repository?.pull_requests ?? []);
   const supabase = rows.reduce(
     (resume, row) => {
-      const compteurs = row.integration?.supabase.counts;
+      const compteurs = row.integration?.supabase?.counts;
       return {
         tickets: resume.tickets + (compteurs?.tickets ?? 0),
         demandes: resume.demandes + (compteurs?.requests ?? 0),
@@ -402,7 +402,7 @@ export function PanneauDeveloppement({
     row.error || row.integration?.github.error,
   );
   const erreursSupabase = rows.filter((row) =>
-    row.error || row.integration?.supabase.error,
+    row.error || row.integration?.supabase?.error,
   );
 
   function actualiser() {
@@ -1096,7 +1096,7 @@ export function PanneauDeveloppement({
                 <p className="notice warning">
                   Certains compteurs Supabase sont indisponibles :{" "}
                   {erreursSupabase
-                    .map((row) => `${row.site.name} (${row.error ?? row.integration?.supabase.error})`)
+                    .map((row) => `${row.site.name} (${row.error ?? row.integration?.supabase?.error})`)
                     .join(" · ")}
                 </p>
               )}
@@ -1294,11 +1294,11 @@ export function PanneauDeveloppement({
               <div className={styles.detailEntete}>
                 <h3 id="detail-supabase">Supabase</h3>
               </div>
-              {detailRow.error || detailRow.integration?.supabase.error ? (
+              {detailRow.error || detailRow.integration?.supabase?.error ? (
                 <p className="notice warning">
-                  {detailRow.error ?? detailRow.integration?.supabase.error}
+                  {detailRow.error ?? detailRow.integration?.supabase?.error}
                 </p>
-              ) : detailRow.integration?.supabase.configured ? (
+              ) : detailRow.integration?.supabase?.configured ? (
                 <>
                   <p className="muted">
                     Projet partagé dans le Centre : {detailRow.integration.supabase.project?.ref ?? "configuré"} · latence{" "}

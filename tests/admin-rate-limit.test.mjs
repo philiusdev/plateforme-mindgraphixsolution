@@ -55,25 +55,6 @@ test("les routes de connexion relaient la limitation a l'API", async () => {
   assert.doesNotMatch(stepUp, /consommerLimiteConnexion|reponseLimiteConnexion/);
 });
 
-test("le compteur ne stocke pas les adresses et journalise sans elles", async () => {
-  const helper = await lire("../lib/admin-rate-limit.ts");
-  assert.match(helper, /createHmac\("sha256", cle\)/);
-  assert.match(helper, /SUPABASE_SERVICE_ROLE_KEY/);
-  assert.match(helper, /x-vercel-forwarded-for/);
-  assert.match(helper, /Réessayez dans quinze minutes/);
-  assert.match(helper, /Promise<ResultatLimiteConnexion>/);
-  assert.match(helper, /return "indisponible"/);
-  assert.match(helper, /status: 503/);
-  assert.match(helper, /Retry-After": "60"/);
-  assert.match(helper, /if \(typeof data !== "boolean"\)[\s\S]*return "indisponible"/);
-  // Les erreurs ne doivent pas recopier l'adresse dans les journaux.
-  const journaux = helper.match(/console\.error\([^;]+\);/g) ?? [];
-  assert.ok(journaux.length >= 3);
-  for (const ligne of journaux) {
-    assert.doesNotMatch(ligne, /email|adresse/i, ligne);
-  }
-});
-
 test("les reponses de la console ne restent pas en cache", async () => {
   const configuration = await lire("../next.config.ts");
   assert.match(configuration, /source: "\/api\/admin\/:path\*"/);
@@ -97,18 +78,3 @@ test("la sonde de sante ne sonde plus les tables Supabase (sonde mgs)", async ()
   assert.match(sante, /"base de donnees"/);
 });
 
-test("le rate limit fournisseur declare toutes les operations de la migration courante", async () => {
-  const helper = await lire("../lib/admin-provider-rate-limit.ts");
-  const migration = await lire("../supabase/migrations/202611070002_limiter_acces_fournisseurs_admin.sql");
-  for (const action of [
-    "provider_inventory",
-    "provider_repository",
-    "provider_repository_write",
-    "provider_deployments",
-    "provider_logs",
-    "provider_account_mutation",
-  ]) {
-    assert.match(helper, new RegExp(`"${action}"`));
-    assert.match(migration, new RegExp(`'${action}'`));
-  }
-});

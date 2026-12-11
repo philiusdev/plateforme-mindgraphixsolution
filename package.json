@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:source-safety": "node --experimental-strip-types --test tests/github-source-safety.test.mjs",
-    "test:jobs": "node --experimental-strip-types --test tests/jobs-queue.test.mjs",
+    "test:jobs": "node --experimental-strip-types --test tests/jobs-retiree.test.mjs",
     "test:site-multi-file-commit": "node --experimental-strip-types --test services/site-multi-file-commit.test.mjs",
     "test:e2e": "playwright test",
     "migrations:verifier": "node scripts/verifier-migrations.mjs",
