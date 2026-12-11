@@ -8,8 +8,8 @@
   justify-content: space-between;
   gap: var(--ui-space-3);
   padding: var(--ui-space-2) var(--ui-space-4);
-  border-bottom: 1px solid color-mix(in srgb, var(--warning) 42%, transparent);
-  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 34%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
   color: var(--ink);
   font-size: var(--ui-text-small);
   line-height: 1.4;
@@ -36,8 +36,8 @@
 }
 
 .action:hover {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 14%, var(--surface-2));
+  border-color: var(--line-fort);
+  background: var(--surface-3);
 }
 
 .action:focus-visible {

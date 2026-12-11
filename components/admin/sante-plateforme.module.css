@@ -7,9 +7,9 @@
   margin-top: var(--ui-space-2);
   padding: var(--ui-space-5);
   border: 1px solid var(--carte-border);
-  border-radius: var(--ui-radius-large);
+  border-radius: var(--carte-rayon);
   background: var(--carte);
-  box-shadow: var(--carte-ombre);
+  box-shadow: none;
   transition: border-color var(--transition) var(--ease);
 }
 .panneau:hover { border-color: var(--line-fort); }
@@ -52,36 +52,47 @@
   padding: var(--ui-space-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 78%, var(--carte)), var(--surface-2));
+  background: var(--surface-2);
 }
 
+/* Pastille d'etat : un point en encre courante devant le libelle du badge. */
 .badge {
   display: inline-flex;
   align-items: center;
+  gap: var(--ui-space-2);
   padding: var(--ui-space-1) var(--ui-space-2);
   border: 1px solid transparent;
   border-radius: var(--puce);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
+.badge::before {
+  content: "";
+  flex: none;
+  width: var(--ui-space-2);
+  height: var(--ui-space-2);
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .badge_vert {
   border-color: color-mix(in srgb, var(--success) 34%, transparent);
-  background: color-mix(in srgb, var(--success) 16%, var(--surface));
+  background: color-mix(in srgb, var(--success) 10%, var(--surface-2));
   color: var(--success);
 }
 
 .badge_orange {
   border-color: color-mix(in srgb, var(--warning) 34%, transparent);
-  background: color-mix(in srgb, var(--warning) 16%, var(--surface));
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface-2));
   color: var(--warning);
 }
 
 .badge_rouge {
   border-color: color-mix(in srgb, var(--danger) 34%, transparent);
-  background: color-mix(in srgb, var(--danger) 16%, var(--surface));
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface-2));
   color: var(--danger);
 }
 
@@ -115,13 +126,13 @@
   min-width: 0;
   padding: var(--ui-space-3);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--carte);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
 .controle:hover {
   border-color: var(--line-fort);
-  background: color-mix(in srgb, var(--surface-2) 42%, var(--carte));
+  background: var(--surface-3);
 }
 
 .pastille {
@@ -189,8 +200,8 @@
   min-width: 0;
   padding: var(--ui-space-3);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: var(--carte);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
 .mesures > div:hover { border-color: var(--line-fort); }
@@ -201,20 +212,20 @@
   min-height: var(--ui-target);
   padding: var(--ui-space-3);
   border: 1px solid var(--line);
-  border-radius: var(--ui-radius-large);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 52%, var(--carte)), var(--carte));
+  border-radius: var(--rayon);
+  background: var(--surface-2);
   color: inherit;
   text-align: left;
   cursor: pointer;
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
 .mesures > button:hover {
-  border-color: color-mix(in srgb, var(--primary) 32%, var(--line-fort));
-  background: color-mix(in srgb, var(--primary) 5%, var(--surface-2));
+  border-color: var(--line-fort);
+  background: var(--surface-3);
 }
 .mesures > button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--primary) 42%, var(--line-fort));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), var(--surface-2));
+  border-color: var(--line-fort);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-2));
 }
 .mesures > button:focus-visible {
   outline: 2px solid var(--ui-focus-ring);
@@ -294,14 +305,14 @@
 
 .mesures span {
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .mesures strong {
-  color: var(--primary-texte);
+  color: var(--ink);
   font-size: var(--ui-text-section-heading);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -322,8 +333,8 @@
   margin: 0;
   padding: var(--ui-space-3);
   border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
-  border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface-2));
   color: var(--ink);
   font-size: var(--ui-text-label);
 }
