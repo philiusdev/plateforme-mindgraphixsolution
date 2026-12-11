@@ -82,13 +82,13 @@ test("les ecritures exigent une confirmation recente", () => {
   assert.doesNotMatch(routeCode, /exigerCodePersonnel\(request, authorization\.email\)/);
 });
 
-test("les opérations de fichiers restent bornées aux branches de développement et vérifient la version Git", () => {
-  // La route console ne sert plus aucune operation de fichier (501) ; les
-  // garde-fous de branche et de version restent du cote de l'editeur.
+test("les opérations de fichiers refusent explicitement ce que le nouveau contrat ne porte pas", () => {
+  // POST (anciennes actions) refuse en 501 ; renommage et suppression
+  // refusent dans l'editeur plutot que de simuler un commit.
   assert.match(routeCode, /FONCTION_NON_PORTEE/);
   assert.doesNotMatch(routeCode, /rename_file|delete_file|getAdminClient/);
-  assert.match(editeur, /Déplacer \$\{fichierOuvert\.path\} vers \$\{cible\}/);
-  assert.match(editeur, /Supprimer définitivement \$\{fichierOuvert\.path\}/);
+  assert.match(editeur, /Le renommage de « \$\{fichierOuvert\.path\} » n’est pas porté/);
+  assert.match(editeur, /La suppression de « \$\{fichierOuvert\.path\} » n’est pas portée/);
   assert.match(editeur, /Renommer \/ déplacer/);
   assert.match(editeur, />\s*Supprimer\s*</);
 });
@@ -112,7 +112,7 @@ test("une branche refusee ramene l’editeur vers la branche principale", () => 
 test("une reponse de branche annulee ne peut pas remplacer le choix courant", () => {
   assert.match(
     editeur,
-    /const payload = await lireJson<ContenuDepot \| ReponseErreur>\(response\);\s*if \(controleur\.signal\.aborted\) return;\s*if \(\s*!response\.ok[\s\S]{0,160}"BRANCHE_NON_CONSULTABLE"/,
+    /const payload = await lireJson<ArbreBackend \| ReponseErreur>\(response\);\s*if \(controleur\.signal\.aborted\) return;\s*if \(\s*!response\.ok[\s\S]{0,160}"BRANCHE_NON_CONSULTABLE"/,
   );
 });
 
@@ -173,10 +173,10 @@ test("l'explorateur présente l'arborescence pliable et son contenu reste défil
   assert.match(editeurStyles, /\.boite\s*\{[^}]*box-sizing: border-box;/s);
 });
 
-test("le flux explique la branche, la pull request et le statut du déploiement Vercel", () => {
-  assert.match(editeur, /la branche principale est en lecture seule/);
-  assert.match(editeur, /pull request pour proposer la mise en production/);
-  assert.match(editeur, /pas de compilation locale ni de mise à jour à chaque frappe/);
+test("le flux explique la branche dédiée, la pull request et le statut du déploiement Vercel", () => {
+  assert.match(editeur, /le service crée une branche dédiée et ouvre une pull request vers la production/);
+  assert.match(editeur, /jamais de commit direct, jamais de fusion automatique/);
+  assert.match(editeur, /La fusion reste une décision humaine, sur GitHub/);
   assert.match(editeur, /En attente du déploiement Vercel/);
   assert.match(editeur, /Compilation Vercel en cours/);
 });
@@ -352,15 +352,12 @@ test("la fiche site ouvre un editeur de code dans une section dediee", () => {
 
 test("l'editeur reste sur les routes MGS et ne touche jamais la production", () => {
   assert.match(editeur, /\/api\/admin\/sites\/integrations\?site_id=/);
-  assert.match(editeur, /\/code`, \{/);
-  assert.match(editeur, /action: "create_branch"/);
-  assert.match(editeur, /action: "create_pull_request"/);
-  assert.match(editeur, /action: "merge_pull_request"/);
+  assert.match(editeur, /\/code\/tree`/);
+  assert.match(editeur, /\/code\/file`, \{/);
+  assert.match(editeur, /pr_url/);
+  assert.doesNotMatch(editeur, /action: "create_branch"|action: "create_pull_request"|action: "merge_pull_request"|action: "commit_files"/);
   assert.match(editeur, /pull\.head_branch === branche/);
-  assert.match(editeur, /reviewed_head_sha: pullRequestBranche\.head_sha/);
-  assert.match(editeur, /Commit examiné/);
-  assert.match(editeur, /GitHub doit confirmer que les contrôles requis sont réussis/);
-  assert.match(editeur, /La branche principale est protégée/);
+  assert.match(editeur, /La branche principale n’est jamais modifiée ici/);
   assert.doesNotMatch(editeur, /force:\s*true/);
 });
 
@@ -417,7 +414,8 @@ test("l'editeur ouvre le dossier deploye et sait creer un fichier", () => {
   assert.match(editeur, /useState\(RACINE_DEPLOYEE\)/);
   assert.match(editeur, /repliRacine/);
   assert.match(editeur, /\+ Nouveau fichier/);
-  assert.match(editeur, /sha: fichierOuvert\.sha/);
+  assert.match(editeur, /path: fichierOuvert\.path,/);
+  assert.match(editeur, /content: contenuEnregistre,/);
   assert.match(editeur, /fichierOuvert\.content !== fichierOuvert\.originalContent/);
 });
 
@@ -426,23 +424,18 @@ test("un chargement de fichier annule ne peut pas contaminer la branche suivante
     editeur.indexOf("function changerDeBranche("),
     editeur.indexOf("\n  /**", editeur.indexOf("function changerDeBranche(")),
   );
-  const creationBranche = editeur.slice(
-    editeur.indexOf("async function creerBranche()"),
-    editeur.indexOf("async function enregistrer()", editeur.indexOf("async function creerBranche()")),
-  );
-  assert.match(editeur, /const ouverturesFichierRef = useRef\(new Map<string, AbortController>\(\)\)/);
-  assert.match(editeur, /generationBrancheRef\.current \+= 1/);
-  assert.match(editeur, /signal: controleur\.signal/);
-  assert.match(editeur, /generationOuverture !== generationBrancheRef\.current/);
-  assert.match(changementBranche, /annulerOuverturesFichier\(\)/);
-  assert.match(creationBranche, /annulerOuverturesFichier\(\)/);
+  // La creation de branche manuelle n'existe plus dans le nouveau contrat :
+  // elle refuse sans fermer les brouillons ouverts.
+  assert.match(editeur, /Aucune branche à créer ici/);
+  assert.doesNotMatch(editeur, /action: "create_branch"/);
 });
 
-test("l’editeur conserve plusieurs brouillons et les enregistre en commit atomique", () => {
+test("l’editeur conserve plusieurs brouillons mais refuse l’enregistrement groupé non porté", () => {
   assert.match(editeur, /role="group" aria-label="Fichiers ouverts"/);
   assert.match(editeur, /aria-pressed={onglet\.path === ongletActif}/);
   assert.match(editeur, /Ctrl<\/kbd>\+<kbd>Maj<\/kbd>\+<kbd>S/);
-  assert.match(editeur, /action: "commit_files"/);
+  assert.match(editeur, /L’enregistrement groupé n’est pas porté/);
+  assert.doesNotMatch(editeur, /action: "commit_files"/);
   assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 10/);
   assert.match(editeur, /setOnglets\(\(actuels\) => actuels\.map/);
   assert.match(routeCode, /status: 501/);
