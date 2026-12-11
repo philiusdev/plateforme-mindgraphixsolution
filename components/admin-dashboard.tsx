@@ -16,6 +16,7 @@ import { GestionnaireVues } from "./admin/vues";
 import { PaletteCommandes } from "./admin/palette-commandes";
 import { lireEtatVueSites, ecrireEtatVueSites } from "./admin/etat-vue";
 import type { CibleAlerte } from "./admin/cible-alerte";
+import { BarreSanteGlobale } from "./admin/barre-sante-globale";
 import { CentreNotifications } from "./admin/centre-notifications";
 import { MenuCompte } from "./admin/menu-compte";
 import { MenuOptions } from "./admin/menu-options";
@@ -37,6 +38,7 @@ import {
   dialogueModalOuvert,
   estTouchePalette,
   estTouchePleinEcran,
+  estToucheSante,
   estToucheSon,
   saisieEnCours,
   useRaccourciActualiser,
@@ -562,6 +564,27 @@ export function AdminDashboard() {
         ?.focus({ preventScroll: true });
     });
   }, []);
+
+  /**
+   * Ouvre un onglet puis defile vers une section ancree de cet onglet.
+   *
+   * La palette et la pastille de sante visent des vues qui vivent dans un
+   * onglet existant (diagnostic sur la vue d'ensemble, sessions dans la
+   * securite, taches et systeme dans le developpement) : ouvrir l'onglet ne
+   * suffit pas, l'operateur doit atterrir sur la section visee. Le defilement
+   * attend le rendu du panneau, sans voler le focus que `naviguerVersOnglet`
+   * vient de poser.
+   */
+  const allerSection = useCallback((cible: Tab, ancre: string) => {
+    naviguerVersOnglet(cible);
+    window.setTimeout(() => {
+      document.getElementById(ancre)?.scrollIntoView({ behavior: comportementDefilement(), block: "start" });
+    }, 450);
+  }, [naviguerVersOnglet]);
+
+  /** Le diagnostic de sante vit sur la vue d'ensemble (voir `accueil.tsx`). */
+  const ouvrirSante = useCallback(() => allerSection("home", "titre-sante"), [allerSection]);
+
   /**
    * Ouvre le dossier vise par une recherche ou une alerte : l'onglet support
    * sur la bonne file, filtree sur l'enregistrement unique, puis le dossier
@@ -829,11 +852,14 @@ export function AdminDashboard() {
       } else if (estTouchePleinEcran(e)) {
         e.preventDefault();
         basculerPleinEcran();
+      } else if (estToucheSante(e)) {
+        e.preventDefault();
+        ouvrirSante();
       }
     }
     window.addEventListener("keydown", surToucheClavier);
     return () => window.removeEventListener("keydown", surToucheClavier);
-  }, [basculerSon, basculerPleinEcran]);
+  }, [basculerSon, basculerPleinEcran, ouvrirSante]);
 
   // La session est un cookie `httpOnly` : seule la route serveur peut l'effacer.
   // `replace` et non `push` pour que le bouton « precedent » ne ramene pas au
@@ -1479,6 +1505,70 @@ export function AdminDashboard() {
         groupe: "Navigation",
         executer: () => naviguerVersOnglet(item.id),
       })),
+      ...(visibles.some((item) => item.id === "home")
+        ? [
+            {
+              id: "action-sante",
+              label: "Santé : ouvrir le diagnostic de la plateforme",
+              groupe: "Navigation",
+              raccourci: "H",
+              executer: ouvrirSante,
+            },
+          ]
+        : []),
+      ...(visibles.some((item) => item.id === "security") && roleAutorisePermission(role, "security.view")
+        ? [
+            {
+              id: "action-sessions",
+              label: "Sécurité : afficher les sessions actives",
+              groupe: "Navigation",
+              executer: () => allerSection("security", "vue-sessions"),
+            },
+          ]
+        : []),
+      ...(visibles.some((item) => item.id === "development")
+        ? [
+            {
+              id: "action-taches",
+              label: "Développement : afficher les tâches en arrière-plan",
+              groupe: "Navigation",
+              executer: () => allerSection("development", "vue-taches"),
+            },
+            ...(roleAutorisePermission(role, "security.view")
+              ? [
+                  {
+                    id: "action-systeme",
+                    label: "Développement : afficher la charge du serveur",
+                    groupe: "Navigation",
+                    executer: () => allerSection("development", "vue-systeme"),
+                  },
+                ]
+              : []),
+          ]
+        : []),
+      ...(peutRechercherGlobalement
+        ? [
+            {
+              id: "action-recherche-globale",
+              label: "Aller à la recherche globale",
+              groupe: "Navigation",
+              raccourci: "Ctrl/Cmd+K",
+              executer: () => {
+                const champ = document
+                  .querySelector<HTMLElement>(`[data-champ-recherche="${CHAMP_RECHERCHE_GLOBALE}"]`)
+                  ?.querySelector<HTMLInputElement>("input[type='search']");
+                champ?.focus();
+                champ?.select();
+              },
+            },
+          ]
+        : []),
+      {
+        id: "action-bascule-navigation",
+        label: navigationRepliee ? "Étendre la navigation latérale" : "Réduire la navigation latérale",
+        groupe: "Affichage",
+        executer: () => setNavigationRepliee((valeur) => !valeur),
+      },
       {
         id: "action-actualiser",
         label: "Actualiser les données",
@@ -1631,6 +1721,11 @@ export function AdminDashboard() {
       basculerSon,
       pleinEcran,
       sonActif,
+      role,
+      ouvrirSante,
+      allerSection,
+      peutRechercherGlobalement,
+      navigationRepliee,
     ],
   );
 
@@ -1966,6 +2061,7 @@ export function AdminDashboard() {
                 <ChargementConsole variante="mini" titre="Actualisation" />
               </span>
             )}
+            <BarreSanteGlobale onOuvrirSante={ouvrirSante} />
             {/* Une vue enregistree s'ouvre comme un onglet choisi : meme
                 historique, meme focus sur le panneau. Un fragment perime ne
                 deplace rien. */}
@@ -2241,6 +2337,7 @@ export function AdminDashboard() {
             }
             onChangerArchive={changerArchiveSite}
             confirmer={demander}
+            canViewSysteme={roleAutorisePermission(role, "security.view")}
           />
         </PanneauOnglet>
       )}
@@ -2274,6 +2371,7 @@ export function AdminDashboard() {
           <AdminSecurite
             relecture={relectureSecurite}
             onChargementChange={setSecuriteEnCours}
+            confirmer={demander}
           />
         </PanneauOnglet>
       )}

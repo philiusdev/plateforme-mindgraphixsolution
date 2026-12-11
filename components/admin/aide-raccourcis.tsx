@@ -30,7 +30,12 @@ const RACCOURCIS: { touches: string[]; description: string }[] = [
   },
   {
     touches: ["Ctrl", "Maj", "K"],
-    description: "Ouvrir la palette de commandes (navigation, actualisation, aide).",
+    description: "Ouvrir la palette de commandes (santé, sessions, tâches, système, actualisation, aide).",
+  },
+  {
+    touches: ["H"],
+    description:
+      "Ouvrir le diagnostic de santé de la plateforme, depuis la pastille permanente de l’en-tête.",
   },
   {
     touches: ["Alt", "1…9"],

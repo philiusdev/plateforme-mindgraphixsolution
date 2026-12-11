@@ -1,0 +1,55 @@
+/* Pastille de santé permanente : bouton d'en-tête, lu au clavier comme au clic. */
+
+.barre {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: var(--ui-target);
+  padding: var(--ui-space-1) var(--ui-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.barre:hover {
+  border-color: var(--line-fort);
+}
+
+.barre:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: var(--ui-space-1);
+}
+
+.pastille {
+  width: var(--ui-space-2);
+  height: var(--ui-space-2);
+  border-radius: 50%;
+  background: var(--muted);
+  flex: 0 0 auto;
+}
+
+.pastille_vert {
+  background: var(--success);
+}
+
+.pastille_orange {
+  background: var(--warning);
+}
+
+.pastille_rouge {
+  background: var(--danger);
+}
+
+.pastille_neutre {
+  background: var(--muted);
+}
+
+.libelle {
+  font-variant-numeric: tabular-nums;
+}
