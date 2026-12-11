@@ -42,7 +42,7 @@ type Reponse = {
       nom: string;
       service: string;
       nature: "secret" | "configuration" | "publique";
-      source: "plateforme" | "github_actions" | "inactive";
+      source: "plateforme" | "github_actions" | "inactive" | "api_mgs";
       configuree: boolean | null;
     }[];
     clesApiGeneriques: { actives: boolean; motif: string };
@@ -88,7 +88,7 @@ function reponseValide(valeur: unknown): valeur is Reponse {
         typeof variable.nom === "string"
         && typeof variable.service === "string"
         && ["secret", "configuration", "publique"].includes(variable.nature)
-        && ["plateforme", "github_actions", "inactive"].includes(variable.source)
+        && ["plateforme", "github_actions", "inactive", "api_mgs"].includes(variable.source)
         && (typeof variable.configuree === "boolean" || variable.configuree === null)
         && !("valeur" in variable)
       )
@@ -308,9 +308,11 @@ export function AdminSecurite({
                     <td>
                       {variable.source === "plateforme"
                         ? variable.configuree ? "Présente sur cette instance" : "Non définie sur cette instance"
-                        : variable.source === "github_actions"
-                          ? "Gérée dans GitHub Actions · non vérifiée ici"
-                          : "Inactive · non lue par la plateforme"}
+                        : variable.source === "api_mgs"
+                          ? "Côté API MGS · non vérifiée ici"
+                          : variable.source === "github_actions"
+                            ? "Gérée dans GitHub Actions · non vérifiée ici"
+                            : "Inactive · non lue par la plateforme"}
                     </td>
                   </tr>
                 ))}
