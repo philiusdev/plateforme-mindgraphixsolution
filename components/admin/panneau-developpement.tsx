@@ -262,6 +262,7 @@ export function PanneauDeveloppement({
   canProvisionSites,
   canViewSysteme = false,
   canViewSauvegardes = false,
+  canManageOpenRouter = false,
   onChangerArchive,
   confirmer,
 }: {
@@ -273,6 +274,8 @@ export function PanneauDeveloppement({
   canViewSysteme?: boolean;
   /** Les sauvegardes exigent `platform_admins.manage` (proprietaire seul). */
   canViewSauvegardes?: boolean;
+  /** La cle OpenRouter exige `platform_admins.manage` (proprietaire seul) : sans ce droit, la carte n'existe pas. */
+  canManageOpenRouter?: boolean;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
@@ -593,7 +596,9 @@ export function PanneauDeveloppement({
       <BaseDeDonneesProduction canViewSauvegardes={canViewSauvegardes} canViewSysteme={canViewSysteme} />
 
       <VueTaches />
-      {canViewSysteme ? <VueSysteme /> : null}
+      {canViewSysteme ? (
+        <VueSysteme peutGererOpenRouter={canManageOpenRouter} confirmer={confirmer} />
+      ) : null}
 
       {afficherRechercheSites && <GrilleKpi auto={vue !== "tout"}>
         <KpiConsole

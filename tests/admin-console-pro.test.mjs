@@ -3,14 +3,19 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  corpsMiseAJourOpenRouter,
   deriverEtatBarreSante,
   detailEquipeVercel,
   detailOrganisationGithub,
   erreurFournisseur,
   etatFournisseur,
+  etatOpenRouter,
   formaterOctets,
   formaterUptime,
   ligneCompteFournisseur,
+  lireReponseOpenRouter,
+  masqueOpenRouter,
+  modeleOpenRouter,
   nombreOuNonRenseigne,
   pourcentage,
   tonEtatTache,
@@ -158,7 +163,8 @@ test("taches : lecture seule, avertissements affiches, erreur tronquee telle que
 test("taches et systeme vivent en developpement, systeme garde par security.view cote ecran", () => {
   const dev = lire("../components/admin/panneau-developpement.tsx");
   assert.match(dev, /<VueTaches \/>/);
-  assert.match(dev, /canViewSysteme \? <VueSysteme \/> : null/);
+  assert.match(dev, /canViewSysteme \? \(/);
+  assert.match(dev, /<VueSysteme peutGererOpenRouter=\{canManageOpenRouter\} confirmer=\{confirmer\} \/>/);
   const tableauBord = lire("../components/admin-dashboard.tsx");
   assert.match(tableauBord, /canViewSysteme=\{roleAutorisePermission\(role, "security\.view"\)\}/);
 });
@@ -305,7 +311,7 @@ test("fournisseurs : l'erreur du backend est affichee telle quelle, seulement sa
 
 test("fournisseurs : la section Connexions fournisseurs vit dans VueSysteme, sans nouveau polling", () => {
   const vue = lire("../components/admin/vue-taches-systeme.tsx");
-  const debut = vue.indexOf("export function VueSysteme()");
+  const debut = vue.indexOf("export function VueSysteme(");
   const blocSysteme = vue.slice(debut);
   assert.match(blocSysteme, /<ConnexionsFournisseurs fournisseurs=\{donnees\.fournisseurs\} \/>/);
   assert.match(blocSysteme, /fetch\("\/api\/admin\/systeme"/);
@@ -340,6 +346,200 @@ test("fournisseurs : le type de reponse systeme porte le contrat optionnel sans 
   assert.match(pro, /organisation_coherente\?: boolean \| null;/);
   assert.match(pro, /acces\?: boolean \| null;/);
   assert.match(pro, /compte\?: string \| null;/);
+});
+
+/* ========================================================================= *
+ * REGLAGE OPENROUTER (assistant IA de l'editeur, proprietaire seul)
+ * ========================================================================= */
+
+test("openrouter : le relais garde security.view en lecture et platform_admins.manage en gestion", () => {
+  const relais = lire("../app/api/admin/systeme/openrouter/route.ts");
+  assert.match(relais, /export async function GET/);
+  assert.match(relais, /requirePlatformPermission\(request, "security\.view"\)/);
+  assert.match(relais, /export async function PUT/);
+  assert.match(relais, /export async function DELETE/);
+  assert.equal(
+    (relais.match(/requirePlatformPermission\(request, "platform_admins\.manage"\)/g) ?? []).length,
+    2,
+  );
+  assert.equal(
+    (relais.match(/chemin: "\/v1\/admin\/systeme\/openrouter"/g) ?? []).length,
+    3,
+  );
+  assert.match(relais, /proxyAdmin\(request, \{/);
+  assert.doesNotMatch(relais, /export async function (POST|PATCH)/);
+});
+
+test("openrouter : etat par source relue, masque seul affiche, jamais autre chose que l'apercu recu", () => {
+  assert.deepEqual(
+    etatOpenRouter({ configure: true, apercu: "••••xx12", modele: "modele-1", source: "centre" }),
+    { ton: "vert", libelle: "Configurée — clé ••••xx12 (centre)" },
+  );
+  // Sans masque recu, aucune partie de cle n'est inventee.
+  assert.deepEqual(
+    etatOpenRouter({ configure: true, apercu: null, modele: "modele-1", source: "centre" }),
+    { ton: "vert", libelle: "Configurée (centre)" },
+  );
+  assert.deepEqual(
+    etatOpenRouter({ configure: true, apercu: null, modele: "modele-1", source: "environnement" }),
+    { ton: "vert", libelle: "Clé du serveur (environnement)" },
+  );
+  assert.deepEqual(
+    etatOpenRouter({ configure: false, apercu: null, modele: "modele-1", source: "aucune" }),
+    { ton: "orange", libelle: "Aucune clé" },
+  );
+  // Reponse absente ou incoherente : jamais une affirmation inventee.
+  for (const reponse of [
+    null,
+    undefined,
+    { configure: true, apercu: null, modele: null, source: "aucune" },
+    { configure: false, apercu: null, modele: null, source: "centre" },
+    { configure: false, apercu: null, modele: null, source: "environnement" },
+  ]) {
+    assert.deepEqual(etatOpenRouter(reponse), { ton: "neutre", libelle: "Non renseigné" });
+  }
+  assert.equal(
+    masqueOpenRouter({ configure: true, apercu: "••••ab34", modele: null, source: "centre" }),
+    "••••ab34",
+  );
+  assert.equal(masqueOpenRouter(null), null);
+  assert.equal(masqueOpenRouter(undefined), null);
+  assert.equal(
+    masqueOpenRouter({ configure: true, apercu: "   ", modele: null, source: "centre" }),
+    null,
+  );
+  assert.equal(
+    modeleOpenRouter({ configure: true, apercu: null, modele: "modele-1", source: "centre" }),
+    "modele-1",
+  );
+  assert.equal(modeleOpenRouter(null), null);
+});
+
+test("openrouter : lecture defensive, une reponse ancienne ou invalide degrade en Non renseigne", () => {
+  assert.deepEqual(
+    lireReponseOpenRouter({ configure: true, apercu: "••••xx12", modele: "modele-1", source: "centre" }),
+    { configure: true, apercu: "••••xx12", modele: "modele-1", source: "centre" },
+  );
+  assert.deepEqual(
+    lireReponseOpenRouter({ configure: false, apercu: null, modele: "", source: "aucune" }),
+    { configure: false, apercu: null, modele: null, source: "aucune" },
+  );
+  for (const corps of [
+    null,
+    undefined,
+    "ok",
+    42,
+    {},
+    { configure: "oui", apercu: null, modele: null, source: "centre" },
+    { configure: true, apercu: null, modele: null, source: "inconnue" },
+    { configure: true, apercu: 12, modele: null, source: "centre" },
+    { configure: true, apercu: null, modele: 12, source: "centre" },
+  ]) {
+    assert.equal(lireReponseOpenRouter(corps), null);
+    assert.equal(etatOpenRouter(lireReponseOpenRouter(corps)).libelle, "Non renseigné");
+  }
+});
+
+test("openrouter : le corps de mise a jour ne contient que les champs non vides et changes", () => {
+  // Cle seule : rotation, aucun modele renvoye.
+  assert.deepEqual(
+    corpsMiseAJourOpenRouter({ cle: "  cle-tapee-1  ", modele: "modele-1", modeleActuel: "modele-1" }),
+    { cle: "cle-tapee-1" },
+  );
+  // Modele seul different : aucune cle renvoyee.
+  assert.deepEqual(
+    corpsMiseAJourOpenRouter({ cle: "", modele: "modele-2", modeleActuel: "modele-1" }),
+    { modele: "modele-2" },
+  );
+  // Rien de nouveau : corps vide, l'ecran desactive l'enregistrement.
+  assert.deepEqual(
+    corpsMiseAJourOpenRouter({ cle: "   ", modele: "modele-1", modeleActuel: "modele-1" }),
+    {},
+  );
+  assert.deepEqual(
+    corpsMiseAJourOpenRouter({ cle: "", modele: "", modeleActuel: null }),
+    {},
+  );
+  assert.deepEqual(
+    corpsMiseAJourOpenRouter({ cle: "cle-2", modele: "modele-2", modeleActuel: "modele-1" }),
+    { cle: "cle-2", modele: "modele-2" },
+  );
+});
+
+test("openrouter : la carte n'existe que pour le proprietaire, du tableau de bord a la vue", () => {
+  const tableauBord = lire("../components/admin-dashboard.tsx");
+  assert.match(
+    tableauBord,
+    /canManageOpenRouter=\{roleAutorisePermission\(role, "platform_admins\.manage"\)\}/,
+  );
+  const dev = lire("../components/admin/panneau-developpement.tsx");
+  assert.match(dev, /canManageOpenRouter\?: boolean;/);
+  assert.match(dev, /peutGererOpenRouter=\{canManageOpenRouter\}/);
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  // Prop fermee par defaut et garde avant tout rendu ou toute lecture reseau.
+  assert.match(vue, /peutGererOpenRouter = false/);
+  assert.match(vue, /\{peutGererOpenRouter \? \(\s*<CarteOpenRouter/);
+  assert.match(vue, /if \(!peutGererOpenRouter\) \{\s*setOpenRouter\(null\);/);
+  assert.match(vue, /fetch\("\/api\/admin\/systeme\/openrouter"/);
+});
+
+test("openrouter : le champ de cle est un mot de passe jamais pre-rempli ni affiche, vide apres succes", () => {
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  const debut = vue.indexOf("function CarteOpenRouter(");
+  const bloc = vue.slice(debut, vue.indexOf("export function VueSysteme("));
+  assert.notEqual(debut, -1);
+  assert.match(bloc, /const \[nouvelleCle, setNouvelleCle\] = useState\(""\)/);
+  assert.match(bloc, /type="password"/);
+  assert.match(bloc, /autoComplete="off"/);
+  assert.match(bloc, /value=\{nouvelleCle\}/);
+  // La valeur tapee n'est jamais rendue comme texte ni melangee au masque relu.
+  assert.doesNotMatch(bloc, />\s*\{nouvelleCle\}/);
+  assert.doesNotMatch(bloc, /nouvelleCle[\s\S]{0,120}apercu|apercu[\s\S]{0,120}nouvelleCle/);
+  assert.doesNotMatch(bloc, /masqueOpenRouter\(nouvelleCle\)/);
+  // Le champ n'est vide qu'apres verification que le serveur a accepte.
+  const refus = bloc.indexOf("if (!reponseServeur.ok)");
+  const vidage = bloc.indexOf('setNouvelleCle("")');
+  assert.ok(refus > -1 && vidage > refus);
+  // Modele pre-rempli depuis la reponse relue, jamais depuis la cle.
+  assert.match(bloc, /const \[modele, setModele\] = useState\(modeleRelu \?\? ""\)/);
+});
+
+test("openrouter : mutations par le step-up existant, refus du serveur affiche tel quel, cle conservee", () => {
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  const debut = vue.indexOf("function CarteOpenRouter(");
+  const bloc = vue.slice(debut, vue.indexOf("export function VueSysteme("));
+  assert.match(bloc, /fetchAvecReauthentification\(\s*"\/api\/admin\/systeme\/openrouter"/);
+  assert.match(bloc, /method: "PUT"/);
+  assert.match(bloc, /method: "DELETE"/);
+  assert.match(bloc, /estAnnulationStepUp\(reponseServeur\)/);
+  // Aucun appel reseau nu pour les mutations dans la carte.
+  assert.doesNotMatch(bloc, /(?<![A-Za-z])fetch\("\/api\/admin\/systeme\/openrouter"/);
+  // Erreur serveur affichee telle quelle via le helper deja partage par la vue.
+  assert.match(bloc, /messageErreurServeur\(/);
+  assert.match(bloc, /role="alert"/);
+  // Succes : masque, modele et source relus sont confirmes a l'ecran.
+  assert.match(bloc, /Configuration enregistrée :/);
+  assert.match(bloc, /etatOpenRouter\(nouvelle\)\.libelle/);
+});
+
+test("openrouter : effacement visible seulement si source centre, confirme par la boite du dashboard", () => {
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  const debut = vue.indexOf("function CarteOpenRouter(");
+  const bloc = vue.slice(debut, vue.indexOf("export function VueSysteme("));
+  assert.match(bloc, /reponse\?\.source === "centre" \? \(/);
+  assert.match(bloc, /Effacer la clé du centre/);
+  assert.match(bloc, /confirmer\(\{/);
+  assert.match(bloc, /ton: "rouge"/);
+  assert.match(bloc, /window\.confirm\(/);
+});
+
+test("openrouter : lecture au cycle de chargement de VueSysteme, sans nouveau polling", () => {
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  const debut = vue.indexOf("export function VueSysteme(");
+  const blocSysteme = vue.slice(debut);
+  assert.match(blocSysteme, /fetch\("\/api\/admin\/systeme\/openrouter"/);
+  assert.match(blocSysteme, /lireReponseOpenRouter\(corps\)/);
+  assert.doesNotMatch(blocSysteme, /setInterval/);
 });
 
 /* ========================================================================= *

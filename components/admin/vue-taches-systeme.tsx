@@ -13,6 +13,9 @@
  * Le parent ne monte la vue systeme que pour un role
  * qui porte `security.view` ; le relais garde la meme permission. Un champ
  * absent se lit « Non renseigne » : aucune jauge n'est remplie sans mesure.
+ * La carte OpenRouter (reglage de la cle de l'assistant IA) n'existe que pour
+ * le proprietaire : elle est montee seulement avec la prop dediee et lue au
+ * meme cycle de chargement que les mesures.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -21,13 +24,17 @@ import { Badge, Bouton, ChargementConsole, EtatVide } from "@/components/ui";
 
 import { displayDate } from "./affichage";
 import {
+  corpsMiseAJourOpenRouter,
   detailEquipeVercel,
   detailOrganisationGithub,
   erreurFournisseur,
   etatFournisseur,
+  etatOpenRouter,
   formaterOctets,
   formaterUptime,
   ligneCompteFournisseur,
+  lireReponseOpenRouter,
+  modeleOpenRouter,
   nombreOuNonRenseigne,
   nombreReelOuNonRenseigne,
   pourcentage,
@@ -36,9 +43,12 @@ import {
   valeurTexte,
   type FournisseursSysteme,
   type ReponseJobs,
+  type ReponseOpenRouter,
   type ReponseSysteme,
 } from "./console-pro";
 import { CarteConsole, GrilleCartes, PanneauConsole } from "./console-ui";
+import type { DemandeConfirmation } from "./etats";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./vue-taches-systeme.module.css";
 
 function messageErreurServeur(corps: unknown, repli: string): string {
@@ -352,8 +362,217 @@ function ConnexionsFournisseurs({
   );
 }
 
-export function VueSysteme() {
+/**
+ * Reglage de la cle OpenRouter de l'assistant IA de l'editeur, reserve au
+ * proprietaire : le parent ne monte cette carte qu'avec `peutGererOpenRouter`.
+ * L'etat vient du relais GET lu au cycle de chargement de `VueSysteme` ; une
+ * reponse absente ou ancienne se degrade en « Non renseigne ». La cle tapee
+ * ne vit que dans le champ mot de passe de cette carte : elle n'est jamais
+ * affichee, jamais relue, et elle est videe des l'acceptation par le serveur.
+ * En cas de refus (400 cle invalide), le message du serveur s'affiche tel
+ * quel et le champ est conserve pour correction.
+ */
+function CarteOpenRouter({
+  reponse,
+  confirmer,
+  surReponseRelue,
+  onRelire,
+}: {
+  reponse: ReponseOpenRouter | null;
+  confirmer?: (demande: DemandeConfirmation) => void;
+  surReponseRelue: (nouvelle: ReponseOpenRouter) => void;
+  onRelire: () => void;
+}) {
+  const modeleRelu = modeleOpenRouter(reponse);
+  const [modele, setModele] = useState(modeleRelu ?? "");
+  const [nouvelleCle, setNouvelleCle] = useState("");
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [succes, setSucces] = useState<string | null>(null);
+
+  useEffect(() => {
+    setModele(modeleRelu ?? "");
+  }, [modeleRelu]);
+
+  const etat = etatOpenRouter(reponse);
+  const aEnvoyer = corpsMiseAJourOpenRouter({
+    cle: nouvelleCle,
+    modele,
+    modeleActuel: modeleRelu,
+  });
+
+  function confirmerRelue(nouvelle: ReponseOpenRouter) {
+    surReponseRelue(nouvelle);
+    setSucces(
+      `Configuration enregistrée : ${etatOpenRouter(nouvelle).libelle} · Modèle : ${valeurTexte(modeleOpenRouter(nouvelle))}`,
+    );
+  }
+
+  async function envoyer(methode: "PUT" | "DELETE"): Promise<void> {
+    setEnCours(true);
+    setErreur(null);
+    setSucces(null);
+    try {
+      const reponseServeur = await fetchAvecReauthentification(
+        "/api/admin/systeme/openrouter",
+        methode === "PUT"
+          ? {
+              method: "PUT",
+              credentials: "same-origin",
+              cache: "no-store",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(aEnvoyer),
+            }
+          : { method: "DELETE", credentials: "same-origin", cache: "no-store" },
+      );
+      // Échap dans le dialogue du code personnel : rien n'est fait, rien n'est dit.
+      if (estAnnulationStepUp(reponseServeur)) return;
+      const corps: unknown = await reponseServeur.json().catch(() => null);
+      if (!reponseServeur.ok) {
+        setErreur(
+          messageErreurServeur(
+            corps,
+            methode === "PUT"
+              ? "L'enregistrement de la configuration a échoué."
+              : "L'effacement de la clé du centre a échoué.",
+          ),
+        );
+        return;
+      }
+      // Acceptation du serveur : la cle tapee est videe, jamais conservee.
+      setNouvelleCle("");
+      const relue = lireReponseOpenRouter(corps);
+      if (relue) {
+        confirmerRelue(relue);
+      } else {
+        onRelire();
+      }
+    } catch {
+      setErreur(
+        methode === "PUT"
+          ? "L'enregistrement de la configuration a échoué."
+          : "L'effacement de la clé du centre a échoué.",
+      );
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  function effacer() {
+    if (enCours) return;
+    if (confirmer) {
+      confirmer({
+        titre: "Effacer la clé du centre ?",
+        description:
+          "La clé OpenRouter enregistrée depuis le centre de contrôle sera supprimée. Le serveur retombera sur la clé de son environnement, ou sur « Aucune clé » s'il n'y en a pas. Cette action est irréversible depuis cet écran.",
+        libelleConfirmer: "Effacer la clé du centre",
+        ton: "rouge",
+        action: async () => {
+          await envoyer("DELETE");
+        },
+      });
+      return;
+    }
+    if (
+      typeof window !== "undefined"
+      && window.confirm(
+        "Effacer la clé du centre ? Le serveur retombera sur la clé de son environnement.",
+      )
+    ) {
+      void envoyer("DELETE");
+    }
+  }
+
+  return (
+    <CarteConsole
+      titre="Assistant IA (OpenRouter)"
+      actions={<Badge ton={etat.ton}>{etat.libelle}</Badge>}>
+      <p className={styles.fournisseurDetail}>
+        Clé et modèle de l’assistant IA de l’éditeur. La clé n’est jamais affichée : seul
+        un masque est relu. Laisser le champ de clé vide garde la clé en place ; seul un
+        modèle différent est renvoyé.
+      </p>
+      <dl className={styles.meta}>
+        <div>
+          <dt>État de la clé</dt>
+          <dd>{etat.libelle}</dd>
+        </div>
+        <div>
+          <dt>Modèle</dt>
+          <dd>{valeurTexte(modeleRelu)}</dd>
+        </div>
+      </dl>
+      <form
+        className={styles.openRouterForm}
+        onSubmit={(evenement) => {
+          evenement.preventDefault();
+          if (!enCours && Object.keys(aEnvoyer).length > 0) void envoyer("PUT");
+        }}>
+        <label htmlFor="openrouter-modele">
+          <span>Modèle de l’assistant IA</span>
+          <input
+            id="openrouter-modele"
+            type="text"
+            autoComplete="off"
+            value={modele}
+            onChange={(evenement) => setModele(evenement.target.value)}
+            placeholder="Modèle OpenRouter"
+          />
+        </label>
+        <label htmlFor="openrouter-cle">
+          <span>Nouvelle clé OpenRouter</span>
+          <input
+            id="openrouter-cle"
+            type="password"
+            autoComplete="off"
+            value={nouvelleCle}
+            onChange={(evenement) => setNouvelleCle(evenement.target.value)}
+            placeholder="Saisie uniquement — jamais affichée ensuite"
+          />
+        </label>
+        <div className={styles.openRouterActions}>
+          <Bouton
+            type="submit"
+            variante="primary"
+            chargement={enCours}
+            desactive={Object.keys(aEnvoyer).length === 0}>
+            Enregistrer
+          </Bouton>
+          {reponse?.source === "centre" ? (
+            <Bouton
+              type="button"
+              variante="danger"
+              desactive={enCours}
+              onClick={effacer}>
+              Effacer la clé du centre
+            </Bouton>
+          ) : null}
+        </div>
+      </form>
+      {erreur ? (
+        <p className="notice error" role="alert">
+          {erreur}
+        </p>
+      ) : null}
+      {succes ? (
+        <p className="notice success" role="status">
+          {succes}
+        </p>
+      ) : null}
+    </CarteConsole>
+  );
+}
+
+export function VueSysteme({
+  peutGererOpenRouter = false,
+  confirmer,
+}: {
+  /** Proprietaire seul (`platform_admins.manage`) : sans ce droit, aucune carte OpenRouter n'est montee ni lue. */
+  peutGererOpenRouter?: boolean;
+  confirmer?: (demande: DemandeConfirmation) => void;
+} = {}) {
   const [donnees, setDonnees] = useState<ReponseSysteme | null>(null);
+  const [openRouter, setOpenRouter] = useState<ReponseOpenRouter | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(true);
   const [tentative, setTentative] = useState(0);
@@ -361,27 +580,55 @@ export function VueSysteme() {
   const charger = useCallback(async (signal: AbortSignal) => {
     setChargement(true);
     setErreur(null);
-    try {
-      const reponse = await fetch("/api/admin/systeme", {
-        credentials: "same-origin",
-        cache: "no-store",
-        signal,
-      });
-      const corps: unknown = await reponse.json().catch(() => null);
-      if (!reponse.ok) {
-        setErreur(
-          messageErreurServeur(corps, "Les mesures système sont momentanément indisponibles."),
-        );
+
+    // OpenRouter lu au meme cycle que les mesures, sans aucun nouveau
+    // polling : proprietaire seul, et une reponse absente ou ancienne
+    // (ancien backend) degrade la carte en « Non renseigne ».
+    const chargerOpenRouter = async () => {
+      if (!peutGererOpenRouter) {
+        setOpenRouter(null);
         return;
       }
-      setDonnees(corps as ReponseSysteme);
-    } catch (cause) {
-      if (cause instanceof DOMException && cause.name === "AbortError") return;
-      setErreur("Les mesures système sont momentanément indisponibles.");
-    } finally {
-      if (!signal.aborted) setChargement(false);
-    }
-  }, []);
+      try {
+        const reponse = await fetch("/api/admin/systeme/openrouter", {
+          credentials: "same-origin",
+          cache: "no-store",
+          signal,
+        });
+        const corps: unknown = await reponse.json().catch(() => null);
+        if (signal.aborted) return;
+        setOpenRouter(reponse.ok ? lireReponseOpenRouter(corps) : null);
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        if (!signal.aborted) setOpenRouter(null);
+      }
+    };
+
+    const chargerSysteme = async () => {
+      try {
+        const reponse = await fetch("/api/admin/systeme", {
+          credentials: "same-origin",
+          cache: "no-store",
+          signal,
+        });
+        const corps: unknown = await reponse.json().catch(() => null);
+        if (!reponse.ok) {
+          setErreur(
+            messageErreurServeur(corps, "Les mesures système sont momentanément indisponibles."),
+          );
+          return;
+        }
+        setDonnees(corps as ReponseSysteme);
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setErreur("Les mesures système sont momentanément indisponibles.");
+      } finally {
+        if (!signal.aborted) setChargement(false);
+      }
+    };
+
+    await Promise.all([chargerOpenRouter(), chargerSysteme()]);
+  }, [peutGererOpenRouter]);
 
   useEffect(() => {
     const controleur = new AbortController();
@@ -519,6 +766,14 @@ export function VueSysteme() {
         </div>
         <ConnexionsFournisseurs fournisseurs={donnees.fournisseurs} />
         </>
+      ) : null}
+      {peutGererOpenRouter ? (
+        <CarteOpenRouter
+          reponse={openRouter}
+          confirmer={confirmer}
+          surReponseRelue={setOpenRouter}
+          onRelire={() => setTentative((valeur) => valeur + 1)}
+        />
       ) : null}
     </PanneauConsole>
   );
