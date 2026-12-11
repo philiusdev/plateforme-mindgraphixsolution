@@ -707,7 +707,7 @@ export function FicheSite({
         {!chargement && !erreur && detail && site && section === "paiements" && (
           <section className={styles.panneau} aria-labelledby="fiche-paiements">
             <h3 id="fiche-paiements">Moyens de paiement du magasin</h3>
-            <PanneauSitePaiements siteId={detail.tenant?.slug ?? site.id} />
+            <PanneauSitePaiements siteId={detail.tenant?.slug ?? site.id} peutGerer={permissions?.sites_manage === true} />
           </section>
         )}
 

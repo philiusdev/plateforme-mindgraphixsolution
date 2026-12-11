@@ -35,7 +35,7 @@ const PROVIDER_LABELS: Record<string, string> = {
  * d'une boutique cliente depuis le centre de controle — le tenant possede
  * ses propres moyens (schema magasin), la console en ouvre l'edition.
  */
-export function PanneauSitePaiements({ siteId }: { siteId: string }) {
+export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: string; peutGerer?: boolean }) {
   const { toast } = useToast();
   const [config, setConfig] = useState<Config | null>(null);
   const [chargement, setChargement] = useState(true);
@@ -205,6 +205,7 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
                 <input
                   className={styles.champNom}
                   type="text"
+                  disabled={!peutGerer}
                   value={m.nom}
                   aria-label={`Nom du moyen ${index + 1}`}
                   placeholder="Orange Money"
@@ -214,16 +215,18 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
                   <input
                     type="checkbox"
                     checked={m.active}
+                    disabled={!peutGerer}
                     onChange={(evenement) => setMethodes((prev) => prev.map((p, i) => i === index ? { ...p, active: evenement.target.checked } : p))}
                   />
                   <span>Actif</span>
                 </label>
-                <button type="button" className={styles.boutonSupprimer} aria-label="Supprimer cette ligne" onClick={() => setMethodes((prev) => prev.filter((_, i) => i !== index))}>×</button>
+                {peutGerer && <button type="button" className={styles.boutonSupprimer} aria-label="Supprimer cette ligne" onClick={() => setMethodes((prev) => prev.filter((_, i) => i !== index))}>×</button>}
               </div>
               <div className={styles.ligneBasse}>
                 <input
                   className={styles.champ}
                   type="text"
+                  disabled={!peutGerer}
                   value={m.numero ?? ""}
                   aria-label="Numéro marchand"
                   placeholder="54020293"
@@ -232,6 +235,7 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
                 <input
                   className={styles.champ}
                   type="text"
+                  disabled={!peutGerer}
                   value={m.instructions ?? ""}
                   aria-label="Instructions du client"
                   placeholder="USSD, nom affiché"
@@ -242,18 +246,22 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
           ))}
         </ol>
 
-        <div className={styles.pied}>
-          <button
-            type="button"
-            className="text-button"
-            disabled={methodes.length >= 10}
-            onClick={() => setMethodes((prev) => [...prev, { id: null, nom: "", numero: "", instructions: "", active: true, ordre: prev.length }])}>
-            + Ajouter un moyen
-          </button>
-          <Bouton variante="primary" disabled={!methodesValides} chargement={enregistrement} onClick={() => void sauvegarderTable()}>
-            Enregistrer
-          </Bouton>
-        </div>
+        {peutGerer ? (
+          <div className={styles.pied}>
+            <button
+              type="button"
+              className="text-button"
+              disabled={methodes.length >= 10}
+              onClick={() => setMethodes((prev) => [...prev, { id: null, nom: "", numero: "", instructions: "", active: true, ordre: prev.length }])}>
+              + Ajouter un moyen
+            </button>
+            <Bouton variante="primary" disabled={!methodesValides} chargement={enregistrement} onClick={() => void sauvegarderTable()}>
+              Enregistrer
+            </Bouton>
+          </div>
+        ) : (
+          <p className="muted">Lecture seule : l’enregistrement des moyens de paiement est réservé aux rôles autorisés sur les sites.</p>
+        )}
       </section>
     );
   }
@@ -277,6 +285,7 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
                 <input
                   type="checkbox"
                   checked={methodesJsonb[provider] ?? false}
+                  disabled={!peutGerer}
                   onChange={(evenement) => setMethodesJsonb((prev) => ({ ...prev, [provider]: evenement.target.checked }))}
                 />
                 <span>Activé</span>
@@ -287,7 +296,7 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
                 className={styles.champ}
                 type="text"
                 value={portefeuilles[provider]}
-                disabled={!methodesJsonb[provider]}
+                disabled={!peutGerer || !methodesJsonb[provider]}
                 aria-label={`Numéro pour ${PROVIDER_LABELS[provider]}`}
                 placeholder="54020293"
                 onChange={(evenement) => setPortefeuilles((prev) => ({ ...prev, [provider]: evenement.target.value }))}
@@ -297,11 +306,15 @@ export function PanneauSitePaiements({ siteId }: { siteId: string }) {
         ))}
       </ul>
 
-      <div className={styles.pied}>
-        <Bouton variante="primary" chargement={enregistrement} onClick={() => void sauvegarderJsonb()}>
-          Enregistrer
-        </Bouton>
-      </div>
+      {peutGerer ? (
+        <div className={styles.pied}>
+          <Bouton variante="primary" chargement={enregistrement} onClick={() => void sauvegarderJsonb()}>
+            Enregistrer
+          </Bouton>
+        </div>
+      ) : (
+        <p className="muted">Lecture seule : l’enregistrement des moyens de paiement est réservé aux rôles autorisés sur les sites.</p>
+      )}
     </section>
   );
 }

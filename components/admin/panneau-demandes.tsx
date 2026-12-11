@@ -175,6 +175,10 @@ export function PanneauDemandes({
   onReessayerTickets: () => void;
 }) {
   const peutGererSupport = roleAutorisePermission(role, "support.manage");
+  // Le transfert vers l'agence exige `agency.manage` (route
+  // `/api/admin/leads/convert`), pas seulement `support.manage` : sans ce
+  // garde, un role support voyait le bouton et recevait un 403 systematique.
+  const peutTransfererAgence = roleAutorisePermission(role, "agency.manage");
   const [vue, setVue] = useState<"tout" | "demandes" | "tickets">(vueInitiale);
   // Une commande « Ouvrir les tickets » recue alors que l'onglet est deja
   // ouvert change la file affichee : l'etat suit la demande, pendant le rendu,
@@ -621,21 +625,23 @@ export function PanneauDemandes({
               {devis.archived_at ? ` · Archivée le ${displayDate(devis.archived_at)}` : ""}
             </small>
             {devis.status !== "converti" ? (
-              <select
-                value={devis.status}
-                disabled={busy}
-                aria-label={`Statut du devis de ${devis.name}`}
-                onChange={(evenement) => onStatutDevis(devis, evenement.target.value)}>
-                <option value="nouveau">Nouveau</option>
-                <option value="contacte">Contacté</option>
-                <option value="termine">Terminé</option>
-              </select>
+              peutGererSupport ? (
+                <select
+                  value={devis.status}
+                  disabled={busy}
+                  aria-label={`Statut du devis de ${devis.name}`}
+                  onChange={(evenement) => onStatutDevis(devis, evenement.target.value)}>
+                  <option value="nouveau">Nouveau</option>
+                  <option value="contacte">Contacté</option>
+                  <option value="termine">Terminé</option>
+                </select>
+              ) : <p className="muted">Statut : {ETIQUETTE_STATUT_DEVIS[devis.status] ?? devis.status}</p>
             ) : <span className="badge">Converti</span>}
             {devis.agency_request_id ? (
               <p className="notice success" role="status">
                 Demande transférée à l’agence. Le contrat sera créé après émission et acceptation d’un devis.
               </p>
-            ) : (
+            ) : !peutTransfererAgence ? null : (
               <>
                 <label htmlFor={`conversion-espace-${devis.id}`}>Espace agence destinataire</label>
                 <select
@@ -668,8 +674,8 @@ export function PanneauDemandes({
                 <small>Transfère la demande à l’agence sans inventer de devis ni de signature.</small>
               </>
             )}
-            <SelecteurSuivi id={devis.id} libelle={`la demande de ${devis.name}`} />
-            {devis.status !== "converti" ? (
+            <SelecteurSuivi id={devis.id} libelle={`la demande de ${devis.name}`} lectureSeule={!peutGererSupport} />
+            {peutGererSupport && devis.status !== "converti" ? (
               <Bouton
                 variante="text"
                 desactive={busy}

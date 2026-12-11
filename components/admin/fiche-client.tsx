@@ -104,9 +104,11 @@ function nomAffiche(utilisateur: UtilisateurClient): string {
 }
 
 function libelleRoleEspace(role: string | null | undefined): string {
-  if (role === "owner") return "Propriétaire de l’espace";
+  // Roles reels de mgs-vps (`role_membership`) : proprietaire/admin/membre.
+  // Les anciens codes owner/customer restent lus par compatibilite.
+  if (role === "proprietaire" || role === "owner") return "Propriétaire de l’espace";
   if (role === "admin") return "Administrateur de l’espace";
-  if (role === "customer") return "Client";
+  if (role === "membre" || role === "customer") return "Client";
   return texteOuNonRenseigne(role);
 }
 
@@ -119,12 +121,31 @@ function libelleRolePlateforme(role: string | null | undefined): string | null {
 /**
  * Montant d'un achat, formate comme le reste de la console.
  *
- * Le contrat annonce `montant` + `devise` sans nommer l'unite : le montant est
- * donc affiche dans son unite telle quelle, formate en fr-FR dans sa devise —
- * le meme rendu que le panneau des achats de boutique. Si la reponse porte en
- * plus un montant en centimes (`montant_cents`), il passe par le formateur de
- * la facturation, seule source pour les centimes.
+ * Unite reelle cote mgs-vps (`achats.montant`, alimente depuis
+ * `commandes.montant`) : un entier en plus petite unite de la devise. Pour
+ * le franc CFA (XOF/XAF), il n'y a pas de centime : l'entier affiche est
+ * donc le montant lui-meme, sans division. Hors zone FCFA, la plus petite
+ * unite est le centime et le montant passe par le formateur de la
+ * facturation. Si la reponse porte en plus un montant en centimes
+ * (`montant_cents`), il prime : c'est deja des centimes.
  */
+const DEVISES_SANS_CENTIMES = new Set(["XOF", "XAF"]);
+
+function formaterMontantEntier(valeur: number, devise: string): string {
+  if (devise && !DEVISES_SANS_CENTIMES.has(devise) && /^[A-Z]{3}$/.test(devise)) {
+    return formaterMontant(valeur, devise);
+  }
+  if (devise && /^[A-Z]{3}$/.test(devise)) {
+    try {
+      return new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise }).format(valeur);
+    } catch {
+      return `${valeur.toLocaleString("fr-FR")} ${devise}`;
+    }
+  }
+  const nombre = valeur.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  return devise ? `${nombre} ${devise}` : nombre;
+}
+
 function formaterMontantAchat(achat: AchatClient): string {
   if (typeof achat.montant_cents === "number" && Number.isFinite(achat.montant_cents) && achat.montant_cents >= 0) {
     return formaterMontant(achat.montant_cents, achat.devise ?? null);
@@ -134,29 +155,13 @@ function formaterMontantAchat(achat: AchatClient): string {
   const brut = achat.montant;
 
   if (typeof brut === "number" && Number.isFinite(brut)) {
-    if (devise && /^[A-Z]{3}$/.test(devise)) {
-      try {
-        return new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise }).format(brut);
-      } catch {
-        return `${brut.toLocaleString("fr-FR")} ${devise}`;
-      }
-    }
-    const nombre = brut.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-    return devise ? `${nombre} ${devise}` : nombre;
+    return formaterMontantEntier(brut, devise);
   }
 
   if (typeof brut === "string" && brut.trim()) {
     const valeur = Number(brut.trim().replace(/\s/g, "").replace(",", "."));
     if (Number.isFinite(valeur)) {
-      if (devise && /^[A-Z]{3}$/.test(devise)) {
-        try {
-          return new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise }).format(valeur);
-        } catch {
-          return `${valeur.toLocaleString("fr-FR")} ${devise}`;
-        }
-      }
-      const nombre = valeur.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-      return devise ? `${nombre} ${devise}` : nombre;
+      return formaterMontantEntier(valeur, devise);
     }
     // Deja formate par l'API (par exemple « 25 000 FCFA ») : on le montre tel quel.
     return brut.trim();

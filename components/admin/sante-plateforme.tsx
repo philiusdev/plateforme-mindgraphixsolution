@@ -346,20 +346,23 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
             })}
           </ul>
 
-          {sante.sites && (
-            <div className={styles.mesures}>
-              <div><span>Sites</span><strong>{afficherMesure(sante.sites.total)}</strong></div>
-              <div><span>Injoignables</span><strong>{afficherMesure(sante.sites.injoignables)}</strong></div>
-              <div><span>Sans adresse</span><strong>{afficherMesure(sante.sites.sans_adresse)}</strong></div>
-              <div><span>Non vérifiés</span><strong>{afficherMesure(sante.sites.non_verifies)}</strong></div>
-              <div><span>Tests de joignabilité à renouveler</span><strong>{afficherMesure(sante.sites.tests_perimes)}</strong></div>
-            </div>
-          )}
+          {/* Sans session (sonde publique), la lecture des sites est
+              indisponible : chaque mesure le dit explicitement plutot que
+              de disparaitre ou d'afficher un zero invente. */}
+          <div className={styles.mesures}>
+            <div><span>Sites</span><strong>{afficherMesure(sante.sites?.total ?? null)}</strong></div>
+            <div><span>Injoignables</span><strong>{afficherMesure(sante.sites?.injoignables ?? null)}</strong></div>
+            <div><span>Sans adresse</span><strong>{afficherMesure(sante.sites?.sans_adresse ?? null)}</strong></div>
+            <div><span>Non vérifiés</span><strong>{afficherMesure(sante.sites?.non_verifies ?? null)}</strong></div>
+            <div><span>Tests de joignabilité à renouveler</span><strong>{afficherMesure(sante.sites?.tests_perimes ?? null)}</strong></div>
+          </div>
 
-          {sante.activite && (
+          {sante.activite ? (
             <p className={styles.activite}>
               Activité : {compter(sante.activite.actives, "site actif", "sites actifs")} sur {compter(sante.activite.actives + sante.activite.inactives, "joignable", "joignables")} (fenêtre {sante.activite.fenetre_minutes} min).
             </p>
+          ) : (
+            <p className={styles.activite}>Activité : Indisponible</p>
           )}
         </>
       )}

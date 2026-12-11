@@ -76,12 +76,21 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | 
   for (const element of resultat.formules) {
     if (!element || typeof element !== "object") return null;
     const ligne = element as Record<string, unknown>;
+    // Contrat reel de mgs-vps (`GET /v1/admin/agency/formules`) : le prix
+    // arrive sous `amount_cents` et la periode sous `interval`. Les noms
+    // `price_cents`/`billing_interval` restent acceptes (reponse complete
+    // du tableau de bord) ; sans ce repli, chaque ligne etait rejetee et
+    // le panneau affichait une panne alors que les formules existent.
+    const prix = typeof ligne.price_cents === "number" ? ligne.price_cents
+      : typeof ligne.amount_cents === "number" ? ligne.amount_cents
+      : null;
+    const periode = ligne.billing_interval ?? ligne.interval;
     if (
       typeof ligne.id !== "string" ||
       typeof ligne.code !== "string" ||
       typeof ligne.name !== "string" ||
-      typeof ligne.price_cents !== "number" ||
-      (ligne.billing_interval !== "month" && ligne.billing_interval !== "year")
+      prix === null ||
+      (periode !== "month" && periode !== "year")
     ) {
       return null;
     }
@@ -90,13 +99,13 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | 
       code: ligne.code,
       name: ligne.name,
       description: typeof ligne.description === "string" ? ligne.description : null,
-      price_cents: ligne.price_cents,
+      price_cents: prix,
       currency: typeof ligne.currency === "string" ? ligne.currency : "XOF",
       setup_price_cents:
         typeof ligne.setup_price_cents === "number" && Number.isSafeInteger(ligne.setup_price_cents)
           ? ligne.setup_price_cents
           : null,
-      billing_interval: ligne.billing_interval,
+      billing_interval: periode,
       features: Array.isArray(ligne.features) ? ligne.features.filter((feature): feature is string => typeof feature === "string") : [],
       trial_days: typeof ligne.trial_days === "number" ? ligne.trial_days : 0,
       is_active: ligne.is_active === true,
@@ -106,6 +115,13 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | 
         ? ligne.compatible_site_types.filter((value): value is TypeSite => TYPES_SITE_SET.has(value as TypeSite))
         : [...TYPES_SITE],
     };
+    const parStatut = Object.fromEntries(
+      Object.entries(
+        ligne.abonnements_par_statut && typeof ligne.abonnements_par_statut === "object"
+          ? (ligne.abonnements_par_statut as Record<string, unknown>)
+          : {},
+      ).filter((entree): entree is [string, number] => typeof entree[1] === "number"),
+    );
     lignes.push({
       ...plan,
       prestations: Array.isArray(ligne.prestations)
@@ -121,14 +137,12 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | 
           })
         : [],
       prestations_tronque: ligne.prestations_tronque === true,
-      abonnements_total: typeof ligne.abonnements_total === "number" ? ligne.abonnements_total : 0,
-      abonnements_par_statut: Object.fromEntries(
-        Object.entries(
-          ligne.abonnements_par_statut && typeof ligne.abonnements_par_statut === "object"
-            ? (ligne.abonnements_par_statut as Record<string, unknown>)
-            : {},
-        ).filter((entree): entree is [string, number] => typeof entree[1] === "number"),
-      ),
+      // La lecture mgs ne renvoie pas de total par formule : il se deduit
+      // du compte par statut qu'elle renvoie, jamais d'un zero par defaut.
+      abonnements_total: typeof ligne.abonnements_total === "number"
+        ? ligne.abonnements_total
+        : Object.values(parStatut).reduce((somme, nombre) => somme + nombre, 0),
+      abonnements_par_statut: parStatut,
       abonnements_tronque: ligne.abonnements_tronque === true,
       abonnements_plafond:
         typeof ligne.abonnements_plafond === "number" && ligne.abonnements_plafond > 0 ? ligne.abonnements_plafond : 0,

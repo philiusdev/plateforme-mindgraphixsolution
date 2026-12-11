@@ -48,8 +48,12 @@ type Droit = (typeof DROITS)[number]["valeur"];
  * devient pas « Client » sous peine de retirer a quelqu'un un acces qu'il avait.
  */
 function droitMembre(membre: Membre): string {
+  // Roles reels de mgs-vps (`role_membership`) : proprietaire/admin/membre.
+  // Les anciens codes owner/customer restent lus par compatibilite.
+  if (membre.role === "proprietaire") return "Propriétaire de l’espace";
   if (membre.role === "owner") return "Propriétaire de l’espace";
   if (membre.role === "admin") return "Administrateur de l’espace";
+  if (membre.role === "membre") return "Client";
   if (membre.role === "customer") return "Client";
   return "Droit non lu";
 }

@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
+
+test("sante sans session : sites et activite null s'affichent Indisponible, jamais masques", () => {
+  const composant = lire("../components/admin/sante-plateforme.tsx");
+  assert.match(composant, /afficherMesure\(sante\.sites\?\.total \?\? null\)/);
+  assert.match(composant, /afficherMesure\(sante\.sites\?\.tests_perimes \?\? null\)/);
+  assert.match(composant, /Activité : Indisponible/);
+  assert.doesNotMatch(composant, /\{sante\.sites && \(/);
+  assert.doesNotMatch(composant, /\{sante\.activite && \(/);
+});
+
+test("formules de facturation : le contrat reel mgs (amount_cents/interval) est lu", () => {
+  const panneau = lire("../components/admin-billing-formules.tsx");
+  assert.match(panneau, /typeof ligne\.amount_cents === "number" \? ligne\.amount_cents/);
+  assert.match(panneau, /ligne\.billing_interval \?\? ligne\.interval/);
+  // Sans total par formule renvoye, le total se deduit du compte par statut.
+  assert.match(panneau, /Object\.values\(parStatut\)\.reduce/);
+});
+
+test("roles de membre : les codes mgs proprietaire/membre sont libelles, pas Droit non lu", () => {
+  const registre = lire("../components/admin/registre-admins.tsx");
+  assert.match(registre, /membre\.role === "proprietaire"\) return "Propriétaire de l’espace"/);
+  assert.match(registre, /membre\.role === "membre"\) return "Client"/);
+  const fiche = lire("../components/admin/fiche-client.tsx");
+  assert.match(fiche, /role === "proprietaire" \|\| role === "owner"/);
+  assert.match(fiche, /role === "membre" \|\| role === "customer"/);
+});
+
+test("fiche client : le montant en FCFA (XOF/XAF) est affiche tel quel, sans division par 100", () => {
+  const fiche = lire("../components/admin/fiche-client.tsx");
+  assert.match(fiche, /DEVISES_SANS_CENTIMES = new Set\(\["XOF", "XAF"\]\)/);
+  assert.match(fiche, /formaterMontantEntier\(brut, devise\)/);
+});
+
+test("demandes : le transfert a l'agence exige agency.manage, le statut devis suit support.manage", () => {
+  const panneau = lire("../components/admin/panneau-demandes.tsx");
+  assert.match(panneau, /peutTransfererAgence = roleAutorisePermission\(role, "agency\.manage"\)/);
+  assert.match(panneau, /!peutTransfererAgence \? null : \(/);
+  assert.match(panneau, /lectureSeule=\{!peutGererSupport\}/);
+});
+
+test("paiements du site : sans sites.manage, le panneau reste en lecture seule", () => {
+  const panneau = lire("../components/admin/panneau-site-paiements.tsx");
+  assert.match(panneau, /\{ siteId, peutGerer = false \}/);
+  assert.match(panneau, /disabled=\{!peutGerer\}/);
+  assert.match(panneau, /Lecture seule : l’enregistrement des moyens de paiement/);
+  const fiche = lire("../components/admin/fiche-site.tsx");
+  assert.match(fiche, /peutGerer=\{permissions\?\.sites_manage === true\}/);
+});
