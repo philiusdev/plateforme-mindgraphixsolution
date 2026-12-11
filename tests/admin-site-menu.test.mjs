@@ -48,7 +48,8 @@ test("les actions d’une ligne gardent une cible tactile adaptée", () => {
 
 test("les largeurs du tableau gardent les actions hors de la colonne Site", () => {
   assert.match(styles, /\.tableau\s*\{[^}]*min-width:\s*1100px;[^}]*table-layout:\s*fixed;/);
-  assert.match(styles, /\.colActions\s*\{\s*width:\s*225px;/);
+  // La colonne accueille aussi l'action corrective proposee par la ligne.
+  assert.match(styles, /\.colActions\s*\{\s*width:\s*330px;/);
   assert.doesNotMatch(styles, /\.celluleActions\s*\{[^}]*position:\s*sticky/s);
 });
 

@@ -39,7 +39,17 @@ import {
   type OptionsSuppressionSite,
 } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
-import { FicheSite } from "./fiche-site";
+import { FicheSite, type SectionFicheSite } from "./fiche-site";
+import {
+  adressePubliqueInvalide,
+  corpsLiaisonAdresse,
+  corpsLiaisonDepot,
+  corpsLiaisonProjet,
+  libelleLiaison,
+  patchLiaisonSite,
+  propositionsSite,
+  type PropositionSite,
+} from "./liaison-site";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 import { ProvisionnerSite } from "./provisionner-site";
 
@@ -86,6 +96,8 @@ export type PropsPanneauSites = {
   onReessayerSites: () => void;
   /** Releve l'etat Vercel mise a jour : appele quand la route status a trouve un etat non reçu a verifier. */
   onSynchronisqueSites?: () => void;
+  /** Relit la page apres une liaison (adresse, depot, projet) enregistree depuis la liste ou la fiche. */
+  onLiaisonMiseAJour?: () => void;
   espaces: Tenant[];
   paginationEspaces: Page;
   filtresEspaces: FiltresEspaces;
@@ -283,6 +295,7 @@ export function PanneauSites({
   erreurSites,
   onReessayerSites,
   onSynchronisqueSites,
+  onLiaisonMiseAJour,
   espaces,
   paginationEspaces,
   filtresEspaces,
@@ -322,14 +335,17 @@ export function PanneauSites({
   const [copie, setCopie] = useState<"renouveles" | "projet" | null>(null);
   const [actionEnCours, setActionEnCours] = useState<string | null>(null);
   const [siteFiche, setSiteFiche] = useState<Site | null>(null);
+  const [sectionFicheDemandee, setSectionFicheDemandee] = useState<SectionFicheSite | null>(null);
   const siteRecherche = siteRechercheId
     ? sites.find((ligne) => ligne.id === siteRechercheId) ?? null
     : null;
   const ficheSiteActive = siteFiche ?? siteRecherche;
   const [edition, setEdition] = useState<{
     site: Site;
-    champ: "nom" | "adresse" | "expiration";
+    champ: "nom" | "adresse" | "expiration" | "depot" | "projet";
     valeur: string;
+    /** Adresse corrigée via la liaison mgs (HTTPS réelle vérifiée), et non via le renommage d'adresse du tableau de bord. */
+    viaLiaison?: boolean;
   } | null>(null);
   const [sauvegardeEdition, setSauvegardeEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
@@ -343,6 +359,7 @@ export function PanneauSites({
 
   const fermerFiche = useCallback(() => {
     setSiteFiche(null);
+    setSectionFicheDemandee(null);
     onSiteRechercheOuvert();
   }, [onSiteRechercheOuvert]);
   function choisirVue(vue: "sites" | "espaces") {
@@ -526,17 +543,47 @@ export function PanneauSites({
     setErreurEdition(null);
     try {
       const enregistre =
-        edition.champ === "nom"
-          ? await onRenommer(edition.site, edition.valeur.trim())
-          : edition.champ === "adresse"
-            ? await onAdresse(edition.site, edition.valeur.trim())
-            : await onExpirationDomaine(edition.site, edition.valeur || null);
+        edition.champ === "depot" || edition.champ === "projet" || (edition.champ === "adresse" && edition.viaLiaison)
+          ? await enregistrerLiaisonEdition()
+          : edition.champ === "nom"
+            ? await onRenommer(edition.site, edition.valeur.trim())
+            : edition.champ === "adresse"
+              ? await onAdresse(edition.site, edition.valeur.trim())
+              : await onExpirationDomaine(edition.site, edition.valeur || null);
       if (enregistre) fermerEdition();
     } catch (cause) {
       setErreurEdition(cause instanceof Error ? cause.message : "La modification n’a pas été enregistrée.");
     } finally {
       setSauvegardeEdition(false);
     }
+  }
+
+  /**
+   * La correction proposee par la ligne : adresse reelle, depot
+   * `proprietaire/depot` ou projet `prj_…`, verifies cote client puis par
+   * mgs (`PATCH /v1/admin/sites/{siteId}`). Le refus de l'API remonte tel
+   * quel dans la boite ; le succes relit la page, comme tout le reste.
+   */
+  async function enregistrerLiaisonEdition(): Promise<boolean> {
+    if (!edition) return false;
+    const corps =
+      edition.champ === "adresse"
+        ? corpsLiaisonAdresse(edition.valeur)
+        : edition.champ === "depot"
+          ? corpsLiaisonDepot(edition.valeur)
+          : corpsLiaisonProjet(edition.valeur);
+    if (!corps) {
+      throw new Error(
+        edition.champ === "adresse"
+          ? "L’adresse publique doit être une URL HTTPS réelle (pas d’adresse en .invalid)."
+          : edition.champ === "depot"
+            ? "Le dépôt doit être au format propriétaire/dépôt."
+            : "L’identifiant du projet Vercel doit commencer par « prj_ ».",
+      );
+    }
+    await patchLiaisonSite(edition.site.id, corps);
+    rafraichirApresLiaison();
+    return true;
   }
 
   async function copierIdentifiants(origine: "renouveles" | "projet", identifiants: IdentifiantsRenouveles) {
@@ -705,6 +752,72 @@ export function PanneauSites({
   const peutProvisionnerSites =
     roleAutorisePermission(role, "sites.provision") && peutGererIdentifiants;
   const peutGererClients = roleAutorisePermission(role, "clients.manage");
+  const peutDeployerVercel = roleAutorisePermission(role, "vercel.deploy");
+
+  /** La ligne relue apres une liaison reussie : le mecanisme de rechargement deja en place. */
+  function rafraichirApresLiaison() {
+    if (onLiaisonMiseAJour) onLiaisonMiseAJour();
+    else onReessayerSites();
+  }
+
+  function ouvrirFiche(site: Site, section?: SectionFicheSite) {
+    setSectionFicheDemandee(section ?? null);
+    setSiteFiche(site);
+  }
+
+  function propositionActionnable(proposition: PropositionSite): boolean {
+    switch (proposition.kind) {
+      case "adresse":
+      case "depot":
+      case "vercel-lier":
+        return peutModifierSites;
+      case "vercel":
+        return peutProvisionnerSites;
+      case "redeployer":
+        return peutDeployerVercel;
+    }
+  }
+
+  function iconeProposition(kind: PropositionSite["kind"]): NomIcone {
+    switch (kind) {
+      case "adresse":
+        return "alerte";
+      case "depot":
+        return "lien";
+      case "vercel-lier":
+        return "lien";
+      case "redeployer":
+        return "restaurer";
+      case "vercel":
+        return "eclair";
+    }
+  }
+
+  /**
+   * Lance la proposition choisie sur une ligne. Les corrections de liaison
+   * ouvrent la boite d'edition existante (memes etats, memes styles) ; le
+   * deploiement et le redeploiement menent a la section operations de la
+   * fiche, ou vivent leurs confirmations et leur code personnel — rien n'est
+   * duplique ici.
+   */
+  function lancerProposition(site: Site, proposition: PropositionSite) {
+    setMenuOuvertId(null);
+    switch (proposition.kind) {
+      case "adresse":
+        setEdition({ site, champ: "adresse", valeur: site.url ?? "", viaLiaison: true });
+        return;
+      case "depot":
+        setEdition({ site, champ: "depot", valeur: "" });
+        return;
+      case "vercel-lier":
+        setEdition({ site, champ: "projet", valeur: "" });
+        return;
+      case "vercel":
+      case "redeployer":
+        ouvrirFiche(site, "development");
+        return;
+    }
+  }
 
   const totalSites = pagination.total || sites.length;
   const sitesSains = sites.filter((site) => !site.archived_at && site.joignable === "joignable").length;
@@ -1038,6 +1151,13 @@ export function PanneauSites({
                         !site.archived_at &&
                         !repo &&
                         !site.deploiement?.vercel_project_id;
+                      const urlReelle = !adressePubliqueInvalide(site.url);
+                      const toutesPropositions = propositionsSite(site);
+                      const primaire =
+                        toutesPropositions.find((proposition) => propositionActionnable(proposition)) ?? null;
+                      const propositionsSecondaires = toutesPropositions.filter(
+                        (proposition) => proposition !== primaire && propositionActionnable(proposition),
+                      );
 
                       return (
                         <tr key={site.id}>
@@ -1098,7 +1218,7 @@ export function PanneauSites({
                                   className={styles.pointLiaison}
                                   aria-hidden="true"
                                 />
-                                GitHub · {repo ? "lié" : "absent"}
+                                GitHub · {libelleLiaison(Boolean(repo), urlReelle)}
                               </span>
                               <span
                                 className={styles.liaisonItem}
@@ -1108,13 +1228,13 @@ export function PanneauSites({
                                     : "Aucun projet Vercel référencé pour ce site"
                                 }>
                                 <span className={styles.pointLiaison} aria-hidden="true" />
-                                Vercel · {site.deploiement?.vercel_project_id ? "lié" : "absent"}
+                                Vercel · {libelleLiaison(Boolean(site.deploiement?.vercel_project_id), urlReelle)}
                               </span>
                             </div>
                           </td>
 
                           <td data-label="URL / Domaine" className={styles.celluleUrl}>
-                            {site.url && urlSite ? (
+                            {site.url && urlSite && urlReelle ? (
                               <div className={styles.urlBloc}>
                                 {site.archived_at ? (
                                   <span className={styles.valeurAbsente}>
@@ -1140,6 +1260,17 @@ export function PanneauSites({
                                   {badgeExpirationDomaine(site.domain_expires_at)}
                                   {/* Sans echeance, la pastille dit deja « Non renseignee » :
                                       la date vide la repetait a cote. */}
+                                  {site.domain_expires_at ? (
+                                    <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
+                                  ) : null}
+                                </div>
+                              </div>
+                            ) : site.url ? (
+                              <div className={styles.urlBloc}>
+                                {/* L'adresse en base, telle quelle — jamais reconstruite ni liee quand elle est fictive. */}
+                                <span className={styles.valeurAbsente}>{site.url} · adresse à corriger</span>
+                                <div className={styles.domaineMeta}>
+                                  {badgeExpirationDomaine(site.domain_expires_at)}
                                   {site.domain_expires_at ? (
                                     <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
                                   ) : null}
@@ -1184,7 +1315,18 @@ export function PanneauSites({
                                   Réactiver
                                 </button>
                               )}
-                              {urlSite && !site.archived_at && (
+                              {primaire && (
+                                <button
+                                  className={styles.boutonProposition}
+                                  type="button"
+                                  title={`Action proposée pour ${site.name} : ${primaire.libelle}`}
+                                  aria-label={`Action proposée pour ${site.name} : ${primaire.libelle}`}
+                                  onClick={() => lancerProposition(site, primaire)}>
+                                  <Icone nom={iconeProposition(primaire.kind)} taille={14} />
+                                  {primaire.libelle}
+                                </button>
+                              )}
+                              {urlSite && urlReelle && !site.archived_at && (
                                 <a
                                   href={urlSite}
                                   target="_blank"
@@ -1198,7 +1340,7 @@ export function PanneauSites({
                               <button
                                 className={styles.boutonFiche}
                                 type="button"
-                                onClick={() => setSiteFiche(site)}>
+                                onClick={() => ouvrirFiche(site)}>
                                 <Icone nom="fichier" taille={14} />
                                 Fiche
                               </button>
@@ -1247,11 +1389,23 @@ export function PanneauSites({
                                   role="menuitem"
                                   onClick={() => {
                                     setMenuOuvertId(null);
-                                    setSiteFiche(site);
+                                    ouvrirFiche(site);
                                   }}>
                                   <Icone nom="fichier" taille={14} />
                                   Ouvrir la fiche du site
                                 </button>
+
+                                {propositionsSecondaires.map((proposition) => (
+                                  <button
+                                    key={proposition.kind}
+                                    className={styles.menuItem}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => lancerProposition(site, proposition)}>
+                                    <Icone nom={iconeProposition(proposition.kind)} taille={14} />
+                                    {proposition.libelle}
+                                  </button>
+                                ))}
 
                                 {peutModifierSites && !site.archived_at && (
                                   <>
@@ -1553,6 +1707,8 @@ export function PanneauSites({
         <FicheSite
           key={ficheSiteActive?.id ?? "aucune-fiche"}
           site={ficheSiteActive}
+          sectionInitiale={sectionFicheDemandee}
+          onLiaisonMiseAJour={rafraichirApresLiaison}
           onClose={fermerFiche}
           onNavigate={onNavigate}
           role={role}
@@ -1578,8 +1734,10 @@ export function PanneauSites({
                 <span className={styles.dialogueIcone}>
                   {edition.champ === "nom" ? (
                     <Icone nom="stylo" taille={17} />
-                  ) : edition.champ === "adresse" ? (
+                  ) : edition.champ === "adresse" || edition.champ === "depot" ? (
                     <Icone nom="lien" taille={17} />
+                  ) : edition.champ === "projet" ? (
+                    <Icone nom="eclair" taille={17} />
                   ) : (
                     <Icone nom="calendrier" taille={17} />
                   )}
@@ -1588,9 +1746,15 @@ export function PanneauSites({
                   <h3 id="edition-site-titre" className={styles.dialogueTitre}>
                     {edition.champ === "nom"
                       ? "Renommer le site"
-                      : edition.champ === "adresse"
-                        ? "Modifier l’adresse publique"
-                        : "Suivre l’expiration du domaine"}
+                      : edition.champ === "depot"
+                        ? "Lier un dépôt GitHub"
+                        : edition.champ === "projet"
+                          ? "Lier un projet Vercel existant"
+                          : edition.champ === "adresse"
+                            ? edition.viaLiaison
+                              ? "Corriger l’adresse publique"
+                              : "Modifier l’adresse publique"
+                            : "Suivre l’expiration du domaine"}
                   </h3>
                   <p className={styles.dialogueSousTitre}>
                     {edition.site.name} · {edition.site.tenant?.name ?? "Client"}
@@ -1602,16 +1766,41 @@ export function PanneauSites({
                 <label className={styles.champLabel} htmlFor="edition-site-valeur">
                   {edition.champ === "nom"
                     ? "Nom affiché"
-                    : edition.champ === "adresse"
-                      ? "Adresse publique"
-                      : "Date d’expiration"}
+                    : edition.champ === "depot"
+                      ? "Dépôt GitHub"
+                      : edition.champ === "projet"
+                        ? "Identifiant du projet Vercel"
+                        : edition.champ === "adresse"
+                          ? "Adresse publique"
+                          : "Date d’expiration"}
                 </label>
                 <input
                   autoFocus
                   id="edition-site-valeur"
                   className={styles.champInput}
-                  type={edition.champ === "nom" ? "text" : edition.champ === "adresse" ? "url" : "date"}
-                  required={edition.champ === "nom"}
+                  type={
+                    edition.champ === "nom" || edition.champ === "depot" || edition.champ === "projet"
+                      ? "text"
+                      : edition.champ === "adresse"
+                        ? "url"
+                        : "date"
+                  }
+                  required={
+                    edition.champ === "nom" ||
+                    edition.champ === "depot" ||
+                    edition.champ === "projet" ||
+                    (edition.champ === "adresse" && edition.viaLiaison === true)
+                  }
+                  placeholder={
+                    edition.champ === "depot"
+                      ? "proprietaire/depot"
+                      : edition.champ === "projet"
+                        ? "prj_…"
+                        : edition.champ === "adresse" && edition.viaLiaison
+                          ? "https://www.client.com"
+                          : undefined
+                  }
+                  spellCheck={false}
                   value={edition.valeur}
                   onChange={(evenement) => {
                     setEdition({ ...edition, valeur: evenement.target.value });
@@ -1619,6 +1808,17 @@ export function PanneauSites({
                   }}
                   disabled={sauvegardeEdition}
                 />
+                {(edition.champ === "depot" ||
+                  edition.champ === "projet" ||
+                  (edition.champ === "adresse" && edition.viaLiaison)) && (
+                  <span className={styles.dateMeta}>
+                    {edition.champ === "adresse"
+                      ? "URL HTTPS réelle, sans .invalid — vérifiée par la plateforme à l’enregistrement."
+                      : edition.champ === "depot"
+                        ? "Format propriétaire/dépôt — vérifié sur GitHub à l’enregistrement."
+                        : "Identifiant prj_… d’un projet existant — vérifié auprès de Vercel à l’enregistrement."}
+                  </span>
+                )}
                 {erreurEdition && <p className={styles.erreurEdition}>{erreurEdition}</p>}
               </div>
 

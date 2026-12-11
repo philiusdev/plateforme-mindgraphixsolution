@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 
 import { Badge, Drawer, EtatVide, Squelette, Spinner } from "@/components/ui";
@@ -24,6 +24,13 @@ import { OperationsSite, type PremierDeploiement } from "./operations-site";
 import { PanneauSitePaiements } from "./panneau-site-paiements";
 import { PanneauResumeExecutif } from "./panneau-resume-executif";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
+import {
+  adressePubliqueInvalide,
+  corpsLiaisonAdresse,
+  corpsLiaisonDepot,
+  corpsLiaisonProjet,
+  patchLiaisonSite,
+} from "./liaison-site";
 import type { Site, Tab } from "./contrat";
 import {
   lireOptionsSuppressionSite,
@@ -51,6 +58,8 @@ const EditeurCode = dynamic(
 );
 
 type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "synthese" | "technical" | "development";
+/** La section dans laquelle la liste demande l'ouverture de la fiche (operations, liaison…). */
+export type SectionFicheSite = Section;
 type DonneesFiche = {
   site: {
     id: string;
@@ -132,6 +141,8 @@ function StatutTicket({ value }: { value: string }) {
 
 export function FicheSite({
   site,
+  sectionInitiale,
+  onLiaisonMiseAJour,
   onClose,
   onNavigate,
   role,
@@ -142,6 +153,8 @@ export function FicheSite({
   onSupprimerEspace,
 }: {
   site: Site | null;
+  sectionInitiale?: SectionFicheSite | null;
+  onLiaisonMiseAJour?: () => void;
   onClose: () => void;
   onNavigate: (tab: Tab) => void;
   role: NiveauAdministration;
@@ -151,7 +164,15 @@ export function FicheSite({
   onSupprimerSite: (site: Site, confirmation: string, options?: OptionsSuppressionSite) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
 }) {
-  const [section, setSection] = useState<Section>("overview");
+  const [section, setSection] = useState<Section>(sectionInitiale ?? "overview");
+  const [sectionDemandeeAppliquee, setSectionDemandeeAppliquee] = useState<SectionFicheSite | null>(null);
+
+  // La liste demande parfois la fiche directement sur les operations
+  // (deployer, redeployer) : la section suit la demande, sans remonter la fiche.
+  if (sectionInitiale && sectionInitiale !== sectionDemandeeAppliquee) {
+    setSectionDemandeeAppliquee(sectionInitiale);
+    setSection(sectionInitiale);
+  }
   const [donnees, setDonnees] = useState<DonneesFiche | null>(null);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -171,6 +192,12 @@ export function FicheSite({
    * des operations est alors demonter pendant la lecture de l'overview).
    */
   const [premierDeploiement, setPremierDeploiement] = useState<PremierDeploiement | null>(null);
+  const [adresseLiaison, setAdresseLiaison] = useState("");
+  const [depotLiaison, setDepotLiaison] = useState("");
+  const [projetLiaison, setProjetLiaison] = useState("");
+  const [sauvegardeLiaison, setSauvegardeLiaison] = useState(false);
+  const [erreurLiaison, setErreurLiaison] = useState<string | null>(null);
+  const [infoLiaison, setInfoLiaison] = useState<string | null>(null);
 
   useEffect(() => {
     if (!site) return;
@@ -246,6 +273,94 @@ export function FicheSite({
   }, [site, section, donnees?.permissions.development, tentativeIntegrations]);
 
   const detail = donnees?.site;
+
+  // Les champs de liaison se pre-remplissent depuis le detail charge, et se
+  // resynchronisent uniquement quand ce detail change (chargement, recharge
+  // apres un enregistrement reussi) — jamais pendant la frappe.
+  const urlDetail = detail?.url ?? "";
+  const depotDetail = detail?.development?.github_repository ?? "";
+  const projetDetail = detail?.development?.vercel_project_id ?? "";
+  const [liaisonSynchronisee, setLiaisonSynchronisee] = useState({ url: "", depot: "", projet: "" });
+  if (
+    liaisonSynchronisee.url !== urlDetail ||
+    liaisonSynchronisee.depot !== depotDetail ||
+    liaisonSynchronisee.projet !== projetDetail
+  ) {
+    setLiaisonSynchronisee({ url: urlDetail, depot: depotDetail, projet: projetDetail });
+    setAdresseLiaison(urlDetail);
+    setDepotLiaison(depotDetail);
+    setProjetLiaison(projetDetail);
+  }
+
+  /**
+   * Enregistre la liaison modifiee : seuls les champs changes partent vers
+   * `PATCH /v1/admin/sites/{siteId}` de mgs, qui les verifie aupres des
+   * fournisseurs. Un champ efface n'est jamais un succes silencieux.
+   */
+  async function enregistrerLiaison(evenement: FormEvent<HTMLFormElement>) {
+    evenement.preventDefault();
+    if (!site || !detail || sauvegardeLiaison) return;
+    setErreurLiaison(null);
+    setInfoLiaison(null);
+    const corps: Record<string, string> = {};
+
+    if (adresseLiaison.trim() !== urlDetail.trim()) {
+      const construit = corpsLiaisonAdresse(adresseLiaison);
+      if (!construit) {
+        setErreurLiaison(
+          adresseLiaison.trim()
+            ? "L’adresse publique doit être une URL HTTPS réelle (pas d’adresse en .invalid)."
+            : "L’adresse publique ne peut pas être effacée ici : indiquez la nouvelle adresse HTTPS réelle.",
+        );
+        return;
+      }
+      Object.assign(corps, construit);
+    }
+    if (depotLiaison.trim() !== depotDetail.trim()) {
+      const construit = corpsLiaisonDepot(depotLiaison);
+      if (!construit) {
+        setErreurLiaison(
+          depotLiaison.trim()
+            ? "Le dépôt doit être au format propriétaire/dépôt."
+            : "Le dépôt ne peut pas être effacé ici : indiquez le nouveau dépôt ou laissez la valeur en place.",
+        );
+        return;
+      }
+      Object.assign(corps, construit);
+    }
+    if (projetLiaison.trim() !== projetDetail.trim()) {
+      const construit = corpsLiaisonProjet(projetLiaison);
+      if (!construit) {
+        setErreurLiaison(
+          projetLiaison.trim()
+            ? "L’identifiant du projet Vercel doit commencer par « prj_ »."
+            : "Le projet Vercel ne peut pas être effacé ici : indiquez le nouvel identifiant ou laissez la valeur en place.",
+        );
+        return;
+      }
+      Object.assign(corps, construit);
+    }
+    if (Object.keys(corps).length === 0) {
+      setErreurLiaison("Aucune modification à enregistrer.");
+      return;
+    }
+
+    setSauvegardeLiaison(true);
+    try {
+      const reponse = await patchLiaisonSite(site.id, corps);
+      setInfoLiaison(
+        reponse.url_publique
+          ? `Liaison de « ${site.name} » enregistrée. Adresse publique : ${reponse.url_publique}`
+          : `Liaison de « ${site.name} » enregistrée.`,
+      );
+      setTentative((valeur) => valeur + 1);
+      onLiaisonMiseAJour?.();
+    } catch (cause) {
+      setErreurLiaison(cause instanceof Error ? cause.message : "La liaison n’a pas été enregistrée.");
+    } finally {
+      setSauvegardeLiaison(false);
+    }
+  }
   /** Les operations n'ont de sens que si la plateforme connait le projet Vercel du site. */
   const vercelProjectIdPourOperations = detail?.development?.vercel_project_id ?? null;
   const [actionDeploymentId, setActionDeploymentId] = useState<string | null>(null);
@@ -354,7 +469,9 @@ export function FicheSite({
   const permissions = donnees?.permissions;
   const integrationsDuSite =
     donneesIntegrations && donneesIntegrations.siteId === site?.id ? donneesIntegrations.valeur : null;
-  const urlSite = urlHttpExterne(detail?.url);
+  // Une adresse fictive (.invalid, illisible) reste affichee telle quelle,
+  // mais n'est jamais rendue comme un lien : seul un lien reel est cliquable.
+  const urlSite = adressePubliqueInvalide(detail?.url) ? null : urlHttpExterne(detail?.url);
   const statutSite = detail?.archived_at
     ? detail.public_access_disabled
       ? detail.public_access_verified
@@ -799,14 +916,80 @@ export function FicheSite({
 
               {detail.development ? (
                 <dl>
-                  <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non configuré"}</dd></div>
-                  <div><dt>Projet Vercel</dt><dd>{detail.development.vercel_project_id ? "Configuré" : "Non configuré"}</dd></div>
+                  <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non lié"}</dd></div>
+                  <div><dt>Projet Vercel</dt><dd>{detail.development.vercel_project_id ?? "Non lié"}</dd></div>
                   <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ? LIBELLE_ETAT_DEPLOIEMENT[detail.development.deployment_status] ?? detail.development.deployment_status : "Aucun état reçu"}</dd></div>
                   <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
                 </dl>
               ) : (
                 <p className="notice warning">Les informations d’intégration sont indisponibles.</p>
               )}
+
+              <section className={styles.panneauActions} aria-labelledby="fiche-liaison">
+                <h4 id="fiche-liaison">Liaison du site</h4>
+                <p>
+                  Corrigez l’adresse publique ou rattachez un dépôt GitHub et un projet Vercel déjà existants.
+                  Chaque référence est vérifiée par la plateforme à l’enregistrement ; seuls les champs modifiés sont envoyés.
+                </p>
+                <form className={styles.liaisonFormulaire} onSubmit={(evenement) => void enregistrerLiaison(evenement)}>
+                  <fieldset className={styles.liaisonChamps} disabled={permissions?.sites_manage !== true}>
+                    <label className={styles.liaisonChamp} htmlFor="liaison-adresse">
+                      <span>Adresse publique</span>
+                      <input
+                        id="liaison-adresse"
+                        type="url"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="https://www.client.com"
+                        value={adresseLiaison}
+                        onChange={(evenement) => setAdresseLiaison(evenement.target.value)}
+                      />
+                    </label>
+                    <label className={styles.liaisonChamp} htmlFor="liaison-depot">
+                      <span>Dépôt GitHub</span>
+                      <input
+                        id="liaison-depot"
+                        type="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="proprietaire/depot"
+                        value={depotLiaison}
+                        onChange={(evenement) => setDepotLiaison(evenement.target.value)}
+                      />
+                    </label>
+                    <label className={styles.liaisonChamp} htmlFor="liaison-projet">
+                      <span>Projet Vercel (identifiant)</span>
+                      <input
+                        id="liaison-projet"
+                        type="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="prj_…"
+                        value={projetLiaison}
+                        onChange={(evenement) => setProjetLiaison(evenement.target.value)}
+                      />
+                    </label>
+                  </fieldset>
+                  {erreurLiaison ? <p className="notice error" role="alert">{erreurLiaison}</p> : null}
+                  {infoLiaison ? <p className="notice success" role="status">{infoLiaison}</p> : null}
+                  <div className={styles.actionsSite}>
+                    <button
+                      className={styles.action}
+                      type="submit"
+                      disabled={permissions?.sites_manage !== true || sauvegardeLiaison}
+                      title={
+                        permissions?.sites_manage === true
+                          ? undefined
+                          : "Réservé aux rôles autorisés à gérer les sites (sites.manage)."
+                      }>
+                      {sauvegardeLiaison ? "Enregistrement…" : "Enregistrer la liaison"}
+                    </button>
+                  </div>
+                  {permissions?.sites_manage !== true ? (
+                    <p className="muted">Lecture seule : la liaison du site exige le droit de gestion des sites.</p>
+                  ) : null}
+                </form>
+              </section>
 
               {chargementIntegrations && !integrationsDuSite ? <Squelette lignes={3} /> : null}
               {erreurIntegrations ? (

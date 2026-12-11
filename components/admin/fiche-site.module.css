@@ -466,3 +466,42 @@
   gap: var(--ui-space-2);
   margin-top: var(--ui-space-1);
 }
+
+/* ---------- Liaison du site (adresse, depot, projet) ---------- */
+
+.liaisonFormulaire {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+.liaisonChamps {
+  display: grid;
+  gap: var(--espace-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.liaisonChamp {
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.liaisonChamp span {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 650;
+}
+
+.liaisonChamp input {
+  min-height: var(--cible-tactile);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--ui-radius);
+  background: var(--carte);
+  color: var(--ink);
+}
+
+.liaisonChamp input:disabled {
+  opacity: 0.6;
+}
