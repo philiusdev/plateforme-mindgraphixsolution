@@ -954,7 +954,7 @@ export function FicheSite({
         {!chargement && !erreur && detail && site && section === "synthese" && (
           <section className={styles.panneau} aria-labelledby="fiche-synthese">
             <h3 id="fiche-synthese">Synthèse du client</h3>
-            <PanneauResumeExecutif boutique={detail.tenant?.slug} />
+            <PanneauResumeExecutif tenantSlug={detail.tenant?.slug} />
           </section>
         )}
 
