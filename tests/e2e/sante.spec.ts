@@ -9,13 +9,13 @@ import { expect, test } from "@playwright/test";
  *
  * Ce qui est PROUVE ici, en local comme en CI (run vierge, sans .env.local) :
  *   - la route repond en moins de 15 s (budget `maxDuration = 15`) ;
- *   - sans configuration Supabase, elle repond 503 `hs` au lieu d'affirmer
- *     un etat sain qu'elle n'a pas verifie. C'est le contrat mesure en local.
+ *   - sans mgs joignable, elle repond 503 `hs` au lieu d'affirmer un etat
+ *     sain qu'elle n'a pas verifie. C'est le contrat mesure en local.
  *   - avec la configuration CI (placeholders non secrets), elle repond aussi
- *     503 : la base n'est pas jointe, et la sonde le dit.
+ *     503 : mgs n'est pas joint, et la sonde le dit.
  *
- * Ce qui N'EST PAS prouve : un 200 « ok ». Il exige une base joignable et a
- * jour des migrations ; la CI ne la fournit pas. La charge sur la sonde en
+ * Ce qui N'EST PAS prouve : un 200 « ok ». Il exige mgs joignable (base
+ * comprise) ; la CI ne le fournit pas. La charge sur la sonde en
  * production est hors perimetre ici (voir docs/e2e-smoke.md, section charge) :
  * sonder /api/health a forte frequence provoquerait des sondes HTTP reelles
  * vers les boutiques clientes.
@@ -28,7 +28,7 @@ test.describe("/api/health", () => {
     const dureeMs = Date.now() - debut;
 
     expect(dureeMs).toBeLessThan(15_000);
-    // 503 sans Supabase (mesure locale) ; 503 ou 200 selon la configuration
+    // 503 sans mgs joignable (mesure locale) ; 503 ou 200 selon la configuration
     // du serveur vise. Jamais autre chose : un code quelconque trahirait une
     // exception non geree plutot qu'un constat de panne.
     expect([200, 503]).toContain(reponse.status());

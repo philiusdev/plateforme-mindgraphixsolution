@@ -20,12 +20,21 @@ test("une lenteur isolée ne suffit pas à déclarer un site injoignable", () =>
 });
 
 test("les sites archives sont exclus des sondes et du comptage de santé", () => {
-  assert.match(
-    routeHealth,
-    /from\("sites"\)\.select\("id,url,probed_at,reachable,last_seen_at"\)\.is\("archived_at", null\)\.limit\(200\)/,
-  );
-  assert.match(
-    routeHealth,
-    /from\("sites"\)\.select\("id", \{ count: "exact", head: true \}\)\.is\("archived_at", null\)/,
-  );
+  // La liste vient de mgs (`sites_archive=actifs`), et la sonde re-filtre
+  // `archived_at` cote console avant de sonder : un site archive ne doit
+  // ni etre sonde en HTTP ni degrader la sante.
+  assert.match(routeHealth, /sites_archive=actifs/);
+  assert.match(routeHealth, /chaineOuNull\(ligne\.archived_at\)/);
+});
+
+test("la sonde de sante lit mgs et sonde en HTTP direct, sans ecrire en base", () => {
+  assert.match(routeHealth, /sonderMgs\(\)/);
+  assert.match(routeHealth, /lireMgsJson<unknown>\("\/v1\/admin"/);
+  assert.match(routeHealth, /sections=sites/);
+  assert.match(routeHealth, /await sonderSites\(/);
+  assert.match(routeHealth, /tests_perimes: null/);
+  assert.doesNotMatch(routeHealth, /@supabase|getAdminClient|enregistrerProbes|DERNIERE_MIGRATION_ATTENDUE/);
+  assert.doesNotMatch(disponibilite, /@supabase|getAdminClient|supabase-admin/);
+  assert.match(disponibilite, /cacheProbes = new Map/);
+  assert.match(disponibilite, /export async function sonderSites/);
 });

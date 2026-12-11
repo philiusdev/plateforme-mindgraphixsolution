@@ -1,11 +1,24 @@
-// Vérification de santé globale de la plateforme.
-//
-// Agrège les métriques, les alertes et l'état des composants pour produire
-// un statut de santé lisible par le dashboard admin et les tâches de supervision.
+/**
+ * Verification de sante globale de la plateforme, lue depuis mgs-vps.
+ *
+ * L'ancienne version lisait Supabase (table `sites`, RPC
+ * `api_requete_admise`, file `jobs`) et declarait les prestataires de
+ * notification absents d'apres les variables d'environnement de la
+ * console. Depuis la bascule, la console ne connait ni la base ni les
+ * prestataires : ils vivent chez mgs-vps. Cette verification sonde donc
+ * `GET /health` de mgs (`lib/mgs-api/sante.ts`) et distingue, comme la
+ * sonde `/api/health`, « mgs ne repond pas » de « mgs repond mais sa base
+ * ne repond pas ».
+ *
+ * Seuls les composants reellement mesures sont listes. Un composant sans
+ * source chez mgs (metriques Prometheus, alertes par site, file de jobs)
+ * n'est pas invente ici : ses routes repondent 501 explicitement
+ * (`lib/mgs-api/endpoint-absent.ts`).
+ */
 
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { sonderMgs } from "@/lib/mgs-api/sante";
 
-/** Statut de santé d'un composant. */
+/** Statut de sante d'un composant. */
 export type SanteComposant = {
   nom: string;
   statut: "ok" | "degrade" | "panne";
@@ -13,7 +26,7 @@ export type SanteComposant = {
   dernierCheck?: string;
 };
 
-/** Résultat global de santé. */
+/** Resultat global de sante. */
 export type SanteGlobale = {
   statut: "ok" | "degrade" | "panne";
   timestamp: string;
@@ -26,81 +39,41 @@ export type SanteGlobale = {
 };
 
 /**
- * Vérifie la santé de tous les composants critiques de la plateforme.
+ * Verifie la sante des composants mesures par mgs-vps : l'API elle-meme
+ * et sa base. Les deux faits sont separes, pour qu'un appelant puisse
+ * distinguer une API tombee d'une base tombee sous une API vivante.
  */
-export async function verifierSanteGlobale(
-  supabase: SupabaseClient,
-): Promise<SanteGlobale> {
+export async function verifierSanteGlobale(): Promise<SanteGlobale> {
   const maintenant = new Date().toISOString();
   const composants: SanteComposant[] = [];
 
-  // 1. Base de données (test simple de lecture).
-  let dbStatut: "ok" | "degrade" | "panne" = "ok";
-  let dbMessage: string | undefined;
-  try {
-    const { error } = await supabase.from("sites").select("id").limit(1);
-    if (error) {
-      dbStatut = "panne";
-      dbMessage = error.message;
-    }
-  } catch {
-    dbStatut = "panne";
-    dbMessage = "Connexion base impossible.";
-  }
-  composants.push({ nom: "base_de_donnees", statut: dbStatut, message: dbMessage, dernierCheck: maintenant });
+  const sonde = await sonderMgs();
 
-  // 2. Authentification site (test de la fonction api_requete_admise).
-  let authStatut: "ok" | "degrade" | "panne" = "ok";
-  let authMessage: string | undefined;
-  try {
-    const { error } = await supabase.rpc("api_requete_admise", {
-      p_site_id: "00000000-0000-0000-0000-000000000000",
-      p_endpoint: "/api/v1/health",
-    });
-    if (error) {
-      authStatut = "degrade";
-      authMessage = error.message;
-    }
-  } catch {
-    authStatut = "degrade";
-    authMessage = "RPC indisponible.";
-  }
-  composants.push({ nom: "authentification_site", statut: authStatut, message: authMessage, dernierCheck: maintenant });
+  composants.push({
+    nom: "api_mgs",
+    statut: sonde.disponible ? "ok" : "panne",
+    message: sonde.disponible
+      ? undefined
+      : sonde.raison === "delai"
+        ? "L'API mgs n'a pas répondu dans le délai imparti."
+        : sonde.raison === "reponse_illisible"
+          ? "La réponse de mgs est illisible."
+          : "L'API mgs ne répond pas.",
+    dernierCheck: maintenant,
+  });
 
-  // 3. File d'attente des jobs.
-  let jobsStatut: "ok" | "degrade" | "panne" = "ok";
-  let jobsMessage: string | undefined;
-  try {
-    const { count, error } = await supabase
-      .from("jobs")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "echec");
-    if (error) {
-      jobsStatut = "degrade";
-      jobsMessage = error.message;
-    } else if ((count ?? 0) > 10) {
-      jobsStatut = "degrade";
-      jobsMessage = `${count} jobs en échec en attente de traitement.`;
-    }
-  } catch {
-    jobsStatut = "panne";
-    jobsMessage = "Table jobs inaccessible.";
-  }
-  composants.push({ nom: "file_attente_jobs", statut: jobsStatut, message: jobsMessage, dernierCheck: maintenant });
+  composants.push({
+    nom: "base_mgs",
+    statut: sonde.base === "up" ? "ok" : sonde.base === "down" ? "panne" : "degrade",
+    message:
+      sonde.base === "up"
+        ? undefined
+        : sonde.base === "down"
+          ? "La base de mgs ne répond pas."
+          : "État de la base non communiqué par mgs.",
+    dernierCheck: maintenant,
+  });
 
-  // 4. Notifications (email/SMS).
-  let notifStatut: "ok" | "degrade" | "panne" = "ok";
-  let notifMessage: string | undefined;
-  const resendConfig = Boolean(process.env.RESEND_API_KEY);
-  const waveConfig = Boolean(process.env.WAVE_API_KEY);
-  const orangeConfig = Boolean(process.env.ORANGE_MONEY_API_KEY);
-  if (!resendConfig && !waveConfig && !orangeConfig) {
-    notifStatut = "degrade";
-    notifMessage = "Aucun prestataire de notification configuré.";
-  }
-  composants.push({ nom: "notifications", statut: notifStatut, message: notifMessage, dernierCheck: maintenant });
-
-  // Calcul du statut global.
   const enPanne = composants.filter((c) => c.statut === "panne").length;
   const enDegrade = composants.filter((c) => c.statut === "degrade").length;
   let statutGlobal: "ok" | "degrade" | "panne" = "ok";

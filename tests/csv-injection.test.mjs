@@ -2,29 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { exporterRapportCSV } from "../lib/analytics/reports.ts";
 import { exporter } from "../lib/search/query.ts";
 import { serialiserCsv, serialiserLigneCsv } from "../lib/admin-csv.ts";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-const RAPPORT_MALADE = {
-  periode: { debut: "2026-10-01", fin: "2026-10-31" },
-  demandes: { total: 3, parStatut: { "=1+1": 2, "@SUM(1;1)": 1 } },
-  devis: { envoyes: 0, acceptes: 0, refuses: 0, tauxConversion: 0 },
-  paiements: { totalMontant: 0, devise: "XOF", count: 0 },
-  abonnements: { actifs: 0, expires: 0 },
-};
-
-test("le rapport d'activite CSV neutralise une cle de statut forgee", () => {
-  const csv = exporterRapportCSV(RAPPORT_MALADE);
-  // Aucune cellule ne s'ouvre sur un caractere de formule, avec ou sans
-  // guillemet : soit le contenu est litteral, soit il porte le prefixe '.
-  const celluleOuvreSurFormule = /(?:^|[;\r\n])"?[=+\-@]/;
-  assert.equal(celluleOuvreSurFormule.test(csv), false, csv);
-  assert.ok(csv.includes("'=1+1") || csv.includes("Demandes - =1+1"));
-  assert.ok(csv.includes("Demandes - @SUM(1;1)"));
-});
+// L'ancien rapport d'activite CSV (`lib/analytics/reports`) a disparu avec
+// la bascule mgs : sa neutralisation passait par le meme
+// `serialiserLigneCsv` teste ci-dessous, qui reste le seul neutraliseur.
 
 test("l'export CSV de la recherche neutralise les cellules", () => {
   const csv = exporter(
@@ -43,11 +28,15 @@ test("l'export CSV de la recherche neutralise les cellules", () => {
 
 test("les routes d'export n'interpolent pas les valeurs brutes dans le CSV", async () => {
   const analytics = await lire("../app/api/v1/analytics/export/route.ts");
-  assert.match(analytics, /serialiserLigneCsv/);
-  assert.doesNotMatch(analytics, /`\$\{row\./);
+  // Sans endpoint mgs, l'export repond 501 explicite : il ne construit
+  // plus aucun CSV, donc n'interpole aucune valeur brute.
+  assert.match(analytics, /corpsEndpointAbsent/);
+  assert.match(analytics, /STATUT_ENDPOINT_ABSENT/);
+  assert.doesNotMatch(analytics, /serialiserLigneCsv|`\$\{row\.|evenements_analytics.*from|from\("evenements_analytics"\)/);
 
   const rapport = await lire("../app/api/v1/analytics/route.ts");
-  assert.match(rapport, /exporterRapportCSV/);
+  assert.match(rapport, /corpsEndpointAbsent/);
+  assert.doesNotMatch(rapport, /exporterRapportCSV|genererRapportActivite/);
 
   const admin = await lire("../app/api/admin/membres/export/route.ts");
   // Le CSV des membres est construit et neutralise par `mgs-vps` ; la console

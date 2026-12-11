@@ -1,19 +1,25 @@
 /**
  * Verifie que la sonde de sante et le dossier `supabase/migrations/` disent la
- * meme chose.
+ * meme chose — quand la sonde lit encore Supabase.
  *
- * La sonde compare la version de la base a `DERNIERE_MIGRATION_ATTENDUE`, une
- * constante recopiee dans `app/api/health/route.ts`. Cette recopie peut mentir
- * de deux facons, et aucune des deux ne se voit depuis le navigateur :
+ * Historiquement, la sonde comparait la version de la base a
+ * `DERNIERE_MIGRATION_ATTENDUE`, une constante recopiee dans
+ * `app/api/health/route.ts`. Cette recopie pouvait mentir de deux facons,
+ * et aucune des deux ne se voyait depuis le navigateur :
  *
  *   - la constante est anterieure a la derniere migration livree : le
  *     deploiement passe pour complet alors qu'il s'est arrete en chemin ;
  *   - la constante ne correspond a aucun fichier : tout le monde est declare
  *     sain sur une base qui ne l'est pas.
  *
- * Ce script lit les deux, sans se connecter a la base : il repond a « les
- * fichiers et la sonde sont-ils coherents ? », pas a « la base est-elle a jour
- * ? ». C'est la sonde qui repond a la seconde question, sur le serveur.
+ * Depuis la bascule vers mgs-vps, la sonde `/api/health` ne lit plus la
+ * base Supabase du tout : elle sonde `GET /health` de mgs, dont le champ
+ * `base` dit si la base de mgs repond. Le schema de verite n'est plus ce
+ * dossier de migrations, mais celui de mgs-vps. Ce script continue donc
+ * d'inventorier les fichiers livres (doublons, trous), mais il n'exige
+ * plus la constante dans la sonde : son absence est l'etat attendu, pas
+ * une erreur. Si la constante reapparait un jour dans la sonde, elle est
+ * a nouveau controlee ci-dessous.
  *
  * Les trous dans la numerotation sont signales sans faire echouer le script :
  * une numerotation discontinue est frequente — une migration annulee avant
@@ -103,14 +109,26 @@ if (doublons.length > 0) {
   process.exit(1);
 }
 
+const derniereMigrationLivree = versions[versions.length - 1].version;
 const source = readFileSync(fichierSonde, "utf8");
 const mesure = source.match(ATTENDUE);
 
 if (!mesure) {
-  console.error(
-    "DERNIERE_MIGRATION_ATTENDUE est introuvable dans app/api/health/route.ts : la sonde ne peut plus dire si la base est a jour.",
+  // Etat attendu depuis la bascule vers mgs-vps : la sonde ne compare
+  // plus aucune migration Supabase. On inventorie quand meme les
+  // fichiers livres, puis on sort sans erreur.
+  console.log(`${versions.length} migrations, de ${versions[0].version} a ${derniereMigrationLivree}.`);
+  console.log(
+    "La sonde /api/health ne lit plus Supabase (sonde mgs-vps) : aucune DERNIERE_MIGRATION_ATTENDUE a comparer.",
   );
-  process.exit(1);
+  const trousInitiaux = trouverTrous(versions);
+  const inexInitiaux = trousInitiaux.filter((trou) => !NUMEROTS_RESERVES[trou]);
+  if (inexInitiaux.length > 0) {
+    console.log("");
+    console.log("Numerotation discontinue — a confirmer, pas a corriger automatiquement :");
+    for (const trou of inexInitiaux) console.log(`  ${trou} : aucun fichier, aucune migration livree sous ce numero.`);
+  }
+  process.exit(0);
 }
 
 const attendue = mesure[1];
