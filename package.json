@@ -48,7 +48,7 @@
     "typescript": "^5"
   },
   "overrides": {
-    "minimatch": "^11.0.7"
+    "minimatch": "^11.0.10"
   },
   "engines": {
     "node": ">=22.13.0"
