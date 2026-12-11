@@ -21,6 +21,8 @@ import { LIBELLES } from "../admin-billing";
 import { ETIQUETTE_PRIORITE_TICKET } from "./panneau-demandes";
 import { libelleCible } from "./integrations";
 import { OperationsSite, type PremierDeploiement } from "./operations-site";
+import { PanneauSiteAnalytics } from "./panneau-site-analytics";
+import { PanneauSiteBoutique } from "./panneau-site-boutique";
 import { PanneauSitePaiements } from "./panneau-site-paiements";
 import { PanneauResumeExecutif } from "./panneau-resume-executif";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
@@ -62,7 +64,7 @@ const EditeurCode = dynamic(
   { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
 );
 
-type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "synthese" | "technical" | "development";
+type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "synthese" | "boutique" | "technical" | "development";
 /** La section dans laquelle la liste demande l'ouverture de la fiche (operations, liaison…). */
 export type SectionFicheSite = Section;
 type DonneesFiche = {
@@ -116,6 +118,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "tickets", label: "Tickets" },
   { id: "paiements", label: "Paiements" },
   { id: "synthese", label: "Synthèse" },
+  { id: "boutique", label: "Boutique" },
   { id: "technical", label: "Connexion technique" },
   { id: "development", label: "Développement" },
 ];
@@ -634,7 +637,7 @@ export function FicheSite({
       onClose={onClose}>
       <div className={styles.contenu}>
         <nav className={styles.navigation} aria-label="Sections de la fiche du site">
-          {SECTIONS.map((item) => (
+          {SECTIONS.filter((item) => item.id !== "boutique" || detail?.site_type === "boutique").map((item) => (
             <button
               key={item.id}
               type="button"
@@ -881,6 +884,7 @@ export function FicheSite({
               <div><dt>Dernière activité du site</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
             <p className="muted">L’historique des sondes n’est pas conservé dans la fiche actuelle.</p>
+            {site && <PanneauSiteAnalytics siteId={site.id} />}
           </section>
         )}
 
@@ -952,6 +956,21 @@ export function FicheSite({
             <h3 id="fiche-synthese">Synthèse du client</h3>
             <PanneauResumeExecutif boutique={detail.tenant?.slug} />
           </section>
+        )}
+
+        {!chargement && !erreur && detail && site && section === "boutique" && (
+          detail.site_type === "boutique" ? (
+            <section className={styles.panneau}>
+              <PanneauSiteBoutique
+                siteId={site.id}
+                slug={detail.tenant?.slug ?? ""}
+                peutGerer={permissions?.sites_manage === true}
+                confirmer={confirmer}
+              />
+            </section>
+          ) : (
+            <p className="notice warning">Ce site n’est pas de type boutique : aucune opération de boutique n’est disponible dans sa fiche.</p>
+          )
         )}
 
         {!chargement && !erreur && detail && section === "technical" && (

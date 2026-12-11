@@ -1,0 +1,147 @@
+.panneau {
+  display: grid;
+  gap: var(--ui-space-3);
+}
+
+.entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+}
+
+.entete h3,
+.entete p {
+  margin: 0;
+}
+
+.action,
+.actionSecondaire {
+  min-height: var(--cible-tactile);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--ui-radius);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.action:disabled,
+.actionSecondaire:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.onglets {
+  display: flex;
+  gap: var(--espace-2);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--carte-border);
+  padding-bottom: var(--espace-2);
+}
+
+.onglets button {
+  min-height: var(--cible-tactile);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.onglets button[data-actif="true"] {
+  border-color: var(--primary);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.liste {
+  display: grid;
+  gap: var(--espace-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.carte {
+  display: grid;
+  gap: var(--espace-2);
+  padding: var(--espace-3);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+}
+
+.carte p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.carteEntete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--espace-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.champs label,
+.motif {
+  display: grid;
+  gap: var(--ui-space-1);
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+}
+
+.champs input,
+.champs select,
+.motif input,
+.ligneAction select {
+  min-height: var(--cible-tactile);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--ui-radius);
+  background: var(--carte);
+  color: var(--ink);
+}
+
+.coche {
+  display: flex !important;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.stock,
+.ligneAction {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.ligneAction label {
+  display: grid;
+  gap: var(--ui-space-1);
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+}
+
+.lignes {
+  margin: 0;
+  padding-left: var(--espace-4);
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}

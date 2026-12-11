@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 
 
 import { ChargementConsole, Spinner } from "@/components/ui";
+import { urlHttpExterne } from "@/lib/http-url";
 import { compter } from "./affichage";
 import styles from "./editeur-code.module.css";
 import {
@@ -33,15 +34,18 @@ import {
  * CE QUE CET ECRAN MONTRE, ET CE QU'IL CACHE
  * ---------------------------------------------------------------------------
  * Le depot d'un site client est prive et vit sur GitHub. Cet ecran en donne une
- * vue de travail : parcourir les fichiers, ouvrir un fichier texte, le modifier
- * et pousser un commit sur une branche de developpement dediee. Il ne remplace
- * pas un environnement local — il n'y a ni terminal, ni execution de code, ni
- * fusion automatique. C'est volontaire : la console ne doit pas pouvoir casser
- * la production d'un client en un clic.
+ * vue de travail adossee au contrat porte par le service d'administration :
+ * arborescence (`code/tree`), lecture d'un fichier (`code/file` en GET) et
+ * enregistrement d'un fichier (`code/file` en PUT). Il ne remplace pas un
+ * environnement local — il n'y a ni terminal, ni execution de code, ni
+ * fusion automatique. C'est volontaire : la console ne doit pas pouvoir
+ * casser la production d'un client en un clic.
  *
- * La branche principale reste lisible mais jamais modifiable ici. La pull
- * request est le seul passage vers la production, et elle est ouverte, pas
- * fusionnee.
+ * Aucune branche n'est modifiable directement ici : l'enregistrement cree
+ * une branche dediee et ouvre une pull request vers la production. La
+ * fusion reste une decision humaine, sur GitHub. Les gestes sans
+ * equivalent dans ce contrat (creation de branche manuelle, commit groupe,
+ * renommage, suppression, fusion) refusent explicitement.
  *
  * Les fichiers sensibles (`.env`, cles, credentials) ne remontent jamais du
  * serveur : la route les refuse avant de repondre. Le bandeau de secret n'est
@@ -49,6 +53,20 @@ import {
  */
 
 type Entree = { name: string; path: string; type: "file" | "dir"; size: number | null };
+type EntreeArbreBackend = { path: string; type: string; size: number | null };
+type ArbreBackend = {
+  ref?: string;
+  depot?: string;
+  tronque?: boolean;
+  entrees?: EntreeArbreBackend[];
+};
+type FichierBackend = { path: string; content: string; size?: number; sha?: string | null };
+type ResultatEcritureCode = {
+  pr_number?: number;
+  pr_url?: string;
+  branche?: string;
+  path?: string;
+};
 type ListeFichiers = { kind: "files"; files: string[]; truncated: boolean };
 type NoeudArbre = {
   name: string;
@@ -303,6 +321,39 @@ function construireArbre(paths: string[], racine: string): NoeudArbre[] {
   return racineArbre.children;
 }
 
+/**
+ * Enfants directs d'un dossier dans l'arborescence plate du service
+ * (`entrees`). Les dossiers intermediaires absents de la liste sont
+ * reconstruits depuis le prefixe des chemins qu'ils contiennent.
+ */
+function entreesDirectes(entrees: EntreeArbreBackend[], chemin: string): Entree[] {
+  const prefixe = chemin ? `${chemin}/` : "";
+  const parChemin = new Map<string, Entree>();
+  for (const entree of entrees) {
+    if (typeof entree.path !== "string" || !entree.path.startsWith(prefixe)) continue;
+    const reste = entree.path.slice(prefixe.length);
+    if (!reste) continue;
+    const [premier, ...suite] = reste.split("/");
+    if (!premier) continue;
+    const cheminEnfant = `${prefixe}${premier}`;
+    if (suite.length > 0) {
+      if (!parChemin.has(cheminEnfant)) {
+        parChemin.set(cheminEnfant, { name: premier, path: cheminEnfant, type: "dir", size: null });
+      }
+    } else {
+      parChemin.set(cheminEnfant, {
+        name: premier,
+        path: cheminEnfant,
+        type: entree.type === "dir" || entree.type === "directory" ? "dir" : "file",
+        size: typeof entree.size === "number" ? entree.size : null,
+      });
+    }
+  }
+  return [...parChemin.values()].sort(
+    (a, b) => Number(b.type === "dir") - Number(a.type === "dir") || a.name.localeCompare(b.name, "fr-FR"),
+  );
+}
+
 function filtrerArbre(noeuds: NoeudArbre[], terme: string): NoeudArbre[] {
   if (!terme) return noeuds;
   const recherche = terme.toLocaleLowerCase("fr-FR");
@@ -371,7 +422,6 @@ export function EditeurCode({
   const [succesChoixDepotGitHub, setSuccesChoixDepotGitHub] = useState<string | null>(null);
   const [branche, setBranche] = useState<string | null>(null);
   const [chemin, setChemin] = useState(RACINE_DEPLOYEE);
-  const [contenu, setContenu] = useState<ContenuDepot | null>(null);
   const [onglets, setOnglets] = useState<OngletFichier[]>([]);
   const [ongletActif, setOngletActif] = useState<string | null>(null);
   const [rechercheFichiers, setRechercheFichiers] = useState("");
@@ -380,6 +430,26 @@ export function EditeurCode({
     () => new Set([RACINE_DEPLOYEE, `${RACINE_DEPLOYEE}/app`]),
   );
   const [listeFichiersCoupee, setListeFichiersCoupee] = useState(false);
+  const [entreesArbre, setEntreesArbre] = useState<EntreeArbreBackend[]>([]);
+  const [arbreCharge, setArbreCharge] = useState(false);
+  const [lienPr, setLienPr] = useState<{ url: string; numero: number | null; branche: string | null } | null>(null);
+
+  // Le dossier courant se derive de l'arborescence chargee : cliquer sur
+  // un dossier de l'explorateur ne relit pas le depot entier.
+  const contenu: ContenuDepot | null = useMemo(
+    () =>
+      !branche || !arbreCharge
+        ? null
+        : {
+            kind: "directory",
+            path: chemin,
+            branch: branche,
+            default_branch: integrations?.github.repository?.default_branch ?? branche,
+            entries: entreesDirectes(entreesArbre, chemin),
+            truncated: listeFichiersCoupee,
+          },
+    [branche, chemin, entreesArbre, arbreCharge, listeFichiersCoupee, integrations?.github.repository?.default_branch],
+  );
   const [chargementFichiers, setChargementFichiers] = useState(false);
   const [paletteOuverte, setPaletteOuverte] = useState(false);
   const [typePalette, setTypePalette] = useState<"fichiers" | "commandes">("fichiers");
@@ -445,6 +515,10 @@ export function EditeurCode({
   useEffect(() => {
     brancheRef.current = branche;
   }, [branche]);
+  const cheminRef = useRef(chemin);
+  useEffect(() => {
+    cheminRef.current = chemin;
+  }, [chemin]);
 
   const preparerAccesEcriture = useCallback(async () => {
     phraseSecuriteRef.current = null;
@@ -755,7 +829,9 @@ export function EditeurCode({
       annulerOuverturesFichier();
       setOnglets([]);
       setOngletActif(null);
-      setContenu(null);
+      setEntreesArbre([]);
+      setArbreCharge(false);
+      setVersion((valeur) => valeur + 1);
       setChemin(RACINE_DEPLOYEE);
       setFichiersDepot([]);
       setDossiersDeveloppes(new Set([RACINE_DEPLOYEE, `${RACINE_DEPLOYEE}/app`]));
@@ -897,22 +973,26 @@ export function EditeurCode({
     return () => controleur.abort();
   }, [site.id]);
 
+  // Arborescence plate du service (`code/tree`) : une seule lecture par
+  // reference nourrit l'explorateur, la recherche rapide et le dossier
+  // courant (derive ci-dessous, sans second appel a chaque clic).
   useEffect(() => {
     if (!branche) return;
     const controleur = new AbortController();
     void (async () => {
       setChargement(true);
+      setChargementFichiers(true);
+      setArbreCharge(false);
       setErreur(null);
       try {
-        const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
-        url.searchParams.set("branch", branche);
-        if (chemin) url.searchParams.set("path", chemin);
+        const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code/tree`, window.location.origin);
+        url.searchParams.set("ref", branche);
         const response = await fetch(url, {
           cache: "no-store",
           credentials: "same-origin",
           signal: controleur.signal,
         });
-        const payload = await lireJson<ContenuDepot | ReponseErreur>(response);
+        const payload = await lireJson<ArbreBackend | ReponseErreur>(response);
         if (controleur.signal.aborted) return;
         if (
           !response.ok &&
@@ -926,7 +1006,6 @@ export function EditeurCode({
             annulerOuverturesFichier();
             setOnglets([]);
             setOngletActif(null);
-            setContenu(null);
             setMessageCommit("");
             setChemin(RACINE_DEPLOYEE);
             setRepliRacine(false);
@@ -936,66 +1015,38 @@ export function EditeurCode({
           }
         }
         if (!response.ok) {
-          if (response.status === 404 && chemin === RACINE_DEPLOYEE && !repliRacine) {
-            setRepliRacine(true);
-            setChemin("");
-            return;
-          }
-          throw new Error(messageErreur(payload, "Ce chemin du dépôt est indisponible."));
+          throw new Error(messageErreur(payload, "L’arborescence du dépôt est indisponible."));
         }
         if (controleur.signal.aborted) return;
-        const donnees = payload as ContenuDepot;
-        setContenu(donnees);
-        if (donnees.kind !== "directory") {
-          throw new Error("Le chemin de navigation ne correspond pas à un dossier.");
+        const arbre = payload as ArbreBackend;
+        const entrees = Array.isArray(arbre.entrees) ? arbre.entrees : [];
+        setEntreesArbre(entrees);
+        setFichiersDepot(entrees
+          .filter((entree) => entree.type !== "dir" && entree.type !== "directory" && typeof entree.path === "string")
+          .map((entree) => entree.path));
+        setListeFichiersCoupee(arbre.tronque === true);
+        setArbreCharge(true);
+        if (
+          cheminRef.current === RACINE_DEPLOYEE &&
+          !repliRacine &&
+          !entrees.some((entree) => entree.path === RACINE_DEPLOYEE || entree.path.startsWith(`${RACINE_DEPLOYEE}/`))
+        ) {
+          setRepliRacine(true);
+          setChemin("");
         }
-        setMessageCommit("");
-        setRechercheFichiers("");
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setErreur(cause instanceof Error ? cause.message : "Ce chemin du dépôt est indisponible.");
+        setErreur(cause instanceof Error ? cause.message : "L’arborescence du dépôt est indisponible.");
       } finally {
-        if (!controleur.signal.aborted) setChargement(false);
-      }
-    })();
-    return () => controleur.abort();
-  }, [branche, chemin, repliRacine, site.id, version]);
-
-  useEffect(() => {
-    if (!branche) return;
-    const controleur = new AbortController();
-    void (async () => {
-      setChargementFichiers(true);
-      try {
-        const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
-        url.searchParams.set("branch", branche);
-        url.searchParams.set("mode", "files");
-        const response = await fetch(url, {
-          cache: "no-store",
-          credentials: "same-origin",
-          signal: controleur.signal,
-        });
-        const payload = await lireJson<ListeFichiers>(response);
-        if (!response.ok) throw new Error(messageErreur(payload, "La recherche de fichiers est indisponible."));
-        if (!payload || !("kind" in payload) || payload.kind !== "files" || !Array.isArray(payload.files)) {
-          throw new Error("La liste des fichiers reçue est invalide.");
-        }
-        if (controleur.signal.aborted) return;
-        setFichiersDepot(payload.files.filter((path): path is string => typeof path === "string"));
-        setListeFichiersCoupee(payload.truncated);
-      } catch (cause) {
-        if (cause instanceof DOMException && cause.name === "AbortError") return;
         if (!controleur.signal.aborted) {
-          setFichiersDepot([]);
-          setListeFichiersCoupee(false);
-          setErreur(cause instanceof Error ? cause.message : "La recherche de fichiers est indisponible.");
+          setChargement(false);
+          setChargementFichiers(false);
         }
-      } finally {
-        if (!controleur.signal.aborted) setChargementFichiers(false);
       }
     })();
     return () => controleur.abort();
-  }, [branche, site.id, version]);
+  }, [branche, repliRacine, site.id, version]);
+
 
   useEffect(() => {
     if (!surveillanceApercu || !branche || !heureDernierCommit) return;
@@ -1069,7 +1120,9 @@ export function EditeurCode({
   const surBranchePrincipale = Boolean(
     branche && branche === integrations?.github.repository?.default_branch,
   );
-  const peutModifier = canEdit && accesEcriturePret && Boolean(branche) && !surBranchePrincipale;
+  // La reference choisie ne sert qu'a lire : l'enregistrement cree toujours
+  // une branche dediee depuis le contrat, meme depuis la branche principale.
+  const peutModifier = canEdit && accesEcriturePret && Boolean(branche);
   const depotGitHub = integrations?.github.repository;
   const pullRequestBranche = depotGitHub?.pull_requests.find(
     (pull) => pull.head_branch === branche &&
@@ -1086,7 +1139,6 @@ export function EditeurCode({
   function changerDeChemin(cible: string) {
     if (cible === chemin) return;
     setSucces(null);
-    setContenu(null);
     setChemin(cible);
   }
 
@@ -1097,7 +1149,6 @@ export function EditeurCode({
       setOngletActif(path);
       setMessageCommit(`MGS · mise à jour de ${nomCourt(path)}`);
       const dossierParent = parentDe(path);
-      if (dossierParent !== chemin) setContenu(null);
       setChemin(dossierParent);
       return;
     }
@@ -1115,33 +1166,33 @@ export function EditeurCode({
     setChargement(true);
     setErreur(null);
     try {
-      const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
-      url.searchParams.set("branch", brancheOuverture);
+      const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code/file`, window.location.origin);
+      url.searchParams.set("ref", brancheOuverture);
       url.searchParams.set("path", path);
       const response = await fetch(url, {
         cache: "no-store",
         credentials: "same-origin",
         signal: controleur.signal,
       });
-      const payload = await lireJson<ContenuDepot>(response);
+      const payload = await lireJson<FichierBackend>(response);
       if (!response.ok) throw new Error(messageErreur(payload, "Ce fichier du dépôt est indisponible."));
-      if (!payload || !("kind" in payload) || payload.kind !== "file") {
-        throw new Error("GitHub n’a pas renvoyé un fichier texte consultable.");
+      const fichier = payload as FichierBackend;
+      if (!fichier || typeof fichier.content !== "string" || typeof fichier.path !== "string") {
+        throw new Error("Le service n’a pas renvoyé un fichier texte consultable.");
       }
       if (controleur.signal.aborted || generationOuverture !== generationBrancheRef.current) return;
       const nouveauOnglet: OngletFichier = {
-        path: payload.path,
-        content: payload.content,
-        originalContent: payload.content,
-        sha: payload.sha,
+        path: fichier.path,
+        content: fichier.content,
+        originalContent: fichier.content,
+        sha: typeof fichier.sha === "string" ? fichier.sha : null,
         nouveau: false,
-        secretsMasked: payload.secrets_masked,
+        secretsMasked: 0,
       };
       setOnglets((actuels) => [...actuels, nouveauOnglet]);
       setOngletActif(path);
       setMessageCommit(`MGS · mise à jour de ${nomCourt(path)}`);
       const dossierParent = parentDe(path);
-      if (dossierParent !== chemin) setContenu(null);
       setChemin(dossierParent);
       setSucces(null);
     } catch (cause) {
@@ -1165,7 +1216,6 @@ export function EditeurCode({
     setOngletActif(null);
     setRepliRacine(false);
     setChemin(RACINE_DEPLOYEE);
-    setContenu(null);
     setSucces(null);
     setSurveillanceApercu(false);
     setHeureDernierCommit(null);
@@ -1227,94 +1277,22 @@ export function EditeurCode({
   }
 
   async function deplacerOuRenommerFichier() {
-    if (!peutModifier || !fichierOuvert || !branche || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie) {
-      setErreur("Enregistrez ou annulez les modifications avant de déplacer ce fichier.");
-      return;
-    }
-    const cible = window.prompt("Nouveau nom ou chemin du fichier", fichierOuvert.path)?.trim().replace(/^\/+/, "");
-    if (!cible || cible === fichierOuvert.path) return;
-    if (!window.confirm(`Déplacer ${fichierOuvert.path} vers ${cible} sur la branche ${branche} ?`)) return;
-    setErreur(null);
+    if (!peutModifier || !fichierOuvert) return;
+    // Le nouveau contrat n'a pas d'action de renommage : refus explicite,
+    // jamais un deplacement simule. Le geste reste possible sur GitHub.
+    setErreur(
+      `Le renommage de « ${fichierOuvert.path} » n’est pas porté par le service d’édition actuel : faites-le sur GitHub, puis rouvrez l’éditeur.`,
+    );
     setSucces(null);
-    setEnregistrement(true);
-    try {
-      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "rename_file",
-          branch: branche,
-          source_path: fichierOuvert.path,
-          target_path: cible,
-          source_sha: fichierOuvert.sha,
-        }),
-      });
-      // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
-      if (estAnnulationStepUp(response)) return;
-      const payload = await lireJson<{ target_path?: string; commit_url?: string }>(response);
-      if (!response.ok || !payload || !("target_path" in payload) || payload.target_path !== cible) {
-        throw new Error(messageErreur(payload, "Le fichier n’a pas pu être déplacé."));
-      }
-      const ancienChemin = fichierOuvert.path;
-      setOnglets((actuels) => actuels.map((onglet) =>
-        onglet.path === ancienChemin ? { ...onglet, path: cible } : onglet,
-      ));
-      setOngletActif(cible);
-      setChemin(parentDe(cible));
-      setContenu(null);
-      setSucces(`Fichier déplacé vers ${cible} sur ${branche}.`);
-      setHeureDernierCommit(Date.now());
-      setSurveillanceApercu(true);
-      setVersion((valeur) => valeur + 1);
-      setIntegrations(await chargerIntegrations());
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être déplacé.");
-    } finally {
-      setEnregistrement(false);
-    }
   }
 
   async function supprimerFichier() {
-    if (!peutModifier || !fichierOuvert || !branche || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie) {
-      setErreur("Enregistrez ou annulez les modifications avant de supprimer ce fichier.");
-      return;
-    }
-    if (!window.confirm(`Supprimer définitivement ${fichierOuvert.path} de la branche ${branche} ? Cette action créera un commit.`)) return;
-    setErreur(null);
+    if (!peutModifier || !fichierOuvert) return;
+    // Le nouveau contrat n'a pas d'action de suppression : refus explicite.
+    setErreur(
+      `La suppression de « ${fichierOuvert.path} » n’est pas portée par le service d’édition actuel : faites-la sur GitHub, puis rouvrez l’éditeur.`,
+    );
     setSucces(null);
-    setEnregistrement(true);
-    try {
-      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "delete_file",
-          branch: branche,
-          source_path: fichierOuvert.path,
-          source_sha: fichierOuvert.sha,
-        }),
-      });
-      // Échap : aucun code saisi, rien n'est supprimé et rien n'est dit.
-      if (estAnnulationStepUp(response)) return;
-      const payload = await lireJson<{ source_path?: string }>(response);
-      if (!response.ok || !payload || !("source_path" in payload) || payload.source_path !== fichierOuvert.path) {
-        throw new Error(messageErreur(payload, "Le fichier n’a pas pu être supprimé."));
-      }
-      const cheminSupprime = fichierOuvert.path;
-      setOnglets((actuels) => actuels.filter((onglet) => onglet.path !== cheminSupprime));
-      setOngletActif(null);
-      setSucces(`Fichier ${cheminSupprime} supprimé de la branche ${branche}.`);
-      setHeureDernierCommit(Date.now());
-      setSurveillanceApercu(true);
-      setVersion((valeur) => valeur + 1);
-      setIntegrations(await chargerIntegrations());
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "Le fichier n’a pas pu être supprimé.");
-    } finally {
-      setEnregistrement(false);
-    }
   }
 
   function creerFichier(event: React.FormEvent<HTMLFormElement>) {
@@ -1363,41 +1341,12 @@ export function EditeurCode({
 
   async function creerBranche() {
     if (!canEdit || !accesEcriturePret || creationBranche) return;
-    if (modifie && !window.confirm("Créer une branche et fermer les fichiers modifiés sans les enregistrer ?")) return;
-    annulerOuverturesFichier();
-    setCreationBranche(true);
-    setErreur(null);
+    // Le nouveau contrat cree la branche dediee a l'enregistrement :
+    // la creation manuelle n'existe plus, et elle ne doit pas etre simulee.
+    setErreur(
+      "Aucune branche à créer ici : l’enregistrement d’un fichier crée une branche dédiée et ouvre une pull request. Modifiez un fichier puis enregistrez-le.",
+    );
     setSucces(null);
-    try {
-      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create_branch" }),
-      });
-      // Échap : aucun code saisi, la branche n'est pas créée.
-      if (estAnnulationStepUp(response)) return;
-      const payload = await lireJson<{ branch?: string }>(response);
-      if (!response.ok || !payload || !("branch" in payload) || typeof payload.branch !== "string") {
-        throw new Error(messageErreur(payload, "La branche de développement n’a pas pu être créée."));
-      }
-      const donnees = await chargerIntegrations();
-      setIntegrations(donnees);
-      annulerOuverturesFichier();
-      setOnglets([]);
-      setOngletActif(null);
-      setRepliRacine(false);
-      setFichiersDepot([]);
-      setListeFichiersCoupee(false);
-      setChemin(RACINE_DEPLOYEE);
-      setContenu(null);
-      setBranche(payload.branch);
-      setSucces(`Branche ${payload.branch} créée. Les modifications partiront ici, jamais sur la production.`);
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "La branche de développement n’a pas pu être créée.");
-    } finally {
-      setCreationBranche(false);
-    }
   }
 
   async function enregistrer() {
@@ -1410,48 +1359,63 @@ export function EditeurCode({
       setErreur("Le message de commit est obligatoire.");
       return;
     }
+    const message = messageCommit.trim();
+    // Confirmation demandant le message : ni le contenu ni aucun secret
+    // ne sont affiches ni journalises — seuls le chemin et le message le sont.
+    if (!window.confirm(
+      `Enregistrer « ${fichierOuvert.path} » ?\n\n` +
+      "Le service créera une branche dédiée et ouvrira une pull request vers la production. Rien n’est commité directement en production et rien n’est fusionné automatiquement.\n\n" +
+      `Message de commit : ${message}`,
+    )) return;
     setEnregistrement(true);
     setErreur(null);
     setSucces(null);
+    setLienPr(null);
     try {
       const contenuEnregistre = fichierOuvert.content;
-      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code/file`, {
         method: "PUT",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           path: fichierOuvert.path,
-          branch: branche,
           content: contenuEnregistre,
-          sha: fichierOuvert.sha,
-          message: messageCommit.trim(),
+          message,
         }),
       });
-      // Échap : aucun code saisi, le commit n'est pas créé.
+      // Échap : aucun code saisi, rien n'est enregistré.
       if (estAnnulationStepUp(response)) return;
-      const payload = await lireJson<{ commit_url?: string | null; file_sha?: string | null }>(response);
-      if (!response.ok) throw new Error(messageErreur(payload, "Le commit de développement n’a pas pu être créé."));
-      if (!payload || !("file_sha" in payload) || typeof payload.file_sha !== "string") {
-        throw new Error("Le commit a été créé, mais GitHub n’a pas confirmé la version du fichier. Rechargez-le avant de continuer.");
+      const payload = await lireJson<ResultatEcritureCode>(response);
+      if (!response.ok) throw new Error(messageErreur(payload, "L’enregistrement n’a pas pu être créé."));
+      const resultatPr = payload as ResultatEcritureCode;
+      if (
+        !resultatPr ||
+        resultatPr.path !== fichierOuvert.path ||
+        typeof resultatPr.pr_url !== "string" ||
+        !urlHttpExterne(resultatPr.pr_url)
+      ) {
+        throw new Error("L’enregistrement a été créé, mais le service n’a pas confirmé la pull request. Vérifiez le dépôt avant de continuer.");
       }
-      const lien = payload && "commit_url" in payload && typeof payload.commit_url === "string"
-        ? payload.commit_url
-        : null;
+      const branchePr = typeof resultatPr.branche === "string" ? resultatPr.branche : null;
+      setLienPr({
+        url: resultatPr.pr_url,
+        numero: typeof resultatPr.pr_number === "number" ? resultatPr.pr_number : null,
+        branche: branchePr,
+      });
       setSucces(
-        lien
-          ? `Modifications enregistrées sur ${branche}. L’état de l’aperçu Vercel est affiché ci-dessus.`
-          : `Modifications enregistrées sur ${branche}.`,
+        `Modifications enregistrées${branchePr ? ` sur la branche dédiée ${branchePr}` : ""} — pull request ouverte, fusion manuelle sur GitHub.`,
       );
-      setHeureDernierCommit(Date.now());
-      setSurveillanceApercu(true);
       setOnglets((actuels) => actuels.map((onglet) => onglet.path === fichierOuvert.path
-        ? { ...onglet, originalContent: contenuEnregistre, sha: payload.file_sha as string, nouveau: false }
+        ? { ...onglet, originalContent: contenuEnregistre, sha: null, nouveau: false }
         : onglet));
-      setVersion((valeur) => valeur + 1);
-      const donnees = await chargerIntegrations();
-      setIntegrations(donnees);
+      try {
+        setIntegrations(await chargerIntegrations());
+      } catch {
+        // La pull request est creee : un echec de relecture des
+        // integrations ne doit pas masquer ce succes.
+      }
     } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "Le commit de développement n’a pas pu être créé.");
+      setErreur(cause instanceof Error ? cause.message : "L’enregistrement n’a pas pu être créé.");
     } finally {
       setEnregistrement(false);
     }
@@ -1459,85 +1423,12 @@ export function EditeurCode({
 
   async function enregistrerTous() {
     if (!branche || enregistrementTout || ongletsModifies.length === 0) return;
-    if (ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX) {
-      setErreur(`Vous pouvez enregistrer jusqu’à ${FICHIERS_ENREGISTREMENT_MAX} fichiers à la fois.`);
-      return;
-    }
-    if (ongletsModifies.some((onglet) => onglet.secretsMasked > 0)) {
-      setErreur("Un ou plusieurs fichiers contiennent des secrets masqués. Enregistrez-les directement dans GitHub pour ne pas effacer ces valeurs.");
-      return;
-    }
-    if (!messageCommit.trim()) {
-      setErreur("Le message de commit est obligatoire.");
-      return;
-    }
-    const instantane = ongletsModifies.map((onglet) => ({
-      path: onglet.path,
-      content: onglet.content,
-      sha: onglet.sha,
-    }));
-    setEnregistrementTout(true);
-    setErreur(null);
+    // Le nouveau contrat enregistre un seul fichier par branche dediee et
+    // pull request : un commit groupe serait un faux succes. Refus explicite.
+    setErreur(
+      "L’enregistrement groupé n’est pas porté par le service d’édition actuel : chaque fichier enregistré crée sa branche dédiée et sa pull request. Enregistrez les fichiers un par un, avec leur message de commit.",
+    );
     setSucces(null);
-    try {
-      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "commit_files",
-          branch: branche,
-          files: instantane,
-          message: messageCommit.trim(),
-        }),
-      });
-      // Échap : aucun code saisi, les fichiers ne sont pas enregistrés.
-      if (estAnnulationStepUp(response)) return;
-      const payload = await lireJson<{
-        commit_url?: string;
-        files?: { path: string; sha: string }[];
-      }>(response);
-      if (!response.ok) throw new Error(messageErreur(payload, "Les fichiers n’ont pas pu être enregistrés."));
-      if (
-        !payload ||
-        !("files" in payload) ||
-        !Array.isArray(payload.files) ||
-        payload.files.length !== instantane.length ||
-        payload.files.some((fichier) =>
-          typeof fichier.path !== "string" || typeof fichier.sha !== "string" || !/^[a-f0-9]{40}$/i.test(fichier.sha),
-        )
-      ) {
-        throw new Error("Le commit a été créé, mais GitHub n’a pas confirmé les versions des fichiers. Rechargez-les avant de continuer.");
-      }
-      const versions = new Map(payload.files.map((fichier) => [fichier.path, fichier.sha]));
-      setOnglets((actuels) => actuels.map((onglet) => {
-        const sauvegarde = instantane.find((fichier) => fichier.path === onglet.path);
-        const sha = versions.get(onglet.path);
-        return sauvegarde && sha
-          ? {
-              ...onglet,
-              originalContent: sauvegarde.content,
-              sha,
-              nouveau: false,
-            }
-          : onglet;
-      }));
-      const commitUrl = "commit_url" in payload && typeof payload.commit_url === "string"
-        ? payload.commit_url
-        : null;
-      setSucces(commitUrl
-        ? `${compter(instantane.length, "fichier enregistré", "fichiers enregistrés")} sur ${branche}. L’état de l’aperçu Vercel est affiché ci-dessus.`
-        : `${compter(instantane.length, "fichier enregistré", "fichiers enregistrés")} sur ${branche}.`);
-      setHeureDernierCommit(Date.now());
-      setSurveillanceApercu(true);
-      setVersion((valeur) => valeur + 1);
-      const donnees = await chargerIntegrations();
-      setIntegrations(donnees);
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "Les fichiers n’ont pas pu être enregistrés.");
-    } finally {
-      setEnregistrementTout(false);
-    }
   }
 
   function fermerOnglet(path: string) {
@@ -1693,113 +1584,23 @@ export function EditeurCode({
   });
 
   async function creerPullRequest() {
-    if (!peutModifier || !branche || creationPr || fusionPr || surBranchePrincipale || pullRequestBranche) return;
-    const titre = window.prompt(
-      "Titre de la pull request",
-      `MGS · ${site.name} · ${branche.split("/").pop() ?? "développement"}`,
+    if (!peutModifier || !branche || creationPr || fusionPr) return;
+    // La pull request est creee par l'enregistrement lui-meme (nouveau
+    // contrat) : aucune creation separee n'est a simuler ici.
+    setErreur(
+      "Aucune pull request à créer ici : elle est ouverte automatiquement à l’enregistrement d’un fichier, sur une branche dédiée. Enregistrez le fichier ouvert.",
     );
-    if (!titre || titre.trim().length < 3) return;
-    setCreationPr(true);
-    setErreur(null);
     setSucces(null);
-    try {
-      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "create_pull_request",
-          branch: branche,
-          title: titre.trim(),
-          body: "Proposition créée depuis le centre de contrôle MindGraphixSolution. La fusion reste une décision humaine.",
-        }),
-      });
-      // Échap : aucun code saisi, la pull request n'est pas créée.
-      if (estAnnulationStepUp(response)) return;
-      const payload = await lireJson<{ url?: string; number?: number }>(response);
-      if (!response.ok) throw new Error(messageErreur(payload, "La pull request n’a pas pu être créée."));
-      setSucces(
-        payload && "url" in payload && typeof payload.url === "string"
-          ? `Pull request ouverte : ${payload.url}`
-          : "Pull request ouverte. La fusion reste manuelle.",
-      );
-      const donnees = await chargerIntegrations();
-      setIntegrations(donnees);
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "La pull request n’a pas pu être créée.");
-    } finally {
-      setCreationPr(false);
-    }
   }
 
   async function fusionnerPullRequest() {
-    if (!accesEcriturePret || !branche || !canMerge || !pullRequestBranche || fusionPr || surBranchePrincipale) return;
-    if (modifie) {
-      setErreur("Enregistrez ou fermez vos modifications locales avant de fusionner la pull request.");
-      return;
-    }
-    if (pullRequestBranche.draft) {
-      setErreur("Cette pull request est encore en brouillon. Publiez-la sur GitHub avant de la fusionner.");
-      return;
-    }
-    if (!pullRequestBranche.head_sha) {
-      setErreur("Le commit actuel de la pull request est indisponible. Actualisez l’état GitHub avant de continuer.");
-      return;
-    }
-    const branchePrincipale = integrations?.github.repository?.default_branch;
-    if (!branchePrincipale) {
-      setErreur("La branche principale du dépôt est indisponible.");
-      return;
-    }
-    if (!window.confirm(
-      `Fusionner la pull request #${pullRequestBranche.number} vers ${branchePrincipale} ? ` +
-      `Commit examiné : ${pullRequestBranche.head_sha.slice(0, 7)}. ` +
-      "Cela modifie le code de production et peut déclencher son déploiement. " +
-      "GitHub doit confirmer que les contrôles requis sont réussis. Cette action est irréversible.",
-    )) return;
-
-    setFusionPr(true);
-    setErreur(null);
+    if (!branche || fusionPr) return;
+    // La fusion n'est couverte par aucun relais de la console : elle se
+    // fait sur GitHub, apres controles, par une decision humaine.
+    setErreur(
+      "La fusion de pull request n’est pas portée par le centre de contrôle : fusionnez sur GitHub après vérification des contrôles, puis rouvrez l’éditeur.",
+    );
     setSucces(null);
-    try {
-      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "merge_pull_request",
-          branch: branche,
-          reviewed_head_sha: pullRequestBranche.head_sha,
-        }),
-      });
-      // Échap : aucun code saisi, la pull request n'est pas fusionnée.
-      if (estAnnulationStepUp(response)) return;
-      const payload = await lireJson<{ number?: number; merged?: boolean; sha?: string; base_branch?: string }>(response);
-      if (!response.ok || !payload || !("merged" in payload) || payload.merged !== true) {
-        throw new Error(messageErreur(payload, "La pull request n’a pas pu être fusionnée."));
-      }
-
-      const donnees = await chargerIntegrations();
-      setIntegrations(donnees);
-      setBranche(payload.base_branch ?? branchePrincipale);
-      annulerOuverturesFichier();
-      setOnglets([]);
-      setOngletActif(null);
-      setChemin(RACINE_DEPLOYEE);
-      setContenu(null);
-      setFichiersDepot([]);
-      setSurveillanceApercu(true);
-      setHeureDernierCommit(Date.now());
-      setSucces(
-        `Pull request #${payload.number ?? pullRequestBranche.number} fusionnée dans ${payload.base_branch ?? branchePrincipale}` +
-        (payload.sha ? ` (${payload.sha.slice(0, 7)}).` : ".") +
-        " Le déploiement de production dépend maintenant de GitHub et Vercel.",
-      );
-    } catch (cause) {
-      setErreur(cause instanceof Error ? cause.message : "La pull request n’a pas pu être fusionnée.");
-    } finally {
-      setFusionPr(false);
-    }
   }
 
   async function actualiserIntegrations() {
@@ -2097,20 +1898,20 @@ export function EditeurCode({
   );
 
   async function ouvrirOngletPourEdit(edit: EditIA, brancheCible: string): Promise<OngletFichier | null> {
-    const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code`, window.location.origin);
-    url.searchParams.set("branch", brancheCible);
+    const url = new URL(`/api/admin/sites/${encodeURIComponent(site.id)}/code/file`, window.location.origin);
+    url.searchParams.set("ref", brancheCible);
     url.searchParams.set("path", edit.path);
     const response = await fetch(url, { cache: "no-store", credentials: "same-origin" });
     if (response.ok) {
-      const payload = await lireJson<ContenuDepot>(response);
-      if (payload && "kind" in payload && payload.kind === "file") {
+      const payload = (await lireJson<FichierBackend>(response)) as FichierBackend;
+      if (payload && typeof payload.content === "string") {
         return {
           path: edit.path,
           content: edit.content,
           originalContent: payload.content,
-          sha: payload.sha,
+          sha: typeof payload.sha === "string" ? payload.sha : null,
           nouveau: false,
-          secretsMasked: payload.secrets_masked,
+          secretsMasked: 0,
         };
       }
       return null;
@@ -2223,7 +2024,7 @@ export function EditeurCode({
             <h2 id="editeur-code-titre">Développement · {site.name}</h2>
             <p>
               {branche ?? "Aucune branche"}
-              {surBranchePrincipale ? " · lecture seule, branche principale" : ""}
+              {surBranchePrincipale ? " · l’enregistrement créera une branche dédiée" : ""}
               {repliRacine
                 ? " · racine du dépôt (dossier déployé absent)"
                 : ` · dossier déployé : ${RACINE_DEPLOYEE}`}
@@ -2311,8 +2112,8 @@ export function EditeurCode({
           )}
           <span className={styles.info}>
             {surBranchePrincipale
-              ? "La branche principale est protégée : créez une branche pour modifier."
-              : "Les commits restent sur la branche de développement ; la production n’est jamais modifiée ici."}
+              ? "La branche principale n’est jamais modifiée ici : l’enregistrement crée une branche dédiée et une pull request."
+              : "Chaque enregistrement crée une branche dédiée et une pull request ; la production n’est jamais modifiée directement."}
           </span>
           {chargement && (
             <ChargementConsole variante="mini" titre="Chargement" />
@@ -2371,13 +2172,22 @@ export function EditeurCode({
         )}
 
         <p className={styles.guideDeveloppement}>
-          <strong>Flux de travail :</strong> la branche principale est en lecture seule. Créez une branche MGS, modifiez puis enregistrez pour pousser un commit sur GitHub. Si Vercel est relié au dépôt, il lance alors un aperçu — pas de compilation locale ni de mise à jour à chaque frappe. Quand il est prêt, ouvrez une pull request pour proposer la mise en production ; la fusion reste manuelle.
+          <strong>Flux de travail :</strong> parcourez le dépôt, modifiez un fichier, puis enregistrez-le avec son message de commit : le service crée une branche dédiée et ouvre une pull request vers la production — jamais de commit direct, jamais de fusion automatique. La fusion reste une décision humaine, sur GitHub.
         </p>
 
-        {(erreur || succes) && (
+        {(erreur || succes || lienPr) && (
           <div className={styles.messages}>
             {erreur && <p className="notice warning" role="alert">{erreur}</p>}
             {succes && <p className="notice success">{succes}</p>}
+            {lienPr && urlHttpExterne(lienPr.url) && (
+              <p className="notice success" role="status">
+                Pull request{lienPr.numero !== null ? ` #${lienPr.numero}` : ""} ouverte
+                {lienPr.branche ? ` depuis ${lienPr.branche}` : ""} :{" "}
+                <a href={urlHttpExterne(lienPr.url) as string} target="_blank" rel="noreferrer noopener">
+                  {lienPr.url}
+                </a>
+              </p>
+            )}
           </div>
         )}
 
@@ -2402,7 +2212,7 @@ export function EditeurCode({
               />
             </label>
             {listeFichiersCoupee && (
-              <p className={styles.vide}>La recherche rapide affiche les 1 000 premiers fichiers.</p>
+              <p className={styles.vide}>Arborescence tronquée par le service : seuls les premiers fichiers sont affichés.</p>
             )}
             <nav className={styles.fil} aria-label="Chemin du dossier">
               <button type="button" onClick={() => changerDeChemin("")}>racine</button>
@@ -2538,16 +2348,16 @@ export function EditeurCode({
                       type="button"
                       className={styles.boutonRecherche}
                       onClick={() => void deplacerOuRenommerFichier()}
-                      disabled={!peutModifier || enregistrement || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie}
-                      title="Renommer ou déplacer le fichier ouvert sur la branche de développement">
+                      disabled={!peutModifier || enregistrement}
+                      title="Renommer ou déplacer : non porté par le service d’édition actuel (refus explicite)">
                       Renommer / déplacer
                     </button>
                     <button
                       type="button"
                       className={styles.boutonRecherche}
                       onClick={() => void supprimerFichier()}
-                      disabled={!peutModifier || enregistrement || !fichierOuvert.sha || fichierOuvert.nouveau || fichierModifie}
-                      title="Supprimer le fichier ouvert de la branche de développement après confirmation">
+                      disabled={!peutModifier || enregistrement}
+                      title="Supprimer : non porté par le service d’édition actuel (refus explicite)">
                       Supprimer
                     </button>
                     <button
@@ -3318,7 +3128,7 @@ export function EditeurCode({
               </ul>
             )}
             {typePalette === "fichiers" && listeFichiersCoupee && (
-              <p className={styles.vide}>Résultats limités aux 1 000 premiers fichiers.</p>
+              <p className={styles.vide}>Arborescence tronquée par le service : résultats limités aux premiers fichiers.</p>
             )}
           </section>
         </div>
