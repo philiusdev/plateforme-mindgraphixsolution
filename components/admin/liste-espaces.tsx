@@ -17,10 +17,11 @@
  * imposer la liste entiere l'aurait oblige a dupliquer sa barre.
  */
 
-import { Bouton, ChampRecherche, EtatVide, Pagination, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import { Badge, Bouton, ChampRecherche, EtatVide, Pagination, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import { urlHttpExterne } from "@/lib/http-url";
 
 import { BarreFiltres, classesConsole } from "./console-ui";
-import { displayDate, etatEspaceBadge } from "./affichage";
+import { compter, displayDate, etatEspaceBadge } from "./affichage";
 import {
   bornerRecherche,
   ETATS_ESPACE,
@@ -28,10 +29,15 @@ import {
   TAILLES_PAGE,
   type FiltresEspaces,
   type Page,
+  type ResponsableEspace,
+  type SiteEspace,
   type Tenant,
 } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import type { CibleFicheClient } from "./fiche-client";
+import { adressePubliqueInvalide } from "./liaison-site";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
+import { libelleTypeSite } from "./type-site";
 
 /** Suffixe d'un espace dans un onglet donne : il rend les champs uniques. */
 export type SuffixeEspaces = "sites" | "commerce" | "admins" | "facturation";
@@ -130,6 +136,82 @@ function securiserLiensPublics(
   };
 }
 
+/**
+ * Le droit du responsable, nomme comme dans la fiche client et le registre.
+ *
+ * Les roles reels de mgs-vps sont `proprietaire`/`admin`/`membre` ; les anciens
+ * codes `owner`/`customer` restent lus par compatibilite, comme ailleurs. Un
+ * role inconnu se montre tel quel plutot que masque.
+ */
+function libelleRoleResponsable(role: string | null | undefined): string {
+  if (role === "proprietaire" || role === "owner") return "Propriétaire";
+  if (role === "admin") return "Administrateur";
+  if (role === "membre" || role === "customer") return "Client";
+  const texte = typeof role === "string" ? role.trim() : "";
+  return texte || "Non renseigné";
+}
+
+/**
+ * Le nom affiche du responsable : son nom quand il existe, sinon son adresse.
+ *
+ * Jamais l'inverse, et jamais un nom fabrique a partir de l'adresse : un
+ * `nom` absent affiche l'`email` tel quel, et un responsable sans ni nom ni
+ * adresse est « Non renseigne », pas une ligne vide.
+ */
+function nomResponsable(responsable: ResponsableEspace): string {
+  const nom = typeof responsable.nom === "string" ? responsable.nom.trim() : "";
+  if (nom) return nom;
+  const adresse = typeof responsable.email === "string" ? responsable.email.trim() : "";
+  return adresse || "Non renseigné";
+}
+
+/**
+ * Le lien cliquable d'un site lie, ou `null` quand l'adresse doit rester du
+ * texte : meme garde que la fiche site — une adresse fictive (`.invalid`,
+ * illisible, non HTTPS reelle) s'affiche telle quelle, jamais en lien.
+ */
+function lienSiteExterne(url: string | null | undefined): string | null {
+  if (adressePubliqueInvalide(url)) return null;
+  return urlHttpExterne(url);
+}
+
+/** La liaison GitHub ou Vercel d'un site lie, en deux mots et deux tons. */
+function badgeLiaison(service: "GitHub" | "Vercel", valeur: string | null | undefined) {
+  const lie = typeof valeur === "string" && valeur.trim() !== "";
+  return lie ? <Badge ton="vert">{service} lié</Badge> : <Badge>{service} non lié</Badge>;
+}
+
+/**
+ * Un site lie, avec ses vrais liens et infos : nom, adresse cliquable
+ * seulement si reelle, statut et type quand ils se lisent, liaisons nommees.
+ */
+function ligneSiteLie(site: SiteEspace) {
+  const nom = (typeof site.name === "string" && site.name.trim()) || (typeof site.slug === "string" && site.slug.trim()) || "Non renseigné";
+  const lien = lienSiteExterne(site.url);
+  const adresse = typeof site.url === "string" && site.url.trim() ? site.url.trim() : null;
+  const statut = typeof site.status === "string" && site.status.trim() ? site.status.trim() : null;
+  const type = typeof site.type === "string" && site.type.trim() ? site.type.trim() : null;
+  return (
+    <div key={site.id} style={{ marginBottom: "var(--ui-space-3)" }}>
+      <strong>{nom}</strong>
+      {site.slug && site.slug !== nom ? <small>{site.slug}</small> : null}
+      <small>
+        {lien ? (
+          <a href={lien} target="_blank" rel="noreferrer noopener">
+            {adresse}
+          </a>
+        ) : adresse ?? "Non renseigné"}
+      </small>
+      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: "var(--ui-space-2)" }}>
+        {statut ? <Badge>{statut}</Badge> : null}
+        {type ? <Badge ton="bleu">{libelleTypeSite(type)}</Badge> : null}
+        {badgeLiaison("GitHub", site.github_repository)}
+        {badgeLiaison("Vercel", site.vercel_project_id)}
+      </span>
+    </div>
+  );
+}
+
 export type PropsListeEspaces = {
   suffixe: SuffixeEspaces;
   filtres: FiltresEspaces;
@@ -140,6 +222,15 @@ export type PropsListeEspaces = {
   peutGerer?: boolean;
   onStatut: (espace: Tenant, statut: string) => void | Promise<unknown>;
   confirmer: (demande: DemandeConfirmation) => void;
+  /**
+   * Ouvre la fiche du responsable rattache a un espace.
+   *
+   * Le panneau qui monte la liste fournit l'action, comme le registre et
+   * l'onglet Clients fournissent la leur : la fiche unique (`FicheClient`)
+   * vit dans le panneau, jamais recopiee dans la liste. Absente, aucun bouton
+   * « Fiche du responsable » ne s'affiche.
+   */
+  onVoirFicheResponsable?: (cible: CibleFicheClient) => void;
 };
 
 /**
@@ -149,6 +240,13 @@ export type PropsListeEspaces = {
  * colonne « Etat » n'est pas triable, alors que le serveur l'accepterait — son
  * contenu est un mot, pas la valeur de la colonne, et trier un mot redonne un
  * ordre different de celui de la base.
+ *
+ * La famille de l'espace vient des champs additifs du contrat enrichi
+ * (`responsable`, `membres_total`, `sites`) : presents, ils nomment le
+ * responsable rattache, le nombre de membres et les sites directement lies ;
+ * absents (ancien backend), chaque cellule dit « Non renseigne » et la vue
+ * reste fonctionnelle. `responsable: null` est un fait — aucun responsable
+ * rattache — distinct d'une absence de lecture.
  */
 export function ListeEspaces({
   suffixe,
@@ -160,6 +258,7 @@ export function ListeEspaces({
   peutGerer = false,
   onStatut,
   confirmer,
+  onVoirFicheResponsable,
 }: PropsListeEspaces) {
   const filtre = filtres.saisie || filtres.etat;
 
@@ -167,16 +266,59 @@ export function ListeEspaces({
     {
       cle: "espace",
       titre: "Espace",
-      rendu: (espace) => (
-        <>
-          <strong>{espace.name}</strong>
-          <small>{espace.slug}</small>
-        </>
-      ),
+      rendu: (espace) => {
+        const responsable = espace.responsable;
+        const libelleResponsable = responsable ? nomResponsable(responsable) : null;
+        return (
+          <>
+            <strong>{espace.name}</strong>
+            <small>{espace.slug}</small>
+            {responsable === undefined ? (
+              <small>Responsable : Non renseigné</small>
+            ) : responsable === null ? (
+              <small>Aucun responsable rattaché</small>
+            ) : (
+              <>
+                <small>
+                  Responsable : {libelleResponsable} · {libelleRoleResponsable(responsable.role)}
+                </small>
+                {onVoirFicheResponsable && responsable.user_id ? (
+                  <button
+                    className="text-button"
+                    type="button"
+                    aria-label={`Voir la fiche du responsable de ${espace.name}`}
+                    onClick={() =>
+                      onVoirFicheResponsable({ userId: responsable.user_id, libelle: libelleResponsable ?? undefined })
+                    }>
+                    Fiche du responsable
+                  </button>
+                ) : null}
+              </>
+            )}
+          </>
+        );
+      },
       triable: true,
       triActif: filtres.tri === "name",
       sensTri: filtres.sens,
       onTri: () => onFiltres(prochainTri(filtres.tri, filtres.sens, "name", "name")),
+    },
+    {
+      cle: "membres",
+      titre: "Membres",
+      rendu: (espace) =>
+        typeof espace.membres_total === "number" && Number.isFinite(espace.membres_total)
+          ? compter(espace.membres_total, "membre", "membres")
+          : "Non renseigné",
+    },
+    {
+      cle: "sites",
+      titre: "Sites liés",
+      rendu: (espace) => {
+        if (espace.sites === undefined) return "Non renseigné";
+        if (!espace.sites.length) return "Aucun site";
+        return <>{espace.sites.map((site) => ligneSiteLie(site))}</>;
+      },
     },
     {
       cle: "cree",
