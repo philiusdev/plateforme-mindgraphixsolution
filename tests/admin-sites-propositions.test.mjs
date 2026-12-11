@@ -51,13 +51,13 @@ const sansLiaison = (patch = {}) =>
  * Priorite des propositions, decidee sur les donnees de la ligne.    *
  * ------------------------------------------------------------------ */
 
-test("adresse fictive : corriger l'adresse d'abord, et rien n'est lie a une adresse inventee", () => {
+test("adresse fictive sans projet : deployer d'abord (la reprise cree la vraie adresse), corriger en repli", () => {
   const site = sansLiaison({ url: "https://site-test.invalid", joignable: "injoignable" });
   assert.deepEqual(
     propositionsSite(site).map((proposition) => proposition.kind),
-    ["adresse", "depot"],
+    ["vercel", "vercel-lier", "adresse", "depot"],
   );
-  assert.equal(propositionPrioritaire(site).libelle, "Corriger l’adresse");
+  assert.equal(propositionPrioritaire(site).libelle, "Déployer sur Vercel");
 });
 
 test("sans projet Vercel et avec une vraie adresse : deployer, puis lier un projet, puis le depot", () => {
@@ -182,20 +182,29 @@ test("la route relais PATCH exige l'origine fiable et la permission sites.manage
  * La liste : une action primaire par ligne, les autres en Options.    *
  * ------------------------------------------------------------------ */
 
-test("la liste rend la proposition prioritaire en bouton et les suivantes dans le menu Options", () => {
+test("la liste rend la proposition executable prioritaire en bouton et les suivantes dans le menu Options", () => {
   const tableau = lire("../components/admin/tableau-sites.tsx");
-  assert.match(tableau, /propositionsSite\(site\)/);
-  assert.match(tableau, /toutesPropositions\.find\(\(proposition\) => propositionActionnable\(proposition\)\)/);
+  assert.match(tableau, /propositionsExecutables\(/);
+  assert.match(tableau, /const primaire = executables\[0\] \?\? null;/);
+  assert.match(tableau, /const propositionsSecondaires = executables\.slice\(1\);/);
   assert.match(tableau, /className=\{styles\.boutonProposition\}/);
   assert.match(tableau, /propositionsSecondaires\.map\(\(proposition\) =>/);
-  assert.match(tableau, /lancerProposition\(site, proposition\)/);
+  assert.match(tableau, /lancerExecutable\(site, proposition\)/);
+  assert.match(tableau, /lancerExecutable\(site, primaire\)/);
 });
 
-test("deployer et redeployer menent a la fiche, section operations — sans dupliquer leur logique", () => {
+test("deployer et redeployer s'executent depuis la liste via les demandeurs partages de la fiche", () => {
   const tableau = lire("../components/admin/tableau-sites.tsx");
+  // Meme confirmation + code personnel que la fiche : la liste appelle les
+  // demandeurs exportes d'operations-site.tsx, sans recopier leurs appels.
+  assert.match(tableau, /import \{ demanderPremierDeploiement, demanderRedeploiement \} from "\.\/operations-site";/);
+  assert.match(tableau, /demanderPremierDeploiement\(\{/);
+  assert.match(tableau, /demanderRedeploiement\(\{/);
+  assert.doesNotMatch(tableau, /fetchAvecReauthentification\("\/api\/admin\/sites\/deploy"/);
+  // Le renvoi a la fiche reste pour le cas sans candidat detecte.
   assert.match(tableau, /ouvrirFiche\(site, "development"\)/);
   assert.match(tableau, /sectionInitiale=\{sectionFicheDemandee\}/);
-  // Le dialogue d'edition existant porte aussi les corrections de liaison.
+  // Le dialogue d'edition existant porte encore les replis manuels.
   assert.match(tableau, /champ: "depot"/);
   assert.match(tableau, /champ: "projet"/);
   assert.match(tableau, /viaLiaison: true/);

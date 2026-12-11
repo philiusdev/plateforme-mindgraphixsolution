@@ -953,6 +953,23 @@
   font-size: 11px;
 }
 
+/* Notes de detection affichee dans le menu Options (chargement, refus,
+   avertissements de mgs) : le refus s'affiche tel quel, jamais masque. */
+.menuSuggestionNote,
+.menuSuggestionErreur {
+  margin: 2px 4px 6px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.menuSuggestionNote {
+  color: var(--muted);
+}
+
+.menuSuggestionErreur {
+  color: var(--danger);
+}
+
 .menuItem {
   display: flex;
   align-items: center;

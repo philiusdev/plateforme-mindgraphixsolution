@@ -505,3 +505,19 @@
 .liaisonChamp input:disabled {
   opacity: 0.6;
 }
+
+/* Carte d'une reference detectee par la plateforme : proposee seulement
+   quand mgs rend un candidat non ambigu pour un champ encore non lie. */
+.suggestionDetectee {
+  display: grid;
+  gap: var(--espace-2);
+  padding: var(--espace-3);
+  border: 1px solid var(--line-fort);
+  border-radius: var(--ui-radius);
+  background: var(--surface-2);
+}
+
+.suggestionDetectee p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

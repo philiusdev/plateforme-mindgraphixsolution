@@ -26,10 +26,15 @@ import { PanneauResumeExecutif } from "./panneau-resume-executif";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import {
   adressePubliqueInvalide,
+  chargerSuggestionsSite,
   corpsLiaisonAdresse,
   corpsLiaisonDepot,
   corpsLiaisonProjet,
+  corpsLiaisonSuggestionGithub,
+  corpsLiaisonSuggestionVercel,
+  demanderLiaisonDetectee,
   patchLiaisonSite,
+  type SuggestionsSite,
 } from "./liaison-site";
 import type { Site, Tab } from "./contrat";
 import {
@@ -198,6 +203,17 @@ export function FicheSite({
   const [sauvegardeLiaison, setSauvegardeLiaison] = useState(false);
   const [erreurLiaison, setErreurLiaison] = useState<string | null>(null);
   const [infoLiaison, setInfoLiaison] = useState<string | null>(null);
+  // Suggestions detectees (projet Vercel / depot GitHub), lues paresseusement
+  // a l'ouverture de la section Developpement quand un champ n'est pas lie —
+  // comme les integrations, jamais au chargement de la fiche.
+  const [suggestionsFiche, setSuggestionsFiche] = useState<{
+    siteId: string;
+    valeur: SuggestionsSite;
+  } | null>(null);
+  const [suggestionsFicheEnChargement, setSuggestionsFicheEnChargement] = useState(false);
+  const [erreurSuggestionsFiche, setErreurSuggestionsFiche] = useState<string | null>(null);
+  const [tentativeSuggestions, setTentativeSuggestions] = useState(0);
+  const [liaisonDetecteeEnCours, setLiaisonDetecteeEnCours] = useState(false);
 
   useEffect(() => {
     if (!site) return;
@@ -290,6 +306,103 @@ export function FicheSite({
     setAdresseLiaison(urlDetail);
     setDepotLiaison(depotDetail);
     setProjetLiaison(projetDetail);
+  }
+
+  /*
+   * Les suggestions detectees ne sont lues qu'a l'ouverture de la section
+   * Developpement, quand un champ n'est pas lie et que le role peut lier
+   * (`sites.manage`, la permission de la route suggestions). Meme paresse
+   * que les integrations ci-dessus : la fiche s'affiche sans les payer.
+   */
+  const siteIdPourSuggestions = site?.id ?? null;
+  const manqueProjetPourSuggestions = !detail?.development?.vercel_project_id;
+  const manqueDepotPourSuggestions = !detail?.development?.github_repository;
+  const peutLierPourSuggestions = donnees?.permissions.sites_manage === true;
+  useEffect(() => {
+    if (
+      !siteIdPourSuggestions ||
+      section !== "development" ||
+      !peutLierPourSuggestions ||
+      (!manqueProjetPourSuggestions && !manqueDepotPourSuggestions)
+    ) {
+      return;
+    }
+    let annule = false;
+    async function chargerSuggestions() {
+      setSuggestionsFicheEnChargement(true);
+      setErreurSuggestionsFiche(null);
+      try {
+        const suggestions = await chargerSuggestionsSite(siteIdPourSuggestions as string);
+        if (!annule) setSuggestionsFiche({ siteId: siteIdPourSuggestions as string, valeur: suggestions });
+      } catch (cause) {
+        if (!annule) {
+          setErreurSuggestionsFiche(
+            cause instanceof Error ? cause.message : "La détection du projet Vercel et du dépôt GitHub a échoué.",
+          );
+        }
+      } finally {
+        if (!annule) setSuggestionsFicheEnChargement(false);
+      }
+    }
+    void chargerSuggestions();
+    return () => {
+      annule = true;
+    };
+  }, [
+    siteIdPourSuggestions,
+    section,
+    peutLierPourSuggestions,
+    manqueProjetPourSuggestions,
+    manqueDepotPourSuggestions,
+    tentativeSuggestions,
+  ]);
+
+  const suggestionsDuSite =
+    suggestionsFiche && site && suggestionsFiche.siteId === site.id ? suggestionsFiche.valeur : null;
+
+  /**
+   * Lie la reference detectee proposee par mgs, sans champ a taper : meme
+   * PATCH que le formulaire manuel ci-dessous, apres confirmation. Le
+   * succes rend le lien de mgs et relit la fiche et la liste ; le refus
+   * s'affiche tel quel dans la section liaison.
+   */
+  function lierSuggestionDetectee(
+    corps: Record<string, string> | null,
+    libelleDetecte: string,
+    nature: string,
+    description: string,
+    refus: string,
+  ) {
+    if (!site) return;
+    if (!corps) {
+      setErreurLiaison(refus);
+      return;
+    }
+    const nomSite = site.name;
+    const idSite = site.id;
+    setErreurLiaison(null);
+    setInfoLiaison(null);
+    demanderLiaisonDetectee({
+      site: { id: idSite, name: nomSite },
+      confirmer,
+      libelleDetecte,
+      nature,
+      description,
+      corps,
+      onEnCours: setLiaisonDetecteeEnCours,
+      onErreur: (message) => setErreurLiaison(message),
+      onSucces: (reponse) => {
+        setInfoLiaison(
+          reponse.url_publique
+            ? `Liaison de « ${nomSite} » enregistrée. Adresse publique : ${reponse.url_publique}`
+            : `Liaison de « ${nomSite} » enregistrée.`,
+        );
+        setSuggestionsFiche(null);
+        setTentativeSuggestions((valeur) => valeur + 1);
+        setTentative((valeur) => valeur + 1);
+        onLiaisonMiseAJour?.();
+      },
+    });
   }
 
   /**
@@ -931,6 +1044,99 @@ export function FicheSite({
                   Corrigez l’adresse publique ou rattachez un dépôt GitHub et un projet Vercel déjà existants.
                   Chaque référence est vérifiée par la plateforme à l’enregistrement ; seuls les champs modifiés sont envoyés.
                 </p>
+                {permissions?.sites_manage === true && suggestionsFicheEnChargement && !suggestionsDuSite ? (
+                  <p className="muted" role="status">
+                    Détection du projet Vercel et du dépôt GitHub…
+                  </p>
+                ) : null}
+                {erreurSuggestionsFiche ? (
+                  <p className="notice error" role="alert">
+                    {erreurSuggestionsFiche}
+                  </p>
+                ) : null}
+                {permissions?.sites_manage === true &&
+                suggestionsDuSite?.vercel &&
+                !detail.development?.vercel_project_id ? (
+                  <div className={styles.suggestionDetectee}>
+                    <p>
+                      <strong>Détecté : {suggestionsDuSite.vercel.nom}</strong>
+                    </p>
+                    <p className="muted">
+                      Projet Vercel détecté par la plateforme ({suggestionsDuSite.vercel.id})
+                      {suggestionsDuSite.vercel.domaines.length
+                        ? ` · domaines : ${suggestionsDuSite.vercel.domaines.join(", ")}`
+                        : ""}
+                      . Liez-le en un clic, sans saisir son identifiant.
+                    </p>
+                    <div className={styles.actionsSite}>
+                      <button
+                        className={styles.action}
+                        type="button"
+                        disabled={sauvegardeLiaison || liaisonDetecteeEnCours}
+                        onClick={() => {
+                          const suggestion = suggestionsDuSite.vercel;
+                          if (!suggestion) return;
+                          lierSuggestionDetectee(
+                            corpsLiaisonSuggestionVercel(suggestion),
+                            suggestion.nom,
+                            "Le projet Vercel",
+                            `Le projet Vercel détecté « ${suggestion.nom} » (${suggestion.id}) sera vérifié auprès de Vercel à l’enregistrement, puis relié à ce site. Aucun identifiant n’est à saisir.`,
+                            "Le projet Vercel détecté ne peut pas être lié : son identifiant est invalide.",
+                          );
+                        }}>
+                        {liaisonDetecteeEnCours ? "Liaison…" : "Lier ce projet"}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                {permissions?.sites_manage === true &&
+                suggestionsDuSite?.github &&
+                !detail.development?.github_repository ? (
+                  <div className={styles.suggestionDetectee}>
+                    <p>
+                      <strong>Détecté : {suggestionsDuSite.github.full_name}</strong>
+                    </p>
+                    <p className="muted">
+                      Dépôt GitHub détecté par la plateforme
+                      {suggestionsDuSite.github.description ? ` · ${suggestionsDuSite.github.description}` : ""}
+                      . Liez-le en un clic, sans saisir son nom.
+                    </p>
+                    {(() => {
+                      const lienDepot = urlHttpExterne(suggestionsDuSite.github.url);
+                      return lienDepot ? (
+                        <p className="muted">
+                          <a href={lienDepot} target="_blank" rel="noreferrer noopener">
+                            {lienDepot}
+                          </a>
+                        </p>
+                      ) : null;
+                    })()}
+                    <div className={styles.actionsSite}>
+                      <button
+                        className={styles.action}
+                        type="button"
+                        disabled={sauvegardeLiaison || liaisonDetecteeEnCours}
+                        onClick={() => {
+                          const suggestion = suggestionsDuSite.github;
+                          if (!suggestion) return;
+                          lierSuggestionDetectee(
+                            corpsLiaisonSuggestionGithub(suggestion),
+                            suggestion.full_name,
+                            "Le dépôt GitHub",
+                            `Le dépôt GitHub détecté « ${suggestion.full_name} » sera vérifié auprès de GitHub à l’enregistrement, puis relié à ce site. Aucun identifiant n’est à saisir.`,
+                            "Le dépôt GitHub détecté ne peut pas être lié : son nom est invalide.",
+                          );
+                        }}>
+                        {liaisonDetecteeEnCours ? "Liaison…" : "Lier ce dépôt"}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                {suggestionsDuSite?.avertissements.map((avertissement) => (
+                  <p key={avertissement} className="muted">
+                    {avertissement}
+                  </p>
+                ))}
                 <form className={styles.liaisonFormulaire} onSubmit={(evenement) => void enregistrerLiaison(evenement)}>
                   <fieldset className={styles.liaisonChamps} disabled={permissions?.sites_manage !== true}>
                     <label className={styles.liaisonChamp} htmlFor="liaison-adresse">
