@@ -369,6 +369,30 @@ export function estToucheSon(touche: {
 }
 
 /**
+ * Touche pour ouvrir le diagnostic de sante (H seul, sans modificateur).
+ *
+ * Meme pattern que « R », « F » et « M » : une lettre seule, sans modificateur
+ * de commande, ignoree pendant une saisie ou sous une modale par l'ecouteur
+ * du tableau de bord. La pastille de sante de l'entete reste le bouton
+ * decouvrable correspondant.
+ */
+export function estToucheSante(touche: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return (
+    touche.key.toLowerCase() === "h" &&
+    !touche.ctrlKey &&
+    !touche.metaKey &&
+    !touche.shiftKey &&
+    !touche.altKey
+  );
+}
+
+/**
  * Touche pour basculer le plein écran (F seul, sans modificateur).
  */
 export function estTouchePleinEcran(touche: {

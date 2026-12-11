@@ -1,0 +1,124 @@
+/* Taches et systeme : compteurs de files et jauges sans invention. */
+
+.avertissements {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.compteurs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+  margin: 0;
+}
+
+.compteurs div {
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.compteurs dt {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+}
+
+.compteurs dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--ui-text-section-heading);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.jauges {
+  display: grid;
+  gap: var(--ui-space-4);
+}
+
+.jaugeBloc {
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.jaugeBloc p {
+  margin: 0;
+  font-size: var(--ui-text-small);
+}
+
+.jauge {
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.jaugeEntete {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ui-space-1) var(--ui-space-3);
+}
+
+.jaugeEntete strong {
+  color: var(--ink);
+  font-size: var(--ui-text-label);
+}
+
+.jaugeEntete span {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.jaugePiste {
+  height: 0.55rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-2);
+}
+
+.jaugeRemplissage {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.jaugeRemplissageOrange {
+  background: var(--warning);
+}
+
+.jaugeRemplissageRouge {
+  background: var(--danger);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2) var(--ui-space-5);
+  margin: 0;
+}
+
+.meta div {
+  display: grid;
+  gap: var(--ui-space-1);
+}
+
+.meta dt {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+}
+
+.meta dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--ui-text-label);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .compteurs {
+    grid-template-columns: 1fr;
+  }
+}

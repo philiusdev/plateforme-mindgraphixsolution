@@ -10,6 +10,8 @@ import { Badge, EtatVide, Pagination, Squelette } from "@/components/ui";
 import styles from "./admin-securite.module.css";
 import { displayDate, nombre } from "./admin/affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
+import type { DemandeConfirmation } from "./admin/etats";
+import { VueSessions } from "./admin/vue-sessions";
 
 type Acces = {
   id: number;
@@ -100,9 +102,11 @@ function reponseValide(valeur: unknown): valeur is Reponse {
 export function AdminSecurite({
   relecture = 0,
   onChargementChange,
+  confirmer,
 }: {
   relecture?: number;
   onChargementChange?: (enCours: boolean) => void;
+  confirmer?: (demande: DemandeConfirmation) => void;
 }) {
   const [jours, setJours] = useState(7);
   const [page, setPage] = useState(1);
@@ -234,6 +238,8 @@ export function AdminSecurite({
           d’authentification de la console ne sont plus utilisées.
         </p>
       </PanneauConsole>
+
+      <VueSessions confirmer={confirmer} relecture={relecture} />
 
       {donnees ? (
         <>

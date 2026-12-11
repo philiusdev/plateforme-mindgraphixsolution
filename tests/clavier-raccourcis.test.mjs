@@ -7,6 +7,7 @@ import {
   estToucheAide,
   estTouchePalette,
   estTouchePleinEcran,
+  estToucheSante,
   estToucheSon,
   hintRaccourciOnglet,
   positionRaccourciOnglet,
@@ -80,6 +81,16 @@ test("plein écran : F seul pour basculer le plein écran", () => {
   assert.equal(estTouchePleinEcran({ key: "f", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }), false);
 });
 
+test("sante : H seul pour ouvrir le diagnostic de la plateforme", () => {
+  assert.equal(estToucheSante({ key: "h", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
+  assert.equal(estToucheSante({ key: "H", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), true);
+  assert.equal(estToucheSante({ key: "h", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }), false);
+  assert.equal(estToucheSante({ key: "h", ctrlKey: false, metaKey: true, shiftKey: false, altKey: false }), false);
+  assert.equal(estToucheSante({ key: "h", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }), false);
+  assert.equal(estToucheSante({ key: "h", ctrlKey: false, metaKey: false, shiftKey: false, altKey: true }), false);
+  assert.equal(estToucheSante({ key: "g", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }), false);
+});
+
 test("les raccourcis de navigation et de recherche respectent saisie et modales", () => {
   const sourceOnglets = sourceRaccourcis.slice(
     sourceRaccourcis.indexOf("export function useRaccourcisOnglets"),
@@ -104,6 +115,7 @@ test("aucun raccourci inconnu : les predicats refusent toute touche sans rapport
     assert.equal(estToucheActualiser({ key, ...sansModificateur }), key === "r" || key === "R");
     assert.equal(estToucheSon({ key, ...sansModificateur }), key === "m" || key === "M");
     assert.equal(estTouchePleinEcran({ key, ...sansModificateur }), key === "f" || key === "F");
+    assert.equal(estToucheSante({ key, ...sansModificateur }), key === "h" || key === "H");
     assert.equal(estTouchePalette({ key, ctrlKey: true, metaKey: false, altKey: false, shiftKey: true }), key === "k" || key === "K");
     assert.equal(estToucheAide({ key, ctrlKey: false, metaKey: false, altKey: false }), key === "?");
   }

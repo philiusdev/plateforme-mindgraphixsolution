@@ -1,0 +1,233 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import {
+  deriverEtatBarreSante,
+  formaterOctets,
+  formaterUptime,
+  nombreOuNonRenseigne,
+  pourcentage,
+  tonEtatTache,
+  tronquerTexte,
+} from "../components/admin/console-pro.ts";
+import { estToucheSante } from "../components/admin/clavier.ts";
+
+const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
+
+/* ========================================================================= *
+ * BARRE DE SANTE GLOBALE
+ * ========================================================================= */
+
+test("barre de sante : ok est operationnel, degrade compte les injoignables, hs est indisponible", () => {
+  assert.deepEqual(deriverEtatBarreSante({ status: "ok", sites: { injoignables: 0 } }), {
+    ton: "vert",
+    libelle: "Opérationnel",
+    sitesInjoignables: 0,
+  });
+  assert.deepEqual(deriverEtatBarreSante({ status: "degrade", sites: { injoignables: 3 } }), {
+    ton: "orange",
+    libelle: "Dégradé · 3 sites injoignables",
+    sitesInjoignables: 3,
+  });
+  assert.equal(
+    deriverEtatBarreSante({ status: "degrade", sites: { injoignables: 1 } }).libelle,
+    "Dégradé · 1 site injoignable",
+  );
+  // Sans compteur de sites, le degrade ne pretend pas un nombre.
+  assert.equal(deriverEtatBarreSante({ status: "degrade", sites: null }).libelle, "Dégradé");
+  assert.deepEqual(deriverEtatBarreSante({ status: "hs" }), {
+    ton: "rouge",
+    libelle: "Indisponible",
+    sitesInjoignables: null,
+  });
+});
+
+test("barre de sante : une reponse illisible ou inconnue n'est jamais operationnelle", () => {
+  for (const corps of [null, undefined, "ok", 42, {}, { status: "inconnu" }, { status: 200 }]) {
+    const etat = deriverEtatBarreSante(corps);
+    assert.equal(etat.ton, "rouge");
+    assert.equal(etat.libelle, "Indisponible");
+  }
+});
+
+test("barre de sante : un seul intervalle de 60 s, pause quand l'onglet est cache", () => {
+  const barre = lire("../components/admin/barre-sante-globale.tsx");
+  assert.match(barre, /INTERVALLE_SANTE_GLOBALE_MS = 60_000/);
+  assert.equal((barre.match(/setInterval/g) ?? []).length, 1);
+  assert.match(barre, /clearInterval\(intervalle\)/);
+  assert.match(barre, /document\.visibilityState === "visible"/);
+  assert.match(barre, /fetch\("\/api\/health"/);
+  assert.match(barre, /aria-live="polite"/);
+  assert.match(barre, /<button/);
+  assert.match(barre, /onClick=\{onOuvrirSante\}/);
+});
+
+test("barre de sante : montee dans l'entete du tableau de bord", () => {
+  const tableauBord = lire("../components/admin-dashboard.tsx");
+  const entete = tableauBord.slice(
+    tableauBord.indexOf('className={styles.accountActions}'),
+    tableauBord.indexOf("</header>"),
+  );
+  assert.match(entete, /<BarreSanteGlobale onOuvrirSante=\{ouvrirSante\} \/>/);
+});
+
+/* ========================================================================= *
+ * ROUTES RELAIS
+ * ========================================================================= */
+
+test("relais sessions : GET et DELETE gardes par security.view vers les chemins du contrat", () => {
+  const liste = lire("../app/api/admin/securite/sessions/route.ts");
+  assert.match(liste, /requirePlatformPermission\(request, "security\.view"\)/);
+  assert.match(liste, /proxyAdmin\(request, \{/);
+  assert.match(liste, /chemin: "\/v1\/admin\/securite\/sessions"/);
+
+  const revoke = lire("../app/api/admin/securite/sessions/[id]/route.ts");
+  assert.match(revoke, /export async function DELETE/);
+  assert.match(revoke, /requirePlatformPermission\(request, "security\.view"\)/);
+  assert.match(revoke, /encodeURIComponent\(id\)/);
+  assert.match(revoke, /\/v1\/admin\/securite\/sessions\/\$\{encodeURIComponent\(id\)\}/);
+});
+
+test("relais jobs et systeme : permissions du contrat, lecture seule", () => {
+  const jobs = lire("../app/api/admin/jobs/route.ts");
+  assert.match(jobs, /requirePlatformPermission\(request, "development\.view"\)/);
+  assert.match(jobs, /chemin: "\/v1\/admin\/jobs"/);
+  assert.doesNotMatch(jobs, /export async function (POST|PUT|PATCH|DELETE)/);
+
+  const systeme = lire("../app/api/admin/systeme/route.ts");
+  assert.match(systeme, /requirePlatformPermission\(request, "security\.view"\)/);
+  assert.match(systeme, /chemin: "\/v1\/admin\/systeme"/);
+  assert.doesNotMatch(systeme, /export async function (POST|PUT|PATCH|DELETE)/);
+});
+
+/* ========================================================================= *
+ * VUE SESSIONS
+ * ========================================================================= */
+
+test("sessions : revocation confirmee en rouge, session actuelle protegee des le bouton", () => {
+  const vue = lire("../components/admin/vue-sessions.tsx");
+  assert.match(vue, /confirmer\(\{/);
+  assert.match(vue, /ton: "rouge"/);
+  assert.match(vue, /libelleConfirmer: "Révoquer la session"/);
+  assert.match(vue, /method: "DELETE"/);
+  assert.match(vue, /\/api\/admin\/securite\/sessions\/\$\{encodeURIComponent\(session\.id\)\}/);
+  // Auto-session : desactivee dans le rendu ET refusee par le garde de `revoquer`.
+  assert.match(vue, /session\.actuelle \|\| !confirmer/);
+  assert.match(vue, /if \(!confirmer \|\| session\.actuelle\) return;/);
+  assert.match(vue, /Impossible sur votre session actuelle/);
+  assert.match(vue, /Cette session/);
+});
+
+test("sessions : erreurs du serveur affichees telles quelles, dates relatives avec titre absolu", () => {
+  const vue = lire("../components/admin/vue-sessions.tsx");
+  assert.match(vue, /messageErreurServeur\(corps/);
+  assert.match(vue, /typeof erreur === "string" && erreur\.trim\(\)\) return erreur;/);
+  assert.match(vue, /<Horodatage valeur=\{session\.cree_le\} \/>/);
+  assert.match(vue, /tronquerTexte\(session\.user_agent, 48\)/);
+  assert.match(vue, /title=\{valeurTexte\(session\.user_agent\)\}/);
+});
+
+test("securite : la vue sessions est montee et recoit la confirmation du tableau de bord", () => {
+  const securite = lire("../components/admin-securite.tsx");
+  assert.match(securite, /<VueSessions confirmer=\{confirmer\} relecture=\{relecture\} \/>/);
+  const tableauBord = lire("../components/admin-dashboard.tsx");
+  assert.match(tableauBord, /<AdminSecurite[\s\S]{0,300}confirmer=\{demander\}/);
+});
+
+/* ========================================================================= *
+ * VUES TACHES ET SYSTEME
+ * ========================================================================= */
+
+test("taches : lecture seule, avertissements affiches, erreur tronquee telle quelle", () => {
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  assert.match(vue, /fetch\("\/api\/admin\/jobs"/);
+  assert.match(vue, /fetch\("\/api\/admin\/systeme"/);
+  assert.match(vue, /<Avertissements valeurs=\{donnees\?\.\avertissements\} \/>/g);
+  assert.match(vue, /tronquerTexte\(tache\.erreur, 120\)/);
+  assert.match(vue, /title=\{valeurTexte\(tache\.erreur\)\}/);
+  // Aucun bouton de relance invente : le contrat ne porte aucune action.
+  assert.doesNotMatch(vue, /Relancer|relance.*<Bouton|POST/);
+});
+
+test("taches et systeme vivent en developpement, systeme garde par security.view cote ecran", () => {
+  const dev = lire("../components/admin/panneau-developpement.tsx");
+  assert.match(dev, /<VueTaches \/>/);
+  assert.match(dev, /canViewSysteme \? <VueSysteme \/> : null/);
+  const tableauBord = lire("../components/admin-dashboard.tsx");
+  assert.match(tableauBord, /canViewSysteme=\{roleAutorisePermission\(role, "security\.view"\)\}/);
+});
+
+test("degradation sans champs : les helpers disent « Non renseigné », jamais un zero invente", () => {
+  assert.equal(nombreOuNonRenseigne(null), "Non renseigné");
+  assert.equal(nombreOuNonRenseigne(undefined), "Non renseigné");
+  assert.equal(nombreOuNonRenseigne(0), "0");
+  assert.equal(formaterOctets(null), "Non renseigné");
+  assert.equal(formaterOctets(-1), "Non renseigné");
+  assert.equal(formaterOctets(0), "0 o");
+  assert.equal(formaterUptime(null), "Non renseigné");
+  assert.equal(pourcentage(null, 100), null);
+  assert.equal(pourcentage(50, null), null);
+  assert.equal(pourcentage(50, 0), null);
+  assert.equal(pourcentage(150, 100), 100);
+  assert.equal(pourcentage(25, 100), 25);
+  assert.equal(tronquerTexte(null, 10), "Non renseigné");
+  assert.equal(tronquerTexte("court", 10), "court");
+  assert.equal(tronquerTexte("0123456789ABC", 10), "0123456789…");
+});
+
+test("taches : le ton d'un etat suit son libelle brut, sans le traduire", () => {
+  assert.equal(tonEtatTache("failed"), "rouge");
+  assert.equal(tonEtatTache("completed"), "vert");
+  assert.equal(tonEtatTache("running"), "bleu");
+  assert.equal(tonEtatTache("pending"), "orange");
+  assert.equal(tonEtatTache("quelque_chose"), "neutre");
+  assert.equal(tonEtatTache(null), "neutre");
+});
+
+test("systeme : jauges seulement avec mesure, uptime humain, coeurs optionnels defensifs", () => {
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  assert.match(vue, /role="progressbar"/);
+  assert.match(vue, /pct !== null \? \(/);
+  assert.match(vue, /formaterUptime\(donnees\.uptime_sec\)/);
+  assert.match(vue, /typeof donnees\.coeurs === "number"/);
+  assert.match(vue, /charge_moyenne/);
+});
+
+/* ========================================================================= *
+ * PALETTE ET RACCOURCI SANTE
+ * ========================================================================= */
+
+test("palette : commandes sante, sessions, taches et systeme, gardees par les onglets visibles", () => {
+  const tableauBord = lire("../components/admin-dashboard.tsx");
+  const debut = tableauBord.indexOf("const commandesPalette = useMemo(");
+  const fin = tableauBord.indexOf("Le compte a rebours de l'actualisation automatique");
+  const bloc = tableauBord.slice(debut, fin);
+  assert.match(bloc, /id: "action-sante"/);
+  assert.match(bloc, /id: "action-sessions"/);
+  assert.match(bloc, /allerSection\("security", "vue-sessions"\)/);
+  assert.match(bloc, /id: "action-taches"/);
+  assert.match(bloc, /allerSection\("development", "vue-taches"\)/);
+  assert.match(bloc, /id: "action-systeme"/);
+  assert.match(bloc, /allerSection\("development", "vue-systeme"\)/);
+  assert.match(bloc, /visibles\.some\(\(item\) => item\.id === "security"\)/);
+  assert.match(bloc, /roleAutorisePermission\(role, "security\.view"\)/);
+  // Les commandes deleguent aux ecrans : aucune revocation directe depuis la palette.
+  assert.doesNotMatch(bloc, /method: "DELETE"|Révoquer la session/);
+});
+
+test("raccourci sante : H seul, sans modificateur, documente dans l'aide", () => {
+  const sans = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+  assert.equal(estToucheSante({ key: "h", ...sans }), true);
+  assert.equal(estToucheSante({ key: "H", ...sans }), true);
+  assert.equal(estToucheSante({ key: "h", ...sans, ctrlKey: true }), false);
+  assert.equal(estToucheSante({ key: "h", ...sans, metaKey: true }), false);
+  assert.equal(estToucheSante({ key: "h", ...sans, altKey: true }), false);
+  assert.equal(estToucheSante({ key: "g", ...sans }), false);
+
+  const aide = lire("../components/admin/aide-raccourcis.tsx");
+  assert.match(aide, /touches: \["H"\]/);
+  const tableauBord = lire("../components/admin-dashboard.tsx");
+  assert.match(tableauBord, /estToucheSante\(e\)/);
+  assert.match(tableauBord, /ouvrirSante\(\)/);
+});

@@ -1,0 +1,28 @@
+/* Vue Sessions : lignes denses, appareil tronque proprement. */
+
+.badgeSession {
+  display: inline-flex;
+  margin-left: var(--ui-space-2);
+}
+
+.appareil {
+  display: inline-block;
+  max-width: 22rem;
+  overflow-wrap: anywhere;
+}
+
+.ip {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.action {
+  display: grid;
+  gap: var(--ui-space-1);
+  justify-items: start;
+}
+
+.raison {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}

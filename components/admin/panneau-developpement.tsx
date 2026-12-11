@@ -16,6 +16,7 @@ import {
   PanneauConsole,
 } from "./console-ui";
 import { BaseDeDonneesProduction } from "./base-de-donnees-production";
+import { VueSysteme, VueTaches } from "./vue-taches-systeme";
 import { ComptesFournisseurs } from "./comptes-fournisseurs";
 const EditeurCode = dynamic(
   () => import("./editeur-code").then((module) => module.EditeurCode),
@@ -259,6 +260,7 @@ export function PanneauDeveloppement({
   canMerge,
   canManageSites,
   canProvisionSites,
+  canViewSysteme = false,
   onChangerArchive,
   confirmer,
 }: {
@@ -266,6 +268,8 @@ export function PanneauDeveloppement({
   canMerge: boolean;
   canManageSites: boolean;
   canProvisionSites: boolean;
+  /** La vue systeme exige `security.view` : le relais garde la meme porte. */
+  canViewSysteme?: boolean;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
   confirmer: (demande: DemandeConfirmation) => void;
 }) {
@@ -584,6 +588,9 @@ export function PanneauDeveloppement({
       />
 
       <BaseDeDonneesProduction confirmer={confirmer} canProduction={canMerge} />
+
+      <VueTaches />
+      {canViewSysteme ? <VueSysteme /> : null}
 
       {afficherRechercheSites && <GrilleKpi auto={vue !== "tout"}>
         <KpiConsole
