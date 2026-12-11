@@ -38,9 +38,9 @@
 .cadre {
   position: relative;
   height: 168px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon-lg);
-  background: var(--surface-2);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
   overflow: hidden;
 }
 
@@ -152,12 +152,16 @@
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--rayon);
+  background: var(--surface-2);
 }
 
 .groupeRegles legend {
   padding: 0 5px;
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 /* Une respiration entre deux sections du meme panneau. Utilisee sur les
@@ -182,4 +186,107 @@
    elle plutot que de toucher la liste. */
 .actionsEspacees {
   padding-bottom: 6px;
+}
+
+/*
+ * Portee du panneau. Les libelles de formulaire passent en 12px semibold au-dessus
+ * de leur champ, les champs gardent leur bordure et leur focus accent. Les
+ * pastilles y sont neutres, seule la pastille avant le libelle porte la
+ * couleur du ton. Les boutons desactives gardent un texte lisible en ton
+ * attenue, et l'action destructive n'affiche sa couleur qu'au survol.
+ */
+.panneau :global(.stack) label {
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.panneau :global(.stack) input:not([type="checkbox"]):focus,
+.panneau :global(.stack) textarea:focus,
+.panneau :global(.stack) select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.panneau :global(.stack) input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.panneau :global(.switch) {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panneau :global(.switch input[type="checkbox"]) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--primary);
+}
+
+.panneau :global(.ui-badge.ui-badge--neutre),
+.panneau :global(.ui-badge.ui-badge--vert),
+.panneau :global(.ui-badge.ui-badge--orange),
+.panneau :global(.ui-badge.ui-badge--rouge),
+.panneau :global(.ui-badge.ui-badge--bleu) {
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.panneau :global(.ui-badge)::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+
+.panneau :global(.ui-badge--vert)::before { background: var(--success); }
+.panneau :global(.ui-badge--orange)::before { background: var(--warning); }
+.panneau :global(.ui-badge--rouge)::before { background: var(--danger); }
+.panneau :global(.ui-badge--bleu)::before { background: var(--info); }
+
+.panneau :global(.muted-badge) {
+  font-variant-numeric: tabular-nums;
+}
+
+.panneau :global(button:disabled) {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  opacity: 1;
+}
+
+.panneau :global(.text-button:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.panneau :global(.text-button.danger) {
+  color: var(--ink-doux);
+}
+
+.panneau :global(.text-button.danger:hover:not(:disabled)) {
+  color: var(--danger);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.panneau :global(.text-button.danger:disabled) {
+  color: var(--muted);
+}
+
+.panneau :global(input:disabled),
+.panneau :global(select:disabled),
+.panneau :global(textarea:disabled) {
+  background: var(--surface-2);
+  color: var(--muted);
 }

@@ -892,7 +892,7 @@ export function AdminBillingPanel({
   }
 
   return (
-    <div className="console-page">
+    <div className={`console-page ${styles.page}`}>
       <FileMessages messages={messages} onEffacer={oublier} />
 
       <PanneauConsole
@@ -963,6 +963,7 @@ export function AdminBillingPanel({
               {
                 cle: "montant",
                 titre: "Montant",
+                aligne: "droite",
                 rendu: (a) =>
                   a.plan ? (
                     <>
@@ -989,6 +990,7 @@ export function AdminBillingPanel({
               {
                 cle: "prochain",
                 titre: "Prochaine facture",
+                aligne: "droite",
                 rendu: (a) =>
                   a.status !== "canceled" && !a.cancel_at_period_end && a.plan ? (
                     <>
@@ -1335,7 +1337,7 @@ export function AdminBillingPanel({
                 titre: "Numéro",
                 rendu: (f) => (
                   <>
-                    <strong>{f.number}</strong>
+                    <strong className={styles.numero}>{f.number}</strong>
                     <small>{f.tenant?.name ?? nomDe(f.tenant_id)}</small>
                   </>
                 ),

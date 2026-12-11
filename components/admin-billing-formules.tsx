@@ -302,6 +302,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
 
   return (
     <PanneauConsole
+      className={styles.panneau}
       titre="Forfaits de l’agence"
       description="Les frais de création sont ponctuels et confirmés au devis ; le prix par période est l’entretien récurrent. Les changements d’abonnement s’appliquent aux prochaines factures."
       actions={

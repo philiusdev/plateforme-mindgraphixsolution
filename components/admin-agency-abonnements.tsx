@@ -339,6 +339,7 @@ export function AdminAgencyAbonnements() {
 
   return (
     <PanneauConsole
+      className={styles.panneau}
       titre="Ce que couvrent les formules"
       description="Les forfaits se créent et les abonnements se gèrent dans l’onglet Facturation. Cet écran répond à l’autre question, celle qui engage l’agence : quelles prestations du catalogue chaque formule promet, et qui la porte."
       actions={

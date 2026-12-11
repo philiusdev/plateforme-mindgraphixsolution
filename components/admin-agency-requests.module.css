@@ -29,10 +29,10 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 14px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon-lg);
-  background: var(--surface);
+  padding: 12px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
 }
 
 /* La recherche prend ce qui reste. Elle est la premiere : c'est le filtre dont
@@ -50,9 +50,9 @@
 }
 
 .champ label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -63,11 +63,18 @@
   min-width: 0;
   min-height: 34px;
   padding: 7px 10px;
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink);
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+
+.champ input:hover:not(:disabled),
+.champ select:hover:not(:disabled) {
+  border-color: var(--line-fort);
 }
 
 .champ select {
@@ -88,8 +95,15 @@
 
 .champ input:focus-visible,
 .champ select:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.champ input:disabled,
+.champ select:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
 }
 
 /*
@@ -100,9 +114,10 @@
 .periode {
   margin: 0;
   padding-left: 10px;
-  border-left: 2px solid var(--line-fort);
+  border-left: 1px solid var(--line-fort);
   font-size: 12px;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /*
@@ -114,6 +129,7 @@
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  font-variant-numeric: tabular-nums;
 }
 
 /*
@@ -123,7 +139,7 @@
  */
 .liste {
   display: grid;
-  gap: 2px;
+  gap: 10px;
   min-width: 0;
   scroll-margin-top: 24px;
 }
@@ -132,6 +148,116 @@
   outline: 2px solid var(--primary);
   outline-offset: 6px;
   border-radius: var(--rayon);
+}
+
+/* Les fiches sont des cartes sobres de meme famille que le panneau : filet fin,
+   fond de carte, survol qui ne fait que renforcer le filet. */
+.liste :global(.record) {
+  padding: 14px 16px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+}
+
+.liste :global(.record:first-of-type) {
+  padding-top: 14px;
+}
+
+.liste :global(.record:hover) {
+  border-color: var(--line-fort);
+}
+
+.liste :global(.record-title strong) {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* La ligne de prix se pose a droite de la fiche, montants en chiffres tabulaires. */
+.prixLigne {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.prixLigne strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.prixLigne small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Portee du panneau. Les pastilles de statut y sont neutres : fond et texte
+ * sobres, seule la pastille avant le libelle porte la couleur du ton. Les
+ * boutons desactives restent lisibles en texte attenue, sans aplat d'accent,
+ * et l'action destructive n'affiche sa couleur qu'au survol.
+ */
+.panneau :global(.ui-badge.ui-badge--neutre),
+.panneau :global(.ui-badge.ui-badge--vert),
+.panneau :global(.ui-badge.ui-badge--orange),
+.panneau :global(.ui-badge.ui-badge--rouge),
+.panneau :global(.ui-badge.ui-badge--bleu) {
+  border: 1px solid var(--line);
+  border-radius: var(--puce);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.panneau :global(.ui-badge)::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+
+.panneau :global(.ui-badge--vert)::before { background: var(--success); }
+.panneau :global(.ui-badge--orange)::before { background: var(--warning); }
+.panneau :global(.ui-badge--rouge)::before { background: var(--danger); }
+.panneau :global(.ui-badge--bleu)::before { background: var(--info); }
+
+.panneau :global(.muted-badge) {
+  font-variant-numeric: tabular-nums;
+}
+
+.panneau :global(button:disabled) {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  opacity: 1;
+}
+
+.panneau :global(.text-button:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.panneau :global(.text-button.danger) {
+  color: var(--ink-doux);
+}
+
+.panneau :global(.text-button.danger:hover:not(:disabled)) {
+  color: var(--danger);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.panneau :global(.text-button.danger:disabled) {
+  color: var(--muted);
 }
 
 .messages {
@@ -174,13 +300,13 @@
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--rayon);
-  background: var(--surface);
+  background: var(--carte);
 }
 
 .message p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.message small { color: var(--muted); }
+.message small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .message_client { justify-self: start; }
-.message_agent { justify-self: end; }
+.message_agent { justify-self: end; background: var(--surface-2); }
 .message_system { justify-self: center; }
 
 .messagesFormulaire {
@@ -192,15 +318,21 @@
   width: 100%;
   min-height: 84px;
   padding: 10px;
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
   resize: vertical;
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+
+.messagesFormulaire textarea:hover:not(:disabled) {
+  border-color: var(--line-fort);
 }
 
 .messagesFormulaire textarea:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
 }
