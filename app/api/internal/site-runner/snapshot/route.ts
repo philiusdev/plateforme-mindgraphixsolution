@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { brancheDeveloppementValide } from "@/lib/github-source-safety";
-import { jetonsSite } from "@/lib/comptes-fournisseurs";
-import { getAdminClient } from "@/lib/supabase-admin";
-import { GitHubSnapshotError, chargerSnapshotGitHub } from "@/services/site-runner/github-snapshot";
+import { ARRET_SNAPSHOT_RUNNER } from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
 import { verifierDemandeSnapshot } from "@/services/site-runner/github-ticket";
 
+/**
+ * Snapshot GitHub demande par le runner de site : indisponible.
+ *
+ * Le ticket a usage unique vivait dans une table de la base de la console
+ * et mgs n'expose pas d'equivalent : la route conserve la validation du
+ * corps borne et la signature HMAC de la demande (400/401 inchanges), puis
+ * repond `503` explicite. Aucun ticket n'est consomme, aucun depot n'est
+ * lu et aucun fichier n'est renvoye ici ; le runner echoue alors avec son
+ * propre message, sans snapshot invente.
+ */
+
+export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
 const schema = z.object({ request_id: z.string().uuid() });
@@ -62,63 +72,5 @@ export async function POST(request: Request) {
     signature,
   })) return erreurJson("Signature runner absente, invalide ou expiree.", 401);
 
-  const admin = getAdminClient();
-  const { data: ticket, error: consumeError } = await admin
-    .from("site_runner_snapshot_tickets")
-    .delete()
-    .eq("request_id", parsed.data.request_id)
-    .gt("expires_at", new Date().toISOString())
-    .select("site_id,branch")
-    .maybeSingle();
-  if (consumeError) {
-    console.error("[mgs-site-runner] Consommation du ticket impossible.", consumeError.message);
-    return erreurJson("Le controle du ticket est momentanement indisponible.", 503);
-  }
-  if (!ticket || typeof ticket.site_id !== "string" || typeof ticket.branch !== "string") {
-    return erreurJson("Le ticket est expire, invalide ou deja utilise.", 401);
-  }
-  if (!brancheDeveloppementValide(ticket.site_id, ticket.branch)) {
-    return erreurJson("La branche n'est pas autorisee pour ce site.", 403);
-  }
-
-  const { data: site, error: siteError } = await admin
-    .from("sites")
-    .select("github_repository")
-    .eq("id", ticket.site_id)
-    .maybeSingle();
-  if (siteError) {
-    console.error("[mgs-site-runner] Lecture du depot associe impossible.", siteError.message);
-    return erreurJson("Le site est momentanement indisponible.", 503);
-  }
-  if (!site || typeof site.github_repository !== "string") {
-    return erreurJson("Le depot GitHub du site est indisponible.", 404);
-  }
-  const repositoryParts = site.github_repository.split("/");
-  if (
-    repositoryParts.length !== 2 ||
-    !repositoryParts.every((part) => /^[A-Za-z0-9_.-]+$/.test(part))
-  ) {
-    return erreurJson("Le depot GitHub associe au site est invalide.", 409);
-  }
-  // Le depot peut vivre sur le compte personnel d'un administrateur.
-  const token = (await jetonsSite(ticket.site_id)).githubToken;
-  if (!token) return erreurJson("L'integration GitHub serveur est indisponible.", 503);
-
-  try {
-    const files = await chargerSnapshotGitHub({
-      owner: repositoryParts[0],
-      repository: repositoryParts[1],
-      branch: ticket.branch,
-      token,
-      signal: AbortSignal.timeout(40_000),
-    });
-    return NextResponse.json({
-      request_id: parsed.data.request_id,
-      files,
-    }, { headers: { "Cache-Control": "no-store, private" } });
-  } catch (cause) {
-    if (cause instanceof GitHubSnapshotError) return erreurJson(cause.message, cause.status);
-    console.error("[mgs-site-runner] Lecture du snapshot impossible.", cause);
-    return erreurJson("Le snapshot du site n'a pas pu etre prepare.", 503);
-  }
+  return arretConsole(ARRET_SNAPSHOT_RUNNER);
 }

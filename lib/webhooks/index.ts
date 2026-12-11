@@ -31,26 +31,18 @@ export type { WebhookEventName, WebhookPayload } from "./events";
 export { livrerWebhook, livrerWebhookAvecRetry, type ResultatLivraison } from "./delivery";
 
 /**
- * Liste les webhooks actifs d'un site avec leur statut de dernière livraison.
+ * Liste des webhooks actifs : retiree avec le registre.
  *
- * Utilisé par le health-check pour évaluer la santé des webhooks sortants.
+ * Le health-check qui l'appelait recoit une erreur explicite plutot qu'une
+ * liste vide presentee comme un constat : aucun webhook n'est liste ici.
  */
 export async function listerWebhooksActifs(
-  supabase: import("@supabase/supabase-js").SupabaseClient,
-  limite = 50,
+  _client: unknown,
+  _limite = 50,
 ): Promise<unknown[]> {
-  const COLONNES_WEBHOOK = "id,site_id,url,secret,evenements,actif,dernier_envoi,nombre_envois,nombre_echecs,created_at,updated_at";
-  const { data, error } = await supabase
-    .from("webhooks_config")
-    .select(COLONNES_WEBHOOK)
-    .eq("actif", true)
-    .order("created_at", { ascending: false })
-    .limit(limite);
-
-  if (error) {
-    console.error("Erreur lors de la liste des webhooks actifs:", error);
-    return [];
-  }
-
-  return data ?? [];
+  void _client;
+  void _limite;
+  throw new Error(
+    "WEBHOOKS_V1_RETIRES: le registre des webhooks de la console est arrêté, aucun webhook actif ne peut être listé.",
+  );
 }

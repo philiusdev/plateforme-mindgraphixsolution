@@ -1,15 +1,19 @@
-// Moteur de recherche full-text avec filtres avancés pour la plateforme MGS.
-// Fournit des capacités de recherche avancées sur les entités indexées.
-
-import type { SupabaseClient } from "@supabase/supabase-js";
+// Moteur de recherche avancee : retire de la console.
+//
+// L'index vivait dans la table `search_index`. Les fonctions de lecture
+// levent un refus explicite ; seul l'export pur d'une liste deja obtenue
+// par l'appelant est conserve (format CSV neutre, donc sur).
 
 import { celluleCsv } from "../admin-csv.ts";
 
-/** Effectue une recherche avancée avec filtres complexes. */
+const RECHERCHE_RETIREE =
+  "RECHERCHE_V1_RETIREE: la recherche v1 de la console est arrêtée, aucun index n'est lu ici.";
+
+/** Effectue une recherche avancee : refuse, aucun index n'est lu ici. */
 export async function avancée(
-  supabase: SupabaseClient,
-  query: string,
-  filters: {
+  _client: unknown,
+  _query: string,
+  _filters: {
     types?: Array<"demande" | "message" | "facture" | "offre" | "prestation">;
     dateDebut?: string;
     dateFin?: string;
@@ -26,66 +30,17 @@ export async function avancée(
   }>;
   total: number;
 }> {
-  // Recherche de base dans l'index
-  let queryBuilder = supabase
-    .from("search_index")
-    .select("*", { count: "exact" })
-    .textSearch("titre", query, { type: "plain" });
-
-  // Application des filtres de type
-  if (filters.types && filters.types.length > 0) {
-    const typeConditions = filters.types.map((t) => `type.eq.${t}`).join(",");
-    queryBuilder = queryBuilder.or(typeConditions);
-  }
-
-  // Filtres de date
-  if (filters.dateDebut) {
-    queryBuilder = queryBuilder.gte("created_at", filters.dateDebut);
-  }
-  if (filters.dateFin) {
-    queryBuilder = queryBuilder.lte("created_at", filters.dateFin);
-  }
-
-  // Tri par pertinence (score) et limite
-  if (filters.maxResults) {
-    queryBuilder = queryBuilder.limit(filters.maxResults);
-  }
-
-  const { data, error, count } = await queryBuilder;
-
-  if (error) {
-    console.error("❌ Erreur recherche avancée:", error);
-    return { results: [], total: 0 };
-  }
-
-  const results: Array<{
-    id: string;
-    title: string;
-    type: string;
-    score: number;
-    matchFields: Record<string, string[]>;
-  }> = (data ?? []).map((row: any) => ({
-    id: row.id,
-    title: row.titre || row.sujet || row.id,
-    type: row.type,
-    score: row._rank ?? 1.0,
-    matchFields: {
-      titre: (row.titre || "").split(" ").filter((w: string) => query.toLowerCase().includes(w.toLowerCase())),
-      sujet: (row.sujet || "").split(" ").filter((w: string) => query.toLowerCase().includes(w.toLowerCase())),
-    },
-  }));
-
-  return {
-    results,
-    total: count ?? 0,
-  };
+  void _client;
+  void _query;
+  void _filters;
+  throw new Error(RECHERCHE_RETIREE);
 }
 
-/** Recherche par facettes - retourne des résultats groupés par catégorie. */
+/** Recherche par facettes : refuse, meme decision que ci-dessus. */
 export async function parFacettes(
-  supabase: SupabaseClient,
-  query: string,
-  filters?: Record<string, unknown>
+  _client: unknown,
+  _query: string,
+  _filters?: Record<string, unknown>
 ): Promise<{
   results: Array<{
     id: string;
@@ -96,32 +51,10 @@ export async function parFacettes(
   facets: Record<string, Record<string, number>>;
   total: number;
 }> {
-  // Effectuer la recherche de base
-  const baseResultat = await import("./indexer").then(m => m.rechercher(supabase, query, {
-    filters: filters as any,
-    limit: 100,
-  }));
-
-  // Calculer les facettes à partir des résultats
-  const facets: Record<string, Record<string, number>> = {
-    type: {},
-    statut: {},
-  };
-
-  for (const result of baseResultat.results) {
-    // Compter par type
-    const type = result.type;
-    facets.type[type] = (facets.type[type] ?? 0) + 1;
-
-    // Note: Les facettes de statut nécessiteraient une jointure avec la table originale
-    // Pour l'instant, on laisse vide ou on peut enrichir plus tard
-  }
-
-  return {
-    results: baseResultat.results,
-    facets,
-    total: baseResultat.total,
-  };
+  void _client;
+  void _query;
+  void _filters;
+  throw new Error(RECHERCHE_RETIREE);
 }
 
 /** Exporte les résultats de recherche vers un format donné. */

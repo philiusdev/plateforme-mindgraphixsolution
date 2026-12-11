@@ -1,27 +1,17 @@
-import { NextResponse } from "next/server";
+import { ARRET_RECHERCHE_V1 } from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
 
-import { authenticateSite } from "@/lib/site-auth";
-import { rechercher } from "@/lib/search/indexer";
+/**
+ * Recherche v1 authentifiee par cle de site : retiree.
+ *
+ * L'index vivait dans la table `search_index` de Supabase. mgs expose une
+ * recherche globale de console (`GET /api/admin/recherche`, session
+ * administrateur, contrat par groupes), pas d'equivalent authentifie par
+ * cle de site, et aucun consommateur de la console ni des sites clients
+ * n'appelle cette route : `410 Gone` explicite, aucune recherche executee.
+ */
+export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-  const { searchParams } = new URL(request.url);
-  const query = searchParams.get("q") || "";
-  const page = Number(searchParams.get("page") || "1");
-  const limit = Number(searchParams.get("limit") || "20");
-  const type = searchParams.get("type") as any;
-
-  if (!query) {
-    return NextResponse.json({ results: [], total: 0, page: 1, totalPages: 0 });
-  }
-
-  const result = await rechercher(auth.supabase, query, {
-    page,
-    limit,
-    filters: { siteId: auth.siteId, tenantId: auth.tenantId, ...(type ? { type } : {}) },
-  });
-
-  return NextResponse.json(result);
+export async function GET() {
+  return arretConsole(ARRET_RECHERCHE_V1);
 }

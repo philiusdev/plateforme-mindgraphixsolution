@@ -1,4 +1,9 @@
-import { SupabaseClient } from "@supabase/supabase-js";
+/**
+ * Ancien gestionnaire de cles cote sites, jamais relie a une table :
+ * toutes ses fonctions restent fail-closed, sans aucun client de base.
+ * Le premier parametre historique est conserve (`unknown`, jamais lu)
+ * pour ne pas casser les appelants encore en place.
+ */
 
 export type ApiKeyStatus = "active" | "revoked" | "expired";
 
@@ -17,55 +22,55 @@ const GESTION_CLES_INDISPONIBLE =
  * passer n'importe quelle chaine d'au moins seize caracteres pour un secret.
  */
 export async function verifyCléApi(
-  supabase: SupabaseClient,
-  key: string
+  _client: unknown,
+  _key: string
 ): Promise<{ ok: boolean; error?: string }> {
-  void supabase;
-  void key;
+  void _client;
+  void _key;
   return { ok: false, error: GESTION_CLES_INDISPONIBLE };
 }
 
 export async function createCléApi(
-  supabase: SupabaseClient,
-  name: string
+  _client: unknown,
+  _name: string
 ): Promise<{ ok: boolean; key: string; error?: string }> {
-  void supabase;
-  void name;
+  void _client;
+  void _name;
   return { ok: false, key: "", error: GESTION_CLES_INDISPONIBLE };
 }
 
 export async function revokeCléApi(
-  supabase: SupabaseClient,
-  keyId: string
+  _client: unknown,
+  _keyId: string
 ): Promise<{ ok: boolean; error?: string }> {
-  void supabase;
-  void keyId;
+  void _client;
+  void _keyId;
   return { ok: false, error: GESTION_CLES_INDISPONIBLE };
 }
 
 export function verifyRateLimite(
-  supabase: SupabaseClient,
-  keyId: string
+  _client: unknown,
+  _keyId: string
 ): Promise<{ allowed: boolean; remaining: number }> {
-  void supabase;
-  void keyId;
+  void _client;
+  void _keyId;
   return Promise.resolve({ allowed: false, remaining: 0 });
 }
 
 export function registerAppelCléApi(
-  supabase: SupabaseClient,
-  keyId: string
+  _client: unknown,
+  _keyId: string
 ): Promise<{ ok: boolean }> {
-  void supabase;
-  void keyId;
+  void _client;
+  void _keyId;
   return Promise.resolve({ ok: false });
 }
 
 export async function listCléApi(
-  supabase: SupabaseClient,
-  siteId: string
+  _client: unknown,
+  _siteId: string
 ): Promise<{ clauses: { id: string; name: string; status: string }[]; error?: string }> {
-  void supabase;
-  void siteId;
+  void _client;
+  void _siteId;
   return { clauses: [], error: GESTION_CLES_INDISPONIBLE };
 }

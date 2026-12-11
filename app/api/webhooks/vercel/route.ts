@@ -1,10 +1,27 @@
 import { NextResponse } from "next/server";
 
 import {
+  ARRET_WEBHOOK_VERCEL_NON_CONFIGURE,
+  ARRET_WEBHOOK_VERCEL_SANS_EQUIVALENT,
+} from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
+import {
   normaliserEvenementDeploiementVercel,
   verifierSignatureWebhookVercel,
 } from "@/lib/vercel-webhook";
-import { getAdminClient } from "@/lib/supabase-admin";
+
+/**
+ * Webhook Vercel de deploiement : refuse explicitement, jamais enregistre.
+ *
+ * Le secret `MGS_VERCEL_WEBHOOK_SECRET` est verifie AVANT toute lecture du
+ * corps et avant tout acces a une base : absent ou trop court (constate en
+ * production le 10 decembre), la route repond `503` immediatement. Secret
+ * present, la signature SHA-1 sur le corps brut reste exigee (401 sinon) ;
+ * un evenement de deploiement valide repond ensuite `503`, car mgs
+ * n'expose pas d'endpoint d'enregistrement des evenements Vercel. Aucun
+ * evenement n'est lu ni ecrit en base ici, et aucun faux `200` n'est rendu.
+ * Les types d'evenements que la plateforme ignorait restent ignores (202).
+ */
 
 export const maxDuration = 10;
 
@@ -39,9 +56,11 @@ async function lireCorpsBrut(request: Request): Promise<Buffer | null> {
 }
 
 export async function POST(request: Request) {
+  // Garde en premier, avant le corps et avant toute base : un secret absent
+  // ne doit ouvrir aucun autre chemin.
   const secret = process.env.MGS_VERCEL_WEBHOOK_SECRET?.trim() ?? "";
   if (Buffer.byteLength(secret) < 32) {
-    return reponse({ error: "Webhook Vercel non configure." }, 503);
+    return arretConsole(ARRET_WEBHOOK_VERCEL_NON_CONFIGURE);
   }
 
   let rawBody: Buffer;
@@ -72,44 +91,7 @@ export async function POST(request: Request) {
   if (evenement.type === "ignore") return reponse({ received: true, ignored: true }, 202);
   if (evenement.type === "invalid") return reponse({ error: "Evenement Vercel invalide." }, 400);
 
-  try {
-    const admin = getAdminClient();
-    const { data: sites, error: erreurSite } = await admin
-      .from("sites")
-      .select("id")
-      .eq("vercel_project_id", evenement.event.project_id)
-      .limit(2);
-    if (erreurSite) {
-      console.error("[mgs-vercel-webhook] Recherche du projet impossible.", erreurSite.code);
-      return reponse({ error: "Le projet Vercel ne peut pas etre verifie." }, 503);
-    }
-    if (!sites?.length) return reponse({ received: true, ignored: true }, 202);
-    if (sites.length !== 1) {
-      console.error("[mgs-vercel-webhook] Identifiant de projet Vercel ambigu.");
-      return reponse({ error: "Le projet Vercel est ambigu." }, 409);
-    }
-
-    const { data, error } = await admin.rpc("enregistrer_evenement_deploiement_vercel", {
-      p_event_id: evenement.event.event_id,
-      p_site_id: sites[0].id,
-      p_project_id: evenement.event.project_id,
-      p_deployment_id: evenement.event.deployment_id,
-      p_event_type: evenement.event.event_type,
-      p_target: evenement.event.target,
-      p_created_at: evenement.event.created_at,
-    });
-    if (error) {
-      console.error("[mgs-vercel-webhook] Enregistrement impossible.", error.code);
-      return reponse({ error: "L'evenement Vercel ne peut pas etre enregistre." }, 503);
-    }
-    if (data !== "updated" && data !== "recorded" && data !== "duplicate") {
-      console.error("[mgs-vercel-webhook] Resultat SQL inattendu.");
-      return reponse({ error: "L'evenement Vercel n'a pas ete confirme." }, 503);
-    }
-
-    return reponse({ received: true, duplicate: data === "duplicate" }, 200);
-  } catch (cause) {
-    console.error("[mgs-vercel-webhook] Traitement impossible.", cause);
-    return reponse({ error: "Le webhook Vercel est momentanement indisponible." }, 503);
-  }
+  // Evenement de deploiement valide : aucun endpoint mgs ne l'enregistre.
+  // On refuse explicitement plutot que d'accuser reception.
+  return arretConsole(ARRET_WEBHOOK_VERCEL_SANS_EQUIVALENT);
 }

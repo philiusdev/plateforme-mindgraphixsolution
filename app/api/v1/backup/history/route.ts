@@ -1,13 +1,15 @@
-import { NextResponse } from "next/server";
+import { ARRET_SAUVEGARDES_V1 } from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
 
-import { authenticateSite } from "@/lib/site-auth";
+/**
+ * Historique des sauvegardes globales : retire.
+ *
+ * Meme decision que la racine (`app/api/v1/backup/route.ts`) : `410 Gone`
+ * explicite. Les sauvegardes reelles vivent sur le VPS
+ * (`infra/scripts/backup.sh`), pas dans la console.
+ */
+export const dynamic = "force-dynamic";
 
-/** L'historique des sauvegardes globales n'est pas lisible depuis une cle de site. */
-export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  return NextResponse.json(
-    { error: "Les sauvegardes globales sont réservées à la plateforme." },
-    { status: 403 },
-  );
+export async function GET() {
+  return arretConsole(ARRET_SAUVEGARDES_V1);
 }

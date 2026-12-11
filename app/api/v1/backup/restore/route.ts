@@ -1,57 +1,21 @@
-import { NextResponse } from "next/server";
-
-import { authenticateSite } from "@/lib/site-auth";
-import {
-  exporterDonneesSite,
-  serialiserExport,
-} from "@/lib/backup/exporter";
+import { ARRET_SAUVEGARDES_V1 } from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
 
 /**
- * API de restauration.
+ * Export et restauration depuis la console : refuses.
  *
- * POST /api/v1/backup/restore
- *
- * La restauration reste fermee depuis une cle de site : un upsert par `id`
- * peut ecraser la ligne d'un autre espace, et corriger ce risque demande un
- * format d'import qui n'existe pas encore.
+ * La restauration etait deja fermee aux cles de site, et l'export lisait
+ * les tables de l'espace en base. Les sauvegardes reelles sont produites
+ * et restaurees sur le VPS (`infra/scripts/backup.sh` et
+ * `infra/scripts/restore.sh`) : `410 Gone` explicite, aucune donnee
+ * exportee ni restauree depuis la console.
  */
-export async function POST(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+export const dynamic = "force-dynamic";
 
-  return NextResponse.json(
-    { error: "La restauration est réservée à la plateforme." },
-    { status: 403 },
-  );
+export async function GET() {
+  return arretConsole(ARRET_SAUVEGARDES_V1);
 }
 
-/**
- * Génère une sauvegarde complète à télécharger.
- *
- * GET /api/v1/backup/restore?action=export
- */
-export async function GET(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
-  const { searchParams } = new URL(request.url);
-  const action = searchParams.get("action");
-
-  if (action === "export") {
-    const exportData = await exporterDonneesSite(auth.supabase, {
-      siteId: auth.siteId,
-      tenantId: auth.tenantId,
-    });
-    const json = serialiserExport(exportData);
-
-    return new NextResponse(json, {
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="mgs_backup_${exportData.id}.json"`,
-        "Cache-Control": "no-store, private",
-      },
-    });
-  }
-
-  return NextResponse.json({ error: "Action inconnue." }, { status: 400 });
+export async function POST() {
+  return arretConsole(ARRET_SAUVEGARDES_V1);
 }

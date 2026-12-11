@@ -1,68 +1,16 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-
-import { authenticateSite } from "@/lib/site-auth";
-import { construireEnTetesWebhook, genererWebhookId } from "@/lib/webhooks/signing";
-import { fetchWebhookSecurise, verifierDestinationWebhook } from "@/lib/webhooks/url";
-
-const schemaTest = z.object({
-  url: z.string().url("L'URL de destination est invalide."),
-  secret: z.string().min(1, "Le secret est requis."),
-  type: z.string().min(1, "Le type d'événement est requis."),
-  donnees: z.record(z.string(), z.unknown()).optional(),
-});
+import { ARRET_WEBHOOKS_V1 } from "@/lib/arrets-console-payload";
+import { arretConsole } from "@/lib/arrets-console";
 
 /**
- * Teste l'envoi d'un webhook vers une URL donnée.
+ * Test d'envoi d'un webhook sortant : retire.
  *
- * Utile pour vérifier qu'un webhook configuré fonctionne avant de l'activer.
+ * Le test envoyait reellement un payload signe vers l'URL fournie. Aucun
+ * consommateur ne l'appelle et mgs n'expose pas d'equivalent : `410 Gone`
+ * explicite, aucun envoi effectue ici. Les primitives de signature et
+ * d'URL sure restent dans `lib/webhooks/` pour les autres appelants.
  */
-export async function POST(request: Request) {
-  const auth = await authenticateSite(request);
-  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+export const dynamic = "force-dynamic";
 
-  const parsed = schemaTest.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Données invalides.", champs: parsed.error.issues }, { status: 400 });
-  }
-
-  const { url, secret, type, donnees } = parsed.data;
-  const destinationRefusee = await verifierDestinationWebhook(url);
-  if (destinationRefusee) {
-    return NextResponse.json({ error: destinationRefusee }, { status: 400 });
-  }
-
-  const webhookId = genererWebhookId();
-  const payload = JSON.stringify({ type, donnees: donnees ?? {}, timestamp: new Date().toISOString(), webhookId });
-  const enTetes = construireEnTetesWebhook(secret, webhookId, payload);
-
-  try {
-    const response = await fetchWebhookSecurise(url, {
-      method: "POST",
-      headers: enTetes,
-      body: payload,
-      signal: AbortSignal.timeout(10_000),
-    });
-
-    const corps = await response.text();
-
-    return NextResponse.json(
-      {
-        ok: response.ok,
-        statut: response.status,
-        corps: corps.slice(0, 500),
-        webhookId,
-      },
-      { status: 200, headers: { "Cache-Control": "no-store, private" } },
-    );
-  } catch (erreur) {
-    return NextResponse.json(
-      {
-        ok: false,
-        erreur: erreur instanceof Error ? erreur.message : String(erreur),
-        webhookId,
-      },
-      { status: 502, headers: { "Cache-Control": "no-store, private" } },
-    );
-  }
+export async function POST() {
+  return arretConsole(ARRET_WEBHOOKS_V1);
 }

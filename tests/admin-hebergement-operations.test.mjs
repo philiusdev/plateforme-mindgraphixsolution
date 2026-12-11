@@ -99,14 +99,13 @@ test("les workflows de production ne partent que du dépôt maître, sous propri
   // POST : lancement reserve a production.deploy + code personnel.
   assert.match(baseDeDonnees, /requirePlatformPermission\(request, "production\.deploy"\)/);
   assert.match(baseDeDonnees, /exigerReauthentification\(request, authorization\.email\)/);
-  assert.match(baseDeDonnees, /appliquer_migrations_production: true/);
-  assert.match(baseDeDonnees, /journaliserAction/);
-  assert.match(baseDeDonnees, /workflow_dispatch|dispatches/);
-  // Jamais de mot de passe Supabase relaye depuis le serveur.
-  assert.doesNotMatch(baseDeDonnees, /SUPABASE_DB_PASSWORD/);
-  // La portee « workflow » du jeton est exposee pour le diagnostic cote console.
-  assert.match(baseDeDonnees, /x-oauth-scopes/);
-  assert.match(baseDeDonnees, /portee_workflow/);
+  // La route relaie vers le stub mgs : aucun workflow n'est lance depuis la
+  // console, aucun journal de base n'est ecrit, le 503 de mgs est rendu tel quel.
+  assert.match(baseDeDonnees, /proxyAdmin\(request, \{ chemin: CHEMIN/);
+  assert.match(baseDeDonnees, /\/v1\/admin\/development\/base-de-donnees/);
+  assert.doesNotMatch(baseDeDonnees, /journaliserAction|getAdminClient|dispatches/);
+  // Jamais de mot de passe de base relaye depuis le serveur.
+  assert.doesNotMatch(baseDeDonnees, /SUPABASE_DB_PASSWORD|x-oauth-scopes|portee_workflow/);
 });
 
 test("le workflow de sauvegarde est en lecture seule et à confirmation explicite", () => {
