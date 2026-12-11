@@ -1,0 +1,58 @@
+import { analyserMe, type MeMgs } from "../espace-client-affichage.ts";
+import { appelMgs } from "./server.ts";
+
+/**
+ * Lecture de `GET /v1/me` aupres de `mgs-vps`, sans Next : ce module reste
+ * importable par les tests Node du depot, comme `admin-proxy.ts`.
+ *
+ * Non destructif : contrairement a `/v1/admin/session`, cet endpoint ne
+ * supprime jamais la session d'un compte hors registre — il la relit
+ * seulement. C'est donc la lecture de session surs pour un membre.
+ */
+
+export type LectureMe =
+  | { readonly ok: true; readonly me: MeMgs; readonly corps: unknown }
+  | { readonly ok: false; readonly status: number; readonly message: string };
+
+function messageDepuisCorps(corps: unknown, defaut: string): string {
+  if (corps && typeof corps === "object") {
+    const erreur = (corps as { error?: unknown }).error;
+    if (typeof erreur === "string" && erreur.trim()) return erreur;
+    if (erreur && typeof erreur === "object") {
+      const message = (erreur as { message?: unknown }).message;
+      if (typeof message === "string" && message.trim()) return message;
+    }
+  }
+  return defaut;
+}
+
+export async function lireMeMgs(entetes: Headers): Promise<LectureMe> {
+  let reponse: Response;
+  try {
+    reponse = await appelMgs("/v1/me", { method: "GET", headers: entetes });
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      message: "L'espace client est temporairement indisponible.",
+    };
+  }
+
+  const corps: unknown = await reponse.json().catch(() => null);
+  if (!reponse.ok) {
+    return {
+      ok: false,
+      status: reponse.status,
+      message: messageDepuisCorps(corps, "Connexion requise."),
+    };
+  }
+  const me = analyserMe(corps);
+  if (!me) {
+    return {
+      ok: false,
+      status: 401,
+      message: "Connexion requise.",
+    };
+  }
+  return { ok: true, me, corps };
+}
