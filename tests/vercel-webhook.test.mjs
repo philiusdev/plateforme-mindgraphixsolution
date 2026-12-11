@@ -71,3 +71,15 @@ test("une cible de deploiement trop longue est rejetee plutot que tronquee", () 
 
   assert.deepEqual(normaliserEvenementDeploiementVercel(evenement), { type: "invalid" });
 });
+
+test("la route console relaie le corps brut signe a la reception mgs apres verification", async () => {
+  const { readFileSync } = await import("node:fs");
+  const route = readFileSync(new URL("../app/api/webhooks/vercel/route.ts", import.meta.url), "utf8");
+  assert.match(route, /appelMgs\("\/v1\/webhooks\/vercel"/);
+  assert.match(route, /"x-vercel-signature": request\.headers\.get\("x-vercel-signature"\)/);
+  assert.match(route, /body: rawBody/);
+  assert.match(route, /RECEPTION_MGS_INDISPONIBLE/);
+  assert.match(route, /RECEPTION_MGS_REFUSEE/);
+  // Les types ignores et les evenements invalides ne sont jamais relayes.
+  assert.match(route, /evenement\.type === "ignore"[\s\S]{0,120}return reponse\(\{ received: true, ignored: true \}, 202\)/);
+});

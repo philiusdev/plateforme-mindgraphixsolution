@@ -52,7 +52,12 @@ function entetesReponse(source: Headers): Headers {
   return entetes;
 }
 
-function messageErreur(corps: unknown): { message: string; code?: string; champ?: string } {
+function messageErreur(corps: unknown): {
+  message: string;
+  code?: string;
+  champ?: string;
+  details?: unknown;
+} {
   if (corps && typeof corps === "object" && "error" in corps) {
     const erreur = (corps as { error?: unknown }).error;
     if (typeof erreur === "string" && erreur.trim()) return { message: erreur };
@@ -74,10 +79,15 @@ function messageErreur(corps: unknown): { message: string; code?: string; champ?
         typeof objet.details?.champ === "string" && objet.details.champ.trim()
           ? objet.details.champ
           : undefined;
+      // Les refus partiels (archivage, suspension) portent un detail
+      // structure (operation, sites concernes) : il est conserve tel quel
+      // pour l'ecran apres le message, jamais les secrets du corps brut.
+      const details = objet.details !== undefined ? objet.details : undefined;
       return {
         message,
         ...(code ? { code } : {}),
         ...(champ ? { champ } : {}),
+        ...(details !== undefined ? { details } : {}),
       };
     }
   }
@@ -143,6 +153,7 @@ export async function proxyAdmin(
         error: erreur.message,
         ...(erreur.code ? { code: erreur.code } : {}),
         ...(erreur.champ ? { champ: erreur.champ } : {}),
+        ...(erreur.details !== undefined ? { details: erreur.details } : {}),
       },
       { status: resultat.status, headers: entetesSortie },
     );

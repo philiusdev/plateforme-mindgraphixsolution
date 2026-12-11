@@ -128,7 +128,7 @@ export const ARRET_WEBHOOK_VERCEL_SANS_EQUIVALENT: ArretConsole = {
   code: "WEBHOOK_VERCEL_SANS_EQUIVALENT_MGS",
   error: "Le webhook Vercel ne peut pas être enregistré.",
   detail:
-    "Signature vérifiée, mais mgs n'expose pas d'endpoint d'enregistrement des événements Vercel : l'événement n'a été ni lu en base ni enregistré ici.",
+    "Signature vérifiée, mais la réception des événements Vercel n'est pas encore active côté MGS (secret absent) : l'événement n'a été ni lu en base ni enregistré ici.",
 };
 
 /** Webhook Vercel sans secret : refus avant tout acces a une base. */

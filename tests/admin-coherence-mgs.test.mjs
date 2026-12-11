@@ -87,3 +87,9 @@ test("onglet plateforme fantome retire et carte base de donnees gatee par permis
   const dashboard = lire("../components/admin-dashboard.tsx");
   assert.match(dashboard, /canViewSauvegardes=\{roleAutorisePermission\(role, "platform_admins\.manage"\)\}/);
 });
+
+test("proxyAdmin conserve les details des refus partiels apres le message", () => {
+  const proxy = lire("../lib/mgs-api/admin-proxy.ts");
+  assert.match(proxy, /const details = objet\.details !== undefined \? objet\.details : undefined;/);
+  assert.match(proxy, /\.\.\.\(erreur\.details !== undefined \? \{ details: erreur\.details \} : \{\}\)/);
+});
