@@ -2339,6 +2339,7 @@ export function AdminDashboard() {
             confirmer={demander}
             canViewSysteme={roleAutorisePermission(role, "security.view")}
             canViewSauvegardes={roleAutorisePermission(role, "platform_admins.manage")}
+            canManageOpenRouter={roleAutorisePermission(role, "platform_admins.manage")}
           />
         </PanneauOnglet>
       )}

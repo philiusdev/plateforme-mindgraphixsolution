@@ -2,7 +2,8 @@
  * Donnees des vues « console pro » : sessions, taches, systeme et barre de sante.
  *
  * Les contrats viennent de `mgs-vps` (`/v1/admin/securite/sessions`,
- * `/v1/admin/jobs`, `/v1/admin/systeme`) et de `/api/health`. Ce module ne
+ * `/v1/admin/jobs`, `/v1/admin/systeme`, `/v1/admin/systeme/openrouter`) et de
+ * `/api/health`. Ce module ne
  * fait aucun appel reseau : il nomme les champs tels que le serveur les
  * renvoie, et donne les regles d'affichage partagees (valeur absente,
  * troncature, pourcentage, duree). Une valeur absente se dit
@@ -96,6 +97,140 @@ export type ReponseSysteme = {
   /** Champ defensif : seulement si le backend le renvoie un jour. */
   coeurs?: number | null;
 };
+
+/**
+ * Reglage OpenRouter de l'assistant IA, relu par le relais
+ * `/api/admin/systeme/openrouter` : le serveur ne renvoie jamais la cle,
+ * seulement un masque (`apercu`), le modele courant et la source. Tous les
+ * champs restent defensifs : une reponse absente ou ancienne (ancien backend
+ * sans cet endpoint) se lit « Non renseigne », jamais une configuration
+ * inventee.
+ */
+export type SourceCleOpenRouter = "centre" | "environnement" | "aucune";
+
+export type ReponseOpenRouter = {
+  configure: boolean;
+  apercu: string | null;
+  modele: string | null;
+  source: SourceCleOpenRouter;
+};
+
+const SOURCES_CLE_OPENROUTER: readonly string[] = ["centre", "environnement", "aucune"];
+
+/**
+ * Valide defensivement le corps recu : objet, `configure` booleen, `apercu`
+ * chaine ou nul, `modele` chaine ou nul, `source` dans le contrat. Tout autre
+ * forme rend `null` : l'appelant degrade en « Non renseigne ».
+ */
+export function lireReponseOpenRouter(corps: unknown): ReponseOpenRouter | null {
+  if (!corps || typeof corps !== "object") return null;
+  const objet = corps as {
+    configure?: unknown;
+    apercu?: unknown;
+    modele?: unknown;
+    source?: unknown;
+  };
+  if (typeof objet.configure !== "boolean") return null;
+  if (typeof objet.source !== "string" || !SOURCES_CLE_OPENROUTER.includes(objet.source)) {
+    return null;
+  }
+  if (
+    objet.apercu !== null
+    && objet.apercu !== undefined
+    && typeof objet.apercu !== "string"
+  ) {
+    return null;
+  }
+  if (
+    objet.modele !== null
+    && objet.modele !== undefined
+    && typeof objet.modele !== "string"
+  ) {
+    return null;
+  }
+  return {
+    configure: objet.configure,
+    apercu: typeof objet.apercu === "string" && objet.apercu.trim() ? objet.apercu : null,
+    modele: typeof objet.modele === "string" && objet.modele.trim() ? objet.modele : null,
+    source: objet.source as SourceCleOpenRouter,
+  };
+}
+
+/**
+ * Masque affiche tel quel quand le serveur l'a donne, sinon `null`. Rien
+ * d'autre n'est jamais affiche a la place : la cle complete ne transite par
+ * aucun de ces helpers et ne peut pas etre reconstituee depuis l'`apercu`.
+ */
+export function masqueOpenRouter(
+  reponse: ReponseOpenRouter | null | undefined,
+): string | null {
+  if (!reponse || typeof reponse !== "object") return null;
+  return typeof reponse.apercu === "string" && reponse.apercu.trim()
+    ? reponse.apercu
+    : null;
+}
+
+/** Modele courant tel que relu, ou `null` quand le serveur ne l'a pas donne. */
+export function modeleOpenRouter(
+  reponse: ReponseOpenRouter | null | undefined,
+): string | null {
+  if (!reponse || typeof reponse !== "object") return null;
+  return typeof reponse.modele === "string" && reponse.modele.trim()
+    ? reponse.modele
+    : null;
+}
+
+/**
+ * Etat de la cle OpenRouter, par source relue : cle du centre avec son masque
+ * quand il existe, cle du serveur quand elle vient de l'environnement, aucune
+ * cle quand le serveur le dit. Une reponse absente ou incoherent
+ * (`source` et `configure` en desaccord) se lit « Non renseigne ».
+ */
+export function etatOpenRouter(
+  reponse: ReponseOpenRouter | null | undefined,
+): { ton: "vert" | "orange" | "neutre"; libelle: string } {
+  if (!reponse || typeof reponse !== "object") {
+    return { ton: "neutre", libelle: "Non renseigné" };
+  }
+  if (reponse.source === "centre" && reponse.configure === true) {
+    const masque = masqueOpenRouter(reponse);
+    return {
+      ton: "vert",
+      libelle: masque ? `Configurée — clé ${masque} (centre)` : "Configurée (centre)",
+    };
+  }
+  if (reponse.source === "environnement" && reponse.configure === true) {
+    return { ton: "vert", libelle: "Clé du serveur (environnement)" };
+  }
+  if (reponse.source === "aucune" && reponse.configure === false) {
+    return { ton: "orange", libelle: "Aucune clé" };
+  }
+  return { ton: "neutre", libelle: "Non renseigné" };
+}
+
+/**
+ * Corps de la mise a jour envoye au relais en PUT : seulement les champs non
+ * vides. La cle seule suffit (rotation) ; un modele identique a celui deja
+ * relu n'est pas renvoye, et un modele vide n'efface rien cote serveur.
+ */
+export function corpsMiseAJourOpenRouter({
+  cle,
+  modele,
+  modeleActuel,
+}: {
+  cle: string;
+  modele: string;
+  modeleActuel: string | null;
+}): { cle?: string; modele?: string } {
+  const corps: { cle?: string; modele?: string } = {};
+  const cleNettoyee = cle.trim();
+  if (cleNettoyee) corps.cle = cleNettoyee;
+  const modeleNettoye = modele.trim();
+  if (modeleNettoye && modeleNettoye !== (modeleActuel ?? "").trim()) {
+    corps.modele = modeleNettoye;
+  }
+  return corps;
+}
 
 /** Libelle d'une valeur texte absente : « Non renseigne », jamais vide. */
 export function valeurTexte(valeur: string | null | undefined): string {
