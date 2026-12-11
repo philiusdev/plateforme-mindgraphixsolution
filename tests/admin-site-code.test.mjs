@@ -46,10 +46,10 @@ test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistr
   assert.match(editeur, /aria-controls="assistant-code-panel"/);
   assert.match(editeur, /useState<"selection" \| "repository">\("repository"\)/);
   assert.match(editeur, /Analyser tout le dépôt/);
-  // La route assistant n'est portee par aucun backend a ce jour : elle
-  // refuse explicitement en 501 au lieu de lire la base ou les fournisseurs.
-  assert.match(routeAssistant, /FONCTION_NON_PORTEE/);
-  assert.match(routeAssistant, /status: 501/);
+  // La route assistant relaie vers mgs-vps apres ses gardes : elle ne lit
+  // ni la base ni les cles fournisseur dans la console.
+  assert.match(routeAssistant, /proxyAdmin\(request,\s*\{\s*chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/assistant`,\s*\}\)/);
+  assert.doesNotMatch(routeAssistant, /FONCTION_NON_PORTEE|status: 501/);
   assert.doesNotMatch(routeAssistant, /getAdminClient|@supabase\/|supabase-admin/);
   assert.match(editeur, /Générer une proposition/);
   assert.match(editeur, /Avant/);
@@ -63,16 +63,24 @@ test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistr
   assert.match(editeurStyles, /\.comparaisonIA\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
 });
 
-test("l’assistant IA n’est plus servi par la console : 501 explicite, aucune clé lue", () => {
-  // Les habilitations restent celles d'origine ; aucune cle fournisseur, ni
-  // serveur ni navigateur, n'est lue ou demandee par ces routes.
+test("l’assistant IA est relayé vers mgs après ses gardes, aucune clé lue par la console", () => {
+  // Les habilitations restent celles d'origine et sont lues avant le relais ;
+  // aucune cle fournisseur, ni serveur ni navigateur, n'est lue ou demandee
+  // par ces routes : le fournisseur vit cote mgs-vps.
   for (const route of [routeCodeIA, routeAssistant]) {
     assert.match(route, /requirePlatformPermission\(request, "development\.edit"\)/);
     assert.match(route, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
-    assert.match(route, /FONCTION_NON_PORTEE/);
-    assert.match(route, /status: 501/);
+    assert.match(route, /proxyAdmin\(request,/);
+    assert.doesNotMatch(route, /FONCTION_NON_PORTEE|status: 501/);
     assert.doesNotMatch(route, /MGS_ANTHROPIC_API_KEY|MGS_GEMINI_API_KEY|apiKey|getAdminClient|NEXT_PUBLIC_.*KEY/);
+    assert.ok(
+      route.indexOf("autoriser(request, context)") < route.indexOf("proxyAdmin(request,"),
+      "la garde doit etre lue avant le relais",
+    );
   }
+  assert.match(routeCodeIA, /proxyAdmin\(request,\s*\{\s*chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/ai`,\s*\}\)/);
+  assert.match(routeAssistant, /proxyAdmin\(request,\s*\{\s*chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/assistant`,\s*\}\)/);
+  assert.match(editeur, /id: "anthropic" \| "google" \| "openrouter"/);
 });
 
 test("les ecritures exigent une confirmation recente", () => {

@@ -157,7 +157,7 @@ type ReponseErreur = {
   avertissements?: unknown;
 };
 type FournisseurIA = {
-  id: "anthropic" | "google";
+  id: "anthropic" | "google" | "openrouter";
   label: string;
   model: string;
   configured: boolean;

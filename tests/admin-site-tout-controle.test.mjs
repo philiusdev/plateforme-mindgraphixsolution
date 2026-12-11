@@ -7,6 +7,8 @@ const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 const routeTree = lire("../app/api/admin/sites/[siteId]/code/tree/route.ts");
 const routeFile = lire("../app/api/admin/sites/[siteId]/code/file/route.ts");
 const routeCode = lire("../app/api/admin/sites/[siteId]/code/route.ts");
+const routeIA = lire("../app/api/admin/sites/[siteId]/ai/route.ts");
+const routeAssistantIA = lire("../app/api/admin/sites/[siteId]/assistant/route.ts");
 const routeAnalytics = lire("../app/api/admin/sites/[siteId]/analytics/route.ts");
 const routeSnapshot = lire("../app/api/admin/sites/[siteId]/boutique/snapshot/route.ts");
 const routeProduitsFaso = lire("../app/api/admin/sites/[siteId]/boutique/produits/route.ts");
@@ -48,6 +50,22 @@ test("route code historique : POST en refus explicite, PUT relayé sans branche 
   assert.match(routeCode, /content: corps\.content,/);
   assert.match(routeCode, /message: corps\.message,/);
   assert.doesNotMatch(routeCode, /sha: corps|branch: corps/);
+});
+
+test("IA de l’editeur : gardes development.edit/github.manage avant relais mgs, sans 501 local", () => {
+  for (const route of [routeIA, routeAssistantIA]) {
+    assert.match(route, /requirePlatformPermission\(request, "development\.edit"\)/);
+    assert.match(route, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
+    assert.match(route, /proxyAdmin\(request,/);
+    assert.doesNotMatch(route, /FONCTION_NON_PORTEE|status: 501/);
+    assert.ok(
+      route.indexOf("autoriser(request, context)") < route.indexOf("proxyAdmin(request,"),
+      "la garde doit etre lue avant le relais",
+    );
+  }
+  assert.match(routeIA, /proxyAdmin\(request,\s*\{\s*chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/ai`,\s*\}\)/);
+  assert.match(routeAssistantIA, /proxyAdmin\(request,\s*\{\s*chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/assistant`,\s*\}\)/);
+  assert.match(editeur, /id: "anthropic" \| "google" \| "openrouter"/);
 });
 
 test("l’éditeur consomme tree/file, signale la troncature et affiche l’erreur binaire", () => {
