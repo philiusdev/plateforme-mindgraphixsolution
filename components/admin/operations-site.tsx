@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { libelleCible, libelleTypeVariable } from "./integrations";
+import { libelleCible, libelleTypeVariable, statutLisible } from "./integrations";
 
 import { Badge, BoutonCopie } from "@/components/ui";
+import { urlHttpExterne } from "@/lib/http-url";
 
 import type { DemandeConfirmation } from "./etats";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
@@ -12,10 +13,14 @@ import styles from "./operations-site.module.css";
 /**
  * Operations d'hebergement d'un site, depuis sa fiche.
  *
- * Trois gestes qui vivent aujourd'hui uniquement dans le tableau de bord
+ * Quatre gestes qui vivent aujourd'hui uniquement dans le tableau de bord
  * Vercel, transposes ici avec les memes garde-fous que le reste de la
- * console :
+ * console. Le premier est le deploiement initial (reprise) quand aucun
+ * projet Vercel n'est encore relie au site ; les trois autres supposent ce
+ * projet :
  *
+ *   0. Premier deploiement — reprise quand aucun projet Vercel n'est relie :
+ *      depot, projet, variables de connexion et premier build production.
  *   1. Redeploiement de production — reconstruit le dernier deploiement
  *      READY tel quel. Le code n'est jamais touche depuis la console.
  *   2. Variables d'environnement — les valeurs ne sont JAMAIS affichees ;
@@ -32,6 +37,21 @@ export type PermissionsOperations = {
   vercelDeploy: boolean;
   sitesManage: boolean;
   secretsManage: boolean;
+  /** `sites.provision` + `secrets.manage` : les deux droits que la route deploy exige. */
+  sitesProvision: boolean;
+};
+
+/**
+ * Resultat utile d'un premier deploiement (reprise) : le lien public renvoye
+ * par mgs (`website_url`), son etat et l'avertissement eventuel. Les
+ * identifiants renouveles que la reprise renvoie aussi ne sont jamais lus
+ * ici : mgs les pose directement sur le projet Vercel cree.
+ */
+export type PremierDeploiement = {
+  website_url: string | null;
+  deployment_status: string | null;
+  already_configured: boolean;
+  avertissement: string | null;
 };
 
 type VariableEnvironnement = {
@@ -65,6 +85,13 @@ type Props = {
   permissions: PermissionsOperations;
   confirmer: (demande: DemandeConfirmation) => void;
   onOperationsChange?: () => void;
+  /**
+   * Resultat du premier deploiement, porte par la fiche : le rechargement de
+   * la fiche qui suit le deploiement demonterait ce panneau, et le lien
+   * affiche doit survivre a ce rechargement.
+   */
+  premierDeploiement?: PremierDeploiement | null;
+  onPremierDeploiementChange?: (resultat: PremierDeploiement | null) => void;
 };
 
 const FORMAT_DATE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
@@ -81,7 +108,7 @@ async function lireErreur(reponse: Response, defaut: string): Promise<string> {
   return corps && typeof corps.error === "string" ? corps.error : defaut;
 }
 
-export function OperationsSite({ site, vercelProjectId, permissions, confirmer, onOperationsChange }: Props) {
+export function OperationsSite({ site, vercelProjectId, permissions, confirmer, onOperationsChange, premierDeploiement = null, onPremierDeploiementChange }: Props) {
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -129,6 +156,60 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
           setErreur(cause instanceof Error ? cause.message : "Le redéploiement a échoué.");
         } finally {
           setRedeploiementEnCours(false);
+        }
+      },
+    });
+  };
+
+  /* ---------------- Premier deploiement (aucun projet Vercel) ---------------- */
+  const [premierDeploiementEnCours, setPremierDeploiementEnCours] = useState(false);
+
+  const demanderPremierDeploiement = () => {
+    confirmer({
+      titre: `Déployer « ${site.name} » sur Vercel ?`,
+      description:
+        "Ce site n’a pas encore de projet Vercel. Les identifiants techniques du site seront renouvelés (l’ancien secret cessera de fonctionner), le dépôt GitHub et le projet Vercel seront créés, les variables de connexion y seront posées et un premier déploiement production démarrera.",
+      libelleConfirmer: "Déployer sur Vercel",
+      ton: "rouge",
+      action: async () => {
+        setPremierDeploiementEnCours(true);
+        setErreur(null);
+        setInfo(null);
+        onPremierDeploiementChange?.(null);
+        try {
+          const reponse = await fetchAvecReauthentification("/api/admin/sites/deploy", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ site_id: site.id, reprise: true }),
+          });
+          // Échap : aucun code saisi, rien n'est fait et rien n'est dit.
+          if (estAnnulationStepUp(reponse)) return;
+          const corps = (await reponse.json().catch(() => null)) as
+            | {
+                website_url?: unknown;
+                deployment_status?: unknown;
+                already_configured?: unknown;
+                avertissement?: unknown;
+                error?: unknown;
+              }
+            | null;
+          if (!reponse.ok) {
+            throw new Error(typeof corps?.error === "string" ? corps.error : "Le premier déploiement a échoué.");
+          }
+          // Seuls le lien, l'etat et l'avertissement sont exploites : la reponse
+          // de reprise contient aussi les identifiants renouveles, qui ne sont
+          // ni lus ni affiches ici (mgs les a deja poses sur Vercel).
+          onPremierDeploiementChange?.({
+            website_url: typeof corps?.website_url === "string" ? corps.website_url : null,
+            deployment_status: typeof corps?.deployment_status === "string" ? corps.deployment_status : null,
+            already_configured: corps?.already_configured === true,
+            avertissement: typeof corps?.avertissement === "string" ? corps.avertissement : null,
+          });
+          onOperationsChange?.();
+        } catch (cause) {
+          setErreur(cause instanceof Error ? cause.message : "Le premier déploiement a échoué.");
+        } finally {
+          setPremierDeploiementEnCours(false);
         }
       },
     });
@@ -400,11 +481,59 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
     });
   };
 
+  const lienPremierDeploiement = premierDeploiement ? urlHttpExterne(premierDeploiement.website_url) : null;
+  const blocPremierDeploiement = premierDeploiement ? (
+    <div className="notice success" role="status">
+      <p>
+        {premierDeploiement.already_configured
+          ? `Projet déjà configuré pour « ${site.name} ».`
+          : `Premier déploiement lancé pour « ${site.name} » sur Vercel.`}
+        {premierDeploiement.deployment_status
+          ? ` État : ${statutLisible(premierDeploiement.deployment_status)}.`
+          : ""}
+      </p>
+      {lienPremierDeploiement ? (
+        <p>
+          Nouveau lien :{" "}
+          <a className={styles.lienDeploiement} href={lienPremierDeploiement} target="_blank" rel="noreferrer noopener">
+            {lienPremierDeploiement}
+          </a>
+        </p>
+      ) : null}
+      {premierDeploiement.avertissement ? <p>{premierDeploiement.avertissement}</p> : null}
+    </div>
+  ) : null;
+
   if (!vercelProjectId) {
     return (
-      <p className="notice warning">
-        Aucune opération d’hébergement disponible : aucun projet Vercel n’est relié à ce site.
-      </p>
+      <div className={styles.conteneur}>
+        <section className={styles.bloc} aria-labelledby="ops-premier-deploiement">
+          <h4 id="ops-premier-deploiement" className={styles.titreBloc}>
+            Ce site n’est pas encore déployé sur Vercel
+          </h4>
+          <p className={styles.noteBloc}>
+            Créez le dépôt GitHub et le projet Vercel, posez les variables de connexion et lancez un premier
+            déploiement production, sans quitter cette fiche. Les identifiants techniques du site seront renouvelés :
+            l’ancien secret cessera de fonctionner. Les variables d’environnement et les domaines personnalisés
+            deviennent disponibles une fois le projet créé.
+          </p>
+          {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
+          {blocPremierDeploiement}
+          <button
+            type="button"
+            className={`ui-bouton ${styles.actionPrimaire}`}
+            disabled={!permissions.sitesProvision || premierDeploiementEnCours}
+            title={permissions.sitesProvision ? undefined : "Réservé aux rôles autorisés à provisionner les sites et gérer les secrets."}
+            onClick={demanderPremierDeploiement}>
+            {premierDeploiementEnCours ? "Déploiement…" : "Déployer sur Vercel"}
+          </button>
+          {!permissions.sitesProvision ? (
+            <p className={styles.roleRequis}>
+              Premier déploiement réservé au propriétaire de la plateforme (provisionnement de sites + gestion des secrets).
+            </p>
+          ) : null}
+        </section>
+      </div>
     );
   }
 
@@ -412,6 +541,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
     <div className={styles.conteneur}>
       {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
       {info ? <p className="notice success" role="status">{info}</p> : null}
+      {blocPremierDeploiement}
 
       {/* ------------ Redeploiement ------------ */}
       <section className={styles.bloc} aria-labelledby="ops-redeploiement">

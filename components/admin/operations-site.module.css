@@ -82,6 +82,13 @@
 .actionDanger:disabled,
 .actionRouge:disabled { opacity: 0.6; cursor: not-allowed; }
 
+.actionPrimaire { justify-self: start; }
+
+.lienDeploiement {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .roleRequis {
   margin: 0;
   color: var(--muted);

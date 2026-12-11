@@ -20,7 +20,7 @@ import { libelleTypeSite } from "./type-site";
 import { LIBELLES } from "../admin-billing";
 import { ETIQUETTE_PRIORITE_TICKET } from "./panneau-demandes";
 import { libelleCible } from "./integrations";
-import { OperationsSite } from "./operations-site";
+import { OperationsSite, type PremierDeploiement } from "./operations-site";
 import { PanneauSitePaiements } from "./panneau-site-paiements";
 import { PanneauResumeExecutif } from "./panneau-resume-executif";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
@@ -165,6 +165,12 @@ export function FicheSite({
   const [chargementIntegrations, setChargementIntegrations] = useState(false);
   const [erreurIntegrations, setErreurIntegrations] = useState<string | null>(null);
   const [tentativeIntegrations, setTentativeIntegrations] = useState(0);
+  /**
+   * Lien du premier deploiement lance depuis les operations : il vit ici pour
+   * survivre au rechargement de la fiche qui suit le deploiement (le panneau
+   * des operations est alors demonter pendant la lecture de l'overview).
+   */
+  const [premierDeploiement, setPremierDeploiement] = useState<PremierDeploiement | null>(null);
 
   useEffect(() => {
     if (!site) return;
@@ -979,9 +985,20 @@ export function FicheSite({
                     vercelDeploy: permissions?.vercel_deploy === true,
                     sitesManage: permissions?.sites_manage === true,
                     secretsManage: permissions?.secrets_manage === true,
+                    // Les deux droits que la route deploy exige reellement
+                    // (sites.provision + secrets.manage, comme le menu du tableau).
+                    sitesProvision:
+                      roleAutorisePermission(role, "sites.provision") &&
+                      roleAutorisePermission(role, "secrets.manage"),
                   }}
                   confirmer={confirmer}
-                  onOperationsChange={() => { setTentativeIntegrations((valeur) => valeur + 1); armerRafraichissement(); }}
+                  premierDeploiement={premierDeploiement}
+                  onPremierDeploiementChange={setPremierDeploiement}
+                  onOperationsChange={() => {
+                    setTentative((valeur) => valeur + 1);
+                    setTentativeIntegrations((valeur) => valeur + 1);
+                    armerRafraichissement();
+                  }}
                 />
               ) : null}
 
@@ -1001,7 +1018,8 @@ export function FicheSite({
                 </>
               ) : (
                 <p className="notice warning">
-                  Aucun dépôt GitHub n’est associé à ce site. Créez d’abord le projet depuis la console.
+                  Aucun dépôt GitHub n’est associé à ce site. Déployez d’abord le site sur Vercel dans les opérations
+                  ci-dessus : le dépôt sera créé avec le projet.
                 </p>
               )}
             </section>
