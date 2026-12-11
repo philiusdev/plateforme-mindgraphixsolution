@@ -14,7 +14,12 @@ import { appelMgs } from "./server.ts";
 
 export type LectureMe =
   | { readonly ok: true; readonly me: MeMgs; readonly corps: unknown }
-  | { readonly ok: false; readonly status: number; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly status: number;
+      readonly message: string;
+      readonly code: string | null;
+    };
 
 function messageDepuisCorps(corps: unknown, defaut: string): string {
   if (corps && typeof corps === "object") {
@@ -28,6 +33,17 @@ function messageDepuisCorps(corps: unknown, defaut: string): string {
   return defaut;
 }
 
+function codeDepuisCorps(corps: unknown): string | null {
+  if (corps && typeof corps === "object") {
+    const erreur = (corps as { error?: unknown }).error;
+    if (erreur && typeof erreur === "object") {
+      const code = (erreur as { code?: unknown }).code;
+      if (typeof code === "string" && code.trim()) return code;
+    }
+  }
+  return null;
+}
+
 export async function lireMeMgs(entetes: Headers): Promise<LectureMe> {
   let reponse: Response;
   try {
@@ -37,6 +53,7 @@ export async function lireMeMgs(entetes: Headers): Promise<LectureMe> {
       ok: false,
       status: 503,
       message: "La vérification de la session est temporairement indisponible.",
+      code: null,
     };
   }
 
@@ -46,6 +63,7 @@ export async function lireMeMgs(entetes: Headers): Promise<LectureMe> {
       ok: false,
       status: reponse.status,
       message: messageDepuisCorps(corps, "Connexion requise."),
+      code: codeDepuisCorps(corps),
     };
   }
   const me = analyserMe(corps);
@@ -54,6 +72,7 @@ export async function lireMeMgs(entetes: Headers): Promise<LectureMe> {
       ok: false,
       status: 401,
       message: "Connexion requise.",
+      code: codeDepuisCorps(corps),
     };
   }
   return { ok: true, me, corps };

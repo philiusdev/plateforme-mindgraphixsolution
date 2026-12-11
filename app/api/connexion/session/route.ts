@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
-import { aiguillageDepuisMe } from "@/lib/classification-session";
+import { aiguillageDepuisMe, refusSecondFacteurMe } from "@/lib/classification-session";
 import { lireMeMgs } from "@/lib/mgs-api/me";
 import { appelMgs, entetesRelayes, recopierCookies } from "@/lib/mgs-api/server";
 
@@ -66,6 +66,16 @@ export async function POST(request: Request) {
     }
 
     const lecture = await lireMeMgs(entetes);
+    // Refus second facteur : signal « plateforme » fiable (voir
+    // `refusSecondFacteurMe`), sans aucun acces donne — la classification
+    // historique de `/connexion/termine` reste obligatoire ensuite. Les
+    // cookies de session deja recopies partent avec la reponse.
+    if (refusSecondFacteurMe(lecture)) {
+      return NextResponse.json(
+        { ok: true, me: null, aiguillage: "plateforme" },
+        { headers: entetesReponse },
+      );
+    }
     if (!lecture.ok) {
       return NextResponse.json(
         { error: "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau." },

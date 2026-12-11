@@ -4,7 +4,7 @@ import test from "node:test";
 
 process.env.MGS_API_URL = "https://api.test";
 
-const { URL_ESPACE_CLIENT_VITRINE, aiguillageDepuisMe, analyserMe } =
+const { URL_ESPACE_CLIENT_VITRINE, aiguillageDepuisMe, analyserMe, refusSecondFacteurMe } =
   await import("../lib/classification-session.ts");
 const { lireMeMgs } = await import("../lib/mgs-api/me.ts");
 
@@ -83,6 +83,43 @@ test("aiguillageDepuisMe distingue plateforme, membre et anonyme", () => {
   assert.equal(aiguillageDepuisMe(plateformeSansTotp), "plateforme");
 });
 
+test("refusSecondFacteurMe ne reconnait que le 403 DOUBLE_AUTHENTIFICATION_REQUISE", () => {
+  assert.equal(
+    refusSecondFacteurMe({
+      ok: false,
+      status: 403,
+      message: "Second facteur requis.",
+      code: "DOUBLE_AUTHENTIFICATION_REQUISE",
+    }),
+    true,
+  );
+  assert.equal(
+    refusSecondFacteurMe({ ok: false, status: 403, message: "Refuse.", code: "AUTRE_CODE" }),
+    false,
+  );
+  assert.equal(
+    refusSecondFacteurMe({ ok: false, status: 403, message: "Refuse.", code: null }),
+    false,
+  );
+  assert.equal(
+    refusSecondFacteurMe({
+      ok: false,
+      status: 401,
+      message: "Non authentifie.",
+      code: "DOUBLE_AUTHENTIFICATION_REQUISE",
+    }),
+    false,
+  );
+  assert.equal(
+    refusSecondFacteurMe({ ok: false, status: 503, message: "Indisponible.", code: null }),
+    false,
+  );
+  assert.equal(
+    refusSecondFacteurMe({ ok: true, me: analyserMe(ME_VALIDE), corps: ME_VALIDE }),
+    false,
+  );
+});
+
 test("l'espace client de la console pointe vers la vitrine, seul lieu de l'espace client", () => {
   assert.equal(URL_ESPACE_CLIENT_VITRINE, "https://mindgraphix.com/espace-client");
 });
@@ -114,6 +151,7 @@ test("lireMeMgs relaie les en-tetes de session et conserve le refus mgs", async 
     assert.equal(lecture.ok, false);
     assert.equal(lecture.status, 401);
     assert.equal(lecture.message, "Une session valide est requise.");
+    assert.equal(lecture.code, "NON_AUTHENTIFIE");
     assert.deepEqual(appels, [
       { url: "https://api.test/v1/me", cookie: "mgs.session_token=jeton-session" },
     ]);
@@ -141,9 +179,37 @@ test("lireMeMgs lit un membre valide et devient 503 si l'API est injoignable", a
   try {
     const lecture = await lireMeMgs(new Headers());
     assert.equal(lecture.ok, false);
-    if (!lecture.ok) assert.equal(lecture.status, 503);
+    if (!lecture.ok) {
+      assert.equal(lecture.status, 503);
+      assert.equal(lecture.code, null);
+    }
   } finally {
     restaurerPanne();
+  }
+});
+
+test("lireMeMgs expose le code mgs du refus second facteur", async () => {
+  const restaurer = remplacerFetch(async () =>
+    Response.json(
+      {
+        error: {
+          code: "DOUBLE_AUTHENTIFICATION_REQUISE",
+          message: "Second facteur requis.",
+        },
+      },
+      { status: 403 },
+    ),
+  );
+  try {
+    const lecture = await lireMeMgs(new Headers({ cookie: "mgs.session_token=jeton-session" }));
+    assert.equal(lecture.ok, false);
+    if (!lecture.ok) {
+      assert.equal(lecture.status, 403);
+      assert.equal(lecture.code, "DOUBLE_AUTHENTIFICATION_REQUISE");
+    }
+    assert.equal(refusSecondFacteurMe(lecture), true);
+  } finally {
+    restaurer();
   }
 });
 
@@ -212,6 +278,13 @@ test("termine echange d'abord sans classification, redirige un membre vers la vi
   const classification = termine.indexOf('"/api/admin/session"');
   assert.ok(echange >= 0 && classification > echange);
   assert.match(termine, /aiguillageDepuisMe\(analyserMe\(corps\.me\)\)/);
+  // Avec `aiguillage: "plateforme"` et `me: null` (refus second facteur),
+  // la page ne relit pas `corps.me` : elle prend l'aiguillage explicite et
+  // enchaine sur la classification historique sans jeton.
+  assert.match(
+    termine,
+    /corps\.aiguillage === "plateforme" \|\| corps\.aiguillage === "membre"\s*\? corps\.aiguillage\s*: aiguillageDepuisMe\(analyserMe\(corps\.me\)\)/,
+  );
   assert.match(
     termine,
     /aiguillage === "membre"\) \{\s*\/\/ L'espace client se vit sur la vitrine, jamais dans la console\.\s*window\.location\.replace\(URL_ESPACE_CLIENT_VITRINE\)/,
@@ -230,4 +303,19 @@ test("l'echange de connexion classe sans jamais confronter la classification adm
   assert.match(source, /aiguillageDepuisMe\(lecture\.me\)/);
   assert.doesNotMatch(source, /verifierSessionAdministrateur\(/);
   assert.doesNotMatch(source, /appelMgs\("\/v1\/admin/);
+});
+
+test("l'echange aiguille le refus second facteur vers la classification admin avant le 401 generique, cookies conserves", () => {
+  const source = lire("app/api/connexion/session/route.ts");
+  const recopie = source.indexOf("recopierCookies(verification.headers, entetesReponse)");
+  const branche = source.indexOf("refusSecondFacteurMe(lecture)");
+  const generique = source.indexOf("if (!lecture.ok)");
+  assert.ok(recopie >= 0 && branche > recopie, "les cookies sont recopies avant la branche");
+  assert.ok(generique > branche, "la branche second facteur precede le retour generique 401/503");
+  assert.match(
+    source,
+    /refusSecondFacteurMe\(lecture\)\) \{\s*return NextResponse\.json\(\s*\{ ok: true, me: null, aiguillage: "plateforme" \},\s*\{ headers: entetesReponse \},\s*\);/,
+  );
+  // Les autres echecs gardent le retour generique existant.
+  assert.match(source, /status: lecture\.status === 503 \? 503 : 401/);
 });
