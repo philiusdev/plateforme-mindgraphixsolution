@@ -122,6 +122,17 @@ function nomAffiche(utilisateur: UtilisateurClient): string {
   return assemble || texteOuNonRenseigne(utilisateur.email);
 }
 
+/** Initiales de l'en-tete d'identite : deux lettres au plus, jamais d'avatar vide. */
+function initialesClient(nom: string): string {
+  const parties = nom.trim().split(/[\s._-]+/).filter(Boolean);
+  const lettres = parties
+    .slice(0, 2)
+    .map((partie) => partie[0] ?? "")
+    .join("")
+    .toUpperCase();
+  return lettres || "?";
+}
+
 function libelleRoleEspace(role: string | null | undefined): string {
   // Roles reels de mgs-vps (`role_membership`) : proprietaire/admin/membre.
   // Les anciens codes owner/customer restent lus par compatibilite.
@@ -403,6 +414,7 @@ export function FicheClient({
     {
       cle: "montant",
       titre: "Montant",
+      aligne: "droite",
       rendu: (achat) => formaterMontantAchat(achat),
     },
     {
@@ -443,7 +455,14 @@ export function FicheClient({
         {!chargement && !erreur && utilisateur && (
           <>
             <section className={styles.panneau} aria-labelledby="fiche-client-identite">
-              <h3 id="fiche-client-identite">{nomAffiche(utilisateur)}</h3>
+              <div className={styles.espaceEntete}>
+                <span className={styles.avatarInitiales} aria-hidden="true">
+                  {initialesClient(nomAffiche(utilisateur))}
+                </span>
+                <h3 id="fiche-client-identite" className={styles.nomClient}>
+                  {nomAffiche(utilisateur)}
+                </h3>
+              </div>
               <dl>
                 <div>
                   <dt>Adresse e-mail</dt>
@@ -552,7 +571,7 @@ export function FicheClient({
             <section className={styles.panneau} aria-labelledby="fiche-client-activite">
               <h3 id="fiche-client-activite">Activité récente</h3>
               {activite.length ? (
-                <ul className={styles.liste}>
+                <ul className={`${styles.liste} ${styles.timeline}`}>
                   {activite.map((entree) => (
                     <li key={entree.cle} className={styles.ligneSuivi}>
                       <strong>{entree.libelle}</strong>

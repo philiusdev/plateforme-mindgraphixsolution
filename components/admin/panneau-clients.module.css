@@ -1,5 +1,8 @@
 /* Onglet « Clients » : recherche, liste des comptes et ouverture de la fiche.
-   Variables uniquement, comme les autres panneaux de la console. */
+   Variables uniquement, comme les autres panneaux de la console.
+   La classe `.tableau`, posee sur la section de l'onglet, borne les regles
+   de densite et de pastilles au tableau des comptes : les primitifs partages
+   gardent leur peau globale partout ailleurs. */
 
 .outils {
   display: flex;
@@ -19,22 +22,26 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .nomBouton {
   padding: 0;
   border: none;
   background: none;
-  color: var(--primary-texte);
+  color: var(--ink);
   font: inherit;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 
 .nomBouton:hover {
+  color: var(--primary-texte);
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .nomBouton:focus-visible {
@@ -49,7 +56,7 @@
 
 .espaces {
   display: grid;
-  gap: var(--espace-2);
+  gap: var(--espace-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -63,6 +70,8 @@
 }
 
 .espace strong {
+  font-size: 12.5px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -76,6 +85,11 @@
 .achats {
   display: grid;
   gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.achats strong {
+  font-weight: 600;
 }
 
 /* Filtres de segment et d'espace : le segment part au serveur, l'espace se
@@ -89,7 +103,7 @@
 }
 
 .segments {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   gap: var(--espace-1);
   padding: var(--espace-1);
@@ -99,14 +113,14 @@
 }
 
 .segment {
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 var(--espace-3);
   border: 1px solid transparent;
   border-radius: var(--rayon);
   background: transparent;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--ui-motion-fast, 150ms) ease, color var(--ui-motion-fast, 150ms) ease,
@@ -114,7 +128,7 @@
 }
 
 .segment:hover {
-  background: var(--surface-3);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink);
 }
 
@@ -124,31 +138,43 @@
   outline-offset: 2px;
 }
 
+/* Segment actif : pilule neutre sur fond surleve, sans teinte d'accent. Le
+   ton reste porte par le libelle et le poids, jamais par la couleur seule. */
 .segmentActif {
-  border-color: color-mix(in srgb, var(--primary) 38%, var(--line));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 18%, var(--surface)), var(--surface-2));
-  color: var(--primary-texte);
+  border-color: var(--line-fort);
+  background: var(--surface);
+  color: var(--ink);
   font-weight: 600;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 .filtreEspace {
   display: grid;
   gap: var(--espace-1);
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .filtreEspace select {
   min-height: 36px;
   max-width: 18rem;
   padding: 0 var(--espace-2);
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--carte);
   color: var(--ink);
   font: inherit;
+  font-size: 13px;
   font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.filtreEspace select:hover {
+  border-color: var(--line-fort);
 }
 
 .aideFiltre {
@@ -159,7 +185,56 @@
 }
 
 .badges {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--espace-1);
+}
+
+/* Tableau dense : les cellules se resserrent sous la densite globale, les
+   en-tetes gardent le libelle uppercase muted des autres listes. */
+.tableau :global(thead th) {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.tableau :global(tbody td) {
+  padding-block: var(--espace-2);
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+
+/* Pastilles sobres : fond neutre et filet fin, seul le point porte le ton.
+   Le selecteur double la classe du ton pour primer sur la peau globale des
+   pastilles (`cockpit-design.css`), sans la reappliquer ailleurs. */
+.tableau :global(.ui-badge.ui-badge) {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-weight: 500;
+}
+
+.tableau :global(.ui-badge.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.tableau :global(.ui-badge--vert.ui-badge)::before {
+  background: var(--success);
+}
+
+.tableau :global(.ui-badge--orange.ui-badge)::before {
+  background: var(--warning);
+}
+
+.tableau :global(.ui-badge--rouge.ui-badge)::before {
+  background: var(--danger);
+}
+
+.tableau :global(.ui-badge--bleu.ui-badge)::before {
+  background: var(--info);
 }

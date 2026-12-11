@@ -1,22 +1,37 @@
+/* Centre de securite : filtre sobre, tableaux denses, pastilles de statut
+   neutres dont seul le point porte le ton. */
+
 .filtre {
   display: grid;
-  gap: 4px;
+  gap: var(--espace-1);
   color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .filtre select {
   min-width: 150px;
+  min-height: 36px;
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface);
   color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.filtre select:hover:not(:disabled) {
+  border-color: var(--line-fort);
 }
 
 .endpoint {
   overflow-wrap: anywhere;
+  color: var(--ink-doux);
   font-family: var(--font-mono);
   font-size: 12px;
 }
@@ -27,6 +42,40 @@
 }
 
 .filtre select:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Pastilles sobres : fond neutre et filet fin, le point seul est colore.
+   Le libelle reste en toutes lettres, distinct du ton. */
+.statut :global(.ui-badge.ui-badge) {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-weight: 500;
+}
+
+.statut :global(.ui-badge.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.statut :global(.ui-badge--vert.ui-badge)::before {
+  background: var(--success);
+}
+
+.statut :global(.ui-badge--orange.ui-badge)::before {
+  background: var(--warning);
+}
+
+.statut :global(.ui-badge--rouge.ui-badge)::before {
+  background: var(--danger);
+}
+
+.statut :global(.ui-badge--bleu.ui-badge)::before {
+  background: var(--info);
 }

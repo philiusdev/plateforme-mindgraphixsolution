@@ -33,9 +33,9 @@
 }
 
 .champFiltre label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -44,11 +44,24 @@
   width: 100%;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 13px;
+}
+
+.champFiltre input:hover {
+  border-color: var(--line-fort);
+}
+
+.champFiltre input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.champFiltre input[type="number"] {
+  font-variant-numeric: tabular-nums;
 }
 
 /*
@@ -67,18 +80,20 @@
 .quand {
   display: grid;
   gap: 3px;
+  color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .quand small {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .acteur {
   display: grid;
   gap: 2px;
+  color: var(--ink-doux);
   font-size: 12.5px;
   overflow-wrap: anywhere;
 }
@@ -122,7 +137,10 @@
 
 .champLibelle {
   color: var(--muted);
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 /* L'ancienne valeur : attenuee ET barree. Le barre ne suffit pas — sur une valeur
@@ -141,8 +159,9 @@
 }
 
 .apres {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .reste,
@@ -158,14 +177,20 @@
   background: transparent;
   color: var(--ink);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: border-color var(--transition) var(--ease), color var(--transition) var(--ease);
+  transition: border-color var(--transition) var(--ease), color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
 
 .boutonDetail:hover {
-  border-color: var(--primary);
-  color: var(--primary-texte);
+  border-color: var(--line-fort);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.boutonDetail:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* Le détail vit dans le tiroir : il ne déplace ni le tableau ni la pagination,
@@ -194,9 +219,9 @@
 
 .detailMeta dt {
   color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -238,15 +263,15 @@
 }
 
 .detailTableau thead th {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
 .detailTableau tbody th {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -260,7 +285,7 @@
 .detailTableau tbody tr[data-change="oui"] th,
 .detailTableau tbody tr[data-change="oui"] td:last-child {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .detailLibre {
@@ -280,7 +305,7 @@
 
 .detailLibre dt {
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .detailLibre dd {
@@ -292,6 +317,12 @@
   cursor: pointer;
   font-size: 12px;
   color: var(--muted);
+}
+
+.brut summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--rayon);
 }
 
 .brut pre {
@@ -322,4 +353,44 @@
     grid-template-columns: 1fr;
     gap: 2px;
   }
+}
+
+/* Lignes compactes du tableau principal, borne a cet ecran. */
+.journal :global(.table-wrap td) {
+  padding-block: var(--espace-2);
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+
+/* Pastilles d'action sobres : fond neutre, seul le point porte le ton. */
+.action :global(.ui-badge.ui-badge) {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-weight: 500;
+}
+
+.action :global(.ui-badge.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.action :global(.ui-badge--vert.ui-badge)::before {
+  background: var(--success);
+}
+
+.action :global(.ui-badge--orange.ui-badge)::before {
+  background: var(--warning);
+}
+
+.action :global(.ui-badge--rouge.ui-badge)::before {
+  background: var(--danger);
+}
+
+.action :global(.ui-badge--bleu.ui-badge)::before {
+  background: var(--info);
 }

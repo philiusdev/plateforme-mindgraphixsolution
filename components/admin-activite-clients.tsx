@@ -861,7 +861,7 @@ export function AdminActiviteClients() {
                   <th scope="col">Boutique</th>
                   <th scope="col">Acheteur</th>
                   <th scope="col">Articles</th>
-                  <th scope="col">Montant</th>
+                  <th scope="col" className="ui-droite">Montant</th>
                   <th scope="col">Statut</th>
                 </tr>
               </thead>
@@ -882,7 +882,7 @@ export function AdminActiviteClients() {
                         : "Articles non disponibles"}
                       <small className={styles.contact}>Commande {achat.commande_id}</small>
                     </td>
-                    <td>{montantLisible(achat.montant)}</td>
+                    <td className="ui-droite">{montantLisible(achat.montant)}</td>
                     <td>{statutCommande(achat.statut)}</td>
                   </tr>
                 ))}
@@ -1032,8 +1032,8 @@ export function AdminActiviteClients() {
                   <thead>
                     <tr>
                       <th scope="col">Espace</th>
-                      <th scope="col">Achats</th>
-                      <th scope="col">Montant</th>
+                      <th scope="col" className="ui-droite">Achats</th>
+                      <th scope="col" className="ui-droite">Montant</th>
                       <th scope="col">Dernière activité</th>
                     </tr>
                   </thead>
@@ -1043,8 +1043,8 @@ export function AdminActiviteClients() {
                         <td>
                           <strong>{ligne.name}</strong> <small className={styles.contact}>{ligne.slug}</small>
                         </td>
-                        <td>{ligne.achats.toLocaleString("fr-FR")}</td>
-                        <td>{montantLisible(ligne.montant)}</td>
+                        <td className="ui-droite">{ligne.achats.toLocaleString("fr-FR")}</td>
+                        <td className="ui-droite">{montantLisible(ligne.montant)}</td>
                         <td>{ligne.derniere_activite ? dateLisible(ligne.derniere_activite) : "Aucune activité sur la période"}</td>
                       </tr>
                     ))}
@@ -1052,8 +1052,8 @@ export function AdminActiviteClients() {
                   <tfoot>
                     <tr>
                       <th scope="row">Total affiché</th>
-                      <td>{resultat.agregat.achats.toLocaleString("fr-FR")}</td>
-                      <td>{montantLisible(resultat.agregat.montant)}</td>
+                      <td className="ui-droite">{resultat.agregat.achats.toLocaleString("fr-FR")}</td>
+                      <td className="ui-droite">{montantLisible(resultat.agregat.montant)}</td>
                       <td>{resultat.agregat.actions.toLocaleString("fr-FR")} action(s)</td>
                     </tr>
                   </tfoot>

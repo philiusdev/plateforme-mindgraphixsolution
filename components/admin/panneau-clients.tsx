@@ -458,6 +458,7 @@ export function PanneauClients() {
     {
       cle: "activite",
       titre: "Activité",
+      aligne: "droite",
       rendu: (client) => {
         const dernier = dateDernierAchatValeur(client.dernier_achat);
         if (dernier) return <Horodatage valeur={dernier} />;
@@ -520,7 +521,7 @@ export function PanneauClients() {
   const totalAffiche = pagination ? nombre(pagination.total) : "—";
 
   return (
-    <section className="console-page">
+    <section className={`console-page ${styles.tableau}`}>
       <EnTeteConsole
         surtitre="Console · Clients et sites"
         titre="Clients"

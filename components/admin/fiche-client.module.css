@@ -1,3 +1,6 @@
+/* Fiche client 360 : sections sobres et uniformes dans le tiroir, filets
+   fins plutot que cartes empilees, timeline verticale pour l'activite. */
+
 .contenu {
   display: grid;
   align-content: start;
@@ -9,10 +12,9 @@
   gap: var(--ui-space-3);
   min-width: 0;
   padding: var(--ui-space-4);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--carte-rayon);
-  background: var(--carte);
-  box-shadow: var(--carte-ombre);
+  background: var(--surface);
 }
 
 .panneau h3,
@@ -21,10 +23,40 @@
   margin: 0;
 }
 
+.panneau h3 {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.panneau .nomClient {
+  font-size: 16px;
+  letter-spacing: -0.015em;
+}
+
+/* En-tete d'identite : avatar d'initiales sobre, au meme format que la
+   colonne client de la liste des comptes. */
+.avatarInitiales {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .sousTitre {
   color: var(--muted);
-  font-size: var(--ui-text-small);
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -40,18 +72,28 @@
   grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
   gap: var(--espace-3);
   padding-block: var(--espace-2);
-  border-bottom: 1px solid var(--carte-border);
+  border-bottom: 1px solid var(--line);
+}
+
+.panneau dl > div:last-child {
+  border-bottom: 0;
 }
 
 .panneau dt {
   color: var(--muted);
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .panneau dd {
   min-width: 0;
   margin: 0;
+  color: var(--ink-doux);
+  font-size: 13px;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .liste,
@@ -64,14 +106,34 @@
 }
 
 .espace,
-.ligneSuivi,
 .site {
   display: grid;
   gap: var(--espace-2);
   padding: var(--espace-3);
-  border: 1px solid var(--carte-border);
+  border: 1px solid var(--line);
   border-radius: var(--carte-rayon);
-  background: var(--carte);
+}
+
+.espace {
+  background: var(--surface-2);
+}
+
+.site {
+  background: var(--surface);
+  border-radius: var(--rayon);
+}
+
+/* Ligne de suivi (demarches, tickets) : une rangee filetee, pas une carte. */
+.ligneSuivi {
+  display: grid;
+  gap: var(--espace-1);
+  padding: var(--espace-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.liste > .ligneSuivi:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .espaceEntete {
@@ -81,11 +143,17 @@
   gap: var(--espace-2);
 }
 
+.espaceEntete strong {
+  font-weight: 600;
+}
+
 .site small,
 .espace small,
 .ligneSuivi small {
   color: var(--muted);
+  font-size: var(--ui-text-small);
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .ligneSuivi {
@@ -97,17 +165,56 @@
   grid-column: 1 / -1;
 }
 
+.ligneSuivi strong {
+  font-weight: 600;
+}
+
+/* Timeline verticale de l'activite recente : filet fin a gauche, pastille
+   neutre sur le filet, dates en retrait sous le libelle. */
+.timeline {
+  gap: 0;
+  margin-left: var(--espace-1);
+  padding-left: var(--espace-4);
+  border-left: 1px solid var(--line);
+}
+
+.timeline .ligneSuivi {
+  position: relative;
+  border-top: 0;
+}
+
+.timeline .ligneSuivi::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: calc(-1 * var(--espace-4) - 4px);
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--surface);
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.timeline > .ligneSuivi:first-child {
+  padding-top: 0;
+}
+
+.timeline > .ligneSuivi:first-child::before {
+  top: 7px;
+}
+
 .action {
   min-height: var(--cible-tactile);
   padding: var(--espace-2) var(--espace-3);
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--ui-radius);
   background: var(--surface-2);
   color: var(--ink);
 }
 
 .action:hover {
-  background: var(--carte);
+  border-color: var(--line-fort);
+  background: var(--surface-3);
 }
 
 .action:focus-visible {
@@ -124,7 +231,47 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--espace-2);
+  align-items: center;
+  gap: var(--espace-1);
+}
+
+/* Densite du tableau des achats, aligne sur la liste des comptes. */
+.panneau :global(tbody td) {
+  padding-block: var(--espace-2);
+  font-size: 12.5px;
+}
+
+/* Pastilles sobres : fond neutre, seul le point porte le ton. */
+.panneau :global(.ui-badge.ui-badge) {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-weight: 500;
+}
+
+.panneau :global(.ui-badge.ui-badge)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.panneau :global(.ui-badge--vert.ui-badge)::before {
+  background: var(--success);
+}
+
+.panneau :global(.ui-badge--orange.ui-badge)::before {
+  background: var(--warning);
+}
+
+.panneau :global(.ui-badge--rouge.ui-badge)::before {
+  background: var(--danger);
+}
+
+.panneau :global(.ui-badge--bleu.ui-badge)::before {
+  background: var(--info);
 }
 
 @media (max-width: 480px) {
