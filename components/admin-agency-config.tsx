@@ -1129,7 +1129,6 @@ export function AdminAgencyConfig({
           Lecture seule : les modifications de la configuration exigent le droit de gestion de l’agence.
         </p>
       ) : null}
-      <fieldset disabled={!peutGerer} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     <PanneauConsole
       id="configuration-agence"
       className="pleine-largeur"
@@ -1171,6 +1170,12 @@ export function AdminAgencyConfig({
         </>
       ) : null}
 
+      {/*
+        Le fieldset ne couvre que les formulaires d'ecriture : « Actualiser »
+        et le reessai apres panne restent des lectures (`agency.view`), donc
+        actifs pour un role en lecture seule.
+      */}
+      <fieldset disabled={!peutGerer} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       {!affiche && !panne ? (
         <ChargementConsole
           variante="ligne"
@@ -1628,8 +1633,8 @@ export function AdminAgencyConfig({
           </section>
         </>
       ) : null}
-    </PanneauConsole>
       </fieldset>
+    </PanneauConsole>
     </>
   );
 }
