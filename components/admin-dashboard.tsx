@@ -112,6 +112,10 @@ const PanneauSites = dynamic(
   () => import("./admin/tableau-sites").then((module) => module.PanneauSites),
   { ssr: false, loading: chargementPanneau },
 );
+const PanneauClients = dynamic(
+  () => import("./admin/panneau-clients").then((module) => module.PanneauClients),
+  { ssr: false, loading: chargementPanneau },
+);
 const PanneauDeveloppement = dynamic(
   () => import("./admin/panneau-developpement").then((module) => module.PanneauDeveloppement),
   { ssr: false, loading: chargementPanneau },
@@ -2208,6 +2212,17 @@ export function AdminDashboard() {
             }
             confirmer={demander}
           />
+        </PanneauOnglet>
+      )}
+
+      {/*
+        Les clients lisent leur propre route (`/api/admin/clients`), comme le
+        journal et les propositions : aucune section de `/api/admin` a demander.
+        L'onglet lui-meme est garde par `clients.view` dans la navigation.
+      */}
+      {onglet === "clients" && (
+        <PanneauOnglet id="clients" occupe={false}>
+          <PanneauClients />
         </PanneauOnglet>
       )}
 

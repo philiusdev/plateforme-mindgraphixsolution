@@ -1,0 +1,79 @@
+/* Onglet « Clients » : recherche, liste des comptes et ouverture de la fiche.
+   Variables uniquement, comme les autres panneaux de la console. */
+
+.outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-4);
+}
+
+.outils [data-champ-recherche="clients"] {
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 28rem;
+}
+
+.outils p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.nomBouton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary-texte);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.nomBouton:hover {
+  text-decoration: underline;
+}
+
+.nomBouton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--rayon);
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+.espaces {
+  display: grid;
+  gap: var(--espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.espace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.espace strong {
+  overflow-wrap: anywhere;
+}
+
+.espaces small,
+.achats small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.achats {
+  display: grid;
+  gap: 2px;
+}

@@ -145,6 +145,13 @@ const RUBRIQUES: {
     ],
     vigilance: "Suspendre un site le désactive dans la plateforme tout en conservant ses ressources; l’effet sur l’hébergement dépend de sa configuration. Vérifiez toujours le nom du site ou de l’espace ciblé.",
   },
+  { id: "clients", onglet: "clients", titre: "Clients", resume: "Retrouvez tous les comptes clients de la famille MGS, leurs espaces, leurs sites liés et leurs achats.", xp: 25,
+    gestes: [
+      "Recherchez un client par son e-mail ou son nom, puis parcourez les pages pour élargir la recherche.",
+      "Ouvrez la fiche d’un client pour voir le détail de ses espaces, sites, achats, démarches et tickets.",
+      "Un compte créé sur un site client (FasoMode, Royal Shop, vitrine…) apparaît dès qu’il appartient à un espace.",
+    ],
+  },
   { id: "development", onglet: "development", titre: "Développement", resume: "Suivez les intégrations GitHub, Vercel et Supabase, les demandes de fusion et les déploiements.", xp: 25,
     gestes: [
       "Filtrez par site ou par fournisseur, puis lisez le statut et l’horodatage avant d’intervenir.",
