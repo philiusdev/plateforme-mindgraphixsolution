@@ -15,6 +15,7 @@ type Reponse = {
   connexions_30j: number;
   sites_joignables: number;
   sites_total: number;
+  tenant_slug?: string | null;
 };
 
 /**
@@ -23,8 +24,12 @@ type Reponse = {
  * Chaque ligne provient directement de `customer_activity` (ou
  * de `sites.reachable`) : aucune donnée inventée, uniquement ce
  * que la sonde a effectivement enregistré.
+ *
+ * Avec `tenantSlug`, la lecture est bornee a cet espace ; sans la prop,
+ * la synthese couvre toute la plateforme.
  */
-export function PanneauResumeExecutif({ boutique: _boutique }: { boutique?: string | null } = {}) {
+export function PanneauResumeExecutif({ tenantSlug }: { tenantSlug?: string | null } = {}) {
+  const slugDemande = tenantSlug?.trim() ?? "";
   const [donnees, setDonnees] = useState<Reponse | null>(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -34,7 +39,10 @@ export function PanneauResumeExecutif({ boutique: _boutique }: { boutique?: stri
     const controleur = new AbortController();
     async function lire() {
       try {
-        const reponse = await fetch("/api/admin/resume-executif", {
+        const adresse = slugDemande
+          ? `/api/admin/resume-executif?tenant=${encodeURIComponent(slugDemande)}`
+          : "/api/admin/resume-executif";
+        const reponse = await fetch(adresse, {
           cache: "no-store",
           signal: controleur.signal,
         });
@@ -54,7 +62,7 @@ export function PanneauResumeExecutif({ boutique: _boutique }: { boutique?: stri
     }
     void lire();
     return () => controleur.abort();
-  }, [tentative]);
+  }, [tentative, slugDemande]);
 
   if (chargement) {
     return (
@@ -75,18 +83,29 @@ export function PanneauResumeExecutif({ boutique: _boutique }: { boutique?: stri
     );
   }
 
+  const perimetreNonApplique = Boolean(slugDemande) && donnees?.tenant_slug !== slugDemande;
+
   return (
     <div className={styles.zone}>
       <section className={classesConsole.enteteConsole}>
         <div>
           <p className="eyebrow">Synthèse exécutive</p>
-          <h3>Clients en ligne — maintenant</h3>
+          <h3>{slugDemande && !perimetreNonApplique ? `Clients en ligne — ${slugDemande}` : "Clients en ligne — maintenant"}</h3>
           <p className="muted">
             Nombre de clients distincts vus par les journaux d’activité dans les cinq et soixante dernières minutes.
             La lecture dépend de la sonde déployée ; aucun total ne peut être composé hors de ce que la base connaît.
           </p>
+          {slugDemande && !perimetreNonApplique ? (
+            <p className="muted">Présence de cet espace uniquement : les chiffres ci-dessous sont bornés à cet espace.</p>
+          ) : null}
         </div>
       </section>
+
+      {perimetreNonApplique ? (
+        <p className="notice warning" role="alert">
+          Le serveur n’a pas appliqué le périmètre de cet espace : les chiffres ci-dessous concernent toute la plateforme.
+        </p>
+      ) : null}
 
       <GrilleKpi>
         <KpiConsole
