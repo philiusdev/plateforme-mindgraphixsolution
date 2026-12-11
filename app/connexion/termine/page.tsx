@@ -5,18 +5,25 @@ import { useEffect, useRef, useState } from "react";
 
 import { AdminLoginTotp } from "@/components/admin-login-totp";
 import { ChargementConsole } from "@/components/ui/chargement-console";
+import { aiguillageDepuisMe, analyserMe } from "@/lib/espace-client-affichage";
 
 /**
- * Point d'arrivee du lien de connexion administrateur.
+ * Point d'arrivee des liens de connexion (administrateur ou espace client).
  *
  * `mgs-vps` envoie un lien vers cette page avec un jeton a usage unique dans
  * la query string. Le jeton est retire de l'adresse avant tout appel reseau,
- * puis echange cote serveur par `/api/admin/session` : c'est la console qui
- * parle a l'API, pas le navigateur. La session et le challenge TOTP restent
- * donc des cookies de premiere partie, sur l'origine de la console.
+ * puis echange cote serveur par `/api/espace-client/session` : c'est la
+ * console qui parle a l'API, pas le navigateur. La session et le challenge
+ * TOTP restent donc des cookies de premiere partie, sur l'origine de la
+ * console.
  *
- * Trois issues : session ouverte (retour au tableau de bord), challenge TOTP,
- * ou enrolement du premier second facteur.
+ * L'echange ne classe pas encore : il ouvre la session, relit `/v1/me` et
+ * rend l'aiguillage. Si l'aiguillage dit « plateforme », la classification
+ * historique `/api/admin/session` (sans jeton, session deja ouverte) decide
+ * ensuite — session ouverte, challenge TOTP ou enrolement. Sinon, le membre
+ * est redirige vers la racine, qui affiche son espace. Cet ordre evite
+ * d'appeler `/v1/admin/session` pour un membre : sur le contrat actuel,
+ * cet endpoint supprime la session d'un compte hors registre.
  */
 
 type Etape = "echange" | "challenge" | "enrolement" | "erreur";
@@ -44,7 +51,7 @@ function messageErreur(corps: CorpsSession | null, fallback: string): string {
 
 export default function Page() {
   const [etape, setEtape] = useState<Etape>("echange");
-  const [message, setMessage] = useState("Ouverture de l’espace administrateur…");
+  const [message, setMessage] = useState("Ouverture de votre espace…");
   const [administrateur, setAdministrateur] = useState<Administrateur>(null);
   const parti = useRef(false);
 
@@ -73,28 +80,60 @@ export default function Page() {
       return;
     }
 
-    fetch("/api/admin/session", {
+    fetch("/api/espace-client/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
     })
       .then(async (reponse) => {
-        const corps = (await reponse.json().catch(() => null)) as CorpsSession | null;
+        const corps = (await reponse.json().catch(() => null)) as
+          | (CorpsSession & { me?: unknown; aiguillage?: unknown })
+          | null;
         if (!reponse.ok) {
           throw new Error(
             messageErreur(corps, "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau."),
           );
         }
         if (corps?.ok !== true) {
+          throw new Error("La session n’a pas pu être vérifiée.");
+        }
+
+        const aiguillage =
+          corps.aiguillage === "plateforme" || corps.aiguillage === "membre"
+            ? corps.aiguillage
+            : aiguillageDepuisMe(analyserMe(corps.me));
+        if (aiguillage === "anonyme") {
+          throw new Error("La session n’a pas pu être vérifiée.");
+        }
+        if (aiguillage === "membre") {
+          window.location.replace("/");
+          return;
+        }
+
+        // Administrateur plateforme : classification historique, sur la
+        // session deja ouverte par l'echange ci-dessus (aucun jeton a
+        // rejouer, il est a usage unique et vient d'etre consomme).
+        const reponseAdmin = await fetch("/api/admin/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        const corpsAdmin = (await reponseAdmin.json().catch(() => null)) as CorpsSession | null;
+        if (!reponseAdmin.ok) {
+          throw new Error(
+            messageErreur(corpsAdmin, "La session d’administration n’a pas pu être vérifiée."),
+          );
+        }
+        if (corpsAdmin?.ok !== true) {
           throw new Error("La session d’administration n’a pas pu être vérifiée.");
         }
 
-        setAdministrateur(corps.administrateur ?? null);
-        if (corps.requires_enrollment === true) {
+        setAdministrateur(corpsAdmin.administrateur ?? null);
+        if (corpsAdmin.requires_enrollment === true) {
           setEtape("enrolement");
           return;
         }
-        if (corps.requires_totp === true) {
+        if (corpsAdmin.requires_totp === true) {
           setEtape("challenge");
           return;
         }
