@@ -10,7 +10,7 @@ import {
 const panneau = readFileSync(new URL("../components/admin-billing.tsx", import.meta.url), "utf8");
 
 // Le bloc du panneau « Factures impayées » : du titre a sa fermeture.
-const debutPanneau = panneau.indexOf('titre="Factures impayées"');
+const debutPanneau = panneau.indexOf('titre="Factures d’abonnement impayées"');
 const finPanneau = panneau.indexOf("</PanneauConsole>", debutPanneau);
 assert.ok(debutPanneau >= 0 && finPanneau > debutPanneau, "panneau Factures impayées introuvable");
 const blocPanneau = panneau.slice(debutPanneau, finPanneau);
