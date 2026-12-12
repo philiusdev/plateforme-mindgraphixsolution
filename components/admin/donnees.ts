@@ -45,6 +45,18 @@ export function construireParametres({ sites, espaces, leads, tickets }: Filtres
   parametres.set("sites_archive", sites.archive);
   if (sites.saisie) parametres.set("sites_q", sites.saisie);
   if (sites.etat) parametres.set("sites_statut", sites.etat);
+  // Filtres Type et Liaison : le serveur filtre avant pagination. Le nom
+  // prefixe (`sites_type`, `sites_liaison`) suit les autres parametres de la
+  // section ; le nom court du contrat (`type`, `liaison`) est envoye aussi,
+  // les deux lectures etant consommees defensivement cote API.
+  if (sites.type) {
+    parametres.set("sites_type", sites.type);
+    parametres.set("type", sites.type);
+  }
+  if (sites.liaison) {
+    parametres.set("sites_liaison", sites.liaison);
+    parametres.set("liaison", sites.liaison);
+  }
   parametres.set("sites_tri", sites.tri);
   parametres.set("sites_sens", sites.sens);
   parametres.set("tenants_page", String(espaces.page));
