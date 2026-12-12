@@ -768,6 +768,11 @@
   white-space: nowrap;
 }
 
+/* Sous-texte sans appel authentifie : explique le silence sans defiler hors cellule. */
+.activiteSousTexte {
+  white-space: normal;
+}
+
 /* ---------- Cellule Version ---------- */
 
 .versionCode {
@@ -1518,6 +1523,53 @@
 
 .etatDeploiement[data-ton="rouge"] .pointDeploiement {
   background: var(--danger);
+}
+
+/* Cause explicite du sondage status, en ligne discrete sous « Etat non recu » :
+   le message complet reste au survol, le lien ne remplace pas l'action. */
+.causeDeploiement {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.lienCauseDeploiement {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary-texte);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.lienCauseDeploiement:hover {
+  color: var(--ink-doux);
+}
+
+.lienCauseDeploiement:focus-visible,
+.boutonExpirationNonRenseignee:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Badge « Non renseignee » devenu bouton : meme peau que la pastille, geste en plus. */
+.boutonExpirationNonRenseignee {
+  font: inherit;
+  cursor: pointer;
+}
+
+.boutonExpirationNonRenseignee:hover {
+  color: var(--ink-doux);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .metaSite {

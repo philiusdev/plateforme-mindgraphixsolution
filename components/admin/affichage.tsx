@@ -163,8 +163,16 @@ export function etatSiteBadge(site: Site) {
   if (site.joignable === "inconnu") return <Badge>Adresse inconnue</Badge>;
   // Le site repond, c'est ce qui compte pour un client qui essaie d'y aller.
   // Le silence de l'API est une information, pas une alerte : on l'affiche dans
-  // la colonne voisine, avec sa date, plutot que dans le verdict.
-  if (!site.actif) return <Badge ton="orange">Sans visite</Badge>;
+  // la colonne voisine, avec sa date, plutot que dans le verdict. Le libelle
+  // reste court (filtres), mais le survol dit ce que le signal mesure : des
+  // appels authentifies par la cle du site, pas les visites publiques.
+  if (!site.actif) {
+    return (
+      <span title="Le site répond, mais aucun appel avec sa clé de site n’a été reçu récemment ; les visites publiques ne sont pas mesurées par ce signal.">
+        <Badge ton="orange">Sans visite</Badge>
+      </span>
+    );
+  }
   return <Badge ton="vert">En service</Badge>;
 }
 

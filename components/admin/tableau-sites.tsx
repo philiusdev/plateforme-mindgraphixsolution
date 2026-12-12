@@ -13,6 +13,15 @@ import { adresseCompatibleAvecProjet } from "@/lib/site-provision-policy";
 import styles from "./panneau-sites.module.css";
 import { badgeExpirationDomaine, displayDate, displayDateSeule, etatSiteBadge, Horodatage } from "./affichage";
 import {
+  analyserCauseStatutSite,
+  doitMasquerBadgeExpirationDomaine,
+  estCauseJetonVercelInvalide,
+  libelleCauseStatutSite,
+  libellesActiviteSite,
+  TITRE_EXPIRATION_DOMAINE_NON_RENSEIGNEE,
+  type CauseStatutSite,
+} from "./causes-sites";
+import {
   inventaireSuspension,
   LIBELLE_APERCU_SUSPENSION,
   LIBELLE_COMMENTAIRE_SUSPENSION,
@@ -270,27 +279,97 @@ function initialesSite(nom: string): string {
  * « Mis a jour 7 nov. 2026, 00:22 » : trois blocs pour une information
  * secondaire. Le verdict du site garde la pastille ; le deploiement se lit
  * comme une ligne de liste de deploiements, la date exacte au survol.
+ *
+ * Sans etat (`statut` null, projet lie), la cause ne vient que du sondage
+ * status deja en place : explicite, elle s'affiche en ligne discrete sous
+ * « Etat non recu » — et le jeton Vercel invalide seul propose le lien vers
+ * les Connexions fournisseurs de la vue Systeme (onglet `development`).
+ * Sans cause renvoyee, le libelle dit honnetement « Etat Vercel non
+ * synchronise » : la route status actuelle lit la base et ne peut pas dire
+ * davantage, aucune raison n'est inventee ici.
  */
 function etatDeploiement(
   statut: "queued" | "ready" | "error" | null,
   date: string | null,
+  cause?: CauseStatutSite | null,
+  onVoirConnexionsFournisseurs?: () => void,
 ): ReactElement {
+  const causeJetonVercelInvalide = statut === null && estCauseJetonVercelInvalide(cause);
+  const texteCause = cause ? libelleCauseStatutSite(cause) : null;
   const libelle = statut === "ready"
     ? "Déployé"
     : statut === "queued"
       ? "Construction en cours"
       : statut === "error"
         ? "Échec du déploiement"
-        : "État non reçu";
+        : cause
+          ? "État non reçu"
+          : "État Vercel non synchronisé";
   const ton = statut === "ready" ? "vert" : statut === "error" ? "rouge" : "orange";
   return (
-    <span
-      className={styles.etatDeploiement}
-      data-ton={ton}
-      title={date ? `Dernier état reçu le ${displayDate(date)}` : "En attente du premier événement Vercel"}>
-      <span className={styles.pointDeploiement} aria-hidden="true" />
-      {libelle}
-      {date ? <span className={styles.dateMeta}>· <Horodatage valeur={date} /></span> : null}
+    <>
+      <span
+        className={styles.etatDeploiement}
+        data-ton={ton}
+        title={
+          date
+            ? `Dernier état reçu le ${displayDate(date)}`
+            : cause
+              ? (texteCause ?? "État non reçu")
+              : "État Vercel non synchronisé"
+        }>
+        <span className={styles.pointDeploiement} aria-hidden="true" />
+        {libelle}
+        {date ? <span className={styles.dateMeta}>· <Horodatage valeur={date} /></span> : null}
+      </span>
+      {statut === null && cause ? (
+        <span
+          className={styles.causeDeploiement}
+          title={cause.message && cause.message !== texteCause ? cause.message : undefined}>
+          <span>{texteCause}</span>
+          {causeJetonVercelInvalide && onVoirConnexionsFournisseurs ? (
+            <button
+              className={styles.lienCauseDeploiement}
+              type="button"
+              onClick={onVoirConnexionsFournisseurs}>
+              Voir Connexions fournisseurs
+            </button>
+          ) : null}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Badge d'expiration d'une ligne : rien a renouveler pour un sous-domaine
+ * `*.vercel.app` sans date (aucun badge), titre explicite pour un domaine
+ * custom sans date. Toute valeur non nulle garde exactement
+ * `badgeExpirationDomaine`, sans modification. Sans date sur un domaine
+ * custom, le badge devient — quand l'edition est autorisee — un bouton
+ * discret qui ouvre le dialogue d'edition d'echeance deja cable, prepositionne
+ * sur ce site ; sans ce droit, il reste un badge au titre explicite.
+ */
+function badgeExpirationPourSite(
+  site: Site,
+  onEditionExpiration?: (site: Site) => void,
+): ReactElement | null {
+  if (doitMasquerBadgeExpirationDomaine(site.url, site.domain_expires_at)) return null;
+  if (site.domain_expires_at) return badgeExpirationDomaine(site.domain_expires_at);
+  if (onEditionExpiration) {
+    return (
+      <button
+        className={`ui-badge ui-badge--neutre ${styles.boutonExpirationNonRenseignee}`}
+        type="button"
+        title={TITRE_EXPIRATION_DOMAINE_NON_RENSEIGNEE}
+        onClick={() => onEditionExpiration(site)}>
+        Non renseignée
+      </button>
+    );
+  }
+  return (
+    <span title={TITRE_EXPIRATION_DOMAINE_NON_RENSEIGNEE}>
+      {badgeExpirationDomaine(site.domain_expires_at)}
     </span>
   );
 }
@@ -360,6 +439,10 @@ export function PanneauSites({
     detail: string | null;
   } | null>(null);
   const [correctionErreur, setCorrectionErreur] = useState<string | null>(null);
+  // Cause explicite renvoyee par le sondage status de chaque site (« Etat non
+  // recu »), memorisee par site : le 200 actuel de mgs n'en porte aucune, le
+  // repli « Etat Vercel non synchronise » s'applique alors tel quel.
+  const [causesStatutParSite, setCausesStatutParSite] = useState<Record<string, CauseStatutSite>>({});
   const [siteFiche, setSiteFiche] = useState<Site | null>(null);
   const [sectionFicheDemandee, setSectionFicheDemandee] = useState<SectionFicheSite | null>(null);
   // Meme montage que le registre et l'onglet Clients : une seule fiche client
@@ -461,7 +544,9 @@ export function PanneauSites({
   // l'API Vercel ; si elle trouve un état, on notifie le parent qui re-lis les
   // sites, et le suivi montre « Déployé ». L'effet est sans boucle : les sites
   // jusqu'à 10 sont sondés une fois chacun (`sitesSondes` les retire du
-  // prochain tour).
+  // prochain tour). La cause explicite eventuelle de la meme reponse est
+  // memorisee par site pour la ligne ; le bouton « Resynchroniser » rejoue ce
+  // meme appel a la demande, sans aucun nouveau sondage automatique.
   const sitesSondes = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (chargement || !sites.length) return;
@@ -477,16 +562,28 @@ export function PanneauSites({
 
     let actif = true;
     void Promise.allSettled(
-      aSynchroniser.map(async (site): Promise<{ synchronise: boolean }> => {
+      aSynchroniser.map(async (site): Promise<{ siteId: string; cause: CauseStatutSite | null; synchronise: boolean }> => {
         const response = await fetch(`/api/admin/sites/${site.id}/status`, { cache: "no-store" });
         const corps: unknown = await response.json().catch(() => null);
         const etat = response.ok
           ? (corps as { deployment_status?: unknown } | null)?.deployment_status
           : null;
-        return { synchronise: Boolean(etat) };
+        // Prolongation sans nouveau polling : la meme reponse status porte,
+        // quand mgs la relaie en refus, le code/message explicite par site.
+        // Le 200 lu en base n'en a aucun et rend `null` (repli documente).
+        return { siteId: site.id, cause: analyserCauseStatutSite(corps), synchronise: Boolean(etat) };
       }),
     ).then((resultats) => {
       if (!actif) return;
+      const causes: Record<string, CauseStatutSite> = {};
+      for (const resultat of resultats) {
+        if (resultat.status === "fulfilled" && resultat.value.cause) {
+          causes[resultat.value.siteId] = resultat.value.cause;
+        }
+      }
+      if (Object.keys(causes).length > 0) {
+        setCausesStatutParSite((courant) => ({ ...courant, ...causes }));
+      }
       if (resultats.some((resultat) => resultat.status === "fulfilled" && resultat.value.synchronise)) {
         onSynchronisqueSites?.();
       }
@@ -798,6 +895,63 @@ export function PanneauSites({
     roleAutorisePermission(role, "sites.provision") && peutGererIdentifiants;
   const peutGererClients = roleAutorisePermission(role, "clients.manage");
   const peutDeployerVercel = roleAutorisePermission(role, "vercel.deploy");
+
+  /**
+   * Resynchronise l'etat Vercel d'une ligne : rejoue le meme appel status que
+   * l'effet de sondage, memorise la cause explicite eventuelle pour cette
+   * ligne (jeton invalide ou autre message serveur tel quel), puis relit la
+   * liste via le callback parent existant. Un seul appel par clic, aucun
+   * retry automatique ; l'echec reseau remonte en banniere.
+   */
+  async function resynchroniserStatutSite(site: Site) {
+    if (actionEnCours) return;
+    setActionEnCours(site.id);
+    setCorrectionErreur(null);
+    try {
+      const response = await fetch(`/api/admin/sites/${site.id}/status`, { cache: "no-store" });
+      const corps: unknown = await response.json().catch(() => null);
+      const cause = analyserCauseStatutSite(corps);
+      if (cause) {
+        setCausesStatutParSite((courant) => ({ ...courant, [site.id]: cause }));
+      }
+      onSynchronisqueSites?.();
+    } catch {
+      setCorrectionErreur("La resynchronisation de l’état Vercel a échoué.");
+    } finally {
+      setActionEnCours(null);
+    }
+  }
+
+  /**
+   * Reteste la joignabilite d'une ligne injoignable ou inconnue, sans nouvel
+   * endpoint. La relecture liste (`onReessayerSites`) passe par `sonderSites`
+   * cote mgs, qui honore un cache de validite de cinq minutes
+   * (`probed_at`/`reachable`) : pour forcer un retest immediat, le seul
+   * mecanisme existant est le reenregistrement de la meme adresse via
+   * `onAdresse` — le PATCH site de mgs y invalide la sonde
+   * (`probedAt: null, reachable: null`, meme domaine conserve donc aucune
+   * echeance perdue) et la relecture qui suit re-sonde le site. Sans le
+   * droit de modifier ou sans adresse, repli sur la simple relecture liste,
+   * documente : le cache de cinq minutes peut alors differer le retest.
+   */
+  async function retesterSite(site: Site) {
+    if (actionEnCours) return;
+    setActionEnCours(site.id);
+    try {
+      if (peutModifierSites && site.url) {
+        const reenregistre = await onAdresse(site, site.url);
+        if (reenregistre) return; // La reecriture a deja relu les sites, sonde rejouee.
+      }
+      onReessayerSites();
+    } finally {
+      setActionEnCours(null);
+    }
+  }
+
+  /** Ouvre le dialogue d'edition d'echeance existant, prepositionne sur ce site. */
+  function ouvrirEditionExpiration(site: Site) {
+    setEdition({ site, champ: "expiration", valeur: site.domain_expires_at ?? "" });
+  }
 
   /** La ligne relue apres une liaison reussie : le mecanisme de rechargement deja en place. */
   function rafraichirApresLiaison() {
@@ -1390,6 +1544,7 @@ export function PanneauSites({
                       );
                       const primaire = executables[0] ?? null;
                       const propositionsSecondaires = executables.slice(1);
+                      const activite = libellesActiviteSite(site.actif, site.last_seen_at);
 
                       return (
                         <tr key={site.id}>
@@ -1437,6 +1592,8 @@ export function PanneauSites({
                                 ? etatDeploiement(
                                     site.deploiement.statut,
                                     site.deploiement.updated_at,
+                                    causesStatutParSite[site.id] ?? null,
+                                    () => onNavigate("development"),
                                   )
                                 : null}
                             </div>
@@ -1489,7 +1646,7 @@ export function PanneauSites({
                                   </div>
                                 )}
                                 <div className={styles.domaineMeta}>
-                                  {badgeExpirationDomaine(site.domain_expires_at)}
+                                  {badgeExpirationPourSite(site, peutModifierSites ? ouvrirEditionExpiration : undefined)}
                                   {/* Sans echeance, la pastille dit deja « Non renseignee » :
                                       la date vide la repetait a cote. */}
                                   {site.domain_expires_at ? (
@@ -1502,7 +1659,7 @@ export function PanneauSites({
                                 {/* L'adresse en base, telle quelle — jamais reconstruite ni liee quand elle est fictive. */}
                                 <span className={styles.valeurAbsente}>{site.url} · adresse à corriger</span>
                                 <div className={styles.domaineMeta}>
-                                  {badgeExpirationDomaine(site.domain_expires_at)}
+                                  {badgeExpirationPourSite(site, peutModifierSites ? ouvrirEditionExpiration : undefined)}
                                   {site.domain_expires_at ? (
                                     <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
                                   ) : null}
@@ -1523,11 +1680,17 @@ export function PanneauSites({
                                 aria-hidden="true"
                               />
                               <div className={styles.activiteTexte}>
-                                <span className={styles.activiteTitre}>
-                                  {site.actif ? "Activité récente" : "Sans activité"}
-                                </span>
-                                <span className={styles.activiteDate}>
-                                  {site.last_seen_at ? <Horodatage valeur={site.last_seen_at} /> : "Aucun appel reçu"}
+                                <span className={styles.activiteTitre}>{activite.titre}</span>
+                                <span
+                                  className={`${styles.activiteDate} ${activite.sousTexte ? styles.activiteSousTexte : ""}`}>
+                                  {site.last_seen_at ? (
+                                    <Horodatage
+                                      valeur={site.last_seen_at}
+                                      prefixe={activite.prefixeDate ?? undefined}
+                                    />
+                                  ) : (
+                                    activite.sousTexte
+                                  )}
                                 </span>
                               </div>
                             </div>
@@ -1557,6 +1720,28 @@ export function PanneauSites({
                                   onClick={() => void lancerExecutable(site, primaire)}>
                                   <Icone nom={iconeProposition(primaire.kind)} taille={14} />
                                   {primaire.libelle}
+                                </button>
+                              )}
+                              {site.deploiement?.vercel_project_id && site.deploiement.statut === null && (
+                                <button
+                                  className={styles.boutonFiche}
+                                  type="button"
+                                  disabled={actionEnCours === site.id}
+                                  title={`Resynchroniser l’état Vercel de ${site.name}`}
+                                  onClick={() => void resynchroniserStatutSite(site)}>
+                                  <Icone nom="restaurer" taille={14} />
+                                  Resynchroniser
+                                </button>
+                              )}
+                              {(site.joignable === "injoignable" || site.joignable === "inconnu") && (
+                                <button
+                                  className={styles.boutonFiche}
+                                  type="button"
+                                  disabled={actionEnCours === site.id}
+                                  title={`Retester la disponibilité de ${site.name}`}
+                                  onClick={() => void retesterSite(site)}>
+                                  <Icone nom="activite" taille={14} />
+                                  Retester
                                 </button>
                               )}
                               {urlSite && urlReelle && !site.archived_at && (
