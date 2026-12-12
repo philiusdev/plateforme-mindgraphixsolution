@@ -85,6 +85,33 @@ export function libelleCauseStatutSite(cause: CauseStatutSite): string {
   return cause.message ?? cause.code ?? "";
 }
 
+/** Une cause fournisseur relue pour l'affichage : courte, complete au survol, et son orientation. */
+export type CauseFournisseurAffichee = {
+  causeCourte: string;
+  /** Le message complet quand il differe de la cause courte, sinon `null`. */
+  titreComplet: string | null;
+  jetonVercelInvalide: boolean;
+};
+
+/**
+ * La cause unique affichee par `CauseFournisseur`, relue dans un payload deja
+ * connu. Sans code ni message, `null` : le composant ne rend rien et aucune
+ * raison n'est inventee — le libelle honnete de l'appelant reste seul.
+ */
+export function analyserCauseFournisseur(
+  cause: CauseStatutSite | null | undefined,
+): CauseFournisseurAffichee | null {
+  if (!cause) return null;
+  const courte = libelleCauseStatutSite(cause).trim();
+  if (!courte) return null;
+  const message = cause.message?.trim() ?? null;
+  return {
+    causeCourte: courte,
+    titreComplet: message && message !== courte ? message : null,
+    jetonVercelInvalide: estCauseJetonVercelInvalide(cause),
+  };
+}
+
 /** Les mots de la cellule Activite : titre, sous-texte discret, prefixe de date. */
 export type LibellesActiviteSite = {
   titre: string;

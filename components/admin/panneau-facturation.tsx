@@ -17,15 +17,24 @@
  * comme la facturation sont limites aux espaces affiches.
  */
 
-import { Badge, Bouton, Pagination, Squelette } from "@/components/ui";
-import { AdminBillingPanel, montant, LIBELLES, type Facturation } from "../admin-billing";
+import { Bouton, Pagination, Squelette } from "@/components/ui";
+import { AdminBillingPanel, montant, type Facturation } from "../admin-billing";
 
 import { compter, nombre } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
-const STATUTS_ALERTE = ["past_due", "unpaid", "incomplete", "incomplete_expired"];
+/**
+ * La facture choisie dans la recherche globale, designee par son numero : le
+ * panneau l'affiche si elle est dans la page d'impayees affichee, sinon il le
+ * dit (payee ou autre page) et renvoie a la fiche de son espace.
+ */
+export type FactureEpingleeRecherche = {
+  id: string;
+  numero: string;
+  espaceNom?: string;
+};
 
 export function PanneauFacturation({
   facturation = null,
@@ -43,6 +52,7 @@ export function PanneauFacturation({
   onReessayer,
   onAction,
   onActionCorps,
+  factureEpinglee = null,
 }: {
   /** `null` tant que la section n'a pas ete lue : rien a afficher, pas une panne. */
   facturation?: Facturation | null;
@@ -63,6 +73,8 @@ export function PanneauFacturation({
   onActionCorps: (
     corps: Record<string, unknown>,
   ) => Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }>;
+  /** Facture designee par la recherche globale : elle peut etre payee, donc absente des impayees. */
+  factureEpinglee?: FactureEpingleeRecherche | null;
 }) {
   const devise = facturation?.reglage?.default_currency ?? null;
   const facturationDisponible = facturation?.disponible === true;
@@ -74,6 +86,14 @@ export function PanneauFacturation({
     : null;
   const facturesImpayees = facturationDisponible ? facturation.factures_impayees_pagination?.total ?? null : null;
   const espacesDisponibles = espacesLus && !erreurEspaces;
+  // La facture cherchee peut etre payee : elle n'est alors dans aucune page
+  // d'impayees. Le panneau le dit au lieu de laisser croire qu'elle a disparu.
+  const factureEpingleeAffichee = Boolean(
+    factureEpinglee
+    && facturationDisponible
+    && facturation.factures_impayees.some((facture) => facture.id === factureEpinglee.id),
+  );
+  const factureEpingleeAbsente = Boolean(factureEpinglee && facturationDisponible && !factureEpingleeAffichee);
 
   return (
     <div className="console-page">
@@ -129,6 +149,13 @@ export function PanneauFacturation({
           note={facturationDisponible ? "somme exacte, pages comprises" : "lecture indisponible"}
         />
       </GrilleKpi>
+      {factureEpingleeAbsente && factureEpinglee ? (
+        <p className="notice warning" role="status">
+          Facture « {factureEpinglee.numero} » cherchée depuis la recherche globale : elle
+          n’apparaît pas dans les factures impayées affichées ici. Si elle est payée, elle reste
+          visible dans la fiche de l’espace{factureEpinglee.espaceNom ? ` « ${factureEpinglee.espaceNom} »` : ""}.
+        </p>
+      ) : null}
       {/*
         La facturation suit la liste des espaces, comme le registre des
         administrateurs : un abonnement par espace, donc dix mille lignes a dix
@@ -180,83 +207,6 @@ export function PanneauFacturation({
           <Squelette lignes={1} />
         ) : null}
 
-        {/* Les sites et leur abonnement : toujours visibles ici, pas seulement après une recherche. */}
-        {facturation?.disponible === true && facturation.abonnements.length > 0 ? (
-          <div className="table-wrap">
-            <table>
-              <caption className="visually-hidden">Espaces et leur abonnement ({facturation.abonnements.length})</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Espace</th>
-                  <th scope="col">Forfait</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col">Prix</th>
-                  <th scope="col">Échéance</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...facturation.abonnements]
-                  .sort((a, b) => {
-                    const enRetard = (s: string) => ["past_due", "unpaid", "incomplete"].includes(s) ? 0 : 1;
-                    const prio = enRetard(a.status) - enRetard(b.status);
-                    if (prio !== 0) return prio;
-                    const fin = (membre: typeof a) => Date.parse(membre.current_period_end ?? "") || Number.MAX_SAFE_INTEGER;
-                    return fin(a) - fin(b);
-                  })
-                  .map((abonnement) => (
-                    <tr key={abonnement.id}>
-                      <td>
-                        <strong>{abonnement.tenant?.name ?? abonnement.tenant_id}</strong>
-                        <small>{abonnement.tenant?.slug ?? ""}</small>
-                      </td>
-                      <td>
-                        {abonnement.plan ? <><strong>{abonnement.plan.name}</strong>
-                        <small>{abonnement.plan.billing_interval === "year" ? "par an" : "par mois"}</small></> : "—"}
-                      </td>
-                      <td>
-                        <Badge ton={["active", "trialing"].includes(abonnement.status) ? "vert" : STATUTS_ALERTE.includes(abonnement.status) ? "orange" : "neutre"}>
-                          {LIBELLES[abonnement.status] ?? "Inconnu"}
-                        </Badge>
-                      </td>
-                      <td>{abonnement.plan ? montant(abonnement.plan.price_cents, abonnement.plan.currency) : "—"}</td>
-                      <td>
-                        {abonnement.current_period_end ? new Date(abonnement.current_period_end).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
-                        {abonnement.cancel_at_period_end ? <small>fin prévue</small> : null}
-                      </td>
-                      <td>
-                        {peutGerer ? (
-                          <div className="actions">
-                            {abonnement.status !== "active" && abonnement.status !== "trialing" && abonnement.status !== "incomplete" ? (
-                              <Bouton
-                                variante="primary"
-                                desactive={busy}
-                                onClick={() => void onAction({ kind: "billing_subscription", id: abonnement.id, status: "active", current_period_end: null })}>
-                                Réactiver
-                              </Bouton>
-                            ) : null}
-                            {abonnement.status !== "canceled" && abonnement.status !== "incomplete" ? (
-                              <Bouton
-                                variante="text"
-                                danger
-                                desactive={busy}
-                                onClick={() => void onAction({ kind: "billing_subscription", id: abonnement.id, status: "canceled", current_period_end: null })}>
-                                Résilier
-                              </Bouton>
-                            ) : null}
-                            {abonnement.status === "incomplete" ? (
-                              <span className="muted">En attente du règlement</span>
-                            ) : null}
-                          </div>
-                        ) : <span className="muted">—</span>}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-
         {espacesDisponibles ? (
           <div className="panel-subsection">
             <Pagination
@@ -283,6 +233,7 @@ export function PanneauFacturation({
           onAction={onAction}
           onActionCorps={onActionCorps}
           onReessayer={onReessayer}
+          factureEpingleeId={factureEpingleeAffichee ? factureEpinglee?.id ?? null : null}
         />
       ) : null}
     </div>

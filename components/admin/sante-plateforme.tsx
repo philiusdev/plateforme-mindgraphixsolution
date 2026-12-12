@@ -425,6 +425,11 @@ export function SantePlateforme({
         )}
         {diagnosticsSites && diagnostics.length > 0 && (
           <>
+            <p className="muted" role="status">
+              Recherche, filtres par type et par statut et compteurs par statut :{" "}
+              <strong>page affichée uniquement</strong> — les {diagnostics.length} sites de cette
+              page, sur {diagnosticsSites.total} au total. L’export CSV reprend cette même sélection.
+            </p>
             <div className={styles.mesures} aria-label="Résumé des sites de cette page">
               <Bouton
                 type="button"
@@ -437,30 +442,30 @@ export function SantePlateforme({
                 <span>Sur cette page</span><strong>{diagnostics.length}</strong>
               </Bouton>
               <button type="button" onClick={() => setStatutFiltre("ok")} aria-pressed={statutFiltre === "ok"}>
-                <span>Opérationnels</span><strong>{comptageStatuts.ok}</strong>
+                <span>Opérationnels (cette page)</span><strong>{comptageStatuts.ok}</strong>
               </button>
               <button type="button" onClick={() => setStatutFiltre("degrade")} aria-pressed={statutFiltre === "degrade"}>
-                <span>À corriger</span><strong>{comptageStatuts.degrade}</strong>
+                <span>À corriger (cette page)</span><strong>{comptageStatuts.degrade}</strong>
               </button>
               <button type="button" onClick={() => setStatutFiltre("indisponible")} aria-pressed={statutFiltre === "indisponible"}>
-                <span>Indisponibles</span><strong>{comptageStatuts.indisponible}</strong>
+                <span>Indisponibles (cette page)</span><strong>{comptageStatuts.indisponible}</strong>
               </button>
               <button type="button" onClick={() => setStatutFiltre("inconnu")} aria-pressed={statutFiltre === "inconnu"}>
-                <span>Inconnus</span><strong>{comptageStatuts.inconnu}</strong>
+                <span>Inconnus (cette page)</span><strong>{comptageStatuts.inconnu}</strong>
               </button>
             </div>
             <div className={styles.filtres} aria-label="Filtres des sites">
               <label>
-                <span>Rechercher un site</span>
+                <span>Rechercher un site (cette page)</span>
                 <input
                   type="search"
                   value={rechercheSites}
                   onChange={(event) => setRechercheSites(event.target.value)}
-                  placeholder="Nom ou adresse"
+                  placeholder="Nom ou adresse (cette page uniquement)"
                 />
               </label>
               <label>
-                <span>Type</span>
+                <span>Type (cette page)</span>
                 <select value={typeFiltre} onChange={(event) => setTypeFiltre(event.target.value as TypeFiltreSite)}>
                   <option value="tous">Tous les types</option>
                   <option value="boutique">Boutiques</option>

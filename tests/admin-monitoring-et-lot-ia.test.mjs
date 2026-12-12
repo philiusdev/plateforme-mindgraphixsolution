@@ -245,7 +245,9 @@ test("panneau monitoring : metriques, par_endpoint, alertes et acquittement reel
 
 test("editeur : Tout enregistrer envoie files[] en une branche et une PR", () => {
   assert.match(editeur, /Tout enregistrer \(\{/);
-  assert.match(editeur, /async function enregistrerTous\(\)/);
+  // Lot coherence-parcours (G8) : l'entree prepare la confirmation, l'execution async differee envoie le lot.
+  assert.match(editeur, /function enregistrerTous\(\)/);
+  assert.match(editeur, /async function executerEnregistrementLot\(/);
   assert.match(editeur, /construireCorpsEnregistrementLot\(onglets, message\)/);
   assert.match(editeur, /libelleConfirmationLot\(corpsLot\.files\.map/);
   assert.match(editeur, /body: JSON\.stringify\(corpsLot\)/);
@@ -256,7 +258,9 @@ test("editeur : Tout enregistrer envoie files[] en une branche et une PR", () =>
 });
 
 test("editeur : l'enregistrement unitaire reste le parcours d'origine", () => {
-  assert.match(editeur, /async function enregistrer\(\)/);
+  // Lot coherence-parcours (G8) : meme corps d'envoi, derriere la boite de confirmation.
+  assert.match(editeur, /function enregistrer\(\)/);
+  assert.match(editeur, /async function executerEnregistrement\(message: string\)/);
   assert.match(editeur, /path: fichierOuvert\.path,/);
   assert.match(editeur, /content: contenuEnregistre,/);
   assert.match(editeur, /\.\.\.\(fichierOuvert\.sha \? \{ sha: fichierOuvert\.sha \} : \{\}\)/);

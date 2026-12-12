@@ -598,6 +598,7 @@ export function AdminBillingPanel({
   onAction,
   onActionCorps,
   onReessayer,
+  factureEpingleeId = null,
 }: {
   billing: Facturation;
   espaces: Espace[];
@@ -617,6 +618,8 @@ export function AdminBillingPanel({
   onActionCorps: (
     body: Record<string, unknown>,
   ) => Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }>;
+  /** Facture designee par la recherche globale, quand elle est dans la page affichee. */
+  factureEpingleeId?: string | null;
 }) {
   const [espaceChoisi, setEspaceChoisi] = useState<{ id: string; nom: string } | null>(null);
   const [planId, setPlanId] = useState("");
@@ -1339,6 +1342,7 @@ export function AdminBillingPanel({
                   <>
                     <strong className={styles.numero}>{f.number}</strong>
                     <small>{f.tenant?.name ?? nomDe(f.tenant_id)}</small>
+                    {factureEpingleeId === f.id ? <small>Facture cherchée depuis la recherche globale</small> : null}
                   </>
                 ),
               },

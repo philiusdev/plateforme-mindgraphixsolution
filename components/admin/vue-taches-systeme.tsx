@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Badge, Bouton, ChargementConsole, EtatVide } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, Confirmation, EtatVide } from "@/components/ui";
 
 import { displayDate } from "./affichage";
 import {
@@ -47,6 +47,7 @@ import {
   type ReponseSysteme,
 } from "./console-pro";
 import { CarteConsole, GrilleCartes, PanneauConsole } from "./console-ui";
+import { CauseFournisseur } from "./cause-fournisseur";
 import type { DemandeConfirmation } from "./etats";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./vue-taches-systeme.module.css";
@@ -303,10 +304,13 @@ function LigneFournisseur({
   nom,
   fournisseur,
   detail,
+  onVoirComptes,
 }: {
   nom: string;
   fournisseur: FournisseurAffichable;
   detail: string;
+  /** Ouvre les Comptes fournisseurs, ou le jeton se remplace ; absent = aucun lien. */
+  onVoirComptes?: () => void;
 }) {
   const etat = etatFournisseur(fournisseur);
   const compte = ligneCompteFournisseur(fournisseur?.compte);
@@ -321,7 +325,15 @@ function LigneFournisseur({
       }>
       {compte ? <p className={styles.fournisseurCompte}>{compte}</p> : null}
       <p className={styles.fournisseurDetail}>{detail}</p>
-      {erreur ? <p className={styles.fournisseurErreur}>{erreur}</p> : null}
+      {erreur ? (
+        <p className={styles.fournisseurErreur}>
+          <CauseFournisseur
+            cause={{ code: null, message: erreur }}
+            onVoirConnexions={onVoirComptes}
+            libelleLien="Voir les Comptes fournisseurs"
+          />
+        </p>
+      ) : null}
     </CarteConsole>
   );
 }
@@ -334,8 +346,11 @@ function LigneFournisseur({
  */
 function ConnexionsFournisseurs({
   fournisseurs,
+  onOuvrirComptesFournisseurs,
 }: {
   fournisseurs?: FournisseursSysteme | null;
+  /** Ouvre la vue des Comptes fournisseurs du fournisseur designe. */
+  onOuvrirComptesFournisseurs?: (fournisseur: "github" | "vercel") => void;
 }) {
   if (!fournisseurs || typeof fournisseurs !== "object") {
     return (
@@ -355,11 +370,13 @@ function ConnexionsFournisseurs({
           nom="Vercel"
           fournisseur={vercel}
           detail={detailEquipeVercel(vercel)}
+          onVoirComptes={onOuvrirComptesFournisseurs ? () => onOuvrirComptesFournisseurs("vercel") : undefined}
         />
         <LigneFournisseur
           nom="GitHub"
           fournisseur={github}
           detail={detailOrganisationGithub(github)}
+          onVoirComptes={onOuvrirComptesFournisseurs ? () => onOuvrirComptesFournisseurs("github") : undefined}
         />
       </GrilleCartes>
     </div>
@@ -393,6 +410,9 @@ function CarteOpenRouter({
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
+  // Repli sans `confirmer` du parent : la meme boite, en local, plutot que
+  // le `window.confirm` natif sur une ecriture serveur.
+  const [confirmationEffacementOuverte, setConfirmationEffacementOuverte] = useState(false);
 
   useEffect(() => {
     setModele(modeleRelu ?? "");
@@ -477,14 +497,7 @@ function CarteOpenRouter({
       });
       return;
     }
-    if (
-      typeof window !== "undefined"
-      && window.confirm(
-        "Effacer la clé du centre ? Le serveur retombera sur la clé de son environnement.",
-      )
-    ) {
-      void envoyer("DELETE");
-    }
+    setConfirmationEffacementOuverte(true);
   }
 
   return (
@@ -567,6 +580,18 @@ function CarteOpenRouter({
           {succes}
         </p>
       ) : null}
+      <Confirmation
+        ouvert={confirmationEffacementOuverte}
+        titre="Effacer la clé du centre ?"
+        description="La clé OpenRouter enregistrée depuis le centre de contrôle sera supprimée. Le serveur retombera sur la clé de son environnement, ou sur « Aucune clé » s’il n’y en a pas. Cette action est irréversible depuis cet écran."
+        libelleConfirmer="Effacer la clé du centre"
+        ton="rouge"
+        enCours={enCours}
+        onConfirmer={() => {
+          void envoyer("DELETE").finally(() => setConfirmationEffacementOuverte(false));
+        }}
+        onAnnuler={() => setConfirmationEffacementOuverte(false)}
+      />
     </CarteConsole>
   );
 }
@@ -574,10 +599,13 @@ function CarteOpenRouter({
 export function VueSysteme({
   peutGererOpenRouter = false,
   confirmer,
+  onOuvrirComptesFournisseurs,
 }: {
   /** Proprietaire seul (`platform_admins.manage`) : sans ce droit, aucune carte OpenRouter n'est montee ni lue. */
   peutGererOpenRouter?: boolean;
   confirmer?: (demande: DemandeConfirmation) => void;
+  /** Ouvre les Comptes fournisseurs depuis une erreur de connexion fournisseur. */
+  onOuvrirComptesFournisseurs?: (fournisseur: "github" | "vercel") => void;
 } = {}) {
   const [donnees, setDonnees] = useState<ReponseSysteme | null>(null);
   const [openRouter, setOpenRouter] = useState<ReponseOpenRouter | null>(null);
@@ -772,7 +800,10 @@ export function VueSysteme({
             </div>
           </dl>
         </div>
-        <ConnexionsFournisseurs fournisseurs={donnees.fournisseurs} />
+        <ConnexionsFournisseurs
+          fournisseurs={donnees.fournisseurs}
+          onOuvrirComptesFournisseurs={onOuvrirComptesFournisseurs}
+        />
         </>
       ) : null}
       {peutGererOpenRouter ? (

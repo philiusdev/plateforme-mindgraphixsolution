@@ -177,7 +177,10 @@ test("boutique écritures : sites.manage + code personnel, dispatch royal/faso r
 
 test("fiche : section Boutique seulement pour les sites de type boutique", () => {
   assert.match(fiche, /id: "boutique", label: "Boutique"/);
-  assert.match(fiche, /item\.id !== "boutique" \|\| detail\?\.site_type === "boutique"/);
+  // Lot coherence-parcours (G5) : le filtre de navigation est dans le helper pur sections-fiche-site (type boutique + sites.view), la fiche l'applique a toutes ses sections.
+  assert.match(fiche, /sectionsFicheVisibles\(SECTIONS, \{/);
+  const sectionsFiche = lire("../components/admin/sections-fiche-site.ts");
+  assert.match(sectionsFiche, /case "boutique":\s*return siteType === "boutique"/);
   assert.match(fiche, /detail\.site_type === "boutique" \? \(/);
   assert.match(fiche, /PanneauSiteBoutique/);
   assert.match(fiche, /peutGerer=\{permissions\?\.sites_manage === true\}/);

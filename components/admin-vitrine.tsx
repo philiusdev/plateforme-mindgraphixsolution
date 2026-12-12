@@ -826,9 +826,11 @@ function formaterDateHistorique(valeur: string): string {
 function HistoriqueVitrine({
   onRestaurer,
   enregistrement,
+  confirmer,
 }: {
   onRestaurer: (id: number) => Promise<boolean>;
   enregistrement: boolean;
+  confirmer: (demande: DemandeConfirmation) => void;
 }) {
   const [versions, setVersions] = useState<VersionVitrine[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -862,15 +864,18 @@ function HistoriqueVitrine({
     return () => window.clearTimeout(initialisation);
   }, [charger]);
 
-  async function restaurer(version: VersionVitrine) {
-    const confirmation = window.confirm(
-      `Restaurer la version du ${formaterDateHistorique(version.at)} ? Son contenu sera copié dans le brouillon ; le site public reste inchangé jusqu’à votre publication.`,
-    );
-    if (!confirmation) return;
-    setRestauration(version.id);
-    const reussie = await onRestaurer(version.id);
-    setRestauration(null);
-    if (reussie) await charger();
+  function restaurer(version: VersionVitrine) {
+    confirmer({
+      titre: `Restaurer la version du ${formaterDateHistorique(version.at)} ?`,
+      description: "Son contenu sera copié dans le brouillon ; le site public reste inchangé jusqu’à votre publication.",
+      libelleConfirmer: "Restaurer cette version",
+      action: async () => {
+        setRestauration(version.id);
+        const reussie = await onRestaurer(version.id);
+        setRestauration(null);
+        if (reussie) await charger();
+      },
+    });
   }
 
   return (
@@ -911,7 +916,7 @@ function HistoriqueVitrine({
               variante="text"
               type="button"
               disabled={enregistrement || restauration !== null}
-              onClick={() => void restaurer(version)}
+              onClick={() => restaurer(version)}
             >
               {restauration === version.id ? "Restauration…" : "Restaurer cette version"}
             </Bouton>
@@ -989,10 +994,12 @@ function BibliothequeMedias({
   onChoisir,
   onFermer,
   onMessage,
+  confirmer,
 }: {
   onChoisir: (url: string) => void;
   onFermer: () => void;
   onMessage: (ton: Ton, texte: string) => void;
+  confirmer: (demande: DemandeConfirmation) => void;
 }) {
   const [medias, setMedias] = useState<MediaVitrine[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -1031,10 +1038,17 @@ function BibliothequeMedias({
     return () => window.clearTimeout(initialisation);
   }, [charger]);
 
-  async function supprimer(media: MediaVitrine) {
-    if (!window.confirm(`Supprimer définitivement « ${media.nom} » ? Vérifiez qu’aucune page ne l’utilise.`)) {
-      return;
-    }
+  function supprimer(media: MediaVitrine) {
+    confirmer({
+      titre: `Supprimer définitivement « ${media.nom} » ?`,
+      description: "Vérifiez qu’aucune page ne l’utilise. Cette suppression est définitive.",
+      libelleConfirmer: `Supprimer définitivement « ${media.nom} »`,
+      ton: "rouge",
+      action: () => executerSuppression(media),
+    });
+  }
+
+  async function executerSuppression(media: MediaVitrine) {
     setSuppression(media.chemin);
     try {
       const response = await fetchAvecReauthentification(URL_MEDIAS, {
@@ -1116,7 +1130,7 @@ function BibliothequeMedias({
                   variante="text" danger
                   type="button"
                   disabled={suppression !== null}
-                  onClick={() => void supprimer(media)}
+                  onClick={() => supprimer(media)}
                 >
                   {suppression === media.chemin ? "Suppression…" : "Supprimer"}
                 </Bouton>
@@ -1267,6 +1281,7 @@ function EditeurVitrine({
   onAbandonner,
   onRestaurerVersion,
   onMessage,
+  confirmer,
   maj,
 }: {
   contenu: ContenuVitrine;
@@ -1282,6 +1297,7 @@ function EditeurVitrine({
   onAbandonner: () => void;
   onRestaurerVersion: (id: number) => Promise<boolean>;
   onMessage: (ton: Ton, texte: string) => void;
+  confirmer: (demande: DemandeConfirmation) => void;
   maj: (chemin: readonly (string | number)[], valeur: unknown) => void;
 }) {
   const [onglet, setOnglet] = useState("agence");
@@ -1967,6 +1983,7 @@ function EditeurVitrine({
         <HistoriqueVitrine
           onRestaurer={onRestaurerVersion}
           enregistrement={actionEnCours !== null}
+          confirmer={confirmer}
         />
       ),
     },
@@ -2086,6 +2103,7 @@ function EditeurVitrine({
           onChoisir={bibliotheque}
           onFermer={() => setBibliotheque(null)}
           onMessage={onMessage}
+          confirmer={confirmer}
         />
       ) : null}
     </>
@@ -2576,6 +2594,7 @@ export function AdminVitrine({
             onAbandonner={abandonner}
             onRestaurerVersion={restaurerVersion}
             onMessage={ajouter}
+            confirmer={confirmer}
             maj={maj}
           />
         </fieldset>

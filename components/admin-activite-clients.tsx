@@ -699,12 +699,12 @@ export function AdminActiviteClients({
         </label>
         <div className={`toolbar ${styles.barreRecherches}`}>
           <label className={styles.rechercheBoutique}>
-            Rechercher une boutique par nom ou identifiant
+            Rechercher une boutique par nom ou slug
             <input
               type="search"
               value={saisieBoutique}
               onChange={(event) => setSaisieBoutique(event.target.value)}
-              placeholder="Nom ou identifiant de l’espace"
+              placeholder="Nom ou slug de l’espace"
               maxLength={120}
               autoComplete="off"
             />
@@ -715,7 +715,15 @@ export function AdminActiviteClients({
               type="search"
               value={saisie}
               onChange={(event) => setSaisie(event.target.value)}
-              placeholder="Nom, e-mail, référence, produit, statut…"
+              /* Champs reels de chaque branche cote mgs : achats (nom, e-mail,
+                 telephone, identifiant de commande, article, statut), actions
+                 (acteur, action, ressource, identifiant, article, commande)
+                 et inscriptions (nom, e-mail seulement). */
+              placeholder={type === "inscriptions"
+                ? "Nom ou e-mail…"
+                : type === "actions"
+                  ? "Acteur, action, ressource, identifiant, article ou commande…"
+                  : "Nom, e-mail, téléphone, identifiant de commande, article ou statut…"}
               maxLength={120}
               autoComplete="off"
             />

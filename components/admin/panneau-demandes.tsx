@@ -362,6 +362,39 @@ export function PanneauDemandes({
   }
 
   /**
+   * L'archivage passe par la meme boite que la suppression, en nommant la
+   * cible : un clic direct archivait la demande ou le ticket sans que
+   * l'operateur ait a relire de qui il s'agissait. Meme patron que
+   * l'archivage de demande d'agence (`admin-agency-requests`) : archiver et
+   * restaurer confirment, sans changer le geste serveur.
+   */
+  function demanderChangementArchiveDevis(devis: Lead) {
+    const archive = !devis.archived_at;
+    confirmer({
+      titre: archive ? `Archiver la demande de ${devis.name} ?` : `Restaurer la demande de ${devis.name} ?`,
+      description: archive
+        ? "La demande sera masquée de la file active, sans être supprimée. Vous pourrez la restaurer depuis les demandes archivées."
+        : "La demande réapparaîtra dans la file active, sans modifier son statut ni son historique.",
+      libelleConfirmer: archive ? "Archiver la demande" : "Restaurer la demande",
+      ton: "neutre",
+      action: () => onArchiverDevis(devis, archive),
+    });
+  }
+
+  function demanderChangementArchiveTicket(ticket: Ticket) {
+    const archive = !ticket.archived_at;
+    confirmer({
+      titre: archive ? `Archiver le ticket « ${ticket.subject} » ?` : `Restaurer le ticket « ${ticket.subject} » ?`,
+      description: archive
+        ? "Le ticket sera masqué de la file active, sans être supprimé. Vous pourrez le restaurer depuis les tickets archivés."
+        : "Le ticket réapparaîtra dans la file active, sans modifier son statut ni son historique.",
+      libelleConfirmer: archive ? "Archiver le ticket" : "Restaurer le ticket",
+      ton: "neutre",
+      action: () => onArchiverTicket(ticket, archive),
+    });
+  }
+
+  /**
    * Les deux exports, sur les memes lignes que l'ecran.
    *
    * Un export porte la page affichee, filtree comme l'ecran : exporter la file
@@ -695,7 +728,7 @@ export function PanneauDemandes({
                 <Bouton
                   variante="text"
                   desactive={busy}
-                  onClick={() => void onArchiverDevis(devis, !devis.archived_at)}>
+                  onClick={() => demanderChangementArchiveDevis(devis)}>
                   {devis.archived_at ? "Restaurer la demande" : "Archiver la demande"}
                 </Bouton>
                 {roleAutoriseSuppressionDevis(role, devis) && (
@@ -981,7 +1014,7 @@ export function PanneauDemandes({
                 <Bouton
                   variante="text"
                   desactive={busy}
-                  onClick={() => void onArchiverTicket(ticket, !ticket.archived_at)}>
+                  onClick={() => demanderChangementArchiveTicket(ticket)}>
                   {ticket.archived_at ? "Restaurer le ticket" : "Archiver le ticket"}
                 </Bouton>
                 {roleAutoriseSuppressionTicket(role, ticket) && (

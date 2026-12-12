@@ -281,7 +281,8 @@ test("les modifications sont visibles dans l'explorateur et fermer tous confirme
   assert.match(editeur, /estModifie && <span className=\{styles\.indicateurModifie\}/);
   assert.match(editeur, /Fermer tous/);
   assert.match(editeur, /fermerTousOnglets/);
-  assert.match(editeur, /ongletsModifies\.length > 0 &&[\s\S]{0,160}window\.confirm/);
+  // Lot coherence-parcours (G8) : perte de brouillon local uniquement, confirmee par le helper natif documente.
+  assert.match(editeur, /ongletsModifies\.length > 0 &&[\s\S]{0,160}confirmerPerteBrouillonLocal/);
 });
 
 test("la creation de fichier utilise une boite integree et refuse les noms deja presents", () => {

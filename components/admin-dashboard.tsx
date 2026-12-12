@@ -86,6 +86,7 @@ import {
 import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
 
 import type { SelectionDemandesRecherche } from "./admin/panneau-demandes";
+import type { FactureEpingleeRecherche } from "./admin/panneau-facturation";
 import type { BrouillonAnnonce } from "./admin/panneau-annonces";
 import type { IdentifiantsRenouveles, ProjetCree } from "./admin/tableau-sites";
 
@@ -412,6 +413,10 @@ export function AdminDashboard({
   // a la vue d'activite des clients.
   const [demandeAgenceRechercheId, setDemandeAgenceRechercheId] = useState<string | null>(null);
   const [termeActiviteRecherche, setTermeActiviteRecherche] = useState("");
+  // Recherche globale : facture visee par id et par numero. Le panneau de
+  // facturation la signale dans les impayees affichees, ou dit qu'elle peut
+  // etre payee et donc absente de cette liste.
+  const [factureRechercheEpinglee, setFactureRechercheEpinglee] = useState<FactureEpingleeRecherche | null>(null);
   const controleurRecherche = useRef<AbortController | null>(null);
   /**
    * Les filtres des deux files, dans un seul objet par file.
@@ -658,6 +663,7 @@ export function AdminDashboard({
     setEspaceRechercheId(null);
     setDemandeAgenceRechercheId(null);
     setTermeActiviteRecherche("");
+    setFactureRechercheEpinglee(null);
     if (resultat.famille === "sites") {
       setSiteRechercheId(resultat.id);
       patcherSites({ saisie: resultat.titre, etat: "", archive: "tous", page: 1 });
@@ -673,6 +679,14 @@ export function AdminDashboard({
     if (resultat.famille === "factures") {
       // Le detail d'une facture est le nom de son espace (`detail` cote mgs) :
       // la facturation filtre ses espaces sur ce nom, comme la branche espaces.
+      // La facture elle-meme est epinglee par id : si elle est payee, elle
+      // n'apparait pas dans les impayees et le panneau le dit au lieu de la
+      // laisser invisible sans explication.
+      setFactureRechercheEpinglee({
+        id: resultat.id,
+        numero: resultat.titre,
+        espaceNom: resultat.detail || undefined,
+      });
       patcherEspaces({ saisie: resultat.detail || resultat.titre, etat: "", page: 1 });
       naviguerVersOnglet(resultat.onglet);
       return;
@@ -2083,7 +2097,7 @@ export function AdminDashboard({
               className={styles.topbarRecherche}
               data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
               <div className={styles.barreRecherche}>
-                <AdminRecherche onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
+                <AdminRecherche role={role} onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
               </div>
             </div>
           ) : null}
@@ -2589,6 +2603,7 @@ export function AdminDashboard({
             onReessayer={() => void lire(["billing"])}
             onAction={(corps) => ecrireSimple(methodeDe(corps), corps, sectionsDe(corps))}
             onActionCorps={(corps) => ecrire(methodeDe(corps), corps, sectionsDe(corps))}
+            factureEpinglee={factureRechercheEpinglee}
           />
         </PanneauOnglet>
       )}
