@@ -40,17 +40,18 @@
   place-items: center;
   min-width: 0;
   min-height: 52px;
-  border: 1px solid var(--line-fort);
-  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
   font: 600 clamp(16px, 4vw, 21px) / 1 var(--font-mono);
   font-variant-numeric: tabular-nums;
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
 
 .cases > span[data-etat="remplie"] {
   border-color: var(--line-fort);
-  background: var(--surface-3);
+  background: var(--surface-2);
   color: var(--ink);
 }
 
@@ -106,7 +107,7 @@
   margin: 0;
   padding: 0 !important;
   border: 0 !important;
-  border-radius: 7px;
+  border-radius: var(--rayon);
   outline: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -143,7 +144,7 @@
 
   .cases > span {
     min-height: 44px;
-    border-radius: 2px 6px;
+    border-radius: var(--rayon);
   }
 }
 

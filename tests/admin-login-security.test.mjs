@@ -138,9 +138,17 @@ test("les étapes de connexion distinguent le lien magique du second facteur", a
   assert.match(secondFacteur, /auth-login-step--security/);
   assert.match(secondFacteur, /Code à 6 chiffres/);
   assert.match(secondFacteur, /code de secours/i);
+  // Redesign OTP du 12/12 : le second facteur de connexion passe en variante
+  // standard sobre ; la variante matrix reste reservee au dialogue step-up,
+  // dont le rendu est verrouille par `admin-step-up`.
+  assert.doesNotMatch(secondFacteur, /variante="matrix"/);
+  assert.match(secondFacteur, /Code à 6 chiffres de votre application d’authentification/);
 
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card::before,[\s\S]*?display: none;/);
-  assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,[\s\S]*?background: transparent;[\s\S]*?box-shadow: none;/);
+  // La carte transparente laissait le formulaire flotter hors de toute boite
+  // (constat du 12/12) : elle reprend les jetons de carte du theme, comme les
+  // autres ecrans de connexion. Le ::before reste masque ci-dessus.
+  assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,\s*main\.auth-shell:has\(\.auth-login-step\) \.auth-card\s*\{[\s\S]*?border:\s*1px solid var\(--carte-border\);[\s\S]*?border-radius:\s*var\(--carte-rayon\);[\s\S]*?background:\s*var\(--carte\);[\s\S]*?box-shadow:\s*var\(--carte-ombre\);/);
   assert.match(cockpit, /\.auth-login-step--email-link\s*\{/);
   assert.doesNotMatch(cockpit, /auth-login-code-field|auth-login-code-count|auth-login-step--email-code/);
 });

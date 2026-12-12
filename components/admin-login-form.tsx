@@ -123,7 +123,7 @@ export function AdminLoginForm() {
 
   if (envoye) {
     return (
-      <div className="auth-login-step auth-login-step--email-link">
+      <div className="auth-login-step auth-login-step--email-link auth-login-step--envoye">
         <div className="auth-login-email-header">
           <span className="auth-login-email-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">

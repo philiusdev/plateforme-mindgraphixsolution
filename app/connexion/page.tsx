@@ -20,6 +20,7 @@ export default function Page() {
         </p>
         <section className="auth-card">
           <h1>MGS Center</h1>
+          <p className="auth-login-intro">Vous recevrez un lien de connexion sécurisé par e-mail.</p>
           <Suspense
             fallback={
               <ChargementConsole
