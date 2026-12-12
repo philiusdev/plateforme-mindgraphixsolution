@@ -159,7 +159,9 @@ test("factures : deux maps separees, abonnement delegue au contrat partage", () 
   assert.match(billing, /payee: "Payée"/);
   assert.match(billing, /annulee: "Annulée"/);
   assert.match(billing, /decrireStatutAbonnement\(a\.status\)/);
-  assert.match(panneauFacturation, /decrireStatutAbonnement\(abonnement\.status\)/);
+  // Le panneau facturation ne double plus le tableau des abonnements (lot
+  // coherence-parcours) : la map abonnement vit dans le panneau billing seul.
+  assert.doesNotMatch(panneauFacturation, /decrireStatutAbonnement\(abonnement\.status\)/);
   assert.doesNotMatch(billing, /export const LIBELLES:/);
   assert.doesNotMatch(billing, /LIBELLES\[facture\.status\]|LIBELLES\[a\.status\]|LIBELLES\[f\.status\]/);
 });
@@ -207,8 +209,8 @@ test("tenant absent : « Espace client inconnu » partout ou le repli est produi
 });
 
 test("recherche Activite : libelle et placeholder sur le meme concept, espace", () => {
-  assert.match(activiteClients, /Rechercher un espace par nom ou identifiant/);
-  assert.match(activiteClients, /placeholder="Nom ou identifiant de l’espace"/);
+  assert.match(activiteClients, /Rechercher un espace par nom ou slug/);
+  assert.match(activiteClients, /placeholder="Nom ou slug de l’espace"/);
   assert.doesNotMatch(activiteClients, /Rechercher une boutique par nom ou identifiant/);
 });
 
