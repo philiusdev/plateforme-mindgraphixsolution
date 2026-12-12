@@ -13,6 +13,7 @@ import {
   formaterOctets,
   formaterUptime,
   ligneCompteFournisseur,
+  ligneSourceFournisseur,
   lireReponseOpenRouter,
   masqueOpenRouter,
   modeleOpenRouter,
@@ -238,6 +239,43 @@ test("fournisseurs : le compte ne s'affiche que s'il est present", () => {
   assert.equal(ligneCompteFournisseur("   "), null);
 });
 
+test("fournisseurs : source du jeton, les quatre sources du contrat ont leur libelle stable", () => {
+  assert.equal(
+    ligneSourceFournisseur({ source: "plateforme" }),
+    "Source du jeton : Jeton plateforme",
+  );
+  assert.equal(
+    ligneSourceFournisseur({ source: "compte_unique" }),
+    "Source du jeton : Compte unique de la plateforme",
+  );
+  assert.equal(
+    ligneSourceFournisseur({ source: "compte_personnel" }),
+    "Source du jeton : Compte du site",
+  );
+  assert.equal(
+    ligneSourceFournisseur({ source: "aucune" }),
+    "Source du jeton : Aucune source configurée",
+  );
+});
+
+test("fournisseurs : source absente ou inconnue, repli neutre sans libelle invente", () => {
+  for (const fournisseur of [
+    {},
+    { source: null },
+    { source: undefined },
+    { source: "" },
+    { source: "inconnue" },
+    { source: "PLATEFORME" },
+    { source: 42 },
+    { source: true },
+    null,
+    undefined,
+    "plateforme",
+  ]) {
+    assert.equal(ligneSourceFournisseur(fournisseur), null);
+  }
+});
+
 test("fournisseurs : equipe Vercel configuree, accessibilite seulement si booleen present", () => {
   assert.equal(
     detailEquipeVercel({ equipe_configuree: "equipe-1", equipe_accessible: true }),
@@ -329,6 +367,19 @@ test("fournisseurs : la section Connexions fournisseurs vit dans VueSysteme, san
   assert.match(vue, /<CarteConsole/);
   assert.match(vue, /etatFournisseur\(fournisseur\)/);
   assert.match(vue, /ligneCompteFournisseur\(fournisseur\?\.compte\)/);
+  assert.match(vue, /ligneSourceFournisseur\(fournisseur\)/);
+  // Source rendue seulement si le helper la nomme, juste apres le compte :
+  // absent ou inconnu garde l'affichage actuel, sans aucun branchement
+  // sur un champ de jeton invente (la reponse n'en contient aucun).
+  assert.match(
+    vue,
+    /const source = ligneSourceFournisseur\(fournisseur\);[\s\S]{0,800}\{source \? <p className=\{styles\.fournisseurDetail\}>\{source\}<\/p> : null\}/,
+  );
+  const positionCompte = vue.indexOf("{compte ? <p");
+  const positionSource = vue.indexOf("{source ? <p");
+  const positionDetail = vue.indexOf("<p className={styles.fournisseurDetail}>{detail}</p>");
+  assert.ok(positionCompte > -1 && positionSource > positionCompte && positionDetail > positionSource);
+  assert.doesNotMatch(vue, /fournisseur\?\.(jeton|token|secret)/i);
   assert.match(vue, /detailEquipeVercel\(vercel\)/);
   assert.match(vue, /detailOrganisationGithub\(github\)/);
   // L'erreur serveur est rendue telle quelle, jamais tronquee ni reformulee ici.
@@ -348,6 +399,13 @@ test("fournisseurs : le type de reponse systeme porte le contrat optionnel sans 
   assert.match(pro, /organisation_coherente\?: boolean \| null;/);
   assert.match(pro, /acces\?: boolean \| null;/);
   assert.match(pro, /compte\?: string \| null;/);
+  // Source additive du contrat : optionnelle sur les deux fournisseurs,
+  // jamais requise d'un ancien backend qui ne la renvoie pas.
+  assert.match(
+    pro,
+    /export type SourceFournisseurSysteme =\s*\| "plateforme"\s*\| "compte_unique"\s*\| "compte_personnel"\s*\| "aucune";/,
+  );
+  assert.equal((pro.match(/source\?: SourceFournisseurSysteme \| null;/g) ?? []).length, 2);
 });
 
 /* ========================================================================= *

@@ -33,6 +33,7 @@ import {
   formaterOctets,
   formaterUptime,
   ligneCompteFournisseur,
+  ligneSourceFournisseur,
   lireReponseOpenRouter,
   modeleOpenRouter,
   nombreOuNonRenseigne,
@@ -46,6 +47,7 @@ import {
   type ReponseJobs,
   type ReponseOpenRouter,
   type ReponseSysteme,
+  type SourceFournisseurSysteme,
 } from "./console-pro";
 import { CarteConsole, GrilleCartes, PanneauConsole } from "./console-ui";
 import { CauseFournisseur } from "./cause-fournisseur";
@@ -299,6 +301,7 @@ type FournisseurAffichable = {
   acces?: boolean | null;
   erreur?: string | null;
   compte?: string | null;
+  source?: SourceFournisseurSysteme | null;
 } | null | undefined;
 
 function LigneFournisseur({
@@ -315,6 +318,7 @@ function LigneFournisseur({
 }) {
   const etat = etatFournisseur(fournisseur);
   const compte = ligneCompteFournisseur(fournisseur?.compte);
+  const source = ligneSourceFournisseur(fournisseur);
   const erreur = erreurFournisseur(fournisseur);
   return (
     <CarteConsole
@@ -325,6 +329,7 @@ function LigneFournisseur({
         </span>
       }>
       {compte ? <p className={styles.fournisseurCompte}>{compte}</p> : null}
+      {source ? <p className={styles.fournisseurDetail}>{source}</p> : null}
       <p className={styles.fournisseurDetail}>{detail}</p>
       {erreur ? (
         <p className={styles.fournisseurErreur}>
