@@ -344,7 +344,7 @@ export function AccueilConsole({
       id: "sites-sans-visite",
       ton: "orange",
       icone: "horloge",
-      texte: `${compter(sitesInactifs, "site", "sites")} sans visite récente`,
+      texte: `${compter(sitesInactifs, "site", "sites")} sans appel authentifié récent`,
       detail: "Les sites répondent, mais aucun appel récent n’a été enregistré.",
       action: {
         libelle: "Voir ces sites",

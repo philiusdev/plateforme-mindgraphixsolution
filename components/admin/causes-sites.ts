@@ -94,23 +94,24 @@ export type LibellesActiviteSite = {
 
 /**
  * Nomme ce que `last_seen_at` mesure reellement : le dernier appel
- * authentifie par la cle du site (`noterPresenceSite`), jamais une visite
- * publique. Sans date, le titre dit « appel authentifie » et le sous-texte
- * rappelle que les visites publiques ne sont pas comptees ici ; avec une
- * date ancienne (site non actif), la date relative est prefixee en ce sens.
+ * authentifie par la cle du site (`noterPresenceSite`). Sans date, le titre
+ * dit « Aucun appel authentifie » ; avec une date, elle est toujours
+ * prefixee « Dernier appel authentifie — », que le site soit actif ou non :
+ * la colonne se nomme par son signal dans tous les cas, jamais par un mot
+ * que ce signal ne mesure pas.
  */
 export function libellesActiviteSite(actif: boolean, lastSeenAt: string | null): LibellesActiviteSite {
   if (!lastSeenAt) {
     return {
       titre: "Aucun appel authentifié",
-      sousTexte: "Les visites publiques ne sont pas comptées ici",
+      sousTexte: "Seuls les appels authentifiés sont comptés ici",
       prefixeDate: null,
     };
   }
   if (!actif) {
     return { titre: "Sans activité", sousTexte: null, prefixeDate: "Dernier appel authentifié —" };
   }
-  return { titre: "Activité récente", sousTexte: null, prefixeDate: null };
+  return { titre: "Activité récente", sousTexte: null, prefixeDate: "Dernier appel authentifié —" };
 }
 
 /** Vrai pour un sous-domaine `*.vercel.app` (adresse avec ou sans protocole). */

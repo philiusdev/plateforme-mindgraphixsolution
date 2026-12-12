@@ -5,6 +5,7 @@ import { Badge, Bouton, EtatVide, Pagination, Squelette, type Ton } from "@/comp
 import styles from "./admin-activite-clients.module.css";
 import { exporterListeCsv } from "./admin/export-csv";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
+import { formaterMontant } from "@/lib/agency-shared-contract";
 
 /**
  * Historique des achats et changements metier, distinct du journal de la console MGS.
@@ -136,7 +137,7 @@ function statutCommande(statut: string) {
   const resultat = LIBELLES_STATUT_COMMANDE[statut];
   return resultat
     ? <Badge ton={resultat.ton}>{resultat.libelle}</Badge>
-    : <Badge>{statut}</Badge>;
+    : <Badge>Statut à vérifier</Badge>;
 }
 
 function lireResultat(corps: unknown, type: "actions" | "achats" | "inscriptions"): Resultat | null {
@@ -366,9 +367,9 @@ function dateLisible(valeur: string) {
     : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
-/** Montant affiche en entier de francs : jamais de decimale, jamais de float. */
+/** Montant affiche en entier de francs, par le formateur du contrat partage. */
 function montantLisible(valeur: number) {
-  return `${Math.round(valeur).toLocaleString("fr-FR", { maximumFractionDigits: 0 })} FCFA`;
+  return formaterMontant(Math.round(valeur) * 100, "XOF");
 }
 
 function datePeriodeLisible(valeur: string) {
@@ -417,14 +418,14 @@ function texteDetail(ligne: Activite) {
   const commande = details.commande;
   const parties = [
     article ? `${article}${typeof quantite === "string" || typeof quantite === "number" ? ` × ${quantite}` : ""}` : null,
-    typeof montant === "string" && montant && Number.isFinite(Number(montant)) ? `${Math.round(Number(montant)).toLocaleString("fr-FR")} FCFA` : null,
+    typeof montant === "string" && montant && Number.isFinite(Number(montant)) ? montantLisible(Number(montant)) : null,
     typeof avant === "string" && avant && typeof apres === "string" && apres && avant !== apres
-      ? `${LIBELLES_STATUT_COMMANDE[avant]?.libelle ?? avant} → ${LIBELLES_STATUT_COMMANDE[apres]?.libelle ?? apres}`
-      : typeof apres === "string" && apres ? `Statut : ${LIBELLES_STATUT_COMMANDE[apres]?.libelle ?? apres}` : null,
+      ? `${LIBELLES_STATUT_COMMANDE[avant]?.libelle ?? "Statut à vérifier"} → ${LIBELLES_STATUT_COMMANDE[apres]?.libelle ?? "Statut à vérifier"}`
+      : typeof apres === "string" && apres ? `Statut : ${LIBELLES_STATUT_COMMANDE[apres]?.libelle ?? "Statut à vérifier"}` : null,
     typeof paiementAvant === "string" && paiementAvant
       && typeof paiementApres === "string" && paiementApres && paiementAvant !== paiementApres
-      ? `Paiement : ${LIBELLES_PAIEMENT_PREUVE[paiementAvant] ?? paiementAvant} → ${LIBELLES_PAIEMENT_PREUVE[paiementApres] ?? paiementApres}`
-      : typeof paiementApres === "string" && paiementApres ? `Paiement : ${LIBELLES_PAIEMENT_PREUVE[paiementApres] ?? paiementApres}` : null,
+      ? `Paiement : ${LIBELLES_PAIEMENT_PREUVE[paiementAvant] ?? "Statut à vérifier"} → ${LIBELLES_PAIEMENT_PREUVE[paiementApres] ?? "Statut à vérifier"}`
+      : typeof paiementApres === "string" && paiementApres ? `Paiement : ${LIBELLES_PAIEMENT_PREUVE[paiementApres] ?? "Statut à vérifier"}` : null,
     typeof commande === "string" && commande ? `Commande ${commande}` : null,
   ].filter((partie): partie is string => partie !== null);
   return parties.length ? parties.join(" · ") : ligne.resource_id ? `Référence ${ligne.resource_id}` : "Détail non conservé";
@@ -444,7 +445,7 @@ function exporterActivite(resultat: Resultat) {
         achat.commande_id,
         achat.articles.map((article) => `${article.nom} × ${article.quantite}`).join(" · "),
         montantLisible(achat.montant),
-        LIBELLES_STATUT_COMMANDE[achat.statut]?.libelle ?? achat.statut,
+        LIBELLES_STATUT_COMMANDE[achat.statut]?.libelle ?? "Statut à vérifier",
       ]),
     );
     return;
@@ -699,7 +700,7 @@ export function AdminActiviteClients({
         </label>
         <div className={`toolbar ${styles.barreRecherches}`}>
           <label className={styles.rechercheBoutique}>
-            Rechercher une boutique par nom ou identifiant
+            Rechercher un espace par nom ou identifiant
             <input
               type="search"
               value={saisieBoutique}

@@ -144,8 +144,9 @@ test("les commandes de Sites ont des cibles tactiles adaptées sur mobile", () =
 test("le centre affiche l’état du déploiement Vercel et la date du dernier événement", () => {
   // Le service expose `deploiement.updated_at` ; l'écran le rend tel quel.
   assert.match(routeAdmin, /chemin: "\/v1\/admin"/);
-  assert.match(panneauSites, /Construction en cours/);
-  assert.match(panneauSites, /Échec du déploiement/);
+  // Vocabulaire du traducteur unique (`integrations`), plus de map locale.
+  assert.match(panneauSites, /libelleStatutDeploiement\(statut\)/);
+  assert.doesNotMatch(panneauSites, /Construction en cours/);
   assert.match(panneauSites, /Dernier état reçu le \$\{displayDate\(date\)\}/);
   assert.match(panneauSites, /<Horodatage valeur=\{date\} \/>/);
 });

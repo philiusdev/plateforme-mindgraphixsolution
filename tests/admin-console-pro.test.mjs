@@ -255,11 +255,11 @@ test("fournisseurs : equipe Vercel configuree, accessibilite seulement si boolee
   // Sans equipe configuree, jamais « accessible » pour une equipe inconnue.
   assert.equal(
     detailEquipeVercel({ equipe_configuree: null, equipe_accessible: true }),
-    "Équipe configurée : Non renseigné",
+    "Équipe configurée : Non renseignée",
   );
-  assert.equal(detailEquipeVercel({}), "Équipe configurée : Non renseigné");
-  assert.equal(detailEquipeVercel(null), "Équipe configurée : Non renseigné");
-  assert.equal(detailEquipeVercel(undefined), "Équipe configurée : Non renseigné");
+  assert.equal(detailEquipeVercel({}), "Équipe configurée : Non renseignée");
+  assert.equal(detailEquipeVercel(null), "Équipe configurée : Non renseignée");
+  assert.equal(detailEquipeVercel(undefined), "Équipe configurée : Non renseignée");
 });
 
 test("fournisseurs : organisation GitHub configuree, coherence seulement si booleen present", () => {
@@ -289,11 +289,11 @@ test("fournisseurs : organisation GitHub configuree, coherence seulement si bool
       organisation_configuree: null,
       organisation_coherente: true,
     }),
-    "Organisation : Non renseigné",
+    "Organisation : Non renseignée",
   );
-  assert.equal(detailOrganisationGithub({}), "Organisation : Non renseigné");
-  assert.equal(detailOrganisationGithub(null), "Organisation : Non renseigné");
-  assert.equal(detailOrganisationGithub(undefined), "Organisation : Non renseigné");
+  assert.equal(detailOrganisationGithub({}), "Organisation : Non renseignée");
+  assert.equal(detailOrganisationGithub(null), "Organisation : Non renseignée");
+  assert.equal(detailOrganisationGithub(undefined), "Organisation : Non renseignée");
 });
 
 test("fournisseurs : l'erreur du backend est affichee telle quelle, seulement sans acces confirme", () => {
@@ -320,7 +320,7 @@ test("fournisseurs : la section Connexions fournisseurs vit dans VueSysteme, san
   assert.match(blocSysteme, /Les mesures système sont momentanément indisponibles\./);
 
   assert.match(vue, /Connexions fournisseurs/);
-  assert.match(vue, /Fournisseurs : Non renseigné/);
+  assert.match(vue, /Fournisseurs : \{nonRenseigneAccorde\("Fournisseurs"\)\}/);
   assert.match(vue, /nom="Vercel"/);
   assert.match(vue, /nom="GitHub"/);
   assert.match(vue, /<GrilleCartes>/);

@@ -67,6 +67,8 @@ import {
   type ReponseLiaison,
   type SuggestionsSite,
 } from "./liaison-site";
+import { libelleStatutDeploiement } from "./integrations";
+import { nonRenseigneAccorde } from "./console-pro";
 import { demanderPremierDeploiement, demanderRedeploiement } from "./operations-site";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 import { ProvisionnerSite } from "./provisionner-site";
@@ -308,21 +310,17 @@ function initialesSite(nom: string): string {
  * davantage, aucune raison n'est inventee ici.
  */
 function etatDeploiement(
-  statut: "queued" | "ready" | "error" | null,
+  statut: "queued" | "building" | "ready" | "error" | "canceled" | null,
   date: string | null,
   cause?: CauseStatutSite | null,
 ): ReactElement {
   const texteCause = cause ? libelleCauseStatutSite(cause) : null;
-  const libelle = statut === "ready"
-    ? "Déployé"
-    : statut === "queued"
-      ? "Construction en cours"
-      : statut === "error"
-        ? "Échec du déploiement"
-        : cause
-          ? "État non reçu"
-          : "État Vercel non synchronisé";
-  const ton = statut === "ready" ? "vert" : statut === "error" ? "rouge" : "orange";
+  const libelle = statut
+    ? libelleStatutDeploiement(statut)
+    : cause
+      ? "État non reçu"
+      : "État Vercel non synchronisé";
+  const ton = statut === "ready" ? "vert" : statut === "error" || statut === "canceled" ? "rouge" : "orange";
   return (
     <>
       <span
@@ -333,7 +331,7 @@ function etatDeploiement(
             ? `Dernier état reçu le ${displayDate(date)}`
             : cause
               ? (texteCause ?? "État non reçu")
-              : "État Vercel non synchronisé"
+              : libelle
         }>
         <span className={styles.pointDeploiement} aria-hidden="true" />
         {libelle}
@@ -372,7 +370,7 @@ function badgeExpirationPourSite(
         type="button"
         title={TITRE_EXPIRATION_DOMAINE_NON_RENSEIGNEE}
         onClick={() => onEditionExpiration(site)}>
-        Non renseignée
+        {nonRenseigneAccorde("Échéance")}
       </button>
     );
   }
@@ -1308,7 +1306,7 @@ export function PanneauSites({
     if (!sites.length) return;
     exporterListeCsv(
       `sites-${filtres.etat || "tous"}`,
-      ["Nom", "Client", "Adresse", "Échéance du domaine", "Type", "Dernier appel", "Modèle", "Dépôt"],
+      ["Nom", "Espace client", "Adresse", "Échéance du domaine", "Type", "Dernier appel authentifié", "Modèle", "Dépôt"],
       sites.map((site) => [
         site.name,
         site.tenant?.name ?? "",
@@ -1373,7 +1371,7 @@ export function PanneauSites({
               </div>
               <div className={styles.kpiContenu}>
                 <span className={styles.kpiEntete}>
-                  {filtres.archive === "archives" ? "Sites archivés · sur cette page" : "En service · sur cette page"}
+                  {filtres.archive === "archives" ? "Sites archivés · sur cette page" : "Joignables au dernier test · sur cette page"}
                 </span>
                 <strong className={styles.kpiValeur}>
                   {filtres.archive === "archives" ? sitesDesactives : sitesSains}
@@ -1635,7 +1633,7 @@ export function PanneauSites({
                           onClick={() =>
                             onFiltres(prochainTri(filtres.tri, filtres.sens, "last_seen_at", "name"))
                           }>
-                          Activité
+                          Dernier appel authentifié
                           <span className={styles.flecheTri} aria-hidden="true">
                             {filtres.tri === "last_seen_at" ? (filtres.sens === "desc" ? "▼" : "▲") : "↕"}
                           </span>
@@ -1717,7 +1715,7 @@ export function PanneauSites({
                                   {site.name}
                                 </span>
                                 <span className={styles.clientSite}>
-                                  {site.tenant?.name ?? "Client"}
+                                  {site.tenant?.name ?? "Espace client inconnu"}
                                   {site.tenant?.slug ? ` · ${site.tenant.slug}` : ""}
                                 </span>
                                 {/* La version et le type vivent sous le nom, comme les
@@ -1838,7 +1836,7 @@ export function PanneauSites({
                             )}
                           </td>
 
-                          <td data-label="Activité" className={styles.celluleActivite}>
+                          <td data-label="Dernier appel authentifié" className={styles.celluleActivite}>
                             <div className={styles.activite}>
                               <span
                                 className={`${styles.pointActivite} ${site.actif ? styles.pointActiviteActif : ""}`}
@@ -1964,7 +1962,7 @@ export function PanneauSites({
                                 }}>
                                 <div className={styles.menuEntete}>
                                   <strong>{site.name}</strong>
-                                  <span>{site.tenant?.name ?? "Client"}</span>
+                                  <span>{site.tenant?.name ?? "Espace client inconnu"}</span>
                                 </div>
 
                                 {suggestionsEnChargementPour[site.id] && (
@@ -2404,7 +2402,7 @@ export function PanneauSites({
                             : "Suivre l’expiration du domaine"}
                   </h3>
                   <p className={styles.dialogueSousTitre}>
-                    {edition.site.name} · {edition.site.tenant?.name ?? "Client"}
+                    {edition.site.name} · {edition.site.tenant?.name ?? "Espace client inconnu"}
                   </p>
                 </div>
               </div>

@@ -105,7 +105,7 @@ export function BandeauMesures({
       )}
       {voirSites && (
         <KpiCard
-          libelle="Sites sans visite"
+          libelle="Sites sans activité"
           valeur={nombre(lues.idle_sites)}
           precision="joignables, sans appel récent"
           action={

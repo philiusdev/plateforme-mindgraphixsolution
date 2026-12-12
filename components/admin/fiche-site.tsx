@@ -8,7 +8,8 @@ import { urlHttpExterne } from "@/lib/http-url";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { compter, displayDate, displayDateSeule, nombre } from "./affichage";
+import { compter, displayDate, displayDateSeule, etatSiteBadge, nombre } from "./affichage";
+import { nonRenseigneAccorde } from "./console-pro";
 import {
   inventaireSuspension,
   LIBELLE_APERCU_SUSPENSION,
@@ -17,10 +18,10 @@ import {
   MOTIFS_SUSPENSION,
 } from "./suspension";
 import { libelleTypeSite } from "./type-site";
-import { LIBELLES } from "../admin-billing";
+import { libelleFactureAbonnement } from "../admin-billing";
 import { ETIQUETTE_PRIORITE_TICKET } from "./panneau-demandes";
 import { estCauseJetonVercelInvalide, libelleCauseStatutSite } from "./causes-sites";
-import { libelleCible } from "./integrations";
+import { libelleCible, libelleStatutDeploiement } from "./integrations";
 import { OperationsSite, type PremierDeploiement } from "./operations-site";
 import { PanneauSiteAnalytics } from "./panneau-site-analytics";
 import { PanneauSiteMonitoring } from "./panneau-site-monitoring";
@@ -129,14 +130,6 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "technical", label: "Connexion technique" },
   { id: "development", label: "Développement" },
 ];
-
-const LIBELLE_ETAT_DEPLOIEMENT: Record<string, string> = {
-  queued: "En file d’attente",
-  building: "En cours de construction",
-  ready: "Prêt",
-  error: "Erreur",
-  canceled: "Annulé",
-};
 
 const ONGLETS: Partial<Record<Section, Tab>> = {
   billing: "billing",
@@ -627,28 +620,10 @@ export function FicheSite({
       : detail?.tenant?.status === "active"
         ? "Actif"
         : "État de l’espace client inconnu · accès public à vérifier";
-  const statutVisuel = detail?.archived_at
-    ? "Archivé"
-    : detail?.tenant?.status === "suspended"
-      ? "Espace suspendu"
-      : detail?.tenant?.status !== "active"
-        ? "État inconnu"
-        : detail.health.reachable === false
-          ? "Injoignable"
-          : detail.health.reachable === true
-            ? "En ligne"
-            : "Actif";
-  const tonStatutVisuel = detail?.archived_at
-    ? "neutre"
-    : detail?.tenant?.status === "suspended"
-      ? "orange"
-      : detail?.tenant?.status !== "active"
-        ? "neutre"
-        : detail.health.reachable === false
-          ? "rouge"
-          : detail.health.reachable === true
-            ? "vert"
-            : "neutre";
+  // Le verdict de la fiche est celui de la liste (`etatSiteBadge`, rendu dans
+  // l'en-tete ci-dessous) : une seule formulation de la disponibilite. Le
+  // statut de l'espace reste affiche a part, libelle comme tel, dans le
+  // detail « Informations du projet ».
   const depotGitHub = integrationsDuSite?.github.repository ?? null;
   const derniersDeploiements = integrationsDuSite?.vercel.deployments?.slice(0, 3) ?? [];
   const dernierDeploiementVercel = derniersDeploiements[0] ?? null;
@@ -697,7 +672,7 @@ export function FicheSite({
     <Drawer
       open={Boolean(site) && !editeurOuvert}
       title={site ? `Fiche du site · ${site.name}` : "Fiche du site"}
-      description={site?.tenant?.name ?? "Espace client"}
+      description={site?.tenant?.name ?? "Espace client inconnu"}
       onClose={onClose}>
       <div className={styles.contenu}>
         <nav className={styles.navigation} aria-label="Sections de la fiche du site">
@@ -737,9 +712,7 @@ export function FicheSite({
               </span>
               <div className={styles.identiteSite}>
                 <div className={styles.badgesSite}>
-                  <Badge ton={tonStatutVisuel}>
-                    {statutVisuel}
-                  </Badge>
+                  {site ? etatSiteBadge(site) : null}
                   <span className={styles.typeSite}>{libelleTypeSite(detail.site_type)}</span>
                 </div>
                 <strong>{detail.name}</strong>
@@ -753,7 +726,7 @@ export function FicheSite({
             </div>
             <h4 className={styles.sousTitreSite}>Informations du projet</h4>
             <dl>
-              <div><dt>Espace client</dt><dd>{detail.tenant?.name ?? "Espace inconnu"}</dd></div>
+              <div><dt>Espace client</dt><dd>{detail.tenant?.name ?? "Espace client inconnu"}</dd></div>
               <div>
                 <dt>État de l’espace</dt>
                 <dd>
@@ -761,21 +734,19 @@ export function FicheSite({
                     ? "Actif"
                     : detail.tenant?.status === "suspended"
                       ? "Suspendu"
-                      : "Inconnu"}
+                      : "Statut à vérifier"}
                 </dd>
               </div>
-              <div><dt>État du site</dt><dd>{statutSite}</dd></div>
               <div><dt>Type de site</dt><dd>{libelleTypeSite(detail.site_type)}</dd></div>
-              <div><dt>Version du modèle</dt><dd>{detail.template_version || "Non renseignée"}</dd></div>
+              <div><dt>Version du modèle</dt><dd>{detail.template_version || nonRenseigneAccorde("Version")}</dd></div>
               <div><dt>Adresse publique</dt><dd>
                 {detail.archived_at
                   ? detail.url
                     ? <>{urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">Vérifier l’URL publique</a> : detail.url} · {detail.public_access_verified ? "blocage public vérifié" : detail.public_access_disabled ? "protection Vercel enregistrée, accès à vérifier" : "accès public à vérifier"}</>
-                    : "Non renseignée"
-                  : urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a> : detail.url ?? "Non renseignée"}
+                    : nonRenseigneAccorde("Adresse")
+                  : urlSite ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a> : detail.url ?? nonRenseigneAccorde("Adresse")}
               </dd></div>
-              <div><dt>Santé mesurée</dt><dd>{detail.archived_at ? "Sonde non actualisée pendant l’archivage" : etatSante(detail.health.reachable)}</dd></div>
-              <div><dt>Dernière activité</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
+              <div><dt>Dernier appel authentifié</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
             {permissions?.development && detail.development?.github_repository && (
               <section className={styles.panneauActions} aria-labelledby="fiche-acces-developpement">
@@ -966,7 +937,7 @@ export function FicheSite({
             <p>{detail.archived_at ? statutSite : etatSante(detail.health.reachable)}</p>
             <dl>
               <div><dt>Dernier contrôle de disponibilité</dt><dd>{detail.archived_at ? "Non actualisé pendant l’archivage" : displayDate(detail.health.probed_at)}</dd></div>
-              <div><dt>Dernière activité du site</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
+              <div><dt>Dernier appel authentifié</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
             <p className="muted">L’historique des sondes n’est pas conservé dans la fiche actuelle.</p>
             {site && <PanneauSiteAnalytics siteId={site.id} />}
@@ -995,7 +966,7 @@ export function FicheSite({
                           ? urlSite
                             ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a>
                             : detail.url
-                          : "Non renseignée"}
+                          : nonRenseigneAccorde("Adresse")}
                       </dd>
                     </div>
                     <div>
@@ -1009,7 +980,7 @@ export function FicheSite({
                     </div>
                     <div>
                       <dt>Échéance du domaine</dt>
-                      <dd>{echeanceDomaine ? displayDateSeule(echeanceDomaine) : "Non renseignée"}</dd>
+                      <dd>{echeanceDomaine ? displayDateSeule(echeanceDomaine) : nonRenseigneAccorde("Échéance")}</dd>
                     </div>
                     <div>
                       <dt>Suivi de l’échéance</dt>
@@ -1064,7 +1035,7 @@ export function FicheSite({
                 {donnees.invoices.map((invoice) => (
                   <li key={invoice.id}>
                     <strong>{invoice.number}</strong>
-                    <span>{invoice.amount} · {LIBELLES[invoice.status] ?? invoice.status}</span>
+                    <span>Facture d’abonnement · {invoice.amount} · {libelleFactureAbonnement(invoice.status)}</span>
                     <small>Émise le {displayDate(invoice.issued_at)} · Échéance {displayDate(invoice.due_at)}</small>
                   </li>
                 ))}
@@ -1204,7 +1175,7 @@ export function FicheSite({
                   {detail.development.vercel_project_id ? (
                     <div><dt>Connexion Vercel</dt><dd title={decisionVercelFiche.titre}>{libelleConnexionVercelFiche}</dd></div>
                   ) : null}
-                  <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ? LIBELLE_ETAT_DEPLOIEMENT[detail.development.deployment_status] ?? detail.development.deployment_status : "Aucun état reçu"}</dd></div>
+                  <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ? libelleStatutDeploiement(detail.development.deployment_status) : "Aucun état reçu"}</dd></div>
                   <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
                 </dl>
               ) : (

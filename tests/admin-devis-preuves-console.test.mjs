@@ -154,7 +154,8 @@ test("panneau agence : le devis cree s'ouvre dans le panneau devis existant", ()
 test("preuves : les depots clients pour factures agence sont nommes dans la liste", () => {
   const preuves = lire("../components/admin-preuves-paiement.tsx");
   assert.match(preuves, /invoice_kind/);
-  assert.match(preuves, /Facture agence/);
+  // Type prefixe au vocabulaire de la charte : facture de prestation, pas « agence ».
+  assert.match(preuves, /Facture de prestation/);
   assert.match(preuves, /déposée par le client/);
   // Les textes qui promettaient l'absence de depot client ont disparu.
   assert.doesNotMatch(preuves, /Quand un client dépose un reçu \(ou que vous enregistrez un règlement en personne\)/);

@@ -24,9 +24,10 @@ test("le responsable rattache est nomme avec son role et sa fiche s'ouvre", () =
   assert.match(liste, /\{libellePrefixeResponsable\(responsable\.role\)\} : \{libelleResponsable\} · \{libelleRoleResponsable\(responsable\.role\)\}/);
   // Nom d'abord, adresse sinon : jamais un nom fabrique a partir de l'adresse.
   assert.match(liste, /function nomResponsable\(responsable: ResponsableEspace\): string \{[\s\S]*responsable\.nom[\s\S]*responsable\.email/);
-  assert.match(liste, /role === "proprietaire" \|\| role === "owner"\) return "Propriétaire"/);
-  assert.match(liste, /role === "admin"\) return "Administrateur"/);
-  assert.match(liste, /role === "membre" \|\| role === "customer"\) return "Client"/);
+  // Role via la seule map partagee : `membre` rend « Membre », jamais
+  // « Client », qui designe la personne responsable elle-meme.
+  assert.match(liste, /libelleRoleEspace\(role\)/);
+  assert.doesNotMatch(liste, /return "Client"/);
   assert.match(liste, /onClick=\{\(\) =>\s*onVoirFicheResponsable\(\{ userId: responsable\.user_id, libelle: libelleResponsable \?\? undefined \}\)\s*\}>/);
   assert.match(liste, /aria-label=\{`Voir la fiche du responsable de \$\{espace\.name\}`\}/);
   assert.match(liste, />\s*Fiche du responsable\s*</);
@@ -69,8 +70,9 @@ test("les membres affichent le total du contrat, sans repartition inventee", () 
 });
 
 test("sans backend enrichi, les cellules degradent en Non renseigne sans casser la vue", () => {
-  assert.match(liste, /espace\.sites === undefined\) return "Non renseigné";/);
-  assert.match(liste, /Number\.isFinite\(espace\.membres_total\)\s*\? compter\(espace\.membres_total, "membre", "membres"\)\s*: "Non renseigné"/);
+  // Accord sur le nom affiche, via le helper unique : pluriels masculins.
+  assert.match(liste, /espace\.sites === undefined\) return nonRenseigneAccorde\("Sites"\);/);
+  assert.match(liste, /Number\.isFinite\(espace\.membres_total\)\s*\? compter\(espace\.membres_total, "membre", "membres"\)\s*: nonRenseigneAccorde\("Membres"\)/);
   assert.match(liste, /responsable === undefined \? \(\s*<small>Responsable : Non renseigné<\/small>/);
 });
 

@@ -75,9 +75,10 @@ test("les échecs de lecture de la fiche et des intégrations utilisent l’éta
 });
 
 test("la fiche site distingue un espace suspendu d’un site actif ou archivé", () => {
-  assert.match(fiche, /detail\?\.tenant\?\.status === "suspended"/);
-  assert.match(fiche, /"Espace suspendu"/);
-  assert.match(fiche, /"Espace client suspendu · protection de l’URL publique à vérifier"/);
-  assert.match(fiche, /<Badge ton=\{tonStatutVisuel\}>/);
+  // Un seul badge de verdict (disponibilite, partage avec la liste) ; l'etat
+  // de l'espace reste affiche a part, libelle comme tel, dans le detail.
+  assert.match(fiche, /\{site \? etatSiteBadge\(site\) : null\}/);
+  assert.doesNotMatch(fiche, /tonStatutVisuel/);
   assert.match(fiche, /detail\.tenant\?\.status === "suspended"\s*\?\s*"Suspendu"/);
+  assert.match(fiche, /<dt>État de l’espace<\/dt>/);
 });

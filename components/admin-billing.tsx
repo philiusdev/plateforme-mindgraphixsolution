@@ -20,7 +20,7 @@ import { PanneauConsole } from "./admin/console-ui";
 import { AdminBillingFormules } from "./admin-billing-formules";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import { PanneauPreuvesPaiement } from "./admin-preuves-paiement";
-import { formaterMontant } from "@/lib/agency-shared-contract";
+import { decrireStatutAbonnement, formaterMontant } from "@/lib/agency-shared-contract";
 import { serialiserCsv } from "@/lib/admin-csv";
 import { addCalendarMonth, dateInputValue } from "@/lib/billing/dates";
 
@@ -178,21 +178,39 @@ const PAGE_ESPACES_VIDE: PageEspaces = {
   totalHorsRecherche: null,
 };
 
-export const LIBELLES: Record<string, string> = {
-  trialing: "Essai",
-  active: "Actif",
-  past_due: "En retard",
-  canceled: "Résilié",
-  unpaid: "Non réglé",
-  incomplete: "Incomplet",
-  incomplete_expired: "Paiement expiré",
-  paused: "En pause",
+/**
+ * Statuts de facture, en deux maps separees — jamais une map melangee.
+ *
+ * Une facture d'abonnement (`billing_invoices`) et une facture de prestation
+ * (`agency_invoices`) ne partagent ni les memes valeurs ni les memes mots :
+ * les melanger dans une seule map faisait lire « Ouverte » pour une dette
+ * impayee et « Payee » pour deux choses differentes. L'abonnement, lui, ne
+ * se traduit pas ici : `decrireStatutAbonnement` du contrat partage est la
+ * seule porte, comme sur les sites clients.
+ *
+ * Repli commun : « Statut à vérifier », jamais le code brut recu.
+ */
+export const LIBELLES_FACTURE_ABONNEMENT: Record<string, string> = {
   draft: "Brouillon",
-  open: "Ouverte",
+  open: "Impayée",
   paid: "Payée",
   void: "Annulée",
   uncollectible: "Irrécouvrable",
 };
+
+export function libelleFactureAbonnement(statut: string | null | undefined): string {
+  return (typeof statut === "string" && LIBELLES_FACTURE_ABONNEMENT[statut]) || "Statut à vérifier";
+}
+
+export const LIBELLES_FACTURE_PRESTATION: Record<string, string> = {
+  emise: "Émise",
+  payee: "Payée",
+  annulee: "Annulée",
+};
+
+export function libelleFacturePrestation(statut: string | null | undefined): string {
+  return (typeof statut === "string" && LIBELLES_FACTURE_PRESTATION[statut]) || "Statut à vérifier";
+}
 
 /** Statuts qui rapportent de l'argent ou bloquent l'acces du client. */
 const EN_RETARD = new Set(["past_due", "unpaid", "incomplete"]);
@@ -205,18 +223,12 @@ const ACTIF = new Set(["active", "trialing"]);
  * illisible pour qui distingue mal les couleurs, et l'ecran ne demande
  * jamais a une couleur de dire « active ».
  */
-const TON_STATUT: Record<string, Ton> = {
-  trialing: "bleu",
-  active: "vert",
-  past_due: "orange",
-  unpaid: "orange",
-  incomplete: "orange",
+const TON_STATUT_FACTURE_ABONNEMENT: Record<string, Ton> = {
   uncollectible: "orange",
   open: "orange",
   draft: "neutre",
   paid: "vert",
   void: "neutre",
-  canceled: "neutre",
 };
 
 /**
@@ -780,11 +792,12 @@ export function AdminBillingPanel({
   function exporterPageFactures() {
     if (!factures.length) return;
     const contenu = serialiserCsv(
-      ["Numéro", "Espace", "Statut", "Montant (centimes)", "Devise", "Émise le", "Échéance"],
+      ["Numéro", "Type", "Espace", "Statut", "Montant (centimes)", "Devise", "Émise le", "Échéance"],
       factures.map((facture) => [
         facture.number,
+        "Facture d’abonnement",
         facture.tenant?.name ?? nomDe(facture.tenant_id),
-        LIBELLES[facture.status] ?? facture.status,
+        libelleFactureAbonnement(facture.status),
         facture.amount_cents,
         facture.currency,
         facture.issued_at,
@@ -948,7 +961,7 @@ export function AdminBillingPanel({
                   return (
                     <>
                       <Badge ton={ACTIF.has(a.status) ? "vert" : EN_RETARD.has(a.status) ? "orange" : "neutre"}>
-                        {LIBELLES[a.status] ?? a.status}
+                        {decrireStatutAbonnement(a.status)}
                       </Badge>
                       <SelecteurSuivi
                         id={a.id}
@@ -1267,7 +1280,7 @@ export function AdminBillingPanel({
       <AdminBillingFormules peutGerer={peutGerer} />
 
       <PanneauConsole
-        titre="Factures impayées"
+        titre="Factures d’abonnement impayées"
         description="Registre des dettes, trié par ancienneté d’échéance. Consultez-les page par page, exportez cette page en CSV et, avec le droit de gestion, marquez une facture comme payée. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
         actions={
           <Bouton
@@ -1365,7 +1378,7 @@ export function AdminBillingPanel({
                 titre: "Statut",
                 rendu: (f) => (
                   <>
-                    <Badge ton={TON_STATUT[f.status] ?? "neutre"}>{LIBELLES[f.status] ?? f.status}</Badge>
+                    <Badge ton={TON_STATUT_FACTURE_ABONNEMENT[f.status] ?? "neutre"}>{libelleFactureAbonnement(f.status)}</Badge>
                     <SelecteurSuivi id={f.id} libelle={`la facture ${f.number}`} lectureSeule={!peutGerer} />
                   </>
                 ),

@@ -94,10 +94,12 @@ test("libelle de cause : forme courte pour le jeton, message relu sinon, code en
  * Activite : le signal mesure des appels authentifies, pas des visites. *
  * ------------------------------------------------------------------ */
 
-test("activite sans date : « Aucun appel authentifié » + les visites publiques ne sont pas comptées", () => {
+test("activite sans date : « Aucun appel authentifié », sous-texte sans le mot visite", () => {
+  // Le mot « visite » est banni des libelles : le signal mesure des appels
+  // authentifies, le sous-texte le dit sans nommer ce qu'il ne mesure pas.
   const attendu = {
     titre: "Aucun appel authentifié",
-    sousTexte: "Les visites publiques ne sont pas comptées ici",
+    sousTexte: "Seuls les appels authentifiés sont comptés ici",
     prefixeDate: null,
   };
   assert.deepEqual(libellesActiviteSite(false, null), attendu);
@@ -111,10 +113,12 @@ test("activite avec date ancienne : prefixe « Dernier appel authentifié — »
     sousTexte: null,
     prefixeDate: "Dernier appel authentifié —",
   });
+  // Meme prefixe quand le site est actif : la colonne se nomme partout par
+  // ce qu'elle mesure, le titre garde la recence.
   assert.deepEqual(libellesActiviteSite(true, "2026-12-12T10:00:00.000Z"), {
     titre: "Activité récente",
     sousTexte: null,
-    prefixeDate: null,
+    prefixeDate: "Dernier appel authentifié —",
   });
 });
 
@@ -198,7 +202,7 @@ test("« Resynchroniser » : sur la ligne projet lie sans statut, meme appel sta
  * Retester : injoignable ou inconnu seulement, sonde dediee reelle.  *
  * ------------------------------------------------------------------ */
 
-test("« Retester » : boutons seulement injoignable/inconnu, jamais pour « Sans visite » joignable", () => {
+test("« Retester » : boutons seulement injoignable/inconnu, jamais pour un joignable sans activite", () => {
   assert.match(
     tableau,
     /\(site\.joignable === "injoignable" \|\| site\.joignable === "inconnu"\) && \([\s\S]{0,500}Retester/,
@@ -263,10 +267,13 @@ test("activite dans la ligne : libelles du helper, prefixe de date, sous-texte s
   assert.doesNotMatch(tableau, /Aucun appel reçu/);
 });
 
-test("« Sans visite » : libelle garde, survol explique le signal d'appels authentifies", () => {
-  assert.match(affichage, /<Badge ton="orange">Sans visite<\/Badge>/);
-  assert.match(affichage, /title="Le site répond, mais aucun appel avec sa clé de site/);
-  assert.match(affichage, /les visites publiques ne sont pas mesurées par ce signal\./);
+test("verdict : la disponibilite seule fait le badge, jamais le mot visite", () => {
+  // Un seul verdict : joignable au dernier test rend « En service » meme sans
+  // appel recent ; l'activite se lit dans sa colonne (« Dernier appel
+  // authentifie » / « Aucun appel authentifie »), jamais dans le verdict.
+  assert.doesNotMatch(affichage, /Sans visite/);
+  assert.match(affichage, /if \(site\.joignable === "injoignable"\) return <Badge ton="rouge">Ne répond pas<\/Badge>;/);
+  assert.match(affichage, /return <Badge ton="vert">En service<\/Badge>;/);
 });
 
 test("styles des ajouts : cause discrete, bouton echeance et sous-texte activite", () => {

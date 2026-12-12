@@ -33,6 +33,7 @@ import {
 } from "@/lib/editeur-code-lot";
 import { urlHttpExterne } from "@/lib/http-url";
 import { compter } from "./affichage";
+import { libelleStatutDeploiement } from "./integrations";
 import styles from "./editeur-code.module.css";
 import {
   demanderCreationCodeSecurite,
@@ -391,18 +392,6 @@ function filtrerArbre(noeuds: NoeudArbre[], terme: string): NoeudArbre[] {
       !noeud.path.toLocaleLowerCase("fr-FR").includes(recherche) && enfants.length === 0) return [];
     return [{ ...noeud, children: enfants }];
   });
-}
-
-function libelleStatutDeploiement(statut: string): string {
-  const normalise = statut.toUpperCase();
-  if (normalise === "READY") return "Aperçu prêt";
-  if (["BUILDING", "QUEUED", "INITIALIZING", "DEPLOYING"].includes(normalise)) {
-    return "Compilation Vercel en cours";
-  }
-  if (["ERROR", "CANCELED", "CANCELLED", "FAILED", "BUILD_ERROR", "DEPLOYMENT_ERROR"].includes(normalise)) {
-    return "Échec du déploiement Vercel";
-  }
-  return `Vercel · ${statut}`;
 }
 
 async function lireJson<T>(response: Response): Promise<T | ReponseErreur> {

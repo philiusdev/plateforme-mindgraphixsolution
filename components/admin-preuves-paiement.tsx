@@ -2,8 +2,8 @@
 
 const LIBELLES_STATUT_PREUVE: Record<string, string> = {
   en_attente: "En attente",
-  validees: "Validées",
-  rejetees: "Rejetées",
+  validee: "Validée",
+  rejetee: "Rejetée",
 };
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,6 +15,7 @@ import {
   extraireBase64,
   montantSaisiCents,
 } from "@/lib/preuve-comptoir-form";
+import { formaterMontant } from "@/lib/agency-shared-contract";
 import { PanneauConsole } from "./admin/console-ui";
 import { exporterListeCsv } from "./admin/export-csv";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
@@ -124,7 +125,7 @@ function lireFichierEnBase64(fichier: File): Promise<string> {
 type Statut = "en_attente" | "validees" | "rejetees";
 
 function euro(centimes: number, devise = "XOF"): string {
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise }).format(centimes / 100);
+  return formaterMontant(centimes, devise);
 }
 
 function dateFr(valeur: string): string {
@@ -355,11 +356,11 @@ export function PanneauPreuvesPaiement({
                 preuves.map((preuve) => [
                   preuve.id.slice(0, 8),
                   preuve.tenant_name,
-                  `${preuve.invoice_number} (${preuve.invoice_kind === "agency_invoices" ? "prestation" : "abonnement"})`,
+                  `${preuve.invoice_number} (${preuve.invoice_kind === "agency_invoices" ? "Facture de prestation" : "Facture d’abonnement"})`,
                   preuve.amount_declared,
                   preuve.transaction_ref,
                   preuve.source === "site" ? "Envoyée par le site" : "Reçue en personne",
-                  LIBELLES_STATUT_PREUVE[preuve.status] ?? preuve.status,
+                  LIBELLES_STATUT_PREUVE[preuve.status] ?? "Statut à vérifier",
                   dateFr(preuve.created_at),
                 ]),
               );
@@ -403,7 +404,7 @@ export function PanneauPreuvesPaiement({
                 <option key={facture.id} value={facture.id}>
                   {facture.number} — {euro(facture.amount_cents, facture.currency)}
                   {facture.tenant?.name ? ` · ${facture.tenant.name}` : ""} (
-                  {facture.invoiceKind === "agency_invoices" ? "prestation agence" : "abonnement"})
+                  {facture.invoiceKind === "agency_invoices" ? "Facture de prestation" : "Facture d’abonnement"})
                 </option>
               ))}
             </select>
@@ -492,8 +493,8 @@ export function PanneauPreuvesPaiement({
                   <strong>{p.invoice_number}</strong>
                   <span className="muted">
                     {p.tenant_name} · {p.source === "site" ? "déposée par le client" : "reçue en agence"}
-                    {p.invoice_kind === "agency_invoices" ? " · Facture agence" : null}
-                    {p.invoice_kind === "billing_invoices" ? " · Abonnement" : null}
+                    {p.invoice_kind === "agency_invoices" ? " · Facture de prestation" : null}
+                    {p.invoice_kind === "billing_invoices" ? " · Facture d’abonnement" : null}
                   </span>
                 </div>
                 <div className={styles.colMontant}>

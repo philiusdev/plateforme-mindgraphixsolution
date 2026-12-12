@@ -28,7 +28,10 @@ test("les boutiques de l'activité client sont recherchées et paginées côté 
 });
 
 test("l'activité client n'affiche plus un menu déroulant non borné de boutiques", () => {
-  assert.match(composant, /Rechercher une boutique par nom ou identifiant/);
+  // Libelle aligne sur le placeholder (« espace ») : on cherche un tenant,
+  // pas une boutique au sens « site de type boutique » de la charte.
+  assert.match(composant, /Rechercher un espace par nom ou identifiant/);
+  assert.doesNotMatch(composant, /Rechercher une boutique par nom ou identifiant/);
   assert.match(composant, /boutiques_q:\s*rechercheBoutique/);
   assert.match(composant, /boutiques_page:\s*String\(pageBoutiques\)/);
   assert.match(composant, /boutiquesPagination\.pages/);

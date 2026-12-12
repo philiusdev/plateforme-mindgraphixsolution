@@ -63,9 +63,10 @@ test("une panne du service reste une erreur explicite, jamais une page inventee"
 });
 
 test("les montants sont des entiers dans toute la chaine", () => {
-  // Le service arrondit a l'entree de la reponse ; la facade affiche en entier.
-  assert.match(composant, /maximumFractionDigits: 0/);
-  assert.doesNotMatch(composant, /maximumFractionDigits: 2/);
+  // Le service arrondit a l'entree de la reponse ; l'affichage passe par le
+  // formateur du contrat partage (francs entiers ×100), plus de format local.
+  assert.match(composant, /formaterMontant\(Math\.round\(valeur\) \* 100, "XOF"\)/);
+  assert.doesNotMatch(composant, /maximumFractionDigits/);
   assert.match(composant, /Math\.round\(valeur\)/);
 });
 
@@ -114,8 +115,9 @@ test("le composant affiche les quatre etats et la periode explicite", () => {
   assert.match(composant, /\{ valeur: 30, libelle: "30 derniers jours" \}/);
   assert.match(composant, /\{ valeur: 90, libelle: "90 derniers jours \(maximum\)" \}/);
   assert.match(composant, /datePeriodeLisible\(resultat\.periode\.debut\)/);
-  // Montants toujours avec la devise.
-  assert.match(composant, /FCFA/);
+  // Montants toujours avec la devise, via le formateur du contrat partage.
+  assert.match(composant, /formaterMontant\(Math\.round\(valeur\) \* 100, "XOF"\)/);
+  assert.doesNotMatch(composant, /FCFA/);
 });
 
 test("la section « Activité agrégée par espace » est en lecture seule et reservee", () => {

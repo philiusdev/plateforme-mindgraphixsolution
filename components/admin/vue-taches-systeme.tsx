@@ -37,6 +37,7 @@ import {
   modeleOpenRouter,
   nombreOuNonRenseigne,
   nombreReelOuNonRenseigne,
+  nonRenseigneAccorde,
   pourcentage,
   tonEtatTache,
   tronquerTexte,
@@ -341,7 +342,7 @@ function ConnexionsFournisseurs({
     return (
       <div className={styles.fournisseurs}>
         <h4 className={styles.fournisseursTitre}>Connexions fournisseurs</h4>
-        <p className="muted">Fournisseurs : Non renseigné</p>
+        <p className="muted">Fournisseurs : {nonRenseigneAccorde("Fournisseurs")}</p>
       </div>
     );
   }

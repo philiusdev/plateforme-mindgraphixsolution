@@ -72,7 +72,10 @@ test("filtres sites : groupes Type et Liaison presents, recherche honnete, aucun
  * ------------------------------------------------------------------ */
 
 test("liste des sites : KPI et export disent qu'ils ne couvrent que la page", () => {
-  assert.match(tableau, /"En service · sur cette page"/);
+  // Le compteur ne compte que `joignable === "joignable"` (jamais l'activite) :
+  // le libelle honnete est « Joignables au dernier test », pas « En service ».
+  assert.match(tableau, /"Joignables au dernier test · sur cette page"/);
+  assert.doesNotMatch(tableau, /"En service · sur cette page"/);
   assert.match(tableau, />Automatisés · sur cette page</);
   assert.match(tableau, /Exporter cette page en CSV \(\{sites\.length\}\)/);
 });
@@ -125,7 +128,8 @@ test("fiche : la section Domaine affiche URL, echeance reelle et renvoi Developp
   assert.match(sectionDomaine, /domain_expires_at/);
   assert.match(sectionDomaine, /expiration_tracked/);
   assert.match(sectionDomaine, /displayDateSeule\(echeanceDomaine\)/);
-  assert.match(sectionDomaine, /"Non renseignée"/);
+  // Echeance absente : le helper unique accorde (« Non renseignée »).
+  assert.match(sectionDomaine, /nonRenseigneAccorde\("Échéance"\)/);
   assert.match(sectionDomaine, /Modifier l’échéance depuis la liste/);
   assert.match(sectionDomaine, /Ouvrir Développement — domaines Vercel réels/);
   assert.match(sectionDomaine, /setSection\("development"\)/);

@@ -18,7 +18,8 @@
  */
 
 import { Badge, Bouton, Pagination, Squelette } from "@/components/ui";
-import { AdminBillingPanel, montant, LIBELLES, type Facturation } from "../admin-billing";
+import { AdminBillingPanel, montant, type Facturation } from "../admin-billing";
+import { decrireStatutAbonnement } from "@/lib/agency-shared-contract";
 
 import { compter, nombre } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
@@ -216,7 +217,7 @@ export function PanneauFacturation({
                       </td>
                       <td>
                         <Badge ton={["active", "trialing"].includes(abonnement.status) ? "vert" : STATUTS_ALERTE.includes(abonnement.status) ? "orange" : "neutre"}>
-                          {LIBELLES[abonnement.status] ?? "Inconnu"}
+                          {decrireStatutAbonnement(abonnement.status)}
                         </Badge>
                       </td>
                       <td>{abonnement.plan ? montant(abonnement.plan.price_cents, abonnement.plan.currency) : "—"}</td>

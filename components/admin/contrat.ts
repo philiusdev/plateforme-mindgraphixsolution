@@ -122,7 +122,7 @@ export type Site = {
   deploiement: {
     github_repository: string | null;
     vercel_project_id: string | null;
-    statut: "queued" | "ready" | "error" | null;
+    statut: "queued" | "building" | "ready" | "error" | "canceled" | null;
     updated_at: string | null;
   } | null;
 };
@@ -634,8 +634,8 @@ export const ETATS_SITE = [
   { valeur: "joignable", libelle: "En service (dernier test)" },
   { valeur: "injoignable", libelle: "Ne répond pas (dernier test)" },
   { valeur: "inconnu", libelle: "Jamais testé" },
-  { valeur: "actif", libelle: "Actif (appel récent)" },
-  { valeur: "sans-visite", libelle: "Sans visite" },
+  { valeur: "actif", libelle: "Appel authentifié récent" },
+  { valeur: "sans-visite", libelle: "Sans activité" },
   { valeur: "jamais-appele", libelle: "Jamais appelée" },
 ];
 

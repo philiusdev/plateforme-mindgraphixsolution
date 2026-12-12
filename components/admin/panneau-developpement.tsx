@@ -785,7 +785,7 @@ export function PanneauDeveloppement({
                         <tr key={row.site.id}>
                           <td>
                             <strong>{row.site.name}</strong>
-                            <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
+                            <small>{row.site.tenant?.name ?? "Espace client inconnu"}</small>
                             {row.site.archived_at && <Badge ton="orange">Suspendu</Badge>}
                           </td>
                           <td>
@@ -909,7 +909,7 @@ export function PanneauDeveloppement({
                           <tr key={row.site.id}>
                             <td>
                               <strong>{row.site.name}</strong>
-                              <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
+                              <small>{row.site.tenant?.name ?? "Espace client inconnu"}</small>
                             </td>
                             <td>
                               {depot ? (
@@ -1000,7 +1000,7 @@ export function PanneauDeveloppement({
                         <tr key={`${site.id}-${deployment.id}`}>
                           <td>
                             <strong>{site.name}</strong>
-                            <small>{site.tenant?.name ?? "Client non renseigné"}</small>
+                            <small>{site.tenant?.name ?? "Espace client inconnu"}</small>
                           </td>
                           <td>
                             {deployment.url
@@ -1081,7 +1081,7 @@ export function PanneauDeveloppement({
                           <tr key={row.site.id}>
                             <td>
                               <strong>{row.site.name}</strong>
-                              <small>{row.site.tenant?.name ?? "Client non renseigné"}</small>
+                              <small>{row.site.tenant?.name ?? "Espace client inconnu"}</small>
                             </td>
                             <td>
                               <span>{mgs?.project?.ref ?? mgs?.project?.url ?? "—"}</span>
@@ -1145,7 +1145,7 @@ export function PanneauDeveloppement({
         title={detailRow?.site.name ?? "Détails du site"}
         description={
           detailRow
-            ? `${detailRow.site.tenant?.name ?? "Client non renseigné"} · vue technique complète`
+            ? `${detailRow.site.tenant?.name ?? "Espace client inconnu"} · vue technique complète`
             : undefined
         }
         onClose={() => setDetailId(null)}>

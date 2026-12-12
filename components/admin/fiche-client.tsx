@@ -35,10 +35,12 @@ import {
   TableauDonnees,
   type ColonneTableau,
 } from "@/components/ui";
-import { formaterMontant } from "@/lib/agency-shared-contract";
+import { decrireStatutAgent, estStatutConnu, formaterMontant } from "@/lib/agency-shared-contract";
+import { libelleRoleEspace as libelleRoleEspacePartage } from "@/lib/espaces-libelles";
 import { urlHttpExterne } from "@/lib/http-url";
 
 import { displayDate, LIBELLES_ROLES } from "./affichage";
+import { ETIQUETTE_STATUT_TICKET } from "./contrat";
 import { activiteUnifiee, espacesEligiblesPourLien, type TypeActivite } from "./clients-logique";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./fiche-client.module.css";
@@ -134,12 +136,11 @@ function initialesClient(nom: string): string {
 }
 
 function libelleRoleEspace(role: string | null | undefined): string {
-  // Roles reels de mgs-vps (`role_membership`) : proprietaire/admin/membre.
-  // Les anciens codes owner/customer restent lus par compatibilite.
-  if (role === "proprietaire" || role === "owner") return "Propriétaire de l’espace";
-  if (role === "admin") return "Administrateur de l’espace";
-  if (role === "membre" || role === "customer") return "Client";
-  return texteOuNonRenseigne(role);
+  // Une seule map de role (`espaces-libelles`) : « Membre » pour le role
+  // `membre`, jamais « Client », qui designe la personne. Le suffixe nomme
+  // l'espace dont il s'agit, comme avant.
+  const partage = libelleRoleEspacePartage(role);
+  return partage ? `${partage} de l’espace` : texteOuNonRenseigne(role);
 }
 
 function libelleRolePlateforme(role: string | null | undefined): string | null {
@@ -162,15 +163,13 @@ function libelleRolePlateforme(role: string | null | undefined): string | null {
 const DEVISES_SANS_CENTIMES = new Set(["XOF", "XAF"]);
 
 function formaterMontantEntier(valeur: number, devise: string): string {
-  if (devise && !DEVISES_SANS_CENTIMES.has(devise) && /^[A-Z]{3}$/.test(devise)) {
-    return formaterMontant(valeur, devise);
-  }
   if (devise && /^[A-Z]{3}$/.test(devise)) {
-    try {
-      return new Intl.NumberFormat("fr-FR", { style: "currency", currency: devise }).format(valeur);
-    } catch {
-      return `${valeur.toLocaleString("fr-FR")} ${devise}`;
-    }
+    // Toujours le formateur du contrat partage : en zone FCFA l'entier est
+    // deja des francs (×100 pour repasser en centimes), ailleurs ce sont
+    // des centimes. Aucun format monetaire local dans ce fichier.
+    return DEVISES_SANS_CENTIMES.has(devise)
+      ? formaterMontant(valeur * 100, devise)
+      : formaterMontant(valeur, devise);
   }
   const nombre = valeur.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
   return devise ? `${nombre} ${devise}` : nombre;
@@ -204,6 +203,73 @@ function listeOuVide<T>(valeur: T[] | null | undefined): T[] {
   return Array.isArray(valeur) ? valeur.filter((element) => element !== null && element !== undefined) : [];
 }
 
+/**
+ * Statuts affiches dans cette fiche, traduits — jamais le code brut.
+ *
+ * Chaque vocabulaire est celui lu dans le payload mgs : site
+ * (`actif`/`suspendu`/`archive`, anciens `active`/`suspended`/`archived`
+ * compris), achat (statuts de commande des deux generations), demande
+ * (contrat partage, cote agence) et ticket (etiquette du contrat de liste).
+ * Un code inconnu rend « Statut à vérifier » ; une absence rend
+ * « Non renseigné », comme avant.
+ */
+const STATUT_A_VERIFIER = "Statut à vérifier";
+
+function libelleStatutPresent(valeur: string | null | undefined, table: Record<string, string>): string {
+  const texte = typeof valeur === "string" ? valeur.trim() : "";
+  if (!texte) return NON_RENSEIGNE;
+  return table[texte] ?? STATUT_A_VERIFIER;
+}
+
+const LIBELLES_STATUT_SITE_FICHE: Record<string, string> = {
+  actif: "Actif",
+  active: "Actif",
+  suspendu: "Suspendu",
+  suspended: "Suspendu",
+  archive: "Archivé",
+  archived: "Archivé",
+};
+
+const LIBELLES_STATUT_ACHAT: Record<string, string> = {
+  brouillon: "Brouillon",
+  en_attente: "En attente",
+  confirmee: "Confirmée",
+  en_preparation: "En préparation",
+  expediee: "Expédiée",
+  livree: "Livrée",
+  annulee: "Annulée",
+  awaiting_payment: "En attente de paiement",
+  pending_payment: "En attente de paiement",
+  pending: "En attente",
+  payment_review: "Paiement à vérifier",
+  pending_verification: "Paiement à vérifier",
+  confirmed: "Confirmée",
+  verified: "Paiement vérifié",
+  preparing: "En préparation",
+  ready_for_pickup: "Prête à retirer",
+  shipped: "Expédiée",
+  delivered: "Livrée",
+  rejected: "Refusée",
+  cancelled: "Annulée",
+  paye: "Payé",
+};
+
+function libelleStatutDemande(valeur: string | null | undefined): string {
+  const texte = typeof valeur === "string" ? valeur.trim() : "";
+  if (!texte) return NON_RENSEIGNE;
+  return estStatutConnu(texte) ? decrireStatutAgent(texte) : STATUT_A_VERIFIER;
+}
+
+function libelleStatutTicket(valeur: string | null | undefined): string {
+  return libelleStatutPresent(valeur, ETIQUETTE_STATUT_TICKET);
+}
+
+function libelleStatutActivite(type: TypeActivite, valeur: string | null | undefined): string {
+  if (type === "demande") return libelleStatutDemande(valeur);
+  if (type === "ticket") return libelleStatutTicket(valeur);
+  return libelleStatutPresent(valeur, LIBELLES_STATUT_ACHAT);
+}
+
 function SiteLigne({ site }: { site: SiteClient }) {
   const urlValide = urlHttpExterne(site.url);
   return (
@@ -219,7 +285,7 @@ function SiteLigne({ site }: { site: SiteClient }) {
           : texteOuNonRenseigne(site.url)}
       </small>
       <small>
-        Statut : {texteOuNonRenseigne(site.statut)} · Type : {typeof site.type === "string" && site.type ? libelleTypeSite(site.type) : NON_RENSEIGNE}
+        Statut : {libelleStatutPresent(site.statut, LIBELLES_STATUT_SITE_FICHE)} · Type : {typeof site.type === "string" && site.type ? libelleTypeSite(site.type) : NON_RENSEIGNE}
       </small>
     </li>
   );
@@ -231,14 +297,14 @@ const LIBELLES_ACTIVITE: Record<TypeActivite, string> = {
   ticket: "Ticket",
 };
 
-function LignesSuivi({ lignes, vide }: { lignes: LigneClient[]; vide: string }) {
+function LignesSuivi({ lignes, vide, nature }: { lignes: LigneClient[]; vide: string; nature: "demande" | "ticket" }) {
   if (!lignes.length) return <p className="muted">{vide}</p>;
   return (
     <ul className={styles.liste}>
       {lignes.map((ligne, index) => (
         <li key={ligne.id ?? `${ligne.objet ?? "ligne"}-${index}`} className={styles.ligneSuivi}>
           <strong>{texteOuNonRenseigne(ligne.objet)}</strong>
-          <Badge>{texteOuNonRenseigne(ligne.status)}</Badge>
+          <Badge>{nature === "demande" ? libelleStatutDemande(ligne.status) : libelleStatutTicket(ligne.status)}</Badge>
           <small>{dateOuNonRenseignee(ligne.date)}</small>
         </li>
       ))}
@@ -420,7 +486,7 @@ export function FicheClient({
     {
       cle: "statut",
       titre: "Statut",
-      rendu: (achat) => <Badge>{texteOuNonRenseigne(achat.statut)}</Badge>,
+      rendu: (achat) => <Badge>{libelleStatutPresent(achat.statut, LIBELLES_STATUT_ACHAT)}</Badge>,
     },
     {
       cle: "date",
@@ -577,7 +643,7 @@ export function FicheClient({
                       <strong>{entree.libelle}</strong>
                       <span className={styles.activiteBadges}>
                         <Badge>{LIBELLES_ACTIVITE[entree.type]}</Badge>
-                        {entree.statut ? <Badge>{entree.statut}</Badge> : null}
+                        {entree.statut ? <Badge>{libelleStatutActivite(entree.type, entree.statut)}</Badge> : null}
                       </span>
                       <small>{dateOuNonRenseignee(entree.date)}</small>
                     </li>
@@ -606,9 +672,9 @@ export function FicheClient({
             <section className={styles.panneau} aria-labelledby="fiche-client-demarches">
               <h3 id="fiche-client-demarches">Démarches et tickets</h3>
               <h4 className={styles.sousTitre}>Démarches</h4>
-              <LignesSuivi lignes={demandes} vide="Aucune démarche" />
+              <LignesSuivi lignes={demandes} vide="Aucune démarche" nature="demande" />
               <h4 className={styles.sousTitre}>Tickets</h4>
-              <LignesSuivi lignes={tickets} vide="Aucun ticket" />
+              <LignesSuivi lignes={tickets} vide="Aucun ticket" nature="ticket" />
             </section>
           </>
         )}
