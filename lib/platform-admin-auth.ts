@@ -282,7 +282,7 @@ export async function requirePlatformAdmin(
   }
 
   // La session Better Auth peut vivre 30 jours ; la console garde sa propre
-  // fenetre d'inactivite d'une heure et sa limite absolue de 12 heures. La
+  // fenetre d'inactivite de 12 heures et sa limite absolue de 12 heures. La
   // preuve est signee et liee a l'adresse, donc un cookie vole ne la prolonge
   // pas.
   const reponseActivite = await verifierActiviteAdmin(request, session.email);

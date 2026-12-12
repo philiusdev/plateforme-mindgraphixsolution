@@ -236,7 +236,9 @@ function libelleEtatSuppression(statut: string | null | undefined): string {
   return (statut && LIBELLE_ETAT_SUPPRESSION[statut]) ?? statut ?? "";
 }
 
-export function AdminDashboard() {
+export function AdminDashboard({
+  debutSessionMs = null,
+}: { debutSessionMs?: number | null } = {}) {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [charge, setCharge] = useState(true);
   const [expiree, setExpiree] = useState(false);
@@ -2058,6 +2060,7 @@ export function AdminDashboard() {
       <div className={`${styles.enteteConsole}${enteteOmbre ? ` ${styles.enteteConsoleOmbre}` : ""}`}>
         <BandeauExpiration
           derniereActiviteMs={derniereActiviteMs}
+          debutSessionMs={debutSessionMs}
           onResterConnecte={() => void lire(["metrics"])}
         />
         <header className={styles.topbar}>
