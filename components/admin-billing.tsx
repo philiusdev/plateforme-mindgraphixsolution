@@ -19,6 +19,7 @@ import styles from "./admin-billing.module.css";
 import { PanneauConsole } from "./admin/console-ui";
 import { AdminBillingFormules } from "./admin-billing-formules";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
+import { construireParametresFactures, normaliserRechercheFactures } from "./admin/recherche-factures";
 import { PanneauPreuvesPaiement } from "./admin-preuves-paiement";
 import { decrireStatutAbonnement, formaterMontant } from "@/lib/agency-shared-contract";
 import { serialiserCsv } from "@/lib/admin-csv";
@@ -43,8 +44,9 @@ import { addCalendarMonth, dateInputValue } from "@/lib/billing/dates";
  *
  * Deux lectures supplementaires sont faites ici, et seulement des lectures :
  *
- *   GET /api/admin?sections=billing&billing_page&billing_taille
- *       La page de factures demandee. Elle ne remplace que la liste des
+ *   GET /api/admin?sections=billing&billing_page&billing_taille[&factures_q]
+ *       La page de factures demandee, filtree par numero ou nom d'espace
+ *       quand `factures_q` est pose. Elle ne remplace que la liste des
  *       impayes : une relecture ciblee ne peut pas changer la page des espaces
  *       affichee, donc ni les abonnements ni le revenu mensuel, qui en
  *       dependent, ne sont pas relus. C'est dit dans le rendu, pas suppose.
@@ -653,6 +655,19 @@ export function AdminBillingPanel({
     taille: billing.factures_impayees_pagination.taille,
   });
   /**
+   * La recherche des factures impayees, en deux temps comme celle des sites.
+   *
+   * `saisieFactures` est ce que le champ montre, `rechercheFactures` ce que
+   * la derniere lecture reussie a effectivement filtre. La seconde n'avance
+   * que dans `demanderFactures`, avec la page lue : pendant une lecture,
+   * l'ecran garde donc les resultats de la recherche precedente au lieu de
+   * retomber sur la page non filtree du tableau de bord.
+   */
+  const [saisieFactures, setSaisieFactures] = useState("");
+  const [rechercheFactures, setRechercheFactures] = useState("");
+  const rechercheFacturesActive =
+    normaliserRechercheFactures(saisieFactures) !== "" || rechercheFactures !== "";
+  /**
    * La page lue par cet ecran, ou `null` si c'est celle du tableau de bord.
    *
 * Elle est annulee SANS effet : la page affichee vaut `pageLue` seulement si la
@@ -664,6 +679,8 @@ export function AdminBillingPanel({
   const [pageLue, setPageLue] = useState<{
     /** Pagination du tableau de bord au moment de la lecture. */
     reference: string;
+    /** Recherche appliquee par cette lecture, vide sans filtre. */
+    recherche: string;
     page: number;
     taille: number;
     lignes: Facture[];
@@ -674,6 +691,14 @@ export function AdminBillingPanel({
   const [panneFactures, setPanneFactures] = useState<string | null>(null);
   /** Meme raison que dans le selecteur : la reponse la plus lente ne gagne pas. */
   const sequenceFactures = useRef(0);
+  /**
+   * Derniere recherche DEMANDEE, avant meme son retour.
+   *
+   * L'effacement immediat demande la liste non filtree avant que la recherche
+   * appliquee ait avance : sans ce repere, le debounce verrait encore
+   * l'ancien filtre et relancerait la meme lecture une fois le delai passe.
+   */
+  const derniereRechercheFactures = useRef("");
 
   /**
    * La page du tableau de bord qui a servi de reference, et non de simple
@@ -682,7 +707,7 @@ export function AdminBillingPanel({
   const referenceTableau = `${billing.factures_impayees_pagination.page}|${billing.factures_impayees_pagination.taille}`;
 
   const pageCourante =
-    pageLue && pageLue.reference === referenceTableau
+    pageLue && pageLue.reference === referenceTableau && pageLue.recherche === rechercheFactures
       ? pageLue
       : {
           page: facturesDemandees.page,
@@ -692,18 +717,19 @@ export function AdminBillingPanel({
           pages: Math.max(1, billing.factures_impayees_pagination.pages),
         };
   /** Vrai quand la page affichee n'est pas celle qu'a demandee le tableau de bord. */
-  const pageLocale = pageLue !== null && pageLue.reference === referenceTableau;
+  const pageLocale =
+    pageLue !== null && pageLue.reference === referenceTableau && pageLue.recherche === rechercheFactures;
 
-  async function demanderFactures(page: number, taille: number) {
+  async function demanderFactures(page: number, taille: number, recherche: string = rechercheFactures) {
     const reference = referenceTableau;
+    const rechercheNormalisee = normaliserRechercheFactures(recherche);
+    derniereRechercheFactures.current = rechercheNormalisee;
     const maSequence = ++sequenceFactures.current;
     setLectureEnCours(true);
     setPanneFactures(null);
     try {
-      const reponse = await fetch(
-        `/api/admin?sections=billing&billing_page=${page}&billing_taille=${taille}`,
-        { cache: "no-store" },
-      );
+      const parametres = construireParametresFactures({ page, taille, recherche: rechercheNormalisee });
+      const reponse = await fetch(`/api/admin?${parametres.toString()}`, { cache: "no-store" });
       const corps = await reponse.json().catch(() => null);
       if (maSequence !== sequenceFactures.current) return;
       if (reponse.status === 401) {
@@ -724,6 +750,9 @@ export function AdminBillingPanel({
         // La pagination du tableau de bord ne change pas pendant cette lecture :
         // c'est celle-ci qu'on remplace, et elle vaut donc la reference a lire.
         reference,
+        // La recherche avance avec la page lue, pas avant : tant que la
+        // lecture est en cours, c'est encore l'ancien filtre qui est affiche.
+        recherche: rechercheNormalisee,
         page: pagination.page,
         taille: pagination.taille,
         lignes: Array.isArray(relu.factures_impayees) ? relu.factures_impayees : [],
@@ -732,6 +761,7 @@ export function AdminBillingPanel({
         // faite ici plutot que laisse a la primitive afficher « page 1 sur 0 ».
         pages: Math.max(1, pagination.pages),
       });
+      setRechercheFactures(rechercheNormalisee);
       setFacturesDemandees({ page, taille });
     } catch {
       if (maSequence === sequenceFactures.current) {
@@ -740,6 +770,36 @@ export function AdminBillingPanel({
     } finally {
       if (maSequence === sequenceFactures.current) setLectureEnCours(false);
     }
+  }
+
+  /**
+   * La saisie ne part jamais directement : elle attend `DELAI_RECHERCHE_MS`
+   * sans mouvement, comme la recherche d'espace de cet ecran et celle des
+   * sites du tableau de bord. Toute nouvelle recherche repart de la premiere
+   * page — la page 3 d'un terme ne contient rien, et l'afficher ferait croire
+   * que la recherche n'a rien trouve.
+   */
+  useEffect(() => {
+    const minuteur = setTimeout(() => {
+      const normalisee = normaliserRechercheFactures(saisieFactures);
+      // Ne relance pas une lecture deja demandee : l'effacement immediat
+      // ci-dessous a deja pose la recherche vide avant ce delai.
+      if (normalisee === derniereRechercheFactures.current) return;
+      void demanderFactures(1, pageCourante.taille, normalisee);
+    }, DELAI_RECHERCHE_MS);
+    return () => clearTimeout(minuteur);
+    // Seule la saisie relance le debounce ; `rechercheFactures` et la taille
+    // sont lus comme la valeur precedente, pas comme un declencheur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saisieFactures]);
+
+  /**
+   * Effacer rend immediatement la liste non filtree, sans attendre le delai :
+   * renoncer a filtrer ne doit pas laisser l'ancien filtre a l'ecran.
+   */
+  function effacerRechercheFactures() {
+    setSaisieFactures("");
+    void demanderFactures(1, pageCourante.taille, "");
   }
 
   /**
@@ -758,7 +818,7 @@ export function AdminBillingPanel({
       return;
     }
     const { page, taille } = pageCourante;
-    void demanderFactures(page, taille);
+    void demanderFactures(page, taille, rechercheFactures);
   }
 
   /* ------------------------------------------------------------------ *
@@ -1294,6 +1354,22 @@ export function AdminBillingPanel({
             Exporter cette page en CSV ({factures.length})
           </Bouton>
         }>
+        <div className={styles.rechercheFactures}>
+          <div className={styles.rechercheFacturesChamp}>
+            <ChampRecherche
+              valeur={saisieFactures}
+              onChange={setSaisieFactures}
+              onClear={effacerRechercheFactures}
+              libelle="Rechercher une facture impayée par numéro ou par espace"
+              placeholder="Rechercher par numéro ou espace…"
+            />
+          </div>
+          {rechercheFacturesActive ? (
+            <Bouton variante="ghost" type="button" onClick={effacerRechercheFactures}>
+              Effacer
+            </Bouton>
+          ) : null}
+        </div>
 
         {panneFactures ? (
           <>
@@ -1318,14 +1394,28 @@ export function AdminBillingPanel({
 
         {!lectureEnCours && factures.length === 0 ? (
           <EtatVide
-            titre={billing.factures_impayees_pagination.total ? "Aucune facture sur cette page." : "Aucune facture en attente."}
+            titre={
+              rechercheFactures && pageCourante.total === 0
+                ? "Aucune facture impayée pour cette recherche."
+                : billing.factures_impayees_pagination.total
+                  ? "Aucune facture sur cette page."
+                  : "Aucune facture en attente."
+            }
             description={
-              billing.factures_impayees_pagination.total
-                ? `Les ${billing.factures_impayees_pagination.total} factures impayées existent : la page demandée n’en rapporte aucune. Revenez à la première page.`
-                : "Aucune facture ouverte ni irrécouvrable n’est enregistrée dans la base."
+              rechercheFactures && pageCourante.total === 0
+                ? `Aucune facture impayée ne correspond à « ${rechercheFactures} ». Vérifiez le numéro ou le nom de l’espace, ou effacez la recherche.`
+                : billing.factures_impayees_pagination.total
+                  ? `Les ${billing.factures_impayees_pagination.total} factures impayées existent : la page demandée n’en rapporte aucune. Revenez à la première page.`
+                  : "Aucune facture ouverte ni irrécouvrable n’est enregistrée dans la base."
             }
           >
-            {billing.factures_impayees_pagination.total ? (
+            {rechercheFactures && pageCourante.total === 0 ? (
+              <div className="actions">
+                <Bouton variante="text" type="button" onClick={effacerRechercheFactures}>
+                  Effacer la recherche
+                </Bouton>
+              </div>
+            ) : billing.factures_impayees_pagination.total ? (
               <div className="actions">
                 <Bouton
                   variante="text"
