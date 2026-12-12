@@ -42,7 +42,6 @@
 .ligne:focus-visible,
 .lienAction:focus-visible,
 .boutonIcone:focus-visible,
-.lienExterne:focus-visible,
 .boutonLu:focus-visible {
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: var(--ui-space-1);
@@ -584,29 +583,11 @@
   min-height: 28px;
 }
 
-.separateur {
-  color: var(--muted);
-  font-weight: 400;
-}
-
 .colonneLu {
   display: grid;
   place-items: center;
   align-content: center;
   align-self: center;
-}
-
-.lienExterne {
-  color: var(--primary-texte);
-  font-size: var(--ui-text-small);
-  font-weight: 650;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.lienExterne:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .boutonLu:hover:not(:disabled) {
@@ -645,7 +626,6 @@
     height: var(--ui-target);
   }
 
-  .lienExterne,
   .actionsPreferences button {
     display: inline-flex;
     align-items: center;

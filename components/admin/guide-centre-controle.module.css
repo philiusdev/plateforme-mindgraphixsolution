@@ -387,6 +387,11 @@
   font-weight: 600;
 }
 
+.etape .boutonCertifier,
+.scenario .boutonCertifier {
+  margin-top: var(--ui-space-2);
+}
+
 .boutonCertifier:hover { background: var(--surface-2); color: var(--ink); }
 
 .boutonCertifier:focus-visible {

@@ -92,7 +92,7 @@ test("tableau de bord : les trois permissions sont calculees depuis admin_role e
   assert.match(bloc, /peutGererSuivi=\{roleAutorisePermission\(dashboard\.admin_role, "dossier_tracking\.manage"\)\}/);
 
   const panneauAgence = lire("../components/admin-agency.tsx");
-  assert.match(panneauAgence, /<AdminAgencyRequests peutGerer=\{peutGerer\} peutGererSuivi=\{peutGererSuivi\} \/>/);
+  assert.match(panneauAgence, /<AdminAgencyRequests[\s\S]*?peutGerer=\{peutGerer\}[\s\S]*?peutGererSuivi=\{peutGererSuivi\}[\s\S]*?demandeRechercheId=\{demandeRechercheId\}/);
   assert.match(panneauAgence, /<AdminAgencyDevis peutGerer=\{peutGerer\} peutFacturer=\{peutFacturer\} peutGererSuivi=\{peutGererSuivi\} \/>/);
   assert.match(panneauAgence, /<AdminAgencyConfig confirmer=\{confirmer\} peutGerer=\{peutGerer\} \/>/);
   assert.match(panneauAgence, /peutGerer=\{peutGerer\}\s*\n\s*peutGererSuivi=\{peutGererSuivi\}/);

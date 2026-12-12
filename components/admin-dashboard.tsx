@@ -406,6 +406,10 @@ export function AdminDashboard() {
   const [siteRechercheId, setSiteRechercheId] = useState<string | null>(null);
   const [espaceRechercheId, setEspaceRechercheId] = useState<string | null>(null);
   const [selectionDemandeRecherche, setSelectionDemandeRecherche] = useState<SelectionDemandesRecherche | null>(null);
+  // Recherche globale : demande d'agence visee par id, et terme a appliquer
+  // a la vue d'activite des clients.
+  const [demandeAgenceRechercheId, setDemandeAgenceRechercheId] = useState<string | null>(null);
+  const [termeActiviteRecherche, setTermeActiviteRecherche] = useState("");
   const controleurRecherche = useRef<AbortController | null>(null);
   /**
    * Les filtres des deux files, dans un seul objet par file.
@@ -650,6 +654,8 @@ export function AdminDashboard() {
     setSelectionDemandeRecherche(null);
     setSiteRechercheId(null);
     setEspaceRechercheId(null);
+    setDemandeAgenceRechercheId(null);
+    setTermeActiviteRecherche("");
     if (resultat.famille === "sites") {
       setSiteRechercheId(resultat.id);
       patcherSites({ saisie: resultat.titre, etat: "", archive: "tous", page: 1 });
@@ -660,6 +666,26 @@ export function AdminDashboard() {
     }
     if (resultat.famille === "devis" || resultat.famille === "tickets") {
       ouvrirDossier(resultat.famille, resultat.id);
+      return;
+    }
+    if (resultat.famille === "factures") {
+      // Le detail d'une facture est le nom de son espace (`detail` cote mgs) :
+      // la facturation filtre ses espaces sur ce nom, comme la branche espaces.
+      patcherEspaces({ saisie: resultat.detail || resultat.titre, etat: "", page: 1 });
+      naviguerVersOnglet(resultat.onglet);
+      return;
+    }
+    if (resultat.famille === "demandes") {
+      // Demande d'agence : le panneau relit le dossier exact par id via la
+      // route de detail existante et l'epingle ouvert dans sa file.
+      setDemandeAgenceRechercheId(resultat.id);
+      naviguerVersOnglet(resultat.onglet);
+      return;
+    }
+    if (resultat.famille === "activite") {
+      // Vue d'activite pre-filtree par le terme de la recherche globale.
+      setTermeActiviteRecherche(resultat.terme?.trim() ? resultat.terme : resultat.titre);
+      naviguerVersOnglet(resultat.onglet);
       return;
     }
     naviguerVersOnglet(resultat.onglet);
@@ -2222,6 +2248,8 @@ export function AdminDashboard() {
             onFiltrerSites={filtrerSitesEtOuvrir}
             onOuvrirSupport={(vue) => naviguerVersOnglet("support", vue)}
             onExporterRapport={exporterRapportSante}
+            onOuvrirFicheSite={(siteId, nom) =>
+              ouvrirCibleAlerte({ famille: "site", id: siteId, libelle: nom })}
           />
         </PanneauOnglet>
       )}
@@ -2364,7 +2392,7 @@ export function AdminDashboard() {
 
       {onglet === "client_activity" && (
         <PanneauOnglet id="client_activity" occupe={false}>
-          <AdminActiviteClients />
+          <AdminActiviteClients termeRecherche={termeActiviteRecherche} />
         </PanneauOnglet>
       )}
 
@@ -2522,6 +2550,7 @@ export function AdminDashboard() {
             peutGerer={roleAutorisePermission(dashboard.admin_role, "agency.manage")}
             peutFacturer={roleAutorisePermission(dashboard.admin_role, "billing.manage")}
             peutGererSuivi={roleAutorisePermission(dashboard.admin_role, "dossier_tracking.manage")}
+            demandeRechercheId={demandeAgenceRechercheId}
           />
         </PanneauOnglet>
       )}

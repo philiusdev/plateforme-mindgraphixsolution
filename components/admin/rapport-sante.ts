@@ -1,8 +1,12 @@
 /**
- * Génération et export du rapport d'état de santé de la plateforme.
+ * Generation et export du rapport d'etat de sante de la plateforme.
  *
- * Permet à l'exploitant de télécharger un instantané complet de la santé
- * de la plateforme, de ses métriques et de ses services.
+ * Permet a l'exploitant de telecharger un instantane de la sante de la
+ * plateforme, de ses metriques et de ses services. Le score n'est calcule
+ * que lorsque les metriques necessaires sont presentes : une metrique
+ * absente donne un score `null` et un statut « inconnu », jamais un 100
+ * par defaut. La liste des sites du rapport ne contient que la page
+ * courante des sites affiches a l'ecran, et le rapport le dit.
  */
 
 import type { Dashboard, Site } from "./contrat";
@@ -18,14 +22,16 @@ export type RapportSantePlateforme = {
     en_ligne: boolean;
     latence_ms: number | null;
   };
-  score_sante_pourcentage: number;
-  statut_global: "optimal" | "degrade" | "critique";
+  score_sante_pourcentage: number | null;
+  statut_global: "optimal" | "degrade" | "critique" | "inconnu";
   metriques: Dashboard["metrics"];
   facturation_status: {
     configuree: boolean;
     factures_impayees: number | null;
   };
   synthese_sites: {
+    /** Perimetre de `liste` : seule la page courante des sites affiches y figure. */
+    perimetre: "page courante des sites affichés";
     total: number;
     joignables: number;
     injoignables: number;
@@ -52,19 +58,29 @@ export type RapportSantePlateforme = {
 };
 
 export function calculerScoreSante(dashboard: Dashboard | null): {
-  score: number;
-  statut: "optimal" | "degrade" | "critique";
+  score: number | null;
+  statut: "optimal" | "degrade" | "critique" | "inconnu";
 } {
-  if (!dashboard || !dashboard.metrics) {
-    return { score: 100, statut: "optimal" };
+  const metriques = dashboard?.metrics;
+  const estUnNombre = (valeur: unknown): valeur is number =>
+    typeof valeur === "number" && Number.isFinite(valeur);
+  // Une metrique necessaire absente rend le score inconnu : jamais 100 par
+  // defaut, et aucune deduction forfaitaire sur un compteur non lu.
+  if (
+    !metriques
+    || !estUnNombre(metriques.live_sites)
+    || !estUnNombre(metriques.unreachable_sites)
+    || !estUnNombre(metriques.open_tickets)
+  ) {
+    return { score: null, statut: "inconnu" };
   }
 
-  const { live_sites, unreachable_sites, open_tickets } = dashboard.metrics;
+  const { live_sites, unreachable_sites, open_tickets } = metriques;
   let points = 100;
 
-  // Déduction si des sites ne répondent pas
-  if (typeof unreachable_sites === "number" && unreachable_sites > 0) {
-    const total = (live_sites ?? 0) + unreachable_sites;
+  // Deduction si des sites ne repondent pas
+  if (unreachable_sites > 0) {
+    const total = live_sites + unreachable_sites;
     if (total > 0) {
       const perte = Math.round((unreachable_sites / total) * 50);
       points -= perte;
@@ -73,8 +89,8 @@ export function calculerScoreSante(dashboard: Dashboard | null): {
     }
   }
 
-  // Déduction si tickets ouverts en nombre
-  if (typeof open_tickets === "number" && open_tickets > 0) {
+  // Deduction si tickets ouverts en nombre
+  if (open_tickets > 0) {
     points -= Math.min(25, open_tickets * 5);
   }
 
@@ -104,7 +120,7 @@ export function construireRapportSante(
   const tauxDispo =
     totalSites > 0
       ? `${Math.round(((dashboard.metrics?.live_sites ?? sitesJoignables) / totalSites) * 100)}%`
-      : "100%";
+      : "Non calculable";
 
   return {
     version: "1.0",
@@ -125,6 +141,7 @@ export function construireRapportSante(
       factures_impayees: dashboard.billing?.factures_impayees_pagination?.total ?? null,
     },
     synthese_sites: {
+      perimetre: "page courante des sites affichés",
       total: totalSites,
       joignables: dashboard.metrics?.live_sites ?? sitesJoignables,
       injoignables: dashboard.metrics?.unreachable_sites ?? sitesInjoignables,

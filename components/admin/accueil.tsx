@@ -148,6 +148,7 @@ export function AccueilConsole({
   onFiltrerSites,
   onOuvrirSupport,
   onExporterRapport,
+  onOuvrirFicheSite,
 }: {
   destinations: { id: Tab; label: string; group: string }[];
   role: NiveauAdministration;
@@ -161,6 +162,8 @@ export function AccueilConsole({
   /** Ouvre le support directement sur la file nommee. */
   onOuvrirSupport?: (vue: "demandes" | "tickets") => void;
   onExporterRapport?: () => void;
+  /** Epingle un site par son identifiant et ouvre sa fiche (diagnostic de sante). */
+  onOuvrirFicheSite?: (siteId: string, nom?: string) => void;
 }) {
   const voirClients = roleAutorisePermission(role, "clients.view");
   const voirSites = roleAutorisePermission(role, "sites.view");
@@ -793,7 +796,9 @@ export function AccueilConsole({
         ) : null}
       </div>
 
-      {voirSites ? <SantePlateforme onExporterRapport={onExporterRapport} /> : null}
+      {voirSites ? (
+        <SantePlateforme onExporterRapport={onExporterRapport} onOuvrirFicheSite={onOuvrirFicheSite} />
+      ) : null}
     </section>
   );
 }

@@ -2,7 +2,7 @@
 
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Bouton } from "@/components/ui";
 import { LIBELLES_ROLES } from "./affichage";
 import { EnTeteConsole, PanneauConsole } from "./console-ui";
@@ -17,6 +17,8 @@ type Destination = { id: Tab; label: string; group: string };
 
 const CLE_MAITRISE = "mgs-guide-maitrise-v1";
 const CLE_NOTES = "mgs-guide-notes-v1";
+const CLE_ETAPES = "mgs-guide-etapes-v1";
+const CLE_SCENARIOS = "mgs-guide-scenarios-v1";
 
 const QUESTIONS: { question: string; options: string[]; bon: number; xp: number }[] = [
   {
@@ -38,8 +40,12 @@ const QUESTIONS: { question: string; options: string[]; bon: number; xp: number 
     xp: 25,
   },
   {
-    question: "Le bouton « Mon agence » est visible uniquement pour quel(s) rôle(s) ?",
-    options: ["Les administrateurs du site", "Toute personne visitant le site", "Uniquement les clients"],
+    question: "Qui peut voir le bouton flottant « Mon agence » sur un site client ?",
+    options: [
+      "Toute personne visitant le site, si l'agence ne l'a pas désactivé et a un contact, une prestation publiée ou un abonnement en cours",
+      "Uniquement les administrateurs du site connecté",
+      "Uniquement les clients connectés",
+    ],
     bon: 0,
     xp: 25,
   },
@@ -135,6 +141,12 @@ const RUBRIQUES: {
       "Commencez par les indicateurs et les alertes, puis ouvrez la section liée au problème.",
       "Utilisez les raccourcis proposés pour aller directement vers les sites, demandes ou tickets concernés.",
       "Un tiret indique une donnée indisponible ou non encore lue, pas nécessairement une valeur nulle.",
+    ],
+  },
+  { id: "resume", onglet: "resume", titre: "Synthèse", resume: "Lisez la présence client (clients distincts vus dans les fenêtres indiquées) et la synthèse exécutive de la plateforme.", xp: 25,
+    gestes: [
+      "Lisez les fenêtres telles qu’elles sont nommées : ce sont des clients distincts connectés dans la fenêtre, pas une présence en temps réel.",
+      "Les sites joignables se lisent au dernier sondage connu ; une mesure absente reste indisponible plutôt que zéro.",
     ],
   },
   { id: "sites", onglet: "sites", titre: "Sites", resume: "Consultez les sites et les espaces clients, leur disponibilité et leurs paramètres opérationnels.", xp: 25,
@@ -246,6 +258,12 @@ const RUBRIQUES: {
     ],
     vigilance: "Cette section donne accès aux réglages globaux de publication et au registre des administrateurs. L’inscription à ce registre est un privilège élevé; ne l’utilisez pas pour nommer un simple administrateur de boutique.",
   },
+  { id: "propositions", onglet: "propositions", titre: "Propositions", resume: "Remontez une correction à l’équipe et suivez son statut : ouverte, traitée ou refusée.", xp: 25,
+    gestes: [
+      "Décrivez le défaut observé avec une catégorie, un titre et un détail concret plutôt qu’une remarque vague.",
+      "Vous voyez vos propositions ; le compte propriétaire voit toutes les lignes et tranche leur statut.",
+    ],
+  },
 ];
 
 const RACCOURCIS: { touche: string; description: string }[] = [
@@ -255,19 +273,26 @@ const RACCOURCIS: { touche: string; description: string }[] = [
   { touche: "H", description: "Ouvrir le diagnostic de santé de la plateforme." },
   { touche: "Alt + 1…9", description: "Ouvrir l’un des neuf premiers onglets visibles pour votre rôle." },
   { touche: "R", description: "Actualiser les mesures et la section ouverte." },
+  { touche: "F", description: "Basculer en mode plein écran / Kiosk pour monitoring." },
+  { touche: "M", description: "Activer ou couper le son des alertes et notifications." },
+  { touche: "Échap", description: "Fermer une boîte de dialogue ou quitter le champ de recherche." },
   { touche: "?", description: "Afficher l’aide détaillée des raccourcis clavier." },
 ];
 
-function lireMaitrise(): Set<string> {
+function lireEnsemble(cle: string): Set<string> {
   if (typeof window === "undefined") return new Set();
   try {
-    const brut = window.localStorage.getItem(CLE_MAITRISE);
+    const brut = window.localStorage.getItem(cle);
     if (!brut) return new Set();
     const parsed = JSON.parse(brut);
     return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : []);
   } catch {
     return new Set();
   }
+}
+
+function lireMaitrise(): Set<string> {
+  return lireEnsemble(CLE_MAITRISE);
 }
 
 function lireNoteParAppareil(): number {
@@ -289,6 +314,8 @@ export function GuideCentreControle({
   onNaviguer: (onglet: Tab) => void;
 }) {
   const [maitrise, setMaitrise] = useState<Set<string>>(() => lireMaitrise());
+  const [etapesFaites, setEtapesFaites] = useState<Set<string>>(() => lireEnsemble(CLE_ETAPES));
+  const [scenariosFaites, setScenariosFaites] = useState<Set<string>>(() => lireEnsemble(CLE_SCENARIOS));
   const [note, setNote] = useState<number>(() => lireNoteParAppareil());
   const [quizReponses, setQuizReponses] = useState<Record<number, number | null>>({});
   const [quizFeedback, setQuizFeedback] = useState<Record<number, boolean | null>>({});
@@ -303,6 +330,30 @@ export function GuideCentreControle({
       console.debug("[guide-centre-controle] Progression de maîtrise non enregistrée ; stockage indisponible.");
     }
   }, [maitrise]);
+
+  // Meme persistance locale que les certifications : les etapes et les
+  // scenarios accomplis sont des drapeaux sur cet appareil, jamais transmis.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(CLE_ETAPES, JSON.stringify([...etapesFaites]));
+    } catch {
+      /* ignore storage errors */
+      /* volontaire : best-effort */
+      console.debug("[guide-centre-controle] Etapes accomplies non enregistrées ; stockage indisponible.");
+    }
+  }, [etapesFaites]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(CLE_SCENARIOS, JSON.stringify([...scenariosFaites]));
+    } catch {
+      /* ignore storage errors */
+      /* volontaire : best-effort */
+      console.debug("[guide-centre-controle] Scénarios accomplis non enregistrés ; stockage indisponible.");
+    }
+  }, [scenariosFaites]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -319,8 +370,14 @@ export function GuideCentreControle({
   const estDisponible = (onglet: Tab) => sectionsDisponibles.some((destination) => destination.id === onglet);
 
   const correctReponses = Object.entries(quizFeedback).filter(([, ok]) => ok === true).length;
-  const xpEtoiles = RUBRIQUES.length * 25 + QUESTIONS.length * 25;
-  const xpAcquis = [...maitrise].length * 25 + correctReponses * 25;
+  const xpEtapesTotal = ETAPES.reduce((somme, etape) => somme + etape.xp, 0);
+  const xpScenariosTotal = SCENARIOS.reduce((somme, scenario) => somme + scenario.xp, 0);
+  const xpEtoiles = RUBRIQUES.length * 25 + QUESTIONS.length * 25 + xpEtapesTotal + xpScenariosTotal;
+  const xpAcquis =
+    [...maitrise].length * 25
+    + correctReponses * 25
+    + ETAPES.reduce((somme, etape) => somme + (etapesFaites.has(etape.titre) ? etape.xp : 0), 0)
+    + SCENARIOS.reduce((somme, scenario) => somme + (scenariosFaites.has(scenario.titre) ? scenario.xp : 0), 0);
   const total = RUBRIQUES.length;
   const completd = maitrise.size;
 
@@ -328,6 +385,14 @@ export function GuideCentreControle({
     setMaitrise((previous) => {
       const next = new Set(previous);
       if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const basculerDans = (setState: Dispatch<SetStateAction<Set<string>>>, cle: string) => {
+    setState((previous) => {
+      const next = new Set(previous);
+      if (next.has(cle)) next.delete(cle); else next.add(cle);
       return next;
     });
   };
@@ -365,6 +430,8 @@ export function GuideCentreControle({
                 onClick={() => {
                   maitrise.clear();
                   setMaitrise(new Set());
+                  setEtapesFaites(new Set());
+                  setScenariosFaites(new Set());
                   setQuizReponses({});
                   setQuizFeedback({});
                   setNote(0);
@@ -413,16 +480,26 @@ export function GuideCentreControle({
         description="Suivez ces étapes pour une opération quotidienne ou une demande d’assistance."
       >
         <div className={styles.grilleParcours}>
-          {ETAPES.map((etape, index) => (
-            <article className={styles.etape} key={etape.titre}>
-              <span className={styles.numero} aria-hidden="true">{index + 1}</span>
-              <div>
-                <h3>{etape.titre}</h3>
-                <p>{etape.description}</p>
-                <div className={styles.etapeXP} aria-hidden="true">+{etape.xp} XP</div>
-              </div>
-            </article>
-          ))}
+          {ETAPES.map((etape, index) => {
+            const accomplie = etapesFaites.has(etape.titre);
+            return (
+              <article className={styles.etape} key={etape.titre}>
+                <span className={styles.numero} aria-hidden="true">{index + 1}</span>
+                <div>
+                  <h3>{etape.titre}</h3>
+                  <p>{etape.description}</p>
+                  <div className={styles.etapeXP} aria-hidden="true">+{etape.xp} XP</div>
+                  <button
+                    type="button"
+                    className={styles.boutonCertifier + (accomplie ? ` ${styles.boutonCertifie}` : "")}
+                    aria-pressed={accomplie}
+                    onClick={() => basculerDans(setEtapesFaites, etape.titre)}>
+                    {accomplie ? "✓  Accomplie" : `Marquer comme accomplie (+${etape.xp} XP)`}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </PanneauConsole>
 
@@ -431,15 +508,25 @@ export function GuideCentreControle({
         description="Parcours de bout en bout pour les demandes les plus courantes."
       >
         <div className={styles.grilleScenarios}>
-          {SCENARIOS.map((scenario, index) => (
-            <article className={styles.scenario} key={scenario.titre}>
-              <h3><span>{String(index + 1).padStart(2, "0")}</span>{scenario.titre}</h3>
-              <ol>
-                {scenario.etapes.map((etape) => <li key={etape}>{etape}</li>)}
-              </ol>
-              <p className={styles.situation}>+{scenario.xp} XP par scénario mené jusqu’au bout</p>
-            </article>
-          ))}
+          {SCENARIOS.map((scenario, index) => {
+            const termine = scenariosFaites.has(scenario.titre);
+            return (
+              <article className={styles.scenario} key={scenario.titre}>
+                <h3><span>{String(index + 1).padStart(2, "0")}</span>{scenario.titre}</h3>
+                <ol>
+                  {scenario.etapes.map((etape) => <li key={etape}>{etape}</li>)}
+                </ol>
+                <p className={styles.situation}>+{scenario.xp} XP par scénario mené jusqu’au bout</p>
+                <button
+                  type="button"
+                  className={styles.boutonCertifier + (termine ? ` ${styles.boutonCertifie}` : "")}
+                  aria-pressed={termine}
+                  onClick={() => basculerDans(setScenariosFaites, scenario.titre)}>
+                  {termine ? "✓  Terminé" : `Marquer comme terminé (+${scenario.xp} XP)`}
+                </button>
+              </article>
+            );
+          })}
         </div>
       </PanneauConsole>
 
@@ -580,7 +667,7 @@ export function GuideCentreControle({
 
       <PanneauConsole
         titre="Évaluer votre expérience"
-        description="Donnez votre impression du guide pour que nous l'ayons prêt à la prochaine session."
+        description="Votre note reste sur cet appareil uniquement : elle n’est transmise nulle part."
       >
         <div className={styles.evaluation}>
           <div className={styles.noteRow} role="radiogroup" aria-label="Note de 1 à 5">
@@ -605,6 +692,7 @@ export function GuideCentreControle({
             {note === 4 && "Très utile : entrée rapide dans les sections importantes."}
             {note === 5 && "Indispensable : le guide prépare à l'action dans la console."}
           </p>
+          <p className="muted">Note conservée sur cet appareil uniquement ; elle n’est envoyée nulle part.</p>
         </div>
       </PanneauConsole>
     </div>

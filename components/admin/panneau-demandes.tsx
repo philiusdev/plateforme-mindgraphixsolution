@@ -528,13 +528,17 @@ export function PanneauDemandes({
                   </select>
                 </label>
               </div>
-              <ChampRecherche
-                valeur={filtresDevis.q}
-                onChange={(valeur) => onFiltresDevis({ q: bornerRecherche(valeur) })}
-                libelle="Rechercher dans la file des devis"
-                placeholder="Nom, e-mail, téléphone ou message"
-                onClear={() => onFiltresDevis({ q: "" })}
-              />
+              {/* Le raccourci « / » vise la file devis, sauf en vue tickets ou
+                  cette carte n'est pas rendue et la file tickets prend la cle. */}
+              <div data-champ-recherche="demandes">
+                <ChampRecherche
+                  valeur={filtresDevis.q}
+                  onChange={(valeur) => onFiltresDevis({ q: bornerRecherche(valeur) })}
+                  libelle="Rechercher dans la file des devis"
+                  placeholder="Nom, e-mail, téléphone ou message"
+                  onClear={() => onFiltresDevis({ q: "" })}
+                />
+              </div>
               <button
                 className="ui-bouton-fantome"
                 type="button"
@@ -774,13 +778,17 @@ export function PanneauDemandes({
               libelleTotal="tickets clients"
             />
             <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux rôles owner, administrator et support actifs.</p>
-            <ChampRecherche
-              valeur={filtresTickets.q}
-              onChange={(valeur) => onFiltresTickets({ q: bornerRecherche(valeur) })}
-              libelle="Rechercher dans la file des tickets"
-              placeholder="Objet, demandeur, e-mail ou message"
-              onClear={() => onFiltresTickets({ q: "" })}
-            />
+            {/* En vue tickets seule, « / » vise cette file ; en vue « tout »,
+                la file devis garde la cle et querySelector la trouve en premier. */}
+            <div data-champ-recherche={vue === "tickets" ? "demandes" : undefined}>
+              <ChampRecherche
+                valeur={filtresTickets.q}
+                onChange={(valeur) => onFiltresTickets({ q: bornerRecherche(valeur) })}
+                libelle="Rechercher dans la file des tickets"
+                placeholder="Objet, demandeur, e-mail ou message"
+                onClear={() => onFiltresTickets({ q: "" })}
+              />
+            </div>
             <button
               className="ui-bouton-fantome"
               type="button"

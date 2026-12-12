@@ -8,7 +8,6 @@ import { compterAlertes, FILTRES_ALERTES, filtrerAlertes, type FiltreAlerte } fr
 import { lireCibleAlerte, type CibleAlerte } from "./cible-alerte";
 import { demanderPermissionNotification, emettreSon, notifierBureau } from "./son-alertes";
 import type { Tab } from "./contrat";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import { Squelette, useToast } from "@/components/ui";
 import styles from "./centre-notifications.module.css";
 
@@ -22,7 +21,6 @@ type Notification = {
   detail: string;
   occurred_at: string;
   tab: Tab;
-  url?: string;
   read_at: string | null;
   cible?: CibleAlerte;
 };
@@ -392,14 +390,15 @@ export function CentreNotifications({
     setErreur(null);
     setConfirmationPreferences(null);
     try {
-      const response = await fetchAvecReauthentification("/api/admin/notifications", {
+      // Fetch authentifie simple, comme la lecture : la session panel et le
+      // second facteur suffisent sur ces routes, aucun code personnel n'est
+      // exige par le service pour les preferences de la cloche.
+      const response = await fetch("/api/admin/notifications", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ preferences: preferencesBrouillon }),
       });
-      // Échap : le code n'a pas été saisi. Le brouillon reste tel quel, aucun message.
-      if (estAnnulationStepUp(response)) return;
       const payload = await response.json().catch(() => null) as
         | { error?: string; preferences?: unknown }
         | null;
@@ -427,14 +426,14 @@ export function CentreNotifications({
     setOperation(true);
     setErreur(null);
     try {
-      const response = await fetchAvecReauthentification("/api/admin/notifications", {
+      // Meme fetch authentifie simple que les preferences : marquer lu ne
+      // demande aucun code personnel supplementaire cote service.
+      const response = await fetch("/api/admin/notifications", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ keys }),
       });
-      // Échap : le code n'a pas été saisi. Les notifications restent telles quelles.
-      if (estAnnulationStepUp(response)) return;
       const payload = await response.json().catch(() => null) as { error?: string; read_at?: string | null } | null;
       if (!response.ok) throw new Error(payload?.error ?? "Les notifications n’ont pas pu être mises à jour.");
       const readAt = payload?.read_at ?? new Date().toISOString();
@@ -516,19 +515,6 @@ export function CentreNotifications({
               onClick={() => ouvrir(notification)}>
               {notification.cible ? "Ouvrir l’élément" : "Ouvrir"}
             </button>
-            {notification.url ? (
-              <>
-                <span className={styles.separateur} aria-hidden="true">·</span>
-                <a
-                  className={styles.lienExterne}
-                  href={notification.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Ouvrir la pull request : ${notification.title}`}>
-                  Voir la PR
-                </a>
-              </>
-            ) : null}
           </div>
         </div>
         <span className={styles.colonneLu}>
